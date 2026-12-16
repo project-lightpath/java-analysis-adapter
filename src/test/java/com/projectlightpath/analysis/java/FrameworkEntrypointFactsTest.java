@@ -823,6 +823,71 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * CR5-3 (CodeRabbit round 5, PLAN §13): the BARE single-parameter
+   * lambda {@code Quarkus -> ...} in the main body — the pre-fold
+   * helper started only at '(' so the shadowing lambda was invisible
+   * and the runner arm kept classifying the canonical Quarkus.run as
+   * the quarkus runner (a fabricated classification). RED probe: the
+   * cell asserts the non-runner fallback the GREEN fold delivers.
+   */
+  @Test
+  void quarkusRunWithBareLambdaNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-bare-lambda-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        import java.util.function.Consumer;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Consumer<String[]> ignored = Quarkus -> { };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
+  /**
+   * CR5-4 (PLAN §13): a Java-17-legal enum-constant switch label
+   * {@code case Quarkus ->} in the main body must NOT trigger the
+   * lambda-parameter decline — the GREEN backward-run exclusion stops
+   * at the {@code case} keyword. Passes at RED; pins that the
+   * bare-identifier recognition does not regress the genuine runner.
+   */
+  @Test
+  void quarkusRunAfterSwitchConstantLabelIsRunner() throws IOException {
+    Path root = quarkusRoot("quarkus-switch-constant-label/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        public class QuarkusApp implements QuarkusApplication {
+          enum Mode { Quarkus, Other }
+          public static void main(String[] args) {
+            Mode mode = Mode.Other;
+            int ignored = switch (mode) {
+              case Quarkus -> 1;
+              default -> 0;
+            };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("quarkus-main-runner", fact.modelRule());
+  }
+
+  /**
    * CR2-2 (CodeRabbit round 2) + §11.1 (the impl-review round-1 fold):
    * the Quarkus.run sibling probe — a long ordinary call with a
    * trailing lambda argument does not decline the runner (the shared

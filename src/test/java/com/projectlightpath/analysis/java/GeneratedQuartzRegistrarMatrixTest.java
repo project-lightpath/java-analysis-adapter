@@ -167,9 +167,16 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "5-on-demand-import-decline", () -> {
+      // CR5-5 (CodeRabbit round 5, plan-review-corrected premise): the
+      // return type resolves through the EXPLICIT JobDetail import (the
+      // on-demand fallback resolving the scanned stub was the
+      // probed pre-edit behavior too), so the WILDCARD-RECEIVER
+      // decline is the sole load-bearing gate — a behavior-neutral
+      // clarity edit; the finding was a non-defect.
       Path root = root("on-demand");
       write(root, "demo/Config.java", """
           package demo;
+          import org.quartz.JobDetail;
           import org.quartz.*;
           import org.springframework.context.annotation.Bean;
           import org.springframework.context.annotation.Configuration;
@@ -604,6 +611,10 @@ final class GeneratedQuartzRegistrarMatrixTest {
       // assertion, so a fail-closed regression fails the cell); a
       // future release bump may make the fixture compilable, which
       // must not be confused with a behavior change.
+      // CR5-6 (CodeRabbit round 5): the switch now sits INSIDE the
+      // registrar @Bean body — the pre-fold placement in unannotated
+      // dispatch was outside the guard's scanned span (the pins-nothing
+      // defect: a misclassification would still have passed the cell).
       Path root = root("switch-arrow");
       write(root, "demo/Config.java", """
           package demo;
@@ -613,22 +624,283 @@ final class GeneratedQuartzRegistrarMatrixTest {
           import org.springframework.context.annotation.Configuration;
           @Configuration
           public class Config {
-            @SuppressWarnings("unused")
-            private Object dispatch(Object box) {
-              return switch (box) {
+            record Box(Object value) { }
+            @Bean
+            public JobDetail myJobDetail(Object box) {
+              Object ignored = switch (box) {
                 case Box(JobBuilder b) -> b;
                 default -> null;
               };
-            }
-            record Box(Object value) { }
-            @Bean
-            public JobDetail myJobDetail() {
               return JobBuilder.newJob(MyJob.class).build();
             }
           }
           """);
       assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8g-switch-and-lambda-namesake-both-decline", () -> {
+      // CR5-6 arm 2 (the pairwise cell): the SAME switch-in-registrar
+      // shape PLUS a GENUINE parenthesized lambda namesake in the same
+      // scanned body — the lambda decline must fire; the switch must
+      // not un-decline it. Passes at RED (cell 8b's mechanism).
+      Path root = root("switch-plus-lambda");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            record Box(Object value) { }
+            @Bean
+            public JobDetail myJobDetail(Object box) {
+              Function<RuntimeException, JobDetail> f =
+                  (JobBuilder) -> JobBuilder.newJob(MyJob.class).build();
+              Object ignored = switch (box) {
+                case Box(JobBuilder b) -> b;
+                default -> null;
+              };
+              return f.apply(null);
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "8h-bare-lambda-namesake-decline", () -> {
+      // CR5-3 (CodeRabbit round 5, PLAN §13): the BARE single-parameter
+      // lambda `JobBuilder -> ...` — the pre-fold helper started only
+      // at '(', so the shadowing lambda was invisible and the simple
+      // arm fabricated a registration the source never makes. The cell
+      // asserts the DECLINE the GREEN fold delivers (RED probe).
+      Path root = root("bare-lambda");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail() {
+              Function<RuntimeException, JobDetail> f =
+                  JobBuilder -> JobBuilder.newJob(MyJob.class).build();
+              return f.apply(null);
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "8i-switch-constant-label-admits", () -> {
+      // CR5-4 (PLAN §13): a Java-17-legal enum-constant switch label
+      // `case JobBuilder ->` in the registrar body must NOT trigger the
+      // lambda decline — the GREEN backward-run exclusion stops at the
+      // `case` keyword. Passes at RED (today's helper never sees the
+      // arrow); pins that the bare-identifier recognition does not
+      // regress it.
+      Path root = root("switch-constant-label");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            enum Mode { JobBuilder, Other }
+            @Bean
+            public JobDetail myJobDetail() {
+              Mode mode = Mode.Other;
+              int ignored = switch (mode) {
+                case JobBuilder -> 1;
+                default -> 0;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8j-switch-multi-label-admits", () -> {
+      // CR5-4: the multi-label `case Other, JobBuilder ->` — the comma
+      // joins the backward run; the `case` keyword still terminates it.
+      // Passes at RED (pin).
+      Path root = root("switch-multi-label");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            enum Mode { JobBuilder, Other }
+            @Bean
+            public JobDetail myJobDetail() {
+              Mode mode = Mode.Other;
+              int ignored = switch (mode) {
+                case Other, JobBuilder -> 1;
+                default -> 0;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8k-switch-parenthesized-label-admits", () -> {
+      // CR5-4: the parenthesized label `case (JobBuilder) ->` — the
+      // pre-fold helper matched the strict token inside the parens and
+      // false-declined the whole body (the finding's exact shape).
+      // Java-21+ syntax at javaRelease(17): the 8f error-tolerance
+      // discipline applies (an ADMIT assertion). RED probe.
+      Path root = root("switch-paren-label");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail(Object box) {
+              Object ignored = switch (box) {
+                case (JobBuilder) -> box;
+                default -> null;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8l-switch-qualified-constant-labels-admit", () -> {
+      // CR5-4 (plan-review round-1 MAJOR): the qualified-constant label
+      // `case Const.JobBuilder ->` (Java-21+ syntax, 8f tolerance) — the
+      // backward run admits DOTS so the label is excluded, and the
+      // whitespace-tolerant spelling `case Const . JobBuilder ->` too.
+      // Passes at RED (pin).
+      Path root = root("switch-qualified-label");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            enum Const { JobBuilder }
+            @Bean
+            public JobDetail myJobDetail() {
+              Object ignored = switch (1) {
+                case Const.JobBuilder -> box1();
+                case Const . JobBuilder -> box1();
+                default -> null;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+            Object box1() { return null; }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8m-bare-lambda-in-case-body-declines", () -> {
+      // CR5-4 (the lambda x switch-body pairwise cell): a REAL bare
+      // shadowing lambda inside a braced case body must still DECLINE —
+      // today's helper misses the bare form (RED probe); the GREEN
+      // recognition must not let the enclosing `case` swallow it.
+      Path root = root("case-body-bare-lambda");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail(int mode) {
+              Function<RuntimeException, JobDetail> f = null;
+              int ignored = switch (mode) {
+                case 1 -> {
+                  f = JobBuilder -> JobBuilder.newJob(MyJob.class).build();
+                  yield 1;
+                }
+                default -> 0;
+              };
+              if (f != null) {
+                return f.apply(null);
+              }
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "8n-stop-set-unbraced-case-body-lambda-declines", () -> {
+      // CR5-4 (plan-review round-2 MAJOR, STOP-SET cell 1): a bare
+      // shadowing lambda as an UNBRACED case body — the backward run
+      // stops at the switch arrow, so the candidate is NOT swallowed
+      // into the label. Uncompilable shape (a lambda has no target type
+      // there): 8f error-tolerance, a DECLINE assertion. RED probe.
+      Path root = root("stop-set-unbraced");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail(int mode) {
+              Object ignored = switch (mode) {
+                case 1 -> JobBuilder -> JobBuilder.newJob(MyJob.class);
+                default -> null;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "8o-stop-set-case-body-invocation-lambda-declines", () -> {
+      // CR5-4 (STOP-SET cell 2): a parenthesized shadowing lambda inside
+      // a case-body invocation — the paren candidate's backward run
+      // stops at the invocation's '(' (never reaching `case`), so the
+      // existing paren-path decline fires. Passes at RED (pin).
+      Path root = root("stop-set-invocation");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @SuppressWarnings("unused")
+            private Object sink(Function<RuntimeException, JobDetail> f) { return null; }
+            @Bean
+            public JobDetail myJobDetail(int mode) {
+              int ignored = switch (mode) {
+                case 1 -> sink((JobBuilder) -> JobBuilder.newJob(MyJob.class).build());
+                default -> 0;
+              };
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "13b-out-of-scope-variable-controls-admit", () -> {
       // CR2-5(b) (CodeRabbit round 2) + the impl-review round-1 fold:
@@ -766,6 +1038,76 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertTrue(RegistrationCallSiteTextualScanning
               .lambdaParameterNamesake("(a, JobBuilder) -> x", "JobBuilder"),
           "the in-scope lambda parameter still matches");
+      // CR5-3/CR5-4 (PLAN §13): the shared helper's full arrow-label
+      // matrix at unit level — the bare-identifier recognition, the
+      // switch-label backward-run exclusion, and the STOP-SET rule.
+      // DECLINES (the shadow is real):
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("f = JobBuilder -> JobBuilder.newJob(x);", "JobBuilder"),
+          "the bare single-parameter lambda declines (CR5-3)");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("f = JobBuilder -> x;", "JobBuilder"),
+          "the bare lambda body need not use the parameter");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case 1 -> { f = JobBuilder -> x; } default -> 0; };",
+                  "JobBuilder"),
+          "a bare lambda inside a braced case body declines (the pairwise cell)");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case 1 -> sink((JobBuilder) -> x); default -> 0; };",
+                  "JobBuilder"),
+          "a paren lambda inside a case-body invocation declines (STOP-SET cell 2)");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case 1 -> JobBuilder -> x; default -> 0; };",
+                  "JobBuilder"),
+          "an unbraced-case-body bare lambda declines (STOP-SET cell 1)");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("foo(x, JobBuilder -> x);", "JobBuilder"),
+          "a bare lambda in an argument list declines");
+      // ADMITS (switch labels, never lambdas):
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case JobBuilder -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "an unqualified constant label admits (17-legal)");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case Other, JobBuilder -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "a multi-label admits");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case Const.JobBuilder -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "a qualified-constant label admits (the dot-extended run)");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case Const . JobBuilder -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "a whitespace-dotted qualified label admits");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case (JobBuilder) -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "a parenthesized label admits (CR5-4's finding shape)");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { case Box(JobBuilder b) -> 1; default -> 0; };"
+                      + " JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "a record-deconstruction label admits (the strict token inequality)");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake(
+                  "int y = switch (m) { default -> 0; }; JobBuilder.newJob(x);",
+                  "JobBuilder"),
+          "the default label admits");
     }));
     return tests;
   }

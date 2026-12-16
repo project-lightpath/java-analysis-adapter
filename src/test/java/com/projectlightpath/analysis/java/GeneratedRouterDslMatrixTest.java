@@ -476,6 +476,146 @@ final class GeneratedRouterDslMatrixTest {
             "the handler file's error must be visible (the TYPEVAR arm"
                 + " declined it — diagnostics: " + facts.diagnostics() + ")");
       }));
+      // CR5-1 (CodeRabbit round 5, PLAN §13): the ENCLOSING-TYPE gap —
+      // a handler returning Outer<Missing>.Inner: Inner's mirror is
+      // top-level DECLARED with no arguments of its own; Missing rides
+      // getEnclosingType(), which the pre-fix walk never visited. javac
+      // binds the method reference and reports the error only in the
+      // HANDLER file, so the config-file filter cannot see it and the
+      // pre-fix resolver minted a handler fact off an unresolved
+      // signature. RED probe: asserts the DECLINE the GREEN fold
+      // delivers.
+      tests.add(cell(row, "8e-enclosing-type-unresolved-signature-decline", () -> {
+        Path root = root(variant, pkg, "enclosing-missing");
+        write(root, "demo/Outer.java", """
+            package demo;
+            public class Outer<T> { public class Inner { } }
+            """);
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public Outer<Missing>.Inner handle(ServerRequest request) { return null; }
+            }
+            """.formatted(pkg));
+        // The wildcard return (the 8f control's shape): the config
+        // compiles CLEAN — the only path to no-fact is the walk's
+        // enclosing-type arm declining the handler's signature.
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.RequestPredicates;
+            import %s.RouterFunction;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public RouterFunction<?> routes() {
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        assertTrue(facts.frameworkFacts().stream()
+                .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+                    && item.modelRule().equals("spring-router-function")),
+            "no router-handler fact may mint (facts: " + facts.frameworkFacts() + ")");
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().equals("router_scan_source_error")
+                    && item.path().endsWith("DemoHandler.java")),
+            "the handler file's error must be visible (the enclosing-type"
+                + " arm declined it — diagnostics: " + facts.diagnostics() + ")");
+      }));
+      // CR5-1 positive control: the RESOLVED enclosing type
+      // (Outer<String>.Inner) must still MINT — the walk must not
+      // over-decline a bound inner type. Passes at RED.
+      tests.add(cell(row, "8f-enclosing-type-resolved-signature-admits", () -> {
+        Path root = root(variant, pkg, "enclosing-string");
+        write(root, "demo/Outer.java", """
+            package demo;
+            public class Outer<T> { public class Inner { } }
+            """);
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public Outer<String>.Inner handle(ServerRequest request) { return null; }
+            }
+            """.formatted(pkg));
+        // The wildcard return lets route()'s T infer to Inner (the
+        // RouterFunction<String> template cannot bind a handler
+        // returning a nested type — the config would error and the
+        // absence would pass on the error-drop, not the control).
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.RequestPredicates;
+            import %s.RouterFunction;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public RouterFunction<?> routes() {
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg));
+        assertEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE,
+            SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+      }));
+      // CR5-2 (CodeRabbit round 5, PLAN §13): the site spelling must
+      // preserve whitespace INSIDE route string literals — the pre-fold
+      // \s+ collapse rendered GET("/a  b") as GET("/a b"), so two
+      // distinct declarations could share one evidence spelling. The
+      // three probes (plain, escaped-quote, text-block) assert the
+      // verbatim double space survives. RED probes.
+      tests.add(cell(row, "13-route-literal-whitespace-preserved", () -> {
+        Path root = root(variant, pkg, "literal-whitespace");
+        write(root, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                return RouterFunctions.route(RequestPredicates.GET("/a  b"), handler::handle);"""));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertEntrypoint(facts, HANDLER_CALLEE,
+            SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+        assertTrue(facts.frameworkFacts().stream()
+                .flatMap(item -> item.evidence().stream())
+                .filter(item -> item.kind().equals("router_registration_call_site"))
+                .flatMap(item -> item.symbols().stream())
+                .anyMatch(symbol -> symbol.contains("\"/a  b\"")),
+            "the plain literal's double space must be preserved verbatim"
+                + " (symbols: " + symbols(facts) + ")");
+        Path escapeRoot = root(variant, pkg, "literal-whitespace-escape");
+        write(escapeRoot, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                return RouterFunctions.route(RequestPredicates.GET("/a\\"b  c"), handler::handle);"""));
+        SemanticCallFacts escapeFacts = routerFacts(temp, escapeRoot, true);
+        assertTrue(escapeFacts.frameworkFacts().stream()
+                .flatMap(item -> item.evidence().stream())
+                .filter(item -> item.kind().equals("router_registration_call_site"))
+                .flatMap(item -> item.symbols().stream())
+                .anyMatch(symbol -> symbol.contains("b  c") && !symbol.contains("b c")),
+            "the escaped-quote literal's interior double space must be"
+                + " preserved (symbols: " + symbols(escapeFacts) + ")");
+        Path blockRoot = root(variant, pkg, "literal-whitespace-block");
+        write(blockRoot, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                return RouterFunctions.route(RequestPredicates.GET(\"\"\"
+                    /a  b
+                    \"\"\"), handler::handle);"""));
+        SemanticCallFacts blockFacts = routerFacts(temp, blockRoot, true);
+        assertTrue(blockFacts.frameworkFacts().stream()
+                .flatMap(item -> item.evidence().stream())
+                .filter(item -> item.kind().equals("router_registration_call_site"))
+                .flatMap(item -> item.symbols().stream())
+                .anyMatch(symbol -> symbol.contains("/a  b")),
+            "the text-block literal's interior double space must be"
+                + " preserved (symbols: " + symbols(blockFacts) + ")");
+      }));
       tests.add(cell(row, "12b-route-fails-to-bind-emits-diagnostic", () -> {
         // CR3-1(a) (CodeRabbit round 3, PLAN §12.1): a config whose
         // route() call itself FAILS TO BIND — handler::nonexistent —
@@ -530,6 +670,15 @@ final class GeneratedRouterDslMatrixTest {
   private static String pkgOf(
       com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.RowSpec row) {
     return row.receiverFqn().substring(0, row.receiverFqn().lastIndexOf('.'));
+  }
+
+  /** The CR5-2 probes' rendered spelling list for assertion messages. */
+  private static String symbols(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(item -> item.kind().equals("router_registration_call_site"))
+        .flatMap(item -> item.symbols().stream())
+        .toList().toString();
   }
 
   /** The canonical router config class around one routes() return, with the config annotation chosen. */

@@ -607,21 +607,31 @@ final class GeneratedServiceLoaderMatrixTest {
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/12-owner-fqn-lookalike-decline-adapter-level", () -> {
+          // CR5-7 (CodeRabbit round 5): the negative fixture is
+          // CORRELATABLE — the lookalike carries the chain methods
+          // (findFirst) and loads demo.Api, so a WRONG admission would
+          // bind record() on the edge line and flip callSiteBound true,
+          // failing the cell (the pre-fold fixture stopped at load()
+          // and passed vacuously).
           SemanticCallFacts.Fact fact = slFact("adapter-lookalike", Map.of(
               "demo/Bridge.java", """
               package demo;
               import java.util.*;
               import static a.Tools.ServiceLoader;
-              class Bridge { void audit() { ServiceLoader.load(Object.class); } }
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
               """,
               "a/Tools.java", """
               package a;
               public class Tools {
                 public static class ServiceLoader<T> {
                   public static <S> ServiceLoader<S> load(Class<S> type) { return null; }
+                  public java.util.Optional<S> findFirst() { return java.util.Optional.empty(); }
                 }
               }
-              """), slEdge(4));
+              """,
+              "demo/Api.java", API_SOURCE), slEdge(5));
           assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
               () -> fact.limitation());
           Map<String, String> attributes = resolutionAttributes(fact);
@@ -632,15 +642,20 @@ final class GeneratedServiceLoaderMatrixTest {
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/13-module-layer-overload-skip-adapter-level", () -> {
+          // CR5-7: the correlatable chain — the module-layer overload
+          // loads demo.Api, so a WRONG overload-skip regression (the
+          // index-0 literal check broken) would bind record() on the
+          // edge line and fail the cell.
           SemanticCallFacts.Fact fact = slFact("adapter-module-layer", Map.of(
               "demo/Bridge.java", """
               package demo;
               import java.lang.ModuleLayer;
               import java.util.*;
               class Bridge {
-                void audit() { ServiceLoader.load(ModuleLayer.boot(), Object.class); }
+                void audit() { ServiceLoader.load(ModuleLayer.boot(), demo.Api.class).findFirst().ifPresent(value -> value.record()); }
               }
-              """), slEdge(5));
+              """,
+              "demo/Api.java", API_SOURCE), slEdge(5));
           assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
               () -> fact.limitation());
           Map<String, String> attributes = resolutionAttributes(fact);
