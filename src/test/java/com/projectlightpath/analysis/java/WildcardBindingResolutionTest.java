@@ -1214,6 +1214,165 @@ final class WildcardBindingResolutionTest {
             + " UNPROVABLE (admit), never a uniqueness SHADOWED decline");
   }
 
+
+  /** GROUP B / CR-…148 (kind-unknown): a single-static import of a BINARY-ONLY prefix abstains. RED-264_03 round-2 fold. */
+  @Test
+  void binaryOnlyStaticImportKindAbstains() throws IOException {
+    Path root = springRoot("binary-kind/src/main/java");
+    Path classes = temp.resolve("binary-kind/classes");
+    compileClasses(classes, "com/x",
+        "package com.x;\npublic class Constants { public static final String Query = \"q\"; }\n");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import static com.x.Constants.Query;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, null, classes, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "a binary-only prefix's member kind is unenumerable: UNPROVABLE (admit)"
+            + " — never a kind-blind NOT_WILDCARD_BOUND decline");
+  }
+
+  /** GROUP B / round-1 minor-4: a prefix naming BOTH a source type and a source package abstains. */
+  @Test
+  void bothNamespacePrefixAbstains() throws IOException {
+    Path root = root("both-namespace");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "package other carries Holder (the package resolves); the prefix names a"
+            + " package AND (through Holder) member types — ambiguous, abstain");
+  }
+
+  /** GROUP C / round-2 minor-2: an owner-chain level NOT FOUND in the file is a distinct third state (no abstention, no namesake). */
+  @Test
+  void ownerChainLevelNotFoundIsClear() throws IOException {
+    Path root = root("level-not-found");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a level whose declaration is absent from the file is CLEAR (Set.of()),"
+            + " never conflated with the abstention or a namesake");
+  }
+
+  /** GROUP C composition: a definite same-package shadow beats the collected 2b abstention (the no-arg anchor flag). */
+  @Test
+  void definiteShadowBeatsTypeParameterAbstention() throws IOException {
+    Path root = springRoot("shadow-beats-abstain/src/main/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/Query.java",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    write(root, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "the no-arg findAll() carries the 2b anchor-abstention flag, but the"
+            + " same-package Query shadow is DEFINITE and wins — the flag"
+            + " degrades only the final PROVEN");
+  }
+
+  /** GROUP D / CR-…954 (route lane): the marker evidence carries the health reasons (the fact-level propagation). */
+  @Test
+  void markerEvidenceCarriesHealthReasons() throws IOException {
+    Path root = root("health-reasons");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null,
+        temp.resolve("health-reasons/src/test/java"));
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    String reasons = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals(CALLEE))
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+    if (!reasons.contains("missing_declared_root:")) {
+      throw new AssertionError("the marker evidence must carry the health"
+          + " reasons on an unhealthy walk; got [" + reasons + "]; facts: "
+          + facts.frameworkFacts());
+    }
+  }
+
+  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
+  @Test
+  void unreadableBinaryInputFailsHealth() throws IOException {
+    Path root = root("unreadable-binary");
+    Path classes = temp.resolve("unreadable-binary/classes");
+    Files.createDirectories(classes);
+    Files.writeString(classes.resolve("broken.jar"), "not a jar");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unreadable-binary")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classes.resolve("broken.jar")))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "a declared-but-unreadable binary input fails the health gate: the"
+            + " proven verdict degrades to UNPROVABLE (never a PROVEN over an"
+            + " unenumerable shadow consult)");
+  }
+
   // ------------------------------------------------------------------
   // Harness.
   // ------------------------------------------------------------------

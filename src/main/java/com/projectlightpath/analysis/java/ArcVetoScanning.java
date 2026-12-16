@@ -43,11 +43,13 @@ final class ArcVetoScanning {
    * the member shadows at the declaration annotation for both the
    * enclosing-member and the self-member shape — "incompatible types:
    * Vetoed cannot be converted to Annotation") — such occurrences are
-   * lookalikes, not vetoes (CodeRabbit round on #226, CR-2). The
-   * shadow guards are the same single-level arms the
-   * extends-resolution uses: file-local member declarations
-   * (inherited single level), with deeper inheritance the documented
-   * house residual. Package-private consumers:
+   * lookalikes, not vetoes (CodeRabbit round on #226, CR-2). Since
+   * #264 the wildcard-bound @Vetoed rides the ladder: the rung-4
+   * ENCLOSING-CHAIN walk (single-level per lexical level, every
+   * level — GROUP A) with the occurrence-site scope key (the owner's
+   * own inherited members are out of scope at its own header,
+   * JDK-4901280); the rung-2 self-member guard keeps the #243 body
+   * scope. Package-private consumers:
    * {@link FrameworkEntrypointScanning} (the Arc bean-class shape)
    * and {@link InheritedObserverScanning} (CR-3: concrete vetoed
    * bases).

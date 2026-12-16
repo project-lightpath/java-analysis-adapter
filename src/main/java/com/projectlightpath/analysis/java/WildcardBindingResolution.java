@@ -235,8 +235,8 @@ final class WildcardBindingResolution {
    */
   private static List<String> singleStaticImportPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(file.source()));
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
     Matcher matcher = Pattern
         .compile("(?m)\\bimport\\s+static\\s+([A-Za-z_][\\w.]*)\\s*;")
@@ -339,8 +339,8 @@ final class WildcardBindingResolution {
     if (owner == null || owner.isBlank()) {
       return TypeParameterState.CLEAR;
     }
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(file.source()));
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     int cursor = owner.length();
     while (true) {
       String level = cursor == owner.length()

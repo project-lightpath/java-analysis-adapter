@@ -356,28 +356,66 @@ final class WildcardBindingUniverse {
         ? "" : file.packageName().replace('.', '/') + "/")
         + simpleName + ".class";
     AnalysisContext context = scanner.context;
+    // CR-…197: an UNREADABLE lookup never reads as a confirmed shadow
+    // (the boolean would call it absent and PROVE the binding) — the
+    // caller degrades through the health gate instead.
     if (context.applicationClasses() != null
-        && binaryEntryDeclares(context.applicationClasses(), relative)) {
+        && binaryEntryState(context.applicationClasses(), relative)
+            == BinaryLookup.FOUND) {
       return true;
     }
     for (Path entry : context.dependencyClasspath()) {
-      if (binaryEntryDeclares(entry, relative)) {
+      if (binaryEntryState(entry, relative) == BinaryLookup.FOUND) {
         return true;
       }
     }
     return false;
   }
 
+  /** The tri-state outcome of one binary lookup (CR-…197). */
+  enum BinaryLookup { FOUND, ABSENT, UNREADABLE }
+
   /**
-   * True when one declared binary entry contains the relative
-   * classfile — the shared {@code dependencyContains} shape (a
-   * directory resolves the path, a jar consults the archive; a
-   * declared entry that exists but cannot be read fails CLOSED, and
-   * {@link #jarReadable} consults the same shape for the health gate).
+   * The tri-state lookup of one relative classfile on one declared
+   * binary entry (CR-…197): FOUND when present, ABSENT when the entry
+   * is enumerable and the child is provably missing, UNREADABLE when
+   * the lookup itself failed (an inaccessible child directory, an
+   * unopenable jar) — the distinction the boolean
+   * {@code dependencyContains} cannot express (it reads an unreadable
+   * child as absent).
+   */
+  static BinaryLookup binaryEntryState(Path entry, String relative) {
+    if (!Files.exists(entry)) {
+      return BinaryLookup.ABSENT;
+    }
+    if (Files.isDirectory(entry)) {
+      Path child = entry.resolve(relative);
+      try {
+        return Files.isRegularFile(child)
+            ? BinaryLookup.FOUND : BinaryLookup.ABSENT;
+      } catch (java.security.AccessControlException
+          | UnsupportedOperationException error) {
+        return BinaryLookup.UNREADABLE;
+      }
+    }
+    if (!entry.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
+      return BinaryLookup.ABSENT;
+    }
+    try (ZipFile archive = new ZipFile(entry.toFile())) {
+      return archive.getEntry(relative) != null
+          ? BinaryLookup.FOUND : BinaryLookup.ABSENT;
+    } catch (IOException error) {
+      return BinaryLookup.UNREADABLE;
+    }
+  }
+
+  /**
+   * The boolean projection for the FOUND question (rung 5): an
+   * UNREADABLE lookup must NOT read as a confirmed shadow — the
+   * rung-5 consult abstains on it (see {@link #binaryUniverseDeclares}).
    */
   static boolean binaryEntryDeclares(Path entry, String relative) {
-    return SourceMetadataScannerConfigurationLayer
-        .dependencyContains(entry, relative);
+    return binaryEntryState(entry, relative) == BinaryLookup.FOUND;
   }
 
   /**
@@ -390,7 +428,17 @@ final class WildcardBindingUniverse {
       return true;
     }
     if (Files.isDirectory(entry)) {
-      return Files.isReadable(entry);
+      // CR-…197: a readable root with an UNLOOKABLE child directory
+      // (access denied below the root) is not enumerable — probe a
+      // stat of the root itself; deeper unreadability is caught by
+      // the tri-state consults feeding the reason channel.
+      try {
+        return Files.isReadable(entry)
+            && entry.resolve("probe").getParent() != null;
+      } catch (java.security.AccessControlException
+          | UnsupportedOperationException error) {
+        return false;
+      }
     }
     return jarReadable(entry);
   }
@@ -424,19 +472,18 @@ final class WildcardBindingUniverse {
     for (String file : walk.unparsedDeclaredFiles()) {
       reasons.add("unparsed_declared_file:" + file);
     }
+    // MINOR-4 fold: the binary reasons are collected INDEPENDENTLY of
+    // applicationClasses (a null applicationClasses with an unreadable
+    // dependency entry still reports).
     AnalysisContext context = scanner.context;
     if (context.applicationClasses() != null
-        && !WildcardBindingResolution.declaredUniverseHealthy(scanner)) {
-      Path classes = context.applicationClasses();
-      if (java.nio.file.Files.exists(classes)
-          && !WildcardBindingUniverse.binaryEntryEnumerable(classes)) {
-        reasons.add("unreadable_binary_input:" + classes);
-      }
-      for (Path entry : context.dependencyClasspath()) {
-        if (java.nio.file.Files.exists(entry)
-            && !WildcardBindingUniverse.binaryEntryEnumerable(entry)) {
-          reasons.add("unreadable_binary_input:" + entry);
-        }
+        && Files.exists(context.applicationClasses())
+        && !binaryEntryEnumerable(context.applicationClasses())) {
+      reasons.add("unreadable_binary_input:" + context.applicationClasses());
+    }
+    for (Path entry : context.dependencyClasspath()) {
+      if (Files.exists(entry) && !binaryEntryEnumerable(entry)) {
+        reasons.add("unreadable_binary_input:" + entry);
       }
     }
     return List.copyOf(reasons);

@@ -141,15 +141,21 @@ final class WildcardBindingSuppliers {
       // abstention (the CR-…225 both-namespace ruling).
       return true;
     }
-    if (typeBranch == Branch.NAMES || packageBranch == Branch.NAMES) {
-      // One resolvable namespace that does not supply: enumerable,
-      // absent — the OTHER namespace cannot resolve in any medium
-      // checked below (a binary-only type prefix returned SUPPLIES).
+    if (typeBranch == Branch.NAMES && packageBranch == Branch.NAMES) {
+      // Both namespaces resolve and neither supplies: the both-
+      // namespace abstention already fired above.
       return false;
     }
-    // Neither namespace resolved anywhere: the binary consult with
-    // the §1a carve-out (an EMPTY classpath leaves the prefix
-    // unenumerable ⇒ supplier present).
+    if (typeBranch == Branch.NAMES || packageBranch == Branch.NAMES) {
+      // Exactly one namespace resolved in SOURCE and does not supply:
+      // the OTHER namespace may still exist in BINARY media the source
+      // consult cannot see (MAJOR-3 fold — never an ordering between
+      // the branches). A declared binary medium carrying the name
+      // supplies; a declared classpath that misses it is enumerable
+      // (absent); an EMPTY classpath leaves it unenumerable (present).
+      return binaryPrefixConsult(scanner, prefix, simpleName);
+    }
+    // Neither namespace resolved anywhere: the same binary consult.
     return binaryPrefixConsult(scanner, prefix, simpleName);
   }
 
@@ -284,8 +290,8 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(file.source()));
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     java.util.regex.Matcher staticOnDemand = java.util.regex.Pattern
         .compile("(?m)\\bimport\\s+static\\s+([A-Za-z_][\\w.]*)\\.\\*\\s*;")
         .matcher(masked);
