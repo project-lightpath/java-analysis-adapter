@@ -60,8 +60,9 @@ public final class MiniBeanDefinition {
     return supplierPresent ? (Runnable) () -> {} : null;
   }
 
-  /** CodeRabbit round-18: explicitly configured constructor argument values. */
-  public boolean hasConstructorArguments() {
+  /** CodeRabbit round-20: Spring 5.3.31's accessor is
+   *  hasConstructorArgumentValues() (BeanDefinition). */
+  public boolean hasConstructorArgumentValues() {
     return constructorArguments;
   }
 

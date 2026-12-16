@@ -288,10 +288,14 @@ into `context.json` belongs to project-lightpath/java-analysis-adapter-demo
 (separate repo, PLAN-102 precedent). This PR's EVIDENCE step runs the demo
 locally with the harness merged in a scratch context to demonstrate the
 acceptance; the demo-repo PR is a named follow-up. Acceptance therefore
-spans TWO PRs: this one closes the capture mechanism and the grading
-proof in-repo (G1/G2) plus the scratch EVIDENCE run; the shippable
-`run-demo.sh` grades `proven_by_composition` only after the demo-repo
-follow-up lands (F11).
+spans MULTIPLE PRs: this one (part A, PR #269) closes the CAPTURE
+mechanism; the grading guard and the G matrix live in part B (#271,
+merged); the binding-metadata characterization scenarios in part C
+(#285, merged); the shippable `run-demo.sh` grades
+`proven_by_composition` only after the demo-repo follow-up lands
+(F11). Reviewers seeking the grading/evidence acceptance should look
+at parts B/C and the sibling plan record, not this checkout (the D3
+guard and G cells are named in PLAN-269's out-of-scope section).
 
 ## Test matrix (equivalence classes)
 
@@ -311,8 +315,11 @@ New `SpringBindingMetadataCaptureTest` (harness emitter, stub-backed):
 - H6 ambiguous multi-candidate type: no binding row (abstention).
 - H7 `ObjectProvider`/`Provider` parameter: no binding row.
 - H8 collection/array/map injection: no binding row.
-- H9 generics: parameter `CrudRepository<Account,Long>` erased to
-  `CrudRepository`.
+- H9 generics: an ABSTENTION cell (round-6 rework) — a raw
+  repository bean cannot establish generic compatibility for a
+  parameterized `CrudRepository<Account,Long>` member, so ZERO binding
+  rows are emitted; the erased `injectionType` spelling of a COMPATIBLE
+  binding is pinned by H36b instead.
 - H10 context refresh failure: `runCapture` returns non-zero, stderr
   carries the message, and no output file exists (R2-4).
 - H11 boundary probes (AGENTS boundary rule): empty app-packages list

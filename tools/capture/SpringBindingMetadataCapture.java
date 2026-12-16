@@ -226,8 +226,12 @@ public final class SpringBindingMetadataCapture {
     }
   }
 
-  /** Derives the property name from a setter name (setRepo → repo); null
-   *  when the name is not a setter shape. */
+  /**
+   * Derives the property name from a setter name (setRepo → repo) using
+   * JavaBeans decapitalization (CodeRabbit round-20): two leading capitals
+   * stay (setURL → URL), one capital lowercases (setRepo → repo) —
+   * Introspector.decapitalize semantics; null when not a setter shape.
+   */
   private static String setterPropertyName(String methodName) {
     if (methodName == null || methodName.length() <= 3
         || !methodName.startsWith("set")) {
@@ -237,10 +241,45 @@ public final class SpringBindingMetadataCapture {
     if (!Character.isUpperCase(first)) {
       return null;
     }
-    if (methodName.length() == 4) {
-      return String.valueOf(Character.toLowerCase(first));
+    String remainder = methodName.substring(3);
+    if (remainder.length() > 1 && Character.isUpperCase(remainder.charAt(1))) {
+      // JavaBeans: "URL" stays "URL".
+      return remainder;
     }
-    return Character.toLowerCase(first) + methodName.substring(4);
+    return Character.toLowerCase(first) + remainder.substring(1);
+  }
+
+  /**
+   * True when the existing registry value is Spring's NullBean sentinel
+   * (CodeRabbit round-20): a null-returning @Bean producer leaves a
+   * NullBean cached — the bean was NOT injected, so it is not an active
+   * instance. Read via a reflective isSingleton(name) on the registry
+   * value when obtainable; absent surfaces read as not-null-bean. The
+   * check never calls getBean.
+   */
+  private static boolean isNullBean(Object factory, String name) {
+    try {
+      Object singleton = factory.getClass()
+          .getMethod("getSingleton", String.class).invoke(factory, name);
+      if (singleton == null) {
+        return false;
+      }
+      Method isSingletonMethod = null;
+      for (Method method : singleton.getClass().getMethods()) {
+        if (method.getName().equals("isNullBean")
+            && method.getParameterCount() == 0) {
+          isSingletonMethod = method;
+          break;
+        }
+      }
+      if (isSingletonMethod == null) {
+        return false;
+      }
+      Object result = isSingletonMethod.invoke(singleton);
+      return Boolean.TRUE.equals(result);
+    } catch (Throwable noSurface) {
+      return false;
+    }
   }
 
   /**
@@ -266,10 +305,13 @@ public final class SpringBindingMetadataCapture {
    * hasConstructorArguments() on the definition. Absent methods read as
    * none.
    */
-  private static boolean hasConfiguredConstructorArguments(Object definition) {
+  private static boolean hasConstructorArgumentValues(Object definition) {
     try {
-      Object configured =
-          definition.getClass().getMethod("hasConstructorArguments").invoke(definition);
+      // CodeRabbit round-20: Spring 5.3.31's accessor is
+      // hasConstructorArgumentValues() (BeanDefinition), not
+      // hasConstructorArguments().
+      Object configured = definition.getClass()
+          .getMethod("hasConstructorArgumentValues").invoke(definition);
       return Boolean.TRUE.equals(configured);
     } catch (Throwable noSurface) {
       return false;
@@ -332,7 +374,11 @@ public final class SpringBindingMetadataCapture {
     Set<String> activeAppBeans = new LinkedHashSet<>();
     for (String name : names) {
       Object definition = invoke(factory, "getBeanDefinition", name);
-      if (definition == null || !((Boolean) invoke(definition, "isSingleton"))) {
+      // CodeRabbit round-20: scope and laziness come from the MERGED
+      // definition — inherited settings survive the merge.
+      Object loop1Merged = mergedDefinition(factory, name, definition);
+      if (loop1Merged == null || definition == null
+          || !((Boolean) invoke(loop1Merged, "isSingleton"))) {
         // Non-singleton scopes are a declared abstention: the instantiation
         // probes below are singleton-only, so an active flag for a
         // prototype would synthesize a negative observation.
@@ -440,7 +486,8 @@ public final class SpringBindingMetadataCapture {
       if (!insideAppPackages(productType.getName(), packages)) {
         continue;
       }
-      boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name);
+      boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name)
+          && !isNullBean(factory, name);
       if (instantiated) {
         activeAppBeans.add(name);
       }
@@ -566,7 +613,8 @@ public final class SpringBindingMetadataCapture {
         // can produce non-singleton products).
         return null;
       }
-      boolean eager = isEagerFactory(factoryInstance, definition);
+      boolean eager = isEagerFactory(factoryInstance,
+          mergedDefinition(factory, name, definition));
       active = eager || inboundEdges.contains(name);
       if (!active) {
         // A plain (non-eager) FactoryBean's product is created on demand
@@ -859,7 +907,7 @@ public final class SpringBindingMetadataCapture {
       // whole constructor when any argument value is configured (on the
       // MERGED definition — parent values survive the merge); fields and
       // methods keep scanning.
-      if (chosen != null && hasConfiguredConstructorArguments(mergedDefinition)) {
+      if (chosen != null && hasConstructorArgumentValues(mergedDefinition)) {
         chosen = null;
       }
       // H42: a non-static inner class with a generic-signature constructor
@@ -1715,6 +1763,14 @@ public final class SpringBindingMetadataCapture {
         return;
       }
     }
+    // CodeRabbit round-20: a BARE type-variable member (T repo on
+    // Service<T extends Repo>) resolves against the INSTANCE class in
+    // Spring — a registered OrderRepo does not satisfy UserService's
+    // UserRepo-bound T. The erased lookup cannot see the binding, so the
+    // point abstains.
+    if (declaredGenericType instanceof TypeVariable) {
+      return;
+    }
     // CodeRabbit round-13: an @Bean method returning a FactoryBean is the
     // SAME factory shape in the binding pass — the candidate pass's
     // classification applies here too (the definition's bean class is the
@@ -1766,9 +1822,11 @@ public final class SpringBindingMetadataCapture {
       }
     } else {
       if (!(((Boolean) invoke(definition, "isSingleton"))
-          && ((Boolean) invoke(factory, "containsSingleton", bound)))) {
-        // Non-singleton or lazy-uninstantiated bound bean: no fabricated
-        // active row (H17, H20).
+          && ((Boolean) invoke(factory, "containsSingleton", bound))
+            && !isNullBean(factory, bound))) {
+        // Non-singleton, lazy-uninstantiated, or Spring's NullBean sentinel
+        // (a null-returning producer): no fabricated active row (H17, H20,
+        // CodeRabbit round-20).
         return;
       }
     }

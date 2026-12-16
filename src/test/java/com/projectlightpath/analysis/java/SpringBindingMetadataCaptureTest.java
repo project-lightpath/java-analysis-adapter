@@ -77,11 +77,12 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("demo.AccountService", binding.path("injectionOwner").asText());
     assertEquals("<init>", binding.path("injectionMember").asText());
     assertEquals("demo.AccountRepository", binding.path("injectionType").asText());
-    assertTrue(binding.path("parameterIndex").isIntegralNumber()
-        || (binding.path("parameterIndex").isNumber()),
+    assertTrue(binding.path("parameterIndex").isIntegralNumber(),
         "the emitter must WRITE the constructor parameter index (Jackson"
             + " missing-node asInt() would return 0 and hide its absence)");
-    assertEquals(0, binding.path("parameterIndex").asInt());
+    assertEquals(java.math.BigInteger.ZERO,
+        binding.path("parameterIndex").bigIntegerValue(),
+        "the index is exactly integer zero (asInt() narrows 4294967296)");
     assertEquals("accountRepository", binding.path("candidateId").asText());
     assertTrue(binding.path("selected").asBoolean());
     assertTrue(binding.path("active").asBoolean());
@@ -1996,9 +1997,12 @@ class SpringBindingMetadataCaptureTest {
                 + "}\n")
         .appPackages("demo")
         .outputOverride(relative.toString()));
-    assertEquals(0, run.exitCode(), "a relative output path must capture");
-    assertTrue(Files.exists(relative));
-    Files.deleteIfExists(relative);
+    try {
+      assertEquals(0, run.exitCode(), "a relative output path must capture");
+      assertTrue(Files.exists(relative));
+    } finally {
+      Files.deleteIfExists(relative);
+    }
   }
 
   /** H56: the package gate applies to the DECLARED producer identity — a
@@ -2814,18 +2818,24 @@ class SpringBindingMetadataCaptureTest {
     assertFalse(Files.exists(run.outputFile()));
   }
 
-  /** Round-13 review item 4: a path containing a TEMPLATE TOKEN
-   *  round-trips — the single-pass substitution never rescans the
-   *  serialized replacement (the sequential chain corrupted it). */
+  /** Round-13 review item 4 (round-20 dual-token strengthening): paths
+   *  containing DIFFERENT template tokens round-trip — the source root is
+   *  named @CLS@ and the classes path @SRC@, so either order of a
+   *  sequential .replace chain rewrites one of them; the single-pass
+   *  substitution keeps both intact. */
   @Test
   void h12cTokenBearingPathRoundTrips() throws Exception {
-    Path tokeny = Files.createDirectories(temp.resolve("@SRC@"));
+    Path sourceRoot = Files.createDirectories(temp.resolve("@CLS@"));
+    Path classes = Files.createDirectories(sourceRoot.resolve("@SRC@"));
     String document = minimalContextDocument(JSON.createObjectNode(),
-        tokeny, tokeny, tokeny);
+        sourceRoot, classes, sourceRoot);
     JsonNode parsed = JSON.readTree(document);
-    assertEquals(tokeny.toString(),
+    assertEquals(sourceRoot.toString(),
         parsed.path("sourceRoots").get(0).path("path").asText(),
-        "a path containing a template token must round-trip");
+        "the @CLS@-named source root must round-trip");
+    assertEquals(classes.toString(),
+        parsed.path("applicationClasses").asText(),
+        "the @SRC@-named classes path must round-trip");
   }
 
   /** Round-12 review item 5: pin the JSON path escaping directly — a
@@ -3468,6 +3478,106 @@ class SpringBindingMetadataCaptureTest {
             + " overridden setter abstains");
   }
 
+  /** H88: JavaBeans decapitalization — setURL maps to the property URL,
+   *  so an explicit `URL` value overrides the setter; setRepo maps to
+   *  repo (CodeRabbit round-20). */
+  @Test
+  void h88JavaBeansDecapitalizationForExplicitProperty() throws Exception {
+    JsonNode urlCase = capture(new Fixture()
+        .explicitPropertyBean("service", "demo.UrlService",
+            new String[] {"repo", "other"}, "URL")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class UrlService {\n"
+                + "  @Autowired public void setURL(Repo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, urlCase.path("resolvedBindings").size(),
+        "the URL property value overrides setURL — only the field binds");
+
+    JsonNode repoCase = capture(new Fixture()
+        .explicitPropertyBean("service", "demo.RepoService",
+            new String[] {"repo", "other"}, "repo")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class RepoService {\n"
+                + "  @Autowired public void setRepo(Repo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, repoCase.path("resolvedBindings").size(),
+        "the repo property value overrides setRepo — only the field binds");
+  }
+
+  /** H89: a null-returning producer caches Spring'"'"'s NullBean sentinel —
+   *  the bean was NOT injected, so neither the candidate row nor a binding
+   *  to it is active (CodeRabbit round-20). */
+  @Test
+  void h89NullBeanSentinelAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .nullBean("repoBean", "demo.Repo", new String[] {})
+        .bean("service", "demo.NullBeanService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NullBeanService {\n"
+                + "  @Autowired(required = false) Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "repoBean");
+    assertFalse(row.path("active").asBoolean(),
+        "a NullBean sentinel is not an injected instance");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "and no binding is attributed to it");
+  }
+
+  /** H90: a BARE type-variable member (T repo on Service<T extends Repo>)
+   *  resolves against the instance class in Spring — the erased lookup
+   *  cannot see the binding, so the point abstains (CodeRabbit
+   *  round-20). */
+  @Test
+  void h90BareTypeVariableMemberAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("userService", "demo.UserService", new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class OrderRepo implements Repo {}\n",
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service<T extends Repo> {\n"
+                + "  @Autowired(required = false) T repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class UserService extends Service<demo.UserRepo> {\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo {}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a bare type-variable member abstains — the erased lookup cannot"
+            + " see the instance-class binding");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
@@ -3776,6 +3886,13 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-20: a null-returning producer (NullBean sentinel). */
+    Fixture nullBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "nullBean", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-19: a child bean with a parent property value. */
     Fixture parentPropertyBean(String name, String type, String[] dependencies,
         String parentName, String propertyName) {
@@ -3931,16 +4048,25 @@ class SpringBindingMetadataCaptureTest {
     if (compiler == null) {
       throw new IllegalStateException("a JDK compiler is required for the capture test lane");
     }
+    // CodeRabbit round-20: a FRESH EMPTY directory, not "" — OpenJDK 17
+    // treats an empty -classpath as the working directory, so a stray
+    // compiled stub in the checkout would satisfy a direct reference and
+    // pass the standalone check. --release 8 pins the harness's Java-8
+    // source floor mechanically (the plan's R8-8 language rule).
+    Path emptyClasspath;
+    try {
+      emptyClasspath = Files.createTempDirectory(temp, "empty-cp-");
+    } catch (IOException emptyDirFailure) {
+      throw new IllegalStateException(emptyDirFailure);
+    }
     try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
       boolean harnessCompiled = compiler.getTask(
           null,
           fileManager,
           null,
-          // --release 8 pins the harness's Java-8 source floor mechanically
-          // (the plan's R8-8 language rule): a record, text block, or switch
-          // expression sneaking into the harness fails THIS compile; the
-          // empty -classpath and -sourcepath pin its standalone contract.
-          List.of("--release", "8", "-classpath", "", "-sourcepath", "",
+          List.of("--release", "8",
+              "-classpath", emptyClasspath.toString(),
+              "-sourcepath", emptyClasspath.toString(),
               "-d", classes.toString()),
           null,
           fileManager.getJavaFileObjectsFromFiles(List.of(harnessSource.toFile()))).call();
@@ -4003,6 +4129,8 @@ class SpringBindingMetadataCaptureTest {
     Method addParentPropertyBean = factory.getClass().getMethod(
         "addParentPropertyBean", String.class, Class.class, String[].class,
         String.class, String.class);
+    Method addNullBean = factory.getClass().getMethod(
+        "addNullBean", String.class, Class.class, String[].class);
     Method addSupplierFactoryBean = factory.getClass().getMethod(
         "addSupplierFactoryBean", String.class, Class.class, Class.class,
         Class.class);
@@ -4041,6 +4169,8 @@ class SpringBindingMetadataCaptureTest {
       } else if ("parentProperty".equals(mode)) {
         addParentPropertyBean.invoke(factory, name, type, deps, "parentDef",
             row[4]);
+      } else if ("nullBean".equals(mode)) {
+        addNullBean.invoke(factory, name, type, deps);
       } else if ("supplierFactory".equals(mode)) {
         addSupplierFactoryBean.invoke(factory, name, type,
             loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));

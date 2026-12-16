@@ -92,6 +92,18 @@ product of `@Bean` still emits its `.`-spelled identity).
 
 ### CR2 (Major, line 157) — factory-method rows use the configuration class as product identity
 
+> **Historical note (CodeRabbit round-20)**: the fix below is the ROUND-1
+> text and describes the intermediate runtime-product identity. The
+> CURRENT behavior (rounds 9-12) is: a producer row is gated on and
+> carries its DECLARED factory-method return type (PLAN-258 D2's own
+> text) — `@Bean Gateway gateway()` returning `demo.StripeGateway` emits
+> `candidateType=demo.Gateway` and is excluded under
+> `--app-packages=demo` when Gateway is vendor-declared (H56); the
+> runtime product class remains only the member-discovery target and the
+> generated-class exclusion. The declared identity is resolved through
+> the user configuration class (the CGLIB walk) and the hierarchy
+> (inherited/default methods, round-16).
+
 For a `@Bean` bean (static or instance), Spring's bean definition carries
 the CONFIGURATION class as `getBeanClassName()`. Lines 152-158 then
 override `identityType` to the config class, so `candidateRow` emits
@@ -157,10 +169,15 @@ extends `RepositoryFactoryBeanSupport`, which implements plain
   PRODUCT-dereference interaction fully creates the product first
   (autowiring the product, `@DependsOn`'s plain `getBean(dep)`,
   post-processor/Aware callbacks receiving the product). One exotic
-  interaction does NOT: `&`-factory dereference (`getBean("&repo")`, a
-  `BeanFactoryAware` bean, `@Qualifier("&repo")` injection) records the
-  edge under the plain name while creating only the factory — declared
-  residual (round-3 finding 4, see residuals). Therefore:
+  interaction does NOT: an explicitly registered PLAIN-NAME dependency
+  that never obtained the product (a custom caller, or — per the
+  round-20 correction of the round-3 wording — a `&`-factory
+  dereference: `registerDependentBean` resolves aliases but does NOT
+  strip `&`, so a recorded `&widget` edge does not satisfy the plain
+  `widget` check and is NOT in this bucket; the residual is the caller
+  who registers a plain-name dependency without obtaining the product) —
+  declared residual (round-3 finding 4, round-20 corrected, see
+  residuals). Therefore:
   - factory instance ABSENT (`getSingleton(name)` null) → **abstain (no
     row)** (CodeRabbit re-review follow-up): the product's scope is a
     factory-instance method (`isSingleton()`), so an absent factory
