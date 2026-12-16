@@ -241,6 +241,16 @@ refreshed at WMC 64 — the containment/record folds dropped the
 ladder's weight). Gates green on the final tree: adapter-test zero
 failures, java-lint PASS, adapter-coverage PASS (both JVM lanes).
 
+**Round-4 closing verification** (fresh-eyes subagent over the GREEN
+tree): all eight groups verified landed as written; one MAJOR folded
+(GREEN_264_08 — `accessibleStaticFieldOnPrefix` matched the name in
+TYPE position, not the declarator's own name; the declarator
+discipline now requires `=`/`;` to follow and no `.` to precede, and
+the `static Path lookup;` shape abstains per P10) plus the third
+import extractor widened (TextLayer05's `importsCdiProducer`), the
+P11/P11b receipts documented, and the bounded-generics walk guard
+added. Gates re-run green on the closing tree.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
