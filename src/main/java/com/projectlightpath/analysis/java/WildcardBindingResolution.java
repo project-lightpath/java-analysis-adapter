@@ -113,9 +113,14 @@ final class WildcardBindingResolution {
     }
     // Rung 2b — type parameters (before rung 2: a co-presence is
     // error-typed, never a member shadow — javac-probed, P1/P2/P5).
-    if (typeParameterNamesake(file, owner, simpleName, method)) {
-      return Verdict.UNPROVABLE;
-    }
+    // The ABSTENTION (an unestablishable clause — e.g. a no-argument
+    // method's anchor, CR-…125's own "return null when the header
+    // cannot be established") is COLLECTED, not returned: a definite
+    // shadow at any later rung still wins (the plan's
+    // definite-beats-abstention rule); the flag degrades only the
+    // final PROVEN.
+    boolean typeParameterAbstained =
+        typeParameterNamesake(file, owner, simpleName, method);
     // Rung 2 — the in-file namesakes (the #246-B guard, scope-aware).
     if (inFileNamesake(file, owner, rawBlock, simpleName, headerScoped)) {
       return Verdict.SHADOWED;
@@ -149,8 +154,10 @@ final class WildcardBindingResolution {
     }
     // Rung 8 — proven (rung 7's health gates ran inside rungs 3's
     // degradation; a fully clear walk with an unhealthy gate cannot
-    // reach PROVEN — the final gate below).
-    if (!declaredUniverseHealthy(scanner)) {
+    // reach PROVEN — the final gate below). The 2b abstention flag
+    // degrades the final PROVEN — an unestablishable clause scope
+    // can never prove the binding.
+    if (!declaredUniverseHealthy(scanner) || typeParameterAbstained) {
       return Verdict.UNPROVABLE;
     }
     return Verdict.PROVEN_CANONICAL;
@@ -272,14 +279,17 @@ final class WildcardBindingResolution {
   // ------------------------------------------------------------------
 
   /**
-   * TRUE when an in-scope type parameter carries the name, or the
-   * clause cannot be parsed (the ABSTENTION — never fall through
-   * toward PROVEN; REVIEW_264 MAJOR-1). The METHOD'S own clause parses
-   * LAZILY through {@link JavacTypeParameterClause} (declarator-
-   * anchored with the method's own name verified — an overload's
-   * clause can never apply; balanced; fail-closed). A no-argument
-   * method's anchor is unestablishable ⇒ abstain. The OWNER CHAIN's
-   * class clauses parse through {@code typeClauseNames}.
+   * TRUE when an in-scope type parameter carries the name, OR the
+   * clause scope cannot be established (the ABSTENTION — an
+   * unparseable or unanchorable clause can never prove the binding;
+   * REVIEW_264 MAJOR-1 + CR-…125). The caller COLLECTS the flag: a
+   * definite shadow at a later rung still wins, the flag degrades
+   * only the final PROVEN. The METHOD'S own clause parses LAZILY
+   * through {@link JavacTypeParameterClause} (declarator-anchored
+   * with the method's own name verified — an overload's clause can
+   * never apply; balanced; fail-closed). A no-argument method's
+   * parameter-content anchor is unestablishable ⇒ the flag. The
+   * OWNER CHAIN's class clauses parse through {@code typeClauseNames}.
    */
   private static boolean typeParameterNamesake(
       SourceMetadataScannerState.SourceFile file,
