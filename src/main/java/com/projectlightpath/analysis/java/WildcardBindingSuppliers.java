@@ -155,11 +155,6 @@ final class WildcardBindingSuppliers {
       // abstention (the CR-…225 both-namespace ruling).
       return true;
     }
-    if (typeBranch == Branch.NAMES && packageBranch == Branch.NAMES) {
-      // Both namespaces resolve and neither supplies: the both-
-      // namespace abstention already fired above.
-      return false;
-    }
     if (typeBranch == Branch.NAMES || packageBranch == Branch.NAMES) {
       // Exactly one namespace resolved in SOURCE and does not supply:
       // the OTHER namespace may still exist in BINARY media the source
