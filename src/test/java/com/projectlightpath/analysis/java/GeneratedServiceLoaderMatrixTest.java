@@ -182,10 +182,13 @@ final class GeneratedServiceLoaderMatrixTest {
                 public void record() { }
               }
               """));
-          // Compile the provider + its interface so the eligibility
-          // gate can constructor-test the class from applicationClasses
-          // (the e2e valid-wildcard analog: the compiled fixture IS the
-          // classpath backing).
+          // Compile the provider + its interface into applicationClasses
+          // (the e2e valid-wildcard analog). The eligibility gate
+          // actually resolves through the SOURCE arm (the javac index —
+          // ProviderImpl is also a selected source); the classfile arm
+          // is the fallback the compile keeps honest. The Scan is
+          // hand-built (a classpath-backed descriptor) rather than
+          // discovered — acceptable at resolution level.
           RegistrationCallSiteMatrixSupport.compile(
               List.of(temp.resolve("provider-bound/src/main/java/demo/Api.java"),
                   temp.resolve("provider-bound/src/main/java/demo/ProviderImpl.java")),
@@ -209,19 +212,32 @@ final class GeneratedServiceLoaderMatrixTest {
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/8-provider-lane-explicit-loader-stays-possible", () -> {
           // CR-m3: the matched pair's other half — the SAME provider
-          // shape with an EXPLICIT class loader stays POSSIBLE (the
-          // explicitClassLoader conjunct blocks promotion); this cell
-          // fails if the lane ever ignores the flag.
+          // shape (the compiled provider + interface, the chained
+          // .findFirst().ifPresent(value -> value.record()) statement,
+          // the classpath descriptor) with the ONLY difference the
+          // two-arg explicit-loader load: the explicitClassLoader
+          // conjunct is the SOLE blocker — deleting it flips this cell
+          // to DEFINITE and fails it.
           SourceMetadataScanner scanner = scanner("provider-explicit", """
               package demo;
               import java.util.*;
               class Bridge {
-                void audit() {
-                  ServiceLoader.load(demo.Api.class, Bridge.class.getClassLoader());
-                }
+                void audit() { ServiceLoader.load(demo.Api.class, Bridge.class.getClassLoader())
+                    .findFirst().ifPresent(value -> value.record()); }
               }
-              interface Api { }
-              """);
+              """, Map.of("demo/Api.java", """
+              package demo;
+              public interface Api { void record(); }
+              """, "demo/ProviderImpl.java", """
+              package demo;
+              public class ProviderImpl implements Api {
+                public void record() { }
+              }
+              """));
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(temp.resolve("provider-explicit/src/main/java/demo/Api.java"),
+                  temp.resolve("provider-explicit/src/main/java/demo/ProviderImpl.java")),
+              temp.resolve("provider-explicit/classes"));
           ServiceLoaderDescriptorScanner.Scan scan = new ServiceLoaderDescriptorScanner.Scan(
               List.of(new ServiceLoaderDescriptorScanner.Descriptor(
                   "demo.Api", List.of("demo.ProviderImpl"),
@@ -240,36 +256,54 @@ final class GeneratedServiceLoaderMatrixTest {
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/9-sl-edge-present-skips-router-duplicate", () -> {
-          // CR-M5 §10.1(c) paired receipt (the fold implementation
-          // review's pin): when ServiceLoader edges exist, the router
-          // channel is SKIPPED — the withSourceDiagnostics lane covers
-          // every error file plus the compile-wide failure (the
-          // one-shared-rule dedup); no duplicate router diagnostic is
-          // emitted.
-          SourceMetadataScanner scanner = scanner("dedup-pair", """
+          // CR-M5 §10.1(c) paired receipt (fold review rounds 2-3): the
+          // fixture is a GENUINE dropped router candidate — a route()
+          // registration inside an ERRORING RouteConfig. The with-SL arm
+          // asserts the router channel is SKIPPED (the
+          // withSourceDiagnostics lane owns the diagnostic — the
+          // one-shared-rule dedup); the no-SL control asserts the
+          // router_scan_source_error EMITS. Deleting the skip fails
+          // BOTH arms (the with-SL assert on the duplicate, the
+          // control by no longer being the sole difference).
+          Path dedupRoot = temp.resolve("dedup-pair");
+          Path dedupSource = dedupRoot.resolve("src/main/java");
+          RegistrationCallSiteMatrixSupport.routerStubs(dedupSource, "servlet");
+          RegistrationCallSiteMatrixSupport.springContextStubs(dedupSource);
+          RegistrationCallSiteMatrixSupport.write(dedupSource, "demo/DemoHandler.java", """
               package demo;
-              import java.util.*;
-              class Bridge {
-                void audit() {
-                  Missing value;
-                  ServiceLoader.load(Object.class);
+              import org.springframework.web.servlet.function.ServerRequest;
+              public class DemoHandler {
+                public String handle(ServerRequest request) { return "x"; }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(dedupSource, "demo/RouteConfig.java", """
+              package demo;
+              import org.springframework.web.servlet.function.RequestPredicates;
+              import org.springframework.web.servlet.function.RouterFunction;
+              import org.springframework.web.servlet.function.RouterFunctions;
+              import org.springframework.context.annotation.Bean;
+              import org.springframework.context.annotation.Configuration;
+              @Configuration
+              public class RouteConfig {
+                private final DemoHandler handler = new DemoHandler();
+                @Bean
+                public RouterFunction<String> routes() {
+                  Missing undefined = null;
+                  return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
                 }
               }
               """);
-          // SPRING_BOOT context (the router channel's gate — a QUARKUS
-          // context would pass vacuously on the framework gate).
           AnalysisContext context = AnalysisContext.builder()
               .id("dedup-pair")
               .framework(AnalysisContext.Framework.SPRING_BOOT)
               .frameworkVersion("2.7.18")
               .fixtureId("k267-sl-matrix")
               .javaRelease(17)
-              .repositoryRoot(scanner.context.repositoryRoot())
-              .applicationClasses(scanner.context.applicationClasses())
+              .repositoryRoot(dedupRoot)
+              .applicationClasses(dedupRoot.resolve("classes"))
               .selectedProfile("test")
               .analysisScope(AnalysisContext.Scope.PRODUCTION)
-              .sourceRoot("src/main/java",
-                  scanner.context.includedSourceRoots().get(0).path(),
+              .sourceRoot("src/main/java", dedupSource,
                   AnalysisContext.Scope.PRODUCTION, true)
               .dependencyClasspathRequired(false)
               .provenance(AnalysisContext.Provenance.forTesting())
@@ -286,16 +320,13 @@ final class GeneratedServiceLoaderMatrixTest {
                   context, springScanner, withSlEdge).isEmpty(),
               "an SL-edge scan must not carry duplicate router"
                   + " diagnostics (the SL lane owns them)");
-          // The positive control: NO SL edge → the router channel emits
-          // (the error file is a dropped router candidate source... the
-          // plain-Bridge case has no route() call, so the dropped set is
-          // empty — the control asserts the channel simply runs).
           AnalysisGraph withoutSlEdge = new AnalysisGraph(
               List.of(), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 0, 0);
           assertTrue(AdapterScanDiagnostics.routerDiagnostics(
-                  context, springScanner, withoutSlEdge).isEmpty(),
-              "no router sites were dropped in this fixture — the clean"
-                  + " channel emits nothing either");
+                  context, springScanner, withoutSlEdge).stream()
+                  .anyMatch(item -> item.code().equals("router_scan_source_error")),
+              "the no-SL-edge control must EMIT the router diagnostic"
+                  + " (the skip rule is the only difference between the arms)");
         }));
   }
 

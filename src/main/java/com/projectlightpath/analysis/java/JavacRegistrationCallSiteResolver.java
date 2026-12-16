@@ -98,7 +98,13 @@ final class JavacRegistrationCallSiteResolver {
    * probe cell receipt: both @Component and @Configuration are the
    * canonical router-config idioms; @Configuration is meta-annotated
    * @Component in real Spring, but a mirror check sees only the direct
-   * annotation, so both FQNs are listed).
+   * annotation, so both FQNs are listed). NARROWER-THAN-SPRING
+   * DISCLOSURE (fold impl review round 3, the §4.2 N-disclosure
+   * style): a @Bean router method inside a @Controller/@Service/
+   * @Repository/@RestController class DECLINES — the mirror check sees
+   * the direct annotation only, never the meta-annotation chain. An
+   * over-decline in the safe direction; widening to the full derived
+   * stereotype set is a follow-up decision, never silent.
    */
   private static final List<String> ROUTER_COMPONENT_FAMILY = List.of(
       "org.springframework.stereotype.Component",
