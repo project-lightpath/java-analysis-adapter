@@ -748,3 +748,49 @@ adversarially reviewed, gated on helios08 (local fallback during its
 DNS outage), replied inline, and left for CodeRabbit to resolve. The H
 lane grew from 47 to 119 cells; the harness is 1740 lines; the
 declared residuals are enumerated in PLAN-269 and above.
+
+## CodeRabbit re-review round 18 (head 7cbcee42, 08:41Z)
+
+Eight findings — all fixed in `f9d35eb1` (RED verified by stashing the
+harness):
+
+1. **H1 explicit parameterIndex** (Minor, test): the cell requires an
+   explicit integral node (Jackson's missing-node `asInt()`==0 can no
+   longer hide the field's absence).
+2. **H77 instance producer** (Minor, test): the default-method gate cell
+   uses the INSTANCE producer path so the factory-bean lookup resolves
+   the inherited declaration.
+3. **H79 Optional producer** (Minor, test): the cell registers the
+   declared `Optional<Repo>` producer so the Optional guard is the
+   discriminator (H83 stays the `demo.Optional` positive control).
+4. **H82 per-point @Value discrimination** (Minor, test): the valued
+   points carry `@Autowired` and distinct erased types.
+5. **`getInstanceSupplier()`** (Major): the supplier accessor is
+   Spring's real `AbstractBeanDefinition.getInstanceSupplier()` — the
+   round-17 `getSupplier()` lookup threw against the real definition
+   surface and the abstention silently failed; both the harness and the
+   mini renamed.
+6. **Configured constructor arguments** (Major): explicitly configured
+   argument values are used by Spring BEFORE autowiring
+   (`ConstructorResolver.createArgumentArray`) — the whole constructor
+   abstains when `hasConstructorArguments()` reports any (H84); fields
+   and methods keep scanning.
+7. **Explicit property values override setters** (Major):
+   `getPropertyValues().contains(propertyName)` abstains the setter
+   point when an explicit value is configured (H85).
+8. **Composed `@Value`** (Major): the detection walks the
+   meta-annotation graph with a visited set (cycle protection),
+   applied at fields, methods, and constructor parameters (H86); the
+   `Value` stub gains `ANNOTATION_TYPE` targeting.
+
+**Interim-status note (issue #297)**: the Rule E family
+(generic/wildcard/nested matching), qualifier and @Value detection,
+the CGLIB sourceClass walk, and the JSON escaping are the documented
+interim implementation — the sanctioned replacement (reflective
+delegation to Spring's own ResolvableType/isTypeMatch/resolver APIs,
+javac-precedent) is tracked in issue #297; the round-18 inline replies
+carry this reference on the delegation-scope threads.
+
+Gates at `f9d35eb1`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 122/122 (logs
+`/tmp/269-adapter-test-20.log`, `/tmp/269-java-lint-20.log`).
