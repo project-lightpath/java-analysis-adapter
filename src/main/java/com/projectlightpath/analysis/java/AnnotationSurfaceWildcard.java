@@ -38,17 +38,17 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated trusted argument list, or NULL when the ladder
-   * does not PROVE the binding. {@code methodTypeParameters} follows
-   * the ladder's contract: NULL is the extraction's unparseable-list
-   * abstention; {@code List.of()} is the class-header-site spelling.
+   * does not PROVE the binding. {@code method} is the occurrence's
+   * MethodInfo for method-block sites (the type-parameter clause parses
+   * lazily through the shared JavacTypeParameterClause); NULL is the
+   * class-header-site spelling.
    */
   static List<String> trustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> methodTypeParameters) {
-    return ladderOccurrences(row, scanner, file, owner, rawBlock,
-        methodTypeParameters, false);
+      SourceMetadataScannerState.MethodInfo method) {
+    return ladderOccurrences(row, scanner, file, owner, rawBlock, method, false);
   }
 
   /**
@@ -60,12 +60,13 @@ final class AnnotationSurfaceWildcard {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> methodTypeParameters) {
+      SourceMetadataScannerState.MethodInfo method) {
     return WildcardBindingResolution.adjudicate(
         scanner, file, owner, rawBlock, row.simpleName(),
         AnnotationSurfaceRegistry.canonicalSet(row),
         row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-        methodTypeParameters);
+        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+        method);
   }
 
   /** The ladder channel's shared collector: the gate, then the filter. */
@@ -73,8 +74,8 @@ final class AnnotationSurfaceWildcard {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> methodTypeParameters, boolean sources) {
-    if (ladderVerdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+      SourceMetadataScannerState.MethodInfo method, boolean sources) {
+    if (ladderVerdict(row, scanner, file, owner, rawBlock, method)
         != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return null;
     }
@@ -91,8 +92,8 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberIdentity,
-      List<String> methodTypeParameters) {
-    return ladderVerdict(row, scanner, file, owner, rawBlock, methodTypeParameters)
+      SourceMetadataScannerState.MethodInfo method) {
+    return ladderVerdict(row, scanner, file, owner, rawBlock, method)
             == WildcardBindingResolution.Verdict.UNPROVABLE
         ? new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity, List.of())

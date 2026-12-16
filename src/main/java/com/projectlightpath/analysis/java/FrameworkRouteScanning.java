@@ -308,8 +308,7 @@ final class FrameworkRouteScanning {
         List<String> trustedMethodPathArguments =
             AnnotationSurfaceWildcard.trustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
-                method.annotationBlock(),
-                WildcardBindingResolution.methodTypeParameters(file, method));
+                method.annotationBlock(), method);
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -326,8 +325,7 @@ final class FrameworkRouteScanning {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
               AnnotationSurfaceWildcard.ambiguityEvidence(
                   methodPathRow, scanner, file, request.methodOwner(),
-                  method.annotationBlock(), methodIdentity,
-                  WildcardBindingResolution.methodTypeParameters(file, method)));
+                  method.annotationBlock(), methodIdentity, method));
         }
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =

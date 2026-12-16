@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -16,9 +17,17 @@ import java.util.zip.ZipFile;
  * on-demand suppliers. Split from {@link WildcardBindingResolution} at
  * the PMD GodClass threshold (the {@code InheritedSuperclassResolution}
  * split precedent; behavior identical, the placement documented in the
- * GREEN commit message).
+ * GREEN commit message). The CodeRabbit round (PLAN-264-coderabbit)
+ * added: the ENCLOSING-CHAIN inherited-member walk with header/body
+ * scope (GROUP A), the kind-aware static-import consult and the
+ * type-on-demand/package supplier taxonomy (GROUP B), the
+ * qualified-declaration uniqueness abstention (GROUP D), and the
+ * implicitly-public interface member visibility.
  */
 final class WildcardBindingUniverse {
+
+  /** The kind of one single-static import's member (CR-…148). */
+  enum StaticImportKind { TYPE, FIELD_OR_ERROR, UNKNOWN }
 
   /**
    * The TOP-LEVEL types named {@code simpleName} in the same package
@@ -49,36 +58,81 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * Rungs 4/4b: SHADOWED when a direct member type named
-   * {@code simpleName} is inherited into the owner from its
-   * single-level superclass (the FIRST extends name only, the AGENTS
-   * site-filter rule) resolved over the full universe; UNPROVABLE when
-   * the inherited member set beyond that first name is unenumerable (a
-   * multi-name extends clause, an implements clause, an unresolvable
-   * superclass, or a resolvable extends/implements clause on the
-   * resolved superclass — the P3/P3b/P4 probes); PROVEN_CANONICAL when
-   * the enumerable set is shadow-free. The member check runs BEFORE
-   * the abstention (the plan's 4-before-4b order).
+   * Rung 4 (GROUP A): the ENCLOSING-CHAIN inherited-member walk. At
+   * each lexical level of the owner chain (innermost first), the
+   * level's single-level superclass is resolved over the full universe
+   * and its DIRECT members checked (JLS 8.5/8.2, interface members
+   * implicitly public). The walk is EXHAUSTIVE — abstentions are
+   * collected and the walk continues; SHADOWED is returned only on a
+   * PROVEN member; a collected abstention with no proven member ⇒
+   * UNPROVABLE; all levels clear ⇒ PROVEN_CANONICAL. Scope: at a
+   * CLASS-HEADER occurrence ({@code occurrenceHeader}) the owner's OWN
+   * inherited members are out of scope (JDK-4901280) — the level-0
+   * check is skipped; every enclosing level is in scope at both site
+   * forms; METHOD-BLOCK occurrences see level 0 too (the
+   * {@code …IncludingSelf} shape).
    */
   static WildcardBindingResolution.Verdict inheritedMemberAdjudication(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
-      String simpleName) {
-    if (owner == null || owner.isBlank()
-        || SourceMetadataScanner.isAnonymousOwner(owner)
-        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
-        || owner.matches(".*\\$\\d.*")) {
+      String simpleName,
+      boolean occurrenceHeader) {
+    if (unresolvableChain(owner)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    boolean abstained = false;
+    int levelIndex = 0;
+    int cursor = owner.length();
+    while (true) {
+      String level = cursor == owner.length()
+          ? owner : owner.substring(0, cursor);
+      boolean levelInScope = !(occurrenceHeader && levelIndex == 0);
+      if (levelInScope) {
+        WildcardBindingResolution.Verdict verdict =
+            levelInheritedVerdict(scanner, file, level, simpleName);
+        if (verdict == WildcardBindingResolution.Verdict.SHADOWED) {
+          return verdict;
+        }
+        if (verdict == WildcardBindingResolution.Verdict.UNPROVABLE) {
+          abstained = true;
+        }
+      }
+      int dollar = level.lastIndexOf('$');
+      if (dollar <= 0) {
+        return abstained
+            ? WildcardBindingResolution.Verdict.UNPROVABLE
+            : WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+      }
+      cursor = dollar;
+      levelIndex++;
+    }
+  }
+
+  /**
+   * One level's inherited-member verdict: SHADOWED on a proven direct
+   * member of the level's single-level superclass (checked FIRST —
+   * definite beats abstention, the 4-before-4b order); UNPROVABLE when
+   * the inherited set beyond the first extends name is unenumerable (a
+   * multi-name clause, an implements clause, an unresolvable
+   * superclass, or a resolvable extends/implements clause on the
+   * resolved superclass — the P3/P3b/P4 probes); PROVEN_CANONICAL when
+   * the enumerable set is shadow-free. A level with no extends clause
+   * is enumerable (implicit Object declares no nested types) unless it
+   * declares an implements clause (the superinterface set).
+   */
+  private static WildcardBindingResolution.Verdict levelInheritedVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String simpleName) {
     String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(file, owner));
+        SourceMetadataScanner.typeHeader(file, level));
     int extendsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
     boolean implementsClause =
         SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
     if (extendsIndex < 0) {
-      // Implicit Object superclass: enumerable, no inherited namesake.
       return implementsClause
           ? WildcardBindingResolution.Verdict.UNPROVABLE
           : WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
@@ -89,16 +143,16 @@ final class WildcardBindingUniverse {
     if (names.isEmpty()) {
       return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
     }
-    return firstNameAdjudication(scanner, file, names, implementsClause, simpleName);
+    return firstNameVerdict(scanner, file, names, implementsClause, simpleName);
   }
 
-  /**
-   * The FIRST extends name's member check (before any clause
-   * abstention — the plan's 4-before-4b order), then the unenumerable
-   * remainder (a multi-name clause, an implements clause, or a
-   * resolvable extends/implements clause on the resolved superclass).
-   */
-  private static WildcardBindingResolution.Verdict firstNameAdjudication(
+  private static int clauseEnd(String header, int extendsIndex) {
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
+    return permitsIndex >= 0 ? permitsIndex : header.length();
+  }
+
+  private static WildcardBindingResolution.Verdict firstNameVerdict(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       List<String> names,
@@ -130,12 +184,6 @@ final class WildcardBindingUniverse {
     return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 
-  private static int clauseEnd(String header, int extendsIndex) {
-    int permitsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
-    return permitsIndex >= 0 ? permitsIndex : header.length();
-  }
-
   private static boolean inheritedMemberHit(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superclass,
@@ -161,8 +209,9 @@ final class WildcardBindingUniverse {
   /**
    * Resolves one extends-clause spelling to a full-universe SOURCE file
    * (the walk plus the selected set), JLS 6.4.1 precedence: a qualified
-   * spelling resolves directly; a single-type import resolves against
-   * the walk; a simple spelling consults the same package (any
+   * spelling resolves directly — counting matches, DUPLICATES abstain
+   * (the CR-…6963 fix — walk-order-free); a single-type import resolves
+   * against the walk; a simple spelling consults the same package (any
    * position, unique match).
    */
   private static Optional<SourceMetadataScannerState.SourceFile>
@@ -180,19 +229,28 @@ final class WildcardBindingUniverse {
     return resolveSamePackageUnique(scanner, file, spelling);
   }
 
+  /**
+   * The EXACT qualified match — unique ⇒ present; ZERO or DUPLICATE ⇒
+   * empty (the CR-…6963 uniqueness abstention: both a miss and a
+   * walk-order ambiguity abstain, never a first-match verdict). Nested
+   * declarations match on their exact dotted spelling (the CR-…209
+   * widening); the simple-name form stays top-level-only.
+   */
   private static Optional<SourceMetadataScannerState.SourceFile>
       resolveQualified(SourceMetadataScanner scanner, String qualified) {
+    List<SourceMetadataScannerState.SourceFile> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
         String declared = scanner.typeContaining(walked, type.start());
         if (declared.equals(qualified)
             || declared.replace('$', '.').equals(qualified)) {
-          return Optional.of(walked);
+          matches.add(walked);
+          break;
         }
       }
     }
-    return Optional.empty();
+    return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
   }
 
   private static Optional<SourceMetadataScannerState.SourceFile>
@@ -220,9 +278,9 @@ final class WildcardBindingUniverse {
 
   /**
    * The walked file's declared name ($-form) for the resolved
-   * superclass spelling — matched with dot/dollar tolerance so rung 4's
-   * member-owner comparison aligns with the {@code typeContaining}
-   * rendering.
+   * superclass spelling — matched with dot/dollar tolerance; nested
+   * declarations match on exact dotted spellings (CR-…209), the
+   * simple-name form stays top-level-only.
    */
   private static String declaredNameOf(
       SourceMetadataScanner scanner,
@@ -232,10 +290,9 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       String declared = scanner.typeContaining(superclass, type.start());
-      if (!isNested(superclass, type)
-          && (spelling.equals(declared)
-              || spelling.equals(declared.replace('$', '.'))
-              || simple.equals(type.name()))) {
+      if (spelling.equals(declared)
+          || spelling.equals(declared.replace('$', '.'))
+          || (!isNested(superclass, type) && simple.equals(type.name()))) {
         return declared;
       }
     }
@@ -244,7 +301,10 @@ final class WildcardBindingUniverse {
 
   /**
    * The JLS 8.2 inheritance visibility of one superclass member into
-   * the subclass's package (the ISR receipt, carried verbatim).
+   * the subclass's package (the ISR receipt, carried verbatim) — with
+   * the CR-…6988 fold: a member declared by an INTERFACE is implicitly
+   * public (JLS 9.x), accessible without an explicit modifier;
+   * package-private CLASS members stay excluded.
    */
   private static boolean isInheritedIntoPackage(
       SourceMetadataScanner scanner,
@@ -255,15 +315,83 @@ final class WildcardBindingUniverse {
     if (SourceMetadataScanner.hasModifier(annotations, "private")) {
       return false;
     }
-    boolean accessible = SourceMetadataScanner.hasModifier(annotations, "public")
-        || SourceMetadataScanner.hasModifier(annotations, "protected");
-    return accessible || superFile.packageName().equals(subclassPackage);
+    if (SourceMetadataScanner.hasModifier(annotations, "public")
+        || SourceMetadataScanner.hasModifier(annotations, "protected")) {
+      return true;
+    }
+    if (declaringKind(superFile, member).equals("interface")) {
+      return true;
+    }
+    return superFile.packageName().equals(subclassPackage);
   }
 
+  /** The kind of the type directly enclosing one member declaration. */
+  private static String declaringKind(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    for (SourceMetadataScannerState.TypeInfo outer
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (outer.start() < member.start() && member.start() < outer.end()) {
+        return outer.kind();
+      }
+    }
+    return "";
+  }
+
+  // ------------------------------------------------------------------
+  // The single-static-import kind consult (CR-…148).
+  // ------------------------------------------------------------------
+
   /**
-   * Rung 5: true when a same-package classfile for the simple name
-   * exists on the DECLARED binary inputs (SPIKE-1: a same-package
-   * classfile binds over an on-demand import). Undeclared inputs are
+   * The kind of one single-static import's member: TYPE when the
+   * prefix resolves to a source type declaring a MEMBER TYPE of the
+   * name (shadows — JLS 6.4.1/7.5.1); FIELD_OR_ERROR when the prefix
+   * resolves but declares no such member type (a field never shadows a
+   * type; a nonexistent member is a compile error — either way the
+   * ladder continues); UNKNOWN when the prefix is binary-only or
+   * unresolvable (unenumerable ⇒ the ABSTENTION, CR-…148).
+   */
+  static StaticImportKind singleStaticImportKind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String simpleName) {
+    Optional<SourceMetadataScannerState.SourceFile> prefixFile =
+        resolveQualified(scanner, prefix);
+    if (prefixFile.isEmpty()) {
+      // Binary-only prefix (a classfile entry exists) or nothing at
+      // all: the member kind is unenumerable / the import is a
+      // compile error — either way the kind cannot be resolved.
+      return StaticImportKind.UNKNOWN;
+    }
+    String declared = declaredNameOf(scanner, prefixFile.get(), prefix);
+    if (declared == null) {
+      return StaticImportKind.UNKNOWN;
+    }
+    return hasDirectMember(scanner, prefixFile.get(), declared, simpleName)
+        ? StaticImportKind.TYPE
+        : StaticImportKind.FIELD_OR_ERROR;
+  }
+
+  private static boolean hasDirectMember(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String simpleName) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(member -> simpleName.equals(member.name())
+            && scanner.typeContaining(file, member.start())
+                .equals(owner + "$" + simpleName));
+  }
+
+  // ------------------------------------------------------------------
+  // The binary universe (rung 5 + the health gates).
+  // ------------------------------------------------------------------
+
+  /**
+   * True when a same-package classfile for the simple name exists on
+   * the DECLARED binary inputs (SPIKE-1: a same-package classfile
+   * binds over an on-demand import). Undeclared inputs are
    * declared-absent (PLAN-264 §1a).
    */
   static boolean binaryUniverseDeclares(
@@ -298,6 +426,21 @@ final class WildcardBindingUniverse {
         .dependencyContains(entry, relative);
   }
 
+  /**
+   * True when one declared binary entry is READABLE and enumerable
+   * (the CR-…197 fix): an existing directory must be readable; a jar
+   * must open. An ABSENT entry is declared-absent (enumerable — §1a).
+   */
+  static boolean binaryEntryEnumerable(Path entry) {
+    if (!Files.exists(entry)) {
+      return true;
+    }
+    if (Files.isDirectory(entry)) {
+      return Files.isReadable(entry);
+    }
+    return jarReadable(entry);
+  }
+
   /** True when the jar opens (the health-gate counterpart of the contains check). */
   static boolean jarReadable(Path entry) {
     try (ZipFile archive = new ZipFile(entry.toFile())) {
@@ -307,15 +450,22 @@ final class WildcardBindingUniverse {
     }
   }
 
+  // ------------------------------------------------------------------
+  // Rung 6 — the competing on-demand suppliers.
+  // ------------------------------------------------------------------
+
   /**
-   * Rung 6: true when a supplier OTHER than the canonical wildcard
-   * could bind the name — a second canonical package of the set
-   * on-demand-imported (javac ambiguity, SPIKE-3), another on-demand
-   * package that DECLARES the name or cannot be enumerated (an import
-   * statement DECLARES its supplier — the §1a carve-out), or a
-   * static-import-on-demand with a member named like the annotation
-   * (enumerated over the universe; unresolvable ⇒ abstain). Never a
-   * SHADOW: javac is AMBIGUOUS or the binding is unprovable.
+   * True when a supplier OTHER than the canonical wildcard could bind
+   * the name: a second canonical package of the set on-demand-imported
+   * (javac ambiguity, SPIKE-3), another on-demand import — consulted
+   * as a TYPE first (its accessible member types; JLS 7.5.2: a type
+   * prefix imports member types) and as a package second (top-level
+   * declarations only — CR-…246; nested types never import), the
+   * both-namespace prefix abstaining (JLS 6.5.4) — or a
+   * static-import-on-demand whose base type (nested bases resolved —
+   * CR-…209) declares the name as a direct or single-level INHERITED
+   * member (CR-…259), an unresolvable or unenumerable base abstaining.
+   * Never a SHADOW: javac is AMBIGUOUS or the binding is unprovable.
    */
   static boolean competingSupplierPresent(
       SourceMetadataScanner scanner,
@@ -337,7 +487,7 @@ final class WildcardBindingUniverse {
     }
     for (String pkg : SourceMetadataScanner.onDemandImportPackages(file)) {
       if (!canonicalPackages.contains(pkg)
-          && packageSuppliesName(scanner, file, pkg, simpleName)) {
+          && packageOrTypeSuppliesName(scanner, file, pkg, simpleName)) {
         return true;
       }
     }
@@ -345,29 +495,67 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when one non-canonical on-demand package supplies the name:
-   * a full-universe source type, a declared binary classfile, or a JDK
-   * known type — OR the package cannot be enumerated (a DECLARED
-   * classpath was fully consulted and missed it: absent; an EMPTY
-   * classpath leaves it unenumerable — the §1a carve-out).
+   * One non-canonical on-demand import's supplier consult (JLS 7.5.2,
+   * the CR-…225/…246 split): the prefix names a TYPE (a full-universe
+   * declaration or a binary classfile entry) ⇒ its ACCESSIBLE member
+   * types are suppliers (unenumerable binary prefix ⇒ present); the
+   * prefix names a package ⇒ its TOP-LEVEL declarations only; BOTH
+   * namespaces resolving ⇒ present (ambiguous). JDK packages consult
+   * the known-types list. A prefix found in NO enumerable medium with
+   * a declared classpath ⇒ absent; an EMPTY classpath leaves it
+   * unenumerable ⇒ present (the §1a carve-out).
    */
-  private static boolean packageSuppliesName(
+  private static boolean packageOrTypeSuppliesName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String pkg,
+      String prefix,
       String simpleName) {
-    if (pkg.startsWith("java.")
+    if (prefix.startsWith("java.")
         && !SourceMetadataScannerTextLayer12
             .onDemandImportedJdkTypes(simpleName, file).isEmpty()) {
       return true;
     }
-    for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
-      if (walked.packageName().equals(pkg)
-          && declaresName(walked, simpleName)) {
+    boolean namesType = false;
+    boolean namesPackage = false;
+    Optional<SourceMetadataScannerState.SourceFile> typeFile =
+        resolveQualified(scanner, prefix);
+    if (typeFile.isPresent()) {
+      namesType = true;
+      String declared = declaredNameOf(scanner, typeFile.get(), prefix);
+      if (declared != null
+          && accessibleMemberSupplies(scanner, typeFile.get(), declared,
+              simpleName, file.packageName())) {
         return true;
       }
+    } else if (binaryEntryDeclares(scanner.context.applicationClasses() != null
+            ? scanner.context.applicationClasses() : Path.of("/nonexistent"),
+        prefix.replace('.', '/') + ".class")
+        || scanner.context.dependencyClasspath().stream()
+            .anyMatch(entry -> binaryEntryDeclares(entry,
+                prefix.replace('.', '/') + ".class"))) {
+      // A binary-only TYPE prefix: its member set is unenumerable.
+      return true;
     }
-    String relative = pkg.replace('.', '/') + "/" + simpleName + ".class";
+    // The PACKAGE branch: top-level declarations only (CR-…246).
+    for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
+      if (!walked.packageName().equals(prefix)) {
+        continue;
+      }
+      namesPackage = true;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (simpleName.equals(type.name()) && !isNested(walked, type)) {
+          return true;
+        }
+      }
+    }
+    if (namesType && namesPackage) {
+      return true;
+    }
+    if (namesType || namesPackage) {
+      return false;
+    }
+    String relative = prefix.replace('.', '/') + "/" + simpleName + ".class";
     AnalysisContext context = scanner.context;
     if (context.applicationClasses() != null
         && binaryEntryDeclares(context.applicationClasses(), relative)) {
@@ -383,24 +571,57 @@ final class WildcardBindingUniverse {
     return !binaryDeclared;
   }
 
-  private static boolean declaresName(
-      SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .anyMatch(type -> simpleName.equals(type.name()));
+  /**
+   * True when one type's ACCESSIBLE member types include the name:
+   * public, implicitly-public (interface members — CR-…6988), or
+   * same-package package-private. Protected members are admitted too —
+   * a DISPOSITIONED over-approximation (JLS 6.6.2: protected members
+   * are not importable at an import site; the over-approximation
+   * abstains, the safe direction).
+   */
+  private static boolean accessibleMemberSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(typeFile)) {
+      if (!simpleName.equals(member.name())
+          || !scanner.typeContaining(typeFile, member.start())
+              .equals(declared + "$" + simpleName)) {
+        continue;
+      }
+      String annotations =
+          scanner.typeAnnotationBlock(typeFile, member.start());
+      if (SourceMetadataScanner.hasModifier(annotations, "public")
+          || SourceMetadataScanner.hasModifier(annotations, "protected")
+          || declaringKind(typeFile, member).equals("interface")
+          || typeFile.packageName().equals(importerPackage)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
-   * True when a STATIC-IMPORT-ON-DEMAND base type declares a member
-   * named like the annotation (enumerated over the full universe), or
-   * the base type does not resolve (unenumerable ⇒ abstain).
+   * True when a STATIC-IMPORT-ON-DEMAND base type (nested bases
+   * resolved on their exact dotted spelling — CR-…209) declares the
+   * name as a DIRECT member, or the base's single-level superclass
+   * supplies it as an INHERITED accessible member (CR-…259); an
+   * unresolvable or unenumerable base/hierarchy ⇒ present (the
+   * abstention). The import text reads the comment-stripped,
+   * literal-masked source (CR-…163).
    */
   private static boolean staticOnDemandSupplierPresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(file.source()));
     java.util.regex.Matcher staticOnDemand = java.util.regex.Pattern
         .compile("(?m)\\bimport\\s+static\\s+([A-Za-z_][\\w.]*)\\.\\*\\s*;")
-        .matcher(file.source());
+        .matcher(masked);
     while (staticOnDemand.find()) {
       String base = staticOnDemand.group(1);
       Optional<SourceMetadataScannerState.SourceFile> baseFile =
@@ -409,24 +630,39 @@ final class WildcardBindingUniverse {
         return true;
       }
       String declared = declaredNameOf(scanner, baseFile.get(), base);
-      if (declared != null
-          && declaresName(baseFile.get(), simpleName)
-          && hasDirectMember(scanner, baseFile.get(), declared, simpleName)) {
+      if (declared == null) {
+        return true;
+      }
+      if (accessibleMemberSupplies(scanner, baseFile.get(), declared,
+              simpleName, file.packageName())) {
+        return true;
+      }
+      // The base's single-level inherited members (CR-…259): the base's
+      // own header must be enumerable; its superclass's members count.
+      if (staticOnDemandHierarchySupplies(scanner, baseFile.get(), declared,
+              simpleName, file.packageName())) {
         return true;
       }
     }
     return false;
   }
 
-  private static boolean hasDirectMember(
+  /**
+   * The static-on-demand base's single-level inherited members: the
+   * base's extends-clause first name resolves ⇒ its accessible
+   * members are suppliers; the base declares ANY further clause
+   * (implements, multi-name, a superclass with its own clauses) ⇒ the
+   * hierarchy beyond level one is unenumerable ⇒ present (abstain).
+   */
+  private static boolean staticOnDemandHierarchySupplies(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String owner,
-      String simpleName) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
-        .anyMatch(member -> simpleName.equals(member.name())
-            && scanner.typeContaining(file, member.start())
-                .equals(owner + "$" + simpleName));
+      SourceMetadataScannerState.SourceFile baseFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    WildcardBindingResolution.Verdict verdict =
+        levelInheritedVerdict(scanner, baseFile, declared, simpleName);
+    return verdict != WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 
   // ------------------------------------------------------------------
@@ -451,6 +687,13 @@ final class WildcardBindingUniverse {
     return SourceMetadataScanner.typeDeclarations(file).stream()
         .anyMatch(outer ->
             outer.start() < type.start() && type.start() < outer.end());
+  }
+
+  private static boolean unresolvableChain(String owner) {
+    return owner == null || owner.isBlank()
+        || SourceMetadataScanner.isAnonymousOwner(owner)
+        || owner.contains("$" + SourceMetadataScanner.ANONYMOUS_OWNER)
+        || owner.matches(".*\\$\\d.*");
   }
 
   private static boolean samePhysicalFile(

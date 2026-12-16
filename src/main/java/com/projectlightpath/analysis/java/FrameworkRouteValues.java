@@ -86,7 +86,7 @@ final class FrameworkRouteValues {
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
                   trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
-                      classPathArguments, List.of()))),
+                      classPathArguments, null))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
@@ -140,9 +140,9 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> canonicalArguments, List<String> methodTypeParameters) {
+      List<String> canonicalArguments, SourceMetadataScannerState.MethodInfo method) {
     List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
-        row, scanner, file, owner, rawBlock, methodTypeParameters);
+        row, scanner, file, owner, rawBlock, method);
     return trusted != null ? trusted : canonicalArguments;
   }
 
@@ -235,13 +235,11 @@ final class FrameworkRouteValues {
               // method) — null is the ABSTENTION sentinel, never a
               // class-site argument (REVIEW_264 regression fold).
               trustedOrDefault(cRow, scanner, question.file(), question.file().typeName(),
-                  classBlock, classArgs, List.of())));
+                  classBlock, classArgs, null)));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               trustedOrDefault(mRow, scanner, question.file(), methodOwner,
-                  methodBlock, methodArgs,
-                  WildcardBindingResolution.methodTypeParameters(
-                      question.file(), question.method()))));
+                  methodBlock, methodArgs, question.method())));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);
@@ -274,7 +272,7 @@ final class FrameworkRouteValues {
             ? JavacAbstentionEvidence.NONE
             : AnnotationSurfaceWildcard.ambiguityEvidence(
                 classRow, scanner, question.file(), question.file().typeName(),
-                classBlock, question.file().typeName(), List.of());
+                classBlock, question.file().typeName(), null);
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()
@@ -282,9 +280,7 @@ final class FrameworkRouteValues {
             : AnnotationSurfaceWildcard.ambiguityEvidence(
                 methodRow, scanner, question.file(),
                 scanner.ownerTypeFor(question.file(), question.method()),
-                methodBlock, methodIdentity,
-                WildcardBindingResolution.methodTypeParameters(
-                    question.file(), question.method()));
+                methodBlock, methodIdentity, question.method());
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
         methodSelected

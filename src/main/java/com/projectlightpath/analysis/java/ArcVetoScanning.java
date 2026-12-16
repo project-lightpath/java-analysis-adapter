@@ -97,9 +97,13 @@ final class ArcVetoScanning {
     // universe — the ladder's widened arm (the k53 flip). SHADOWED and
     // UNPROVABLE keep the strict decline (no veto from a lookalike or
     // an ambiguous binding).
+    // Rung 2 keeps the body scope (the #243 boundary ruling for the
+    // self-member shape); rung 4 keys off the OCCURRENCE SITE — a
+    // class-header veto skips the owner's own inherited members
+    // (JDK-4901280; the CR-…108 fix: the Base.Vetoed variant fires).
     return WildcardBindingResolution.adjudicate(
                scanner, file, declaringType, block, "Vetoed",
-               VETOED_CANONICAL_NAMES, false, List.of())
+               VETOED_CANONICAL_NAMES, false, true, null)
            == WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 

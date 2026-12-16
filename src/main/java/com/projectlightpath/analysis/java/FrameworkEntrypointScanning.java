@@ -318,7 +318,7 @@ final class FrameworkEntrypointScanning {
       List<String> symbols = WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file, declaringType, block,
               entry.getKey(), Set.copyOf(entry.getValue().canonicalNames()), false,
-              WildcardBindingResolution.methodTypeParameters(file, method))
+              method)
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -348,7 +348,7 @@ final class FrameworkEntrypointScanning {
       if (!WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file, declaringType, classBlock,
               coAnnotation.simpleName(),
-              Set.copyOf(coAnnotation.canonicalNames()), true, List.of()).isEmpty()) {
+              Set.copyOf(coAnnotation.canonicalNames()), true, null).isEmpty()) {
         return true;
       }
     }

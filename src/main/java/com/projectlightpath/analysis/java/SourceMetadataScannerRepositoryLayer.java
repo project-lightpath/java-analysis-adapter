@@ -153,7 +153,7 @@ abstract class SourceMetadataScannerRepositoryLayer
             typeContaining(file, declarationStart(file, method.start())),
             method.annotationBlock(), "Query",
             SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false,
-            WildcardBindingResolution.methodTypeParameters(file, method));
+            false, method);
     return verdict == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
         || verdict == WildcardBindingResolution.Verdict.UNPROVABLE;
   }
