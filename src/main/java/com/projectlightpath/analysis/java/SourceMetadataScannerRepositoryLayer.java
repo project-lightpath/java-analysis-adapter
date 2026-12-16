@@ -198,12 +198,18 @@ abstract class SourceMetadataScannerRepositoryLayer
    *
    * <p>#280 R15 T7 (4935586449): the tail is the TextLayer09 seam's
    * OWN ignorable-tolerant constant, CONSULTED directly (the
-   * transposed-copy rule) — the former ASCII {@code \b} fired at the
-   * {@code $}/Unicode junction, so a lookalike {@code @Query$Other}
-   * matched as a bare @Query (the §11.1 truncated-occurrence class,
-   * NOT covered by that receipt — this is a separate regex) and an
-   * ignorable-suffixed {@code @Query<U+200C>} missed while the
-   * occurrence seam admitted it (the T6 boundary class).
+   * transposed-copy rule). The former ASCII {@code \b} behavior was
+   * accidental in BOTH directions (probed): a lookalike
+   * {@code @Query$Other} MATCHED as a bare @Query (the §11.1
+   * truncated-occurrence class, NOT covered by that receipt — a
+   * separate regex) because {@code \b} fires at the word/non-word
+   * junction, and an ignorable-suffixed {@code @Query<U+200C>} also
+   * matched — U+200C is outside ASCII {@code \w}, so the boundary
+   * fired between {@code y} and the ignorable — by the same accident,
+   * never by principle (an earlier draft of this comment claimed it
+   * missed; that was FALSE, corrected on the impl-review round). The
+   * seam's tail makes the suffixed admission principled AND rejects
+   * the {@code $}-lookalike.
    */
   private static boolean bareQuerySpelling(String block) {
     return java.util.regex.Pattern.compile(

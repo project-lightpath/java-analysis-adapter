@@ -39,7 +39,7 @@ static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource
               + "(?:(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\([^)]*\\))?\\s*)|"
               + "(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+))*"
               + Pattern.quote(type.name())
-              + "\\s*\\(([^)]*)\\)\\s*(?:throws [^{;]+)?\\{");
+              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");
       Matcher matcher = constructor.matcher(maskedSource);
       while (matcher.find()) {
         int start = matcher.start();

@@ -21053,8 +21053,8 @@ final class FrameworkEntrypointFactsTest {
    * (the implicit class is not a textual declaration, so a member
    * reads top-level), vetoing a sibling's wildcard admit through ALL
    * THREE call arms: the Inject walk (InheritedInjectionKeys:729),
-   * the compact-Produces arm (FrameworkBeanScanning:397), and the
-   * spaced-Produces arm (:543 inside spacedWildcardProducerAdmits).
+   * the compact-Produces arm (isProducerOnMaskedAnnotationBlock) and
+   * the spaced-Produces arm (spacedWildcardProducerAdmits).
    * GREEN: the walk skips compact candidates
    * (CompactSourceFileDetection.isCompactUnit — the
    * InheritedSuperclassResolution:126-132 skip precedent, release-25
@@ -21158,7 +21158,8 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Host225b$Factory225b#dep"))
             .count(),
         "(b) the compact sibling's member @interface Produces must not "
-            + "veto the COMPACT-wildcard producer admit — the owner "
+            + "veto the COMPACT-wildcard producer admit (the "
+            + "isProducerOnMaskedAnnotationBlock arm — the owner "
             + "keeps its producer evidence and its @Inject member emits "
             + "(pre-fix the false veto dropped the evidence); facts: "
             + injectionsFor(producesFacts));

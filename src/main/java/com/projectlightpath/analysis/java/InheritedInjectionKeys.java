@@ -736,15 +736,18 @@ final class InheritedInjectionKeys {
    * admit in FrameworkBeanScanning (the K198 transposition).
    *
    * <p>#280 R15 T4 (4935586411): compact candidate units are SKIPPED
-   * (the InheritedSuperclassResolution:126-132 skip precedent): a
-   * compact unit's members belong to its implicit class (JEP 512),
-   * never the package's top level, and cannot bind a simple spelling
-   * for a sibling CU — textually they read top-level (the implicit
-   * class is no textual declaration), so the walk must consult
-   * CompactSourceFileDetection.isCompactUnit (release-25-gated, so no
-   * pre-25 cell moves; K225 pins all three call arms: the Inject walk
-   * and both Produces spellings, with the ordinary-sibling control
-   * keeping the veto).
+   * (the InheritedSuperclassResolution samePackageTypeName skip
+   * precedent): a compact unit's members belong to its implicit class
+   * (JEP 512), never the package's top level, and cannot bind a
+   * simple spelling for a sibling CU — textually they read top-level
+   * (the implicit class is no textual declaration), so the walk must
+   * consult CompactSourceFileDetection.isCompactUnit (release-25-gated,
+   * so no pre-25 cell moves; K225 pins all three call arms — the
+   * samePackageTopLevelInject walk and the Produces arms inside
+   * isProducerOnMaskedAnnotationBlock and
+   * spacedWildcardProducerAdmits — with the ordinary-sibling control
+   * keeping the veto; cites are by METHOD, never line number — the
+   * impl-review round-1 finding 2).
    */
   static boolean samePackageTopLevelTypeNamesake(
       SourceMetadataScanner scanner,
