@@ -193,15 +193,26 @@ final class JavacFrameworkQualifierFamilies {
     return null;
   }
 
-  /** Reports whether one textual capture can denote one mirror name. */
+  /**
+   * Reports whether one textual capture can denote one mirror name.
+   * #280 R15 T7 (4935586449, K233c): the capture is WHITESPACE-NORMALIZED
+   * first — a spaced qualified spelling
+   * ({@code jakarta . enterprise . context . ApplicationScoped}) is
+   * legal Java and must correlate exactly like the compact form (the
+   * raw capture never satisfied {@code endsWith("." + mirrorName)},
+   * the mirror was never consumed, and the site FALSE-DECLINED —
+   * the javac half of the pair, which the textual K233b arm cannot
+   * observe). Byte-identical for compact spellings.
+   */
   private static boolean captureMatches(
       String capture, String mirrorName, String occurrenceArguments) {
-    if (mirrorName.equals(capture) || capture.endsWith("." + mirrorName)) {
+    String normalized = capture.replaceAll("\\s+", "");
+    if (mirrorName.equals(normalized) || normalized.endsWith("." + mirrorName)) {
       return true;
     }
     String prefix = asciiPrefix(mirrorName);
     return !prefix.isEmpty() && !prefix.equals(mirrorName)
-        && prefix.equals(capture) && occurrenceArguments.isBlank();
+        && prefix.equals(normalized) && occurrenceArguments.isBlank();
   }
 
   /** Returns the maximal ASCII prefix the textual pattern could capture. */
