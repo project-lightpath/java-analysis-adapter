@@ -3549,6 +3549,155 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
   }
 
+  // ------------------------------------------------------------------
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..25, GROUP E/F): the
+  // lexical-superclass and declaration-containment cells ride the FES
+  // scheduler lane (nested and $-named declaring types mint
+  // entrypoints here — E33/E37 — where the route lane skips them).
+  // Probes P4/P6/P8 back the expected verdicts.
+  // ------------------------------------------------------------------
+
+  /**
+   * R4-5 / the P4 decoy: a SIMPLE extends spelling resolves in the
+   * subclass's LEXICAL scope FIRST — nested {@code Outer.Base}
+   * (declaring the member Scheduled) wins over the empty same-package
+   * top-level decoy {@code demo.Base} and over the canonical wildcard.
+   * Rung 4 returns SHADOWED and the widened occurrence arm declines:
+   * NO entrypoint. RED (today the decoy is picked, the ladder PROVES,
+   * and the widened arm emits).
+   */
+  @Test
+  void r4LexicalSuperclassShadowsThroughNestedBase() throws IOException {
+    Path root = quarkusRoot("lexical-superclass/src/main/java");
+    write(root, "demo/Base.java", """
+        package demo;
+        public class Base { }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import io.quarkus.scheduler.*;
+        public class Outer {
+          public static class Base {
+            public @interface Scheduled { String every() default ""; }
+          }
+          public static class Usage extends Base {
+            @Scheduled(every = "1s")
+            public static void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.Outer$Usage#tick").isEmpty(),
+        "the lexical Outer.Base wins the extends resolution: its member"
+            + " Scheduled is inherited into Usage — SHADOWED, the widened arm"
+            + " declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * E × rung-4 interaction (the P8 receipt arm): the lexical scope at
+   * a nested extends clause includes the ENCLOSING level's
+   * single-level INHERITED members — {@code Usage extends Base}
+   * inside {@code Outer extends Parent} resolves {@code Base} to
+   * {@code Parent.Base} (inherited into Outer), whose member Scheduled
+   * shadows the wildcard. NO entrypoint. RED (today the decoy
+   * {@code demo.Base} is picked, the ladder PROVES, the arm emits).
+   */
+  @Test
+  void r4EnclosingInheritedMemberResolvesAtNestedExtends() throws IOException {
+    Path root = quarkusRoot("inherited-lexical-scope/src/main/java");
+    write(root, "demo/Base.java", """
+        package demo;
+        public class Base { }
+        """);
+    write(root, "demo/Parent.java", """
+        package demo;
+        public class Parent {
+          public static class Base {
+            public @interface Scheduled { String every() default ""; }
+          }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import io.quarkus.scheduler.*;
+        public class Outer extends Parent {
+          public static class Usage extends Base {
+            @Scheduled(every = "1s")
+            public static void tick() { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertTrue(entrypoints(facts, "demo.Outer$Usage#tick").isEmpty(),
+        "Parent.Base is inherited into Outer and in scope at Usage's"
+            + " extends clause: its member Scheduled shadows — the widened"
+            + " arm declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R4-12: owner chains come from DECLARATION CONTAINMENT, not
+   * `$`-name splits — a top-level type literally named
+   * {@code Usage$Nested} borrows nothing from a SIBLING {@code Usage}
+   * (same CU) whose superclass declares the member namesake: PROVEN,
+   * the widened arm EMITS. RED (today the `$`-split walks the
+   * sibling's hierarchy, returns SHADOWED, and the arm declines).
+   */
+  @Test
+  void r4DollarNamedTopLevelDoesNotBorrowSiblingHierarchy() throws IOException {
+    Path root = quarkusRoot("dollar-named-sibling/src/main/java");
+    write(root, "other/Parent.java", """
+        package other;
+        public class Parent {
+          public @interface Scheduled { String every() default ""; }
+        }
+        """);
+    write(root, "demo/Usage$Nested.java", """
+        package demo;
+        import io.quarkus.scheduler.*;
+        class Usage extends other.Parent { }
+        public class Usage$Nested {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.Usage$Nested#tick").size(),
+        "the same-CU sibling Usage's inherited members are not in the"
+            + " scope of a DIFFERENT top-level type named Usage$Nested:"
+            + " PROVEN, the widened arm emits; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R4-13: {@code Usage$1} is a legal DECLARED top-level name — the
+   * declaration-based local/anonymous classification lets it proceed
+   * (a `$digit` segment in an owner string can only be a declared
+   * name; the FES local-class ordinal names carry the trailing L, the
+   * anonymous positions carry the ANONYMOUS_OWNER marker): PROVEN,
+   * the widened arm EMITS. RED (today the `$digit` regex abstains the
+   * whole chain and the arm declines).
+   */
+  @Test
+  void r4DeclaredDollarDigitOwnerProceeds() throws IOException {
+    Path root = quarkusRoot("declared-dollar-digit/src/main/java");
+    write(root, "demo/Usage$1.java", """
+        package demo;
+        import io.quarkus.scheduler.*;
+        public class Usage$1 {
+          @Scheduled(every = "5s")
+          public static void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.Usage$1#tick").size(),
+        "a declared top-level name with a $digit segment is not a local"
+            + " or anonymous class: the ladder proceeds — PROVEN, the widened"
+            + " arm emits; facts: " + facts.frameworkFacts());
+  }
+
   /** E28: @ConsumeEvent on a SECOND top-level class in one file ⇒ emits (r4 finding 3 pin). */
   @Test
   void e28ConsumeEventOnSecondaryTopLevelClassEmits() throws IOException {

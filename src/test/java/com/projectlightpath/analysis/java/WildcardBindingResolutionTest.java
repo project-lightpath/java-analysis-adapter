@@ -1717,142 +1717,19 @@ final class WildcardBindingResolutionTest {
 
   // ------------------------------------------------------------------
   // ROUND 4 (CodeRabbit round-4, PLAN-264_17..25): RED cells, batch 2 —
-  // GROUP E (lexical superclass), GROUP F (declaration containment),
   // GROUP G (identifier widening), GROUP D (the modifier window), and
-  // the GROUP T precedence-cell rework. The probe receipts
-  // (P4/P6/P8/P5) back every expected verdict; the local-class
-  // abstention arms are unobservable in the lanes (the row-24
-  // precedent — localClassMethodMintsNoRoute pins the skip) and are
-  // dispositioned in RESOLUTION-264 rather than celled.
+  // the GROUP T precedence-cell rework. The GROUP E/F cells moved to
+  // the FES scheduler lane (FrameworkEntrypointFactsTest) — nested and
+  // $-named declaring types mint entrypoints there but are skipped by
+  // the route lane. The local-class abstention arms are unobservable in
+  // the lanes (the row-24 precedent — localClassMethodMintsNoRoute pins
+  // the skip) and are dispositioned in RESOLUTION-264 rather than celled.
   // ------------------------------------------------------------------
 
-  /**
-   * R4-5 / the P4 decoy: a SIMPLE extends spelling resolves in the
-   * subclass's LEXICAL scope FIRST — nested `Outer.Base` (declaring
-   * the member) wins over the empty same-package top-level decoy
-   * `demo.Base` and over the canonical wildcard (P4 reflection
-   * receipt). Rung 4 returns SHADOWED: no trust, no marker. RED on
-   * the paths (today `fullUniverseTypeFile` picks the decoy, the
-   * walk is clear, and the ladder PROVES the canonical).
-   */
-  @Test
-  void lexicalSuperclassShadowsThroughNestedBase() throws IOException {
-    Path root = root("lexical-superclass");
-    write(root, "demo/Base.java",
-        "package demo;\npublic class Base { }\n");
-    write(root, "demo/Outer.java",
-        "package demo;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "public class Outer {\n"
-        + "  public static class Base {\n"
-        + "    public @interface Path { String value() default \"\"; }\n"
-        + "  }\n"
-        + "  @jakarta.ws.rs.Path(\"/api\")\n"
-        + "  public static class Usage extends Base {\n"
-        + "    @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
-        + " { return r; }\n"
-        + "  }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Outer$Usage#h", List.of("/api"));
-    assertEquals("", routeAbstentionCode(facts, "demo.Outer$Usage#h"),
-        "the lexical Outer.Base wins the extends resolution: its member"
-            + " Path is inherited into Usage — SHADOWED, no marker");
-  }
-
-  /**
-   * E × rung-4 interaction (the P8 receipt arm): the lexical scope at
-   * a nested extends clause includes the ENCLOSING level's
-   * SINGLE-LEVEL INHERITED members — `Usage extends Base` inside
-   * `Outer extends Parent` resolves `Base` to `Parent.Base` (inherited
-   * into Outer), whose member Path shadows the wildcard. RED on the
-   * paths (today the same-package decoy `demo.Base` is picked and the
-   * ladder PROVES).
-   */
-  @Test
-  void enclosingInheritedMemberResolvesAtNestedExtends() throws IOException {
-    Path root = root("inherited-lexical-scope");
-    write(root, "demo/Base.java",
-        "package demo;\npublic class Base { }\n");
-    write(root, "demo/Parent.java",
-        "package demo;\npublic class Parent {\n"
-        + "  public static class Base {\n"
-        + "    public @interface Path { String value() default \"\"; }\n"
-        + "  }\n"
-        + "}\n");
-    write(root, "demo/Outer.java",
-        "package demo;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "public class Outer extends Parent {\n"
-        + "  @jakarta.ws.rs.Path(\"/api\")\n"
-        + "  public static class Usage extends Base {\n"
-        + "    @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
-        + " { return r; }\n"
-        + "  }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Outer$Usage#h", List.of("/api"));
-    assertEquals("", routeAbstentionCode(facts, "demo.Outer$Usage#h"),
-        "Parent.Base is inherited into Outer and in scope at Usage's"
-            + " extends clause: its member Path shadows — SHADOWED");
-  }
-
-  /**
-   * R4-12: owner chains come from DECLARATION CONTAINMENT, not
-   * `$`-name splits — a top-level type literally named `Usage$Nested`
-   * borrows nothing from a SIBLING `Usage` (in the SAME compilation
-   * unit — the `$`-split walks share the occurrence's file) whose
-   * superclass declares the member namesake. PROVEN: trusted, no
-   * marker. RED on the paths (today the `$`-split walks the sibling's
-   * hierarchy and returns SHADOWED).
-   */
-  @Test
-  void dollarNamedTopLevelDoesNotBorrowSiblingHierarchy() throws IOException {
-    Path root = root("dollar-named-sibling");
-    write(root, "other/Parent.java",
-        "package other;\npublic class Parent {\n"
-        + "  public @interface Path { String value() default \"\"; }\n"
-        + "}\n");
-    write(root, "demo/Usage$Nested.java",
-        "package demo;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "class Usage extends other.Parent { }\n"
-        + "@jakarta.ws.rs.Path(\"/api\") public class Usage$Nested {\n"
-        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
-        + " { return r; }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Usage$Nested#h", List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, "demo.Usage$Nested#h"),
-        "the same-CU sibling Usage's inherited members are not in the scope"
-            + " of a DIFFERENT top-level type named Usage$Nested: PROVEN");
-  }
-
-  /**
-   * R4-13: `Usage$1` is a legal DECLARED top-level name — the
-   * declaration-based local/anonymous classification lets it proceed
-   * (a `$digit` segment in an owner string can only be a declared
-   * name; actual local/anonymous classes carry the marker or the
-   * isLocalType defense). PROVEN: trusted, no marker. RED on both
-   * (today the `$digit` regex abstains the whole chain).
-   */
-  @Test
-  void declaredDollarDigitOwnerProceeds() throws IOException {
-    Path root = root("declared-dollar-digit");
-    write(root, "demo/Usage$1.java",
-        "package demo;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\"/api\") public class Usage$1 {\n"
-        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
-        + " { return r; }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Usage$1#h", List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, "demo.Usage$1#h"),
-        "a declared top-level name with a $digit segment is not a local"
-            + " or anonymous class: the ladder proceeds — PROVEN");
-  }
-
+  
+  
+  
+  
   /**
    * R4-11 / fold-6: `import static other.$Holder.*;` is legal Java
    * and its member type IS a competing supplier (the P5 ambiguity
