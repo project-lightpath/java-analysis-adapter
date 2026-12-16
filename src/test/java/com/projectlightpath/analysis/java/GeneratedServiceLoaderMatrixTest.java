@@ -572,6 +572,244 @@ final class GeneratedServiceLoaderMatrixTest {
               "the CLEAN twin must resolve DEFINITE (the downgrade in the"
                   + " router arm is attributable to the router diagnostic"
                   + " alone; facts: " + cleanFacts.providerFacts() + ")");
+        }),
+        // CR4 (CodeRabbit round 4, PLAN-267 §12.2 — the adapter-level
+        // twins): cells 1–8 pin the resolution contract; these seven
+        // twins pin the SAME distinctions end-to-end through
+        // JavaAnalysisAdapter.analyze — the service_loader_resolution
+        // evidence attributes (callSiteBound, classLoaderSelection,
+        // descriptorStatus, providerCount, providerCandidates,
+        // selection) and the scan-diagnostic evidence channel. Every
+        // edge carries certaintyHint=DEFINITE (the ladder short-circuits
+        // UNRESOLVED before the unique check, so only DEFINITE pins the
+        // ladder itself), and every chained statement sits WHOLLY on
+        // one line with the edge line matching it (the one-line
+        // sameStatement fast path — cell 8's two-line shape can pass
+        // vacuously).
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/11-canonical-site-admit-adapter-level", () -> {
+          SemanticCallFacts.Fact fact = slFact("adapter-canonical", Map.of(
+              "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """,
+              "demo/Api.java", API_SOURCE,
+              "demo/ProviderImpl.java", PROVIDER_SOURCE), slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              () -> fact.limitation());
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("true", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("default_context", attributes.get("classLoaderSelection"));
+          assertEquals("not_observed", attributes.get("descriptorStatus"));
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/12-owner-fqn-lookalike-decline-adapter-level", () -> {
+          SemanticCallFacts.Fact fact = slFact("adapter-lookalike", Map.of(
+              "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              import static a.Tools.ServiceLoader;
+              class Bridge { void audit() { ServiceLoader.load(Object.class); } }
+              """,
+              "a/Tools.java", """
+              package a;
+              public class Tools {
+                public static class ServiceLoader<T> {
+                  public static <S> ServiceLoader<S> load(Class<S> type) { return null; }
+                }
+              }
+              """), slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              () -> fact.limitation());
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("false", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("not_observed", attributes.get("descriptorStatus"));
+          assertEquals("0", attributes.get("providerCount"));
+          assertEquals("default_context", attributes.get("classLoaderSelection"));
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/13-module-layer-overload-skip-adapter-level", () -> {
+          SemanticCallFacts.Fact fact = slFact("adapter-module-layer", Map.of(
+              "demo/Bridge.java", """
+              package demo;
+              import java.lang.ModuleLayer;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(ModuleLayer.boot(), Object.class); }
+              }
+              """), slEdge(5));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              () -> fact.limitation());
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("false", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("not_observed", attributes.get("descriptorStatus"));
+          assertEquals("0", attributes.get("providerCount"));
+          assertEquals("default_context", attributes.get("classLoaderSelection"));
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/14-explicit-classloader-overload-adapter-level", () -> {
+          // No sole-blocker claim here (the plan's round-1 fold):
+          // without a descriptor, providers.size()==1 fails isUnique
+          // independently — the explicit-conjunct differential is
+          // cell 17's alone.
+          SemanticCallFacts.Fact fact = slFact("adapter-classloader", Map.of(
+              "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class, Bridge.class.getClassLoader()).findFirst().ifPresent(value -> value.record()); }
+              }
+              """,
+              "demo/Api.java", API_SOURCE,
+              "demo/ProviderImpl.java", PROVIDER_SOURCE), slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              () -> fact.limitation());
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("true", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("explicit", attributes.get("classLoaderSelection"));
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/15-error-typed-literal-decline-adapter-level", () -> {
+          SemanticCallFacts.Fact fact = slFact("adapter-error-literal", Map.of(
+              "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() {
+                  ServiceLoader.load(Missing.class);
+                }
+              }
+              """), slEdge(5));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              () -> fact.limitation());
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("false", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertTrue(fact.evidence().stream()
+                  .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+                  .anyMatch(item -> "javac_source_error"
+                      .equals(item.attributes().get("diagnosticCode"))
+                      && item.path().endsWith("Bridge.java")),
+              "the fact evidence carries the Bridge javac_source_error"
+                  + " (evidence: " + fact.evidence() + ")");
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/16-per-file-error-fail-closed-adapter-level", () -> {
+          // The cell-10 clean-twin apparatus PLUS an erroring
+          // Broken.java in the same source root: the descriptor makes
+          // the provider unique, and the scan-global javac_source_error
+          // is the SOLE isUnique blocker. The quadruple (observed / 1 /
+          // demo.ProviderImpl / ambiguous) pins that every
+          // NON-diagnostic conjunct passed — if Broken's error had
+          // killed descriptor discovery, providerCount would be 0 and
+          // this cell would fail (the pins-nothing guard).
+          Path root = temp.resolve("adapter-per-file-error");
+          Path sourceRoot = root.resolve("src/main/java");
+          RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Api.java", API_SOURCE);
+          RegistrationCallSiteMatrixSupport.write(
+              sourceRoot, "demo/ProviderImpl.java", PROVIDER_SOURCE);
+          RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Broken.java", """
+              package demo;
+              import java.util.*;
+              class Broken {
+                void audit() {
+                  Missing value;
+                  ServiceLoader.load(Object.class);
+                }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(sourceRoot.resolve("demo/Api.java"),
+                  sourceRoot.resolve("demo/ProviderImpl.java")),
+              root.resolve("classes"));
+          RegistrationCallSiteMatrixSupport.write(
+              root.resolve("classes"), "META-INF/services/demo.Api", "demo.ProviderImpl\n");
+          SemanticCallFacts.Fact fact =
+              analyzeTwin("adapter-per-file-error", root, sourceRoot, slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              "the scan-global error must block DEFINITE"
+                  + " (limitation: " + fact.limitation() + ")");
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("true", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("observed", attributes.get("descriptorStatus"));
+          assertEquals("1", attributes.get("providerCount"));
+          assertEquals("demo.ProviderImpl", attributes.get("providerCandidates"));
+          assertEquals("ambiguous", attributes.get("selection"));
+          long brokenEvidence = fact.evidence().stream()
+              .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+              .filter(item -> item.path().endsWith("Broken.java"))
+              .count();
+          assertEquals(1, brokenEvidence,
+              "Broken.java rides the fact evidence exactly ONCE"
+                  + " (evidence: " + fact.evidence() + ")");
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/17-provider-pair-adapter-level", () -> {
+          // The matched loader pair at the pipeline (CodeRabbit's
+          // explicit ask): cell 10's clean-twin apparatus in BOTH
+          // arms — the default-loader arm resolves DEFINITE, the
+          // explicit-loader arm stays POSSIBLE, and BOTH arms assert
+          // callSiteBound. The two-arm differential isolates the
+          // explicitClassLoader conjunct at the analyze level (every
+          // other isUnique conjunct passes in both arms).
+          Path defaultRoot = temp.resolve("adapter-pair-default");
+          Path defaultSource = defaultRoot.resolve("src/main/java");
+          Path explicitRoot = temp.resolve("adapter-pair-explicit");
+          Path explicitSource = explicitRoot.resolve("src/main/java");
+          for (Path root : List.of(defaultRoot, explicitRoot)) {
+            Path sourceRoot = root.resolve("src/main/java");
+            RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Api.java", API_SOURCE);
+            RegistrationCallSiteMatrixSupport.write(
+                sourceRoot, "demo/ProviderImpl.java", PROVIDER_SOURCE);
+            RegistrationCallSiteMatrixSupport.compile(
+                List.of(sourceRoot.resolve("demo/Api.java"),
+                    sourceRoot.resolve("demo/ProviderImpl.java")),
+                root.resolve("classes"));
+            RegistrationCallSiteMatrixSupport.write(
+                root.resolve("classes"), "META-INF/services/demo.Api", "demo.ProviderImpl\n");
+          }
+          RegistrationCallSiteMatrixSupport.write(defaultSource, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(explicitSource, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class, Bridge.class.getClassLoader()).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          SemanticCallFacts.Fact defaultFact =
+              analyzeTwin("adapter-pair-default", defaultRoot, defaultSource, slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.DEFINITE, defaultFact.certainty(),
+              "the default-loader arm resolves DEFINITE"
+                  + " (limitation: " + defaultFact.limitation() + ")");
+          Map<String, String> defaultAttributes = resolutionAttributes(defaultFact);
+          assertEquals("true", defaultAttributes.get("callSiteBound"),
+              () -> defaultAttributes.toString());
+          assertEquals("default_context", defaultAttributes.get("classLoaderSelection"));
+          SemanticCallFacts.Fact explicitFact =
+              analyzeTwin("adapter-pair-explicit", explicitRoot, explicitSource, slEdge(4));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, explicitFact.certainty(),
+              "the explicit-loader arm stays POSSIBLE — the"
+                  + " explicitClassLoader conjunct is the sole blocker"
+                  + " (limitation: " + explicitFact.limitation() + ")");
+          Map<String, String> explicitAttributes = resolutionAttributes(explicitFact);
+          assertEquals("true", explicitAttributes.get("callSiteBound"),
+              () -> explicitAttributes.toString());
+          assertEquals("explicit", explicitAttributes.get("classLoaderSelection"));
         }));
   }
 
@@ -613,5 +851,83 @@ final class GeneratedServiceLoaderMatrixTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
     return new SourceMetadataScanner(context);
+  }
+
+  /** The CR4 twins' shared provider interface source (PLAN-267 §12.2). */
+  private static final String API_SOURCE = """
+      package demo;
+      public interface Api { void record(); }
+      """;
+
+  /** The CR4 twins' shared provider implementation source. */
+  private static final String PROVIDER_SOURCE = """
+      package demo;
+      public class ProviderImpl implements Api {
+        public void record() { }
+      }
+      """;
+
+  /**
+   * The CR4 twins' service_loader edge — caller {@code demo.Bridge#audit}
+   * into callee {@code demo.ProviderImpl#record}, certaintyHint DEFINITE
+   * (the plan's certainty-hint discipline: the ladder short-circuits
+   * UNRESOLVED hints before the unique check, so only DEFINITE pins the
+   * ladder itself).
+   */
+  private static CallEdge slEdge(int line) {
+    return new CallEdge(
+        new MethodSymbol("demo.Bridge", "audit", "()V"),
+        new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+        line, "src/main/java/demo/Bridge.java",
+        SemanticCallFacts.Certainty.DEFINITE, "service_loader");
+  }
+
+  /** Writes the twin's sources and returns its single service_loader fact. */
+  private SemanticCallFacts.Fact slFact(
+      String id, Map<String, String> sources, CallEdge edge) throws IOException {
+    Path root = temp.resolve(id);
+    Path sourceRoot = root.resolve("src/main/java");
+    for (Map.Entry<String, String> entry : sources.entrySet()) {
+      RegistrationCallSiteMatrixSupport.write(sourceRoot, entry.getKey(), entry.getValue());
+    }
+    return analyzeTwin(id, root, sourceRoot, edge);
+  }
+
+  /** Runs the adapter pipeline over one service_loader edge (cell 10's builder shape). */
+  private SemanticCallFacts.Fact analyzeTwin(
+      String id, Path root, Path sourceRoot, CallEdge edge) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("k267-sl-matrix")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(root.resolve("classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SemanticCallFacts facts = new JavaAnalysisAdapter()
+        .analyze(context, new AnalysisGraph(
+            List.of(edge), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 1, 1));
+    return facts.providerFacts().stream()
+        .filter(item -> item.relationshipType().equals("service_loader"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "no service_loader fact minted (facts: " + facts.providerFacts() + ")"));
+  }
+
+  /** The single service_loader_resolution evidence's attribute map. */
+  private static Map<String, String> resolutionAttributes(SemanticCallFacts.Fact fact) {
+    return fact.evidence().stream()
+        .filter(item -> item.kind().equals("service_loader_resolution"))
+        .map(SemanticCallFacts.Evidence::attributes)
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "no service_loader_resolution evidence (evidence: " + fact.evidence() + ")"));
   }
 }
