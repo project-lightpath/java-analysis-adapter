@@ -282,7 +282,7 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
      * parameter named {@code this} OR ending in {@code .this} (the
      * QUALIFIED constructor receiver `Outer.this`, JLS 8.8.1 — the
      * SAME receiver-name predicate as the javac shape guard,
-     * JavacInjectionTypeShapes:78) is excluded. IMPL-REVIEW R13
+     * JavacInjectionTypeShapes.hasReceiverParameter) is excluded. IMPL-REVIEW R13
      * round-1 finding 7: this is the NAME-ONLY form, NOT the key
      * side's full closure predicate (receiverDropped additionally
      * requires the type-match conjunct); they coincide on every

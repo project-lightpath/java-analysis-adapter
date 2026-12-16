@@ -1467,7 +1467,7 @@ final class InheritedInjectionKeys {
    * amended R15 T2/4935586388: receiverFreeParameters excludes a
    * first-position receiver named `this` OR ending in `.this` —
    * the SAME predicate as the javac shape guard,
-   * JavacInjectionTypeShapes:78 — from the count and the loop;
+   * JavacInjectionTypeShapes.hasReceiverParameter — from the count and the loop;
    * K188b pins the bare form, K224 pins the QUALIFIED constructor
    * receiver `Outer.this`: no receiver fact, the helper at
    * receiver-free index 0). NO fact-side receiver residual

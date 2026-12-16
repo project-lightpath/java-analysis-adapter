@@ -20969,7 +20969,8 @@ final class FrameworkEntrypointFactsTest {
    * injection dependency and `h` shipped at index 1 (the receipted
    * fact-side residual, now fixed per the thread). GREEN: the same
    * receiver-name predicate as the javac shape guard
-   * (JavacInjectionTypeShapes:78 — `this` OR endsWith `.this`) at
+   * (JavacInjectionTypeShapes.hasReceiverParameter — `this` OR endsWith
+   * `.this`) at
    * receiverFreeParameters, which both the count and the fact loop
    * route through. The fixture replicates the bot's probe-confirmed
    * dual-class shape VERBATIM (a standalone probe confirmed the
@@ -21477,6 +21478,52 @@ final class FrameworkEntrypointFactsTest {
             + "`jakarta', the mirror is never consumed, and the site "
             + "declines — the one-sided drift the textual K233b arm "
             + "cannot catch); families: " + families);
+
+    // (d) the ONE-extraction-class invariant on the throws tails
+    // (fresh-eyes round-3 finding 2): the two constructor extractors'
+    // throws arms must agree on MALFORMED input too — the former FIS
+    // tail [^{]+ spanned `A; void bar()` into bar's brace while
+    // TextLayer11's [^{;]+ declined, so the two extractors
+    // disagreed on the same file (the K232e phantom-site offset
+    // machinery leans on the invariant). Post-unify BOTH decline the
+    // malformed shape. RED by run pre-unify (constructorInfos
+    // extracted; extractConstructors did not).
+    Path mRoot = quarkusRoot("quarkus-k233d/src/main/java");
+    write(mRoot, "demo/M233.java", """
+        package demo;
+        public class M233 {
+          M233() throws A; void bar() { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile mFile = fileFor(mRoot, "demo/M233.java");
+    assertTrue(
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                mFile, mFile.structuralSource()).isEmpty(),
+        "(d-newline) TextLayer11 declines the malformed throws tail "
+            + "(the ; in the tail ends the span)");
+    assertTrue(
+        FrameworkInjectionScanning.constructorInfos(
+                new SourceMetadataScanner(AnalysisContext.builder()
+                    .id("quarkus-production")
+                    .framework(AnalysisContext.Framework.QUARKUS)
+                    .frameworkVersion("3.40.1")
+                    .fixtureId("java21-quarkus")
+                    .javaRelease(21)
+                    .repositoryRoot(temp)
+                    .applicationClasses(temp.resolve("classes"))
+                    .selectedProfile("production")
+                    .analysisScope(AnalysisContext.Scope.PRODUCTION)
+                    .sourceRoot("src/main/java", mRoot,
+                        AnalysisContext.Scope.PRODUCTION, true)
+                    .dependencyClasspathRequired(false)
+                    .provenance(AnalysisContext.Provenance.forTesting())
+                    .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+                    .build()), mFile).isEmpty(),
+        "(d-FIS) constructorInfos declines the SAME malformed shape — "
+            + "the ONE-extraction-class invariant holds (pre-unify its "
+            + "[^{]+ tail spanned into bar's brace and extracted a "
+            + "phantom constructor; the K232e offset machinery leaned "
+            + "on the disagreement)");
   }
 
   /**
@@ -21490,7 +21537,7 @@ final class FrameworkEntrypointFactsTest {
    * TextLayer12.returnType (trailing token, grammar-positioned),
    * JavacTypeParameterClause.clauseNames (abstain, safe direction),
    * TextLayer15.INITIALIZER_FIELD (uncaptured type region),
-   * State:23 METHOD arm (uncapped return-type region — now carries
+   * SourceMetadataScannerState.METHOD arm (uncapped return-type region — now carries
    * the same per-segment form anyway, the transposed-copy rule).
    * ReflectionLayer03's SHARED_DECLARATION pair is private; its pin
    * is ReflectionLayer02's cell + the one-form comment.
