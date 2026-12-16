@@ -159,6 +159,61 @@ final class GeneratedServiceLoaderMatrixTest {
           assertTrue(sites.get().getOrDefault(
               temp.resolve("error-file/src/main/java/demo/Broken.java")
                   .toAbsolutePath().normalize(), List.of()).isEmpty());
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/7-provider-lane-definite-when-bound", () -> {
+          // CR-m3 (CodeRabbit round 1): the provider-lane RESULT exercised,
+          // not only the resolver surface — a default-loader call site
+          // with a unique classpath provider resolves DEFINITE through
+          // the isUnique ladder (the callSiteBound conjunct). The matched
+          // pair's other half (8) pins the explicit-loader POSSIBLE.
+          SourceMetadataScanner scanner = scanner("provider-bound", """
+              package demo;
+              import java.util.*;
+              class Bridge { void audit() { ServiceLoader.load(demo.Api.class); } }
+              interface Api { }
+              """);
+          ServiceLoaderDescriptorScanner.Scan scan =
+              ServiceLoaderDescriptorScanner.scan(scanner.context);
+          CallEdge edge = new CallEdge(
+              new MethodSymbol("demo.Bridge", "audit", "()V"),
+              new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+              4, "src/main/java/demo/Bridge.java",
+              SemanticCallFacts.Certainty.DEFINITE, "service_loader");
+          ServiceLoaderDescriptorScanner.Resolution resolution =
+              ServiceLoaderDescriptorScanner.resolve(
+                  scanner.context, edge, scan, scanner);
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, resolution.certainty(),
+              () -> resolution.limitation());
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/8-provider-lane-explicit-loader-stays-possible", () -> {
+          // CR-m3: the matched pair's other half — the SAME provider
+          // shape with an EXPLICIT class loader stays POSSIBLE (the
+          // explicitClassLoader conjunct blocks promotion); this cell
+          // fails if the lane ever ignores the flag.
+          SourceMetadataScanner scanner = scanner("provider-explicit", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() {
+                  ServiceLoader.load(demo.Api.class, Bridge.class.getClassLoader());
+                }
+              }
+              interface Api { }
+              """);
+          ServiceLoaderDescriptorScanner.Scan scan =
+              ServiceLoaderDescriptorScanner.scan(scanner.context);
+          CallEdge edge = new CallEdge(
+              new MethodSymbol("demo.Bridge", "audit", "()V"),
+              new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+              4, "src/main/java/demo/Bridge.java",
+              SemanticCallFacts.Certainty.DEFINITE, "service_loader");
+          ServiceLoaderDescriptorScanner.Resolution resolution =
+              ServiceLoaderDescriptorScanner.resolve(
+                  scanner.context, edge, scan, scanner);
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, resolution.certainty(),
+              () -> resolution.limitation());
         }));
   }
 

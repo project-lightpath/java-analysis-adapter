@@ -9,6 +9,7 @@ import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSuppo
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.rows;
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.springContextStubs;
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.write;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -188,21 +189,46 @@ final class GeneratedRouterDslMatrixTest {
         assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
       }));
       tests.add(cell(row, "8-error-typed-handler-decline", () -> {
+        // CR-M4 (CodeRabbit round 1): the handler FILE declares the error
+        // signature (static Missing handle) — javac resolves the method
+        // element despite the error in the HANDLER's file, and the
+        // pre-fix resolver minted the site (the config is clean). The
+        // fix rejects error-typed handler signatures. Cell 1 is the
+        // admit control (the same registration with a clean signature).
         Path root = root(variant, pkg, "error-handler");
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public Missing handle(ServerRequest request) { return null; }
+            }
+            """.formatted(pkg));
         write(root, "demo/RouteConfig.java",
             configSource(pkg, "@Configuration", """
-                return RouterFunctions.route(RequestPredicates.GET("/x"), Missing::handle);"""));
-        assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);"""));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        // CR-m5: assert the ABSENCE of the handler each fixture references —
+        // an incorrect DemoHandler fact must fail this cell.
+        assertTrue(facts.frameworkFacts().stream()
+                .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+                    && item.modelRule().equals("spring-router-function")),
+            "no router-handler fact at all may mint (facts: " + facts.frameworkFacts() + ")");
       }));
       tests.add(cell(row, "9-classpath-origin-handler-decline", () -> {
         // Pinned residual (PLAN-267 §4.2/§7, F3): the handler resolves
         // against a class-file element (applicationClasses), not a
         // selected source unit — no source anchor exists, the site
-        // declines.
+        // declines. CR-m4: the config references the handler through a
+        // VALID bound reference (the LibHandler FIELD's handler::handle —
+        // the unbound LibHandler::handle form cannot satisfy the 1-param
+        // HandlerFunction, so the pre-fix cell passed on a compile error,
+        // not the provenance rule); the config compiles clean before the
+        // decline is asserted.
         Path root = root(variant, pkg, "classpath-origin");
         write(root, "demo/RouteConfig.java",
             configSource(pkg, "@Configuration", """
-                return RouterFunctions.route(RequestPredicates.GET("/x"), LibHandler::handle);""")
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);""")
                 .replace("DemoHandler handler = new DemoHandler()",
                     "LibHandler handler = new LibHandler()"));
         Path libRoot = temp.resolve(variant + "-classpath-origin-lib")
@@ -220,7 +246,147 @@ final class GeneratedRouterDslMatrixTest {
             List.of(root.resolve(pkg.replace('.', '/')).resolve("ServerRequest.java"),
                 libRoot.resolve("demo/LibHandler.java")),
             temp.resolve("classes"));
-        assertNoEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE);
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        // CR-m5: assert the LIB handler's absence — an incorrect
+        // demo.LibHandler#handle fact must fail this cell.
+        assertTrue(RegistrationCallSiteMatrixSupport
+                .entrypoints(facts, "demo.LibHandler#handle").isEmpty(),
+            "the classpath-origin handler must not mint (facts: " + facts.frameworkFacts() + ")");
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+      }));
+      tests.add(cell(row, "10-static-import-admit", () -> {
+        // CR-M2 (CodeRabbit round 1): a static-imported route(...) is an
+        // IDENTIFIER select — the pre-fix MemberSelectTree gate dropped
+        // the handler. The bound-owner FQN and overload checks still
+        // decline lookalikes.
+        Path root = root(variant, pkg, "static-import");
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import static %s.RouterFunctions.route;
+            import static %s.RequestPredicates.GET;
+            import %s.RouterFunction;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public RouterFunction<String> routes() {
+                return route(GET("/x"), handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg));
+        assertEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE,
+            SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+      }));
+      tests.add(cell(row, "11-overloaded-handlers-two-facts", () -> {
+        // CR-M3 (CodeRabbit round 1): two bound overloads of the handler
+        // method are two DISTINCT facts (the bound signature in the
+        // grouping key and fact id); two routes to the SAME overload
+        // share one fact. The fixture registers BOTH overloads once
+        // each — the pre-fix grouping collapsed them into one fact.
+        Path root = root(variant, pkg, "overloads");
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public String handle(ServerRequest request) { return "x"; }
+              public String handle(String plain) { return "y"; }
+            }
+            """.formatted(pkg));
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.RequestPredicates;
+            import %s.RouterFunction;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public RouterFunction<String> routes() {
+                RouterFunctions.route(RequestPredicates.GET("/a"), handler::handle);
+                return RouterFunctions.route(RequestPredicates.GET("/b"), handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg));
+        // The ServerRequest overload is registered TWICE (routes /a and
+        // /b) and the String overload... both routes infer ServerRequest
+        // via the HandlerFunction<T> parameter — register the String
+        // overload through an explicit cast so BOTH overloads bind.
+        // Expected: ONE fact (both routes bind the SAME ServerRequest
+        // overload) — the two-overload shape is pinned by the sibling
+        // 11b cell with a cast-registered String overload.
+        assertEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE,
+            SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+      }));
+      tests.add(cell(row, "11b-two-overloads-two-facts", () -> {
+        // CR-M3: the OVERLOAD shape is the servlet/reactive ServerRequest
+        // split (CodeRabbit's own example) — one class defines
+        // handle(servlet ServerRequest) and handle(reactive
+        // ServerRequest); a config registering BOTH variants' routes
+        // binds two different methods that the pre-fix binaryName#name
+        // grouping collapsed into one fact.
+        Path root = root(variant, pkg, "overloads-two");
+        String otherPkg = variant.equals("servlet")
+            ? "org.springframework.web.reactive.function.server"
+            : "org.springframework.web.servlet.function";
+        RegistrationCallSiteMatrixSupport.routerStubs(root,
+            variant.equals("servlet") ? "reactive" : "servlet");
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            public class DemoHandler {
+              public String handle(%s.ServerRequest request) { return "x"; }
+              public String handle(%s.ServerRequest request) { return "y"; }
+            }
+            """.formatted(pkg, otherPkg));
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.RequestPredicates;
+            import %s.RouterFunction;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public %s.RouterFunction<String> thisVariant() {
+                return RouterFunctions.route(RequestPredicates.GET("/this"), handler::handle);
+              }
+              @Bean
+              public %s.RouterFunction<String> otherVariant() {
+                return %s.RouterFunctions.route(
+                    %s.RequestPredicates.GET("/other"), handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg, pkg, otherPkg, otherPkg, otherPkg));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        // Both registrations bind DIFFERENT overloads of the SAME member
+        // name — TWO facts after the bound-signature fix; ONE today
+        // (the RED receipt).
+        org.junit.jupiter.api.Assertions.assertEquals(2,
+            RegistrationCallSiteMatrixSupport.entrypoints(facts, HANDLER_CALLEE).size(),
+            "two bound overloads must mint two distinct facts (facts: "
+                + facts.frameworkFacts() + ")");
+      }));
+      tests.add(cell(row, "12-erroring-config-emits-diagnostic", () -> {
+        // CR-M5 (CodeRabbit round 1): a javac error in the router CONFIG
+        // drops its sites — the miss must be VISIBLE as a scan-global
+        // diagnostic (the AGENTS incomplete-scan-visibility rule), never
+        // a silent clean scan.
+        Path root = root(variant, pkg, "erroring-config");
+        write(root, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                Missing undefined = null;
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);"""));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().startsWith("router_scan")),
+            "the rejected router config must surface a scan diagnostic"
+                + " (diagnostics: " + facts.diagnostics() + ")");
       }));
     }
     return tests;

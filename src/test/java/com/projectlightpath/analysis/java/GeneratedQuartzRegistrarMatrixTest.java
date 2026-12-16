@@ -329,6 +329,11 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "8b-lambda-parameter-namesake-decline", () -> {
+      // Axis 8b (the whole-body superset decline, follow-up #277): a
+      // lambda parameter named JobBuilder anywhere in THIS method's body
+      // declines the whole-body simple arm — a deliberate SUPERSET of
+      // the JLS 6.3 lambda-body scope (the local-class guard precedent).
+      // The 13-lambda-out-of-scope control pins the per-method boundary.
       Path root = root("lambda-param");
       write(root, "demo/Config.java", """
           package demo;
@@ -413,6 +418,10 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "10-receiver-tail-lookalike-decline", () -> {
+      // CR-m1 (CodeRabbit round 1): the canonical import is PRESENT so the
+      // simple-receiver boundary check actually runs — the pre-fix fixture
+      // had no import, so the cell passed via the missing-import decline
+      // and the identifier-boundary check was never exercised.
       Path root = root("tail-lookalike");
       write(root, "demo/MyJobBuilder.java", """
           package demo;
@@ -421,8 +430,16 @@ final class GeneratedQuartzRegistrarMatrixTest {
             public org.quartz.JobDetail build() { return null; }
           }
           """);
+      write(root, "demo/PiJobBuilder.java", """
+          package demo;
+          public class πJobBuilder {
+            public static πJobBuilder newJob(Class<?> type) { return new πJobBuilder(); }
+            public org.quartz.JobDetail build() { return null; }
+          }
+          """);
       write(root, "demo/Config.java", """
           package demo;
+          import org.quartz.JobBuilder;
           import org.quartz.JobDetail;
           import org.springframework.context.annotation.Bean;
           import org.springframework.context.annotation.Configuration;
@@ -432,9 +449,85 @@ final class GeneratedQuartzRegistrarMatrixTest {
             public JobDetail myJobDetail() {
               return MyJobBuilder.newJob(MyJob.class).build();
             }
+            @Bean
+            public JobDetail piJobDetail() {
+              return new πJobBuilder().newJob(MyJob.class).build();
+            }
           }
           """);
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "11-method-parameter-namesake-decline", () -> {
+      // CR-m2 (CodeRabbit round 1): the scope boundary, not only namesake
+      // presence — a method parameter named JobBuilder shadows the import
+      // for the whole method body (JLS 6.3/6.5) and the composite scope
+      // walk sees it (the hasVisibleValueNamed parameter coverage).
+      Path root = root("method-param");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail(org.quartz.JobBuilder JobBuilder) {
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "12-field-namesake-decline", () -> {
+      // CR-m2: a field named JobBuilder is in scope throughout the type
+      // body (JLS 6.3) and seen by the composite scope walk.
+      Path root = root("field-namesake");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            private Object JobBuilder = null;
+            @Bean
+            public JobDetail myJobDetail() {
+              if (JobBuilder != null) { return null; }
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "13-lambda-namesake-out-of-scope-control", () -> {
+      // CR-m2: the OUT-OF-SCOPE control — a lambda parameter named
+      // JobBuilder in a DIFFERENT method does not decline this method's
+      // registrar (the guard is whole-BODY, per-method); and the QUALIFIED
+      // arm is unaffected by the lambda guard (the arm-scoping proof: the
+      // decline is the simple arm's, never a blanket reject).
+      Path root = root("lambda-out-of-scope");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            private void unrelated() {
+              Function<RuntimeException, Object> f = (JobBuilder) -> null;
+            }
+            @Bean
+            public JobDetail myJobDetail() {
+              return org.quartz.JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
     }));
     return tests;
   }

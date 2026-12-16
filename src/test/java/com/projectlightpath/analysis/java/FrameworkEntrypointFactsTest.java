@@ -12455,14 +12455,24 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")), 25);
-    assertEquals(1, facts.frameworkFacts().stream()
-            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
-            .filter(item -> item.callee().equals("App#main"))
-            .count(),
+    // CR-m6 (CodeRabbit round 1, the sanctioned strengthening): pin the
+    // RULE, not only the count — the pre-fix count-only assertion passed
+    // while the shared sameFileTopLevelNamesake guard regressed the
+    // anon-contained namesake to a plain jvm-main-entrypoint.
+    List<SemanticCallFacts.Fact> mains = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("App#main"))
+        .toList();
+    assertEquals(1, mains.size(),
         "the anon-contained Quarkus namesake is OUT OF SCOPE at the file "
             + "root — the canonical Quarkus.run runner fact EMITS again "
             + "(RED on current: the P11 fallback borrowed the namesake); "
             + "facts: " + facts.frameworkFacts());
+    assertEquals("quarkus-main-runner", mains.get(0).modelRule(),
+        "the runner rule must survive the shared top-level-namesake guard —"
+            + " an anonymous-body-contained namesake never shadows at the"
+            + " file root (the k162 CR repro class, re-introduced by the"
+            + " #267 shared guard, closed by the anonymous-exclusion fold)");
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
