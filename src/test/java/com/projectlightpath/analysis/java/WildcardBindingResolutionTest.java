@@ -1473,6 +1473,75 @@ final class WildcardBindingResolutionTest {
             + " classpath)");
   }
 
+  /**
+   * R4-10 / P1 (supplier side): a cross-package PROTECTED member type
+   * is NOT a supplier through a type-on-demand import —
+   * `import other.Holder.*;` with a protected `@interface Path` on
+   * Holder leaves the canonical free (P1 reflection receipt: javac
+   * binds jakarta.ws.rs.Path; the PUBLIC control errors ambiguous).
+   * PROVEN: trusted, no marker. RED on both (today
+   * `accessibleMemberSupplies` admits protected unconditionally ⇒
+   * supplier present ⇒ UNPROVABLE with the marker).
+   */
+  @Test
+  void crossPackageProtectedMemberIsNotASupplier() throws IOException {
+    Path root = root("protected-not-supplier");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  protected @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "JLS 6.6.2: a protected member type is not importable at an"
+            + " import site by a non-subclass importer (P1): no supplier,"
+            + " the canonical is PROVEN");
+  }
+
+  /**
+   * R4-10 / P7 (kind gate): a PROTECTED member type INHERITED into the
+   * prefix, with an accessible static FIELD of the same name — the
+   * import binds the FIELD (P7: javac errors `cannot find symbol: class
+   * Query` on the import line for the type; the field imports cleanly),
+   * so the kind gate answers FIELD and the canonical is free: PROVEN,
+   * no marker. RED on the paths (today the inherited consult admits
+   * the protected member ⇒ TYPE ⇒ NOT_WILDCARD_BOUND ⇒ untrusted).
+   */
+  @Test
+  void protectedInheritedMemberKindGateAnswersField() throws IOException {
+    Path root = root("protected-kind-field");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  protected @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  public static String Path = \"field\";\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the accessible FIELD binds (the protected inherited type is not"
+            + " importable): the kind gate answers FIELD, the ladder"
+            + " continues — PROVEN");
+  }
+
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
