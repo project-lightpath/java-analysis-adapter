@@ -185,7 +185,7 @@ final class WildcardBindingSuppliers {
         || context.dependencyClasspath().stream()
             .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
                 prefixClass));
-    return binaryType ? Branch.SUPPLIES : Branch.ABSTENT;
+    return binaryType ? Branch.SUPPLIES : Branch.ABSENT;
   }
 
   /**
@@ -210,7 +210,7 @@ final class WildcardBindingSuppliers {
         }
       }
     }
-    return namesPackage ? Branch.NAMES : Branch.ABSTENT;
+    return namesPackage ? Branch.NAMES : Branch.ABSENT;
   }
 
   /**
