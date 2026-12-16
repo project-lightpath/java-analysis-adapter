@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "33f87260d89604fc6f8e8c71185b7565409187bf0ae460446629bb3ce411df26",
-        "rationale": "#264 CodeRabbit round 4: the class-level cyclomatic complexity (130) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate + the competing-import consults); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "9e334b3199634216834ba482711223f829451cb590675651f4b78a468224c3ce",
+        "rationale": "#264 CodeRabbit round 4 (closing verification): the class-level cyclomatic complexity (139) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate + the competing-import consults + the declarator-disciplined field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",

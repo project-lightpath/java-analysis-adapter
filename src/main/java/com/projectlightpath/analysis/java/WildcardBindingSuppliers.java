@@ -297,26 +297,7 @@ final class WildcardBindingSuppliers {
         continue;
       }
       int nameAt = staticAt + fieldName.start();
-      // The DECLARATOR discipline (the closing-verification finding): the
-      // matched identifier must be the field's own name — immediately
-      // followed by `=` or `;` (never `[`, a type argument, or another
-      // identifier) and never preceded by `.` (a qualified type usage).
-      // `static Path lookup;` or `@Path ... static String s;` are type
-      // positions of the name, not fields OF the name — javac errors the
-      // import there (the P10 abstention class).
-      int after = nameAt + simpleName.length();
-      while (after < statementEnd && Character.isWhitespace(masked.charAt(after))) {
-        after++;
-      }
-      if (after >= statementEnd
-          || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
-        continue;
-      }
-      int nameBefore = nameAt - 1;
-      while (nameBefore >= 0 && Character.isWhitespace(masked.charAt(nameBefore))) {
-        nameBefore--;
-      }
-      if (nameBefore >= 0 && masked.charAt(nameBefore) == '.') {
+      if (!isDeclaratorName(masked, nameAt, simpleName.length(), statementEnd)) {
         continue;
       }
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
@@ -335,6 +316,33 @@ final class WildcardBindingSuppliers {
       }
     }
     return false;
+  }
+
+  /**
+   * The DECLARATOR discipline (the closing-verification finding): the
+   * matched identifier must be the field's own name — immediately
+   * followed by {@code =} or {@code ;} (never {@code [}, a type
+   * argument, or another identifier) and never preceded by {@code .}
+   * (a qualified type usage). {@code static Path lookup;} or
+   * {@code @Path ... static String s;} are type positions of the name,
+   * not fields OF the name — javac errors the import there (the P10
+   * abstention class).
+   */
+  private static boolean isDeclaratorName(
+      String masked, int nameAt, int nameLength, int statementEnd) {
+    int after = nameAt + nameLength;
+    while (after < statementEnd && Character.isWhitespace(masked.charAt(after))) {
+      after++;
+    }
+    if (after >= statementEnd
+        || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
+      return false;
+    }
+    int before = nameAt - 1;
+    while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
+      before--;
+    }
+    return before < 0 || masked.charAt(before) != '.';
   }
 
   // Rung 6 — the competing on-demand suppliers.
