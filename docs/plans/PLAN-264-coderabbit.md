@@ -762,3 +762,16 @@ compiles, the binding is verifiable) ⇒ FIELD ⇒ continue, never
 abstain. The `privateMemberStaticImportAbstains` cell encodes the
 only-candidate shape (no field). Consistent with the round-7 cross
 product's cell-10 discipline; no pinned cell flips.
+
+**Batch-2 refinements (RED_264_08, run-verified)**: (a) the GROUP E/F
+cells ride the FES scheduler lane (FrameworkEntrypointFactsTest) —
+nested and `$`-named declaring types MINT entrypoints there (the
+E33/E37 precedent) but are SKIPPED by the Quarkus route lane, so the
+route-lane fixtures minted nothing; (b) the repository lane's
+query-annotated DECLARED method does not suppress its delegation fact
+— it REDIRECTS the target to
+`AbstractStringBasedJpaQuery#execute` (run-verified on helios08); the
+suppression exists only for GUARANTEED methods through
+`queryOverriddenGuaranteedNames`. The T2 abstention arm pins the
+redirect; the RepositoryLayer javadoc's "the fact stays suppressed"
+prose is stale for the declared-method arm and is corrected in GREEN.
