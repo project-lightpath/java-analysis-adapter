@@ -21112,9 +21112,12 @@ final class FrameworkEntrypointFactsTest {
         "(c) the receiver-bearing child (raw 2, index 1 — the A+1 "
             + "arm) still ATTESTS: the tolerant match accepts the "
             + "receiver spelling, so the genuine-absence second member "
-            + "rides leg-4 CERTAIN to DEFINITE; M62 (the A+1-arm-only "
-            + "kill) over-abstains the attestation and reds here "
-            + "(over-abstention, the safe direction); fact: " + otherFact);
+            + "rides leg-4 CERTAIN to DEFINITE; M62 (the A+1-ARM "
+            + "kill: the tolerant pass removed entirely) over-abstains "
+            + "the attestation and reds here (over-abstention, the "
+            + "safe direction; the TYPE-CONJUNCT kill M63 reds arm (d) "
+            + "instead — the two recipes are disambiguated by run); "
+            + "fact: " + otherFact);
     // (d) the TYPED-tolerant-arm pin (K236d, the impl-review
     // round-1 finding-4 P4d probe, RED by run pre-fix): a
     // COMPILING error-free shape whose phantom call arguments
@@ -21177,7 +21180,9 @@ final class FrameworkEntrypointFactsTest {
             + "rejects it and the retention abstains at POSSIBLE with "
             + "the witness cap (the untyped arm false-attested this "
             + "COMPILING error-free shape at DEFINITE — the P4d probe "
-            + "run, impl-review round-1 finding 4); fact: " + typedFact);
+            + "run, impl-review round-1 finding 4; the TYPE-CONJUNCT "
+            + "kill M63 reds this arm, the ARM kill M62 reds arm (c) "
+            + "— disambiguated by run); fact: " + typedFact);
     assertTrue(
         typedFact.limitation() != null
             && typedFact.limitation().contains("inherited member override identity is unproven"),

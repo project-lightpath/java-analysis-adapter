@@ -146,9 +146,12 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   must not over-abstain any existing attestation; K188b/K199/K200
   are the receiver-bearing CONTROL cells — none discriminates the
   A+1 arm, the REV-2 finding-2 receipt).
-- Mutations (re-derived round 3 by run): M61 (remove the arity
-  conjunct — revert to the R17 multiset) → K236 reds (its only
-  expected kill); M62 (the A+1-arm-only kill) → K236r reds ONLY;
+- Mutations (re-derived round 3 by run; DISAMBIGUATED round 8 by
+  run — the two recipes were conflated): M61 (remove the arity
+  conjunct — revert to the R17 multiset) → K236 arm (a) only; M62
+  (the A+1-ARM kill: the tolerant pass removed entirely) → K236r
+  arm (c) only (re-run against the typed helper post-fold); M63
+  (the TYPE-CONJUNCT kill: name-only revert) → K236d arm (d) only;
   M57/M58 re-verified (K234+K235/K184/K185/K234c-d). M59 IS
   KILL-LESS POST-R18 — RECEIPTED, not a mutation: its R17 kill
   (K235b) dies because the arity conjunct backstops it (phantom
@@ -284,7 +287,14 @@ The conjunct lives in the existing member match
 (extractorLineCounts / its replacement) — no new consumers of
 absence-as-certainty; the R16/R17 sibling-sweep receipt carries.
 The arity machinery (receiverTolerantArity) is REUSED, not copied
-(single-sourced at its existing site).
+(single-sourced at its existing site). HISTORICAL MARKER (REV 8, the
+impl-review round-1 finding-4 fold): the member match's tolerant
+edge moved to the TYPED form (receiverTypedTolerantArity, the
+receiverDropped type conjunct — the untyped arm false-attested the
+P4d shape); the locator keeps the untyped helper, so there are now
+TWO arity helpers with DIFFERENT contracts, not a single source —
+the typed form is the member-match-specific strengthening, pinned
+by K236d/M63.
 
 ## Gates/loop
 
@@ -418,3 +428,23 @@ resolve the thread ourselves.
   (receipted CLOSED by P2; the K236 fixture pins the arity-1
   class; no admit-direction remainder exists per the REV-4
   closure receipt).
+- REV 8 (2026-12-16, post-implementation — the impl-review
+  round-1/round-2 folds, receipted in the 11d920cf and follow-up
+  commit messages): the untyped A+1 tolerant arm FALSE-ATTESTED
+  the P4d shape (a compiling error-free phantom whose call
+  arguments mint a this-named first parameter — probed by run,
+  the probe series P4a-d receipts the near-miss shapes); the
+  member match's tolerant edge is now TYPED
+  (receiverTypedTolerantArity — the receiverDropped type
+  conjunct). New K236d arm (the P4d shape) + mutation M63; M62
+  disambiguated from M63 BY RUN (the ARM kill → arm (c) only;
+  the TYPE-CONJUNCT kill → arm (d) only — the round-2 reviewer's
+  expected outcome was corrected by the run). The three lost
+  prose folds (a fold-script abort) landed for real. The
+  residual-reachability derivation (round 2): the typed
+  conjunct's phantom escape requires a first fragment whose
+  split type text ends in the child's simple name — every legal
+  error-free expression form yields surviving punctuation (=,
+  ., )) — structurally unreachable as far as derivable from
+  the split code; the receipt conservatively keeps it
+  documented.
