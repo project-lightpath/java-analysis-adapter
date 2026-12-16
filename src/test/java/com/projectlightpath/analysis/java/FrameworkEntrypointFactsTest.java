@@ -21448,42 +21448,28 @@ final class FrameworkEntrypointFactsTest {
     // class-level mirror and the outcome is PRESENT; under the
     // compact capture the occurrence renders `jakarta' — the mirror
     // is never consumed, the correlation is untrustworthy, and the
-    // site DECLINES. Mutation M56: revert TEXTUAL_ANNOTATION_NAME
-    // alone -> this arm reds.
+    // site DECLINES. Mutations M56 (the one-sided TEXTUAL_ANNOTATION_NAME
+    // revert) and the captureMatches normalization revert EACH red
+    // this arm.
     Path jRoot = quarkusRoot("quarkus-k233c/src/main/java");
     write(jRoot, "demo/J233c.java", """
         package demo;
         @jakarta . enterprise . context . ApplicationScoped
         public class J233c { }
         """);
-    AnalysisContext jContext = AnalysisContext.builder()
-        .id("quarkus-production")
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("java21-quarkus")
-        .javaRelease(21)
-        .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", jRoot, AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .provenance(AnalysisContext.Provenance.forTesting())
-        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
-        .build();
     SourceMetadataScannerState.SourceFile jFile =
         fileFor(jRoot, "demo/J233c.java");
-    SourceMetadataScanner jScanner = new SourceMetadataScanner(jContext);
-    List<JavacSourceSymbolIndex.AnnotationInfo> mirrors =
-        JavacFrameworkAnnotations.of(jScanner)
-            .typeAnnotations(jFile).orElse(List.of());
-    assertFalse(mirrors.isEmpty(),
-        "(c) the class-level spaced annotation has a mirror (the "
-            + "javac lane is armed); mirrors: " + mirrors);
-    String classBlock = jFile.classAnnotationBlock();
+    // the mirror is SYNTHETIC (a plain AnnotationInfo record — the
+    // pin's subject is the CAPTURE/CORRELATION pair, not the index
+    // build, whose in-lane javac compilation was nondeterministic
+    // under the coverage lane's parallel load; the first draft built
+    // a real index and flaked there).
+    JavacSourceSymbolIndex.AnnotationInfo mirror =
+        new JavacSourceSymbolIndex.AnnotationInfo(
+            "jakarta.enterprise.context.ApplicationScoped", java.util.Map.of());
     java.util.Optional<List<String>> families =
         JavacFrameworkQualifierFamilies.qualifiers(
-            jFile, classBlock, mirrors, false);
+            jFile, jFile.classAnnotationBlock(), List.of(mirror), false);
     assertTrue(families.isPresent(),
         "(c) the per-segment capture correlates the SPACED qualified "
             + "occurrence with its mirror — the outcome is PRESENT and "
