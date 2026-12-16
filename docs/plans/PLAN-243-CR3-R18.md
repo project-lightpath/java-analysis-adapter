@@ -42,7 +42,13 @@ member's 1 → attested.
 MATCH FORM: per-INDEX-MEMBER greedy matching (each index METHOD
 member of a base name must find one UNCONSUMED extracted declaration
 with the same line AND a tolerant-arity match; a consumed declaration
-cannot satisfy two index members). Direction is fail-safe: a greedy
+cannot satisfy two index members). CANDIDATE ORDER (round-2 finding
+3, for determinism and minimal over-abstention): prefer the EXACT
+`raw == A` edge before the tolerant `raw == A + 1`-with-`this` edge
+when both are available — any order is fail-safe (a greedy miss
+over-abstains), but the exact-first order is pinned so the
+implementation and its reviewers never have to ask. Direction is
+fail-safe: a greedy
 miss where a perfect matching exists over-abstains (safe); a greedy
 match is always a real edge (each asserted edge is checked
 individually). The former multiset per (name, line) is the arity-
@@ -70,16 +76,21 @@ over-abstention (safe), so the pin is for mutation discipline,
 not correctness.
 
 RECEIPTED RESIDUAL (smaller, still admit-direction, contrived;
-reworded round-1 per the probed minting rule): a phantom whose
-call-argument list mints arity EQUAL to the missed declaration's
-formal count — requires a WHITESPACE-BEARING fragment
-(`init(new Helper236())`, `init((Helper236) null)`, `init("x y")`)
-on the same line as a one-formal missed declaration, OR the
+reworded round-1, examples CORRECTED round-2 to the shapes that
+actually mint): a phantom whose call-argument list mints arity
+EQUAL to the missed declaration's formal count — the reachable
+colliding spellings are the WHITESPACE-BEARING captures WITHOUT
+an inner `)` (`init("s")`, `init("x y")`, `init(a + b)` — an
+ordinary string-literal argument colliding with a one-formal
+missed declaration is the MOST REACHABLE instance), OR the
 zero-formal same-line self-call (`init()` — 0 == 0, no "happens"
-needed, the CANONICAL standing case). The K236 fixture pins the
-DROPPED class (the R17-probed `init(h)` shape); the equal-arity
-class is receipted as the standing contrived residual — closing it
-needs declaration-formal SHAPE discrimination (parameter type-text
+needed, the CANONICAL standing case). The shapes `init(new
+Helper236())`/`init((Helper236) null)` are NOT reachable residual
+instances — the METHOD pattern's `[^)]*` group rejects the inner
+`)` and no phantom mints. The K236 fixture pins the DROPPED class
+(the R17-probed `init(h)` shape); the equal-arity class is
+receipted as the standing contrived residual — closing it needs
+declaration-formal SHAPE discrimination (parameter type-text
 matching, follow-up scope). PROBE at plan review: exactly which
 argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
 `init(a, b)` vs `init(x[0])`).
@@ -129,23 +140,29 @@ argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
 
 ## Probes (before RED)
 
-(a) RESOLVED (round-1, probed on the real extractor): the MINTING
-  RULE is — a call-argument list mints raw arity = the number of
-  top-level comma-fragments whose cleaned text contains WHITESPACE
-  (the `separator < 0 → continue` rule drops every single-token
-  fragment; a comma alone does not save it). Probed table:
+(a) RESOLVED (round-1; CORRECTED round-2 — the full two-conjunct
+  rule, probed through the REAL extraction pipeline):
+  (i) CAPTURE conjunct — the METHOD pattern's parameter group
+  `\(([^)]*)\)` requires NO `)` inside the argument text and a
+  `{`/`;`/`throws` terminator immediately after the closing paren,
+  so `init(new Foo())`, `init((Helper) h)`, `init(m.get(a, b))`
+  mint NO PHANTOM AT ALL (the inner `)` closes the group early
+  and the terminator match fails; the round-1 probe drove
+  parameters() on fragments directly and overstated these).
+  (ii) ARITY conjunct — a captured argument list mints raw arity =
+  the number of top-level comma-fragments whose cleaned text
+  contains WHITESPACE (the `separator < 0 → continue` rule drops
+  every single-token fragment). Probed table (full pipeline):
   `init(h)`/`init(null)`/`init(a, b)`/`init(a.b)`/`init(x[0])`/
-  `init(this)`/`init()` → 0; `init("s")`/`init("hello world")` → 1
-  (literal masking leaves the interior whitespace);
-  `init(new Foo())`/`init(a + b)`/`init((Helper) h)`/
-  `init(m.get(a, b))` → 1. The COLLIDING shapes are the
-  whitespace-bearing ones — and most reachable of all, the
-  ZERO-FORMAL shape: a missed zero-arity declaration whose body
-  self-calls `init()` on the same line mints 0 == 0 and passes the
-  conjunct with no "happens" needed. The zero-formal same-line
-  self-call is receipted as the standing residual's CANONICAL case
-  (the K236 fixture pins the arity-1 class; the zero-formal class
-  is the receipted remainder).
+  `init(this)`/`init()` → 0; `init("s")`/`init("hello world")`/
+  `init(a + b)` → 1. The COLLIDING shapes are therefore
+  `init("s")`, `init("x y")`, `init(a + b)` — and most reachable
+  of all, the ZERO-FORMAL same-line self-call: a missed
+  zero-arity declaration whose body self-calls `init()` on the
+  same line mints 0 == 0, no "happens" needed. The zero-formal
+  self-call is receipted as the standing residual's CANONICAL
+  case (the K236 fixture pins the arity-1 class; the zero-formal
+  class is the receipted remainder).
 (b) The receiver arm on the conjunct: a receiver-bearing REAL
   declaration (`Child236 this` first param) with index arity A —
   tolerant match A+1-with-this (the K188b shape, by suite run).
@@ -184,6 +201,13 @@ receiver-bearing child over-abstains — K188b/K199/K200 red).
 - The R17 Fix B inline comment (:1518-1527): "so it can no longer
   mask a miss at equal counts" is FALSE for the same-line body
   phantom; re-worded to the greedy+arity form.
+- ROUND 2: the two helper javadocs indexMethodLineCounts
+  (:1548-1550, "the index side of the (name, line) multiset") and
+  extractorLineCounts (:1570-1572, "the extractor side of the
+  (name, line) multiset") describe the count-multiset form the
+  greedy+arity match replaces — rewritten in place at GREEN with
+  the signature change (their map-of-counts shape does not
+  survive the per-member greedy).
 
 ## 
 
@@ -231,3 +255,22 @@ GREEN, mutation M61 (+ M57-M60 re-verified), full gates; impl review
      names (a nested annotation voids the cell); K236b's "extra
      harmless phantom" claim dropped — probed, the header match
      consumes the `{` terminator, no phantom exists.
+- REV 3 (2026-12-16): adversarial plan-review round 2 folded (3
+  findings, conf 91; all probes through the REAL extraction
+  pipeline, pinned JDK 17):
+  1. (MODERATE) The probe table had a LAYER ERROR — the round-1
+     probe drove parameters() on fragments; the FULL pipeline
+     (METHOD pattern) rejects inner `)` (`init(new Foo())`,
+     `init((Helper) h)`, `init(m.get(a, b))` mint NO phantom at
+     all). The minting rule restated as the two-conjunct form
+     (capture: no-`)`-with-terminator; arity: whitespace-fragment
+     counting); the residual examples re-picked to the shapes
+     that actually mint (`init("s")`, `init("x y")`, `init(a +
+     b)`; canonical zero-formal `init()`). The fixtures, cells,
+     and mutation expectations were probed UNAFFECTED.
+  2. (MINOR) The stale-prose sweep extended to the two helper
+     javadocs (indexMethodLineCounts/extractorLineCounts — the
+     multiset wording the greedy replaces).
+  3. (MINOR) The greedy's candidate order pinned (exact raw == A
+     edge first, then the tolerant A+1) — determinism, any order
+     fail-safe.
