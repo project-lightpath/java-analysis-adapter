@@ -62,6 +62,55 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   }
 
   /**
+   * The NO-ARGUMENT anchor (#264 CodeRabbit round, the fresh-eyes
+   * MAJOR-1 fix): a method with no parameters carries empty parameter
+   * text, so the standard parameter-list anchor is unestablishable.
+   * The declarator is located through the method's own name followed
+   * by the {@code "()" } token — each occurrence whole-token verified
+   * (a preceding identifier part means a longer name; the search
+   * continues) — and the standard header extraction (boundary scan,
+   * {@link #prefixEnd}, balanced {@link #clauseEnd},
+   * {@link #clauseNames}) runs from there. Abstains when the
+   * declarator cannot be established — fail closed. ADDITIVE to the
+   * shared {@link #parse}: its behavior for non-empty parameter text
+   * is untouched.
+   */
+  static JavacTypeParameterClause parseNoArgument(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(file.source()));
+    String token = indexName + "()";
+    int searchFrom = Math.max(0, declaration.start());
+    while (true) {
+      int at = masked.indexOf(token, searchFrom);
+      if (at < 0) {
+        return unparsed();
+      }
+      if (at > 0 && Character.isJavaIdentifierPart(masked.charAt(at - 1))) {
+        searchFrom = at + 1;
+        continue;
+      }
+      String header = masked.substring(
+          declarationBoundary(masked, at), at);
+      int clauseStart = prefixEnd(header);
+      if (clauseStart < 0) {
+        return unparsed();
+      }
+      if (clauseStart >= header.length() || header.charAt(clauseStart) != '<') {
+        return none();
+      }
+      int end = clauseEnd(header, clauseStart);
+      if (end < 0) {
+        return unparsed();
+      }
+      Set<String> names = clauseNames(header.substring(clauseStart + 1, end));
+      return names == null ? unparsed() : new JavacTypeParameterClause(false, names);
+    }
+  }
+
+  /**
    * The index of the '>' closing the clause opened at {@code clauseStart},
    * or -1 when the clause is unclosed. Balances the angle brackets (a
    * bound with nested generics is consumed whole, so names after the

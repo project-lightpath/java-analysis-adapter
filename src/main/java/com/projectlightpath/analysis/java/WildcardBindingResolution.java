@@ -314,21 +314,17 @@ final class WildcardBindingResolution {
       String simpleName,
       SourceMetadataScannerState.MethodInfo method) {
     if (method != null) {
-      // A no-argument method's extraction carries EMPTY parameter text;
-      // the parser anchors the declarator THROUGH the parameter list, so
-      // the adapter substitutes the "(" anchor — the parser still
-      // VERIFIES the method's own name before the anchor (a wrong "("
-      // occurrence — e.g. an annotation's argument list — fails the
-      // check and the search continues), and an unestablishable
-      // boundary abstains, fail closed.
-      SourceMetadataScannerState.MethodInfo anchored =
-          method.parameters() == null || method.parameters().isEmpty()
-              ? new SourceMetadataScannerState.MethodInfo(
-                  method.name(), "(", method.annotationBlock(),
-                  method.start(), method.end(), method.line(), method.returnType())
-              : method;
+      // A no-argument method's extraction carries EMPTY parameter text —
+      // the standard parameter-list anchor is unestablishable, so the
+      // parser's DEDICATED no-arg entry locates the declarator through
+      // the name-verified "()" token (the fresh-eyes MAJOR-1 fix; the
+      // former "(" substitution could never satisfy methodNameStart's
+      // preceding-paren check, abstaining every no-arg site). An
+      // unestablishable boundary abstains, fail closed.
       JavacTypeParameterClause clause =
-          JavacTypeParameterClause.parse(file, anchored, method.name());
+          method.parameters() == null || method.parameters().isEmpty()
+              ? JavacTypeParameterClause.parseNoArgument(file, method, method.name())
+              : JavacTypeParameterClause.parse(file, method, method.name());
       if (clause.abstain()) {
         return TypeParameterState.ABSTAIN;
       }

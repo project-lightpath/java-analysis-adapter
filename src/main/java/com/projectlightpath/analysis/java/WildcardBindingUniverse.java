@@ -503,19 +503,6 @@ final class WildcardBindingUniverse {
         scanner, file, simpleName, canonical);
   }
 
-  /**
-   * The kind-aware single-static-import consult (delegated to
-   * {@link WildcardBindingSuppliers}).
-   */
-  static WildcardBindingSuppliers.StaticImportKind singleStaticImportKind(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String prefix,
-      String simpleName) {
-    return WildcardBindingSuppliers.singleStaticImportKind(
-        scanner, file, prefix, simpleName);
-  }
-
   // ------------------------------------------------------------------
   // Shared walk/file helpers.
   // ------------------------------------------------------------------
