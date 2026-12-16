@@ -215,9 +215,12 @@ final class GeneratedServiceLoaderMatrixTest {
           // shape (the compiled provider + interface, the chained
           // .findFirst().ifPresent(value -> value.record()) statement,
           // the classpath descriptor) with the ONLY difference the
-          // two-arg explicit-loader load: the explicitClassLoader
-          // conjunct is the SOLE blocker — deleting it flips this cell
-          // to DEFINITE and fails it.
+          // two-arg explicit-loader load. The edge points at LINE 5,
+          // where value.record() sits (the lexical-binding authority
+          // is line-gated — an edge at line 4 selects no site and the
+          // cell passes vacuously, the fold reviews' finding): the
+          // explicitClassLoader conjunct is the SOLE blocker —
+          // deleting it flips this cell to DEFINITE and fails it.
           SourceMetadataScanner scanner = scanner("provider-explicit", """
               package demo;
               import java.util.*;
@@ -246,7 +249,7 @@ final class GeneratedServiceLoaderMatrixTest {
           CallEdge edge = new CallEdge(
               new MethodSymbol("demo.Bridge", "audit", "()V"),
               new MethodSymbol("demo.ProviderImpl", "record", "()V"),
-              4, "src/main/java/demo/Bridge.java",
+              5, "src/main/java/demo/Bridge.java",
               SemanticCallFacts.Certainty.DEFINITE, "service_loader");
           ServiceLoaderDescriptorScanner.Resolution resolution =
               ServiceLoaderDescriptorScanner.resolve(
@@ -256,15 +259,15 @@ final class GeneratedServiceLoaderMatrixTest {
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/9-sl-edge-present-skips-router-duplicate", () -> {
-          // CR-M5 §10.1(c) paired receipt (fold review rounds 2-3): the
+          // CR-M5 §10.1(c) paired receipt (fold review rounds 2-4): the
           // fixture is a GENUINE dropped router candidate — a route()
           // registration inside an ERRORING RouteConfig. The with-SL arm
           // asserts the router channel is SKIPPED (the
           // withSourceDiagnostics lane owns the diagnostic — the
           // one-shared-rule dedup); the no-SL control asserts the
-          // router_scan_source_error EMITS. Deleting the skip fails
-          // BOTH arms (the with-SL assert on the duplicate, the
-          // control by no longer being the sole difference).
+          // router_scan_source_error EMITS. Deleting the skip FAILS THE
+          // WITH-SL ARM on the duplicate; the control keeps passing but
+          // stops isolating the skip as the arms' sole difference.
           Path dedupRoot = temp.resolve("dedup-pair");
           Path dedupSource = dedupRoot.resolve("src/main/java");
           RegistrationCallSiteMatrixSupport.routerStubs(dedupSource, "servlet");
