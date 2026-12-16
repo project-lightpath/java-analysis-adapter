@@ -124,11 +124,15 @@ direction).
   finding 2 + round-2 finding 3): a FRESH k235a root with the
   wiring PINNED — base `init(Helper235 h)` generic, child
   `<T> @Ann234 String init(Helper235 h)` missed-family, the
-  Helper235 FILE PRESENT (REV 3: a mixed Helper234/Helper235 wiring
-  records ONLY in-family cant.resolve.location — probed S9, javac
-  suppresses the @Override check on error-typed signatures — Fix A
-  would NOT abstain and the cell would be un-green-able) — PLUS a
-  call statement minting a phantom — the call MUST sit at a FRESH boundary: a multi-line
+  Helper235 FILE PRESENT (REV 3 wiring discipline; REV 4 round-3
+  finding 3 splits the two hazards: K235a's mixed-wiring hazard is
+  SCENARIO VALIDITY — `init(Helper235 h)` cannot be a genuine
+  override of `init(Helper234 h)`, and the cell must abstain via
+  the MEMBER MATCH (in-family codes are REQUIRED here, so the S9
+  in-family-only observation is benign for this cell); the S9
+  un-green-able hazard belongs to K235b, whose abstention must come
+  from Fix A and is foreclosed when the wiring is the only error
+  source) — PLUS a call statement minting a phantom — the call MUST sit at a FRESH boundary: a multi-line
   body, e.g.
   `public String call() {
   return init(null);
@@ -164,7 +168,18 @@ direction).
   line (round-1 finding 3 probed YES on a scratch harness —
   re-probe on the adapter tree); (ii) does the composite's parse
   error keep the override INDEXED (so the member-match path, not
-  parity, is what passes); (iii) javac legality of the composite.
+  parity, is what passes); (iii) javac legality of the composite
+  (round-2 probed LEGAL on a scratch mirror — all four legs ran);
+  (iv) REV 4 (round-3 finding 2): the phantom's declared-map METADATA
+  ARITY is 0 — SourceMetadataScannerTextLayer19.parameters DROPS
+  single-token call arguments (`null`, `h`) at the `separator < 0 →
+  continue` rule (:212-221), so the phantom's parameter list is
+  EMPTY and the CR2 leg-3 sibling cap's arity conjunct (sibling
+  arity == base arity 1) CANNOT fire — without this the cap would
+  hold the fact at POSSIBLE pre-fix, both cells would green at RED,
+  and the M59/M60 receipts would silently break. The RED run
+  asserts the pre-fix grade DEFINITE, which subsumes the arity
+  check.
 - K235c (controls): K234c/d/e re-run green under the new guard (the
   genuine-absence attestation, the baseNames scoping, and the
   member-degraded abstention all unchanged — REV 3 round-2 finding 1:
@@ -212,13 +227,14 @@ conversion helper exists or is built).
 MethodInfo.line() on annotation and single-line headers; the
 modifier-above-name-without-annotations divergence is the receipted
 abstention-direction residual; EXACT matching adopted (finding 10).
-(b) ARBITRATION OPEN (finding 4): the nine-shape matrix kept
-post-error members; the R16 scratch probe showed a drop on a
-different error shape — run the unclosed-block-comment candidate and
-one brace-structure probe; the outcome ARBITRATES the two probes but
-does NOT change the design (Fix A is unconditional regardless; the
-drop premise's prose is corrected to the K234e reality per
-finding 7b).
+(b) REV 4 (round-3 finding 4): the unclosed-block-comment shape is
+ALREADY probe-settled (S6: it DROPS the member, recording
+unclosed.comment/premature.eof — out-of-family) — the
+family-boundary receipt behind Fix A's unconditional placement is
+probe-backed. The OPEN legs are the brace-structure probe and the
+adapter-tree re-run; neither changes the design (Fix A is
+unconditional regardless; the drop premise's prose is corrected to
+the K234e reality per the stale-prose obligations).
 (c) RESOLVED (finding 2, probed): the phantom mints ONLY at a fresh
 boundary — the multi-line call body; the fixture is pinned.
 (d) EXTENDED (finding 9; REV 3 round-2 finding 6 adds the K213
@@ -248,13 +264,19 @@ re-worded to the real mechanism (the override STAYS indexed on the
 K234e shape; the unclosed-block-comment shape DOES drop —
 S6-probed — and Fix A's unconditional check covers every
 drop-capable shape without inspecting which).
-(c) REV 3: extractionAttestedByIndex's javadoc (~:1389-1398) — THREE
-sentences go stale: the "A ZERO index count abstains unless..."
-description of the branch Fix A REMOVES, the "a syntax error before
-a member drops it" premise (S4-disproved on the K234e shape), and
-"A POSITIVE count is trustworthy" (the bot's residual verbatim —
-the exact sentence Fix A retracts). All three re-worded to the
-unconditional form.
+(c) REV 3, extended REV 4 (round-3 finding 1): the WHOLE
+extractionAttestedByIndex javadoc span ~:1389-1413 — THREE sentences
+in the zero-count paragraph (the "A ZERO index count abstains
+unless..." description of the branch Fix A REMOVES, the "a syntax
+error before a member drops it" premise — S4-disproved on the
+K234e shape, and "A POSITIVE count is trustworthy" — the bot's
+residual verbatim, the exact sentence Fix A retracts) AND the PARITY
+paragraph ~:1403-1413 ("at most as many as", "the test only fails
+on index-count > extractor-count" — the very mechanism Fix B
+deletes) AND the "the index's zero counts are clean" summary
+sentence ~:1399-1401 — ALL re-worded to the member-match form. The
+inline "no parity check is possible" escape note (~:1459-1460)
+rides along.
 (d) classifyRetention's javadoc (~:1550-1554) restates "the
 parity-precision bound (phantom methods can mask misses at equal
 counts)" — closed by Fix B up to the receipted same-line
@@ -263,7 +285,11 @@ body-phantom; re-worded.
 ASSERTION MESSAGE (~:20543: "the override dropped from BOTH
 inventories" — false, S4: the index retains it; "the zero index
 count attests NOTHING" — the count is 1) — both re-worded; the
-expected VALUE (POSSIBLE) is unchanged.
+expected VALUE (POSSIBLE) is unchanged. REV 4 (round-3 finding 1):
+the K234d arm-(d) ASSERTION MESSAGE (~:20489: "the parity check is
+SCOPED ... (index 1 > extractor 0)") — the parity mechanism Fix B
+deletes — re-worded to the member-match form; the expected VALUE
+(DEFINITE) is unchanged.
 
 ## Gates/loop
 
@@ -325,4 +351,23 @@ resolve the thread ourselves.
   5. (MINOR) The duplicate revision-log section removed.
   6. (MINOR) K213 added to the census; the "M59's ONLY kill"
      receipt marked census-pending.
+- REV 4 (2026-12-16): adversarial plan-review round 3 folded (4
+  findings, confidence 91 — all doc-only; the deep worry that the
+  phantom would trip the leg-3 arity cap and defuse the RED design
+  is DISCHARGED BY THE CODE):
+  1. (MODERATE) The stale-prose list extended to the WHOLE
+     extractionAttestedByIndex javadoc span (the parity paragraph
+     and the "zero counts are clean" summary re-word to the
+     member-match form; the inline escape note rides along) and the
+     K234d arm-(d) assertion message.
+  2. (MODERATE) The phantom-arity probe leg (iv) added — the
+     single-token call arguments are DROPPED by the parameters()
+     separator rule (arity 0), so the leg-3 sibling cap cannot fire;
+     the RED run's DEFINITE assertion subsumes the check.
+  3. (MINOR) The S9 parenthetical split — K235a's mixed-wiring
+     hazard is scenario validity (in-family codes REQUIRED); the
+     un-green-able hazard belongs to K235b.
+  4. (MINOR) Probe (b) re-worded — the unclosed-block-comment drop
+     is already S6-probe-settled; only the brace-structure probe
+     and the adapter-tree re-run remain open.
 
