@@ -270,15 +270,15 @@ final class WildcardBindingUniverse {
   /** The tri-state superclass resolution: a hit, an abstention, or provably none. */
   record TypeResolution(ResolvedType resolved, boolean abstain) {
 
-    static TypeResolution hit(ResolvedType resolved) {
+    static TypeResolution hitOf(ResolvedType resolved) {
       return new TypeResolution(resolved, false);
     }
 
-    static TypeResolution none() {
+    static TypeResolution noneOf() {
       return new TypeResolution(null, false);
     }
 
-    static TypeResolution abstain() {
+    static TypeResolution abstainOf() {
       return new TypeResolution(null, true);
     }
   }
@@ -305,11 +305,11 @@ final class WildcardBindingUniverse {
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
       if (qualified.isEmpty()) {
-        return TypeResolution.none();
+        return TypeResolution.noneOf();
       }
       String declared = declaredNameOf(scanner, qualified.get(), spelling);
       return declared == null
-          ? TypeResolution.none() : TypeResolution.hit(new ResolvedType(qualified.get(), declared));
+          ? TypeResolution.noneOf() : TypeResolution.hitOf(new ResolvedType(qualified.get(), declared));
     }
     TypeResolution lexical = lexicalScopeType(scanner, file, level, spelling);
     if (lexical.abstain() || lexical.resolved() != null) {
@@ -320,22 +320,22 @@ final class WildcardBindingUniverse {
       Optional<SourceMetadataScannerState.SourceFile> importedFile =
           resolveQualified(scanner, imported);
       if (importedFile.isEmpty()) {
-        return TypeResolution.abstain();
+        return TypeResolution.abstainOf();
       }
       String declared = declaredNameOf(scanner, importedFile.get(), imported);
       return declared == null
-          ? TypeResolution.abstain()
-          : TypeResolution.hit(new ResolvedType(importedFile.get(), declared));
+          ? TypeResolution.abstainOf()
+          : TypeResolution.hitOf(new ResolvedType(importedFile.get(), declared));
     }
     Optional<SourceMetadataScannerState.SourceFile> samePackage =
         resolveSamePackageUnique(scanner, file, spelling);
     if (samePackage.isEmpty()) {
-      return TypeResolution.none();
+      return TypeResolution.noneOf();
     }
     String declared = declaredNameOf(scanner, samePackage.get(), spelling);
     return declared == null
-        ? TypeResolution.none()
-        : TypeResolution.hit(new ResolvedType(samePackage.get(), declared));
+        ? TypeResolution.noneOf()
+        : TypeResolution.hitOf(new ResolvedType(samePackage.get(), declared));
   }
 
   /**
@@ -354,7 +354,7 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(scanner, file, level);
     if (chain == null) {
-      return TypeResolution.abstain();
+      return TypeResolution.abstainOf();
     }
     for (int index = 1; index < chain.size(); index++) {
       SourceMetadataScannerState.TypeInfo enclosingType = chain.get(index);
@@ -363,7 +363,7 @@ final class WildcardBindingUniverse {
       Optional<ResolvedType> direct =
           declaredMemberType(scanner, file, enclosingDeclared, spelling);
       if (direct.isPresent()) {
-        return TypeResolution.hit(direct.get());
+        return TypeResolution.hitOf(direct.get());
       }
       TypeResolution inherited =
           enclosingInheritedScopeType(scanner, file, enclosingDeclared, spelling);
@@ -371,7 +371,7 @@ final class WildcardBindingUniverse {
         return inherited;
       }
     }
-    return TypeResolution.none();
+    return TypeResolution.noneOf();
   }
 
   private static Optional<ResolvedType> declaredMemberType(
@@ -419,21 +419,21 @@ final class WildcardBindingUniverse {
     boolean implementsClause =
         SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
     if (extendsIndex < 0) {
-      return implementsClause ? TypeResolution.abstain() : TypeResolution.none();
+      return implementsClause ? TypeResolution.abstainOf() : TypeResolution.noneOf();
     }
     int end = clauseEnd(header, extendsIndex);
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty()) {
-      return TypeResolution.none();
+      return TypeResolution.noneOf();
     }
     if (names.size() > 1 || implementsClause) {
-      return TypeResolution.abstain();
+      return TypeResolution.abstainOf();
     }
     TypeResolution superResolution =
         fullUniverseTypeFile(scanner, file, enclosingDeclared, names.get(0));
     if (superResolution.abstain() || superResolution.resolved() == null) {
-      return TypeResolution.abstain();
+      return TypeResolution.abstainOf();
     }
     ResolvedType resolved = superResolution.resolved();
     List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
@@ -446,7 +446,7 @@ final class WildcardBindingUniverse {
       }
     }
     if (members.size() > 1) {
-      return TypeResolution.abstain();
+      return TypeResolution.abstainOf();
     }
     if (members.isEmpty()) {
       // the superclass's own clauses make the set beyond level one
@@ -455,15 +455,15 @@ final class WildcardBindingUniverse {
           SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
       if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
           || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
-        return TypeResolution.abstain();
+        return TypeResolution.abstainOf();
       }
-      return TypeResolution.none();
+      return TypeResolution.noneOf();
     }
     if (!isInheritedIntoPackage(scanner, resolved.file(), members.get(0),
         file.packageName())) {
-      return TypeResolution.none();
+      return TypeResolution.noneOf();
     }
-    return TypeResolution.hit(new ResolvedType(resolved.file(),
+    return TypeResolution.hitOf(new ResolvedType(resolved.file(),
         resolved.declaredName() + "$" + spelling));
   }
 
