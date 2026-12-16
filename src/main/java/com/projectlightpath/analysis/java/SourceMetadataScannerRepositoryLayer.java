@@ -149,11 +149,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     WildcardBindingResolution.Verdict verdict =
         WildcardBindingResolution.adjudicate(
-            (SourceMetadataScanner) this, file,
-            typeContaining(file, declarationStart(file, method.start())),
-            method.annotationBlock(), "Query",
-            SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false,
-            false, method);
+            new WildcardBindingResolution.Site(
+                (SourceMetadataScanner) this, file,
+                typeContaining(file, declarationStart(file, method.start())),
+                method.annotationBlock(), false, false, method),
+            "Query", SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
     return verdict == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
         || verdict == WildcardBindingResolution.Verdict.UNPROVABLE;
   }

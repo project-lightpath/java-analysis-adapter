@@ -61,12 +61,11 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       SourceMetadataScannerState.MethodInfo method) {
+    boolean header = row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER;
     return WildcardBindingResolution.adjudicate(
-        scanner, file, owner, rawBlock, row.simpleName(),
-        AnnotationSurfaceRegistry.canonicalSet(row),
-        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-        method);
+        new WildcardBindingResolution.Site(
+            scanner, file, owner, rawBlock, header, header, method),
+        row.simpleName(), AnnotationSurfaceRegistry.canonicalSet(row));
   }
 
   /** The ladder channel's shared collector: the gate, then the filter. */

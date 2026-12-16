@@ -102,8 +102,9 @@ final class ArcVetoScanning {
     // class-header veto skips the owner's own inherited members
     // (JDK-4901280; the CR-…108 fix: the Base.Vetoed variant fires).
     return WildcardBindingResolution.adjudicate(
-               scanner, file, declaringType, block, "Vetoed",
-               VETOED_CANONICAL_NAMES, false, true, null)
+               new WildcardBindingResolution.Site(
+                   scanner, file, declaringType, block, false, true, null),
+               "Vetoed", VETOED_CANONICAL_NAMES)
            == WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
 

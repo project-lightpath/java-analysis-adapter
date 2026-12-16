@@ -85,26 +85,34 @@ final class WildcardBindingResolution {
   enum Verdict { PROVEN_CANONICAL, SHADOWED, UNPROVABLE, NOT_WILDCARD_BOUND }
 
   /**
-   * Adjudicates the wildcard binding of {@code simpleName} at one
-   * occurrence site. {@code headerScoped} is rung 2's legacy scope (the
-   * veto site keeps {@code false} per the #243 boundary ruling);
-   * {@code inheritedHeaderScoped} is rung 4's occurrence-site key
-   * (TRUE for class-header occurrences — the owner's own inherited
-   * members are out of scope at its own header, JDK-4901280).
-   * {@code method} is the occurrence's MethodInfo for method-block
-   * sites (nullable for class-header sites); the type-parameter clause
-   * parses LAZILY after rung 1 passes.
+   * One occurrence site's inputs (the PMD parameter-list fold): the
+   * scanner, the file, the owner, the raw block, rung 2's legacy scope
+   * (the veto keeps {@code false} per the #243 boundary ruling), rung
+   * 4's occurrence-site key (JDK-4901280), and the occurrence's
+   * MethodInfo (nullable for class-header sites — the type-parameter
+   * clause parses lazily after rung 1 passes).
    */
-  static Verdict adjudicate(
+  record Site(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String rawBlock,
-      String simpleName,
-      Set<String> canonical,
       boolean headerScoped,
       boolean inheritedHeaderScoped,
-      SourceMetadataScannerState.MethodInfo method) {
+      SourceMetadataScannerState.MethodInfo method) {}
+
+  /**
+   * Adjudicates the wildcard binding of {@code simpleName} at one
+   * occurrence site (see {@link Site} for the scope keys).
+   */
+  static Verdict adjudicate(
+      Site site, String simpleName, Set<String> canonical) {
+    SourceMetadataScanner scanner = site.scanner();
+    SourceMetadataScannerState.SourceFile file = site.file();
+    String owner = site.owner();
+    String rawBlock = site.rawBlock();
+    boolean headerScoped = site.headerScoped();
+    SourceMetadataScannerState.MethodInfo method = site.method();
     // Rung 1 — the entry gate (tri-state: NOT_WILDCARD_BOUND, the
     // static-import abstention, or null to continue).
     Verdict entry = entryGate(scanner, file, rawBlock, simpleName, canonical);
@@ -144,7 +152,7 @@ final class WildcardBindingResolution {
     // Rungs 4/4b — the enclosing-chain inherited-member walk.
     Verdict inherited = WildcardBindingUniverse
         .inheritedMemberAdjudication(scanner, file, owner, simpleName,
-            inheritedHeaderScoped);
+            site.inheritedHeaderScoped());
     if (inherited != Verdict.PROVEN_CANONICAL) {
       return inherited;
     }
@@ -269,8 +277,8 @@ final class WildcardBindingResolution {
         SourceMetadataScanner.annotationType(occurrence.source())
             .equals(simpleName));
     if (canonicalSimple
-        || adjudicate(scanner, file, owner, block, simpleName, canonical,
-               headerScoped, headerScoped, method)
+        || adjudicate(new Site(scanner, file, owner, block, headerScoped,
+               headerScoped, method), simpleName, canonical)
             != Verdict.PROVEN_CANONICAL) {
       return strict;
     }
