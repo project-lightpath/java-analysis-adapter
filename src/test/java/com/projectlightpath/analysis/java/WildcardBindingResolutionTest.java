@@ -1698,24 +1698,23 @@ final class WildcardBindingResolutionTest {
   // ------------------------------------------------------------------
 
   /**
-   * R4-2: a PRIVATE member type behind a single-static import is
-   * INACCESSIBLE to the importer — the import line errors (P10's
-   * family), the binding is unverifiable, and the kind gate ABSTAINS
-   * (UNKNOWN ⇒ entryGate abstains ⇒ UNPROVABLE, marker kept). RED on
-   * the marker (today hasDirectMember answers TYPE with no
-   * accessibility consult ⇒ NOT_WILDCARD_BOUND ⇒ no marker).
+   * R4-2: a PRIVATE member type behind a single-static import — the
+   * ONLY member of that name is inaccessible, the import line errors
+   * (P10's family), the binding is unverifiable, and the kind gate
+   * ABSTAINS (UNKNOWN ⇒ entryGate abstains ⇒ UNPROVABLE, marker
+   * kept). RED on the marker (today hasDirectMember answers TYPE with
+   * no accessibility consult ⇒ NOT_WILDCARD_BOUND ⇒ no marker).
    */
   @Test
   void privateMemberStaticImportAbstains() throws IOException {
     Path root = root("private-member-static");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
-        + "  private @interface Query { String value() default \"\"; }\n"
-        + "  public static String Query = \"field\";\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-        + "import static other.Holder.Query;\n"
+        + "import static other.Holder.Path;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
@@ -1724,35 +1723,36 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "the private member type is inaccessible: the kind gate abstains"
-            + " (UNKNOWN), never a TYPE decline");
+        "the private member type is the import's only name candidate and is"
+            + " inaccessible: the kind gate abstains (UNKNOWN), never a TYPE"
+            + " decline");
   }
 
   /**
    * R4-3: the single-static INHERITED consult must check only the
-   * PREFIX's own hierarchy — `Holder.Child.Query` imports the FIELD
+   * PREFIX's own hierarchy — `Holder.Child.Path` imports the FIELD
    * when Child declares a static field and the annotation lives on
    * Holder's superclass (the lexical enclosing walk must not consult
    * Holder). The field binds (P2), the canonical is free: PROVEN, no
    * marker. RED on the paths (today the enclosing walk finds
-   * Parent.Query ⇒ TYPE ⇒ NOT_WILDCARD_BOUND ⇒ untrusted /api).
+   * Parent.Path ⇒ TYPE ⇒ NOT_WILDCARD_BOUND ⇒ untrusted /api).
    */
   @Test
   void singleStaticInheritedConsultStaysOnPrefixHierarchy() throws IOException {
     Path root = root("prefix-hierarchy-only");
     write(root, "other/Parent.java",
         "package other;\npublic class Parent {\n"
-        + "  public @interface Query { String value() default \"\"; }\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder extends Parent {\n"
         + "  public static class Child {\n"
-        + "    public static String Query = \"field\";\n"
+        + "    public static String Path = \"field\";\n"
         + "  }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-        + "import static other.Holder.Child.Query;\n"
+        + "import static other.Holder.Child.Path;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
@@ -1778,11 +1778,11 @@ final class WildcardBindingResolutionTest {
     Path root = root("nonstatic-member-static");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
-        + "  public class Query { }\n"
+        + "  public class Path { }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-        + "import static other.Holder.Query;\n"
+        + "import static other.Holder.Path;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
@@ -1806,13 +1806,13 @@ final class WildcardBindingResolutionTest {
     Path root = root("nonstatic-inherited-static");
     write(root, "other/Parent.java",
         "package other;\npublic class Parent {\n"
-        + "  public class Query { }\n"
+        + "  public class Path { }\n"
         + "}\n");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder extends Parent {}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-        + "import static other.Holder.Query;\n"
+        + "import static other.Holder.Path;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
