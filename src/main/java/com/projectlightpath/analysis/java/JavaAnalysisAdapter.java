@@ -190,10 +190,10 @@ public final class JavaAnalysisAdapter {
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
     // CR-M5 (CodeRabbit round 1): the Router visibility sub-producer —
     // the same shared scanner, the same WeakHashMap-cached compile, ONE
-    // pass; the scan-global blast radius is documented at the
-    // sub-producer (one router diagnostic downgrades every SL edge in
-    // the scan to POSSIBLE — the AGENTS "state this blast radius in
-    // the commit message" rule; see the GREEN commit message).
+    // pass. The channel fires only on the NO-SL-edge side (the skip
+    // makes the isUnique blast radius structurally unreachable — the
+    // AdapterScanDiagnostics javadoc documents this by-construction
+    // boundary and the re-documentation trigger if the skip changes).
     List<SemanticCallFacts.Diagnostic> allDiagnostics =
         new ArrayList<>(diagnostics);
     allDiagnostics.addAll(

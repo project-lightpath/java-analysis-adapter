@@ -134,16 +134,20 @@ final class GeneratedRouteClassSurfaceMatrixTest {
         // to carry the marker).
         assertRouteCount(quarkusRoutes(temp, root), CALLEE, 0);
       }));
-      // CR-m6 NOTE (the plan's cell-or-justification clause, §10.1(c)):
-      // a wildcard-arm anon-namesake cell cannot isolate the helper's
-      // exclusion through the route observable — the class GATE declines
-      // every wildcard-bound class @Path (the axis-9 cell above), so the
-      // value-trust path is unreachable in that shape. The exclusion is
-      // pinned at the HELPER level instead: k162 (the Quarkus.run arm,
-      // anon-contained namesake → the runner rule survives) and the
-      // quartz axis-6 cell (a GENUINE top-level conflict stays
-      // declining); the wildcard arm delegates to the same shared
-      // helper (AnnotationSurfaceWildcard:187, compile-time verified).
+      // CR-m6 NOTE (the deviation receipt, fold implementation review
+      // round 1): a wildcard-arm anon-namesake CELL cannot isolate the
+      // helper's exclusion through the route observable — the class
+      // GATE declines every wildcard-bound class @Path (the axis-9
+      // cell above), so the value-trust path is unreachable in that
+      // shape. The exclusion is pinned at the HELPER level instead:
+      // k162 (the Quarkus.run arm, anon-contained namesake → the
+      // runner rule survives) and the quartz axis-6 cell (a GENUINE
+      // top-level conflict stays declining); the wildcard arm
+      // delegates to the same shared helper
+      // (AnnotationSurfaceWildcard:187, compile-time verified). The
+      // PLAN §10.1 CR-m6 text asked for a probe cell here — this
+      // justification is the receipted deviation, recorded in the
+      // GREEN commit message.
       if (row.kind() == Kind.ROUTE_CLASS_GATE) {
         tests.add(cell(row, "nested-value-gate-decline", () -> {
           Path root = root(row, "nested-value");

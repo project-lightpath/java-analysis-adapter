@@ -227,40 +227,56 @@ final class RegistrationCallSiteTextualScanning {
    * lambda-body scope (the local-class guard precedent; over-decline is
    * the safe direction).
    *
-   * <p>CR-M1 (CodeRabbit round 1): STACK-BOUNDED — the pre-fix nested
-   * quantifier regex recursed to StackOverflowError on long ordinary
-   * argument lists (a 5000-arg probe). The scan is iterative: it walks
-   * each {@code (} to its closing {@code )}; only a {@code )} followed
-   * by {@code ->} (the sole lambda shape) is examined further — an
-   * ordinary call exits early at its closing paren, never crashing.
-   * The parameter tokens are compared by STRICT whole-token equality
-   * (a record-deconstruction {@code case Box(JobBuilder b) ->} does
-   * NOT match — its token is {@code JobBuilder b}). A window cap-hit
-   * DECLINES (fail-closed, PLAN-267 §10.2: under-matching a shadow
-   * detector is the ADMIT/fabrication direction; an over-long
-   * UNDECIDED list is treated as a namesake present).
+   * <p>CR-M1 (CodeRabbit round 1) + the fold implementation review: the
+   * pre-fix nested-quantifier regex recursed to StackOverflowError on
+   * long ordinary argument lists; its first replacement under-matched
+   * lambdas nested inside call arguments (the probe anchored at the
+   * OUTER paren and skipped the lambda's own) and declined over-long
+   * ORDINARY calls. This form probes EVERY {@code (} (on a miss the
+   * scan resumes at the SAME paren's successor, so inner lambdas get
+   * their own probe), finds the next {@code )} linearly (no recursion),
+   * and only a {@code )} followed by {@code ->} is examined further —
+   * an ordinary call exits at its closing paren, never crashing and
+   * never declining, however long. The parameter tokens are compared
+   * by STRICT whole-token equality (a record-deconstruction
+   * {@code case Box(JobBuilder b) ->} does NOT match — its token is
+   * {@code JobBuilder b}). A TOKEN-WINDOW cap-hit on a genuine
+   * {@code )->} shape DECLINES (fail-closed, PLAN-267 §10.2:
+   * under-matching a shadow detector is the ADMIT/fabrication
+   * direction; an over-long UNDECIDED lambda list is treated as a
+   * namesake present). Probe cells pin all three shapes.
    */
   static boolean lambdaParameterNamesake(String maskedBody, String simpleName) {
     int search = 0;
-    while (true) {
+    while (search < maskedBody.length()) {
       int open = maskedBody.indexOf('(', search);
       if (open < 0) {
         return false;
       }
-      // A bounded window: any realistic list closes far inside it; a
-      // list that cannot close within the window is UNDECIDED and
-      // declines (fail-closed).
-      int windowEnd = Math.min(maskedBody.length(), open + 4096);
       int close = maskedBody.indexOf(')', open);
-      if (close < 0 || close > windowEnd) {
+      if (close < 0) {
+        return false;
+      }
+      if (!startsWithArrow(maskedBody, close + 1)) {
+        // An ordinary parenthesized run (a call, a cast, a plain
+        // group): not a lambda list — resume INSIDE the run so nested
+        // lambdas still get their own probe (the fold-review MAJOR-1
+        // fix: `register((JobBuilder) -> ...)` must probe the lambda's
+        // own paren).
+        search = open + 1;
+        continue;
+      }
+      // A )-> shape: compare the parameter tokens under the bounded
+      // window; an over-long UNDECIDED list declines (fail-closed).
+      if (close - open > 4096) {
         return true;
       }
-      if (startsWithArrow(maskedBody, close + 1)
-          && parameterListHasToken(maskedBody, open + 1, close, simpleName)) {
+      if (parameterListHasToken(maskedBody, open + 1, close, simpleName)) {
         return true;
       }
-      search = close + 1;
+      search = open + 1;
     }
+    return false;
   }
 
   /** True when the position (after whitespace) begins the lambda arrow {@code ->}. */

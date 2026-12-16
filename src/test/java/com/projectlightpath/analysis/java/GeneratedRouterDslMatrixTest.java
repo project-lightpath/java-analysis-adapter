@@ -214,6 +214,15 @@ final class GeneratedRouterDslMatrixTest {
                 .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
                     && item.modelRule().equals("spring-router-function")),
             "no router-handler fact at all may mint (facts: " + facts.frameworkFacts() + ")");
+        // CR-M4/CR-M5 visibility dependency (the fold implementation
+        // review's pin): the handler FILE's javac error that declined
+        // the site must surface as a router_scan_source_error
+        // diagnostic — never a silent miss.
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().equals("router_scan_source_error")
+                    && item.path().endsWith("DemoHandler.java")),
+            "the handler file's error must be visible (diagnostics: "
+                + facts.diagnostics() + ")");
       }));
       tests.add(cell(row, "9-classpath-origin-handler-decline", () -> {
         // Pinned residual (PLAN-267 §4.2/§7, F3): the handler resolves
@@ -279,12 +288,11 @@ final class GeneratedRouterDslMatrixTest {
         assertEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE,
             SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
       }));
-      tests.add(cell(row, "11-overloaded-handlers-two-facts", () -> {
-        // CR-M3 (CodeRabbit round 1): two bound overloads of the handler
-        // method are two DISTINCT facts (the bound signature in the
-        // grouping key and fact id); two routes to the SAME overload
-        // share one fact. The fixture registers BOTH overloads once
-        // each — the pre-fix grouping collapsed them into one fact.
+      tests.add(cell(row, "11-same-overload-routes-share-one-fact", () -> {
+        // CR-M3 (CodeRabbit round 1): the SHARED-fact half of the pin —
+        // two routes binding the SAME (ServerRequest) overload mint ONE
+        // fact; the sibling 11b cell pins the two-fact half (both
+        // overloads registered once each).
         Path root = root(variant, pkg, "overloads");
         write(root, "demo/DemoHandler.java", """
             package demo;
@@ -311,13 +319,8 @@ final class GeneratedRouterDslMatrixTest {
               }
             }
             """.formatted(pkg, pkg, pkg));
-        // The ServerRequest overload is registered TWICE (routes /a and
-        // /b) and the String overload... both routes infer ServerRequest
-        // via the HandlerFunction<T> parameter — register the String
-        // overload through an explicit cast so BOTH overloads bind.
-        // Expected: ONE fact (both routes bind the SAME ServerRequest
-        // overload) — the two-overload shape is pinned by the sibling
-        // 11b cell with a cast-registered String overload.
+        // Both routes bind the SAME overload (ServerRequest) — ONE fact.
+        // The two-fact pin is the sibling 11b cell.
         assertEntrypoint(routerFacts(temp, root, true), HANDLER_CALLEE,
             SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
       }));

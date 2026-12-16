@@ -53,10 +53,15 @@ final class AdapterScanDiagnostics {
    * the {@code withSourceDiagnostics} lane then covers every error
    * file plus the compile-wide failure (the one-shared-rule dedup; the
    * synchronous {@code hasServiceLoaderEdges} precedent,
-   * ProviderFactNormalizer:60-64). SCAN-GLOBAL BLAST RADIUS: one router
-   * diagnostic downgrades every ServiceLoader edge in the scan to
-   * POSSIBLE ({@code isUnique} requires an empty diagnostics channel) —
-   * the incomplete-scan-visibility rule's documented semantics.
+   * ProviderFactNormalizer:60-64). Because the channel only fires on
+   * the NO-SL-edge side, a router diagnostic and a ServiceLoader edge
+   * never coexist in one scan — the isUnique blast radius this channel
+   * could in principle carry (an adapter-level diagnostic downgrades
+   * every SL edge to POSSIBLE) is structurally unreachable HERE by
+   * construction; the diagnostic instead makes the dropped Router
+   * surface itself visible on the facts output. If the skip rule ever
+   * changes, the blast radius becomes live and MUST be re-documented
+   * (the AGENTS commit-message rule).
    */
   static List<SemanticCallFacts.Diagnostic> routerDiagnostics(
       AnalysisContext context, SourceMetadataScanner scanner, AnalysisGraph graph) {

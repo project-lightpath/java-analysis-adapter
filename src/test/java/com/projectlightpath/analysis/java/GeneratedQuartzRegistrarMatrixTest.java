@@ -529,6 +529,93 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
     }));
+    tests.add(cell(row, "8b2-nested-argument-lambda-namesake-decline", () -> {
+      // The fold implementation review's MAJOR-1 probe: a lambda whose
+      // parameter shadows the receiver INSIDE a call argument — the
+      // first scan revision anchored at the outer paren and missed the
+      // lambda's own list. The whole-body superset must still decline.
+      Path root = root("nested-arg-lambda");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @Bean
+            public JobDetail myJobDetail() {
+              Function<Object, JobDetail> f = register((JobBuilder) -> null);
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+            private static <T, R> Function<T, R> register(Function<T, R> f) { return f; }
+          }
+          """);
+      assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
+    }));
+    tests.add(cell(row, "8e-overlong-ordinary-call-does-not-decline", () -> {
+      // The fold implementation review's MAJOR-2 probe (the CodeRabbit
+      // 5000-arg shape): an ordinary call whose argument list exceeds
+      // the token window must NOT decline the simple arm — only a
+      // genuine )-> shape may hit the fail-closed cap.
+      StringBuilder args = new StringBuilder();
+      for (int index = 0; index < 5000; index++) {
+        if (index > 0) {
+          args.append(", ");
+        }
+        args.append("a").append(index);
+      }
+      write(root("overlong-ordinary"), "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @SuppressWarnings("unused")
+            private void sink(Object... args) { }
+            @Bean
+            public JobDetail myJobDetail() {
+              sink(%s);
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """.formatted(args));
+      assertEntrypoint(quartzFacts(temp, root("overlong-ordinary")), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8f-switch-arrow-record-token-does-not-decline", () -> {
+      // The strict-token probe (PLAN §10.1): a record-deconstruction
+      // arrow's token is `JobBuilder b`, NOT `JobBuilder` — the switch
+      // arrow shape must not trigger the lambda-parameter decline.
+      Path root = root("switch-arrow");
+      write(root, "demo/Config.java", """
+          package demo;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @SuppressWarnings("unused")
+            private Object dispatch(Object box) {
+              return switch (box) {
+                case Box(JobBuilder b) -> b;
+                default -> null;
+              };
+            }
+            record Box(Object value) { }
+            @Bean
+            public JobDetail myJobDetail() {
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
     return tests;
   }
 

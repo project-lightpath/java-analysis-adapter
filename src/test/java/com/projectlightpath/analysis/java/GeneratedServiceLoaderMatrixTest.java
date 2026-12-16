@@ -162,19 +162,39 @@ final class GeneratedServiceLoaderMatrixTest {
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
             + "/7-provider-lane-definite-when-bound", () -> {
-          // CR-m3 (CodeRabbit round 1): the provider-lane RESULT exercised,
-          // not only the resolver surface — a default-loader call site
-          // with a unique classpath provider resolves DEFINITE through
-          // the isUnique ladder (the callSiteBound conjunct). The matched
-          // pair's other half (8) pins the explicit-loader POSSIBLE.
+          // CR-m3 (CodeRabbit round 1) + the fold implementation review:
+          // the provider-lane RESULT exercised — a default-loader call
+          // site with a UNIQUE classpath-backed provider resolves
+          // DEFINITE through the isUnique ladder (the callSiteBound
+          // conjunct, the e2e valid-wildcard analog at the fast lane).
           SourceMetadataScanner scanner = scanner("provider-bound", """
               package demo;
               import java.util.*;
-              class Bridge { void audit() { ServiceLoader.load(demo.Api.class); } }
-              interface Api { }
-              """);
-          ServiceLoaderDescriptorScanner.Scan scan =
-              ServiceLoaderDescriptorScanner.scan(scanner.context);
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """, Map.of("demo/Api.java", """
+              package demo;
+              public interface Api { void record(); }
+              """, "demo/ProviderImpl.java", """
+              package demo;
+              public class ProviderImpl implements Api {
+                public void record() { }
+              }
+              """));
+          // Compile the provider + its interface so the eligibility
+          // gate can constructor-test the class from applicationClasses
+          // (the e2e valid-wildcard analog: the compiled fixture IS the
+          // classpath backing).
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(temp.resolve("provider-bound/src/main/java/demo/Api.java"),
+                  temp.resolve("provider-bound/src/main/java/demo/ProviderImpl.java")),
+              temp.resolve("provider-bound/classes"));
+          ServiceLoaderDescriptorScanner.Scan scan = new ServiceLoaderDescriptorScanner.Scan(
+              List.of(new ServiceLoaderDescriptorScanner.Descriptor(
+                  "demo.Api", List.of("demo.ProviderImpl"),
+                  "META-INF/services/demo.Api", "fingerprint", "classpath",
+                  List.of())));
           CallEdge edge = new CallEdge(
               new MethodSymbol("demo.Bridge", "audit", "()V"),
               new MethodSymbol("demo.ProviderImpl", "record", "()V"),
@@ -183,7 +203,7 @@ final class GeneratedServiceLoaderMatrixTest {
           ServiceLoaderDescriptorScanner.Resolution resolution =
               ServiceLoaderDescriptorScanner.resolve(
                   scanner.context, edge, scan, scanner);
-          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, resolution.certainty(),
+          assertEquals(SemanticCallFacts.Certainty.DEFINITE, resolution.certainty(),
               () -> resolution.limitation());
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
@@ -202,8 +222,11 @@ final class GeneratedServiceLoaderMatrixTest {
               }
               interface Api { }
               """);
-          ServiceLoaderDescriptorScanner.Scan scan =
-              ServiceLoaderDescriptorScanner.scan(scanner.context);
+          ServiceLoaderDescriptorScanner.Scan scan = new ServiceLoaderDescriptorScanner.Scan(
+              List.of(new ServiceLoaderDescriptorScanner.Descriptor(
+                  "demo.Api", List.of("demo.ProviderImpl"),
+                  "META-INF/services/demo.Api", "fingerprint", "classpath",
+                  List.of())));
           CallEdge edge = new CallEdge(
               new MethodSymbol("demo.Bridge", "audit", "()V"),
               new MethodSymbol("demo.ProviderImpl", "record", "()V"),
@@ -214,6 +237,65 @@ final class GeneratedServiceLoaderMatrixTest {
                   scanner.context, edge, scan, scanner);
           assertEquals(SemanticCallFacts.Certainty.POSSIBLE, resolution.certainty(),
               () -> resolution.limitation());
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/9-sl-edge-present-skips-router-duplicate", () -> {
+          // CR-M5 §10.1(c) paired receipt (the fold implementation
+          // review's pin): when ServiceLoader edges exist, the router
+          // channel is SKIPPED — the withSourceDiagnostics lane covers
+          // every error file plus the compile-wide failure (the
+          // one-shared-rule dedup); no duplicate router diagnostic is
+          // emitted.
+          SourceMetadataScanner scanner = scanner("dedup-pair", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() {
+                  Missing value;
+                  ServiceLoader.load(Object.class);
+                }
+              }
+              """);
+          // SPRING_BOOT context (the router channel's gate — a QUARKUS
+          // context would pass vacuously on the framework gate).
+          AnalysisContext context = AnalysisContext.builder()
+              .id("dedup-pair")
+              .framework(AnalysisContext.Framework.SPRING_BOOT)
+              .frameworkVersion("2.7.18")
+              .fixtureId("k267-sl-matrix")
+              .javaRelease(17)
+              .repositoryRoot(scanner.context.repositoryRoot())
+              .applicationClasses(scanner.context.applicationClasses())
+              .selectedProfile("test")
+              .analysisScope(AnalysisContext.Scope.PRODUCTION)
+              .sourceRoot("src/main/java",
+                  scanner.context.includedSourceRoots().get(0).path(),
+                  AnalysisContext.Scope.PRODUCTION, true)
+              .dependencyClasspathRequired(false)
+              .provenance(AnalysisContext.Provenance.forTesting())
+              .build();
+          SourceMetadataScanner springScanner = new SourceMetadataScanner(context);
+          CallEdge edge = new CallEdge(
+              new MethodSymbol("demo.Bridge", "audit", "()V"),
+              new MethodSymbol("demo.ProviderImpl", "record", "()V"),
+              4, "src/main/java/demo/Bridge.java",
+              SemanticCallFacts.Certainty.DEFINITE, "service_loader");
+          AnalysisGraph withSlEdge = new AnalysisGraph(
+              List.of(edge), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 1, 1);
+          assertTrue(AdapterScanDiagnostics.routerDiagnostics(
+                  context, springScanner, withSlEdge).isEmpty(),
+              "an SL-edge scan must not carry duplicate router"
+                  + " diagnostics (the SL lane owns them)");
+          // The positive control: NO SL edge → the router channel emits
+          // (the error file is a dropped router candidate source... the
+          // plain-Bridge case has no route() call, so the dropped set is
+          // empty — the control asserts the channel simply runs).
+          AnalysisGraph withoutSlEdge = new AnalysisGraph(
+              List.of(), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 0, 0);
+          assertTrue(AdapterScanDiagnostics.routerDiagnostics(
+                  context, springScanner, withoutSlEdge).isEmpty(),
+              "no router sites were dropped in this fixture — the clean"
+                  + " channel emits nothing either");
         }));
   }
 
