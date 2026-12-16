@@ -100,9 +100,9 @@ final class TmpDebug264cTest {
         method.name(), "()", method.annotationBlock(),
         method.start(), method.end(), method.line(), method.returnType());
     System.out.println("DBG syntheticParse=" + JavacTypeParameterClause.parse(repoFile, synthetic, "findAll"));
-    String masked = SourceMetadataScanner.maskStringLiterals(
+    String masked2 = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(repoFile.source()));
-    System.out.println("DBG maskedAt180=[" + masked.substring(170, 240) + "]");
+    System.out.println("DBG maskedAt180=[" + masked2.substring(170, 240) + "]");
     var inf = WildcardBindingResolution.class.getDeclaredMethod("inFileNamesake",
         SourceMetadataScannerState.SourceFile.class, String.class, String.class,
         boolean.class);
