@@ -1287,28 +1287,51 @@ final class WildcardBindingResolutionTest {
             + " never conflated with the abstention or a namesake");
   }
 
-  /** GROUP C composition: a definite same-package shadow beats the collected 2b abstention (the no-arg anchor flag). */
+  /** GROUP C / round-4 R4-15 rework: a REAL clause abstention (an argument-carrying annotation on a type
+   * parameter survives the strip — `<@SuppressWarnings("x") Query>` is unparsable, fail-closed) with the
+   * definite same-package shadow still winning. GUARD cell (both arms pin current behavior; the abstention
+   * arm pins that the collected flag alone never mints the repository decline). */
   @Test
   void definiteShadowBeatsTypeParameterAbstention() throws IOException {
-    Path root = springRoot("shadow-beats-abstain/src/main/java");
-    write(root, "demo/Account.java", "package demo; public class Account {}\n");
-    write(root, "demo/Query.java",
-        "package demo;\npublic @interface Query { String value(); }\n");
-    write(root, "demo/AccountRepository.java",
+    // Arm 1 — the abstention ALONE (no same-package Query): rung 2b collects the flag,
+    // nothing definite fires, the final PROVEN is degraded to UNPROVABLE, and the
+    // repository lane's abstention is the ADMISSION — no delegation fact.
+    Path abstainRoot = springRoot("real-abstain-alone/src/main/java");
+    write(abstainRoot, "demo/Account.java", "package demo; public class Account {}\n");
+    write(abstainRoot, "demo/AccountRepository.java",
         "package demo;\n"
         + "import org.springframework.data.jpa.repository.*;\n"
         + "public interface AccountRepository\n"
         + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
         + "  @Query(\"select a from Account a\")\n"
-        + "  java.util.List<Account> findAll();\n"
+        + "  <@SuppressWarnings(\"x\") Query> java.util.List<Account> findAll();\n"
         + "}\n");
-    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
-        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    SemanticCallFacts abstainFacts = analyzeSpring(abstainRoot, null, null, null,
+        List.of("spring-data-repository-contract"));
+    assertTrue(delegationFactsFor(abstainFacts, "demo.AccountRepository#findAll").isEmpty(),
+        "the unparseable clause abstains, no definite shadow exists, and the"
+            + " repository lane's UNPROVABLE is the ADMISSION — the occurrence is"
+            + " query-annotated, NO delegation fact");
+    // Arm 2 — the abstention PLUS the unique same-package Query: the definite rung-3
+    // SHADOWED wins over the collected flag and the decline MINTS the fact.
+    Path shadowRoot = springRoot("real-abstain-shadow/src/main/java");
+    write(shadowRoot, "demo/Account.java", "package demo; public class Account {}\n");
+    write(shadowRoot, "demo/Query.java",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    write(shadowRoot, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  <@SuppressWarnings(\"x\") Query> java.util.List<Account> findAll();\n"
+        + "}\n");
+    SemanticCallFacts shadowFacts = analyzeSpring(shadowRoot, null, null, null,
+        List.of("spring-data-repository-contract"));
     assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
-        delegationCallee(facts, "demo.AccountRepository#findAll"),
-        "the no-arg findAll() carries the 2b anchor-abstention flag, but the"
-            + " same-package Query shadow is DEFINITE and wins — the flag"
-            + " degrades only the final PROVEN");
+        delegationCallee(shadowFacts, "demo.AccountRepository#findAll"),
+        "the same-package Query shadow is DEFINITE and beats the collected 2b"
+            + " abstention — the decline mints the delegation fact");
   }
 
   /** GROUP D / CR-…954 (route lane): the marker evidence carries the health reasons (the fact-level propagation). */
@@ -1691,11 +1714,233 @@ final class WildcardBindingResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..24): RED cells, batch 1 —
-  // the GROUP B kind gate and the B′ no-arg anchor. Each cell asserts
-  // the POST-fix behavior and fails on the current tree; the probe
-  // receipts (P2c/P2d/P7/P10) back every expected verdict.
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..25): RED cells, batch 2 —
+  // GROUP E (lexical superclass), GROUP F (declaration containment),
+  // GROUP G (identifier widening), GROUP D (the modifier window), and
+  // the GROUP T precedence-cell rework. The probe receipts
+  // (P4/P6/P8/P5) back every expected verdict; the local-class
+  // abstention arms are unobservable in the lanes (the row-24
+  // precedent — localClassMethodMintsNoRoute pins the skip) and are
+  // dispositioned in RESOLUTION-264 rather than celled.
   // ------------------------------------------------------------------
+
+  /**
+   * R4-5 / the P4 decoy: a SIMPLE extends spelling resolves in the
+   * subclass's LEXICAL scope FIRST — nested `Outer.Base` (declaring
+   * the member) wins over the empty same-package top-level decoy
+   * `demo.Base` and over the canonical wildcard (P4 reflection
+   * receipt). Rung 4 returns SHADOWED: no trust, no marker. RED on
+   * the paths (today `fullUniverseTypeFile` picks the decoy, the
+   * walk is clear, and the ladder PROVES the canonical).
+   */
+  @Test
+  void lexicalSuperclassShadowsThroughNestedBase() throws IOException {
+    Path root = root("lexical-superclass");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base { }\n");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "public class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "  @jakarta.ws.rs.Path(\"/api\")\n"
+        + "  public static class Usage extends Base {\n"
+        + "    @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Outer$Usage#h", List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, "demo.Outer$Usage#h"),
+        "the lexical Outer.Base wins the extends resolution: its member"
+            + " Path is inherited into Usage — SHADOWED, no marker");
+  }
+
+  /**
+   * E × rung-4 interaction (the P8 receipt arm): the lexical scope at
+   * a nested extends clause includes the ENCLOSING level's
+   * SINGLE-LEVEL INHERITED members — `Usage extends Base` inside
+   * `Outer extends Parent` resolves `Base` to `Parent.Base` (inherited
+   * into Outer), whose member Path shadows the wildcard. RED on the
+   * paths (today the same-package decoy `demo.Base` is picked and the
+   * ladder PROVES).
+   */
+  @Test
+  void enclosingInheritedMemberResolvesAtNestedExtends() throws IOException {
+    Path root = root("inherited-lexical-scope");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base { }\n");
+    write(root, "demo/Parent.java",
+        "package demo;\npublic class Parent {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "public class Outer extends Parent {\n"
+        + "  @jakarta.ws.rs.Path(\"/api\")\n"
+        + "  public static class Usage extends Base {\n"
+        + "    @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Outer$Usage#h", List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, "demo.Outer$Usage#h"),
+        "Parent.Base is inherited into Outer and in scope at Usage's"
+            + " extends clause: its member Path shadows — SHADOWED");
+  }
+
+  /**
+   * R4-12: owner chains come from DECLARATION CONTAINMENT, not
+   * `$`-name splits — a top-level type literally named `Usage$Nested`
+   * borrows nothing from a SIBLING `Usage` whose superclass declares
+   * the member namesake. PROVEN: trusted, no marker. RED on the paths
+   * (today the `$`-split walks the sibling's hierarchy and returns
+   * SHADOWED).
+   */
+  @Test
+  void dollarNamedTopLevelDoesNotBorrowSiblingHierarchy() throws IOException {
+    Path root = root("dollar-named-sibling");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\nclass Usage extends other.Parent { }\n");
+    write(root, "demo/Usage$Nested.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage$Nested {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Usage$Nested#h", List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, "demo.Usage$Nested#h"),
+        "the sibling Usage's inherited members are not in the scope of a"
+            + " DIFFERENT top-level type named Usage$Nested: PROVEN");
+  }
+
+  /**
+   * R4-13: `Usage$1` is a legal DECLARED top-level name — the
+   * declaration-based local/anonymous classification lets it proceed
+   * (a `$digit` segment in an owner string can only be a declared
+   * name; actual local/anonymous classes carry the marker or the
+   * isLocalType defense). PROVEN: trusted, no marker. RED on both
+   * (today the `$digit` regex abstains the whole chain).
+   */
+  @Test
+  void declaredDollarDigitOwnerProceeds() throws IOException {
+    Path root = root("declared-dollar-digit");
+    write(root, "demo/Usage$1.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage$1 {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "demo.Usage$1#h", List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, "demo.Usage$1#h"),
+        "a declared top-level name with a $digit segment is not a local"
+            + " or anonymous class: the ladder proceeds — PROVEN");
+  }
+
+  /**
+   * R4-11 / fold-6: `import static other.$Holder.*;` is legal Java
+   * and its member type IS a competing supplier (the P5 ambiguity
+   * receipt) — the extractors must accept `$` in qualified segments
+   * (the \p{javaJavaIdentifier} classes, the #250 precedent).
+   * UNPROVABLE: marker kept. RED on the marker (today the ASCII
+   * pattern skips the import and the ladder PROVES).
+   */
+  @Test
+  void staticOnDemandDollarHolderImportIsSupplier() throws IOException {
+    Path root = root("dollar-holder-import");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  public static class $Holder {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.$Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "other.$Holder.Path is a competing supplier through the"
+            + " static-on-demand import: UNPROVABLE with the marker");
+  }
+
+  /**
+   * R4-8: the modifier window reads the COMPLETE declaration prefix —
+   * `public` followed by 250 spaces still counts (the 200-char window
+   * truncates it today). The cross-package public member is a
+   * competing supplier: UNPROVABLE with the marker. RED on the marker.
+   */
+  @Test
+  void longWhitespacePublicModifierStillDetected() throws IOException {
+    Path root = root("long-whitespace-public");
+    write(root, "other/Path.java",
+        "package other;\npublic" + " ".repeat(250)
+        + "@interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the public modifier survives the whitespace gap: a competing"
+            + " supplier is present — UNPROVABLE with the marker");
+  }
+
+  /**
+   * R4-9: the declaration-boundary scan skips balanced annotation
+   * arguments — `public @SuppressWarnings({"x"}) @interface Path`
+   * keeps its `public` (today the annotation's `}` becomes the
+   * boundary and the modifier is lost). The public member is a
+   * competing supplier: UNPROVABLE with the marker. RED on the marker.
+   */
+  @Test
+  void annotatedPublicDeclarationStillDetected() throws IOException {
+    Path root = root("annotated-public");
+    write(root, "other/Path.java",
+        "package other;\n"
+        + "public @SuppressWarnings({\"x\"})"
+        + " @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the annotation argument does not end the declaration prefix:"
+            + " public is detected, the supplier is present — UNPROVABLE");
+  }
+
+  // ------------------------------------------------------------------
+  // ROUND 4: RED cells, batch 1 — the GROUP B kind gate and the B′
 
   /**
    * R4-2: a PRIVATE member type behind a single-static import — the
