@@ -530,6 +530,38 @@ final class E2eFixtureSupport {
   }
 
   /**
+   * Builds the Spring functional-router e2e {@link AnalysisContext}:
+   * Spring Boot 2.7.18 with the
+   * {@code spring-router-function-registrations} family observed —
+   * the family that gates the #267 Router DSL entrypoint ladder at
+   * POSSIBLE (the quartz ladder precedent; the #160 entrypoint
+   * ceiling). Mirrors {@link #springQuartzContext}.
+   */
+  static AnalysisContext springWebFnContext(String scenarioId, Path fixtureRoot,
+      Path classes) {
+    Path sourceRoot = fixtureRoot.resolve("src/main/java");
+    return AnalysisContext.builder()
+        .id("e2e-" + scenarioId)
+        .framework(AnalysisContext.Framework.SPRING_BOOT)
+        .frameworkVersion("2.7.18")
+        .fixtureId("e2e-scenario")
+        .javaRelease(17)
+        .repositoryRoot(fixtureRoot)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "spring-router-function-registrations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java"))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+  }
+
+  /**
    * Builds the Spring e2e {@link AnalysisContext}: Spring Boot 2.7.18 (the
    * matrix framework baseline) with the source-level annotation families
    * observed — bean, web, and the Spring Data repository contract — while

@@ -761,6 +761,237 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("jvm-main-entrypoint", fact.modelRule());
   }
 
+  /**
+   * #267 implementation-review round 1 MAJOR (the sibling-site sweep):
+   * the quartz folds' top-level-namesake guard applies to the
+   * Quarkus.run simple arm too — a same-CU top-level Quarkus + the
+   * canonical import is a JLS 7.5.1 compile-time conflict; the runner
+   * arm declines and the main stays a plain jvm-main-entrypoint.
+   */
+  @Test
+  void quarkusRunWithSameCuTopLevelNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-top-level-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        class Quarkus {
+          public static void run(Class<?> app, String[] args) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
+  /**
+   * #267 implementation-review round 1 MAJOR (the sibling-site sweep):
+   * the lambda-parameter-namesake guard applies to the Quarkus.run
+   * simple arm too — a lambda parameter named Quarkus is invisible to
+   * the composite scope walk; the runner arm declines whole-body (the
+   * over-decline-in-the-safe-direction precedent, follow-up #277).
+   */
+  @Test
+  void quarkusRunWithLambdaParameterNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-lambda-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        import java.util.function.Consumer;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Consumer<String[]> ignored = (Quarkus) -> { };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
+  /**
+   * CR5-3 (CodeRabbit round 5, PLAN §13): the BARE single-parameter
+   * lambda {@code Quarkus -> ...} in the main body — the pre-fold
+   * helper started only at '(' so the shadowing lambda was invisible
+   * and the runner arm kept classifying the canonical Quarkus.run as
+   * the quarkus runner (a fabricated classification). RED probe: the
+   * cell asserts the non-runner fallback the GREEN fold delivers.
+   */
+  @Test
+  void quarkusRunWithBareLambdaNamesakeIsNotRunner() throws IOException {
+    Path root = quarkusRoot("main-quarkus-bare-lambda-namesake/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        import java.util.function.Consumer;
+        public class QuarkusApp implements QuarkusApplication {
+          public static void main(String[] args) {
+            Consumer<String[]> ignored = Quarkus -> { };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("jvm-main-entrypoint", fact.modelRule());
+  }
+
+  /**
+   * CR5-4 (PLAN §13): a Java-17-legal enum-constant switch label
+   * {@code case Quarkus ->} in the main body must NOT trigger the
+   * lambda-parameter decline — the GREEN backward-run exclusion stops
+   * at the {@code case} keyword. Passes at RED; pins that the
+   * bare-identifier recognition does not regress the genuine runner.
+   */
+  @Test
+  void quarkusRunAfterSwitchConstantLabelIsRunner() throws IOException {
+    Path root = quarkusRoot("quarkus-switch-constant-label/src/main/java");
+    write(root, "demo/QuarkusApp.java", """
+        package demo;
+        import io.quarkus.runtime.Quarkus;
+        import io.quarkus.runtime.QuarkusApplication;
+        public class QuarkusApp implements QuarkusApplication {
+          enum Mode { Quarkus, Other }
+          public static void main(String[] args) {
+            Mode mode = Mode.Other;
+            int ignored = switch (mode) {
+              case Quarkus -> 1;
+              default -> 0;
+            };
+            Quarkus.run(QuarkusApp.class, args);
+          }
+          @Override
+          public int run(String... args) { return 0; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "demo.QuarkusApp#main");
+    assertEquals("quarkus-main-runner", fact.modelRule());
+  }
+
+  /**
+   * CR2-2 (CodeRabbit round 2) + §11.1 (the impl-review round-1 fold):
+   * the Quarkus.run sibling probe — a long ordinary call with a
+   * trailing lambda argument does not decline the runner (the shared
+   * helper's matching-close fix covers BOTH callers; the sibling-sweep
+   * rule pins it at the sibling site).
+   */
+  @Test
+  void quarkusRunWithTrailingLambdaLongCallIsRunner() throws IOException {
+    StringBuilder args = new StringBuilder();
+    for (int index = 0; index < 1000; index++) {
+      if (index > 0) {
+        args.append(", ");
+      }
+      args.append("null");
+    }
+    Path root = quarkusRoot("quarkus-trailing-lambda/src/main/java");
+    write(root, "App.java", """
+        import io.quarkus.runtime.Quarkus;
+        import java.util.function.Function;
+        public class App {
+          @SuppressWarnings("unused")
+          static Object sink(Object[] args, Function<Object, Object> last) { return null; }
+          public static void main(String[] args) {
+            sink(new Object[] {%s}, (x) -> x);
+            Quarkus.run(args);
+          }
+        }
+        """.formatted(args));
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "App#main");
+    assertEquals("quarkus-main-runner", fact.modelRule(),
+        "the long ordinary call with a trailing lambda argument must not"
+            + " decline the runner (the shared matching-close fix)");
+  }
+
+  /**
+   * CR2-4 (CodeRabbit round 2) + the impl-review round-2/3 folds: the
+   * F-BOUNDED type variable — `<T extends Comparable<T>>` in the RETURN
+   * type — cycles the naive recursive walk infinitely (an empirically
+   * confirmed StackOverflowError probe); the identity-based visited set
+   * breaks the cycle. The BARE method reference (no cast — a cast makes
+   * the argument a TypeCastTree and the route() gate returns before the
+   * walk ever runs) reaches signatureUnresolved; the minted router fact
+   * is asserted so a reverted guard (the SOE) or a broken gate fails
+   * the cell.
+   */
+  @Test
+  void fBoundedTypevarHandlerDoesNotOverflowAndAdmits() throws IOException {
+    Path root = temp.resolve("f-bounded").resolve("src/main/java");
+    RegistrationCallSiteMatrixSupport.routerStubs(root, "servlet");
+    RegistrationCallSiteMatrixSupport.springContextStubs(root);
+    RegistrationCallSiteMatrixSupport.write(root, "demo/DemoHandler.java", """
+        package demo;
+        import org.springframework.web.servlet.function.ServerRequest;
+        public class DemoHandler {
+          public <T extends Comparable<T>> Comparable<T> handle(ServerRequest request) {
+            return null;
+          }
+        }
+        """);
+    RegistrationCallSiteMatrixSupport.write(root, "demo/RouteConfig.java", """
+        package demo;
+        import org.springframework.web.servlet.function.RequestPredicates;
+        import org.springframework.web.servlet.function.RouterFunction;
+        import org.springframework.web.servlet.function.RouterFunctions;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class RouteConfig {
+          private final DemoHandler handler = new DemoHandler();
+          @Bean
+          public RouterFunction<Comparable<String>> routes() {
+            return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
+          }
+        }
+        """);
+    Path contextRoot = temp.resolve("f-bounded");
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(
+        AnalysisContext.builder()
+            .id("f-bounded")
+            .framework(AnalysisContext.Framework.SPRING_BOOT)
+            .frameworkVersion("2.7.18")
+            .fixtureId("k267-f-bounded")
+            .javaRelease(17)
+            .repositoryRoot(contextRoot)
+            .applicationClasses(contextRoot.resolve("classes"))
+            .selectedProfile("production")
+            .analysisScope(AnalysisContext.Scope.PRODUCTION)
+            .sourceRoot("src/main/java", root,
+                AnalysisContext.Scope.PRODUCTION, true)
+            .dependencyClasspathRequired(false)
+            .provenance(AnalysisContext.Provenance.forTesting())
+            .build(),
+        AnalysisGraph.empty());
+    assertEquals(1,
+        facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.DemoHandler#handle"))
+            .count(),
+        "the F-bounded handler ADMITS (the visited set breaks the cycle; a"
+            + " reverted guard overflows and fails the whole analyze)");
+  }
+
   /** M6: two mains in one scan are two distinct bounded candidates. */
   @Test
   void twoMainsEmitTwoDistinctCandidates() throws IOException {
@@ -12394,14 +12625,24 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")), 25);
-    assertEquals(1, facts.frameworkFacts().stream()
-            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
-            .filter(item -> item.callee().equals("App#main"))
-            .count(),
+    // CR-m6 (CodeRabbit round 1, the sanctioned strengthening): pin the
+    // RULE, not only the count — the pre-fix count-only assertion passed
+    // while the shared sameFileTopLevelNamesake guard regressed the
+    // anon-contained namesake to a plain jvm-main-entrypoint.
+    List<SemanticCallFacts.Fact> mains = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("App#main"))
+        .toList();
+    assertEquals(1, mains.size(),
         "the anon-contained Quarkus namesake is OUT OF SCOPE at the file "
             + "root — the canonical Quarkus.run runner fact EMITS again "
             + "(RED on current: the P11 fallback borrowed the namesake); "
             + "facts: " + facts.frameworkFacts());
+    assertEquals("quarkus-main-runner", mains.get(0).modelRule(),
+        "the runner rule must survive the shared top-level-namesake guard —"
+            + " an anonymous-body-contained namesake never shadows at the"
+            + " file root (the k162 CR repro class, re-introduced by the"
+            + " #267 shared guard, closed by the anonymous-exclusion fold)");
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();

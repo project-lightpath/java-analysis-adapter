@@ -35,9 +35,9 @@ final class ServiceLoaderDescriptorScanner {
    * ServiceLoader edge in the scan to POSSIBLE.
    */
   static Scan withSourceDiagnostics(Scan scan, SourceMetadataScanner scanner) {
-    Map<Path, String> errors = JavacServiceLoaderSiteResolver.errors(scanner);
-    Optional<JavacServiceLoaderSiteResolver.Failure> failure =
-        JavacServiceLoaderSiteResolver.failure(scanner);
+    Map<Path, String> errors = JavacRegistrationCallSiteResolver.errors(scanner);
+    Optional<JavacRegistrationCallSiteResolver.Failure> failure =
+        JavacRegistrationCallSiteResolver.failure(scanner);
     if (errors.isEmpty() && failure.isEmpty()) {
       return scan;
     }

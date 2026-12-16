@@ -41,7 +41,8 @@ final class E2eScenarioSidecar {
   private static final Set<String> KNOWN_CONTEXT_KINDS =
       Set.of("plain", "service-loader", "cdi", "quarkus-rest", "spring", "generated", "scoped",
           "quarkus-consume-event", "quarkus-observer", "quarkus-scheduler", "quarkus-event-bus",
-          "spring-listener", "spring-quartz", "spring-binding-metadata", "scope-mismatch");
+          "spring-listener", "spring-quartz", "spring-binding-metadata", "scope-mismatch",
+          "spring-webfn");
 
   private final String scenarioId;
   private final String contextKind;

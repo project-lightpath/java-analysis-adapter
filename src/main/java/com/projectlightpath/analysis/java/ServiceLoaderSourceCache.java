@@ -37,7 +37,7 @@ final class ServiceLoaderSourceCache {
   private static CachedSource create(
       SourceMetadataScanner scanner, SourceMetadataScanner.SourceFile file) {
     String source = file.source();
-    List<ServiceLoaderCallSite> sites = JavacServiceLoaderSiteResolver.sites(scanner)
+    List<ServiceLoaderCallSite> sites = JavacRegistrationCallSiteResolver.sites(scanner)
         .map(byFile -> byFile.getOrDefault(file.path().toAbsolutePath().normalize(), List.of()))
         .orElse(List.of());
     return new CachedSource(source, sites);
