@@ -815,7 +815,8 @@ final class WildcardBindingResolutionTest {
         + "import org.springframework.kafka.annotation.*;\n"
         + "@Component\n"
         + "public class Outer extends Base {\n"
-        + "  class Inner {\n"
+        + "  @Component\n"
+        + "  public class Inner {\n"
         + "    @KafkaListener(topics = \"orders\")\n"
         + "    public void onKafka(String message) { }\n"
         + "  }\n"
@@ -941,28 +942,29 @@ final class WildcardBindingResolutionTest {
             + " admitted (the kind-unknown shape abstains, never declines)");
   }
 
-  /** GROUP B / CR-…6988: an interface member is implicitly public (the inherited namesake shadows). RED. */
+  /** GROUP B / CR-…6988: an interface member is implicitly public (the inherited namesake shadows through the FIRST extends name — an interface extending an interface). RED. */
   @Test
   void implicitPublicInterfaceMemberInherited() throws IOException {
     Path root = springRoot("implicit-public/src/main/java");
-    write(root, "other/Base.java",
-        "package other;\npublic interface Base {\n"
-        + "  @interface KafkaListener { String[] topics() default {}; }\n"
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/BaseRepository.java",
+        "package demo;\npublic interface BaseRepository {\n"
+        + "  @interface Query { String value(); }\n"
         + "}\n");
-    write(root, "demo/Listener.java",
+    write(root, "demo/AccountRepository.java",
         "package demo;\n"
-        + "import org.springframework.stereotype.Component;\n"
-        + "import org.springframework.kafka.annotation.*;\n"
-        + "@Component\n"
-        + "public class Listener implements other.Base {\n"
-        + "  @KafkaListener(topics = \"orders\")\n"
-        + "  public void onKafka(String message) { }\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository extends demo.BaseRepository,\n"
+        + "    org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  java.util.List<Account> findAll();\n"
         + "}\n");
     SemanticCallFacts facts = analyzeSpring(root, null, null, null,
-        List.of("spring-bean-annotations", "spring-listener-annotations"));
-    assertTrue(entrypoints(facts, "demo.Listener#onKafka").isEmpty(),
-        "an interface member annotation is implicitly public: the inherited"
-            + " namesake shadows the wildcard; facts: " + facts.frameworkFacts());
+        List.of("spring-bean-annotations", "spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        delegationCallee(facts, "demo.AccountRepository#findAll"),
+        "an interface member annotation is implicitly public (JLS 9.x): the"
+            + " inherited namesake shadows the wildcard (CR-…6988)");
   }
 
   /** GROUP B / CR-…209: a NESTED static-on-demand base type with a member namesake abstains. RED. */
@@ -1064,12 +1066,14 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "  @Path(\"/items\") @jakarta.ws.rs.GET public java.util.List<String> h(String r)"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public java.util.List<?> h(String r)"
         + " { return null; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a generic return type on a non-generic method is not a clause: PROVEN, no"
+            + " marker (CR-…125's exact List<?> variant)");
   }
 
   /** GROUP C / CR-…125: a later overload's `<Path>` must not apply to an earlier same-name method. RED. */
@@ -1158,32 +1162,29 @@ final class WildcardBindingResolutionTest {
         "the clause anchor needs the parameter list: unestablishable => abstain");
   }
 
-  /** GROUP D / CR-…6963: duplicate qualified declarations across declared roots abstain (walk-order-free). RED. */
+  /** GROUP D / CR-…6963: duplicate qualified declarations across declared roots abstain (walk-order-free). RED (route lane — the repository's two-name clause pre-empts with its own abstention). */
   @Test
   void duplicateQualifiedSuperclassAbstains() throws IOException {
-    Path root = springRoot("dup-qualified/src/main/java");
-    Path testRoot = springRoot("dup-qualified/src/test/java");
-    write(root, "demo/Account.java", "package demo; public class Account {}\n");
-    write(root, "demo/AccountRepository.java",
-        "package demo;\n"
-        + "import org.springframework.data.jpa.repository.*;\n"
-        + "public interface AccountRepository extends demo.Base,\n"
-        + "    org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
-        + "  @Query(\"select a from Account a\")\n"
-        + "  java.util.List<Account> findAll();\n"
-        + "}\n");
+    Path root = root("dup-qualified");
+    Path testRoot = testRoot("dup-qualified");
     write(root, "demo/Base.java",
-        "package demo;\npublic interface Base { }\n");
-    write(testRoot, "demo/Base.java",
-        "package demo;\npublic interface Base {\n"
-        + "  @interface Query { String value(); }\n"
+        "package demo;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends demo.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
         + "}\n");
-    SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
-        List.of("spring-bean-annotations", "spring-data-repository-contract"));
-    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
-        delegationCallee(facts, "demo.AccountRepository#findAll"),
-        "two declared demo.Base candidates are walk-order ambiguous: abstain"
-            + " (admit), never a walk-order SHADOWED decline");
+    write(testRoot, "demo/Base.java",
+        "package demo;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, testRoot, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "two declared demo.Base candidates are walk-order ambiguous: abstain,"
+            + " never a walk-order first-match verdict");
   }
 
   /** GROUP D / M-2: a MISSING declared root degrades rung 3's unique-match verdict (no DEFINITE delegate through uniqueness). RED. */
