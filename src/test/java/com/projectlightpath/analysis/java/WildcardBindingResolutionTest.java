@@ -1858,7 +1858,9 @@ final class WildcardBindingResolutionTest {
     Files.writeString(demoDir.resolve("Path.class"), "stub");
     // the PACKAGE directory itself becomes unreadable — the deep
     // lookup the root-only health gate cannot see
-    org.junit.jupiter.api.Assumptions.assumeTrue(demoDir.toFile().setReadable(false, false),
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        demoDir.toFile().setReadable(false, false)
+            && demoDir.toFile().setExecutable(false, false),
         "POSIX permissions unavailable — the root-skip discipline");
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("unreadable-deep-binary")
