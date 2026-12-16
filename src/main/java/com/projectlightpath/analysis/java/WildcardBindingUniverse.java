@@ -144,17 +144,14 @@ final class WildcardBindingUniverse {
     chain.add(current);
     while (true) {
       SourceMetadataScannerState.TypeInfo enclosing = null;
-      boolean ambiguous = false;
       for (SourceMetadataScannerState.TypeInfo outer
           : SourceMetadataScanner.typeDeclarations(file)) {
-        if (outer.start() < current.start() && current.start() < outer.end()) {
-          if (enclosing == null || outer.start() > enclosing.start()) {
-            if (enclosing != null && outer.start() > enclosing.start()) {
-              // keep the deepest; ambiguity here means two innermost
-              // enclosers with equal starts, impossible for distinct types
-            }
-            enclosing = outer;
-          }
+        if (outer.start() < current.start() && current.start() < outer.end()
+            && (enclosing == null || outer.start() > enclosing.start())) {
+          // the DEEPEST encloser (greatest start) — distinct types
+          // cannot share a start position, so no ambiguity resolution
+          // beyond the max is needed
+          enclosing = outer;
         }
       }
       if (enclosing == null) {
