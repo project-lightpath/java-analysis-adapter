@@ -1858,10 +1858,15 @@ final class WildcardBindingResolutionTest {
     Files.writeString(demoDir.resolve("Path.class"), "stub");
     // the PACKAGE directory itself becomes unreadable — the deep
     // lookup the root-only health gate cannot see
+    demoDir.toFile().setReadable(false, false);
+    demoDir.toFile().setExecutable(false, false);
+    // the root-skip discipline (the R2-9 precedent): a privileged user
+    // bypasses the permission bits — the cell runs only where the
+    // unreadability is EFFECTIVE
     org.junit.jupiter.api.Assumptions.assumeTrue(
-        demoDir.toFile().setReadable(false, false)
-            && demoDir.toFile().setExecutable(false, false),
-        "POSIX permissions unavailable — the root-skip discipline");
+        !java.nio.file.Files.isReadable(demoDir),
+        "permission bits are ineffective (privileged user) — the root-skip"
+            + " discipline");
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("unreadable-deep-binary")
         .framework(AnalysisContext.Framework.QUARKUS)
