@@ -1153,3 +1153,39 @@ remaining checks — both triaged VALID:
 **Protocol:** the same fold discipline — plan review, implement,
 impl review, gates, push, INLINE REPLIES (no resolution without
 authorization).
+
+### 12.1 The CR3 plan-review folds (the cell-spec clarifications)
+
+- **CR3-1(a) refined:** the assertion is PATH-SCOPED to
+  `RouteConfig.java` (count-exact risks the
+  `recordHandlerErrorDecline` mislabel — an error-typed handler
+  symbol against a CLEAN handler owner adds the handler file to
+  the dropped set; the over-report direction is the AGENTS-safe
+  one, receipted as a §7 residual sentence at RED); the cell also
+  asserts NO fact mints (the assertNoEntrypoint + modelRule
+  noneMatch pair) and does NOT assert the absence of other router
+  diagnostics.
+- **CR3-1(b) refined:** the control asserts (i) the certainty
+  POSSIBLE (the isUnique empty-diagnostics conjunct), (ii) the fact
+  evidence carries the SL lane's `javac_source_error` ONCE and
+  NEVER `router_scan_source_error` (the §11.3 merge-skip pin, the
+  cell-9 pattern), and (iii) the router code appears ONLY in the
+  output `diagnostics()`. The router config sits in the SAME
+  source root/scan as the SL edge. An implementer naively
+  asserting the router code in the fact evidence would manufacture
+  a false RED — the assertion split is the cell's core.
+- **CR3-2 refined:** local, catch, for-each, and resource are ALL
+  POSITIONAL, block-scope-aware forms
+  (`simpleLocalDeclaration`'s region cap + `declarationIsActive`'s
+  block checks — TextLayer16:27-46) — each gets an
+  IN-METHOD-OUT-OF-SCOPE control in the registrar method (a local
+  declared after the call, a catch/for-each/resource in a sibling
+  block), all ADMIT assertions. The LAMBDA-parameter guard alone is
+  the whole-method superset — its in-method out-of-scope control
+  takes the R3-2 residual path with the #277 link. FIELDS have NO
+  legitimate in-method out-of-scope shape (JLS 6.3: a field spans
+  the type body) — a field control expecting an admit would be
+  vacuous by design; the note prevents writing one.
+- **The RED `make java-lint` gate clause:** §12's cells land under
+  the §8 gate discipline (java-lint at RED; the full adapter-test
+  at GREEN).
