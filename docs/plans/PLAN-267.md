@@ -856,3 +856,51 @@ the plan-review loop then the implementation-review loop to >90%
 or escalate; push; INLINE REPLIES to each CodeRabbit comment with
 the actions (NO comment resolution without the owner's
 authorization).
+
+### 10.1 The plan-review round-1 folds (the four named gaps)
+
+- **CR-M5 design details (a)–(c), closed:** (a) the new router
+  diagnostic sub-producer gates on `framework == SPRING_BOOT`
+  (the routerFacts gate, BoundedFrameworkModelEntrypointFacts:337) —
+  router-file errors never mint diagnostics under QUARKUS where
+  the Router rows cannot fire; (b) the resolver gains a NEW
+  accessor `routerDiagnostics(scanner)` (or an extended record
+  field) exposing the DROPPED-set — the pre-filter difference
+  between the raw collector sites and `safeRouter`, PLUS the
+  handler-file error entries (the CR-M4 visibility dependency: a
+  handler-file javac error that declines a site must be visible);
+  the per-file diagnostic path flows through
+  `AdapterScanDiagnostics` (the `ProviderFactNormalizer`
+  merge-point precedent, :68-72) via a sub-producer computed
+  beside `scanDiagnostics` in `JavaAnalysisAdapter.enrich` (:189-190
+  — same shared scanner, same WeakHashMap compile, ONE pass);
+  (c) DEDUP decision: when SL edges exist and `withSourceDiagnostics`
+  ALSO emits for the same error file, the SL lane keeps its
+  diagnostic and the router channel SKIPS the duplicate (the
+  router channel's purpose is the NO-SL-edge case; a duplicate
+  evidence entry carries no new information) — receipted in the
+  cell set (a paired cell with an SL edge present asserts the
+  single diagnostic).
+- **CR-M1 tokens pinned:** the iterative scan compares STRICT
+  whole-token equality (`JobBuilder b` in a record-deconstruction
+  arrow ≠ `JobBuilder` — the switch-arrow shape declines to stay
+  declined, not newly matched); the bounded scan length is a
+  NAMED bounded approximation (an over-long lambda list may
+  under-match — the safe direction, AGENTS boundary-condition
+  discipline), receipted in the helper javadoc.
+- **CR-m6 third caller covered:** the wildcard trust-and-mark arm
+  (`AnnotationSurfaceWildcard:154-187`, the #283 extraction) is
+  the shared helper's THIRD caller — it gains a probe cell pinning
+  the anonymous-body exclusion there (a wildcard-bound value with
+  an anon-contained top-level namesake still trusts-and-marks),
+  completing the sibling-sweep (the #281 follow-up's scope note
+  records the canonical-import arm as a separate defect).
+- **CR-M3 tie-break:** `RouterSiteCollector.sites()`'s
+  deterministic sort includes the bound signature after
+  handlerMember (two same-line overloads order deterministically).
+- **AGENTS commit-message requirement:** the GREEN commit message
+  of this fold STATES the new diagnostic's scan-global blast
+  radius verbatim (one router diagnostic downgrades every SL edge
+  in the scan to POSSIBLE — the `isUnique` empty-diagnostics
+  conjunct; AGENTS: "State this blast radius in the commit message
+  when adding a diagnostic").
