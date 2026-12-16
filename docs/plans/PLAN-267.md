@@ -1234,11 +1234,16 @@ loader pair, including the `callSiteBound` evidence attribute.
     `descriptorStatus=not_observed`, certainty POSSIBLE.
   - `12-owner-fqn-lookalike-decline-adapter-level` — cell 2's
     fixture text VERBATIM (no chain — a chained lookalike would not
-    compile and would decline for the WRONG reason): empty
-    ServiceLoadHints → `callSiteBound=false`.
+    compile and would decline for the WRONG reason): the fact MINTS
+    with the empty-hints shape (`callSiteBound=false`,
+    `descriptorStatus=not_observed`, `providerCount=0`,
+    `classLoaderSelection=default_context`) — the cell asserts the
+    minted fact's attributes, never absence-of-fact.
   - `13-module-layer-overload-skip-adapter-level` — cell 3's
     fixture text verbatim (no chain): the overload is skipped at
-    collection, `serviceTypes` stays empty, `callSiteBound=false`.
+    collection, `serviceTypes` stays empty, the fact mints with
+    `callSiteBound=false` (the same empty-hints attribute set as
+    cell 12).
   - `14-explicit-classloader-overload-adapter-level` — the two-arg
     classloader overload WITH the chain (one-liner on line 4, edge
     line 4, Api/ProviderImpl selected, NO descriptor):
@@ -1248,10 +1253,12 @@ loader pair, including the `callSiteBound` evidence attribute.
     independently — the vacuity the round-1 review caught); the
     differential claim is cell 17's alone.
   - `15-error-typed-literal-decline-adapter-level` — cell 5's
-    fixture text verbatim (no chain): `callSiteBound=false`, and
-    the fact evidence carries the `javac_source_error` scan
-    diagnostic for the Bridge file (the withSourceDiagnostics
-    channel at the pipeline).
+    fixture text verbatim (no chain): `callSiteBound=false`, the
+    fact evidence carries the `javac_source_error` scan diagnostic
+    for the Bridge file (the withSourceDiagnostics channel at the
+    pipeline), and the certainty is POSSIBLE (the ladder's
+    non-UNRESOLVED arm — the meaningful pin under the
+    hint discipline below).
   - `16-per-file-error-fail-closed-adapter-level` — cell 10's
     clean-twin apparatus (chained `demo.Api` load, compiled
     Api/ProviderImpl, `META-INF/services/demo.Api` under
@@ -1264,7 +1271,18 @@ loader pair, including the `callSiteBound` evidence attribute.
     (the AGENTS blast-radius rule, end-to-end; the DEFINITE
     differential is cell 17's default arm — cell 10's twin proved
     the clean scan resolves DEFINITE, so the downgrade is
-    attributable to the diagnostic alone).
+    attributable to the diagnostic alone). THE SOLE-BLOCKER PIN
+    (round-2 MAJOR — the specified assertions alone are
+    pins-nothing): the cell additionally asserts, on the
+    `service_loader_resolution` evidence,
+    `descriptorStatus=observed`, `providerCount=1`,
+    `providerCandidates=demo.ProviderImpl`, and
+    `selection=ambiguous` — `selection()` returns "ambiguous" only
+    when descriptors exist AND `unique==false`, so the quadruple
+    pins that every NON-diagnostic `isUnique` conjunct passed and
+    the diagnostic alone blocked DEFINITE (if Broken's error had
+    killed descriptor discovery, `providerCount` would be 0 and
+    the cell would fail).
   - `17-provider-pair-adapter-level` — the matched pair at the
     pipeline, cell 10's clean-twin apparatus in BOTH arms: the
     default-loader arm (cell 10's twin verbatim) resolves DEFINITE
@@ -1279,6 +1297,12 @@ loader pair, including the `callSiteBound` evidence attribute.
     statement sits WHOLLY on one line (cell 7/10's proven shape)
     with the edge line matching it — never cell 8's two-line shape
     whose edge-line choice can pass vacuously.
+  - Certainty-hint discipline (round-2 MINOR 2): EVERY twin's edge
+    carries `certaintyHint=DEFINITE`, mirroring cells 7/8 — the
+    `certainty()` ladder short-circuits UNRESOLVED hints before
+    the unique check, so only the DEFINITE hint makes cell 17's
+    DEFINITE arm and cells 11/12/13/14/15/16's POSSIBLE assertions
+    pin the ladder itself.
 - **RED discipline:** with the round-1 folds applied all seven pin
   CURRENT pipeline behavior, so they are expected to pass at RED
   (migration-identity pinning per §5); any RED failure is a seam
