@@ -1089,7 +1089,7 @@ final class WildcardBindingResolutionTest {
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
-        + "  @jakarta.ws.rs.GET public <Path> String h(Integer r) { return null; }\n"
+        + "  @jakarta.ws.rs.GET public <Path> String g(Integer r) { return null; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));

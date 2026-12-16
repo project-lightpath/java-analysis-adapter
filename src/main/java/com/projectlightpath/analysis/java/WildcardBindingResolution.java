@@ -287,6 +287,12 @@ final class WildcardBindingResolution {
       String simpleName,
       SourceMetadataScannerState.MethodInfo method) {
     if (method != null) {
+      // A no-argument method's parameter-list anchor is unestablishable
+      // (the parser locates the declarator THROUGH the parameter text):
+      // the clause scope is unknown, so abstain — fail closed.
+      if (method.parameters() == null || method.parameters().isEmpty()) {
+        return true;
+      }
       JavacTypeParameterClause clause =
           JavacTypeParameterClause.parse(file, method, method.name());
       if (clause.abstain()) {
