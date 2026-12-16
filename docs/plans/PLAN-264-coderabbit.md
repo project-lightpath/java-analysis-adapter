@@ -560,6 +560,21 @@ Probes (pinned Temurin 17.0.21.1+2, scratch dir, deleted after) — ALL RUN, rec
   its `Path` member (javac's ambiguity error names
   `other.$Holder.Path` against `jakarta.ws.rs.Path`). The identifier
   widening (R4-11) is CONFIRMED.
+- **P6 — DONE (round-1 review)**: `class Usage extends Base { static
+  class Base { @interface Scheduled } }` with the canonical wildcard
+  imported: javac 17.0.21.1 errors `cannot find symbol` — the
+  subclass's OWN body members are NOT in scope at its extends clause.
+  GROUP E's scope set is the ENCLOSING CHAIN only.
+- **P2c/P2d — DONE (round-1 review)**: static-eligibility receipts —
+  `public static class Query` / `public record Query` / `public
+  @interface Query` members all bind the member type at `@Query`
+  (P2c; the class/record shapes are error-typed "cannot be converted
+  to Annotation" — NOT_WILDCARD_BOUND; the @interface shape binds
+  cleanly). A NON-static member class is not imported at all
+  (`cannot find symbol`). With BOTH a member `@interface Query` and a
+  `static String Query` field, `@Query` binds the member annotation
+  (P2d reflection receipt: `other.Holder$Query`) — the kind gate's
+  TYPE answer stands whenever a static-eligible member type exists.
 
 RED cells (one per finding, red-first): the annotation-value FES
 non-emission (listener arm) and co-annotation gate arm; the
@@ -570,3 +585,27 @@ nested binary prefix supplier; the all-missing-classpath present; the
 250-space public modifier; the annotated public declaration; the
 `$Holder` import detection; the `Usage$Nested` sibling non-borrowing;
 the declared `Usage$1` owner proceeding; the two reworked test cells.
+
+### Round-1 adversarial plan review (NEEDS-WORK 0.72 → folded)
+
+Fifteen findings (7 Major, 5 Minor, 3 NIT), all folded:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | GROUP A's "existing container discipline" does not exist; the fix would regress `@KafkaListeners({@KafkaListener(…)})` (emits today via value-admission) | The mechanism table gains an optional CONTAINER set (`AnnotationMechanism` third field; KafkaListener→KafkaListeners, RabbitListener→RabbitListeners, JmsListener→JmsListeners — the real Spring repeatable containers): a value occurrence qualifies ONLY when its immediately-enclosing applied annotation names a container of the mechanism. The class-header terminal condition: an occurrence's application extends to the next `class|interface|record|enum|@interface` kind keyword or `;`/`}` boundary in the block (the declaring-type arm's block ends where the header begins). RED cell: the container shape still emits under the widened arm |
+| 2 | The STRICT lane has the same value-admission defect (canonicalAnnotationOccurrences, TextLayer12:69-85, no position discipline) | NOT FIXED in this round: `canonicalAnnotationOccurrences` has 18 callers across the legacy-pinned lanes (AnnotationSurfaceWildcard.legacyProbe:193, RepositoryLayer:131, ArcVetoScanning:75, ConfigurationLayer:40, SpiClauseResolution via ISR, InheritedObserverScanning:188) — a behavior change breaks the #268/#283 byte-identity pins. DISPOSITIONED over-approximation with manifestations enumerated (strict FES arm, repository lane, veto lane), owner-flagged alongside CR-…954's escalation; recorded in RESOLUTION-264 |
+| 3 | GROUP C(i)'s member spellings partly fabricated (`other/Holder$Child/Path.class` never occurs) | Split-enumeration: for each split of the dotted prefix into a package part (`/`) and a type part (`$`-joined), the member joins by `$` — prefix `other.Holder.Child` yields member candidates `other/Holder$Child$Path.class` and `other/Holder/Child$Path.class`; the type-branch prefix lookups are `other/Holder$Child.class` and `other/Holder/Child.class`. Boundary-probe: empty prefix, single segment, `$`-only segments |
+| 4 | GROUP B(iii)'s staticness rule misses records, `@interface` members, and interface-enclosed member CLASSES (all implicitly static) | Eligibility = `hasModifier(block,"static")` ∨ member `kind()` ∈ {interface, enum, record, annotation} ∨ `declaringKind(enclosing) == "interface"`; REFINED BY PROBE (P2c/P2d, pinned 17.0.21.1): in ANNOTATION POSITION the member type wins even over a same-named static field (`@interface Query` + `static String Query` → `@Query` binds `other.Holder$Query`, reflection receipt), so the kind gate answers TYPE whenever a static-eligible member type exists — the field competition is expression-position only and irrelevant to the @-position question. Kind receipts: static class/record members bind the type in @-position (error "cannot be converted to Annotation" — the NOT_WILDCARD_BOUND shape); a NON-static member class is not imported at all (`cannot find symbol`, P2c-4) |
+| 5 | The staticness filter misses the INHERITED arms (single-static inherited consult, static-on-demand hierarchy consult) | Staticness-eligibility threaded through `inheritedMemberHit` for the two static-import consults ONLY (the plain type-on-demand rung-6 path and the ladder's rung-4 path keep their current semantics — javac binds non-static member types through TYPE on-demand imports per R3-1). RED cell: non-static inherited member through `import static` |
+| 6 | GROUP G's sibling sweep misses the PLAIN-import extractors (TextLayer06:80,91, same `[A-Za-z_][\w.]*`) — `import other.$Holder.*;` never enters `onDemandImportPackages`, the entry gate declines before the ladder runs | Both extractors fixed to `\p{javaJavaIdentifierStart}[\p{javaJavaIdentifierPart}.]*` per segment (the #250 precedent, TextLayer07:138-151); the static extractors follow the same class. `annotationOccurrences`' name pattern (TextLayer09:26) rides the same fold. Legacy-lane impact ruled SAFE: widening a class of legal-Java spellings only admits inputs the legacy probes never carried (their matrices pin ASCII names; the #250 masking precedent covers hostile inputs) |
+| 7 | GROUP F's sibling sweep misses ISR's `$`-split walk (InheritedSuperclassResolution:190-202, the #226 veto guard) | NOT FIXED in this round: ISR feeds the legacy-pinned SpiClauseResolution/QuartzRegistrar/ArcVeto lanes — a containment rework there is its own change with its own matrix (the ladder-migration charter). DISPOSITIONED residual (a literal `$`-named top-level type borrows a sibling's superclass members), recorded in RESOLUTION-264 with the P-receipt; the NEW WBU/WBR walks replicate TextLayer12's ambiguity discipline: zero or multiple containing declarations ⇒ fail closed (abstain), never first-match |
+| 8 | GROUP E's scope set wrong on own members; signature change required; E × rung-4 cell missing | P6 (run): `class Usage extends Base { static class Base {…} }` with the canonical wildcard imported — javac 17.0.21.1 errors `cannot find symbol` (own-body members are NOT in scope at the extends clause; the reviewer's cyclic-inheritance concern is DISPROVEN). Scope set = the DECLARING LEVEL'S ENCLOSING CHAIN's declared member types plus their single-level inherited members, ABOVE the single-type-import consult (JLS 6.4.1). The level string threads through `levelInheritedVerdict → firstNameVerdict → fullUniverseTypeFile` (signature change, behavior-identical for existing callers). RED cell added: a nested level's extends consult (E × rung-4) |
+| 9 | GROUP B(ii) single-consult sufficiency unargued | For JLS 7.5.1 the binding constraint is accessibility TO THE IMPORTER (P2's field shape needs no into-prefix consult for the TYPE question); the single-level inherited consult reuses `levelInheritedVerdict(…, importerPackage)` — argued in the implementation comment; the static-on-demand path keeps R3-3's two-consult form unchanged |
+| 10 | GROUP C(ii) applicationClasses asymmetry | RULING: symmetric — an existing, enumerable `applicationClasses` that misses counts toward `binaryDeclared` exactly like a dependency entry; `binaryEntryEnumerable` is the shared availability predicate (the health gate's own) |
+| 11 | GROUP T's missing-level cell does not pin R4-12 (no declared sibling `Usage` to borrow from) | The cell's fixture carries a DECLARED sibling `Usage` (with a type parameter named like the annotation and a member namesake) beside the top-level `Usage$Nested` — the containment walk must NOT consult it; the missing-level return is reached via the `Usage` prefix level having no declaration. The abstention arm's observable is `route_values_wildcard_ambiguous` |
+| 12 | NIT: GROUP B(i) duplicates logic | `hasDirectMember` is replaced by an `accessibleMemberSupplies` call (one discipline; the R3-2 private arm carries over) |
+| 13 | NIT: GROUP D masks | `isPublic` reads the literal-masked, comment-stripped source — `{`-bearing literals cannot reach the boundary; a boundary cell with `{`-bearing literals adjacent to the declaration pins this |
+| 14 | NIT: B′ header-window interaction | Post-skip the anchor's header window INCLUDES the leading annotations; `prefixEnd` consumes balanced annotations (JavacTypeParameterClause:321-326) — probed with `@meta.findAll() <Query> List<String> findAll()` (the finding's own shape) asserting NAMESAKE |
+| 15 | Interaction cells missing | Added: A×co-annotation (shared selection changes both consumers), E×rung-4, B(ii)×B(iii) (non-static INHERITED member through the single-static gate), C(i)×both-namespace (`binaryPrefixConsult(false)` path under the availability change), the strict-lane sibling cell (finding 2's guard — pins today's strict-arm behavior so the disposition is visible), the container-shape cell (finding 1) |
+
+Confidence after folds: 0.90 (round 2 pending).
