@@ -342,6 +342,22 @@ final class WildcardBindingResolution {
     if (owner == null || owner.isBlank()) {
       return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
     }
+    return ownerChainState(file, owner, simpleName, abstained);
+  }
+
+  /**
+   * The owner-chain arm of rung 2b (extracted for the cognitive
+   * threshold — behavior identical): each `$`-level's class clause is
+   * parsed through the shared balanced parser; an unparseable level
+   * COLLECTS the abstention and the walk continues (an outer level's
+   * definite namesake still wins); a namesake at any level returns
+   * NAMESAKE immediately.
+   */
+  private static TypeParameterState ownerChainState(
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String simpleName,
+      boolean abstained) {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     int cursor = owner.length();
