@@ -3550,7 +3550,176 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..25, GROUP E/F): the
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP A): the
+  // applied-position occurrence selection. A value-nested listener
+  // (@Carrier(@KafkaListener(…))) is NOT an application of the
+  // annotation; the repeatable container (@KafkaListeners) and the
+  // modifier/return-type walk shapes are GUARD cells.
+  // ------------------------------------------------------------------
+
+  /**
+   * R4-1 (listener arm): an annotation VALUE nested inside another
+   * annotation's arguments is not an application —
+   * {@code @Carrier(@KafkaListener(topics = "orders"))} on a method
+   * must NOT emit a listener fact even when the wildcard import
+   * proves the binding. RED (today the widened arm's raw name scan
+   * admits the value occurrence and the fact emits).
+   */
+  @Test
+  void r4AnnotationValueIsNotAnApplication() throws IOException {
+    Path root = springRoot("value-not-applied/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import org.springframework.kafka.annotation.KafkaListener;
+        public @interface Carrier { KafkaListener[] value(); }
+        """);
+    write(root, "demo/ValueNested.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class ValueNested {
+          @Carrier(@KafkaListener(topics = "orders"))
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.ValueNested#onKafka").isEmpty(),
+        "a value-nested @KafkaListener is not an application of the"
+            + " annotation to the method: no listener fact; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R4-1 (co-annotation gate arm, CR-…9055's "also applies to
+   * 348-351"): a class-level {@code @Carrier(@RabbitListener(…))} must
+   * NOT satisfy the RabbitHandler co-annotation gate — the value
+   * occurrence is not a class-level application. RED (today the gate's
+   * widened raw scan admits it and the fully qualified @RabbitHandler
+   * method emits).
+   */
+  @Test
+  void r4AnnotationValueDoesNotSatisfyCoAnnotationGate() throws IOException {
+    Path root = springRoot("value-not-coapplied/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import org.springframework.amqp.rabbit.annotation.RabbitListener;
+        public @interface Carrier { RabbitListener[] value(); }
+        """);
+    write(root, "demo/ValueGate.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.amqp.rabbit.annotation.*;
+        @Component
+        @Carrier(@RabbitListener(queues = "q"))
+        public class ValueGate {
+          @org.springframework.amqp.rabbit.annotation.RabbitHandler
+          public void handleMessage(String payload) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.ValueGate#handleMessage").isEmpty(),
+        "a value-nested class-level @RabbitListener is not a class-level"
+            + " application: the co-annotation gate stays unsatisfied; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R4-1 GUARD (container carve-out): the repeatable container
+   * {@code @KafkaListeners({@KafkaListener(…)})} still EMITS — the
+   * container's contained listener annotations are applied through the
+   * container (the mechanism-table containerNames carve-out). Green
+   * today (the raw scan admits it) and post-fix (the carve-out).
+   */
+  @Test
+  void r4RepeatableContainerStillEmits() throws IOException {
+    Path root = springRoot("container-still-emits/src/main/java");
+    write(root, "demo/Container.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class Container {
+          @KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(1, entrypoints(facts, "demo.Container#onKafka").size(),
+        "the repeatable container's contained listener is admitted through"
+            + " the container carve-out; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R4-1 GUARDS (the applied-position walk vocabulary): a modifier
+   * tail, a generic return type, and an array return type all reach
+   * the block end — the occurrences stay APPLIED and emit. Green
+   * today and post-fix; the cells pin the walk against the
+   * invisible-skip class (over-rejection).
+   */
+  @Test
+  void r4AppliedWalkVocabularyGuards() throws IOException {
+    Path root = springRoot("walk-vocabulary/src/main/java");
+    write(root, "demo/WalkShapes.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class WalkShapes {
+          @KafkaListener public void listen(String message) { }
+          @KafkaListener public java.util.Map<String, Integer> count(String topic) { return null; }
+          @KafkaListener public String[] poll(String topic) { return null; }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(1, entrypoints(facts, "demo.WalkShapes#listen").size(), facts.frameworkFacts().toString());
+    assertEquals(1, entrypoints(facts, "demo.WalkShapes#count").size(), facts.frameworkFacts().toString());
+    assertEquals(1, entrypoints(facts, "demo.WalkShapes#poll").size(), facts.frameworkFacts().toString());
+  }
+
+  /**
+   * R4-2-disposition GUARD (the strict-lane sibling): with an EXPLICIT
+   * single-type import the STRICT arm admits the value-nested
+   * occurrence today — the dispositioned over-approximation (12 call
+   * sites across the legacy-pinned lanes; PLAN-264_26). The cell pins
+   * the residual VISIBLY: green today, green post-fix (the strict scan
+   * is unchanged this round), and the first cell to flip if the
+   * disposition is ever revisited.
+   */
+  @Test
+  void r4StrictLaneValueAdmissionResidualGuard() throws IOException {
+    Path root = springRoot("strict-value-residual/src/main/java");
+    write(root, "demo/Carrier.java", """
+        package demo;
+        import org.springframework.kafka.annotation.KafkaListener;
+        public @interface Carrier { KafkaListener[] value(); }
+        """);
+    write(root, "demo/StrictResidual.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaListener;
+        @Component
+        public class StrictResidual {
+          @Carrier(@KafkaListener(topics = "orders"))
+          public void onKafka(String message) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(1, entrypoints(facts, "demo.StrictResidual#onKafka").size(),
+        "the STRICT arm's value admission is the dispositioned residual"
+            + " (PLAN-264_26): pinned here so the disposition is visible;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+
+
+  // ------------------------------------------------------------------
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP E/F): the
   // lexical-superclass and declaration-containment cells ride the FES
   // scheduler lane (nested and $-named declaring types mint
   // entrypoints here — E33/E37 — where the route lane skips them).

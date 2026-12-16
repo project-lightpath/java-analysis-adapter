@@ -1364,6 +1364,115 @@ final class WildcardBindingResolutionTest {
     }
   }
 
+  // ------------------------------------------------------------------
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP C): the binary
+  // consults. C1 — the nested prefix's classfile is all-$
+  // (`other/Holder$Child.class`), never slash-nested; C2 — a MISSING
+  // dependency entry is not a searched supplier (only AVAILABLE inputs
+  // count; an all-missing list behaves as the empty classpath, §1a).
+  // ------------------------------------------------------------------
+
+  /**
+   * R4-6: `import other.Holder.Child.*;` with the prefix's classfile
+   * compiled as `other/Holder$Child.class` on applicationClasses — the
+   * type branch must probe the `$`-joined spellings and find the
+   * binary prefix: SUPPLIES, UNPROVABLE with the marker. RED (today
+   * both lookups use the slash spelling, miss, and a DECLARED
+   * (present, empty) dependency entry makes the consult enumerable
+   * ⇒ PROVEN with no marker).
+   */
+  @Test
+  void nestedBinaryPrefixIsSupplier() throws IOException {
+    Path root = root("nested-binary-prefix");
+    Path classes = temp.resolve("nested-binary-prefix/classes");
+    compileClasses(classes, "other",
+        "package other;\npublic class Holder {\n"
+        + "  public static class Child { }\n"
+        + "}\n");
+    Path declaredEmptyDep = temp.resolve("nested-binary-prefix/declared-empty-dep");
+    Files.createDirectories(declaredEmptyDep);
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.Holder.Child.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("nested-binary-prefix")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(declaredEmptyDep))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the nested prefix's binary classfile is other/Holder$Child.class:"
+            + " the $-joined spelling makes the type branch SUPPLY — UNPROVABLE"
+            + " with the marker");
+  }
+
+  /**
+   * R4-7: a MISSING optional dependency JAR is not a searched supplier
+   * — `import com.thirdparty.*;` with only a missing entry on the
+   * classpath keeps the §1a carve-out (supplier present, UNPROVABLE
+   * with the marker). RED (today the missing entry counts as
+   * binaryDeclared, the consult reports absent, and the ladder PROVES
+   * with no marker).
+   */
+  @Test
+  void missingJarIsNotASearchedSupplier() throws IOException {
+    Path root = root("missing-jar-unsearched");
+    Path classes = temp.resolve("missing-jar-unsearched/classes");
+    Files.createDirectories(classes);
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import com.thirdparty.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("missing-jar-unsearched")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(classes.resolve("missing-optional.jar")))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "a missing optional JAR is declared-absent (§1a), not a searched"
+            + " supplier: the thirdparty prefix stays unenumerable — UNPROVABLE"
+            + " with the marker (an all-missing classpath behaves as the empty"
+            + " classpath)");
+  }
+
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
