@@ -258,16 +258,20 @@ final class GeneratedServiceLoaderMatrixTest {
               () -> resolution.limitation());
         }),
         DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
-            + "/9-sl-edge-present-skips-router-duplicate", () -> {
-          // CR-M5 §10.1(c) paired receipt (fold review rounds 2-4): the
-          // fixture is a GENUINE dropped router candidate — a route()
-          // registration inside an ERRORING RouteConfig. The with-SL arm
-          // asserts the router channel is SKIPPED (the
-          // withSourceDiagnostics lane owns the diagnostic — the
-          // one-shared-rule dedup); the no-SL control asserts the
-          // router_scan_source_error EMITS. Deleting the skip FAILS THE
-          // WITH-SL ARM on the duplicate; the control keeps passing but
-          // stops isolating the skip as the arms' sole difference.
+            + "/9-merge-dedup-single-evidence", () -> {
+          // CR2-3(a) (CodeRabbit round 2, PLAN-267 §11.2/§11.3 — the
+          // sanctioned existing-cell rewrite): the fixture is a GENUINE
+          // dropped router candidate (a route() registration inside an
+          // ERRORING RouteConfig). The sub-producer skip is REMOVED —
+          // the channel emits in BOTH arms; the dedup is the
+          // PATH-KEYED, ROUTER-CODES-ONLY skip at the
+          // ProviderFactNormalizer merge. The two arms assert:
+          // (1) the sub-producer EMITS the router code (the skip is
+          //     gone — the graph param with it);
+          // (2) the MERGE skips the router code in the SL-edge arm
+          //     (the SL lane wins on path — the fact evidence carries
+          //     the error ONCE, under the SL lane's code);
+          // (3) the MERGE keeps the router code in the no-SL-edge arm.
           Path dedupRoot = temp.resolve("dedup-pair");
           Path dedupSource = dedupRoot.resolve("src/main/java");
           RegistrationCallSiteMatrixSupport.routerStubs(dedupSource, "servlet");
@@ -312,6 +316,11 @@ final class GeneratedServiceLoaderMatrixTest {
               .provenance(AnalysisContext.Provenance.forTesting())
               .build();
           SourceMetadataScanner springScanner = new SourceMetadataScanner(context);
+          // (1) the sub-producer emits (the skip is gone).
+          assertTrue(AdapterScanDiagnostics.routerDiagnostics(
+                  context, springScanner).stream()
+                  .anyMatch(item -> item.code().equals("router_scan_source_error")),
+              "the sub-producer must emit the router diagnostic in both arms");
           CallEdge edge = new CallEdge(
               new MethodSymbol("demo.Bridge", "audit", "()V"),
               new MethodSymbol("demo.ProviderImpl", "record", "()V"),
@@ -319,17 +328,32 @@ final class GeneratedServiceLoaderMatrixTest {
               SemanticCallFacts.Certainty.DEFINITE, "service_loader");
           AnalysisGraph withSlEdge = new AnalysisGraph(
               List.of(edge), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 1, 1);
-          assertTrue(AdapterScanDiagnostics.routerDiagnostics(
-                  context, springScanner, withSlEdge).isEmpty(),
-              "an SL-edge scan must not carry duplicate router"
-                  + " diagnostics (the SL lane owns them)");
-          AnalysisGraph withoutSlEdge = new AnalysisGraph(
-              List.of(), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 0, 0);
-          assertTrue(AdapterScanDiagnostics.routerDiagnostics(
-                  context, springScanner, withoutSlEdge).stream()
+          assertTrue(withSlEdge.calls().stream()
+                  .anyMatch(item -> item.relationshipType().equals("service_loader")),
+              "the SL-edge arm's premise");
+          // (2)+(3) the enrich end-to-end: the OUTPUT carries the router
+          // code in BOTH arms (the CR2-3(a) gap closed — the old skip
+          // suppressed it in the SL-edge arm); the PATH-KEYED merge skip
+          // keeps the SL-edge arm's Scan evidence single-carried (the SL
+          // lane's code wins on path).
+          SemanticCallFacts factsWithSl = new JavaAnalysisAdapter()
+              .analyze(context, withSlEdge);
+          assertTrue(factsWithSl.diagnostics().stream()
                   .anyMatch(item -> item.code().equals("router_scan_source_error")),
-              "the no-SL-edge control must EMIT the router diagnostic"
-                  + " (the skip rule is the only difference between the arms)");
+              "the SL-edge arm's OUTPUT must carry the router code"
+                  + " (the old sub-producer skip suppressed it — the"
+                  + " CR2-3(a) gap this fold closes)");
+          assertTrue(factsWithSl.diagnostics().stream()
+                  .filter(item -> item.code().equals("router_scan_source_error"))
+                  .count() == 1,
+              "exactly one router_scan_source_error (the canonical collapse)");
+          SemanticCallFacts factsWithoutSl = new JavaAnalysisAdapter()
+              .analyze(context, new AnalysisGraph(
+                  List.of(), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 0, 0));
+          assertTrue(factsWithoutSl.diagnostics().stream()
+                  .anyMatch(item -> item.code().equals("router_scan_source_error")),
+              "the no-SL-edge arm carries the router code in the OUTPUT"
+                  + " diagnostics (the channel's purpose)");
         }));
   }
 

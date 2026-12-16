@@ -293,18 +293,28 @@ final class RegistrationCallSiteMatrixSupport {
         .anyMatch(item -> item.attributes().containsKey(attributeKey));
   }
 
-  /** Compiles one or more standalone sources into {@code classesDir} (the classpath-origin helper). */
-  static void compile(List<Path> sources, Path classesDir) throws IOException {
+  /** Compiles sources into {@code classesDir} with an optional classpath (the config-clean precheck). */
+  static void compile(List<Path> sources, Path classesDir, Path classpath)
+      throws IOException {
     javax.tools.JavaCompiler compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
     Files.createDirectories(classesDir);
     List<String> arguments = new java.util.ArrayList<>();
     arguments.add("-d");
     arguments.add(classesDir.toString());
+    if (classpath != null) {
+      arguments.add("-classpath");
+      arguments.add(classpath.toString());
+    }
     for (Path source : sources) {
       arguments.add(source.toString());
     }
     assertTrue(compiler.run(null, null, null, arguments.toArray(new String[0])) == 0,
         "fixture pre-compile failed: " + sources);
+  }
+
+  /** Compiles one or more standalone sources into {@code classesDir} (the classpath-origin helper). */
+  static void compile(List<Path> sources, Path classesDir) throws IOException {
+    compile(sources, classesDir, null);
   }
 
   private RegistrationCallSiteMatrixSupport() {}

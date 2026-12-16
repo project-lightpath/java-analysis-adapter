@@ -227,24 +227,24 @@ final class RegistrationCallSiteTextualScanning {
    * lambda-body scope (the local-class guard precedent; over-decline is
    * the safe direction).
    *
-   * <p>CR-M1 (CodeRabbit round 1) + the fold implementation review: the
-   * pre-fix nested-quantifier regex recursed to StackOverflowError on
-   * long ordinary argument lists; its first replacement under-matched
-   * lambdas nested inside call arguments (the probe anchored at the
-   * OUTER paren and skipped the lambda's own) and declined over-long
-   * ORDINARY calls. This form probes EVERY {@code (} (on a miss the
-   * scan resumes at the SAME paren's successor, so inner lambdas get
-   * their own probe), finds the next {@code )} linearly (no recursion),
-   * and only a {@code )} followed by {@code ->} is examined further —
-   * an ordinary call exits at its closing paren, never crashing and
-   * never declining, however long. The parameter tokens are compared
-   * by STRICT whole-token equality (a record-deconstruction
+   * <p>CR-M1 (CodeRabbit round 1) + the fold review + CR2-2 (CodeRabbit
+   * round 2): STACK-BOUNDED — the nested-quantifier regex recursed to
+   * StackOverflowError; its first replacement paired each open with the
+   * FIRST close (an ordinary call with a trailing lambda argument
+   * declined when the span exceeded the cap). This form tracks PAREN
+   * DEPTH from each open to its MATCHING close (a linear counter —
+   * near-linear scan): only a matching close followed by {@code ->} is
+   * a lambda parameter list; a matching close NOT followed by an arrow
+   * is an ordinary call — the scan resumes INSIDE it (nested lambdas
+   * still probe) and the over-long ordinary call never declines,
+   * however long. An UNBALANCED open (no close at all) DECLINES
+   * fail-closed (§10.2: under-matching a shadow detector is the
+   * ADMIT/fabrication direction). The parameter tokens are compared by
+   * STRICT whole-token equality (a record-deconstruction
    * {@code case Box(JobBuilder b) ->} does NOT match — its token is
    * {@code JobBuilder b}). A TOKEN-WINDOW cap-hit on a genuine
-   * {@code )->} shape DECLINES (fail-closed, PLAN-267 §10.2:
-   * under-matching a shadow detector is the ADMIT/fabrication
-   * direction; an over-long UNDECIDED lambda list is treated as a
-   * namesake present). Probe cells pin all three shapes.
+   * {@code )->} shape DECLINES (fail-closed). Probe cells pin every
+   * shape (8b2, 8e, 8f, the CR2-2 trailing-lambda cell).
    */
   static boolean lambdaParameterNamesake(String maskedBody, String simpleName) {
     int search = 0;
@@ -253,21 +253,17 @@ final class RegistrationCallSiteTextualScanning {
       if (open < 0) {
         return false;
       }
-      int close = maskedBody.indexOf(')', open);
+      int close = matchingClose(maskedBody, open);
       if (close < 0) {
-        return false;
+        // Unbalanced: fail-closed (the §10.2 rule).
+        return true;
       }
       if (!startsWithArrow(maskedBody, close + 1)) {
-        // An ordinary parenthesized run (a call, a cast, a plain
-        // group): not a lambda list — resume INSIDE the run so nested
-        // lambdas still get their own probe (the fold-review MAJOR-1
-        // fix: `register((JobBuilder) -> ...)` must probe the lambda's
-        // own paren).
+        // An ordinary parenthesized run: resume INSIDE so nested
+        // lambdas get their own probe.
         search = open + 1;
         continue;
       }
-      // A )-> shape: compare the parameter tokens under the bounded
-      // window; an over-long UNDECIDED list declines (fail-closed).
       if (close - open > 4096) {
         return true;
       }
@@ -277,6 +273,23 @@ final class RegistrationCallSiteTextualScanning {
       search = open + 1;
     }
     return false;
+  }
+
+  /** The matching close paren (depth-counted), or -1 when unbalanced. */
+  private static int matchingClose(String body, int open) {
+    int depth = 0;
+    for (int index = open; index < body.length(); index++) {
+      char current = body.charAt(index);
+      if (current == '(') {
+        depth++;
+      } else if (current == ')') {
+        depth--;
+        if (depth == 0) {
+          return index;
+        }
+      }
+    }
+    return -1;
   }
 
   /** True when the position (after whitespace) begins the lambda arrow {@code ->}. */

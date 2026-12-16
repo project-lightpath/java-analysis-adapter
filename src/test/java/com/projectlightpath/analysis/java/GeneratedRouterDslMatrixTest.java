@@ -225,15 +225,12 @@ final class GeneratedRouterDslMatrixTest {
                 + facts.diagnostics() + ")");
       }));
       tests.add(cell(row, "9-classpath-origin-handler-decline", () -> {
-        // Pinned residual (PLAN-267 §4.2/§7, F3): the handler resolves
-        // against a class-file element (applicationClasses), not a
-        // selected source unit — no source anchor exists, the site
-        // declines. CR-m4: the config references the handler through a
-        // VALID bound reference (the LibHandler FIELD's handler::handle —
-        // the unbound LibHandler::handle form cannot satisfy the 1-param
-        // HandlerFunction, so the pre-fix cell passed on a compile error,
-        // not the provenance rule); the config compiles clean before the
-        // decline is asserted.
+        // CR-m3/m5 + CR2-1 (CodeRabbit round 2): the config references the
+        // handler through a VALID bound reference; the cell PRECOMPILES
+        // the RouteConfig against the stub tree and asserts the compile
+        // is CLEAN before asserting the provenance decline — a config
+        // compile error would otherwise make the absence assertion pass
+        // on the error-drop, not the provenance rule.
         Path root = root(variant, pkg, "classpath-origin");
         write(root, "demo/RouteConfig.java",
             configSource(pkg, "@Configuration", """
@@ -254,6 +251,20 @@ final class GeneratedRouterDslMatrixTest {
         RegistrationCallSiteMatrixSupport.compile(
             List.of(root.resolve(pkg.replace('.', '/')).resolve("ServerRequest.java"),
                 libRoot.resolve("demo/LibHandler.java")),
+            temp.resolve("classes"));
+        // CR2-1: the config compile-clean precheck — the fixture's
+        // RouteConfig compiles against the stub tree + the compiled
+        // LibHandler on the classpath (a compile failure here fails the
+        // CELL, not the absence assertion).
+        RegistrationCallSiteMatrixSupport.compile(
+            List.of(root.resolve(pkg.replace('.', '/')).resolve("RequestPredicates.java"),
+                root.resolve(pkg.replace('.', '/')).resolve("HandlerFunction.java"),
+                root.resolve(pkg.replace('.', '/')).resolve("RouterFunction.java"),
+                root.resolve(pkg.replace('.', '/')).resolve("RouterFunctions.java"),
+                root.resolve("org/springframework/context/annotation/Bean.java"),
+                root.resolve("org/springframework/context/annotation/Configuration.java"),
+                root.resolve("demo/RouteConfig.java")),
+            temp.resolve(variant + "-classpath-origin-configcheck"),
             temp.resolve("classes"));
         SemanticCallFacts facts = routerFacts(temp, root, true);
         // CR-m5: assert the LIB handler's absence — an incorrect
@@ -373,6 +384,37 @@ final class GeneratedRouterDslMatrixTest {
             RegistrationCallSiteMatrixSupport.entrypoints(facts, HANDLER_CALLEE).size(),
             "two bound overloads must mint two distinct facts (facts: "
                 + facts.frameworkFacts() + ")");
+      }));
+      // CR2-4 (CodeRabbit round 2): the nested unresolved signature —
+      // Mono<Missing> is top-level DECLARED with an ERROR argument; the
+      // pre-fix check (top-level ERROR only) minted the site.
+      tests.add(cell(row, "8c-generic-wrapped-unresolved-signature-decline", () -> {
+        Path root = root(variant, pkg, "mono-missing");
+        write(root, "demo/Mono.java", """
+            package demo;
+            public final class Mono<T> { }
+            """);
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public Mono<Missing> handle(ServerRequest request) { return null; }
+            }
+            """.formatted(pkg));
+        write(root, "demo/RouteConfig.java",
+            configSource(pkg, "@Configuration", """
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);"""));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        assertTrue(facts.frameworkFacts().stream()
+                .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+                    && item.modelRule().equals("spring-router-function")),
+            "no router-handler fact may mint (facts: " + facts.frameworkFacts() + ")");
+        assertTrue(facts.diagnostics().stream()
+                .anyMatch(item -> item.code().equals("router_scan_source_error")
+                    && item.path().endsWith("DemoHandler.java")),
+            "the handler file's error must be visible (diagnostics: "
+                + facts.diagnostics() + ")");
       }));
       tests.add(cell(row, "12-erroring-config-emits-diagnostic", () -> {
         // CR-M5 (CodeRabbit round 1): a javac error in the router CONFIG

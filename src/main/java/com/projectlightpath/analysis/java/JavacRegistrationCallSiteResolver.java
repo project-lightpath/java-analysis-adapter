@@ -144,15 +144,23 @@ final class JavacRegistrationCallSiteResolver {
   }
 
   /**
-   * CR-M5 (CodeRabbit round 1): the Router visibility channel — every
+   * CR-M5 (CodeRabbit round 1) + CR2-3(b) (CodeRabbit round 2,
+   * PLAN-267 §11/§11.3): the Router visibility channel — every
    * rejected router config file and every compile-wide failure that
-   * cost Router sites becomes a scan-global diagnostic, so a Spring
-   * scan with no ServiceLoader edges can never drop Router facts as a
-   * silent clean scan (the AGENTS incomplete-scan-visibility rule).
-   * The CALLER gates on SPRING_BOOT and skips when ServiceLoader edges
-   * exist (the {@code withSourceDiagnostics} lane then covers every
-   * error file plus the compile-wide failure — the one-shared-rule
-   * dedup, PLAN-267 §10.1(c)/§10.2).
+   * cost Router sites becomes an adapter-level diagnostic, so a
+   * Spring scan can never drop Router facts as a silent clean scan
+   * (the AGENTS incomplete-scan-visibility rule). The dropped set is
+   * seeded from three arms: collected sites dropped by the error
+   * filter, handler-signature declines, and the MARKER arm — an
+   * erroring selected file whose MASKED source carries a route
+   * textual marker (the fail-safe for a parse error that prevents
+   * site collection; the regex catches the static route( and the
+   * qualified RouterFunctions.route( — the '.' is not in the negated
+   * class; comments AND string literals are blanked in the masked
+   * view; a user helper named route in an already-erroring file
+   * OVER-REPORTS — the accepted approximation). The MERGE dedup
+   * (path-keyed, router-codes-only) lives in ProviderFactNormalizer
+   * (§11.2/§11.3).
    */
   static List<SemanticCallFacts.Diagnostic> routerDiagnostics(
       SourceMetadataScanner scanner) {
@@ -162,12 +170,40 @@ final class JavacRegistrationCallSiteResolver {
     }
     Analysis analysis = result.get();
     List<SemanticCallFacts.Diagnostic> diagnostics = new ArrayList<>();
+    java.util.Set<Path> reported = new java.util.HashSet<>();
     for (Path dropped : analysis.routerDropped()) {
+      reported.add(dropped);
       diagnostics.add(new SemanticCallFacts.Diagnostic(
           "router_scan_source_error",
           ServiceLoaderDescriptorScanner.diagnosticPath(scanner, dropped),
           "javac reported an error in a router configuration file;"
               + " its Router DSL handler sites are unavailable"));
+    }
+    // CR2-3(b): the marker arm — an erroring file with a route()
+    // textual marker that never reached site collection.
+    for (Map.Entry<Path, String> error : analysis.errors().entrySet()) {
+      Path absolute = error.getKey().toAbsolutePath().normalize();
+      if (!reported.add(absolute)) {
+        continue;
+      }
+      SourceMetadataScannerState.SourceFile file =
+          scanner.files().stream()
+              .filter(candidate -> candidate.path().toAbsolutePath().normalize()
+                  .equals(absolute))
+              .findFirst()
+              .orElse(null);
+      if (file == null) {
+        continue;
+      }
+      String masked =
+          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+      if (ROUTE_MARKER.matcher(masked).find()) {
+        diagnostics.add(new SemanticCallFacts.Diagnostic(
+            "router_scan_source_error",
+            ServiceLoaderDescriptorScanner.diagnosticPath(scanner, absolute),
+            "javac reported an error in a file carrying a Router DSL"
+                + " route( marker; its Router registration is unavailable"));
+      }
     }
     if (analysis.failure() != null) {
       diagnostics.add(new SemanticCallFacts.Diagnostic(
@@ -178,6 +214,11 @@ final class JavacRegistrationCallSiteResolver {
     }
     return List.copyOf(diagnostics);
   }
+
+  /** CR2-3(b): the route() textual marker (the '.' dropped so the qualified form matches). */
+  private static final java.util.regex.Pattern ROUTE_MARKER =
+      java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}])route\\s*\\(");
 
   /** Returns the source files javac rejected and the reason recorded for each. */
   static Map<Path, String> errors(SourceMetadataScanner scanner) {
@@ -506,20 +547,83 @@ final class JavacRegistrationCallSiteResolver {
       }
     }
 
-    /** CR-M4: TRUE when the handler's return type or any parameter is error-typed. */
+    /** CR-M4/CR2-4: TRUE when the handler's signature is unresolved anywhere (recursively). */
     private boolean signatureUnresolved(ExecutableElement handler) {
-      if (handler.getReturnType() != null
-          && handler.getReturnType().getKind() == TypeKind.ERROR) {
+      if (UnresolvedSignature.contains(types, handler.getReturnType())) {
         return true;
       }
       for (javax.lang.model.element.VariableElement parameter
           : handler.getParameters()) {
-        if (parameter.asType() != null
-            && parameter.asType().getKind() == TypeKind.ERROR) {
+        if (UnresolvedSignature.contains(types, parameter.asType())) {
           return true;
         }
       }
       return false;
+    }
+
+    /**
+     * CR2-4 (CodeRabbit round 2): the RECURSIVE error-type walk — a
+     * generic wrapper around an unresolvable type (Mono&lt;Missing&gt;)
+     * is top-level DECLARED with an ERROR type argument; the walk
+     * covers DECLARED type arguments, ARRAY components, WILDCARD
+     * bounds, TYPEVAR upper bounds, and INTERSECTION components (the
+     * AGENTS derive-the-matrix closure, PLAN-267 §11.1). Extracted to
+     * its own class (the pre-declared PMD-fallback placement,
+     * PLAN-267 §8 — the collector's WMC crossed the GodClass ceiling
+     * when the CR2 folds grew it).
+     */
+    private static final class UnresolvedSignature {
+      static boolean contains(Types types, javax.lang.model.type.TypeMirror type) {
+        // The types parameter is kept at the seam for future
+        // type-binding checks; the current walk is kind-based only
+        // (the UnusedPrivateField finding was receipted at extraction).
+        return check(type);
+      }
+
+      private static boolean check(javax.lang.model.type.TypeMirror type) {
+        if (type == null) {
+          return false;
+        }
+        if (type.getKind() == TypeKind.ERROR) {
+          return true;
+        }
+        if (type instanceof javax.lang.model.type.DeclaredType declared) {
+          return declaredArguments(declared);
+        }
+        if (type instanceof javax.lang.model.type.ArrayType array) {
+          return check(array.getComponentType());
+        }
+        if (type instanceof javax.lang.model.type.WildcardType wildcard) {
+          return check(wildcard.getExtendsBound())
+              || check(wildcard.getSuperBound());
+        }
+        if (type instanceof javax.lang.model.type.TypeVariable variable) {
+          return check(variable.getUpperBound());
+        }
+        if (type instanceof javax.lang.model.type.IntersectionType intersection) {
+          return intersectionBounds(intersection);
+        }
+        return false;
+      }
+
+      private static boolean declaredArguments(javax.lang.model.type.DeclaredType declared) {
+        for (javax.lang.model.type.TypeMirror argument : declared.getTypeArguments()) {
+          if (check(argument)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      private static boolean intersectionBounds(
+          javax.lang.model.type.IntersectionType intersection) {
+        for (javax.lang.model.type.TypeMirror bound : intersection.getBounds()) {
+          if (check(bound)) {
+            return true;
+          }
+        }
+        return false;
+      }
     }
 
     private ExecutableElement handlerElement(TreePath path, MemberReferenceTree reference) {

@@ -188,16 +188,20 @@ public final class JavaAnalysisAdapter {
             ? new SourceMetadataScanner(context) : null;
     List<SemanticCallFacts.Diagnostic> diagnostics =
         AdapterScanDiagnostics.scanDiagnostics(context, sharedScanner);
-    // CR-M5 (CodeRabbit round 1): the Router visibility sub-producer —
-    // the same shared scanner, the same WeakHashMap-cached compile, ONE
-    // pass. The channel fires only on the NO-SL-edge side (the skip
-    // makes the isUnique blast radius structurally unreachable — the
-    // AdapterScanDiagnostics javadoc documents this by-construction
-    // boundary and the re-documentation trigger if the skip changes).
+    // CR-M5 (CodeRabbit round 1) + CR2-3(a): the Router visibility
+    // sub-producer — the same shared scanner, the same cached compile,
+    // ONE pass, in BOTH arms (the skip removed, PLAN §11.1/§11.3). The
+    // path-keyed router-codes-only dedup at the ProviderFactNormalizer
+    // merge keeps the SL-edge arm's fact evidence single-carried (the
+    // SL lane wins on path); the OUTPUT carries the router codes in
+    // both arms. The isUnique blast radius rides the SL lane's own
+    // entry in the SL-edge arm and fires via the router codes in the
+    // no-SL-edge arm (the AGENTS commit-message rule — stated in the
+    // GREEN commit message).
     List<SemanticCallFacts.Diagnostic> allDiagnostics =
         new ArrayList<>(diagnostics);
     allDiagnostics.addAll(
-        AdapterScanDiagnostics.routerDiagnostics(context, sharedScanner, graph));
+        AdapterScanDiagnostics.routerDiagnostics(context, sharedScanner));
     diagnostics = List.copyOf(allDiagnostics);
     // CodeRabbit CR-1 (PR #241): materialize the shared content
     // snapshot BEFORE any intervening IO — the walk above fixed the

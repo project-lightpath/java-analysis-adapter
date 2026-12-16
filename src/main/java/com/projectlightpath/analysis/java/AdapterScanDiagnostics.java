@@ -44,34 +44,26 @@ final class AdapterScanDiagnostics {
   }
 
   /**
-   * CR-M5 (CodeRabbit round 1, PLAN-267 §10.1(a)-(c)): the Router
-   * visibility sub-producer — rejected router config files and
-   * compile-wide failures become scan-global diagnostics so a Spring
-   * scan with no ServiceLoader edges never drops Router facts as a
-   * silent clean scan. Gated on SPRING_BOOT (the Router rows' gate);
-   * SKIPPED when ServiceLoader edges exist in the materialized graph —
-   * the {@code withSourceDiagnostics} lane then covers every error
-   * file plus the compile-wide failure (the one-shared-rule dedup; the
-   * synchronous {@code hasServiceLoaderEdges} precedent,
-   * ProviderFactNormalizer:60-64). Because the channel only fires on
-   * the NO-SL-edge side, a router diagnostic and a ServiceLoader edge
-   * never coexist in one scan — the isUnique blast radius this channel
-   * could in principle carry (an adapter-level diagnostic downgrades
-   * every SL edge to POSSIBLE) is structurally unreachable HERE by
-   * construction; the diagnostic instead makes the dropped Router
-   * surface itself visible on the facts output. If the skip rule ever
-   * changes, the blast radius becomes live and MUST be re-documented
-   * (the AGENTS commit-message rule).
+   * CR-M5 (CodeRabbit round 1) + CR2-3(a) (CodeRabbit round 2,
+   * PLAN-267 §11.1/§11.3): the Router visibility sub-producer —
+   * rejected router config files and compile-wide failures become
+   * adapter-level diagnostics so a Spring scan never drops Router
+   * facts as a silent clean scan, in EITHER arm. Gated on SPRING_BOOT
+   * (the Router rows' gate). The former ServiceLoader-edge SKIP is
+   * REMOVED (§11.1): the enrich-level list feeds BOTH the OUTPUT and
+   * the ProviderFactNormalizer merge, and the dedup is the
+   * PATH-KEYED, ROUTER-CODES-ONLY skip at the merge (the SL lane
+   * wins on path — its evidence rendering is the established one);
+   * every other adapter-level diagnostic merges unconditionally.
+   * The isUnique blast radius therefore rides the SL lane's own
+   * entry in the SL-edge arm (established behavior) and the router
+   * codes fire it in the no-SL-edge arm (the AGENTS commit-message
+   * rule, stated in the GREEN commit).
    */
   static List<SemanticCallFacts.Diagnostic> routerDiagnostics(
-      AnalysisContext context, SourceMetadataScanner scanner, AnalysisGraph graph) {
+      AnalysisContext context, SourceMetadataScanner scanner) {
     if (context.framework() != AnalysisContext.Framework.SPRING_BOOT
         || scanner == null) {
-      return List.of();
-    }
-    boolean hasServiceLoaderEdges = graph.calls().stream()
-        .anyMatch(edge -> edge.relationshipType().equals("service_loader"));
-    if (hasServiceLoaderEdges) {
       return List.of();
     }
     return JavacRegistrationCallSiteResolver.routerDiagnostics(scanner);

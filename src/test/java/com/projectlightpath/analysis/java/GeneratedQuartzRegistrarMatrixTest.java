@@ -430,11 +430,15 @@ final class GeneratedQuartzRegistrarMatrixTest {
             public org.quartz.JobDetail build() { return null; }
           }
           """);
-      write(root, "demo/PiJobBuilder.java", """
+      // CR2-6 (CodeRabbit round 2): the STATIC spelling with the file
+      // named πJobBuilder.java — `new πJobBuilder().newJob(...)` put ()
+      // between the name and .newJob so the receiver pattern could not
+      // match even without the boundary check; the static form forces
+      // the (?<![\p{javaJavaIdentifierPart}.]) left guard to reject π.
+      write(root, "demo/πJobBuilder.java", """
           package demo;
           public class πJobBuilder {
-            public static πJobBuilder newJob(Class<?> type) { return new πJobBuilder(); }
-            public org.quartz.JobDetail build() { return null; }
+            public static org.quartz.JobDetail newJob(Class<?> type) { return null; }
           }
           """);
       write(root, "demo/Config.java", """
@@ -451,7 +455,7 @@ final class GeneratedQuartzRegistrarMatrixTest {
             }
             @Bean
             public JobDetail piJobDetail() {
-              return new πJobBuilder().newJob(MyJob.class).build();
+              return πJobBuilder.newJob(MyJob.class);
             }
           }
           """);
@@ -502,11 +506,13 @@ final class GeneratedQuartzRegistrarMatrixTest {
       assertNoEntrypoint(quartzFacts(temp, root), JOB_CALLEE);
     }));
     tests.add(cell(row, "13-lambda-namesake-out-of-scope-control", () -> {
-      // CR-m2: the OUT-OF-SCOPE control — a lambda parameter named
-      // JobBuilder in a DIFFERENT method does not decline this method's
-      // registrar (the guard is whole-BODY, per-method); and the QUALIFIED
-      // arm is unaffected by the lambda guard (the arm-scoping proof: the
-      // decline is the simple arm's, never a blanket reject).
+      // CR-m2 + CR2-5(a) (CodeRabbit round 2): the OUT-OF-SCOPE control —
+      // a lambda parameter named JobBuilder in a DIFFERENT method does
+      // not decline this method's registrar (the guard is whole-BODY,
+      // per-method). The registrar call uses the SIMPLE receiver (the
+      // canonical import is present) — the pre-fix cell used the
+      // QUALIFIED form, which bypasses the simple-arm lambda guard and
+      // proved nothing about the per-method boundary.
       Path root = root("lambda-out-of-scope");
       write(root, "demo/Config.java", """
           package demo;
@@ -522,7 +528,7 @@ final class GeneratedQuartzRegistrarMatrixTest {
             }
             @Bean
             public JobDetail myJobDetail() {
-              return org.quartz.JobBuilder.newJob(MyJob.class).build();
+              return JobBuilder.newJob(MyJob.class).build();
             }
           }
           """);
@@ -619,6 +625,75 @@ final class GeneratedQuartzRegistrarMatrixTest {
             }
           }
           """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "13b-out-of-scope-variable-controls-admit", () -> {
+      // CR2-5(b) (CodeRabbit round 2): the paired OUT-OF-SCOPE controls —
+      // a local, a catch parameter, a for-each variable, and a resource
+      // named JobBuilder in DIFFERENT methods (or blocks the registrar
+      // never enters) do not decline the registrar: the composite scope
+      // walk is scope-aware and the guards are per-method.
+      Path root = root("out-of-scope-variables");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.io.ObjectInputStream;
+          import java.util.List;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            private void otherMethods() {
+              Object JobBuilder = null;
+              try {
+                ObjectInputStream stream = null;
+              } catch (RuntimeException JobBuilder2) {
+              }
+              for (Object JobBuilder3 : List.of()) { }
+              try (ObjectInputStream JobBuilder4 = null) { } catch (Exception e) { }
+            }
+            @Bean
+            public JobDetail myJobDetail() {
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """);
+      assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
+          SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "8b3-trailing-lambda-long-call-admits", () -> {
+      // CR2-2 (CodeRabbit round 2): a long ordinary call with a TRAILING
+      // LAMBDA ARGUMENT — the pre-fix scan paired the call's open with
+      // the lambda's close and the >4096 span cap declined a legitimate
+      // registration. The matching-close fix admits.
+      StringBuilder args = new StringBuilder();
+      for (int index = 0; index < 1000; index++) {
+        if (index > 0) {
+          args.append(", ");
+        }
+        args.append("null");
+      }
+      Path root = root("trailing-lambda");
+      write(root, "demo/Config.java", """
+          package demo;
+          import java.util.function.Function;
+          import org.quartz.JobBuilder;
+          import org.quartz.JobDetail;
+          import org.springframework.context.annotation.Bean;
+          import org.springframework.context.annotation.Configuration;
+          @Configuration
+          public class Config {
+            @SuppressWarnings("unused")
+            private Object sink(Object... args, Function<Object, Object> last) { return null; }
+            @Bean
+            public JobDetail myJobDetail() {
+              sink(%s, (x) -> x);
+              return JobBuilder.newJob(MyJob.class).build();
+            }
+          }
+          """.formatted(args));
       assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
     }));
