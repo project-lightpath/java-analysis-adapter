@@ -75,23 +75,29 @@ reverted) reds this cell ONLY; the failure direction is
 over-abstention (safe), so the pin is for mutation discipline,
 not correctness.
 
-RECEIPTED RESIDUAL (smaller, still admit-direction, contrived;
-reworded round-1, examples CORRECTED round-2 to the shapes that
-actually mint): a phantom whose call-argument list mints arity
-EQUAL to the missed declaration's formal count — the reachable
-colliding spellings are the WHITESPACE-BEARING captures WITHOUT
-an inner `)` (`init("s")`, `init("x y")`, `init(a + b)` — an
-ordinary string-literal argument colliding with a one-formal
-missed declaration is the MOST REACHABLE instance), OR the
-zero-formal same-line self-call (`init()` — 0 == 0, no "happens"
-needed, the CANONICAL standing case). The shapes `init(new
-Helper236())`/`init((Helper236) null)` are NOT reachable residual
-instances — the METHOD pattern's `[^)]*` group rejects the inner
-`)` and no phantom mints. The K236 fixture pins the DROPPED class
-(the R17-probed `init(h)` shape); the equal-arity class is
-receipted as the standing contrived residual — closing it needs
-declaration-formal SHAPE discrimination (parameter type-text
-matching, follow-up scope). PROBE at plan review: exactly which
+RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
+  scratch cells on the pre-R18 tree, force-clean): the equal-arity
+  same-line phantom is NOT an admit-direction residual — the
+  leg-3 sibling cap abstains it UPSTREAM of the attestation (P3:
+  `init("s")` self-call, no parse error → POSSIBLE with the
+  witness-cap limitation — the phantom's garbage-param un-proved
+  text sibling carries arity 1 == base 1 and caps; the member
+  match PASSES but never matters). P1 (the same + a parse error)
+  → POSSIBLE the same way. P2 (the zero-formal composite: base
+  `init()`, child missed-family `init()` with a same-line
+  self-call) → NO FACT AT ALL — a zero-arg @Inject initializer
+  has no parameter to bind, so the zero-formal shape is
+  UNREACHABLE through the witness channel. The post-R18
+  same-line-phantom family is therefore FULLY CLOSED: non-
+  colliding arity → the arity conjunct abstains; colliding
+  arity → the leg-3 cap abstains upstream; zero-formal → no
+  fact channel. NO standing admit-direction residual remains
+  from this family. The standing residuals after R18 are
+  receipted as: the two ABSTENTION-direction anchor divergences
+  (modifier-above-name; comment-@) and the extractor's own miss
+  families — all decline-direction. The declaration-formal
+  SHAPE follow-up pointer is DROPPED (nothing admit-direction
+  remains to close). PROBE at plan review: exactly which
 argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
 `init(a, b)` vs `init(x[0])`).
 
@@ -131,12 +137,27 @@ argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
   K199/K200/K213/K226 (the full neighborhood — the arity conjunct
   must not over-abstain any existing attestation; K188b/K199/K200
   are the receiver-bearing discriminators).
-- Mutations: M61 (remove the arity conjunct — revert to the R17
-  multiset) → K236 reds (its only expected kill); M62 (the
-  A+1-arm-only kill, round-1 finding 2) → K236r reds ONLY (the
-  receiver-arm pin, the M32/K200 per-arm precedent);
-  M59/M60/M57/M58 re-verified (K235b/K235a/K234+K235/K184/K185/
-  K234c-d).
+- Mutations (re-derived round 3 by run): M61 (remove the arity
+  conjunct — revert to the R17 multiset) → K236 reds (its only
+  expected kill); M62 (the A+1-arm-only kill) → K236r reds ONLY;
+  M57/M58 re-verified (K234+K235/K184/K185/K234c-d). M59 IS
+  KILL-LESS POST-R18 — RECEIPTED, not a mutation: its R17 kill
+  (K235b) dies because the arity conjunct backstops it (phantom
+  arity 0 vs index 1 → the member match abstains under ANY
+  error-check placement), and NO alternative kill shape exists
+  (probed: equal-arity phantoms are leg-3-capped upstream — P1/
+  P3 read POSSIBLE under the pre-R18 tree; the zero-formal shape
+  mints no fact — P2; a zero-index-count name keeps M59's
+  zero-count-sited check; a genuinely-complete extraction makes
+  attesting CORRECT, so the divergence there is over-abstention,
+  the decline direction). The R17 exact-partition receipt (M59
+  kills K235b) is SUPERSEDED at GREEN with a pointer here; Fix
+  A's unconditional placement is RECEIPTED as defensive with a
+  decline-direction-only difference post-R18 (its live pin
+  migrates to the -Xmaxerrs saturation guard if that lands, the
+  4950954445 fix). M60 re-verified per its own R17 receipt
+  (K235a's phantom is at the CALL line — the arity conjunct
+  never sees it; the line match still abstains).
 
 ## Probes (before RED)
 
@@ -184,9 +205,11 @@ receiver-bearing child over-abstains — K188b/K199/K200 red).
 ## Stale prose (extended round-1 finding 3 — three more sites)
 
 - extractionAttestedByIndex's javadoc: the RECEIPTED RESIDUALS (ii)
-  paragraph — the same-line body phantom moves from "the one
-  standing shape" to CLOSED-by-K236; the new standing shape (the
-  arity-colliding phantom, canonical zero-formal self-call) receipted.
+  paragraph — the same-line body phantom family moves to
+  CLOSED-by-K236 (round-3 re-derivation: no admit-direction
+  remainder exists; the residual list keeps only the
+  abstention-direction anchor divergences and the extractor miss
+  families).
 - classifyRetention's javadoc residual paragraph: same update.
 - The R17 plan's residual receipts: superseded-note (the
   follow-up-scope pointer now points at R18's landed fix).
@@ -195,12 +218,21 @@ receiver-bearing child over-abstains — K188b/K199/K200 red).
   FALSE — the member match adds a second, NON-defensive consumer
   (K236's grade and every receiver-bearing child attestation ride
   the tolerance); re-worded with both consumers named.
-- The member-match javadoc paragraph (:1413-1446): "MULTISET
-  containment per (name, line)" describes the form the greedy+arity
-  match replaces; re-worded.
+- The member-match javadoc paragraph (:1413-1446): BOTH the
+  "MULTISET containment per (name, line)" phrase AND the
+  "Extractor extras are harmless (the test only fails on index
+  count > extractor count at a line)" parenthetical (:1443-1444)
+  — the latter is falsified by the greedy+arity form (K236 fails
+  at EQUAL counts); both re-worded.
 - The R17 Fix B inline comment (:1518-1527): "so it can no longer
   mask a miss at equal counts" is FALSE for the same-line body
   phantom; re-worded to the greedy+arity form.
+- ROUND 3: the K235 cell javadoc (FactsTest:20802-20826) — arm
+  (b)'s "the {name, line} match passes on the error-free tree",
+  "so only the UNCONDITIONAL error check abstains", and "the
+  guard is load-bearing in both arms" all go stale post-R18
+  (arm (b)'s guard is redundant with the arity backstop) —
+  re-worded at GREEN.
 - ROUND 2: the two helper javadocs indexMethodLineCounts
   (:1548-1550, "the index side of the (name, line) multiset") and
   extractorLineCounts (:1570-1572, "the extractor side of the
@@ -274,3 +306,23 @@ GREEN, mutation M61 (+ M57-M60 re-verified), full gates; impl review
   3. (MINOR) The greedy's candidate order pinned (exact raw == A
      edge first, then the tolerant A+1) — determinism, any order
      fail-safe.
+- REV 4 (2026-12-16): adversarial plan-review round 3 folded (4
+  findings, conf 89; findings 1+2 resolved by RUN — scratch probe
+  cells P1/P2/P3 on the pre-R18 tree, force-clean):
+  1. (MAJOR) M59's kill dies post-R18 (the arity conjunct
+     backstops K235b; no alternative shape diverges in the admit
+     direction — probed) — M59 RECEIPTED kill-less; the R17
+     exact-partition receipt superseded at GREEN; Fix A's
+     unconditional placement receipted defensive
+     (decline-direction-only difference).
+  2. (MODERATE) The equal-arity residual receipt was WRONG by
+     direction — probed: init("s") shapes are leg-3-capped
+     upstream (P3/P1 → POSSIBLE with the witness-cap limitation);
+     the zero-formal shape mints no fact (P2). The post-R18
+     same-line-phantom family is FULLY closed; the standing
+     residuals are all abstention-direction; the
+     declaration-formal-SHAPE follow-up pointer dropped.
+  3. (MINOR) The K235 cell javadoc added to the stale-prose sweep.
+  4. (MINOR) The "Extractor extras are harmless" parenthetical
+     named in the member-match sweep item (K236 falsifies it at
+     EQUAL counts).
