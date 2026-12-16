@@ -131,93 +131,86 @@ final class WildcardBindingSuppliers {
             .onDemandImportedJdkTypes(simpleName, file).isEmpty()) {
       return true;
     }
-    TypeOrPackageBranch branch = typeOrPackageBranch(scanner, file, prefix,
-        simpleName);
-    if (branch == TypeOrPackageBranch.SUPPLIES) {
+    Branch typeBranch = typeBranch(scanner, file, prefix, simpleName);
+    Branch packageBranch = packageBranch(scanner, prefix, simpleName);
+    if (typeBranch == Branch.SUPPLIES || packageBranch == Branch.SUPPLIES) {
       return true;
     }
-    if (branch != TypeOrPackageBranch.NEITHER) {
+    if (typeBranch == Branch.NAMES && packageBranch == Branch.NAMES) {
+      // Both namespaces resolve: ambiguous at the supplier level —
+      // abstention (the CR-…225 both-namespace ruling).
+      return true;
+    }
+    if (typeBranch == Branch.NAMES || packageBranch == Branch.NAMES) {
+      // One resolvable namespace that does not supply: enumerable,
+      // absent — the OTHER namespace cannot resolve in any medium
+      // checked below (a binary-only type prefix returned SUPPLIES).
       return false;
     }
-    // Neither namespace resolved: the binary consult with the §1a
-    // carve-out (an EMPTY classpath leaves the prefix unenumerable).
+    // Neither namespace resolved anywhere: the binary consult with
+    // the §1a carve-out (an EMPTY classpath leaves the prefix
+    // unenumerable ⇒ supplier present).
     return binaryPrefixConsult(scanner, prefix, simpleName);
   }
 
-  private enum TypeOrPackageBranch { SUPPLIES, TYPE_ONLY, PACKAGE_ONLY, NEITHER }
+  /** One namespace's consult: SUPPLIES the name, merely NAMES it (resolvable, no supply), or ABSENT. */
+  private enum Branch { SUPPLIES, NAMES, ABSENT }
 
   /**
-   * The two-namespace consult (JLS 6.5.4/7.5.2): a TYPE prefix supplies
-   * its accessible member types (a binary-only prefix is unenumerable ⇒
-   * supplies); a PACKAGE prefix supplies its TOP-LEVEL declarations only
-   * (CR-…246); BOTH namespaces ⇒ ambiguous ⇒ supplies.
+   * The TYPE branch (JLS 7.5.2): a full-universe prefix type's
+   * ACCESSIBLE member types supply the name; a resolvable source type
+   * that does not supply merely NAMES the prefix; a BINARY-ONLY prefix
+   * is unenumerable ⇒ SUPPLIES (the abstention).
    */
-  private static TypeOrPackageBranch typeOrPackageBranch(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String prefix,
-      String simpleName) {
-    boolean namesType = typePrefixSupplies(scanner, file, prefix, simpleName);
-    boolean namesPackage = packagePrefixSupplies(scanner, prefix, simpleName);
-    if (namesType && namesPackage) {
-      return TypeOrPackageBranch.SUPPLIES;
-    }
-    if (namesType || namesPackage) {
-      return namesType ? TypeOrPackageBranch.SUPPLIES
-          : TypeOrPackageBranch.PACKAGE_ONLY;
-    }
-    boolean prefixNamesTypeBinary = WildcardBindingUniverse.binaryEntryDeclares(
-        scanner.context.applicationClasses() != null
-            ? scanner.context.applicationClasses() : Path.of("/nonexistent"),
-        prefix.replace('.', '/') + ".class")
-        || scanner.context.dependencyClasspath().stream()
-            .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
-                prefix.replace('.', '/') + ".class"));
-    if (prefixNamesTypeBinary) {
-      // A binary-only TYPE prefix: its member set is unenumerable.
-      return TypeOrPackageBranch.SUPPLIES;
-    }
-    return namesType || namesPackage ? TypeOrPackageBranch.SUPPLIES
-        : TypeOrPackageBranch.NEITHER;
-  }
-
-  /** The TYPE branch: a full-universe prefix type's accessible member types. */
-  private static boolean typePrefixSupplies(
+  private static Branch typeBranch(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
       String simpleName) {
     Optional<SourceMetadataScannerState.SourceFile> typeFile =
         WildcardBindingUniverse.resolveQualified(scanner, prefix);
-    if (typeFile.isEmpty()) {
-      return false;
+    if (typeFile.isPresent()) {
+      String declared = WildcardBindingUniverse.declaredNameOf(
+          scanner, typeFile.get(), prefix);
+      return declared != null
+          && accessibleMemberSupplies(scanner, typeFile.get(), declared,
+              simpleName, file.packageName())
+          ? Branch.SUPPLIES : Branch.NAMES;
     }
-    String declared = WildcardBindingUniverse.declaredNameOf(
-        scanner, typeFile.get(), prefix);
-    return declared != null
-        && accessibleMemberSupplies(scanner, typeFile.get(), declared,
-            simpleName, file.packageName());
+    String prefixClass = prefix.replace('.', '/') + ".class";
+    AnalysisContext context = scanner.context;
+    Path classes = context.applicationClasses();
+    boolean binaryType = (classes != null
+            && WildcardBindingUniverse.binaryEntryDeclares(classes, prefixClass))
+        || context.dependencyClasspath().stream()
+            .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
+                prefixClass));
+    return binaryType ? Branch.SUPPLIES : Branch.ABSTENT;
   }
 
-  /** The PACKAGE branch: top-level declarations only (CR-…246). */
-  private static boolean packagePrefixSupplies(
-      SourceMetadataScanner scanner,
-      String prefix,
-      String simpleName) {
+  /**
+   * The PACKAGE branch: TOP-LEVEL declarations only (CR-…246 — nested
+   * types never import through a package-on-demand import); a package
+   * with files but no supply NAMES the prefix (enumerable, absent).
+   */
+  private static Branch packageBranch(
+      SourceMetadataScanner scanner, String prefix, String simpleName) {
+    boolean namesPackage = false;
     for (SourceMetadataScannerState.SourceFile walked
         : WildcardBindingUniverse.walkedSources(scanner)) {
       if (!walked.packageName().equals(prefix)) {
         continue;
       }
+      namesPackage = true;
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
         if (simpleName.equals(type.name())
             && !WildcardBindingUniverse.isNested(walked, type)) {
-          return true;
+          return Branch.SUPPLIES;
         }
       }
     }
-    return false;
+    return namesPackage ? Branch.NAMES : Branch.ABSTENT;
   }
 
   /**
@@ -231,7 +224,8 @@ final class WildcardBindingSuppliers {
     String relative = prefix.replace('.', '/') + "/" + simpleName + ".class";
     AnalysisContext context = scanner.context;
     if (context.applicationClasses() != null
-        && WildcardBindingUniverse.binaryEntryDeclares(context.applicationClasses(), relative)) {
+        && WildcardBindingUniverse.binaryEntryDeclares(
+            context.applicationClasses(), relative)) {
       return true;
     }
     boolean binaryDeclared = false;
