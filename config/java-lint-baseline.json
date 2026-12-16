@@ -6,11 +6,11 @@
   },
   "pmd": {
     "findings": [
-  {
-    "classification": "config-noise",
-    "fingerprint": "a26f6bfef599cd400ff9eb26e89b5bf0b478af2508f043646d456daa4c812b10",
-    "rationale": "#264 CodeRabbit round 2: the record's total cyclomatic complexity crossed 120 when the DEDICATED parseNoArgument entry landed beside the hardened parse (the no-arg anchor). The record is the #263-era fail-closed clause parser — a single cohesive protocol (anchor, boundary scan, balanced clause, fail-closed abstention) whose extraction would separate one JLS 5.1 clause rule into shards; the degenerate-TCC record shape is the #244 precedent. The complexity is inherent to the balanced-scan state machine and covered by the #263-era javac-lane tests plus the #264 wildcard cells."
-  },
+      {
+        "classification": "config-noise",
+        "fingerprint": "87c9206ec7704947a0fb62534b8c60b75b48d99f1e20963721415fcd7426ae6f",
+        "rationale": "#264 CodeRabbit round 4: the record's total cyclomatic complexity crossed 124 when the B-prime annotation-skip landed beside the round-2 no-arg anchor (the coveringAnnotationEnd consult). The record is the #263-era fail-closed clause parser - a single cohesive protocol (anchor, annotation skip, boundary scan, balanced clause, fail-closed abstention) whose extraction would separate one JLS 5.1 clause rule into shards; the degenerate-TCC record shape is the #244 precedent. Covered by the #263-era javac-lane tests plus the #264 wildcard cells (noArgAnchorSkipsLeadingAnnotations pins the new arm)."
+      },
       {
         "classification": "intentional",
         "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
@@ -23,8 +23,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "fbb8ebae17bb057008d449bc99e9d04505e0947b2d8edf93caf4c7cfba847870",
-        "rationale": "#264 WildcardBindingUniverse: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds exactly the ladder's rungs 3-6 (same-package top-level, inherited member + clause abstention, binary shadow, competing suppliers) - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+        "fingerprint": "d3b97ab814598d55183b0cb48f50b1976d3e37e4c88cf91b0986adc1ad84c3ac",
+        "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 161 with the GROUP E lexical rung and the GROUP F containment chain (both run-verified on the round-4 cells). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4 resolution machinery - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -145,6 +145,26 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "4867d2129eaafdb9674728b06fd0a4179e4e4ee2518682dc9b8309c75eea5537",
+        "rationale": "#264 CodeRabbit round 4: the class-level cyclomatic complexity (161) rides the same degenerate-TCC all-static shape as the GodClass entry above - the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "65fdb595cf23a73649ae3a76f6ec3841dd03cc341afdd067bdb16a5e1295eda8",
+        "rationale": "#264 CodeRabbit round 4: enclosingInheritedScopeType (complexity 16) is the GROUP E lexical rung's enclosing-level inherited-member consult - extends-clause parse, the standard-resolution recursion, duplicate abstention, and the inheritance-visibility check are one JLS 6.4.1 scope rule; the P8/P11b javac receipts and the r4EnclosingInheritedMemberResolvesAtNestedExtends cell pin every arm."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "33f87260d89604fc6f8e8c71185b7565409187bf0ae460446629bb3ce411df26",
+        "rationale": "#264 CodeRabbit round 4: the class-level cyclomatic complexity (130) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate + the competing-import consults); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "26f50c4756d0b02a4ebab430fb487a68ef33db811ddd08898083da4763472b4c",
+        "rationale": "#264 CodeRabbit round 4: appliedScanStep (complexity 15) is the applied-position walk's per-character step - the ordered terminal/vocabulary check of the R4-1 selection (the round-5 fold-3 enumeration); each branch is one vocabulary token, the fail-closed default is the invisible-skip discipline, and the r4AppliedWalkVocabularyGuards cells pin the accepted shapes."
       }
     ],
     "includeTests": false,
