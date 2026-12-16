@@ -409,3 +409,29 @@ disposition, and the sentinel mapping). Remaining deductions: the
 CR-…954 fact-level-vs-scan-global ruling stays owner-flagged; the
 veto-lane flip's blast radius; the GROUP E call-site sweep executes
 against the real tree at RED.
+
+
+## ROUND 2 (CodeRabbit's re-review of the folded tree, 2026-12-16)
+
+CodeRabbit resolved 6 threads on our replies (…108, …137, …148, …163,
+…6988, …6963 — its own action; we resolved nothing). Seven threads
+stay open with follow-ups, and five new findings landed. Triage:
+
+| # | Finding | Verdict | Group |
+|---|---------|---------|-------|
+| R2-1 | `h ()` whitespace breaks the no-arg anchor; the body call `h()` can misanchor (CR-…125 follow-up + new …6109) | VALID — the token search must tolerate `\s*` between name, `(` and `)`, keeping whole-token verification and first-match declarator semantics (the declarator always precedes the body) | C |
+| R2-2 | The 2b tri-state returns ABSTAIN before checking the owner chain; the owner loop early-exits on one level's unparseable clause (new …6119) | VALID — collect abstentions across the method clause AND every owner level; NAMESAKE (definite, javac error-typed) beats both abstention and a later rung-3 SHADOWED in the repository lane (the false-DEFINITE window) | C |
+| R2-3 | `singleStaticImportKind` reads INHERITED static member types as FIELD_OR_ERROR (new …6125) | VALID — JLS 7.5.1 imports inherited static members; consult the prefix's supertype chain, unenumerable ⇒ UNKNOWN | B |
+| R2-4 | `declaredNameOf`'s simple-name fallback can match a WRONG top-level type for a QUALIFIED spelling (`other.Holder.Child` vs an earlier top-level `other.Child`) (new …6136 + …209 follow-up) | VALID — restrict the fallback to unqualified spellings; qualified spellings use only exact dotted matches | B |
+| R2-5 | Package-branch suppliers skip ACCESSIBILITY: a package-private `other.Path` supplies a `demo` importer (…246 follow-up) | VALID — a package-private top-level type in another package is not importable; require public-or-same-package | B |
+| R2-6 | The TYPE branch checks only DIRECT members — inherited member types supply per JLS 7.5.2 (`Holder extends Parent` with public `Path`) (…225 follow-up) | VALID — reuse the static-on-demand hierarchy consult; unenumerable ⇒ abstain | B |
+| R2-7 | The parser entry points still remask the whole file per call (…942 follow-up) | VALID (perf, bounded by the lazy gate) — add masked-source overloads; the ladder passes the cached `FileExtracts` mask | E |
+| R2-8 | The overload cell uses `h`/`g` — no same-name coverage (new …6152) | VALID — rename to same-name `h` and assert BOTH routes' paths | C |
+| R2-9 | The directory-child-unreadable case remains (`Files.isRegularFile` reads inaccessible children as absent) (…197 follow-up) | VALID — `binaryEntryState` must distinguish lookup failure: unreadable child/parent ⇒ UNREADABLE; the test uses POSIX 000 with a root-skip assume | D |
+| R2-10 | CR-…954's FES/Arc/repository surface (…954 follow-up) | NOT ACTIONABLE without the owner — the escalation stands (recorded in the round-1 reply and the plan §GROUP D) | — |
+
+RED cells: `h ()` no-clause PROVEN; `<Path> String h () { return h(); }`
+NAMESAKE; the same-name overload pair; the inherited-static-import kind;
+the qualified-vs-top-level simple-name collision; the cross-package
+package-private non-supplier; the type-branch inherited member; the
+unreadable-child-directory health degradation (root-skipped).
