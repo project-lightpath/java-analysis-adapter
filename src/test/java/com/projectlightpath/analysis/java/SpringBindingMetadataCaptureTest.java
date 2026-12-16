@@ -3567,11 +3567,8 @@ class SpringBindingMetadataCaptureTest {
                 + "public interface Repo {}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
-                + "public class Service<T extends Repo> {\n"
+                + "public class UserService<T extends Repo> {\n"
                 + "  @Autowired(required = false) T repo;\n"
-                + "}\n",
-            "package demo;\n"
-                + "public class UserService extends Service<demo.UserRepo> {\n"
                 + "}\n",
             "package demo;\n"
                 + "public class UserRepo implements Repo {}\n")
@@ -3615,17 +3612,14 @@ class SpringBindingMetadataCaptureTest {
   void h92LazyInjectionPointsAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.LazyService",
-            new String[] {"repoA", "repoB", "other"})
+            new String[] {"repoA", "other"})
         .bean("repoA", "demo.RepoA", new String[0])
-        .bean("repoB", "demo.RepoB", new String[0])
         .bean("other", "demo.Other", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface Repo {}\n",
             "package demo;\n"
                 + "public class RepoA implements Repo {}\n",
-            "package demo;\n"
-                + "public class RepoB implements Repo {}\n",
             "package demo;\n"
                 + "public class Other {}\n",
             "package demo;\n"
@@ -3707,6 +3701,100 @@ class SpringBindingMetadataCaptureTest {
                 + "}\n")
         .appPackages("demo"));
     assertEquals(1, envelope.path("resolvedBindings").size());
+  }
+
+  /** H95: the MERGED definition identifies factory-created owners — a
+   *  CHILD definition inheriting a factory method from its parent must
+   *  abstain the constructor (the factory invoked it, not Spring)
+   *  (CodeRabbit round-23). */
+  @Test
+  void h95MergedDefinitionFactoryOwnerAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .parentFactoryMethod("serviceBean", "demo.MergedCtorService", "make",
+            new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class MergedCtorService {\n"
+                + "  public MergedCtorService(Repo repo) {}\n"
+                + "  public MergedCtorService() {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The mini's getMergedBeanDefinition reports the inherited factory
+    // method; the constructor abstains because the factory invoked it.
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a child inheriting a factory method abstains its constructor");
+  }
+
+  /** H96: generic BRIDGE methods are excluded from binding discovery —
+   *  the compiler generates setRepo(Repo) beside the user's
+   *  setRepo(UserRepo); only the user method is scanned (CodeRabbit
+   *  round-23). */
+  @Test
+  void h96BridgeMethodsExcluded() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.BridgeService",
+            new String[] {"userRepo", "other"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public interface Setter<T> {\n"
+                + "  void setRepo(T repo);\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class BridgeService implements Setter<UserRepo> {\n"
+                + "  @Autowired(required = false)\n"
+                + "  @Override\n"
+                + "  public void setRepo(UserRepo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    // The user's setRepo(UserRepo) matches userRepo (a genuine injection
+    // Spring makes) and emits; the BRIDGE setRepo(Repo) is skipped (it
+    // would match the erased Repo lookup and emit a phantom duplicate);
+    // the @Autowired field `other` also emits. Exactly TWO rows.
+    assertEquals(2, envelope.path("resolvedBindings").size(),
+        "the bridge method is excluded; only the user method and the field"
+            + " emit");
+  }
+
+  /** H97: Spring's ObjectFactory injection points abstain — Spring
+   *  supplies its OWN deferred resolver; the injected object is never the
+   *  bean the erased lookup matches (CodeRabbit round-23). */
+  @Test
+  void h97ObjectFactoryPointsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ObjectFactoryService",
+            new String[] {"manualProvider", "other"})
+        .bean("manualProvider", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.ObjectFactory;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ObjectFactoryService {\n"
+                + "  @Autowired(required = false) ObjectFactory<Repo> repoFactory;\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "an ObjectFactory point is never bound to the matched bean");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
@@ -4017,6 +4105,15 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-23: a child definition inheriting a factory method. */
+    Fixture parentFactoryMethod(String name, String type, String factoryMethodName,
+        String[] dependencies) {
+      Object[] row = {name, type, dependencies, "parentFactoryMethod",
+          factoryMethodName, null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-22: a second lazy definition of the same class. */
     Fixture secondLazyDefinition(String name, String type) {
       Object[] row = {name, type, new String[0], "secondLazy", null, null, null};
@@ -4271,6 +4368,9 @@ class SpringBindingMetadataCaptureTest {
         "addNullBean", String.class, Class.class, String[].class);
     Method addSecondLazyDefinition = factory.getClass().getMethod(
         "addSecondLazyDefinition", String.class, Class.class);
+    Method addParentFactoryMethod = factory.getClass().getMethod(
+        "addParentFactoryMethod", String.class, Class.class, String.class,
+        String[].class);
     Method addSupplierFactoryBean = factory.getClass().getMethod(
         "addSupplierFactoryBean", String.class, Class.class, Class.class,
         Class.class);
@@ -4313,6 +4413,8 @@ class SpringBindingMetadataCaptureTest {
         addNullBean.invoke(factory, name, type, deps);
       } else if ("secondLazy".equals(mode)) {
         addSecondLazyDefinition.invoke(factory, name, type);
+      } else if ("parentFactoryMethod".equals(mode)) {
+        addParentFactoryMethod.invoke(factory, name, type, row[4], deps);
       } else if ("supplierFactory".equals(mode)) {
         addSupplierFactoryBean.invoke(factory, name, type,
             loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));

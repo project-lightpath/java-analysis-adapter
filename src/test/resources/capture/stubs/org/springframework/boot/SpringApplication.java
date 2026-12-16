@@ -21,8 +21,9 @@ public final class SpringApplication {
     return CaptureControl.CONTEXT;
   }
 
-  /** The instance shape the round-22 harness prefers. */
-  public SpringApplication(Class<?> primarySource) {}
+  /** The instance shape the round-22/23 harness prefers — Boot 2.7's real
+   *  varargs signature: SpringApplication(Class<?>... primarySources). */
+  public SpringApplication(Class<?>... primarySources) {}
 
   /** Records the programmatic override; the stub accepts any value. */
   public void setWebApplicationType(WebApplicationType webApplicationType) {}

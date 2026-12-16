@@ -147,7 +147,8 @@ public final class SpringBindingMetadataCapture {
       // unavailable (the test stub's legacy path).
       Object context;
       try {
-        Object app = springApp.getConstructor(Class.class).newInstance(appClass);
+        Object app = springApp.getConstructor(Class[].class)
+            .newInstance(new Object[] {new Class<?>[] {appClass}});
         Class<?> webType = Class.forName(
             "org.springframework.boot.WebApplicationType");
         Object none = java.lang.Enum.valueOf(
@@ -563,7 +564,15 @@ public final class SpringBindingMetadataCapture {
         continue;
       }
       Object definition = invoke(factory, "getBeanDefinition", name);
-      String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
+      // CodeRabbit round-23: a CHILD definition can INHERIT a factory
+      // method from its parent — the raw definition doesn't name it, but
+      // the merged one does. The factory-method lookup reads the MERGED
+      // definition (a false emission when the raw lookup misses it and
+      // the constructor is scanned as autowired).
+      Object loop2Merged = mergedDefinition(factory, name, definition);
+      Object factoryMethodSource = loop2Merged != null ? loop2Merged : definition;
+      String factoryMethod =
+          text(invoke(factoryMethodSource, "getFactoryMethodName"));
       // PLAN-269 (loop-2 owner identity): a factory-method bean's
       // injection surface is the PRODUCT class (Spring's post-processors
       // inject its @Autowired fields/setters); the configuration class's
@@ -1045,6 +1054,8 @@ public final class SpringBindingMetadataCapture {
     // CR5; parameter qualifiers checked, Rule D).
     for (Method method : ownerType.getDeclaredMethods()) {
       if (Modifier.isStatic(method.getModifiers())
+          || method.isBridge()
+          || method.isSynthetic()
           || method.getParameterTypes().length != 1) {
         continue;
       }
@@ -1939,6 +1950,12 @@ public final class SpringBindingMetadataCapture {
     }
     String simpleName = type.getSimpleName();
     if ("Provider".equals(simpleName) || "ObjectProvider".equals(simpleName)) {
+      return false;
+    }
+    // CodeRabbit round-23: Spring supplies its OWN deferred resolver for
+    // ObjectFactory injection points — the injected object is the
+    // resolver, never the bean the erased lookup matches.
+    if ("ObjectFactory".equals(simpleName)) {
       return false;
     }
     // Class identity, not simple name (CodeRabbit round-17): an

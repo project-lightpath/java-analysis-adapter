@@ -221,8 +221,20 @@ public final class MiniFactory {
    */
   public MiniBeanDefinition getMergedBeanDefinition(String name) {
     MiniBeanDefinition child = definitions.get(name);
+    String inheritedMethod = inheritedFactoryMethods.get(name);
     java.util.Set<String> parent = parentProperties.get(name);
-    if (child == null || parent == null || parent.isEmpty()) {
+    if (child == null) {
+      return child;
+    }
+    if (inheritedMethod != null
+        && (child.getFactoryMethodName() == null
+            || child.getFactoryMethodName().isEmpty())) {
+      child = new MiniBeanDefinition(child.getBeanClassName(),
+          child.getFactoryBeanName(), inheritedMethod, child.isSingleton(),
+          child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(),
+          false, false, java.util.Collections.<String>emptySet());
+    }
+    if (parent == null || parent.isEmpty()) {
       return child;
     }
     java.util.Set<String> merged = new LinkedHashSet<String>();
@@ -289,6 +301,38 @@ public final class MiniFactory {
     instantiatedSingletons.add(name);
     singletonInstances.put(name,
         factoryInstanceClass.getDeclaredConstructor().newInstance());
+  }
+
+  /**
+   * A CHILD definition INHERITING a factory method from its parent
+   * (CodeRabbit round-23): the RAW definition doesn't name the method, but
+   * the MERGED definition does (Spring's ChildBeanDefinition merge).
+   */
+  public void addParentFactoryMethod(String name, Class<?> type,
+      String factoryMethodName, String[] dependencies) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true));
+    this.dependencies.put(name, dependencies);
+    inheritedFactoryMethods.put(name, factoryMethodName);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  private final Map<String, String> inheritedFactoryMethods =
+      new LinkedHashMap<>();
+
+  /** The merged definition adds the inherited factory method (round-23). */
+  public MiniBeanDefinition getMergedBeanDefinitionFor(String name) {
+    MiniBeanDefinition child = definitions.get(name);
+    String inherited = inheritedFactoryMethods.get(name);
+    if (child == null || inherited == null) {
+      return child;
+    }
+    return new MiniBeanDefinition(child.getBeanClassName(), child.getFactoryBeanName(),
+        inherited, child.isSingleton(), child.isPrimary(),
+        child.isAutowireCandidate(), child.isLazyInit(), false, false,
+        java.util.Collections.<String>emptySet());
   }
 
   /**
