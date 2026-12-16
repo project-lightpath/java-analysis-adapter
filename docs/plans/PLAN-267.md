@@ -1216,54 +1216,79 @@ loader pair, including the `callSiteBound` evidence attribute.
   diagnostics and the certainty ladder (`isUnique`).
 - **The fold: SEVEN NEW adapter-level twin cells appended to the SL
   matrix (ZERO edits to cells 1–10 — the resolver-level cells stay;
-  they pin the resolution contract, the twins pin the pipeline):**
-  - `11-canonical-site-admit-adapter-level` — cell 7's one-liner
-    chain shape (`ServiceLoader.load(Object.class)` …
-    `value.record()` at line 4, edge line 4): the fact carries
-    `callSiteBound=true`, `classLoaderSelection=default_context`,
-    `descriptorStatus=not_observed`, certainty POSSIBLE (no
-    descriptor → `isUnique` false).
-  - `12-owner-fqn-lookalike-decline-adapter-level` — the
-    `a.Tools.ServiceLoader` lookalike fixture: `callSiteBound=false`
-    (no site binds — the owner-FQN decline rides the pipeline).
-  - `13-module-layer-overload-skip-adapter-level` — the two-arg
-    `ModuleLayer.boot()` overload: `callSiteBound=false`.
+  they pin the resolution contract, the twins pin the pipeline).
+  Plan-review round 1 folds (NEEDS-WORK 0.80, 3 MAJOR + 3 MINOR)
+  applied — the decisive one: a chained twin CANNOT load
+  `Object.class` (`value.record()` does not compile), so every
+  chained fixture carries `demo.Api.class` + Api.java (+
+  ProviderImpl.java) as selected sources, mirroring cell 7, and the
+  fixture TEXT of cells 1–8 is re-homed under the cell-10
+  write()+SPRING_BOOT builder pattern (the QUARKUS scanner()
+  helper cannot feed analyze):**
+  - `11-canonical-site-admit-adapter-level` — cell 7's fixture
+    (chained `ServiceLoader.load(demo.Api.class)` one-liner
+    statement WHOLLY on file line 4, edge line 4, callee
+    `demo.ProviderImpl#record`, Api/ProviderImpl compiled, NO
+    descriptor): the fact carries `callSiteBound=true`,
+    `classLoaderSelection=default_context`,
+    `descriptorStatus=not_observed`, certainty POSSIBLE.
+  - `12-owner-fqn-lookalike-decline-adapter-level` — cell 2's
+    fixture text VERBATIM (no chain — a chained lookalike would not
+    compile and would decline for the WRONG reason): empty
+    ServiceLoadHints → `callSiteBound=false`.
+  - `13-module-layer-overload-skip-adapter-level` — cell 3's
+    fixture text verbatim (no chain): the overload is skipped at
+    collection, `serviceTypes` stays empty, `callSiteBound=false`.
   - `14-explicit-classloader-overload-adapter-level` — the two-arg
-    classloader overload with the chain:
+    classloader overload WITH the chain (one-liner on line 4, edge
+    line 4, Api/ProviderImpl selected, NO descriptor):
     `callSiteBound=true`, `classLoaderSelection=explicit`,
-    certainty POSSIBLE (the `explicitClassLoader` conjunct is the
-    sole blocker — the resolver-level cell 8's pin at the pipeline).
-  - `15-error-typed-literal-decline-adapter-level` —
-    `Missing.class` literal: `callSiteBound=false`, and the fact
-    evidence carries the `javac_source_error` scan diagnostic for
-    the Bridge file (the withSourceDiagnostics channel at the
-    pipeline).
-  - `16-per-file-error-fail-closed-adapter-level` — the Broken.java
-    fixture plus a CLEAN Bridge site: the Bridge edge binds
-    (`callSiteBound=true`) but the scan-global `javac_source_error`
-    for Broken.java keeps the certainty POSSIBLE and rides the fact
-    evidence (the AGENTS blast-radius rule, end-to-end).
+    certainty POSSIBLE. NO sole-blocker claim here (without a
+    descriptor `providers.size()==1` fails `isUnique`
+    independently — the vacuity the round-1 review caught); the
+    differential claim is cell 17's alone.
+  - `15-error-typed-literal-decline-adapter-level` — cell 5's
+    fixture text verbatim (no chain): `callSiteBound=false`, and
+    the fact evidence carries the `javac_source_error` scan
+    diagnostic for the Bridge file (the withSourceDiagnostics
+    channel at the pipeline).
+  - `16-per-file-error-fail-closed-adapter-level` — cell 10's
+    clean-twin apparatus (chained `demo.Api` load, compiled
+    Api/ProviderImpl, `META-INF/services/demo.Api` under
+    applicationClasses) PLUS `Broken.java` (a `Missing`
+    declaration error) in the same source root: the Bridge edge
+    binds (`callSiteBound=true`), the descriptor makes the provider
+    unique, and the scan-global `javac_source_error` for
+    Broken.java is the SOLE `isUnique` blocker keeping the
+    certainty POSSIBLE while riding the fact evidence exactly once
+    (the AGENTS blast-radius rule, end-to-end; the DEFINITE
+    differential is cell 17's default arm — cell 10's twin proved
+    the clean scan resolves DEFINITE, so the downgrade is
+    attributable to the diagnostic alone).
   - `17-provider-pair-adapter-level` — the matched pair at the
-    pipeline: the cell-10 clean-twin fixture (compiled
-    Api/ProviderImpl + `META-INF/services/demo.Api` under
-    applicationClasses) run in BOTH arms — the default-loader arm
-    resolves DEFINITE (`callSiteBound=true`,
-    `classLoaderSelection=default_context`), the explicit-loader
-    arm (the two-arg load) stays POSSIBLE
-    (`callSiteBound=true`, `classLoaderSelection=explicit`) — the
-    two-arm differential isolates the `explicitClassLoader` conjunct
-    at the analyze level, and both arms assert `callSiteBound`
-    (CodeRabbit's explicit ask).
-- **RED discipline:** all seven pin CURRENT pipeline behavior, so
-  they are expected to pass at RED (migration-identity pinning per
-  §5); any RED failure is a seam gap folded before GREEN and
-  receipted in the commit message.
-- **Context shape:** the twins follow cell 10's proven
-  SPRING_BOOT builder (no spring stubs needed — the clean twin
-  already runs stubless); the fixture sources reuse the
-  `RegistrationCallSiteMatrixSupport.write`/`compile` helpers and
-  the scanner() text-block sources of cells 1–8 verbatim where the
-  twin mirrors them.
+    pipeline, cell 10's clean-twin apparatus in BOTH arms: the
+    default-loader arm (cell 10's twin verbatim) resolves DEFINITE
+    (`callSiteBound=true`, `classLoaderSelection=default_context`),
+    the explicit-loader arm (the SAME shape with the two-arg load,
+    one-liner statement wholly on line 4, edge line 4) stays
+    POSSIBLE (`callSiteBound=true`, `classLoaderSelection=explicit`)
+    — the two-arm differential isolates the `explicitClassLoader`
+    conjunct at the analyze level, and both arms assert
+    `callSiteBound` (CodeRabbit's explicit ask).
+  - Edge-line discipline (round-1 MINOR 4): every chained twin's
+    statement sits WHOLLY on one line (cell 7/10's proven shape)
+    with the edge line matching it — never cell 8's two-line shape
+    whose edge-line choice can pass vacuously.
+- **RED discipline:** with the round-1 folds applied all seven pin
+  CURRENT pipeline behavior, so they are expected to pass at RED
+  (migration-identity pinning per §5); any RED failure is a seam
+  gap folded before GREEN and receipted in the commit message. The
+  measured lane cost is receipted at RED (round-1 MINOR 6: seven
+  more javac passes serialize in the class's single @TestFactory).
+- **Context shape:** the twins follow cell 10's proven SPRING_BOOT
+  builder (no spring stubs needed — the clean twin already runs
+  stubless); fixtures are written with
+  `RegistrationCallSiteMatrixSupport.write`/`compile`.
 - **Protocol:** the same fold discipline — plan review, implement,
   impl review, gates, push, INLINE REPLIES (no resolution without
   authorization).
