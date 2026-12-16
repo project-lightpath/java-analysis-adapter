@@ -1,0 +1,47 @@
+{
+  "scenarioId": "router-dsl/route-reactive-method-ref",
+  "matrixProvenance": {
+    "caseId": "route-reactive-method-ref",
+    "expectedRelationship": "framework_owned",
+    "note": "#267 registry-c: the WebFlux.fn reactive variant of the Router DSL canonical shape — the PLAN-267 §0 spike's reactive leg, now pinned end-to-end. Same contract as the servlet scenario: the method-referenced handler member is a framework_entrypoint at POSSIBLE under spring-router-function-registrations, with router_registration_call_site + handler_method evidence, and the @Bean lifecycle_callback fact pinned at UNRESOLVED."
+  },
+  "analysisContext": {
+    "kind": "spring-webfn",
+    "note": "Spring Boot 2.7.18 with spring-router-function-registrations observed. Fixture-declared stubs at the canonical reactive Spring FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring WebFlux/WebMvc.fn RouterFunctions registration",
+      "callee": "demo.DemoHandler#handle",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "router_registration_call_site",
+          "attributes": {
+            "mechanism": "router_dsl",
+            "kind": "router_handler",
+            "registrationMetadata": "spring-router-function-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        {
+          "kind": "handler_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.RouteConfig#routes",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

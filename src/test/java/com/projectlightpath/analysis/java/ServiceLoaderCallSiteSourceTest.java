@@ -108,7 +108,7 @@ class ServiceLoaderCallSiteSourceTest {
         package other;
         public class X { public static void touch() { } }
         """));
-    assertTrue(JavacServiceLoaderSiteResolver.sites(scanner).orElseThrow().values().stream()
+    assertTrue(JavacRegistrationCallSiteResolver.sites(scanner).orElseThrow().values().stream()
         .allMatch(List::isEmpty));
   }
 

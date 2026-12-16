@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Compiler-bound ServiceLoader sites from the production seam. */
-class JavacServiceLoaderSiteResolverTest {
+class JavacRegistrationCallSiteResolverTest {
   @TempDir Path temp;
 
   @Test
@@ -30,7 +30,7 @@ class JavacServiceLoaderSiteResolverTest {
         class Bridge { void audit() { ServiceLoader.load(Object.class); } }
         """);
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("flag-on/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();
@@ -55,7 +55,7 @@ class JavacServiceLoaderSiteResolverTest {
         }
         """));
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("lookalike/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();
@@ -73,7 +73,7 @@ class JavacServiceLoaderSiteResolverTest {
         }
         """);
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("module-layer/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();
@@ -91,7 +91,7 @@ class JavacServiceLoaderSiteResolverTest {
         class Broken { Missing value; }
         """));
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("unrelated-error/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();
@@ -111,7 +111,7 @@ class JavacServiceLoaderSiteResolverTest {
         }
         """);
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("local-service/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();
@@ -186,8 +186,8 @@ class JavacServiceLoaderSiteResolverTest {
   @Test
   void jarSchemeDiagnosticsDoNotAbortTheScan() {
     JavaFileObject jarEntry = jarEntry();
-    assertDoesNotThrow(() -> JavacServiceLoaderSiteResolver.sourcePath(jarEntry));
-    assertNull(JavacServiceLoaderSiteResolver.sourcePath(jarEntry));
+    assertDoesNotThrow(() -> JavacRegistrationCallSiteResolver.sourcePath(jarEntry));
+    assertNull(JavacRegistrationCallSiteResolver.sourcePath(jarEntry));
   }
 
   @Test
@@ -289,7 +289,7 @@ class JavacServiceLoaderSiteResolverTest {
         return "bad class file";
       }
     };
-    assertTrue(JavacServiceLoaderSiteResolver.hasUnaddressableError(List.of(diagnostic)));
+    assertTrue(JavacRegistrationCallSiteResolver.hasUnaddressableError(List.of(diagnostic)));
   }
 
   @Test
@@ -341,7 +341,7 @@ class JavacServiceLoaderSiteResolverTest {
         }
         """));
     Optional<Map<Path, List<ServiceLoaderCallSite>>> sites =
-        JavacServiceLoaderSiteResolver.sites(scanner);
+        JavacRegistrationCallSiteResolver.sites(scanner);
     assertTrue(sites.isPresent());
     Path bridge = temp.resolve("error-file-site/src/main/java/demo/Bridge.java")
         .toAbsolutePath().normalize();

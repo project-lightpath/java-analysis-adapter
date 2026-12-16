@@ -35,6 +35,125 @@ final class JavaSourceText {
     return new LiteralMasker(source).mask();
   }
 
+  /**
+   * CR5-2 (CodeRabbit round 5, PLAN-267 §13): collapses whitespace
+   * runs to a single space ONLY OUTSIDE string, char, and text-block
+   * literals — the literal interior is preserved verbatim. The state
+   * machine mirrors {@link LiteralMasker}'s modes (string, char,
+   * escaped quotes, text block), so the call-site evidence spelling
+   * cannot merge two distinct route literals
+   * ({@code GET("/a  b")} vs {@code GET("/a b")}).
+   */
+  static String normalizeLiteralAware(String source) {
+    StringBuilder out = new StringBuilder(source.length());
+    new WhitespaceNormalizer(source, out).run();
+    return out.toString();
+  }
+
+  /**
+   * The CR5-2 normalizer's scan state (the LiteralMasker mode set):
+   * string, char, escaped quotes, and text blocks, plus the
+   * outside-literal whitespace collapse.
+   */
+  private static final class WhitespaceNormalizer {
+    private final String source;
+    private final StringBuilder out;
+    private boolean stringLiteral;
+    private boolean textBlock;
+    private boolean characterLiteral;
+    private boolean escaped;
+    private boolean pendingSpace;
+
+    WhitespaceNormalizer(String source, StringBuilder out) {
+      this.source = source;
+      this.out = out;
+    }
+
+    void run() {
+      for (int index = 0; index < source.length(); index++) {
+        char current = source.charAt(index);
+        if (textBlock) {
+          index += consumeTextBlock(index);
+        } else if (startsTextBlock(index)) {
+          index += startTextBlock();
+        } else if (inLiteral()) {
+          consumeLiteral(current);
+        } else {
+          consumeOutsideLiteral(current);
+        }
+      }
+    }
+
+    private int consumeTextBlock(int index) {
+      flushSpace();
+      char current = source.charAt(index);
+      if (source.startsWith("\"\"\"", index) && !escaped) {
+        out.append("\"\"\"");
+        textBlock = false;
+        return 2;
+      }
+      out.append(current);
+      escaped = current == '\\' && !escaped;
+      return 0;
+    }
+
+    private int startTextBlock() {
+      flushSpace();
+      out.append("\"\"\"");
+      textBlock = true;
+      escaped = false;
+      return 2;
+    }
+
+    private boolean startsTextBlock(int index) {
+      return !stringLiteral && !characterLiteral && source.startsWith("\"\"\"", index);
+    }
+
+    private boolean inLiteral() {
+      return stringLiteral || characterLiteral;
+    }
+
+    private void consumeLiteral(char current) {
+      flushSpace();
+      out.append(current);
+      if (literalEnds(current)) {
+        stringLiteral = false;
+        characterLiteral = false;
+      } else {
+        escaped = current == '\\' && !escaped;
+      }
+    }
+
+    private boolean literalEnds(char current) {
+      return !escaped
+          && (stringLiteral && current == '"'
+              || characterLiteral && current == '\'');
+    }
+
+    private void consumeOutsideLiteral(char current) {
+      if (Character.isWhitespace(current)) {
+        pendingSpace = true;
+        return;
+      }
+      flushSpace();
+      out.append(current);
+      if (current == '"') {
+        stringLiteral = true;
+        escaped = false;
+      } else if (current == '\'') {
+        characterLiteral = true;
+        escaped = false;
+      }
+    }
+
+    private void flushSpace() {
+      if (pendingSpace) {
+        out.append(' ');
+        pendingSpace = false;
+      }
+    }
+  }
+
   /** Finds the matching delimiter while ignoring quoted strings. */
   static int matchingDelimiter(String source, int opening, char open, char close) {
     DelimiterState state = new DelimiterState();

@@ -44,6 +44,32 @@ final class AdapterScanDiagnostics {
   }
 
   /**
+   * CR-M5 (CodeRabbit round 1) + CR2-3(a) (CodeRabbit round 2,
+   * PLAN-267 §11.1/§11.3): the Router visibility sub-producer —
+   * rejected router config files and compile-wide failures become
+   * adapter-level diagnostics so a Spring scan never drops Router
+   * facts as a silent clean scan, in EITHER arm. Gated on SPRING_BOOT
+   * (the Router rows' gate). The former ServiceLoader-edge SKIP is
+   * REMOVED (§11.1): the enrich-level list feeds BOTH the OUTPUT and
+   * the ProviderFactNormalizer merge, and the dedup is the
+   * PATH-KEYED, ROUTER-CODES-ONLY skip at the merge (the SL lane
+   * wins on path — its evidence rendering is the established one);
+   * every other adapter-level diagnostic merges unconditionally.
+   * The isUnique blast radius therefore rides the SL lane's own
+   * entry in the SL-edge arm (established behavior) and the router
+   * codes fire it in the no-SL-edge arm (the AGENTS commit-message
+   * rule, stated in the GREEN commit).
+   */
+  static List<SemanticCallFacts.Diagnostic> routerDiagnostics(
+      AnalysisContext context, SourceMetadataScanner scanner) {
+    if (context.framework() != AnalysisContext.Framework.SPRING_BOOT
+        || scanner == null) {
+      return List.of();
+    }
+    return JavacRegistrationCallSiteResolver.routerDiagnostics(scanner);
+  }
+
+  /**
    * Issue #237 item C — one walk, one truth: derives the adapter-level
    * scan-global diagnostics from the SHARED scanner's cached walk (the
    * run's root-state snapshot) instead of independent disk pre-checks.

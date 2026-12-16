@@ -111,6 +111,8 @@ class E2eScenarioSuiteTest {
           E2eFixtureSupport.springListenerContext(scenarioId, fixtureRoot, classes);
       case "spring-quartz" ->
           E2eFixtureSupport.springQuartzContext(scenarioId, fixtureRoot, classes);
+      case "spring-webfn" ->
+          E2eFixtureSupport.springWebFnContext(scenarioId, fixtureRoot, classes);
       case "generated" ->
           E2eFixtureSupport.generatedContext(scenarioId, fixtureRoot, classes,
               sidecar.includeGeneratedRoot());

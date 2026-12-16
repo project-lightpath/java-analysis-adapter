@@ -570,9 +570,21 @@ final class FrameworkMainMethodScanning {
     // z23c10 rule).
     String runnerOwner = scanner.typeContaining(
         file, scanner.declarationStart(file, method.start()));
+    // The #267 shared simple-receiver guards (implementation-review
+    // round 1 MAJOR: the sibling-site sweep — the quartz folds must not
+    // stay site-scoped): a same-CU TOP-LEVEL namesake + the canonical
+    // import is a JLS 7.5.1 compile-time conflict (uncompilable source,
+    // declined); and a LAMBDA parameter named Quarkus anywhere in the
+    // body makes the whole-body simple arm decline — a deliberate
+    // SUPERSET of the JLS 6.3 lambda-body scope (this path has no
+    // composite scope walk, and the pinned cell's call sits OUTSIDE the
+    // lambda body, so the decline is an over-decline in the safe
+    // direction, not a fabrication fix — follow-up #277).
     if (!scanner.importedTypes("Quarkus", file).contains("io.quarkus.runtime.Quarkus")
         || SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
-            file, "Quarkus", runnerOwner)) {
+            file, "Quarkus", runnerOwner)
+        || RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, "Quarkus")
+        || RegistrationCallSiteTextualScanning.lambdaParameterNamesake(body, "Quarkus")) {
       return false;
     }
     return QUARKUS_RUN_SIMPLE.matcher(body).find();
