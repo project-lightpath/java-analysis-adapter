@@ -87,7 +87,17 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   `init()`, child missed-family `init()` with a same-line
   self-call) → NO FACT AT ALL — a zero-arg @Inject initializer
   has no parameter to bind, so the zero-formal shape is
-  UNREACHABLE through the witness channel. The post-R18
+  UNREACHABLE through the witness channel. STRUCTURAL GUARANTEE
+  (round-4 finding 7): a same-line body phantom can NEVER borrow
+  the real member's canonical domain — the windowed
+  declaration-identity check (JavacMemberCorrelation:248-274)
+  requires the index member's startOffset inside the EXTRACTED
+  declaration's window, and the real member's javac start (the
+  header) always precedes the call text, so the correlation
+  always declines and the phantom key is always TEXT — the
+  `init(Foo .class)`-shaped whitespace-bearing fragment (the one
+  spelling that would otherwise prove identity and escape the
+  cap) is closed by this same mechanism. The post-R18
   same-line-phantom family is therefore FULLY CLOSED: non-
   colliding arity → the arity conjunct abstains; colliding
   arity → the leg-3 cap abstains upstream; zero-formal → no
@@ -97,9 +107,7 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   (modifier-above-name; comment-@) and the extractor's own miss
   families — all decline-direction. The declaration-formal
   SHAPE follow-up pointer is DROPPED (nothing admit-direction
-  remains to close). PROBE at plan review: exactly which
-argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
-`init(a, b)` vs `init(x[0])`).
+  remains to close). RESOLVED: the minting table lives in Probes (a).
 
 ## TDD cells
 
@@ -150,12 +158,21 @@ argument spellings mint which arities (`init(a)` vs `init(a.b)` vs
   mints no fact — P2; a zero-index-count name keeps M59's
   zero-count-sited check; a genuinely-complete extraction makes
   attesting CORRECT, so the divergence there is over-abstention,
-  the decline direction). The R17 exact-partition receipt (M59
+  the decline direction). COMPOSITION RECEIPT (round-4 finding 6,
+  the "no probe by inspection" rule): K235b-under-M59 ≡ K236-
+  post-R18 — the identical composite (the parse error is
+  M59-invisible at a positive count, and the arity conjunct
+  abstains the same phantom either way), so K236's GREEN run
+  exercises exactly the M59 path; an EVIDENCE-time one-shot M59
+  run over K236/K235b + the neighborhood (expecting ZERO reds)
+  receiptes the equivalence by run, not inspection alone. The R17 exact-partition receipt (M59
   kills K235b) is SUPERSEDED at GREEN with a pointer here; Fix
   A's unconditional placement is RECEIPTED as defensive with a
   decline-direction-only difference post-R18 (its live pin
-  migrates to the -Xmaxerrs saturation guard if that lands, the
-  4950954445 fix). M60 re-verified per its own R17 receipt
+  migrates to the SATURATION GUARD (bot finding 4950954445 —
+  treat ≥10000 captured ERROR diagnostics as a failed build;
+  NOT yet landed: the -Xmaxerrs/-Xmaxwarns RAISE landed in R17,
+  the guard is this PR's pending follow-up decision)). M60 re-verified per its own R17 receipt
   (K235a's phantom is at the CALL line — the arity conjunct
   never sees it; the line match still abstains).
 
@@ -199,8 +216,11 @@ Every attestation-consuming cell (the K184-K235 neighborhood + the
 full suite): the conjunct narrows the extractor-side match set, so
 the failure direction is OVER-abstention of existing DEFINITEs —
 the full suite is the pin; the neighborhood runs per item. The
-receiver-tolerance arm is mandatory (without it every
-receiver-bearing child over-abstains — K188b/K199/K200 red).
+receiver-tolerance arm is pinned by K236r/M62 ALONE (REV-2
+finding 2: no existing cell consults the A+1 arm — K188b's
+receiver is on the base, K199/K200's grades never reach the
+attestation value); its failure direction is over-abstention
+(safe).
 
 ## Stale prose (extended round-1 finding 3 — three more sites)
 
@@ -210,6 +230,11 @@ receiver-bearing child over-abstains — K188b/K199/K200 red).
   remainder exists; the residual list keeps only the
   abstention-direction anchor divergences and the extractor miss
   families).
+- ROUND 4: the ERROR-COMPLETENESS javadoc paragraph's
+  "(K235b pins the positive-count arm)" citation (:1407) —
+  FALSIFIED by the M59 kill-less receipt (the arity conjunct
+  backstops K235b; nothing pins the unconditional placement) —
+  re-worded at GREEN with a pointer at the R18 plan.
 - classifyRetention's javadoc residual paragraph: same update.
 - The R17 plan's residual receipts: superseded-note (the
   follow-up-scope pointer now points at R18's landed fix).
@@ -241,7 +266,6 @@ receiver-bearing child over-abstains — K188b/K199/K200 red).
   the signature change (their map-of-counts shape does not
   survive the per-member greedy).
 
-## 
 
 ## Sibling sweep
 
@@ -326,3 +350,27 @@ GREEN, mutation M61 (+ M57-M60 re-verified), full gates; impl review
   4. (MINOR) The "Extractor extras are harmless" parenthetical
      named in the member-match sweep item (K236 falsifies it at
      EQUAL counts).
+- REV 5 (2026-12-16): adversarial plan-review round 4 folded (7
+  doc-level findings, conf 90; the REV-4 substance verified
+  CORRECT — the M59 walk complete, the closure claim sound, the
+  K236 RED premise intact):
+  1. (MODERATE) The blast-radius section's stale REV-1 claim
+     ("receiver-tolerance arm mandatory, K188b/K199/K200 red")
+     corrected — the arm is pinned by K236r/M62 alone.
+  2. (MODERATE) The sweep gained the ERROR-COMPLETENESS javadoc's
+     "(K235b pins the positive-count arm)" citation — falsified
+     by the M59 receipt.
+  3. (MINOR) The dead "PROBE at plan review" prose replaced with
+     a RESOLVED pointer.
+  4. (MINOR) The orphan empty heading removed.
+  5. (MINOR) The saturation-guard receipt clarified: the
+     -Xmaxerrs RAISE landed in R17; the GUARD (bot 4950954445)
+     is pending; the IDs disambiguated (4950954445 = saturation,
+     4950954454 = the R18 arity demand).
+  6. (MINOR) The M59 kill-less receipt gains the COMPOSITION
+     statement (K235b-under-M59 ≡ K236-post-R18) plus an
+     EVIDENCE-time one-shot M59 run over the neighborhood — by
+     run, not inspection.
+  7. (MINOR) The residual paragraph gains the windowed-check
+     structural guarantee (the phantom key is always TEXT — the
+     init(Foo .class) spelling is closed by the same mechanism).
