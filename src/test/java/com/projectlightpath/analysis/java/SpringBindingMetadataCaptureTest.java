@@ -3197,8 +3197,8 @@ class SpringBindingMetadataCaptureTest {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.OptionalService",
             new String[] {"optionalRepoBean"})
-        .producer("optionalRepoBean", "java.util.Optional", "optionalBean",
-            "demo.OptionalBean", new String[0])
+        .staticProducer("optionalRepoBean", "java.util.Optional",
+            "optionalRepoBean", "demo.OptionalBean", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface Repo {}\n",
@@ -3437,6 +3437,35 @@ class SpringBindingMetadataCaptureTest {
     assertEquals(1, envelope.path("resolvedBindings").size());
     assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
         "the composed @Value meta-annotation abstains the point");
+  }
+
+  /** H87: a PARENT definition's explicit property value survives the merge
+   *  into the effective definition Spring uses — the overridden setter
+   *  abstains even though the CHILD definition carries no value
+   *  (CodeRabbit round-19). */
+  @Test
+  void h87ParentPropertyValueSurvivesMerge() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .parentPropertyBean("service", "demo.PropertyOverrideService",
+            new String[] {"repo", "other"}, "parentDef", "repository")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class PropertyOverrideService {\n"
+                + "  @Autowired void setRepository(Repo repository) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "the parent's explicit property value survives the merge — the"
+            + " overridden setter abstains");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
@@ -3747,6 +3776,15 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-19: a child bean with a parent property value. */
+    Fixture parentPropertyBean(String name, String type, String[] dependencies,
+        String parentName, String propertyName) {
+      Object[] row = {name, type, dependencies, "parentProperty", propertyName,
+          null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-18: an explicit property value overriding a setter. */
     Fixture explicitPropertyBean(String name, String type, String[] dependencies,
         String propertyName) {
@@ -3962,6 +4000,9 @@ class SpringBindingMetadataCaptureTest {
     Method addExplicitPropertyBean = factory.getClass().getMethod(
         "addExplicitPropertyBean", String.class, Class.class, String[].class,
         String.class);
+    Method addParentPropertyBean = factory.getClass().getMethod(
+        "addParentPropertyBean", String.class, Class.class, String[].class,
+        String.class, String.class);
     Method addSupplierFactoryBean = factory.getClass().getMethod(
         "addSupplierFactoryBean", String.class, Class.class, Class.class,
         Class.class);
@@ -3997,6 +4038,9 @@ class SpringBindingMetadataCaptureTest {
         addConfiguredCtorArgBean.invoke(factory, name, type, deps);
       } else if ("explicitProperty".equals(mode)) {
         addExplicitPropertyBean.invoke(factory, name, type, deps, row[4]);
+      } else if ("parentProperty".equals(mode)) {
+        addParentPropertyBean.invoke(factory, name, type, deps, "parentDef",
+            row[4]);
       } else if ("supplierFactory".equals(mode)) {
         addSupplierFactoryBean.invoke(factory, name, type,
             loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));

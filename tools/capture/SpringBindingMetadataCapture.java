@@ -244,6 +244,23 @@ public final class SpringBindingMetadataCapture {
   }
 
   /**
+   * The MERGED bean definition (CodeRabbit round-19): Spring merges parent
+   * definitions into the effective definition used for bean creation — a
+   * reflective getMergedBeanDefinition(name) on the factory when it exposes
+   * one (ConfigurableBeanFactory), falling back to the raw definition.
+   * Absent methods read as the raw definition.
+   */
+  private static Object mergedDefinition(Object factory, String name,
+      Object rawDefinition) {
+    try {
+      return factory.getClass()
+          .getMethod("getMergedBeanDefinition", String.class).invoke(factory, name);
+    } catch (Throwable noMergeSurface) {
+      return rawDefinition;
+    }
+  }
+
+  /**
    * True when the bean definition carries explicitly configured constructor
    * argument values (CodeRabbit round-18): a reflective
    * hasConstructorArguments() on the definition. Absent methods read as
@@ -797,6 +814,8 @@ public final class SpringBindingMetadataCapture {
     if (autowired == null) {
       return;
     }
+    // CodeRabbit round-19: the merged definition (parent values survive).
+    Object mergedDefinition = mergedDefinition(factory, ownerName, definition);
     List<Class<?>> qualifierAnnotations = new ArrayList<>();
     for (String fqn : QUALIFIER_ANNOTATIONS) {
       Class<?> qualifier = tryLoad(fqn);
@@ -833,13 +852,14 @@ public final class SpringBindingMetadataCapture {
       }
       Constructor<?> chosen = autowiredConstructorCount > 1
           ? null : chooseConstructor(ownerType, autowired);
-      // CodeRabbit round-18: explicitly CONFIGURED constructor argument
+      // CodeRabbit round-18/19: explicitly CONFIGURED constructor argument
       // values are used by Spring BEFORE autowiring (ConstructorResolver.
       // createArgumentArray) — the constructor ran with the configured
       // values, so none of its parameters are Spring-selected. Abstain the
-      // whole constructor when any argument value is configured; fields and
+      // whole constructor when any argument value is configured (on the
+      // MERGED definition — parent values survive the merge); fields and
       // methods keep scanning.
-      if (chosen != null && hasConfiguredConstructorArguments(definition)) {
+      if (chosen != null && hasConfiguredConstructorArguments(mergedDefinition)) {
         chosen = null;
       }
       // H42: a non-static inner class with a generic-signature constructor
@@ -926,11 +946,14 @@ public final class SpringBindingMetadataCapture {
             || hasValue(method.getParameterAnnotations()[0], valueAnnotation)) {
           continue;
         }
-        // CodeRabbit round-18: an EXPLICIT property value overrides
+        // CodeRabbit round-18/19: an EXPLICIT property value overrides
         // annotation-driven setter injection (Spring's property population
-        // supplies the configured object) — abstain the point.
+        // supplies the configured object) — abstain the point. The check
+        // reads the MERGED definition: a parent-configured value survives
+        // the merge into the effective definition Spring uses.
         String propertyName = setterPropertyName(method.getName());
-        if (propertyName != null && hasExplicitPropertyValue(definition, propertyName)) {
+        if (propertyName != null
+            && hasExplicitPropertyValue(mergedDefinition, propertyName)) {
           continue;
         }
         Object[] point = {method.getName(), method.getParameterTypes()[0], null,

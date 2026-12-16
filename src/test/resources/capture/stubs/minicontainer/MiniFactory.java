@@ -178,6 +178,46 @@ public final class MiniFactory {
   }
 
   /**
+   * A CHILD bean whose PARENT definition carries the explicit property value
+   * (CodeRabbit round-19): the merge exposes the parent's value on the
+   * effective definition.
+   */
+  public void addParentPropertyBean(String name, Class<?> type,
+      String[] dependencies, String parentName, String propertyName) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true,
+        false, false, false, java.util.Collections.<String>emptySet()));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+    parentProperties.put(name, java.util.Collections.singleton(propertyName));
+  }
+
+  /** CodeRabbit round-19: the merged definition (parent values included). */
+  private final Map<String, java.util.Set<String>> parentProperties =
+      new LinkedHashMap<>();
+
+  /**
+   * Spring's ConfigurableBeanFactory#getMergedBeanDefinition: the effective
+   * definition the container uses — the child's surface plus the parent's
+   * property values.
+   */
+  public MiniBeanDefinition getMergedBeanDefinition(String name) {
+    MiniBeanDefinition child = definitions.get(name);
+    java.util.Set<String> parent = parentProperties.get(name);
+    if (child == null || parent == null || parent.isEmpty()) {
+      return child;
+    }
+    java.util.Set<String> merged = new LinkedHashSet<String>();
+    merged.addAll(((MiniBeanDefinition.MiniPropertyValues) child.getPropertyValues()).names());
+    merged.addAll(parent);
+    return new MiniBeanDefinition(child.getBeanClassName(), child.getFactoryBeanName(),
+        child.getFactoryMethodName(), child.isSingleton(), child.isPrimary(),
+        child.isAutowireCandidate(), child.isLazyInit(), false, false, merged);
+  }
+
+  /**
    * A SUPPLIER-registered FactoryBean instance (CodeRabbit round-17): the
    * definition names a NON-FactoryBean class and has no factory method, but
    * the registered singleton implements FactoryBean — both passes must

@@ -79,6 +79,10 @@ public final class MiniBeanDefinition {
     public boolean contains(String propertyName) {
       return names.contains(propertyName);
     }
+
+    java.util.Set<String> names() {
+      return names;
+    }
   }
 
   public String getBeanClassName() {
