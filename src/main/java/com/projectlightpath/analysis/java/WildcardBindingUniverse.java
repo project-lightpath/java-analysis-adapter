@@ -183,19 +183,20 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The R3-3 form: {@code accessibilityPackage} overrides the member
-   * accessibility package (the importing compilation unit's package,
-   * JLS 7.5.4 — a package-private member of {@code other.Parent} is not
-   * importable by a {@code demo} importer through
-   * {@code import static other.Holder.*} even though it is inherited
-   * into the prefix); NULL keeps the level's own package.
+   * The STATIC-IMPORT form (round-6 fold): {@code requireStaticEligible}
+   * keeps non-static member classes out of the inherited-supplier consult
+   * (JLS 7.5.4 imports static members only — the P2c-4 family); the
+   * plain rung-4 walk keeps the unfiltered semantics. The flag threads
+   * through firstNameVerdict to inheritedMemberHit — ONE resolution
+   * pass, no re-derivation.
    */
   static WildcardBindingResolution.Verdict levelInheritedVerdict(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       String simpleName,
-      String accessibilityPackage) {
+      String accessibilityPackage,
+      boolean requireStaticEligible) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, level));
     int extendsIndex =
@@ -214,7 +215,25 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
     }
     return firstNameVerdict(scanner, file, level, names, implementsClause,
-        simpleName, accessibilityPackage);
+        simpleName, accessibilityPackage, requireStaticEligible);
+  }
+
+  /**
+   * The R3-3 form: {@code accessibilityPackage} overrides the member
+   * accessibility package (the importing compilation unit's package,
+   * JLS 7.5.4 — a package-private member of {@code other.Parent} is not
+   * importable by a {@code demo} importer through
+   * {@code import static other.Holder.*} even though it is inherited
+   * into the prefix); NULL keeps the level's own package.
+   */
+  static WildcardBindingResolution.Verdict levelInheritedVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String simpleName,
+      String accessibilityPackage) {
+    return levelInheritedVerdict(
+        scanner, file, level, simpleName, accessibilityPackage, false);
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
@@ -230,7 +249,8 @@ final class WildcardBindingUniverse {
       List<String> names,
       boolean implementsClause,
       String simpleName,
-      String accessibilityPackage) {
+      String accessibilityPackage,
+      boolean requireStaticEligible) {
     TypeResolution superResolution =
         fullUniverseTypeFile(scanner, file, level, names.get(0));
     if (superResolution.abstain() || superResolution.resolved() == null) {
@@ -245,7 +265,8 @@ final class WildcardBindingUniverse {
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName,
             accessibilityPackage != null ? accessibilityPackage
-                : file.packageName())) {
+                : file.packageName(),
+            requireStaticEligible)) {
       return WildcardBindingResolution.Verdict.SHADOWED;
     }
     if (names.size() > 1 || implementsClause) {
@@ -469,7 +490,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile superclass,
       String superTypeName,
       String simpleName,
-      String subclassPackage) {
+      String subclassPackage,
+      boolean requireStaticEligible) {
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       if (!simpleName.equals(member.name())) {
@@ -477,6 +499,10 @@ final class WildcardBindingUniverse {
       }
       if (!scanner.typeContaining(superclass, member.start())
           .equals(superTypeName + "$" + simpleName)) {
+        continue;
+      }
+      if (requireStaticEligible
+          && !WildcardBindingSuppliers.staticEligible(superclass, member)) {
         continue;
       }
       if (isInheritedIntoPackage(scanner, superclass, member, subclassPackage)) {

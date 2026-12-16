@@ -252,7 +252,7 @@ final class WildcardBindingSuppliers {
    * interface/enum/record/@interface member, or a member enclosed by
    * an interface — all implicitly static (JLS 8.10/9.5).
    */
-  private static boolean staticEligible(
+  static boolean staticEligible(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member) {
     String annotations = SourceMetadataScanner.typeAnnotationBlock(file, member.start());
@@ -330,11 +330,14 @@ final class WildcardBindingSuppliers {
    */
   private static boolean isDeclaratorName(
       String masked, int nameAt, int nameLength, int statementEnd) {
+    // The terminator scan runs TO the semicolon, not before it (the round-6
+    // boundary fix): an UNINITIALIZED field `public static String Query;`
+    // ends exactly at the statement's `;` and is still a declarator.
     int after = nameAt + nameLength;
-    while (after < statementEnd && Character.isWhitespace(masked.charAt(after))) {
+    while (after < masked.length() && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    if (after >= statementEnd
+    if (after >= masked.length()
         || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
       return false;
     }
@@ -630,10 +633,11 @@ final class WildcardBindingSuppliers {
   /**
    * True when one type's ACCESSIBLE member types include the name:
    * public, implicitly-public (interface members — CR-…6988), or
-   * same-package package-private. Protected members are admitted too —
-   * a DISPOSITIONED over-approximation (JLS 6.6.2: protected members
-   * are not importable at an import site; the over-approximation
-   * abstains, the safe direction).
+   * same-package. Cross-package PROTECTED members are NOT suppliers
+   * (the round-4 GROUP H fix, the P1/P7/P9 javac receipts: javac binds
+   * the canonical with a cross-package protected member present and
+   * only errors ambiguous on the public control — JLS 6.6.2); a
+   * same-package protected member stays a supplier.
    */
   private static boolean accessibleMemberSupplies(
       SourceMetadataScanner scanner,
@@ -765,14 +769,14 @@ final class WildcardBindingSuppliers {
     // EITHER direction abstains (supplier present).
     WildcardBindingResolution.Verdict intoPrefix =
         WildcardBindingUniverse.levelInheritedVerdict(
-            scanner, baseFile, declared, simpleName, null);
+            scanner, baseFile, declared, simpleName, null, true);
     if (intoPrefix == WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       // No member is inherited into the prefix at all — nothing to import.
       return false;
     }
     WildcardBindingResolution.Verdict toImporter =
         WildcardBindingUniverse.levelInheritedVerdict(
-            scanner, baseFile, declared, simpleName, importerPackage);
+            scanner, baseFile, declared, simpleName, importerPackage, true);
     if (toImporter == WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       // Inherited into the prefix but NOT accessible to this importer.
       return false;

@@ -418,8 +418,10 @@ final class WildcardBindingResolution {
   /**
    * The level's class-clause names via the shared balanced parser, or
    * NULL when the clause cannot be parsed (the abstention). A level
-   * whose declaration is not found in the file is a distinct third
-   * state — no namesake, no abstention (pinned by its own cell).
+   * whose declaration is not found in the file yields an empty set —
+   * no namesake, no abstention — the defense-in-depth branch that the
+   * containment walks (GROUP F) make unreachable for declared owners
+   * (the row-24 disposition, RESOLUTION-264).
    */
   private static java.util.Set<String> classTypeParameterNames(
       SourceMetadataScannerState.SourceFile file,

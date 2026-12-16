@@ -1269,7 +1269,14 @@ final class WildcardBindingResolutionTest {
             + " supplies): ambiguous at the supplier level, abstain");
   }
 
-  /** GROUP C / round-2 minor-2: an owner-chain level NOT FOUND in the file is a distinct third state (no abstention, no namesake). */
+    /**
+   * GROUP C / round-2 minor-2, re-labeled at round 4: under the
+   * containment walks every level of a DECLARED owner resolves by
+   * construction, so the missing-declaration branch is defense-in-depth
+   * with no reachable observable (the row-24 precedent, dispositioned in
+   * RESOLUTION-264). The cell stays as the CLEAR guard for the declared
+   * one-level owner: no abstention, no namesake, PROVEN.
+   */
   @Test
   void ownerChainLevelNotFoundIsClear() throws IOException {
     Path root = root("level-not-found");
@@ -1283,8 +1290,8 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "a level whose declaration is absent from the file is CLEAR (Set.of()),"
-            + " never conflated with the abstention or a namesake");
+        "the declared one-level owner is CLEAR: no abstention, no namesake;"
+            + " the containment walks see every level by construction");
   }
 
   /** GROUP C / round-4 R4-15 rework: a REAL clause abstention (an argument-carrying annotation on a type
@@ -1542,6 +1549,69 @@ final class WildcardBindingResolutionTest {
         "the accessible FIELD binds (the protected inherited type is not"
             + " importable): the kind gate answers FIELD, the ladder"
             + " continues — PROVEN");
+  }
+
+  /**
+   * Round-6 boundary fix: an UNINITIALIZED field —
+   * {@code public static String Path;} — is still a declarator (the
+   * name ends exactly at the statement's semicolon); the kind gate
+   * answers FIELD and the ladder continues. RED before the terminator
+   * scan ran to the semicolon.
+   */
+  @Test
+  void uninitializedFieldStaticImportContinues() throws IOException {
+    Path root = root("uninitialized-field-static");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  protected @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  public static String Path;\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the uninitialized static field imports cleanly: FIELD, the"
+            + " canonical is free — PROVEN");
+  }
+
+  /**
+   * Round-6 staticness fold: a NON-STATIC member class inherited into
+   * the static-on-demand base is NOT a supplier (JLS 7.5.4 imports
+   * static members only) — the canonical is PROVEN. RED before the
+   * filter threaded through the inherited consult.
+   */
+  @Test
+  void staticOnDemandInheritedNonStaticMemberIsNoSupplier() throws IOException {
+    Path root = root("static-od-inherited-nonstatic");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public class Path { }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a non-static member class is not imported through the"
+            + " static-on-demand form: no supplier, PROVEN");
   }
 
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
