@@ -160,6 +160,11 @@
         "classification": "config-noise",
         "fingerprint": "26f50c4756d0b02a4ebab430fb487a68ef33db811ddd08898083da4763472b4c",
         "rationale": "#264 CodeRabbit round 4: appliedScanStep (complexity 15) is the applied-position walk's per-character step - the ordered terminal/vocabulary check of the R4-1 selection (the round-5 fold-3 enumeration); each branch is one vocabulary token, the fail-closed default is the invisible-skip discipline, and the r4AppliedWalkVocabularyGuards cells pin the accepted shapes."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "64329ccdcaa4756dace5f7dc38e1d1a56209c7907705a1b72835e64119561d5b",
+        "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC dropped to 64 when the owner-chain arm moved to the containment walk and the widened-occurrence parameters grouped into the OccurrenceQuery record (the Site parameter-list precedent). The class was already split once at the PMD threshold (the full-universe consults extracted to WildcardBindingUniverse, the ISR precedent); the remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol - splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
