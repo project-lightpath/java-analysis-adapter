@@ -1354,12 +1354,44 @@ clause).
   collapses `\s+` to one space ACROSS string literals —
   `GET("/a  b")` renders as `GET("/a b")`, so two distinct
   declarations can share one evidence spelling. GREEN: the
-  normalizer becomes literal-aware (a scanner-state walk over the
-  slice: runs of whitespace collapse to one space only OUTSIDE
-  string/char literals; the literal interior is preserved
-  verbatim). RED cell (the Router matrix): a fixture with
-  `GET("/a  b")` asserting the evidence symbols carry the verbatim
-  double-space spelling.
+  normalizer becomes literal-aware, built on the EXISTING literal
+  machinery (`JavaSourceText.LiteralMasker`/`DelimiterState` — the
+  plan-review round-1 MINOR 4: it already handles string, char,
+  ESCAPED QUOTES, and TEXT-BLOCK modes; a naive quote-toggle state
+  machine would mispair on `"/a\"b  c"` and text blocks, the exact
+  defect class being fixed). Whitespace collapses to one space only
+  OUTSIDE literals; the literal interior is preserved verbatim.
+  RED cells (the Router matrix): `GET("/a  b")` asserting the
+  verbatim double-space spelling; the ESCAPE probe
+  (`GET("/a\"b  c")`) and the TEXT-BLOCK probe (a `"""…a  b…"""`
+  route literal) asserting their interiors stay verbatim — these
+  two pass at RED today (regression pins for the GREEN rewrite)
+  unless the naive rewrite breaks them.
+- **CR5-5 MINOR (Quartz cell 5 — corrected premise, plan-review
+  round-1 MINOR 2):** CodeRabbit's stated premise is EMPIRICALLY
+  FALSE — the wildcard-only return-type gate does NOT reject before
+  the receiver check: `resolveReferenceType` falls back to
+  `onDemandImportedTypes`, which resolves `JobDetail` against the
+  SCANNED quartz stubs, so the return gate passes under
+  `org.quartz.*` (full-pipeline probed: wildcard import + qualified
+  receiver ADMITS). Cell 5's decline is ALREADY load-bearing on the
+  wildcard-receiver check (`importedTypes` matches explicit
+  single-type imports only). The finding is a NON-DEFECT; the
+  sanctioned fixture edit (explicit `org.quartz.JobDetail` import,
+  `JobBuilder` stays wildcard-only) is a BEHAVIOR-NEUTRAL clarity
+  edit that makes the receiver gate the sole visible variable, and
+  the inline reply states the non-defect disposition.
+- **CR5-6 MINOR (Quartz cell 8f's switch is outside the scanned
+  body):** the switch sits in unannotated `dispatch`, but the lambda
+  guard scans only the eligible `@Bean` body — a `case Box(JobBuilder
+  b) ->` misclassification would still pass. FIXTURE FIX (sanctioned
+  existing-cell edit, TWO cells — the plan-review round-1 MINOR 5:
+  one conflated cell would decline via the genuine lambda and lose
+  the ADMIT pin): (i) the switch moved INTO the registrar body with
+  NO genuine lambda → ADMIT (the record-token pin, load-bearing);
+  (ii) the same shape PLUS a genuine lambda namesake in the same
+  scanned body → DECLINE (which also satisfies CR5-4's quartz
+  lambda × switch-body pairwise arm).
 - **CR5-3 MINOR (bare single-parameter lambda namesakes):**
   `lambdaParameterNamesake` starts only at `(` — the
   `Quarkus -> Quarkus.run(args)` form (and
@@ -1378,33 +1410,27 @@ clause).
   switch block is dropped (an over-decline that changes the OUTPUT
   classification, not an abstention). GREEN: the switch-label
   exclusion — from every `->` candidate (bare or parenthesized), the
-  backward token run (identifiers and commas) is scanned; if the
-  token before the run is the `case` keyword (or the candidate
-  itself is `default`), it is a switch label — skip, never
-  decline. PROBE MATRIX (both receivers, per AGENTS pairwise):
-  `case X ->` and `case A, X ->` multi-label with a genuine
-  registration after → ADMIT; `case (X) ->` with a genuine
-  registration after → ADMIT (RED fails today);
-  `case Box(X b) ->` record deconstruction → ADMIT (the strict
-  token inequality, unchanged); the bare `X -> X.run(...)` shadowing
-  lambda → DECLINE (RED fails today, CR5-3); the parenthesized
+  backward token run (identifiers, commas, AND DOTS — the plan-review
+  round-1 MAJOR: `case Const.JobBuilder ->` is a valid qualified
+  enum-constant label; a dot-less run would false-decline it, the
+  exact class this fold removes) is scanned; if the token before the
+  run is the `case` keyword (or the candidate itself is `default`),
+  it is a switch label — skip, never decline. PROBE MATRIX (both
+  receivers, per AGENTS pairwise): `case X ->` and `case A, X ->`
+  multi-label with a genuine registration after → ADMIT;
+  `case Const.X ->` and `case A, Const.X ->` qualified-constant
+  labels with a genuine registration after → ADMIT (the
+  GREEN-regression pin — today's code already admits them, the
+  dot-extended run must keep it); `case (X) ->` with a genuine
+  registration after → ADMIT (RED fails today); `case Box(X b) ->`
+  record deconstruction → ADMIT (the strict token inequality,
+  unchanged); the bare `X -> X.run(...)` shadowing lambda → DECLINE
+  (RED fails today, CR5-3); `case 1 -> { foo(X -> X.run(...)); }` —
+  a REAL shadowing lambda inside a case body → DECLINE (the
+  lambda × switch-body pairwise cell, the plan-review round-1
+  MINOR 3; today's helper misses it, the bare-identifier
+  recognition is what makes it detectable); the parenthesized
   shadowing lambda stays DECLINE (cells 8b/8e unchanged).
-- **CR5-5 MINOR (Quartz cell 5 pins nothing):** the fixture imports
-  `org.quartz.*` for BOTH `JobDetail` and `JobBuilder`, so the
-  wildcard-only return-type gate rejects BEFORE the receiver check —
-  a wrong wildcard-receiver acceptance still passes the cell.
-  FIXTURE FIX (a sanctioned existing-cell edit): import
-  `org.quartz.JobDetail` explicitly, keep `JobBuilder`
-  wildcard-only — the wildcard-receiver decline becomes the only
-  load-bearing gate. Identity pin at RED.
-- **CR5-6 MINOR (Quartz cell 8f's switch is outside the scanned
-  body):** the switch sits in unannotated `dispatch`, but the lambda
-  guard scans only the eligible `@Bean` body — a `case Box(JobBuilder
-  b) ->` misclassification would still pass. FIXTURE FIX (sanctioned
-  existing-cell edit): move the switch INTO the registrar body and
-  pair the non-shadowing switch case with a GENUINE lambda namesake
-  in the same scanned body (the AGENTS lambda × switch pairwise
-  cell).
 - **CR5-7 MINOR (the SL twins' negative fixtures are not
   correlatable):** cells 12/13 stop at `load(...)` with no
   `record()` invocation, so even a WRONG admission leaves
@@ -1419,13 +1445,27 @@ clause).
   `record()` on the edge line, `callSiteBound` flips true, and the
   cell FAILS — the decline assertions become load-bearing. Identity
   pins at RED (the correct declines keep them green).
-- **RED/GREEN split:** RED commits the probe cells (CR5-1a,
-  CR5-2's verbatim-spelling cell, CR5-3's two bare-lambda cells,
-  CR5-4's paren/multi-label admit cells — these FAIL; CR5-5/6/7's
-  strengthened fixtures — identity pins) plus the §13 plan;
-  GREEN = the three production folds (`UnresolvedSignature`
-  enclosing-type walk, the literal-aware `spelling()` normalizer,
-  the `lambdaParameterNamesake` bare-identifier + switch-label
+- **RED/GREEN split (plan-review round-1 MINOR 6 correction):** RED
+  commits the probe cells plus the §13 plan. FAILING at RED:
+  CR5-1a (the enclosing-type decline), CR5-2's verbatim-spelling
+  cell, CR5-3's bare-lambda cells (both receivers), CR5-4's
+  PARENTHESIZED-switch-label admit cell and the lambda-in-case-body
+  decline cell. PASSING at RED (identity pins / regression pins,
+  never to be mis-triaged as green-at-RED anomalies):
+  CR5-1b (the positive control), CR5-2's escape/text-block probes,
+  CR5-4's unparenthesized `case X ->` and `case A, X ->` cells
+  (today's helper never sees them — they pin that the GREEN
+  bare-identifier recognition does NOT regress them), CR5-4's
+  qualified-constant `case Const.X ->` cells (same pin role),
+  CR5-5 (behavior-neutral clarity fixture), CR5-6's two cells
+  (the ADMIT arm passes today — the switch now sits inside the
+  scanned body but `case Box(JobBuilder b) ->` strict-token
+  inequality admits; the DECLINE arm's genuine lambda uses the
+  PARENTHESIZED shape, cells 8b/8e's existing decline), and
+  CR5-7's strengthened fixtures. GREEN = the three production folds
+  (`UnresolvedSignature` enclosing-type walk, the literal-aware
+  `spelling()` normalizer on the LiteralMasker machinery, the
+  `lambdaParameterNamesake` bare-identifier + switch-label
   extension) with the failing cells turning green; gates per §8;
   impl review; push; INLINE REPLIES (no resolution without
   authorization).
