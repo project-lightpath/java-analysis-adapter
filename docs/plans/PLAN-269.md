@@ -62,6 +62,13 @@ sanctions these edits (AGENTS zero-edit rule).
 
 ### CR1 (Major, line 144-145) — source identity recovered AFTER the package gate
 
+> **Historical note (CodeRabbit round-21)**: the fix text below describes
+> the ROUND-1 runtime-product identity for factory rows. The CURRENT
+> behavior (rounds 9-12) is: a producer row is gated on and carries its
+> DECLARED factory-method return type (see the CR2 historical note); the
+> runtime product class remains the member-discovery target and the
+> generated-class exclusion. The non-factory recovery below is unchanged.
+
 `getType(name)` for a JDK-proxied app service returns the proxy class
 (`com.sun.proxy.$ProxyNN`), which is outside `--app-packages`, so the gate
 at line 144 skips the bean before the definition-class recovery at
@@ -96,9 +103,9 @@ product of `@Bean` still emits its `.`-spelled identity).
 > text and describes the intermediate runtime-product identity. The
 > CURRENT behavior (rounds 9-12) is: a producer row is gated on and
 > carries its DECLARED factory-method return type (PLAN-258 D2's own
-> text) — `@Bean Gateway gateway()` returning `demo.StripeGateway` emits
-> `candidateType=demo.Gateway` and is excluded under
-> `--app-packages=demo` when Gateway is vendor-declared (H56); the
+> text) — `@Bean vendor.Gateway gateway()` returning `demo.StripeGateway`
+> emits `candidateType=vendor.Gateway` and is excluded under
+> `--app-packages=demo` (H56); the
 > runtime product class remains only the member-discovery target and the
 > generated-class exclusion. The declared identity is resolved through
 > the user configuration class (the CGLIB walk) and the hierarchy
