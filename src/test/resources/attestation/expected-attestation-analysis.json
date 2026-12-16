@@ -165,5 +165,19 @@
       "reason" : "no_entrypoint_reached",
       "detail" : ""
     } ]
+  }, {
+    "schemaVersion" : "0.1.0",
+    "artifact" : "AttestationReverseChain",
+    "attestation" : {
+      "className" : "org.yaml.snakeyaml.Yaml",
+      "methodName" : "<init>",
+      "descriptor" : "()V",
+      "displayName" : "org.yaml.snakeyaml.Yaml#<init>"
+    },
+    "mappingStatus" : "no_match",
+    "detail" : "no non-abstained admitted fact names org.yaml.snakeyaml.Yaml#<init>",
+    "chains" : [ ],
+    "entrypoints" : [ ],
+    "unterminated" : [ ]
   } ]
 }

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -32,6 +33,14 @@ public record AnalysisManifest(List<Symbol> symbols) {
   /** The R1 relationships the join answers. */
   private static final Set<String> RELATIONSHIPS = Set.of(
       "directly_affected_public_api", "public_entry_point");
+
+  /**
+   * The kind vocabulary per language profile (issue #295): kind is a
+   * property of the symbol's effective language, not a global enum.
+   * Ordered lists keep the validation message deterministic.
+   */
+  private static final Map<String, List<String>> KINDS_BY_LANGUAGE =
+      Map.of("java", List.of("method", "constructor"));
 
   public AnalysisManifest {
     Objects.requireNonNull(symbols, "symbols");
@@ -62,7 +71,7 @@ public record AnalysisManifest(List<Symbol> symbols) {
     return manifest;
   }
 
-  /** Validates the dialect: non-empty, method symbols, Java, known relationships. */
+  /** Validates the dialect: non-empty, profile-scoped kinds, Java, known relationships. */
   private static void validate(AnalysisManifest manifest) {
     if (manifest.symbols.isEmpty()) {
       throw new IllegalArgumentException(
@@ -70,14 +79,27 @@ public record AnalysisManifest(List<Symbol> symbols) {
               + " — an empty set is never 'nothing affected'");
     }
     for (Symbol symbol : manifest.symbols()) {
-      if (!"method".equals(symbol.kind())) {
-        throw new IllegalArgumentException(
-            "attestation symbol kind must be 'method' (class-level symbols are not"
-                + " a join target): " + symbol.kind());
-      }
+      // The language check runs first: the kind vocabulary is keyed by the
+      // effective language, so the profile lookup below always hits a
+      // known profile. A missing language defaults to the consumer's
+      // target language (java).
       if (symbol.language() != null && !"java".equals(symbol.language())) {
         throw new IllegalArgumentException(
             "attestation symbol language must be 'java': " + symbol.language());
+      }
+      // Effective language: a missing language defaults to the consumer's
+      // target language (java). The vocabulary below is keyed by it.
+      String effectiveLanguage = symbol.language() == null ? "java" : symbol.language();
+      // Null-checked before the vocabulary lookup: List.of's immutable
+      // ListN null-rejects in contains (same hazard class as Set.of),
+      // so the explicit check keeps the rejection a validation error.
+      List<String> vocabulary = KINDS_BY_LANGUAGE.get(effectiveLanguage);
+      if (symbol.kind() == null || !vocabulary.contains(symbol.kind())) {
+        throw new IllegalArgumentException(
+            "attestation symbol kind must be one of the "
+                + effectiveLanguage + " profile vocabulary ["
+                + String.join(", ", vocabulary)
+                + "] (kind is a profile-scoped property): " + symbol.kind());
       }
       // Null-checked before the Set.of lookup: an immutable Set.of
       // throws NPE on contains(null), bypassing this validation.
