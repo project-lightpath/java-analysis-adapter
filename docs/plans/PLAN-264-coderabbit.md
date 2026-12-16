@@ -721,3 +721,15 @@ no re-probing needed (P1-P10 cover the semantics):
 | 5 | Fold 1's nonexistent-member continue cites a "pinned" cell that does not exist (no pinned cell exercises a nonexistent member of a resolvable prefix) | Reworded to cite the CR-…148 DISCIPLINE (not a pin); a labeled GUARD CELL pins the nonexistent-member continue (no competitor can exist — the import contributes nothing; sound but unprobed, guarded) |
 
 Confidence after round-5 folds: 0.90 — round-6 verification pending.
+
+### Round-6 adversarial plan review (NEEDS-WORK 0.85 → folded)
+
+One finding (Major) — the ERROR-class split's manifestation inventory
+was incomplete; folded with one classifying sentence plus the cell
+verdicts:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The ERROR-class split (round-4 fold 1) leaves the DECLARED-but-STATIC-INELIGIBLE member (a public non-static member class, no field competitor — the P2c-4 shape) unclassified; the natural GROUP B(iii) reading ("FIELD_OR_ERROR territory" + the current code's continue discipline) lands it in the continue arm ⇒ false-PROVEN exposure the residual does not enumerate — the round-4 Major's own manifestation class | The declared-static-ineligible member joins the ABSTAIN arm (the P10-consistent safe direction: identical import-line-error observable — javac's `cannot find symbol` on the import line — and unverifiable error-recovered binding). The ERROR class's final inventory: ABSTAIN — the inaccessible member (P7/P10), the static-ineligible member (P2c-4, direct and inherited arms); CONTINUE (residual, guard-cell-labeled) — the nonexistent member only. The R4-4 RED cell's expected verdict for the no-field variant: UNKNOWN ⇒ UNPROVABLE with the marker kept; the round-1 fold-5 cell (non-static inherited member through `import static`) expects the same |
+
+Confidence after round-6 folds: 0.92 — round-7 close-out pending.
