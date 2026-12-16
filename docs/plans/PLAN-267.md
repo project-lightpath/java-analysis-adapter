@@ -1009,3 +1009,45 @@ all triaged VALID against the tree:
 cells where behavior changes, the implementation review loop, gates
 after every item, push, INLINE REPLIES (no resolution without the
 owner's authorization).
+
+### 11.1 The CR2 plan-review round-1 folds
+
+- **CR2-3(a) MADE COHERENT (the round-1 MAJOR — the two-consumer
+  split):** the enrich-level diagnostics list feeds BOTH the output
+  (`SemanticCallFacts.diagnostics()`) AND the SL `Scan` merge
+  (`ProviderFactNormalizer:68-72`, `withAdditionalDiagnostics`) — so
+  "merge unconditionally into the one list" would double-carry the
+  error into the SL fact evidence in the SL-edge arm. The DESIGN:
+  (1) the enrich-level list ALWAYS carries the router-relevant
+  errors (the OUTPUT consumer — the CR2-3(a) gap closes); (2) the
+  `ProviderFactNormalizer` merge DEDUPS against the SL lane's own
+  `withSourceDiagnostics` emissions (the canonical (code,path)
+  collapse at the facts boundary — the #237 one-per-root precedent;
+  a diagnostic the SL lane already emitted is skipped at the merge,
+  so the fact evidence carries it ONCE); (3) the skip rule is
+  REMOVED from `AdapterScanDiagnostics.routerDiagnostics` (the
+  isUnique blast radius becomes live — the AGENTS commit-message
+  rule fires and this fold states it: one router diagnostic in the
+  enrich-level list merges into the Scan and downgrades every SL
+  edge in the scan to POSSIBLE; the cell set asserts the single
+  evidence entry in the SL-edge arm, no duplicate).
+- **CR2-2 boundary conditions closed:** the unbalanced-paren probe
+  (an open with NO close at all) DECLINES fail-closed (the §10.2
+  rule — under-matching a shadow detector is the ADMIT direction);
+  the plan wording is "linear counter, near-linear scan" (the O(n·
+  depth) residue named); the Quarkus.run sibling caller gains a
+  NAMED probe cell for the trailing-lambda long-call shape (the
+  AGENTS sibling-sweep rule — FrameworkEntrypointFactsTest, the
+  M4/M5 harness shape).
+- **CR2-3(b) marker spelling specified:** the textual marker is the
+  regex `(?<![\\p{javaJavaIdentifierPart}.])route\\s*\\(` over the
+  masked source of each ERRORING selected file (catches the static
+  `route(` and the qualified `RouterFunctions.route(`; comments are
+  blanked so no false positive; a user helper named `route` in an
+  already-erroring file OVER-REPORTS — the safe direction, named
+  here as the accepted approximation).
+- **CR2-4 matrix completed (AGENTS derive-the-rule):** the recursive
+  error-type walk covers DECLARED type arguments, ARRAY components,
+  WILDCARD upper/lower bounds, TYPEVAR upper bounds, and
+  INTERSECTION components; the TYPEVAR-bound shape (`<T extends
+  Missing>`) gets a named cell alongside the Mono<Missing> cell.
