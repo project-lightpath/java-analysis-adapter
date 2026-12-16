@@ -12964,6 +12964,29 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
+  /** The scanned SourceFile for one fixture file (the K233 unit helper). */
+  private SourceMetadataScannerState.SourceFile fileFor(
+      Path sourceRoot, String relative) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k233-unit")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new SourceMetadataScanner(context).files().stream()
+        .filter(file -> file.path().equals(sourceRoot.resolve(relative)))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("file not scanned: " + relative));
+  }
+
   private SemanticCallFacts analyze(
       AnalysisContext.Framework framework,
       Path sourceRoot,
@@ -21326,6 +21349,95 @@ final class FrameworkEntrypointFactsTest {
         "the ONE-LINE control: the already-supported spelling "
             + "suppresses as before (unchanged); facts: "
             + injectionsFor(oneLine));
+  }
+
+  /**
+   * K233 (#280 R15 impl-review round 1 — the sweep's closure cells).
+   * (a) the CONSTRUCTOR extractor's throws arm: TextLayer11's
+   * extractConstructors kept the literal `throws ' (one ASCII space)
+   * after T5 fixed the METHOD pattern — the sibling-of-own-fix class
+   * (fresh-eyes F1): a constructor declared `Foo() throws\n
+   * RuntimeException {` was silently unextracted while the SIBLING
+   * extractor FrameworkInjectionScanning.constructorInfos (throws\\s+)
+   * accepted it — the incomplete-scan defect class. All three
+   * whitespace spellings extract. RED by run pre-fix.
+   * (b) the QUALIFIER OUTCOME through the TextLayer18 capture (the
+   * plan's pinned form the K232(d) simpleName unit could not cover —
+   * impl-review finding 1, the pins-nothing gap): reverting the
+   * qualifierNames/TEXTUAL_ANNOTATION_NAME pair alone leaves the
+   * whole suite green without this arm. A spaced qualified
+   * @jakarta . enterprise . event . Observes parameter renders NO
+   * bogus qualifier (pre-fix the compact capture fed simpleName
+   * `jakarta' — the fallback qualifier). Mutation M55: revert the
+   * pair -> this arm reds.
+   */
+  @Test
+  void k233ConstructorThrowsAndQualifierOutcomeClosures() throws IOException {
+    // (a) the constructor extractor accepts every whitespace spelling
+    // after `throws' — asserted DIRECTLY on the extractor (the
+    // K226-style newline/tab/CRLF matrix; this is also the
+    // extractConstructors unit receipt the K232(e) arm lacked).
+    Path root = quarkusRoot("quarkus-k233a/src/main/java");
+    write(root, "demo/Foo233.java", """
+        package demo;
+        public class Foo233 {
+          Foo233() throws
+        RuntimeException { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile newlineFile = fileFor(root, "demo/Foo233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                newlineFile, newlineFile.structuralSource()).size(),
+        "(a-newline) the split-line throws constructor IS extracted "
+            + "(pre-fix the literal single-space arm missed it — the "
+            + "sibling constructorInfos accepted it, the correlation "
+            + "abstained, and the scan was silently incomplete)");
+    write(root, "demo/Bar233.java",
+        "package demo;\n"
+            + "public class Bar233 {\n"
+            + "  Bar233() throws\tRuntimeException { }\n"
+            + "}\n");
+    SourceMetadataScannerState.SourceFile tabFile = fileFor(root, "demo/Bar233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                tabFile, tabFile.structuralSource()).size(),
+        "(a-tab) the tab spelling extracts identically");
+    write(root, "demo/Baz233.java",
+        "package demo;\r\n"
+            + "public class Baz233 {\r\n"
+            + "  Baz233() throws\r\n"
+            + "  RuntimeException { }\r\n"
+            + "}\r\n");
+    SourceMetadataScannerState.SourceFile crlfFile = fileFor(root, "demo/Baz233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                crlfFile, crlfFile.structuralSource()).size(),
+        "(a-crlf) the CRLF spelling extracts identically");
+    // (b) the qualifier outcome through the TextLayer18 capture: a
+    // spaced qualified @Observes parameter carries NO bogus qualifier.
+    Path qRoot = quarkusRoot("quarkus-k233b/src/main/java");
+    write(qRoot, "demo/Q233.java", """
+        package demo;
+        public class Q233 {
+          void on(@jakarta . enterprise . event . Observes String e) { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile qFile = fileFor(qRoot, "demo/Q233.java");
+    List<SourceMetadataScannerState.Parameter> qualified =
+        SourceMetadataScannerTextLayer19.parameters(
+            qFile, "@jakarta . enterprise . event . Observes String e");
+    assertEquals(1, qualified.size(), "(b) the parameter extracts");
+    assertEquals("String", qualified.get(0).type(),
+        "(b) the parameter TYPE is clean (the whole qualified name is "
+            + "stripped — the TextLayer19 arm)");
+    assertTrue(qualified.get(0).qualifiers().isEmpty(),
+        "(b) the QUALIFIER OUTCOME is clean: the per-segment capture "
+            + "renders simpleName `Observes' — a NON_QUALIFIER "
+            + "annotation — so NO bogus fallback qualifier emits "
+            + "(pre-fix the compact capture fed simpleName `jakarta' "
+            + "and the bogus qualifier shipped); qualifiers: "
+            + qualified.get(0).qualifiers());
   }
 
   /**
