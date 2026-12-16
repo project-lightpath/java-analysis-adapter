@@ -238,10 +238,15 @@ file).
 IMPLEMENTATION AMENDMENT (impl-review round-1 finding 1, folded at
 96c48372/f7a92d73; round-2 finding 2 receipts the deviation from
 this probe's parenthetical): the probed outcome is PARTIAL
-inventories (a parse error before a member drops it; buildFailed
-stays false), but the guard does NOT abstain on ANY diagnostic —
+inventories (buildFailed stays false; R17 re-probe: the K234e
+`int broken = ( ;` shape KEEPS the member — the unclosed-block-
+comment shape is the probed DROPPING member; the family boundary
+receipt lives in the R17 plan), but the guard does NOT abstain on ANY diagnostic —
 that would break every stub-less-fixture attestation (K234c/K184/
-K185 all record the ever-present resolution family). The refinement:
+K185 all record the ever-present resolution family). The refinement
+(SUPERSEDED by R17/PLAN-243-CR3-R17: the check is now UNCONDITIONAL,
+positive counts included, and the count-parity comparison is now a
+line-anchored member match):
 a ZERO index count abstains unless every recorded code is in the
 MEMBER_PRESERVING_ERROR_CODES family (attribution-phase resolution:
 doesnt.exist, cannot.find.symbol, cannot.access, cant.resolve,

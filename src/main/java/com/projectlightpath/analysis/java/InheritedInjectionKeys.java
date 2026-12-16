@@ -1386,49 +1386,76 @@ final class InheritedInjectionKeys {
    * or a name-form miss — LOCAL-class children render
    * {@code demo.Outer$1Local}-proof mismatches, and the java25 lane's
    * implicit classes fail the same way) or AMBIGUOUS matches abstain.
-   * A ZERO index count for a base name abstains unless every error
-   * code recorded for the child file is member-preserving (see
-   * {@link #MEMBER_PRESERVING_ERROR_CODES} — per-file PARSE errors
-   * serve a partial inventory, probed: a syntax error before a
-   * member drops it from the index, and a missing index member would
-   * otherwise read as absence-attested; the attribution-phase
-   * resolution family preserves the inventory, so K234c/K184/K185
-   * attest WITH errors recorded). A POSITIVE count is trustworthy
-   * (javac's analyze phase records members through import-resolution
-   * errors — the benign ever-present class on stub-less fixtures).
-   * The attestation therefore means "every method the index RECORDED
-   * for the child was extracted, and the index's zero counts are
-   * clean" — never "javac saw a complete file".
+   * A ZERO index count for a base name is trustworthy only under
+   * the ERROR-COMPLETENESS check below (an unindexed base name on a
+   * member-degraded file would otherwise read as absence-attested);
+   * a POSITIVE count is equally bound: the member match verifies
+   * every indexed member was extracted, line by line.
+   * The attestation therefore means "every method the index
+   * RECORDED for the child was extracted, at the line javac
+   * recorded it" — never "javac saw a complete file".
    *
-   * <p>PARITY is scoped to {@code survey.baseNames()} (the claim and
-   * sibling-cap arms both key on name, so a missed method named
-   * outside the base's names affects no base member's classification
-   * — an all-names comparison would over-cap every child with an
-   * unrelated method, K234d's discriminator): for each base name, the
-   * index's METHOD members so named must be at most as many as the
-   * extractor's methods owned by the child type and so named.
-   * Extractor extras are harmless (the test only fails on index-count
-   * &gt; extractor-count); error-typed members ARE in the inventory
-   * with a recorded flag and count (a missed error-typed-named method
-   * is still a miss).
+   * <p>ERROR COMPLETENESS is UNCONDITIONAL (R17 Fix A,
+   * 4948234522): the child file recording ANY error code outside
+   * {@link #MEMBER_PRESERVING_ERROR_CODES} abstains the WHOLE
+   * attestation, regardless of counts — a parse-errored file may
+   * serve a PARTIAL inventory (probed: the unclosed-block-comment
+   * shape DROPS the member; the K234e {@code int broken = ( ;}
+   * shape keeps it — the family boundary, attribution = preserving,
+   * parse = possibly-dropping, is the receipted line), so a missing
+   * index member must never read as absence-attested at ANY count
+   * (K235b pins the positive-count arm). The attribution-phase
+   * resolution family preserves the inventory (javac's Enter phase
+   * has entered every member when any of them fires), so the
+   * stub-less fixtures' ever-present class attests WITH errors
+   * recorded (K234c/K184/K185).
+   *
+   * <p>THE MEMBER MATCH is scoped to {@code survey.baseNames()} (the
+   * claim and sibling-cap arms both key on name, so a missed method
+   * named outside the base's names affects no base member's
+   * classification — an all-names comparison would over-cap every
+   * child with an unrelated method, K234d's discriminator): for
+   * each base name, every index METHOD member so named must have an
+   * extracted declaration with the SAME NAME at the SAME SOURCE
+   * LINE, OWNED by the child type — MULTISET containment per
+   * (name, line): the index's members at a given (name, line) must
+   * be at most as many as the extractor's same-(name, line)
+   * declarations owned by the child (same-name one-line overloads
+   * are probed legal). The extractor anchor is
+   * {@code MethodInfo.line()} DIRECTLY (1-based, anchored at the
+   * annotation {@code @} when present, else the name token; probed
+   * equal to javac's {@code MemberPosition.startLine} on every
+   * annotation and single-line-header shape — {@code start()} is the
+   * MATCH-BOUNDARY char, the previous member's closing brace, and
+   * would false-abstain everything); matching is EXACT-line, never
+   * ±1 (the one probed divergence — a modifier-above-name header
+   * WITHOUT annotations — is abstention-direction; ±1 would widen
+   * the phantom match window). A base-named METHOD member with a
+   * null or non-positive position FAILS CLOSED (enum
+   * {@code values}/{@code valueOf} and record accessors index with
+   * null positions — synthetic members cannot be line-matched).
+   * Extractor extras are harmless (the test only fails on index
+   * count &gt; extractor count at a line); error-typed members ARE
+   * in the inventory with a recorded flag and count (a missed
+   * error-typed-named method is still a miss).
    *
    * <p>RECEIPTED RESIDUALS: (i) ABSTENTION-direction (lost DEFINITEs)
    * — flag-off, build-failed, ambiguous or unmatched name-forms
    * degrade the CERTAIN legs to BY-ABSTENTION (the safe direction
    * per AGENTS; no green cell pins a flag-off CERTAIN grade — the
    * plain analyze harness tops out at POSSIBLE with no binding
-   * rows); (ii) ADMIT-direction, bounded by contrivedness — the
-   * extractor can mint PHANTOM methods (a {@code return init(h);}
-   * call statement matches the METHOD pattern; the control-flow
-   * keyword filter omits {@code return}), so a phantom can mask a
-   * real miss at equal counts and re-admit the fabricated CERTAIN;
-   * likewise a parse error dropping ONE of two same-name overloads
-   * while the extractor misses the other (a DOUBLE fault). Both are
-   * the primary bug class's direction, NOT decline-safe — bounded
-   * here only by their contrivedness (each needs a second
-   * independent defect in the same file); member-level
-   * (name+arity+position) comparison and per-member error joins
-   * (#76) are follow-up scope.
+   * rows); (ii) ADMIT-direction — CLOSED for the two R16 residuals
+   * (a call-statement phantom lands on the CALL line, never the
+   * indexed member's line — K235a; a parse-errored file abstains
+   * unconditionally, positive counts included — K235b). The one
+   * standing shape is contrived and receipted: a missed override
+   * whose OWN BODY mints a same-name phantom AT THE DECLARATION
+   * LINE ({@code <T> @Ann String init(H h) \{ return init(h); \}})
+   * satisfies the {name, line} match on an error-free file — closing
+   * it needs call-site discrimination (the phantom's captured
+   * "parameters" are the call arguments, not the declaration
+   * formals; an arity/parameter-shape conjunct is follow-up scope);
+   * K235b pins that files with out-of-family errors abstain past it.
    */
   private static boolean extractionAttestedByIndex(
       BaseClaimSurvey survey,
@@ -1454,55 +1481,68 @@ final class InheritedInjectionKeys {
       return false;
     }
     JavacSourceSymbolIndex.TypeInfo entry = matching.get(0);
+    // R17 Fix A (4948234522): UNCONDITIONAL error completeness — the
+    // child file recording ANY code outside the member-preserving
+    // family abstains the WHOLE attestation, regardless of counts.
+    // Probed: the attribution-phase resolution family (the stub-less
+    // fixtures' ever-present class) preserves the inventory; the
+    // parse family is possibly-dropping (the unclosed-block-comment
+    // shape DROPS the member; the K234e `int broken = ( ;` shape
+    // keeps it) — the family boundary is the receipted line, and
+    // the allowlist direction is fail-safe (an unknown benign code
+    // over-abstains, the safe direction). ORDER-NONDETERMINISM: the
+    // codes a file records vary with javac's unit-iteration order —
+    // the family, never one observation's codes, is covered.
+    if (index.orElseThrow().errorCodesFor(entry.file()).stream()
+        .anyMatch(code -> !MEMBER_PRESERVING_ERROR_CODES.contains(code))) {
+      return false;
+    }
     Set<String> baseNames = survey.baseNames();
     if (baseNames == null) {
       // the fail-open malformed-key escape (baseKeyNames's own rule):
-      // no name filter exists, so no parity check is possible
+      // no name filter exists, so no member match is possible
       return false;
     }
+    // R17 Fix B (4948234522): the LINE-ANCHORED member match — every
+    // index METHOD member of a base name must have an extracted
+    // same-(name, line) declaration owned by the child, as MULTISET
+    // containment per (name, line). A call-statement phantom lands
+    // on the CALL line, never the indexed member's line, so it can
+    // no longer mask a miss at equal counts (K235a); a null or
+    // non-positive position fails closed (synthetic members — enum
+    // values/valueOf, record accessors — cannot be line-matched).
     for (String name : baseNames) {
-      long indexCount = entry.members().stream()
-          .filter(member -> member.kind().equals("method")
-              && member.name().equals(name))
-          .count();
-      if (indexCount == 0) {
-        // #280 R16 impl-review round-1 finding 1 (probed by run):
-        // per-file javac errors serve a PARTIAL inventory — a syntax
-        // error before the miss-family override DROPS the member from
-        // the index (buildFailed stays FALSE: per-source errors carry
-        // compiler.err.* codes, not integrity codes), so a zero index
-        // count attests NOTHING on a member-degraded file (the
-        // probe: a scratch javac run mirroring compile() indexed
-        // [<init>, broken] with init DROPPED — the exact fabrication
-        // this guard closes, one step removed). The MEMBER-PRESERVING
-        // family is symbol RESOLUTION (probed: the stub-less fixture
-        // imports record only compiler.err.doesnt.exist /
-        // cannot.find.symbol — javac's analyze phase still enters
-        // every member, K234c/K184/K185 stay attested); ANY other
-        // recorded code may have dropped members, so it abstains —
-        // the allowlist direction is fail-safe (an unknown benign
-        // code over-abstains, the safe direction). RECEIPTED
-        // RESIDUAL (admit-direction, bounded by contrivedness): a
-        // parse error dropping ONE of two same-name overloads while
-        // the extractor misses the other (a DOUBLE fault) can still
-        // false-attest — per-MEMBER error joins (#76) are follow-up
-        // scope.
-        if (index.orElseThrow().errorCodesFor(entry.file()).stream()
-            .anyMatch(code -> !MEMBER_PRESERVING_ERROR_CODES.contains(code))) {
+      java.util.Map<Long, Long> indexLines = new java.util.HashMap<>();
+      for (JavacSourceSymbolIndex.MemberInfo member : entry.members()) {
+        if (!member.kind().equals("method") || !member.name().equals(name)) {
+          continue;
+        }
+        if (member.position() == null || member.position().startLine() < 1) {
           return false;
         }
+        indexLines.merge(member.position().startLine(), 1L, Long::sum);
+      }
+      if (indexLines.isEmpty()) {
         continue;
       }
-      long extractorCount =
-          SourceMetadataScanner.methods(file).stream()
-              .filter(method -> method.name().equals(name)
-                  && survey.scanner().typeContaining(
-                          file, SourceMetadataScanner.declarationStart(
-                              file, method.start()))
-                      .equals(typeName))
-              .count();
-      if (indexCount > extractorCount) {
-        return false;
+      java.util.Map<Integer, Long> extractorLines = new java.util.HashMap<>();
+      for (SourceMetadataScannerState.MethodInfo method
+          : SourceMetadataScanner.methods(file)) {
+        if (!method.name().equals(name)) {
+          continue;
+        }
+        if (!survey.scanner().typeContaining(
+                file, SourceMetadataScanner.declarationStart(file, method.start()))
+            .equals(typeName)) {
+          continue;
+        }
+        extractorLines.merge(method.line(), 1L, Long::sum);
+      }
+      for (java.util.Map.Entry<Long, Long> lineCount : indexLines.entrySet()) {
+        if (lineCount.getValue()
+            > extractorLines.getOrDefault(lineCount.getKey().intValue(), 0L)) {
+          return false;
+        }
       }
     }
     return true;
@@ -1546,13 +1586,18 @@ final class InheritedInjectionKeys {
    * extractor-missed override (probed: `<T> @Ann String m()`) reads
    * BY-ABSTENTION, never CERTAIN (K234). The `throws\s+` fix (K226)
    * closed the whitespace family at the extractor; the guard makes
-   * EVERY remaining miss family safe by abstention. The standing
+   * EVERY remaining miss family safe by abstention. R17 closed the
+   * two precision residuals the bot escalated: the member match is
+   * LINE-ANCHORED (a phantom call-statement match lands on the call
+   * line, never the indexed member's line — K235a) and the
+   * error-completeness check is UNCONDITIONAL (a parse-errored file
+   * abstains at positive counts too — K235b). The standing
    * residuals are the receipted ones in extractionAttestedByIndex's
    * javadoc: abstention-direction degradations (flag off, build
-   * failed, errored files, name-form misses) and the parity-
-   * precision bound (phantom methods can mask misses at equal
-   * counts). An unmatched declaration must not count as a certain
-   * absence — and now cannot, wherever an oracle can vouch.
+   * failed, errored files, name-form misses) and the contrived
+   * same-line body phantom. An unmatched declaration must not count
+   * as a certain absence — and now cannot, wherever an oracle can
+   * vouch.
    */
   private static Boolean classifyRetention(
       DeclaredMemberKey baseMember,

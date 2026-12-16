@@ -20533,8 +20533,12 @@ final class FrameworkEntrypointFactsTest {
    * make the child file multi-type and force its correlation to
    * abstain (text key), so the K234b control could never claim.
    * Arm (e) pins the impl-review round-1 finding-1 shape: a
-   * member-degraded child file (a PARSE error before the override
-   * DROPS it from the index — probed) must abstain, not attest.
+   * PARSE-errored child file must abstain, not attest (R17 probed:
+   * the K234e error shape KEEPS the override indexed — the abstain
+   * comes from the UNCONDITIONAL out-of-family error check, with
+   * the line-anchored member match as the backstop; the
+   * unclosed-block-comment shape is the probed DROPPING member of
+   * the family).
    */
   @Test
   void k234ExtractorMissedOverrideAbstainsNotCertain() throws IOException {
@@ -20727,18 +20731,21 @@ final class FrameworkEntrypointFactsTest {
         .findFirst().orElseThrow(() -> new AssertionError(
             "the genuine absence witnesses; facts: " + injectionsFor(marker234)));
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, markerFact.certainty(),
-        "(d) the parity check is SCOPED to the base's member names — "
-            + "the unrelated MISS-family `marker` (index 1 > extractor "
-            + "0, but marker is not a base name) does not abstain the "
-            + "base's init classification; an all-names guard would "
+        "(d) the member match is SCOPED to the base's member names — "
+            + "the unrelated MISS-family `marker` (unmatched at its "
+            + "line, but marker is not a base name) does not abstain "
+            + "the base's init classification; an all-names guard would "
             + "over-cap this to POSSIBLE and red here; fact: "
             + markerFact);
-    // (e) the member-degraded arm (impl-review round-1 finding 1,
-    // probed by the reviewer and re-probed in-tree): a PARSE error
-    // before the override DROPS it from the index (the errored file
-    // serves a partial inventory; buildFailed stays false), so the
-    // zero index count must NOT attest — the retention abstains at
-    // POSSIBLE with the witness-cap limitation. The resolution-only
+    // (e) the parse-errored arm (impl-review round-1 finding 1;
+    // mechanism corrected R17): the child records OUT-OF-FAMILY
+    // parse codes (illegal.start.*), so the UNCONDITIONAL
+    // member-preserving check abstains the whole attestation
+    // (buildFailed stays false). Probed R17: this error shape KEEPS
+    // the override indexed — the line-anchored member match (the
+    // override has no extractor counterpart at its line) is the
+    // backstop; the unclosed-block-comment shape is the probed
+    // DROPPING member of the parse family. The resolution-only
     // allowlist keeps the benign stub-less-import class (arms a-d)
     // attested.
     Path degradedRoot = quarkusRoot("quarkus-k234e/src/main/java");
@@ -20782,9 +20789,10 @@ final class FrameworkEntrypointFactsTest {
         .findFirst().orElseThrow(() -> new AssertionError(
             "the witnessed inherited fact emits; facts: " + injectionsFor(degraded)));
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, degradedFact.certainty(),
-        "(e) the PARSE-errored child file serves a PARTIAL index "
-            + "inventory (the override dropped from BOTH inventories), "
-            + "so the zero index count attests NOTHING — the retention "
+        "(e) the PARSE-errored child file must NOT attest — the "
+            + "out-of-family codes abstain the WHOLE attestation "
+            + "(the override STAYS indexed on this error shape, probed "
+            + "R17; the member match backstops it), so the retention "
             + "abstains at POSSIBLE (an allowlist-free attestation "
             + "would fabricate CERTAIN here — the impl-review round-1 "
             + "finding-1 probe shape, one step removed from the bot's "
