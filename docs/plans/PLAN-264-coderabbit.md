@@ -679,3 +679,30 @@ void` / `Map<String, Integer>` applied shapes pin the walk).
 
 Confidence after round-3 folds: 0.93 — READY-FOR-RED unless round 4
 finds a behavior-changing defect.
+
+### Round-4 adversarial plan review (NEEDS-WORK 0.78 → folded, RED-blocking probe run)
+
+Four findings (1 Major, 3 Minor), all folded. The Major was RED-blocking;
+its discriminating probe (P10) was run and closes with the AGENTS-safe
+direction:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | Cross-package protected answering FIELD_OR_ERROR (continue) can mint a false PROVEN — the FES widened arm admits on PROVEN; P7/P9 were never recorded with the canonical wildcard present; the error-import-line class's site binding is unverifiable | PROBED (P10): with the canonical on-demand wildcard present, `import static other.Holder.Query;` (protected inherited member, subclass AND non-subclass importer) errors AT THE IMPORT LINE (`cannot find symbol: static Query`); `-XDshould-stop.ifError=FLOW` produces NO classfile — the error-recovered binding cannot be observed. Per AGENTS (abstention is the safe direction; a false DEFINITE is the primary bug class), option (a): the kind gate answers UNKNOWN for the INACCESSIBLE-member shape ⇒ entryGate abstains ⇒ UNPROVABLE (marker kept; the repository lane is unaffected — PROVEN and UNPROVABLE both admit). The kind discipline becomes probe-backed-only: TYPE (P2c/P2d) and FIELD (CR-…148's probed clean field) continue/error respectively; the ERROR class SPLITS — the inaccessible member abstains, the nonexistent member keeps the pinned CR-…148 continue (import-line-error mechanism, P10-shaped; recorded as a residual: javac's error-recovery binding is unverifiable, exposure limited to the fact-minting lanes' widened arm) |
+| 2 | The round-3 walk sentence ("any other character at depth 0 ⇒ not applied") fail-closes every occurrence — the position-based terminal must be checked BEFORE character classification, and applies inside the block only | The walk spec is ordered: (i) if the cursor reaches the BLOCK END ⇒ applied; (ii) then skip whitespace/balanced annotations/modifiers/declarator-tail (angle-depth-tracked); (iii) any other character at depth 0 ⇒ not applied |
+| 3 | The declarator-tail vocabulary omits `[`/`]` — `String[] listen()` shapes regress | `[`/`]` join the declarator-tail vocabulary; a cell pins the array-return shape |
+| 4 | The local-class containment walk's chain-flip arm (enclosing level proves an inherited member ⇒ UNPROVABLE→SHADOWED) is unpinned | A local-class × enclosing-inherited-namesake cell is added (more javac-correct, pinned as intended behavior) |
+
+New probe receipt:
+
+- **P10**: `import static other.Holder.Query;` (a protected member type
+  inherited into cross-package `Holder`) WITH the canonical
+  `jakarta.ws.rs.*` wildcard on-demand-imported: javac 17.0.21.1 errors
+  AT THE IMPORT LINE (`cannot find symbol: static Query`) for both
+  subclass and non-subclass importers; error-recovered classfiles are
+  not produced (`-XDshould-stop.ifError=FLOW` yields nothing) — the
+  site binding under a failed import is UNVERIFIABLE, so the
+  inaccessible-member kind answer becomes the ABSTENTION.
+
+Confidence after round-4 folds: 0.92 (round-5 verification of these
+folds pending).
