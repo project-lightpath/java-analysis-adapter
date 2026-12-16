@@ -4,17 +4,18 @@ Issue: #295. Branch: `issue-295-constructor-kind` (from origin/main 6fe54ecd).
 
 ## 0. Confidence score
 
-**0.93 after revision R2** (round 1 verdict: PLAN-UNSOUND 0.90; round 2
-verdict: PLAN-UNSOUND 0.88 — the round-1 fixes left the RED/GREEN
-cell-state table internally contradictory; both rounds' findings are
-addressed in this revision. The original 0.93 was overstated because it
-missed the S17/golden coupling, which round 1 caught). Validation-only
-change, single validation site, downstream consumers proven not to read
-`kind` (preflight via Engram `find_referencing_symbols` +
-`zvec_grep_search` on 2026-12-15). Residual uncertainty: (a) whether the
-review loop demands a `LanguageProfile` type rather than a map constant
-(already addressed — see design ruling D3), (b) VPE-side mirror is out of
-scope (vulnerability-prioritization-engine#53, blocked on this issue).
+**0.93 after revision R3** (round 1: PLAN-UNSOUND 0.90; round 2:
+PLAN-UNSOUND 0.88; round 3: PLAN-UNSOUND 0.91 with one internal
+contradiction — the D5a template defeated M13's ordering pin — plus three
+one-line fixes, all addressed in this revision. The original 0.93 was
+overstated because it missed the S17/golden coupling, which round 1
+caught). Validation-only change, single validation site, downstream
+consumers proven not to read `kind` (preflight via Engram
+`find_referencing_symbols` + `zvec_grep_search` on 2026-12-15). Residual
+uncertainty: (a) whether the review loop demands a `LanguageProfile` type
+rather than a map constant (already addressed — see design ruling D3),
+(b) VPE-side mirror is out of scope (vulnerability-prioritization-engine#53,
+blocked on this issue).
 
 ## 1. Problem
 
@@ -32,11 +33,11 @@ Concrete case: CVE-2022-1471, `org.yaml.snakeyaml.Yaml#<init>()V`.
   consumer's target language, `java`, unchanged (acceptance bullet 3). The
   existing language check (non-java rejected, message contains "language")
   runs BEFORE the kind check, so the profile lookup always hits a known
-  profile. Ordering change (kind was checked first) is behavior-neutral for
-  every currently-rejected input: all kind values that were rejected remain
-  rejected, and the language rejection for e.g. `language: "python"` fires
-  before the kind error instead of after — the pinned message content
-  (`contains("language")` in M5) still holds.
+  profile. The ordering swap ALONE is behavior-neutral; the vocabulary
+  widening accepts exactly `{"constructor"}` for java and changes nothing
+  else — the language rejection for e.g. `language: "python"` now fires
+  before the kind error instead of after, and M5's pinned message content
+  still holds (round 3, finding 3).
 - **D3 — no new `LanguageProfile` type.** A single-class validation change
   does not warrant a new abstraction; the map IS the profile registry. A
   future second language (python, VPE consumer) may promote the map to a
@@ -50,17 +51,21 @@ Concrete case: CVE-2022-1471, `org.yaml.snakeyaml.Yaml#<init>()V`.
   validation (`RELATIONSHIPS.contains`, the new vocabulary `contains`) is
   null-guarded first; `KINDS_BY_LANGUAGE.get(effectiveLanguage)` cannot miss
   because D2 validates the language before the lookup.
-- **D5a — new kind error message template** (review round 2, finding 4),
-  satisfying M11/M12's assertions and M4's `contains("kind")`:
+- **D5a — new kind error message template** (review round 2, finding 4;
+  ordering pinned in round 3, finding 4), satisfying M11/M12's assertions
+  and M4's `contains("kind")`:
 
   > `attestation symbol kind must be one of the <profile> profile vocabulary
-  > [<vocabulary joined by ", ">] (kind is a language-profile property):
+  > [<vocabulary joined by ", ">] (kind is a profile-scoped property):
   > <offending kind>`
 
   For java: `"attestation symbol kind must be one of the java profile
-  vocabulary [method, constructor] (kind is a language-profile property):
+  vocabulary [method, constructor] (kind is a profile-scoped property):
   function"`. Contains: "kind", "java", "method", "constructor", the
-  offending value.
+  offending value. The vocabulary backing store is an ORDERED
+  `List.of("method", "constructor")` (not `Set.of`) so the joined message
+  is deterministic across the JDK 17/25 lanes; the null-guard of D4 applies
+  to the `contains` regardless.
 - **D5 — join triple unchanged.** `Symbol.toAttestationSymbol()` builds
   from `className`/`methodName`/`descriptor` only; constructors carry
   `methodName: "<init>"` (no `'#'`, no blank — passes `AttestationSymbol`'s
@@ -77,8 +82,8 @@ Cell numbering continues the M-series of `AnalysisManifestTest` (last is M8).
 | M9  | `kind: "constructor"`, `language: "java"` | loads; `kind` preserved | FAILS |
 | M10 | `kind: "constructor"`, no `language` | loads (defaults to java target) | FAILS |
 | M11 | `kind: "function"` (python-only), `language: "java"` | rejected; message contains `"java"`, `"method"`, `"constructor"`, `"function"` (D5a template) | FAILS (message) |
-| M12 | `kind: "class"`, `language: "java"` (M4's input today) | rejected; same D5a message assertions (M4's `contains("kind")` also still holds) | FAILS (message; rejection itself already green) |
-| M13 | `kind: "constructor"`, `language: "python"` | rejected with message containing `"language"` (M5's discipline — pins that the LANGUAGE check fires first post-GREEN, the D2 ordering) | FAILS (today's rejection comes from the kind check, whose message lacks "language") |
+| M12 | `kind: "class"`, `language: "java"` (M4's input plus an explicit java language; M4's fixture itself has no `language` field) | rejected; same D5a message assertions (M4's `contains("kind")` also still holds) | FAILS (message; rejection itself already green) |
+| M13 | `kind: "constructor"`, `language: "python"` | rejected with message containing `"attestation symbol language must be 'java'"` — the language error's distinctive text (`AnalysisManifest.java:80`), pinning that the LANGUAGE check fires first post-GREEN. NOT `contains("language")` alone: the D5a template's wording also contains that substring, so only the distinctive text distinguishes which check fired (round 3, finding 1) | FAILS (today's rejection comes from the kind check, whose message lacks that text) |
 | M14 | `kind: null` | rejected with a validation error (never an NPE from Set.of contains) | green pre-GREEN (today's `"method".equals(null)` is false → kind error) |
 | M15 | `kind: "function"`, no `language` | rejected; message contains `"java"` and `"function"` — proves the vocabulary is profile-scoped under the DEFAULTING path (acceptance bullet 4, strongest form) | FAILS (message) |
 | M16 | `kind: ""`, and case variants `"Method"` / `"CONSTRUCTOR"` (one cell, three rejection assertions) | rejected as vocabulary misses (boundary-condition rule; no message pins) | green pre-GREEN |
