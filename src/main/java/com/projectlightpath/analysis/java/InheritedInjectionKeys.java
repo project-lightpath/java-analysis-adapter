@@ -1636,33 +1636,44 @@ final class InheritedInjectionKeys {
       java.util.List<SourceMetadataScannerState.MethodInfo> declarations) {
     boolean[] consumed = new boolean[declarations.size()];
     for (JavacSourceSymbolIndex.MemberInfo member : members) {
-      int arity = member.parameterTypes().size();
-      long line = member.position().startLine();
-      int match = -1;
-      // exact edge first (raw == A), then the tolerant A+1 arm
-      for (int pass = 0; pass < 2 && match < 0; pass++) {
-        for (int i = 0; i < declarations.size(); i++) {
-          if (consumed[i] || declarations.get(i).line() != line) {
-            continue;
-          }
-          if (pass == 0) {
-            if (SourceMetadataScanner.parameters(file, declarations.get(i).parameters())
-                    .size() == arity) {
-              match = i;
-              break;
-            }
-          } else if (receiverTolerantArity(file, declarations.get(i), arity)) {
-            match = i;
-            break;
-          }
-        }
-      }
+      int match = findUnconsumedArityMatch(
+          file, declarations, consumed,
+          member.position().startLine(), member.parameterTypes().size());
       if (match < 0) {
         return false;
       }
       consumed[match] = true;
     }
     return true;
+  }
+
+  /**
+   * PMD placement note (CognitiveComplexity): the two-pass candidate
+   * search extracted behavior-identically from memberMatchAttested.
+   */
+  private static int findUnconsumedArityMatch(
+      SourceMetadataScannerState.SourceFile file,
+      java.util.List<SourceMetadataScannerState.MethodInfo> declarations,
+      boolean[] consumed,
+      long line,
+      int arity) {
+    // exact edge first (raw == A), then the tolerant A+1 arm
+    for (int pass = 0; pass < 2; pass++) {
+      for (int i = 0; i < declarations.size(); i++) {
+        if (consumed[i] || declarations.get(i).line() != line) {
+          continue;
+        }
+        if (pass == 0) {
+          if (SourceMetadataScanner.parameters(file, declarations.get(i).parameters())
+                  .size() == arity) {
+            return i;
+          }
+        } else if (receiverTolerantArity(file, declarations.get(i), arity)) {
+          return i;
+        }
+      }
+    }
+    return -1;
   }
 
   /**
