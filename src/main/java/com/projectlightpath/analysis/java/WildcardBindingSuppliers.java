@@ -167,6 +167,37 @@ final class WildcardBindingSuppliers {
       return StaticImportKind.UNKNOWN;
     }
     WildcardBindingUniverse.ResolvedType resolved = superResolution.resolved();
+    StaticImportKind memberKind = inheritedMemberKind(
+        scanner, resolved, prefixFile, declared, simpleName, importerPackage);
+    if (memberKind != StaticImportKind.FIELD_OR_ERROR) {
+      return memberKind;
+    }
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
+    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
+        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
+      return StaticImportKind.UNKNOWN;
+    }
+    return StaticImportKind.FIELD_OR_ERROR;
+  }
+
+  /**
+   * The resolved superclass's member consult for the kind gate: TYPE on
+   * an importable, static-eligible inherited member type (both
+   * directions — inherited into the prefix AND importable by the
+   * importer); with a declared member that fails either discipline, an
+   * accessible static FIELD of the name on the PREFIX itself still
+   * imports cleanly (the P7 cell shape) and the ladder continues —
+   * otherwise import-line-error territory, the ABSTENTION;
+   * FIELD_OR_ERROR (NONE) when no member of the name exists.
+   */
+  private static StaticImportKind inheritedMemberKind(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType resolved,
+      SourceMetadataScannerState.SourceFile prefixFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
     boolean anyMember = false;
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(resolved.file())) {
@@ -184,20 +215,9 @@ final class WildcardBindingSuppliers {
       }
     }
     if (anyMember) {
-      // The inherited member type fails the import/static discipline —
-      // an accessible static FIELD of the name on the PREFIX itself
-      // still imports cleanly (the P7 cell shape) and the ladder
-      // continues; with no such field this is import-line-error
-      // territory, the ABSTENTION.
       return accessibleStaticFieldOnPrefix(
           scanner, prefixFile, declared, simpleName, importerPackage)
               ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
-    }
-    String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
-    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
-        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
-      return StaticImportKind.UNKNOWN;
     }
     return StaticImportKind.FIELD_OR_ERROR;
   }

@@ -341,9 +341,11 @@ final class FrameworkEntrypointScanning {
       // full type universe PROVES the binding (the ladder's widened
       // scan — the family-wide arm, scoped to this lane).
       List<String> symbols = WildcardBindingResolution
-          .canonicalOccurrencesResolved(scanner, file, declaringType, block,
-              entry.getKey(), Set.copyOf(entry.getValue().canonicalNames()), false,
-              method, Set.copyOf(entry.getValue().containerNames()))
+          .canonicalOccurrencesResolved(scanner, file,
+              new WildcardBindingResolution.OccurrenceQuery(
+                  declaringType, block, entry.getKey(),
+                  Set.copyOf(entry.getValue().canonicalNames()), false, method,
+                  Set.copyOf(entry.getValue().containerNames())))
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -371,10 +373,11 @@ final class FrameworkEntrypointScanning {
       // resolution as its mechanism (a wildcard co-annotation resolves
       // coherently with it).
       if (!WildcardBindingResolution
-          .canonicalOccurrencesResolved(scanner, file, declaringType, classBlock,
-              coAnnotation.simpleName(),
-              Set.copyOf(coAnnotation.canonicalNames()), true, null,
-              Set.copyOf(coAnnotation.containerNames())).isEmpty()) {
+          .canonicalOccurrencesResolved(scanner, file,
+              new WildcardBindingResolution.OccurrenceQuery(
+                  declaringType, classBlock, coAnnotation.simpleName(),
+                  Set.copyOf(coAnnotation.canonicalNames()), true, null,
+                  Set.copyOf(coAnnotation.containerNames()))).isEmpty()) {
         return true;
       }
     }

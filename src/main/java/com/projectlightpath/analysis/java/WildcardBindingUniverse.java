@@ -486,28 +486,6 @@ final class WildcardBindingUniverse {
     return false;
   }
 
-  /**
-   * Resolves one extends-clause spelling to a full-universe SOURCE file
-   * (the walk plus the selected set), JLS 6.4.1 precedence: a qualified
-   * spelling resolves directly — counting matches, DUPLICATES abstain
-   * (the CR-…6963 fix — walk-order-free); a single-type import resolves
-   * against the walk; a simple spelling consults the same package (any
-   * position, unique match).
-   */
-  private static Optional<SourceMetadataScannerState.SourceFile>
-      fullUniverseTypeFile(
-          SourceMetadataScanner scanner,
-          SourceMetadataScannerState.SourceFile file,
-          String spelling) {
-    if (spelling.indexOf('.') >= 0) {
-      return resolveQualified(scanner, spelling);
-    }
-    if (!SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
-      return resolveQualified(
-          scanner, SourceMetadataScanner.importedTypes(spelling, file).get(0));
-    }
-    return resolveSamePackageUnique(scanner, file, spelling);
-  }
 
   /**
    * The EXACT qualified match — unique ⇒ present; ZERO or DUPLICATE ⇒

@@ -66,42 +66,75 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
    */
   static boolean appliedToEnd(String block, AnnotationOccurrence occurrence) {
     String source = stripComments(block == null ? "" : block);
-    int cursor = occurrence.end();
-    int angleDepth = 0;
-    while (cursor < source.length()) {
-      char current = source.charAt(cursor);
-      if (Character.isWhitespace(current)) {
-        cursor++;
-      } else if (current == '@') {
-        int annotationEnd = appliedScanAnnotationEnd(source, cursor);
-        if (annotationEnd < 0) {
-          return false;
-        }
-        cursor = annotationEnd;
-      } else if (Character.isJavaIdentifierStart(current)) {
-        while (cursor < source.length()
-            && Character.isJavaIdentifierPart(source.charAt(cursor))) {
-          cursor++;
-        }
-      } else if (current == '.' || current == '[' || current == ']') {
-        cursor++;
-      } else if (current == '<') {
-        angleDepth++;
-        cursor++;
-      } else if (current == '>') {
-        if (angleDepth > 0) {
-          angleDepth--;
-        }
-        cursor++;
-      } else if (angleDepth > 0 && (current == ',' || current == '?')) {
-        cursor++;
-      } else if (startsModifierKeyword(source, cursor)) {
-        cursor = modifierKeywordLength(source, cursor);
-      } else {
+    int[] state = {occurrence.end(), 0};
+    while (state[0] < source.length()) {
+      if (!appliedScanStep(source, state)) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * One walk step (the position-based terminal — reaching the block
+   * end — is checked by the caller's loop before any classification):
+   * whitespace, a balanced annotation, an identifier run, the tail
+   * punctuation, angle-depth-tracked commas and {@code ?}, or a
+   * modifier keyword advance the cursor; anything else fails closed.
+   */
+  private static boolean appliedScanStep(String source, int[] state) {
+    int cursor = state[0];
+    char current = source.charAt(cursor);
+    if (Character.isWhitespace(current)) {
+      state[0] = cursor + 1;
+      return true;
+    }
+    if (current == '@') {
+      int annotationEnd = appliedScanAnnotationEnd(source, cursor);
+      if (annotationEnd < 0) {
+        return false;
+      }
+      state[0] = annotationEnd;
+      return true;
+    }
+    if (Character.isJavaIdentifierStart(current)) {
+      state[0] = appliedIdentifierEnd(source, cursor);
+      return true;
+    }
+    if (current == '.' || current == '[' || current == ']') {
+      state[0] = cursor + 1;
+      return true;
+    }
+    if (current == '<') {
+      state[1] = state[1] + 1;
+      state[0] = cursor + 1;
+      return true;
+    }
+    if (current == '>') {
+      if (state[1] > 0) {
+        state[1] = state[1] - 1;
+      }
+      state[0] = cursor + 1;
+      return true;
+    }
+    if (state[1] > 0 && (current == ',' || current == '?')) {
+      state[0] = cursor + 1;
+      return true;
+    }
+    if (startsModifierKeyword(source, cursor)) {
+      state[0] = cursor + modifierKeywordLength(source, cursor);
+      return true;
+    }
+    return false;
+  }
+
+  private static int appliedIdentifierEnd(String source, int from) {
+    int cursor = from;
+    while (cursor < source.length()
+        && Character.isJavaIdentifierPart(source.charAt(cursor))) {
+      cursor++;
+    }
+    return cursor;
   }
 
   private static final List<String> APPLIED_SCAN_MODIFIERS = List.of(

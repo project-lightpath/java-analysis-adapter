@@ -264,46 +264,54 @@ final class WildcardBindingResolution {
    * SHADOWED and UNPROVABLE keep the strict decline; the fail-safe
    * direction for the fact-minting lanes).
    */
+  /** One widened-occurrence query (the Site parameter-list precedent). */
+  record OccurrenceQuery(
+      String owner,
+      String block,
+      String simpleName,
+      Set<String> canonical,
+      boolean headerScoped,
+      SourceMetadataScannerState.MethodInfo method,
+      Set<String> containerNames) {}
+
   static List<SourceMetadataScannerState.AnnotationOccurrence>
       canonicalOccurrencesResolved(
           SourceMetadataScanner scanner,
           SourceMetadataScannerState.SourceFile file,
-          String owner,
-          String block,
-          String simpleName,
-          Set<String> canonical,
-          boolean headerScoped,
-          SourceMetadataScannerState.MethodInfo method,
-          Set<String> containerNames) {
+          OccurrenceQuery query) {
     List<SourceMetadataScannerState.AnnotationOccurrence> strict =
         SourceMetadataScanner.canonicalAnnotationOccurrences(
-            file, owner, block, simpleName, canonical, headerScoped);
+            file, query.owner(), query.block(), query.simpleName(),
+            query.canonical(), query.headerScoped());
     boolean canonicalSimple = strict.stream().anyMatch(occurrence ->
         SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(simpleName));
+            .equals(query.simpleName()));
     if (canonicalSimple
-        || adjudicate(new Site(scanner, file, owner, block, headerScoped,
-               headerScoped, method), simpleName, canonical)
+        || adjudicate(new Site(scanner, file, query.owner(), query.block(),
+               query.headerScoped(), query.headerScoped(), query.method()),
+               query.simpleName(), query.canonical())
             != Verdict.PROVEN_CANONICAL) {
       return strict;
     }
-    return SourceMetadataScanner.annotationOccurrences(block, simpleName)
+    return SourceMetadataScanner.annotationOccurrences(
+            query.block(), query.simpleName())
         .stream()
         .filter(occurrence -> {
           String type = SourceMetadataScanner.annotationType(occurrence.source());
-          if (canonical.contains(type)) {
+          if (query.canonical().contains(type)) {
             return true;
           }
-          if (!type.equals(simpleName)) {
+          if (!type.equals(query.simpleName())) {
             return false;
           }
           // R4-1 (GROUP A): the APPLIED-POSITION selection — a value
           // nested inside another annotation's arguments is not an
           // application; the repeatable-container carve-out admits
           // the container's contained annotations (@KafkaListeners).
-          return SourceMetadataScannerTextLayer09.appliedToEnd(block, occurrence)
+          return SourceMetadataScannerTextLayer09.appliedToEnd(
+                     query.block(), occurrence)
               || SourceMetadataScannerTextLayer09.containedByContainer(
-                  block, occurrence, containerNames);
+                  query.block(), occurrence, query.containerNames());
         })
         .toList();
   }
