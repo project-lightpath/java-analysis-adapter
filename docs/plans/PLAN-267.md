@@ -1324,3 +1324,108 @@ loader pair, including the `callSiteBound` evidence attribute.
 - **Protocol:** the same fold discipline — plan review, implement,
   impl review, gates, push, INLINE REPLIES (no resolution without
   authorization).
+
+## 13. The CodeRabbit round-5 folds (PR #282, review 6372138342 on 1fd52605)
+
+The full review on the CR4 head: 1 MAJOR + 6 MINOR, ALL triaged
+VALID. No new diagnostics anywhere in the fold (no blast-radius
+clause).
+
+- **CR5-1 MAJOR (the enclosing-type gap):**
+  `UnresolvedSignature.check` walks DECLARED type arguments, arrays,
+  wildcards, TYPEVAR upper bounds, and intersections — but NEVER
+  `DeclaredType.getEnclosingType()`. For a handler returning
+  `Outer<Missing>.Inner`, `Inner`'s mirror is top-level DECLARED with
+  no arguments of its own; `Missing` rides
+  `getEnclosingType()` (CodeRabbit probed Corretto 17.0.21.1). The
+  signature gate passes, the error filter checks only the
+  CONFIGURATION file, and a clean config mints a handler fact off an
+  unresolved signature — the false-fact class. GREEN:
+  `check(declared.getEnclosingType(), visited)` joins the DECLARED
+  case (the same visited set; a non-inner `getEnclosingType()` is a
+  NONE-kind NoType the walk returns false on). RED cells (the Router
+  matrix): (a) a handler returning `Outer<Missing>.Inner` — javac
+  binds the method reference, the error lands in the HANDLER file —
+  the site must decline and the handler file rides the decline set
+  (the recordHandlerErrorDecline channel); (b) the positive control
+  `Outer<String>.Inner` still MINTS (the walk must not over-decline
+  a resolved enclosing type).
+- **CR5-2 MINOR (route-literal whitespace):** the site `spelling()`
+  collapses `\s+` to one space ACROSS string literals —
+  `GET("/a  b")` renders as `GET("/a b")`, so two distinct
+  declarations can share one evidence spelling. GREEN: the
+  normalizer becomes literal-aware (a scanner-state walk over the
+  slice: runs of whitespace collapse to one space only OUTSIDE
+  string/char literals; the literal interior is preserved
+  verbatim). RED cell (the Router matrix): a fixture with
+  `GET("/a  b")` asserting the evidence symbols carry the verbatim
+  double-space spelling.
+- **CR5-3 MINOR (bare single-parameter lambda namesakes):**
+  `lambdaParameterNamesake` starts only at `(` — the
+  `Quarkus -> Quarkus.run(args)` form (and
+  `JobBuilder -> JobBuilder.newJob(MyJob.class)`) is invisible, so
+  the shadowing lambda declines nothing and the scanner fabricates a
+  registration the source never makes. GREEN: the helper recognizes
+  a bare identifier immediately before `->`, with the SWITCH-LABEL
+  exclusion (CR5-4's shared rule). In-scope regressions for BOTH
+  receivers (the sibling-site sweep: the Quartz registrar body at
+  RegistrationCallSiteTextualScanning:147 and the Quarkus main body
+  at FrameworkMainMethodScanning:587).
+- **CR5-4 MINOR (parenthesized switch labels are not lambdas):**
+  `case (Quarkus) -> 1` in a switch — the helper sees `(Quarkus)`
+  followed by `->`, matches the strict token, and declines the whole
+  body: a genuine `Quarkus.run(args)`/`JobBuilder.newJob` after the
+  switch block is dropped (an over-decline that changes the OUTPUT
+  classification, not an abstention). GREEN: the switch-label
+  exclusion — from every `->` candidate (bare or parenthesized), the
+  backward token run (identifiers and commas) is scanned; if the
+  token before the run is the `case` keyword (or the candidate
+  itself is `default`), it is a switch label — skip, never
+  decline. PROBE MATRIX (both receivers, per AGENTS pairwise):
+  `case X ->` and `case A, X ->` multi-label with a genuine
+  registration after → ADMIT; `case (X) ->` with a genuine
+  registration after → ADMIT (RED fails today);
+  `case Box(X b) ->` record deconstruction → ADMIT (the strict
+  token inequality, unchanged); the bare `X -> X.run(...)` shadowing
+  lambda → DECLINE (RED fails today, CR5-3); the parenthesized
+  shadowing lambda stays DECLINE (cells 8b/8e unchanged).
+- **CR5-5 MINOR (Quartz cell 5 pins nothing):** the fixture imports
+  `org.quartz.*` for BOTH `JobDetail` and `JobBuilder`, so the
+  wildcard-only return-type gate rejects BEFORE the receiver check —
+  a wrong wildcard-receiver acceptance still passes the cell.
+  FIXTURE FIX (a sanctioned existing-cell edit): import
+  `org.quartz.JobDetail` explicitly, keep `JobBuilder`
+  wildcard-only — the wildcard-receiver decline becomes the only
+  load-bearing gate. Identity pin at RED.
+- **CR5-6 MINOR (Quartz cell 8f's switch is outside the scanned
+  body):** the switch sits in unannotated `dispatch`, but the lambda
+  guard scans only the eligible `@Bean` body — a `case Box(JobBuilder
+  b) ->` misclassification would still pass. FIXTURE FIX (sanctioned
+  existing-cell edit): move the switch INTO the registrar body and
+  pair the non-shadowing switch case with a GENUINE lambda namesake
+  in the same scanned body (the AGENTS lambda × switch pairwise
+  cell).
+- **CR5-7 MINOR (the SL twins' negative fixtures are not
+  correlatable):** cells 12/13 stop at `load(...)` with no
+  `record()` invocation, so even a WRONG admission leaves
+  `callSiteBound=false` — the empty-hints assertions pass
+  vacuously. FIXTURE FIX (cells 12/13, sanctioned): give each
+  fixture a compilable provider chain ON the edge line — cell 12's
+  lookalike gains `java.util.Optional<S> findFirst()` on
+  `a.Tools.ServiceLoader` and loads `demo.Api.class` with
+  `.findFirst().ifPresent(value -> value.record());`; cell 13 loads
+  `demo.Api.class` through the module-layer overload with the same
+  chain (Api.java selected in both). A wrong admission now binds
+  `record()` on the edge line, `callSiteBound` flips true, and the
+  cell FAILS — the decline assertions become load-bearing. Identity
+  pins at RED (the correct declines keep them green).
+- **RED/GREEN split:** RED commits the probe cells (CR5-1a,
+  CR5-2's verbatim-spelling cell, CR5-3's two bare-lambda cells,
+  CR5-4's paren/multi-label admit cells — these FAIL; CR5-5/6/7's
+  strengthened fixtures — identity pins) plus the §13 plan;
+  GREEN = the three production folds (`UnresolvedSignature`
+  enclosing-type walk, the literal-aware `spelling()` normalizer,
+  the `lambdaParameterNamesake` bare-identifier + switch-label
+  extension) with the failing cells turning green; gates per §8;
+  impl review; push; INLINE REPLIES (no resolution without
+  authorization).
