@@ -1661,6 +1661,33 @@ final class WildcardBindingResolutionTest {
             + " no competing supplier, PROVEN");
   }
 
+
+  /** R3-3 follow-up: the INVERSE arrangement — a package-private member NOT inherited into the prefix is no supplier even to a same-package importer. */
+  @Test
+  void nonInheritedMemberNoSupplierForSamePackageImporter() throws IOException {
+    Path root = root("inverse-inherited-static");
+    write(root, "base/Parent.java",
+        "package base;\npublic class Parent {\n"
+        + "  @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends base.Parent {}\n");
+    write(root, "base/Usage.java",
+        "package base;\n"
+        + "import static other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "base.Parent's package-private Path is NOT inherited into other.Holder"
+            + " (cross-package) — the import cannot supply it even to a base"
+            + " importer; PROVEN, no marker");
+  }
+
   // ------------------------------------------------------------------
   // Harness.
   // ------------------------------------------------------------------

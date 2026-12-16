@@ -389,15 +389,29 @@ final class WildcardBindingSuppliers {
       String declared,
       String simpleName,
       String importerPackage) {
-    // R3-3: the member's accessibility is checked against the IMPORTER's
-    // package (JLS 7.5.4 — a package-private member of other.Parent is
-    // not importable by a demo importer through
-    // `import static other.Holder.*`, even though it is inherited into
-    // the prefix). Public/protected inherited members stay supported.
-    WildcardBindingResolution.Verdict verdict =
+    // R3-3 (both directions, per the round-3 follow-up): the member is a
+    // supplier only when it is BOTH inherited into the PREFIX (accessible
+    // from the prefix's package — a package-private base.Parent.Path is
+    // NOT inherited into other.Holder, cross-package) AND accessible to
+    // the IMPORTER (JLS 7.5.4 — a package-private other.Parent.Path is
+    // not importable by a demo importer). An unenumerable chain in
+    // EITHER direction abstains (supplier present).
+    WildcardBindingResolution.Verdict intoPrefix =
+        WildcardBindingUniverse.levelInheritedVerdict(
+            scanner, baseFile, declared, simpleName, null);
+    if (intoPrefix == WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
+      // No member is inherited into the prefix at all — nothing to import.
+      return false;
+    }
+    WildcardBindingResolution.Verdict toImporter =
         WildcardBindingUniverse.levelInheritedVerdict(
             scanner, baseFile, declared, simpleName, importerPackage);
-    return verdict != WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+    if (toImporter == WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
+      // Inherited into the prefix but NOT accessible to this importer.
+      return false;
+    }
+    // SHADOWED in both, or an abstention in either: a competing supplier.
+    return true;
   }
 
 
