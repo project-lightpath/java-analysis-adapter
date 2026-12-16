@@ -753,3 +753,12 @@ closing sentence:
 behavior-changing findings), all folded; probes P1-P10 receipt every
 semantic claim; the RED-cell ledger is final and consistent. **Verdict
 READY-FOR-RED at confidence 0.92.**
+
+**Batch-1 refinement (RED_264_07, run-verified)**: the inaccessible
+member's ABSTAIN arm applies only when the member is the import's ONLY
+name candidate — a private member type PLUS an accessible static field
+of the same name imports the FIELD cleanly (the P2 receipt: the file
+compiles, the binding is verifiable) ⇒ FIELD ⇒ continue, never
+abstain. The `privateMemberStaticImportAbstains` cell encodes the
+only-candidate shape (no field). Consistent with the round-7 cross
+product's cell-10 discipline; no pinned cell flips.
