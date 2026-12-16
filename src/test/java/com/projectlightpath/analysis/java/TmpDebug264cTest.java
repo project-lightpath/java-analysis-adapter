@@ -83,5 +83,34 @@ final class TmpDebug264cTest {
         SourceMetadataScanner.class, SourceMetadataScannerState.SourceFile.class, String.class);
     sp.setAccessible(true);
     System.out.println("DBG samePackage=" + sp.invoke(null, scanner, repoFile, "Query"));
+    var eg = WildcardBindingResolution.class.getDeclaredMethod("entryGate",
+        SourceMetadataScanner.class, SourceMetadataScannerState.SourceFile.class,
+        String.class, String.class, Set.class);
+    eg.setAccessible(true);
+    System.out.println("DBG entryGate=" + eg.invoke(null, scanner, repoFile,
+        method.annotationBlock(), "Query",
+        Set.of("org.springframework.data.jpa.repository.Query")));
+    var tp = WildcardBindingResolution.class.getDeclaredMethod("typeParameterNamesake",
+        SourceMetadataScannerState.SourceFile.class, String.class, String.class,
+        SourceMetadataScannerState.MethodInfo.class);
+    tp.setAccessible(true);
+    System.out.println("DBG rung2b=" + tp.invoke(null, repoFile, "demo.AccountRepository",
+        "Query", method));
+    var inf = WildcardBindingResolution.class.getDeclaredMethod("inFileNamesake",
+        SourceMetadataScannerState.SourceFile.class, String.class, String.class,
+        boolean.class);
+    inf.setAccessible(true);
+    System.out.println("DBG rung2=" + inf.invoke(null, repoFile, "demo.AccountRepository",
+        method.annotationBlock(), "Query", false));
+    var spa = WildcardBindingResolution.class.getDeclaredMethod("samePackageAdjudication",
+        SourceMetadataScanner.class, SourceMetadataScannerState.SourceFile.class, String.class);
+    spa.setAccessible(true);
+    System.out.println("DBG rung3=" + spa.invoke(null, scanner, repoFile, "Query"));
+    var ima = WildcardBindingUniverse.class.getDeclaredMethod("inheritedMemberAdjudication",
+        SourceMetadataScanner.class, SourceMetadataScannerState.SourceFile.class,
+        String.class, String.class, boolean.class);
+    ima.setAccessible(true);
+    System.out.println("DBG rung4=" + ima.invoke(null, scanner, repoFile,
+        "demo.AccountRepository", "Query", false));
   }
 }
