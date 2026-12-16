@@ -656,3 +656,43 @@ red):
 Gates at `92f9f2aa`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 110/110 (logs
 `/tmp/269-adapter-test-17.log`, `/tmp/269-java-lint-17.log`).
+
+## CodeRabbit re-review round 16 (head 91824c39, 06:22Z)
+
+Five findings — fixed in GREEN_269r (`3a8a325e`, RED_269r `d7e01c62`
+before it with three cells verified red; rebased onto the
+coordinator's main merges):
+
+1. **Close failures hide the capture failure** (Minor): a failing
+   close on the failure path is SUPPRESSED onto the original exception
+   (`addSuppressed`); the outer handler prints suppressed causes so
+   both appear on stderr. The success-path behavior is unchanged.
+2. **Invoke factory methods through public interfaces** (Minor): the
+   boolean helpers resolve each method on the public
+   FactoryBean/SmartFactoryBean interface first — a package-private
+   factory implementation is no longer dropped from either pass (the
+   mini makeAccessible's the factory constructor, as real Spring
+   does). H76.
+3. **Inherited/default @Bean methods** (Minor/Heavy): the
+   factory-method lookup searches declared methods first, then
+   `getMethods()` for inherited and interface DEFAULT declarations —
+   the declared return type is found and gated (H77: a default
+   `vendor.Gateway gateway()` abstains exactly as the direct
+   declaration would). A declaration found NOWHERE keeps the
+   runtime-class fallback: the test lane's synthetic producer
+   registrations do not model the config class's method (documented);
+   disagreeing declarations stay AMBIGUOUS.
+4. **Outer type-variable substitutions in bound checks** (Minor):
+   `parameterizedWithinBound` and the lower-bound branch seed the
+   resolution with the INCOMING substitution before the argument's own
+   variables — `UserRepo extends Base<User>` with
+   `Base<T> implements Repo<ArrayList<T>>` satisfies
+   `Repo<? extends List<User>>` (H78); `Base<Order>` abstains (H78b).
+5. **Optional injection points** (Minor): `isBindableShape` excludes
+   `java.util.Optional` — Spring unwraps `Optional<Repo>` to `Repo`
+   and injects `Optional.empty()` when unsatisfied; an Optional point
+   is never bound to an Optional-typed bean (H79).
+
+Gates at `3a8a325e`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 115/115 (logs
+`/tmp/269-adapter-test-18.log`, `/tmp/269-java-lint-18.log`).
