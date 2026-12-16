@@ -18,11 +18,6 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "64329ccdcaa4756dace5f7dc38e1d1a56209c7907705a1b72835e64119561d5b",
-        "rationale": "#264 WildcardBindingResolution: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). The class was already split once at the PMD threshold (the full-universe consults extracted to WildcardBindingUniverse, the ISR precedent); the remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol - splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
         "fingerprint": "d3b97ab814598d55183b0cb48f50b1976d3e37e4c88cf91b0986adc1ad84c3ac",
         "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 161 with the GROUP E lexical rung and the GROUP F containment chain (both run-verified on the round-4 cells). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4 resolution machinery - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
