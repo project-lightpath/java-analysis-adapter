@@ -21052,12 +21052,12 @@ final class FrameworkEntrypointFactsTest {
    * level — but samePackageTopLevelTypeNamesake read them textually
    * (the implicit class is not a textual declaration, so a member
    * reads top-level), vetoing a sibling's wildcard admit through ALL
-   * THREE call arms: the Inject walk (InheritedInjectionKeys:729),
+   * THREE call arms: the Inject walk (samePackageTopLevelInject),
    * the compact-Produces arm (isProducerOnMaskedAnnotationBlock) and
    * the spaced-Produces arm (spacedWildcardProducerAdmits).
    * GREEN: the walk skips compact candidates
    * (CompactSourceFileDetection.isCompactUnit — the
-   * InheritedSuperclassResolution:126-132 skip precedent, release-25
+   * InheritedSuperclassResolution.samePackageTypeName skip precedent, release-25
    * gated so no pre-25 cell moves). Fixtures satisfy ALL THREE
    * isCompactUnit gates (release 25 via the analyze harness, UNNAMED
    * package, unenclosed void main()) and sit in the SAME default
@@ -21439,6 +21439,58 @@ final class FrameworkEntrypointFactsTest {
             + "(pre-fix the compact capture fed simpleName `jakarta' "
             + "and the bogus qualifier shipped); qualifiers: "
             + qualified.get(0).qualifiers());
+
+    // (c) the JAVAC half of the pair (impl-review round-2 finding 1):
+    // the same spaced qualified annotation through the MIRROR lane —
+    // K233b covers only the textual half, and a one-sided revert of
+    // TEXTUAL_ANNOTATION_NAME alone is killed by NO other cell. With
+    // the per-segment capture the occurrence correlates with the
+    // class-level mirror and the outcome is PRESENT; under the
+    // compact capture the occurrence renders `jakarta' — the mirror
+    // is never consumed, the correlation is untrustworthy, and the
+    // site DECLINES. Mutation M56: revert TEXTUAL_ANNOTATION_NAME
+    // alone -> this arm reds.
+    Path jRoot = quarkusRoot("quarkus-k233c/src/main/java");
+    write(jRoot, "demo/J233c.java", """
+        package demo;
+        @jakarta . enterprise . context . ApplicationScoped
+        public class J233c { }
+        """);
+    AnalysisContext jContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", jRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    SourceMetadataScannerState.SourceFile jFile =
+        fileFor(jRoot, "demo/J233c.java");
+    SourceMetadataScanner jScanner = new SourceMetadataScanner(jContext);
+    List<JavacSourceSymbolIndex.AnnotationInfo> mirrors =
+        JavacFrameworkAnnotations.of(jScanner)
+            .typeAnnotations(jFile).orElse(List.of());
+    assertFalse(mirrors.isEmpty(),
+        "(c) the class-level spaced annotation has a mirror (the "
+            + "javac lane is armed); mirrors: " + mirrors);
+    String classBlock = jFile.classAnnotationBlock();
+    java.util.Optional<List<String>> families =
+        JavacFrameworkQualifierFamilies.qualifiers(
+            jFile, classBlock, mirrors, false);
+    assertTrue(families.isPresent(),
+        "(c) the per-segment capture correlates the SPACED qualified "
+            + "occurrence with its mirror — the outcome is PRESENT and "
+            + "clean (under the compact capture the occurrence renders "
+            + "`jakarta', the mirror is never consumed, and the site "
+            + "declines — the one-sided drift the textual K233b arm "
+            + "cannot catch); families: " + families);
   }
 
   /**
@@ -21468,7 +21520,7 @@ final class FrameworkEntrypointFactsTest {
         "(a) parameterType strips the WHOLE spaced qualified name; "
             + "value: " + SourceMetadataScannerTextLayer02.parameterType(
                 "@jakarta . inject . Inject Helper232 h"));
-    // (b) State:157 INJECT_FIELD — the CAPTURED type group (3) is the
+    // (b) the INJECT_FIELD pattern — the CAPTURED type group (3) is the
     // declared type (probed pre-fix: `. inject . Inject Helper').
     java.util.regex.Matcher injectField =
         SourceMetadataScannerState.INJECT_FIELD
@@ -21499,9 +21551,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("Inject",
         SourceMetadataScannerTextLayer06.simpleName("jakarta.inject.Inject"),
         "(d-control) byte-identical for compact spellings");
-    // (e) the constructor-extractor pair (FIS:498 + TextLayer11:31):
+    // (e) the constructor-extractor pair (constructorInfos +
+    // extractConstructors):
     // the spaced-qualified @Inject constructor MINTS its injection
-    // fact (pre-fix FIS:498 captured an EMPTY annotation block and
+    // fact (pre-fix constructorInfos captured an EMPTY annotation block and
     // the fact was lost — the incomplete-scan defect class).
     Path root = quarkusRoot("quarkus-k232e/src/main/java");
     write(root, "demo/Helper232.java", """
@@ -21524,8 +21577,8 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "(e) the spaced-qualified @Inject constructor MINTS its "
             + "injection fact — the annotation block is captured whole "
-            + "(pre-fix FIS:498's block was EMPTY and the fact was "
-            + "silently lost, TextLayer11:31's match missing entirely); "
+            + "(pre-fix constructorInfos' block was EMPTY and the fact was "
+            + "silently lost, extractConstructors' match missing entirely); "
             + "facts: " + injectionsFor(facts));
   }
 

@@ -21,7 +21,7 @@ abstract class SourceMetadataScannerReflectionLayer02 extends SourceMetadataScan
   // the former compact-only @[A-Za-z_][\w.]* backtracked one character
   // on a spaced qualified annotation (@jakarta . inject . Inject
   // Helper dep;) and the type capture started INSIDE the first
-  // segment (probed: captured type `a' — the State:157 captured-group
+  // segment (probed: captured type `a' — the INJECT_FIELD captured-group
   // corruption class, with false-attribution potential against a
   // real short type name; a presence probe returns a FALSE exemption,
   // so the pinned cell asserts the captured VALUE).

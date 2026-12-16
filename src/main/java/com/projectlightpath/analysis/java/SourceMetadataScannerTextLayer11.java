@@ -27,7 +27,7 @@ static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource
     List<MethodInfo> result = new ArrayList<>();
     for (TypeInfo type : typeDeclarations(file)) {
       // #280 R15 T7 (4935586449): the per-segment LINEAR annotation
-      // arm — the FIS:498 arm's form, ONE shared extraction class.
+      // arm — the FrameworkInjectionScanning.constructorInfos arm's form, ONE shared extraction class.
       // Probed pre-fix: a spaced qualified constructor annotation
       // broke the quoted-name continuation and the constructor was
       // GENUINELY unextracted here (no match at all — the FIS:498 arm
