@@ -326,16 +326,26 @@ final class WildcardBindingUniverse {
   }
 
   /** The kind of the type directly enclosing one member declaration. */
+  /**
+   * The kind of the type DIRECTLY enclosing one member declaration —
+   * the deepest qualifying encloser (the greatest start), not the
+   * outermost (the fresh-eyes MAJOR-2 fix: at nesting depth >= 2 the
+   * first match in source order is an ancestor, and an
+   * interface-enclosed member read through its class ancestor missed
+   * the JLS 9.x implicit-public rule).
+   */
   static String declaringKind(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member) {
+    SourceMetadataScannerState.TypeInfo deepest = null;
     for (SourceMetadataScannerState.TypeInfo outer
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (outer.start() < member.start() && member.start() < outer.end()) {
-        return outer.kind();
+      if (outer.start() < member.start() && member.start() < outer.end()
+          && (deepest == null || outer.start() > deepest.start())) {
+        deepest = outer;
       }
     }
-    return "";
+    return deepest == null ? "" : deepest.kind();
   }
 
   // ------------------------------------------------------------------
