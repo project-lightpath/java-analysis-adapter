@@ -629,3 +629,30 @@ left one actionable follow-up:
 Gates at `7a895ac7`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 108/108 (logs
 `/tmp/269-adapter-test-16.log`, `/tmp/269-java-lint-16.log`).
+
+## CodeRabbit re-review round 15 (head d1e509ec, 01:19Z)
+
+Two findings on the still-open threads — fixed in GREEN_269q
+(`92f9f2aa`, RED_269q `dcb9c23f` before it with both cells verified
+red):
+
+1. **Instance-recognized factories** (Major, FactoryBean-producer
+   thread): the factory classification in BOTH passes now also checks
+   the REGISTERED SINGLETON INSTANCE for FactoryBean assignability —
+   `@Bean Maker widget()` returning a `DemoFactory implements Maker,
+   FactoryBean<Widget>` routes to the CR3 product checks without
+   creating the product; a non-singleton product abstains the
+   candidate row AND the binding (H73). The declared producer identity
+   stays separate from that decision; the observable singleton
+   repository path is untouched.
+2. **Multi-@Autowired constructor ambiguity** (Rule F thread): Spring
+   treats every `@Autowired` constructor as a candidate, whatever its
+   visibility, and picks the most-satisfiable — with more than one the
+   selection is unidentifiable through the erased surface and the
+   whole constructor path abstains (H74); fields and methods keep
+   scanning; the single-@Autowired path and Rule F's no-arg check are
+   unchanged.
+
+Gates at `92f9f2aa`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 110/110 (logs
+`/tmp/269-adapter-test-17.log`, `/tmp/269-java-lint-17.log`).
