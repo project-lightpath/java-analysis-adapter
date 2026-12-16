@@ -305,17 +305,23 @@ final class FrameworkRouteScanning {
         // route carries the CORRECT path — and the marker below stays
         // off (the cross-file residual is closed; only UNPROVABLE
         // shapes keep it).
-        List<String> trustedMethodPathArguments =
-            AnnotationSurfaceWildcard.trustedArguments(
-                methodPathRow, scanner, file, request.methodOwner(),
-                method.annotationBlock(), method);
-        List<String> effectiveMethodPathArguments =
-            trustedMethodPathArguments != null
-                ? trustedMethodPathArguments
-                : methodPathArguments;
+        // R7-5: the trusted-argument calculation (the full-universe
+        // adjudication) runs ONLY when the mirror supplied no value —
+        // lazily inside orElseGet, behavior-identical (the ladder is
+        // side-effect-free; its evidence is fact-level only).
         methodPaths = outcome.value()
-            .orElseGet(() -> AnnotationSurfaceRegistry
-                .pathValuesFromArguments(effectiveMethodPathArguments));
+            .orElseGet(() -> {
+              List<String> trustedMethodPathArguments =
+                  AnnotationSurfaceWildcard.trustedArguments(
+                      methodPathRow, scanner, file, request.methodOwner(),
+                      method.annotationBlock(), method);
+              List<String> effectiveMethodPathArguments =
+                  trustedMethodPathArguments != null
+                      ? trustedMethodPathArguments
+                      : methodPathArguments;
+              return AnnotationSurfaceRegistry
+                  .pathValuesFromArguments(effectiveMethodPathArguments);
+            });
         methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
         // The marker fires only when the MIRROR supplied no value (round

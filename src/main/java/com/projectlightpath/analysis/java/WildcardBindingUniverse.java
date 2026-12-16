@@ -237,8 +237,18 @@ final class WildcardBindingUniverse {
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
+    // R7-15: the slice ends at the first TOP-LEVEL `implements` or
+    // `permits` (depth-aware — an annotation-argument keyword cannot
+    // end it); `extends Base implements Flag` must slice to `Base`,
+    // never parse `Base implements Flag` as one name.
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
+    if (implementsIndex >= 0
+        && (permitsIndex < 0 || implementsIndex < permitsIndex)) {
+      return implementsIndex;
+    }
     return permitsIndex >= 0 ? permitsIndex : header.length();
   }
 
@@ -272,11 +282,23 @@ final class WildcardBindingUniverse {
     if (names.size() > 1 || implementsClause) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
-    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
-        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    // R7-12 (the P12 receipt): a DECLARED direct member type of the
+    // name on the superclass resolves the name (JLS 8.5 hiding is
+    // access-independent) — the beyond-level-one abstention does not
+    // apply to the name's resolution; without one, the superclass's own
+    // clauses keep the deeper set unenumerable.
+    boolean declaredMember = SourceMetadataScanner
+        .typeDeclarations(resolved.file()).stream()
+        .anyMatch(member -> simpleName.equals(member.name())
+            && scanner.typeContaining(resolved.file(), member.start())
+                .equals(resolved.declaredName() + "$" + simpleName));
+    if (!declaredMember) {
+      String superHeader = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
+      if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
+          || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
+        return WildcardBindingResolution.Verdict.UNPROVABLE;
+      }
     }
     return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
@@ -646,6 +668,36 @@ final class WildcardBindingUniverse {
    * binds over an on-demand import). Undeclared inputs are
    * declared-absent (PLAN-264 §1a).
    */
+  /**
+   * The rung-5 TRI-STATE (the round-7 GROUP O fix): any entry FOUND ⇒
+   * SHADOWED (definite beats abstention within the rung); no FOUND and
+   * any UNREADABLE entry ⇒ UNPROVABLE (a PROVEN over an unreadable
+   * shadow consult is the CR-…197 class — the deep-unreadability the
+   * root-only health gate cannot see); all ABSENT ⇒ PROVEN_CANONICAL.
+   */
+  static WildcardBindingResolution.Verdict binaryUniverseVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    if (binaryUniverseDeclares(scanner, file, simpleName)) {
+      return WildcardBindingResolution.Verdict.SHADOWED;
+    }
+    String relative = (file.packageName().isBlank()
+        ? "" : file.packageName().replace('.', '/') + "/") + simpleName + ".class";
+    AnalysisContext context = scanner.context;
+    if (context.applicationClasses() != null
+        && binaryEntryState(context.applicationClasses(), relative)
+            == BinaryLookup.UNREADABLE) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
+    for (java.nio.file.Path entry : context.dependencyClasspath()) {
+      if (binaryEntryState(entry, relative) == BinaryLookup.UNREADABLE) {
+        return WildcardBindingResolution.Verdict.UNPROVABLE;
+      }
+    }
+    return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+  }
+
   static boolean binaryUniverseDeclares(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,

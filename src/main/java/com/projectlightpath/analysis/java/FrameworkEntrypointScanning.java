@@ -44,7 +44,8 @@ final class FrameworkEntrypointScanning {
   record AnnotationMechanism(
       List<String> canonicalNames,
       List<ClassCoAnnotation> classCoAnnotations,
-      List<String> containerNames) {
+      List<String> containerNames,
+      List<String> containerCanonicalNames) {
     AnnotationMechanism {
       canonicalNames = List.copyOf(canonicalNames);
       // Map.entry rejects null values: mechanisms without a co-annotation
@@ -53,24 +54,32 @@ final class FrameworkEntrypointScanning {
           classCoAnnotations == null ? List.of() : classCoAnnotations);
       containerNames = List.copyOf(
           containerNames == null ? List.of() : containerNames);
+      containerCanonicalNames = List.copyOf(
+          containerCanonicalNames == null ? List.of() : containerCanonicalNames);
     }
 
     static AnnotationMechanism of(String... canonicalNames) {
-      return new AnnotationMechanism(List.of(canonicalNames), List.of(), List.of());
+      return new AnnotationMechanism(List.of(canonicalNames), List.of(), List.of(), List.of());
     }
 
     static AnnotationMechanism ofContainers(
-        List<String> canonicalNames, List<String> containerNames) {
-      return new AnnotationMechanism(canonicalNames, List.of(), containerNames);
+        List<String> canonicalNames,
+        List<String> containerNames,
+        List<String> containerCanonicalNames) {
+      return new AnnotationMechanism(
+          canonicalNames, List.of(), containerNames, containerCanonicalNames);
     }
   }
 
   /** A class-level annotation required on the declaring type (any-of). */
   record ClassCoAnnotation(
-      String simpleName, List<String> canonicalNames, List<String> containerNames) {
+      String simpleName,
+      List<String> canonicalNames,
+      List<String> containerNames,
+      List<String> containerCanonicalNames) {
 
     static ClassCoAnnotation of(String simpleName, List<String> canonicalNames) {
-      return new ClassCoAnnotation(simpleName, canonicalNames, List.of());
+      return new ClassCoAnnotation(simpleName, canonicalNames, List.of(), List.of());
     }
   }
 
@@ -96,13 +105,16 @@ final class FrameworkEntrypointScanning {
       Map.ofEntries(
           Map.entry("KafkaListener", AnnotationMechanism.ofContainers(
               List.of("org.springframework.kafka.annotation.KafkaListener"),
-              List.of("KafkaListeners"))),
+              List.of("KafkaListeners"),
+              List.of("org.springframework.kafka.annotation.KafkaListeners"))),
           Map.entry("RabbitListener", AnnotationMechanism.ofContainers(
               List.of("org.springframework.amqp.rabbit.annotation.RabbitListener"),
-              List.of("RabbitListeners"))),
+              List.of("RabbitListeners"),
+              List.of("org.springframework.amqp.rabbit.annotation.RabbitListeners"))),
           Map.entry("JmsListener", AnnotationMechanism.ofContainers(
               List.of("org.springframework.jms.annotation.JmsListener"),
-              List.of("JmsListeners"))),
+              List.of("JmsListeners"),
+              List.of("org.springframework.jms.annotation.JmsListeners"))),
           Map.entry("EventListener", AnnotationMechanism.of(
               "org.springframework.context.event.EventListener")),
           Map.entry("StreamListener", AnnotationMechanism.of(
@@ -113,12 +125,16 @@ final class FrameworkEntrypointScanning {
               List.of("org.springframework.amqp.rabbit.annotation.RabbitHandler"),
               List.of(new ClassCoAnnotation("RabbitListener",
                   List.of("org.springframework.amqp.rabbit.annotation.RabbitListener"),
-                  List.of("RabbitListeners"))), List.of())),
+                  List.of("RabbitListeners"),
+                  List.of("org.springframework.amqp.rabbit.annotation.RabbitListeners"))),
+              List.of(), List.of())),
           Map.entry("KafkaHandler", new AnnotationMechanism(
               List.of("org.springframework.kafka.annotation.KafkaHandler"),
               List.of(new ClassCoAnnotation("KafkaListener",
                   List.of("org.springframework.kafka.annotation.KafkaListener"),
-                  List.of("KafkaListeners"))), List.of())),
+                  List.of("KafkaListeners"),
+                  List.of("org.springframework.kafka.annotation.KafkaListeners"))),
+              List.of(), List.of())),
           Map.entry("TransactionalEventListener", AnnotationMechanism.of(
               "org.springframework.transaction.event.TransactionalEventListener")),
           Map.entry("MessageMapping", new AnnotationMechanism(
@@ -151,7 +167,8 @@ final class FrameworkEntrypointScanning {
   private static final Map<String, AnnotationMechanism> SPRING_SCHEDULED_ANNOTATIONS =
       Map.of("Scheduled", AnnotationMechanism.ofContainers(
           List.of("org.springframework.scheduling.annotation.Scheduled"),
-          List.of("Schedules")));
+          List.of("Schedules"),
+          List.of("org.springframework.scheduling.annotation.Schedules")));
 
   /**
    * Quarkus scheduled-task annotation with its canonical names.
@@ -318,7 +335,7 @@ final class FrameworkEntrypointScanning {
                         method.parameters())))
             : method.annotationBlock();
         addMatchingMechanisms(scanner, file, method, declaringType, annotations,
-            block, kind, result);
+            block, kind, parameterPosition, result);
       }
     }
     return List.copyOf(result);
@@ -333,6 +350,7 @@ final class FrameworkEntrypointScanning {
       Map<String, AnnotationMechanism> annotations,
       String block,
       String kind,
+      boolean parameterPosition,
       List<SourceMetadataScannerState.FrameworkEntrypointMethod> result) {
     for (Map.Entry<String, AnnotationMechanism> entry : annotations.entrySet()) {
       // Evidence symbols preserve the exact source spellings (a fully
@@ -345,7 +363,9 @@ final class FrameworkEntrypointScanning {
               new WildcardBindingResolution.OccurrenceQuery(
                   declaringType, block, entry.getKey(),
                   Set.copyOf(entry.getValue().canonicalNames()), false, method,
-                  Set.copyOf(entry.getValue().containerNames())))
+                  Set.copyOf(entry.getValue().containerNames()),
+                  Set.copyOf(entry.getValue().containerCanonicalNames()),
+                  parameterPosition))
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -377,7 +397,9 @@ final class FrameworkEntrypointScanning {
               new WildcardBindingResolution.OccurrenceQuery(
                   declaringType, classBlock, coAnnotation.simpleName(),
                   Set.copyOf(coAnnotation.canonicalNames()), true, null,
-                  Set.copyOf(coAnnotation.containerNames()))).isEmpty()) {
+                  Set.copyOf(coAnnotation.containerNames()),
+                  Set.copyOf(coAnnotation.containerCanonicalNames()),
+                  false)).isEmpty()) {
         return true;
       }
     }

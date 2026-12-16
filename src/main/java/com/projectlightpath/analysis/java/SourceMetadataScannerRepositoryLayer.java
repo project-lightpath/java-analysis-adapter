@@ -167,9 +167,24 @@ abstract class SourceMetadataScannerRepositoryLayer
   // the hand-rolled wildcard arm (the ladder's rungs 2/4 replace them;
   // UnusedPrivateMethod confirmed the orphaning at the lint gate).
 
-  /** Checks for a bare @Query spelling (not a qualified or lookalike name). */
+  /**
+   * Checks for a bare, APPLIED @Query spelling — not qualified, not a
+   * lookalike name (`@Query$Other` never inner-matches: the R7-11
+   * identifier boundary), and not a value nested inside another
+   * annotation's arguments (the R7-8 applied-position check —
+   * `@Carrier(@Query(...))` is not a query override).
+   */
   private static boolean bareQuerySpelling(String block) {
-    return java.util.regex.Pattern.compile("@Query\\b")
-        .matcher(stripComments(maskStringLiterals(block == null ? "" : block))).find();
+    String cleaned = stripComments(maskStringLiterals(block == null ? "" : block));
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(cleaned, "Query")) {
+      if (!SourceMetadataScanner.annotationType(occurrence.source()).equals("Query")) {
+        continue;
+      }
+      if (SourceMetadataScannerTextLayer09.appliedToEnd(cleaned, occurrence)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

@@ -62,22 +62,19 @@ final class WildcardBindingSuppliers {
         scanner, prefixFile.get(), declared, simpleName, importerPackage)) {
       return StaticImportKind.TYPE;
     }
+    // R7-12 (the P12 receipt): a declared direct member type of the
+    // name HIDES every inherited member for the import (JLS 8.5,
+    // access-independent) — the inherited consult never runs; the
+    // field/error arms decide.
+    if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
+      return accessibleStaticFieldOnPrefix(
+          scanner, prefixFile.get(), declared, simpleName, importerPackage)
+              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
+    }
     StaticImportKind inherited = prefixHierarchyKind(
         scanner, prefixFile.get(), declared, simpleName, importerPackage);
     if (inherited != StaticImportKind.FIELD_OR_ERROR) {
       return inherited;
-    }
-    if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
-      // A declared member type of the name exists but is neither
-      // importable (inaccessible — P7/P10) nor static-eligible
-      // (P2c-4): import-line-error territory — UNLESS an accessible
-      // static FIELD of the name imports cleanly (the batch-1
-      // refinement: the abstain applies only when the member is the
-      // import's ONLY name candidate), in which case the field binds
-      // and the ladder continues.
-      return accessibleStaticFieldOnPrefix(
-          scanner, prefixFile.get(), declared, simpleName, importerPackage)
-              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
     }
     return StaticImportKind.FIELD_OR_ERROR;
   }
@@ -303,19 +300,55 @@ final class WildcardBindingSuppliers {
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
         continue;
       }
-      String before = masked.substring(
+      // R7-13: the declaration must sit at the TYPE's member level —
+      // a method-body local or a static-initializer local never
+      // qualifies (the brace depth at the declarator equals the depth
+      // just inside the type's body opening, the TextLayer13
+      // containment precedent).
+      if (!isAtMemberLevel(typeFile, declared, masked, nameAt)) {
+        continue;
+      }
+      // R7-14: the COMPLETE declarator modifier list (annotation-aware
+      // through the previous-delimiter window) — `static public String
+      // Path` reads the same as `public static String Path`.
+      String modifiers = masked.substring(
           Math.max(masked.lastIndexOf(';', staticAt) + 1,
               Math.max(masked.lastIndexOf('{', staticAt) + 1,
                   masked.lastIndexOf('}', staticAt) + 1)),
-          staticAt);
-      if (before.contains("private")) {
+          nameAt);
+      if (modifiers.contains("private")) {
         continue;
       }
-      if (before.contains("public") || typeFile.packageName().equals(importerPackage)) {
+      if (modifiers.contains("public") || typeFile.packageName().equals(importerPackage)) {
         return true;
       }
     }
     return false;
+  }
+
+  /** True when the position sits at the declared type's own member level. */
+  private static boolean isAtMemberLevel(
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String masked,
+      int position) {
+    String simple = declared.substring(declared.lastIndexOf('$') + 1);
+    SourceMetadataScannerState.TypeInfo owner = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(typeFile)) {
+      if (simple.equals(type.name())) {
+        owner = type;
+        break;
+      }
+    }
+    if (owner == null) {
+      return false;
+    }
+    int opening =
+        SourceMetadataScannerTextLayer03.typeBodyOpening(masked, owner.start());
+    return opening >= 0
+        && SourceMetadataScannerTextLayer02.braceDepthAt(masked, position)
+            == SourceMetadataScannerTextLayer02.braceDepthAt(masked, opening + 1);
   }
 
   /**
@@ -720,10 +753,10 @@ final class WildcardBindingSuppliers {
     // (`import static other.$Holder.*;` is legal and supplies — P5).
     java.util.regex.Matcher staticOnDemand = java.util.regex.Pattern
         .compile("(?m)\\bimport\\s+static\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\.\\*\\s*;")
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*\\.\\s*\\*\\s*;")
         .matcher(masked);
     while (staticOnDemand.find()) {
-      String base = staticOnDemand.group(1);
+      String base = staticOnDemand.group(1).replaceAll("\\s+", "");
       Optional<SourceMetadataScannerState.SourceFile> baseFile =
           WildcardBindingUniverse.resolveQualified(scanner, base);
       if (baseFile.isEmpty()) {

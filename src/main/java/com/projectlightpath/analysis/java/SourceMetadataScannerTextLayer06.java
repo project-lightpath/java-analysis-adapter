@@ -79,12 +79,15 @@ static Set<String> onDemandImportPackages(SourceFile sourceFile) {
 static List<String> extractImportedNames(String source) {
     // R4-11/fold-6: Java identifier classes in every qualified segment
     // (`import other.$Holder.Child;` is legal — the P5 family).
+    // R7-10: whitespace is legal around every dot (JLS 3.5) — segments
+    // tolerate it and the cached value is whitespace-stripped (byte-identical
+    // for whitespace-free imports, the #268/#283 pins safe).
     Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\s*;")
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
-      result.add(matcher.group(1));
+      result.add(matcher.group(1).replaceAll("\\s+", ""));
     }
     return List.copyOf(result);
   }
@@ -92,11 +95,11 @@ static List<String> extractImportedNames(String source) {
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
     Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\.\\*\\s*;")
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*\\.\\s*\\*\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
-      packages.add(matcher.group(1));
+      packages.add(matcher.group(1).replaceAll("\\s+", ""));
     }
     return Collections.unmodifiableSet(packages);
   }

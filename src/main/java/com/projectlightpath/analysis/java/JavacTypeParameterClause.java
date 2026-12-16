@@ -18,6 +18,12 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
+    // R7-6: the empty-parameter guard runs BEFORE the whole-file mask
+    // (the round-7 perf fold — a no-arg method never pays the mask);
+    // the masked overload keeps the callers that already hold a mask.
+    if (declaration.parameters() == null || declaration.parameters().isEmpty()) {
+      return none();
+    }
     return parse(
         SourceMetadataScanner.maskStringLiterals(
             SourceMetadataScanner.stripComments(file.source())),

@@ -108,6 +108,23 @@ final class WildcardBindingResolution {
    */
   static Verdict adjudicate(
       Site site, String simpleName, Set<String> canonical) {
+    // R7-9 (the round-7 GROUP N fold): the entry gate's UNKNOWN
+    // abstention is COLLECTED and POISONS every definite exit — a
+    // SHADOWED or PROVEN over a possibly-error-typed site (the import
+    // line errored; the recovered binding is unverifiable, the P15a
+    // receipt) degrades to UNPROVABLE. CR-…148's no-false-DEFINITE
+    // protection stands; the route lane renders both identically.
+    boolean[] entryAbstained = {false};
+    Verdict verdict = adjudicateRaw(site, simpleName, canonical, entryAbstained);
+    if (entryAbstained[0]
+        && (verdict == Verdict.SHADOWED || verdict == Verdict.PROVEN_CANONICAL)) {
+      return Verdict.UNPROVABLE;
+    }
+    return verdict;
+  }
+
+  private static Verdict adjudicateRaw(
+      Site site, String simpleName, Set<String> canonical, boolean[] entryAbstained) {
     SourceMetadataScanner scanner = site.scanner();
     SourceMetadataScannerState.SourceFile file = site.file();
     String owner = site.owner();
@@ -116,7 +133,7 @@ final class WildcardBindingResolution {
     SourceMetadataScannerState.MethodInfo method = site.method();
     // Rung 1 — the entry gate (tri-state: NOT_WILDCARD_BOUND, the
     // static-import abstention, or null to continue).
-    Verdict entry = entryGate(scanner, file, rawBlock, simpleName, canonical);
+    Verdict entry = entryGate(scanner, file, rawBlock, simpleName, canonical, entryAbstained);
     if (entry != null) {
       return entry;
     }
@@ -157,9 +174,14 @@ final class WildcardBindingResolution {
     if (inherited != Verdict.PROVEN_CANONICAL) {
       return inherited;
     }
-    // Rung 5 — the same-package BINARY shadow.
-    if (WildcardBindingUniverse.binaryUniverseDeclares(scanner, file, simpleName)) {
-      return Verdict.SHADOWED;
+    // Rung 5 — the same-package BINARY shadow, tri-state (R7-16): a
+    // FOUND entry shadows; an UNREADABLE entry (deep-unreadability the
+    // root-only health gate cannot see) degrades — never a PROVEN over
+    // an unreadable shadow consult.
+    WildcardBindingResolution.Verdict binary =
+        WildcardBindingUniverse.binaryUniverseVerdict(scanner, file, simpleName);
+    if (binary != Verdict.PROVEN_CANONICAL) {
+      return binary;
     }
     // Rung 6 — the competing on-demand suppliers.
     if (WildcardBindingUniverse
@@ -195,7 +217,8 @@ final class WildcardBindingResolution {
       SourceMetadataScannerState.SourceFile file,
       String rawBlock,
       String simpleName,
-      Set<String> canonical) {
+      Set<String> canonical,
+      boolean[] entryAbstained) {
     boolean simplePresent = SourceMetadataScanner
         .annotationOccurrences(rawBlock, simpleName).stream()
         .anyMatch(occurrence -> SourceMetadataScanner
@@ -222,7 +245,10 @@ final class WildcardBindingResolution {
         return Verdict.NOT_WILDCARD_BOUND;
       }
       if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
-        return Verdict.UNPROVABLE;
+        // R7-9: the abstention is COLLECTED — the rungs continue for
+        // the abstention's precision, the poison wrapper degrades any
+        // definite answer (never a mint over an UNKNOWN site).
+        entryAbstained[0] = true;
       }
     }
     return null;
@@ -241,12 +267,14 @@ final class WildcardBindingResolution {
     List<String> result = new ArrayList<>();
     // R4-11/fold-6: Java identifier classes in every qualified segment
     // (`import static other.$Holder.Query;` is legal — P5).
+    // R7-1: whitespace is legal around every dot (JLS 3.5/7.5); the
+    // captured prefix is whitespace-stripped.
     Matcher matcher = Pattern
         .compile("(?m)\\bimport\\s+static\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*)\\s*;")
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1);
+      String imported = matcher.group(1).replaceAll("\\s+", "");
       if (imported.substring(imported.lastIndexOf('.') + 1).equals(simpleName)) {
         result.add(imported.substring(0, imported.lastIndexOf('.')));
       }
@@ -264,7 +292,13 @@ final class WildcardBindingResolution {
    * SHADOWED and UNPROVABLE keep the strict decline; the fail-safe
    * direction for the fact-minting lanes).
    */
-  /** One widened-occurrence query (the Site parameter-list precedent). */
+  /**
+   * One widened-occurrence query (the Site parameter-list precedent).
+   * {@code containerCanonicalNames} carries the repeatable containers'
+   * FQNs beside their simple names (the round-7 GROUP L identity
+   * check); {@code parameterMode} selects the parameter-applied rule
+   * (GROUP K) over the declaration walk.
+   */
   record OccurrenceQuery(
       String owner,
       String block,
@@ -272,7 +306,9 @@ final class WildcardBindingResolution {
       Set<String> canonical,
       boolean headerScoped,
       SourceMetadataScannerState.MethodInfo method,
-      Set<String> containerNames) {}
+      Set<String> containerNames,
+      Set<String> containerCanonicalNames,
+      boolean parameterMode) {}
 
   static List<SourceMetadataScannerState.AnnotationOccurrence>
       canonicalOccurrencesResolved(
@@ -308,12 +344,66 @@ final class WildcardBindingResolution {
           // nested inside another annotation's arguments is not an
           // application; the repeatable-container carve-out admits
           // the container's contained annotations (@KafkaListeners).
-          return SourceMetadataScannerTextLayer09.appliedToEnd(
-                     query.block(), occurrence)
-              || SourceMetadataScannerTextLayer09.containedByContainer(
-                  query.block(), occurrence, query.containerNames());
+          return appliedForQuery(query, occurrence)
+              || qualifiedOrProvenContainer(scanner, file, query, occurrence);
         })
         .toList();
+  }
+
+  /** The mode-selected applied-position check: parameter or declaration. */
+  private static boolean appliedForQuery(
+      OccurrenceQuery query,
+      SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    return query.parameterMode()
+        ? SourceMetadataScannerTextLayer09.appliedToParameter(
+            query.block(), occurrence)
+        : SourceMetadataScannerTextLayer09.appliedToEnd(
+            query.block(), occurrence);
+  }
+
+  /**
+   * The repeatable-container carve-out with IDENTITY (the round-7
+   * GROUP L fix): the IMMEDIATELY enclosing container-set occurrence
+   * must itself be applied AND either canonically spelled (its source
+   * carries the container FQN) or its own wildcard binding PROVEN by
+   * the ladder — a user-defined same-named container qualifies
+   * nothing. Bounded: adjudicate never re-enters this filter.
+   */
+  private static boolean qualifiedOrProvenContainer(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      OccurrenceQuery query,
+      SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    if (query.containerNames().isEmpty() || occurrence.start() < 0) {
+      return false;
+    }
+    SourceMetadataScannerState.AnnotationOccurrence innermost = null;
+    for (String containerName : query.containerNames()) {
+      for (SourceMetadataScannerState.AnnotationOccurrence container
+          : SourceMetadataScanner.annotationOccurrences(query.block(), containerName)) {
+        if (container.start() < occurrence.start()
+            && occurrence.end() <= container.end()
+            && (innermost == null || container.start() > innermost.start())) {
+          innermost = container;
+        }
+      }
+    }
+    if (innermost == null || !appliedForQuery(query, innermost)) {
+      return false;
+    }
+    String source = innermost.source();
+    for (String canonicalContainer : query.containerCanonicalNames()) {
+      if (source.startsWith("@" + canonicalContainer)
+          || ("@" + canonicalContainer + " ").regionMatches(
+              0, source, 0, Math.min(source.length(), canonicalContainer.length() + 2))) {
+        return true;
+      }
+    }
+    return adjudicate(
+        new Site(scanner, file, query.owner(), query.block(),
+            query.headerScoped(), query.headerScoped(), query.method()),
+        query.containerNames().iterator().next(),
+        query.containerCanonicalNames()) == Verdict.PROVEN_CANONICAL;
   }
 
   // ------------------------------------------------------------------
@@ -355,8 +445,12 @@ final class WildcardBindingResolution {
       // unestablishable boundary abstains, fail closed.
       String methodMasked =
           SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+      // R7-7: whitespace-only parameter text (`findAll( )`) is the
+      // no-argument shape — the dedicated anchor, never the ordinary
+      // parser (whose parameter-list anchor would bind inside a
+      // leading annotation's qualified name).
       JavacTypeParameterClause clause =
-          method.parameters() == null || method.parameters().isEmpty()
+          method.parameters() == null || method.parameters().isBlank()
               ? JavacTypeParameterClause.parseNoArgument(methodMasked, method, method.name())
               : JavacTypeParameterClause.parse(methodMasked, method, method.name());
       if (clause.names().contains(simpleName)) {

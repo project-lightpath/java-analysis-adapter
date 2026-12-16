@@ -23,8 +23,12 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
     Matcher matcher = Pattern.compile(
+        // R7-11: the name ends at a JAVA IDENTIFIER boundary, never the
+        // regex word boundary — `$` is an identifier part (`@Vetoed$Other`
+        // is a different annotation) and a trailing `.` is a qualified
+        // continuation (`@demo.Vetoed.Other` never inner-matches).
         "@(?:[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*\\.)?"
-            + Pattern.quote(name) + "\\b").matcher(searchSource);
+            + Pattern.quote(name) + "(?![\\p{javaJavaIdentifierPart}.])").matcher(searchSource);
     while (matcher.find()) {
       int occurrenceStart = matcher.start();
       int end = matcher.end();
@@ -135,6 +139,55 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
       cursor++;
     }
     return cursor;
+  }
+
+  /**
+   * The PARAMETER-APPLIED check (the round-7 GROUP K rule): an
+   * occurrence on a parameter is applied iff BOTH the paren depth AND
+   * the angle-bracket depth at its start — computed over the block
+   * from its beginning, over the same stripped/masked string the scan
+   * builds — are ZERO (a value-nested occurrence sits inside its
+   * annotation's argument parens; a type-argument annotation sits
+   * inside angle brackets), AND the forward walk (the shared
+   * vocabulary, the angle state seeded) reaches the parameter's own
+   * boundary: a depth-zero comma or the list end.
+   */
+  static boolean appliedToParameter(String block, AnnotationOccurrence occurrence) {
+    String source = stripComments(block == null ? "" : block);
+    int[] depths = blockDepthsAt(source, occurrence.start());
+    if (depths[0] != 0 || depths[1] != 0) {
+      return false;
+    }
+    int[] state = {occurrence.end(), depths[1]};
+    while (state[0] < source.length()) {
+      char current = source.charAt(state[0]);
+      if (current == ',' && state[1] == 0) {
+        return true;
+      }
+      if (!appliedScanStep(source, state)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** The paren and angle depths at one position, from the string's start. */
+  private static int[] blockDepthsAt(String source, int position) {
+    int parenDepth = 0;
+    int angleDepth = 0;
+    for (int index = 0; index < position && index < source.length(); index++) {
+      char current = source.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '<') {
+        angleDepth++;
+      } else if (current == '>') {
+        angleDepth = Math.max(0, angleDepth - 1);
+      }
+    }
+    return new int[] {parenDepth, angleDepth};
   }
 
   private static final List<String> APPLIED_SCAN_MODIFIERS = List.of(
