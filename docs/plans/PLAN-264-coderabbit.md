@@ -435,3 +435,138 @@ NAMESAKE; the same-name overload pair; the inherited-static-import kind;
 the qualified-vs-top-level simple-name collision; the cross-package
 package-private non-supplier; the type-branch inherited member; the
 unreadable-child-directory health degradation (root-skipped).
+
+## ROUND 4 (CodeRabbit's full re-review of 0c5e963f, 2026-12-16 11:53Z)
+
+16 findings (5 Major, 11 Minor), review run
+`e4c40131-8219-4000-a798-880620df29a3`. Triage (each verified against
+the tree at 0c5e963f before acceptance; javac probes listed per group):
+
+| # | ID | Finding | Verdict | Group |
+|---|----|---------|---------|-------|
+| R4-1 | …9055 | The WIDENED occurrence arm admits annotation VALUES (`@Carrier(@KafkaListener(…))` emits a listener fact; a class-level `@Carrier(@RabbitListener(…))` satisfies the co-annotation gate) — `annotationOccurrences` is a raw name scan, the strict scan's applied-position discipline is dropped in the widened arm | VALID (tree-verified: WBR:286-292 filters only the name; TextLayer09:21-46 scans argument interiors) | A |
+| R4-2 | …9085 | `singleStaticImportKind`'s TYPE arms never check IMPORTER accessibility — `hasDirectMember` has no access context at all; the inherited arm passes `null` accessibilityPackage (the PREFIX's package) | VALID | B |
+| R4-3 | …9091 | The same consult walks LEXICAL ENCLOSING types (`inheritedMemberAdjudication` `$`-splits the prefix) — `import static Holder.Child.Query` must consult only the prefix's own hierarchy | VALID (tree-verified: WBS:62-64 → WBU:84-106 splits on `$`) | B |
+| R4-4 | …9104 | Static-import paths admit NON-STATIC member classes — `Holder { public class Query {} public static String Query; }` makes `import static other.Holder.Query` import the FIELD, the gate returns TYPE | VALID pending P2 (staticness filter on the static-import TYPE arms only; implicitly-static member types preserved; plain type-on-demand unchanged) | B |
+| R4-5 | …9189 | Superclass resolution for a SIMPLE spelling never consults the LEXICAL scope — `Usage extends Base` inside `Outer` binds nested `Outer.Base` (JLS 6.4.1 inherited-member scope) before any import or same-package type; the current code picks the top-level namesake | VALID pending P4 (lexical-first, abstain when the scope cannot be established) | E |
+| R4-6 | …9115 | Binary lookups use `prefix.replace('.','/')` only — a nested prefix's classfile is `Holder$Child.class`; both the type-branch lookup and the fallback member lookup miss nested prefixes | VALID (boundary class per AGENTS: `$`-overlap probed) | C |
+| R4-7 | …9129 | `binaryDeclared` counts MISSING dependency entries as searched — an absent optional JAR flips the §1a carve-out; only AVAILABLE inputs may count (an all-missing list behaves as the empty classpath) | VALID (tree-verified: WBS:286-293 vs WBR:516-521's `Files.exists` skip) | C |
+| R4-8 | …9129(line 261) | `isPublic`'s 200-char window truncates the modifier prefix — `public` + 250 spaces + `@interface Path` reads non-public | VALID | D |
+| R4-9 | …9138 | The same window's boundary scan stops at the `{`/`}` INSIDE an annotation argument (`public @SuppressWarnings({"x"}) @interface Path`) — `public` lands after the boundary and is excluded | VALID | D |
+| R4-10 | …9155 | Protected cross-package members count as competing-import suppliers — CodeRabbit's own probe text is self-contradictory (claims the member "does not supply", then reports javac ACCEPTED it through both import forms) | VALID — probe P1 confirms the fix direction: javac binds the canonical with the protected member present (no ambiguity) and errors only on the PUBLIC control; same-package protected stays a supplier | H |
+| R4-11 | …9163 | Both static-import extractors reject `$` in qualified segments (`[A-Za-z_][\w.]*` — `\w` has no `$`) — `import static other.$Holder.*;` is skipped | VALID (P5 regex probe + javac legality probe) | G |
+| R4-12 | …9178 | Owner chains are built from `$`-split NAMES, not declaration containment — a top-level type literally named `Usage$Nested` borrows a SIBLING `Usage`'s supertypes/clauses (WBU:98 split, WBR:373 split; the positional helper TextLayer12:204-226 exists) | VALID | F |
+| R4-13 | …9199 | `unresolvableChain`/`unresolvableOwner` classify `.*\$\d.*` owners as unresolvable — `Usage$1` is a legal DECLARED top-level name and TypeInfos never include actual local/anonymous classes, so a `$digit` segment is always a declared name | VALID (reachability argued in the plan: owner strings are built by `typeContaining` from declared names only) | F |
+| R4-14 | …9204 | The `ownerChainLevelNotFoundIsClear` cell's owner `Usage` is FOUND in the fixture — the missing-declaration return (`classTypeParameterNames` → `Set.of()`) is never reached; the cell pins nothing | VALID (test cell rework; a missing level needs a declared `Usage$Nested`-shaped owner — synergy with R4-12) | T |
+| R4-15 | …9213 | The `definiteShadowBeatsTypeParameterAbstention` cell's no-arg `java.util.List<Account> findAll()` parses to `none()` (recognizable declarator, no clause), NOT an abstention — the definite-beats-abstention discipline is unpinned | VALID (tree-verified: prefixEnd stops at `java`, charAt != '<' → none()) | T |
+| R4-16 | …9072 | The no-arg anchor can bind INSIDE a leading annotation (`@Query @meta.findAll()` anchors at the annotation's `findAll()`) when MethodInfo extraction includes leading annotations | VALID pending P3 (anchor must locate the declarator OUTSIDE annotation syntax; preserve `\s*` tolerance) | B′ (clause-parser) |
+
+Fix groups (consolidated):
+
+- **GROUP A (R4-1)** — the widened arm's occurrence selection: applied
+  annotations only. The widened `canonicalOccurrencesResolved` arm
+  replaces the raw `annotationOccurrences` name filter with a
+  position-disciplined selection: an occurrence qualifies when the
+  text immediately after its argument list (if any) reaches the
+  declaration — the same applied-position semantics the strict scan
+  uses — REPEATABLE CONTAINERS (`@KafkaListeners({@KafkaListener(…)})`)
+  preserved by the existing container-unwrapping discipline. The
+  co-annotation gate (FES:348-351) rides the same shared selection.
+- **GROUP B (R4-2/3/4)** — the static-import kind gate: (i) the direct
+  member arm gains an importer-accessibility consult
+  (`file.packageName()`, the `accessibleMemberSupplies` discipline);
+  (ii) the inherited arm consults `levelInheritedVerdict` on the PREFIX
+  ONLY (no `$`-split enclosing walk) with the importer's package, an
+  unenumerable hierarchy ⇒ UNKNOWN; (iii) both TYPE arms require a
+  member type ELIGIBLE for static import — explicitly or implicitly
+  static (`static` modifier, or an interface/enum member kind) — a
+  non-static member class is FIELD_OR_ERROR territory; plain
+  type-on-demand imports keep the R3-1 discipline unchanged.
+- **GROUP B′ (R4-16)** — `parseNoArgument` skips leading annotations
+  before anchoring: the token search region for the declarator starts
+  past the annotation syntax preceding the declarator (or equivalently
+  the anchor match must not sit inside an annotation argument list /
+  annotation-qualified name), preserving `\s*` between name and `()`.
+- **GROUP C (R4-6/7)** — the binary consults: (i) both lookups also
+  probe the `$`-nested binary spellings of the prefix
+  (`other/Holder$Child.class`, and the member fallback's
+  `other/Holder$Child/Path.class` AND `other/Holder/Child$Path.class`
+  forms — exact spellings enumerated at implementation, boundary-probed
+  per AGENTS); (ii) `binaryDeclared` is set only for AVAILABLE inputs
+  (`Files.exists` + enumerable — the health gate's own predicate), an
+  all-missing list preserving the empty-classpath (present) behavior.
+- **GROUP D (R4-8/9)** — the modifier window: read the COMPLETE prefix
+  from the previous declaration delimiter (an annotation-aware backward
+  boundary that skips balanced annotation argument groups at depth
+  zero, mirroring `declarationBoundary`'s depth discipline) to
+  `type.start()`; no character cap; `public` detected after skipping
+  the interleaved annotation syntax.
+- **GROUP E (R4-5)** — lexical superclass precedence: for a SIMPLE
+  extends-clause spelling, consult the DECLARING position's lexical
+  scope FIRST — the in-scope member types of the subclass's enclosing
+  chain (and the subclass's own header scope per JLS 6.5.5/6.4.1); a
+  unique in-scope member type resolves the superclass; an
+  unestablishable lexical scope ABSTAINS (UNPROVABLE), never falling
+  back to a package namesake or import. Qualified spellings and the
+  import/same-package fallbacks stay unchanged below the lexical rung.
+- **GROUP F (R4-12/13)** — declaration containment: the owner-chain
+  walks (WBU `inheritedMemberAdjudication`, WBR `ownerChainState`)
+  derive their levels from ACTUAL declaration containment —
+  `typeContaining` chains — not `$`-name splits; the `$digit`
+  regex classifies nothing (declared names win; the anonymous marker
+  and the declaration-based local-class check stay).
+- **GROUP G (R4-11)** — both static-import extractors
+  (`singleStaticImportPrefixes`, `staticOnDemandSupplierPresent`) accept
+  Java identifier characters (`$` included) in EVERY qualified segment.
+- **GROUP H (R4-10)** — probe P1 confirmed non-supply: cross-package
+  protected members stop counting as competing-import suppliers (the
+  `accessibleMemberSupplies` protected arm gains the importer-package
+  check, mirroring the package-private discipline); same-package
+  protected stays a supplier; the disposition comment is replaced by
+  the probe receipt.
+- **GROUP T (R4-14/15)** — two cell reworks: the missing-level cell
+  gains a declared `Usage$Nested`-shaped owner whose `Usage` prefix is
+  NOT a declared level (also pins R4-12's containment fix), and the
+  precedence cell's fixture first pins clause ABSTENTION (an
+  unparseable shape) without the same-package `Query`, then adds the
+  shadow and requires the CRUD target.
+
+Probes (pinned Temurin 17.0.21.1+2, scratch dir, deleted after) — ALL RUN, receipts:
+
+- **P1 — DONE**: `demo` importer, cross-package `protected @interface Path`
+  on `other.Holder`, plain AND static-on-demand `other.Holder.*` imports
+  plus the canonical `jakarta.ws.rs.*` wildcard: javac compiles CLEAN and
+  binds `@Path` to `jakarta.ws.rs.Path` (reflection receipt); the PUBLIC
+  control errors "reference to Path is ambiguous" (SPIKE-3 shape). The
+  protected member does NOT supply through any on-demand import form —
+  R4-10's fix (exclude cross-package protected members from the
+  competing-import supplier predicate) is CONFIRMED; same-package
+  protected stays a supplier.
+- **P2 — DONE**: `import static other.Holder.Query;` with a NON-STATIC
+  member class `Query` + a static field `Query`: javac binds the FIELD
+  ("bound: FIELD"); the static-member-class control compiles. The
+  staticness filter (R4-4) is CONFIRMED.
+- **P3 — DONE (tree)**: the METHOD extraction pattern
+  (SourceMetadataScannerState:22-23) starts its match at the leading
+  annotations, so `MethodInfo.start()` precedes `@meta.findAll()` — the
+  no-arg anchor can bind inside the annotation. R4-16 CONFIRMED.
+- **P4 — DONE**: `Outer { static class Base { @interface Scheduled }
+  static class Usage extends Base { @Scheduled static method } }` with
+  an empty same-package top-level `demo.Base` AND the canonical
+  `io.quarkus.scheduler.*` wildcard: javac binds `@Scheduled` to
+  `demo.Outer$Base$Scheduled` (reflection receipt). The lexical-first
+  superclass resolution (R4-5) is CONFIRMED.
+- **P5 — DONE**: `import static other.$Holder.*;` is LEGAL and supplies
+  its `Path` member (javac's ambiguity error names
+  `other.$Holder.Path` against `jakarta.ws.rs.Path`). The identifier
+  widening (R4-11) is CONFIRMED.
+
+RED cells (one per finding, red-first): the annotation-value FES
+non-emission (listener arm) and co-annotation gate arm; the
+private-member static-import kind (FIELD_OR_ERROR not TYPE); the
+enclosing-walk non-supply (`Holder.Child.Query` importing the field);
+the non-static member class kind; the lexical-superclass SHADOWED; the
+nested binary prefix supplier; the all-missing-classpath present; the
+250-space public modifier; the annotated public declaration; the
+`$Holder` import detection; the `Usage$Nested` sibling non-borrowing;
+the declared `Usage$1` owner proceeding; the two reworked test cells.
