@@ -151,9 +151,14 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   are the receiver-bearing CONTROL cells — none discriminates the
   A+1 arm, the REV-2 finding-2 receipt).
 - Mutations (re-derived round 3 by run; DISAMBIGUATED round 8 by
-  run — the two recipes were conflated): M61 (remove the arity
-  conjunct — revert to the R17 multiset) → K236 arm (a) only; M62
-  (the A+1-ARM kill: the tolerant pass removed entirely) → K236r
+  run — the two recipes were conflated; M61 RE-RUN round 9
+  post-fold, by run with the arm-(a) pass-through): M61 (remove
+  the arity conjunct — revert to the R17 multiset) → K236 arms
+  (a) AND (d) (the round-3 derivation confirmed: the P4d phantom
+  passes the line-only multiset a fortiori; the EVIDENCE-era
+  "K236 reds" receipt was pre-K236d and the round-8 "arm (a)
+  only" sharpening was un-run — corrected here by run); M62 (the
+  A+1-ARM kill: the tolerant pass removed entirely) → K236r
   arm (c) only (re-run against the typed helper post-fold); M63
   (the TYPE-CONJUNCT kill: name-only revert) → K236d arm (d) only;
   M57/M58 re-verified (K234+K235/K184/K185/K234c-d). M59 IS
