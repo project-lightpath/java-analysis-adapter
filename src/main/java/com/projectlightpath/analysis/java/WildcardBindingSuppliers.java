@@ -269,7 +269,7 @@ final class WildcardBindingSuppliers {
           scanner.typeAnnotationBlock(typeFile, member.start());
       if (SourceMetadataScanner.hasModifier(annotations, "public")
           || SourceMetadataScanner.hasModifier(annotations, "protected")
-          || declaringKind(typeFile, member).equals("interface")
+          || WildcardBindingUniverse.declaringKind(typeFile, member).equals("interface")
           || typeFile.packageName().equals(importerPackage)) {
         return true;
       }

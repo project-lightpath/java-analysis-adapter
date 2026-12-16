@@ -326,7 +326,7 @@ final class WildcardBindingUniverse {
   }
 
   /** The kind of the type directly enclosing one member declaration. */
-  private static String declaringKind(
+  static String declaringKind(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member) {
     for (SourceMetadataScannerState.TypeInfo outer
