@@ -23,7 +23,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "2788fee2d839008d02ff54c8909da44e7d22ce4733d9bcecb3f91009bc143443",
+        "fingerprint": "fbb8ebae17bb057008d449bc99e9d04505e0947b2d8edf93caf4c7cfba847870",
         "rationale": "#264 WildcardBindingUniverse: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds exactly the ladder's rungs 3-6 (same-package top-level, inherited member + clause abstention, binary shadow, competing suppliers) - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
