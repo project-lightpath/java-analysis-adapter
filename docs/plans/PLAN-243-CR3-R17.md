@@ -176,10 +176,11 @@ direction).
   continue` rule (:212-221), so the phantom's parameter list is
   EMPTY and the CR2 leg-3 sibling cap's arity conjunct (sibling
   arity == base arity 1) CANNOT fire — without this the cap would
-  hold the fact at POSSIBLE pre-fix, both cells would green at RED,
-  and the M59/M60 receipts would silently break. The RED run
-  asserts the pre-fix grade DEFINITE, which subsumes the arity
-  check.
+  hold the fact at POSSIBLE pre-fix and both cells would GREEN at
+  RED (a visible break against the plan's red-by-run gate). The
+  RED run's REDNESS (the actual pre-fix grade DEFINITE against the
+  cells' asserted POSSIBLE) subsumes the arity check — the cells
+  keep asserting POSSIBLE; no DEFINITE assertion is added.
 - K235c (controls): K234c/d/e re-run green under the new guard (the
   genuine-absence attestation, the baseNames scoping, and the
   member-degraded abstention all unchanged — REV 3 round-2 finding 1:
@@ -272,11 +273,13 @@ error before a member drops it" premise — S4-disproved on the
 K234e shape, and "A POSITIVE count is trustworthy" — the bot's
 residual verbatim, the exact sentence Fix A retracts) AND the PARITY
 paragraph ~:1403-1413 ("at most as many as", "the test only fails
-on index-count > extractor-count" — the very mechanism Fix B
-deletes) AND the "the index's zero counts are clean" summary
-sentence ~:1399-1401 — ALL re-worded to the member-match form. The
-inline "no parity check is possible" escape note (~:1459-1460)
-rides along.
+on index-count > extractor-count") AND the "the index's zero
+counts are clean" summary sentence ~:1399-1401 — BOTH re-worded to
+the MEMBER-MATCH form (Fix B's mechanism). The THREE zero-count
+sentences are re-worded to the UNCONDITIONAL form (Fix A's
+mechanism — the error check runs before the name loop, regardless
+of counts). The inline "no parity check is possible" escape note
+(~:1459-1460) rides along with the member-match re-word.
 (d) classifyRetention's javadoc (~:1550-1554) restates "the
 parity-precision bound (phantom methods can mask misses at equal
 counts)" — closed by Fix B up to the receipted same-line
@@ -370,4 +373,16 @@ resolve the thread ourselves.
   4. (MINOR) Probe (b) re-worded — the unclosed-block-comment drop
      is already S6-probe-settled; only the brace-structure probe
      and the adapter-tree re-run remain open.
+- REV 5 (2026-12-16): adversarial plan-review round 4 folded (2
+  prose-attribution regressions the REV 4 folds introduced,
+  confidence 90):
+  1. (MODERATE) Stale-prose (c)'s per-part re-word targets restored
+     — the three zero-count-paragraph sentences go to the
+     UNCONDITIONAL form (Fix A), the parity paragraph and the
+     summary to the MEMBER-MATCH form (Fix B); REV 4 had collapsed
+     both to member-match, contradicting its own log.
+  2. (MINOR) The arity leg's closing sentence — the RED run's
+     redness (actual DEFINITE vs the asserted POSSIBLE) subsumes
+     the check; "silently" dropped (the break would be visible
+     against the red-by-run gate).
 
