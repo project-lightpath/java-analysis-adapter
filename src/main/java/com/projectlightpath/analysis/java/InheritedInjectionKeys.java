@@ -1619,11 +1619,13 @@ final class InheritedInjectionKeys {
   /**
    * R18 (4950954454) — the ARITY conjunct: PER-INDEX-MEMBER greedy
    * matching. Every index METHOD member must find one UNCONSUMED
-   * extracted declaration with the SAME LINE and a receiver-tolerant
-   * ARITY match ({@link #receiverTolerantArity}: raw count == the
-   * index member's javac parameter count, or one more with a leading
-   * {@code this} receiver — javac excludes receivers, the extractor
-   * counts them). CANDIDATE ORDER: the exact {@code raw == A} edge is
+   * extracted declaration with the SAME LINE and a receiver-TYPED
+   * tolerant ARITY match ({@link #receiverTypedTolerantArity}: raw
+   * count == the index member's javac parameter count, or one more
+   * with a leading {@code this} receiver whose TYPE renders the
+   * child's simple name — javac excludes receivers, the extractor
+   * counts them; the typed conjunct is the impl-review round-1
+   * finding-4 fix, K236d). CANDIDATE ORDER: the exact {@code raw == A} edge is
    * preferred before the tolerant A+1 edge (determinism; any order is
    * fail-safe — a greedy miss over-abstains, the safe direction).
    * The call-site DISCRIMINATION (probed, R18): a phantom's captured
@@ -1946,14 +1948,15 @@ final class InheritedInjectionKeys {
    * form (raw-count == effective, or effective+1 with a
    * this-named first parameter) — never receiverDropped, whose
    * simple-name type conjunct would additionally require the
-   * declaring type's spelling. TWO consumers since R18: (i) the locator
-   * here (a DEFENSIVE site — the windowed declaration-identity
-   * check abstains receiver-bearing correlations deterministically;
-   * the by-run probe receipt lives in RESOLUTION-243-CR2's
-   * round-7 section, §5.11, implrev-9) and (ii) the ARITY conjunct
-   * of {@link #extractionAttestedByIndex}'s member match (a
-   * NON-defensive site — the K236r cell's leg-4 grade rides the
-   * A+1 arm, pinned by mutation M62).
+   * declaring type's spelling. ONE consumer since the R18
+   * impl-review round-1 fold (the member match moved to the TYPED
+   * form, {@link #receiverTypedTolerantArity}): the locator here —
+   * a DEFENSIVE site, the windowed declaration-identity check
+   * abstains receiver-bearing correlations deterministically; the
+   * by-run probe receipt lives in RESOLUTION-243-CR2's round-7
+   * section, §5.11, implrev-9. Its M62 pin migrated with the
+   * consumer: the A+1 branch of the TYPED helper is what K236r
+   * discriminates now.
    */
   private static boolean receiverTolerantArity(
       SourceMetadataScannerState.SourceFile file,
