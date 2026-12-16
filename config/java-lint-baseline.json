@@ -153,7 +153,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "9e334b3199634216834ba482711223f829451cb590675651f4b78a468224c3ce",
+        "fingerprint": "6b0aeac2866ca6c4b28f46aa65342207b5dfcc45532d5295b380b27b0377032c",
         "rationale": "#264 CodeRabbit round 4 (closing verification): the class-level cyclomatic complexity (139) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate + the competing-import consults + the declarator-disciplined field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
