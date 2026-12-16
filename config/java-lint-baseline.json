@@ -13,7 +13,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "bb2a4ffa1783a4470b0e747369ab91ce2cb560ccaab83333e4ce221209872d76",
+        "fingerprint": "e57ad02ff163c171f1bf0c0eba12afc2030e22f14a1104f99b8820ae48568384",
         "rationale": "#264 WildcardBindingResolution: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). The class was already split once at the PMD threshold (the full-universe consults extracted to WildcardBindingUniverse, the ISR precedent); the remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol - splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
