@@ -233,6 +233,23 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       }
       searchFrom = parametersAt + 1;
     }
+    // R7 (the literal-mask fallback): a STRING LITERAL inside the
+    // parameter list is blanked in the masked source but raw in the
+    // extracted parameter text — the raw needle never matches. Retry
+    // with the literal-masked needle (the same mask the source
+    // received); the name verification is unchanged.
+    String maskedParameters =
+        SourceMetadataScanner.maskStringLiterals(declaration.parameters());
+    if (!maskedParameters.equals(declaration.parameters())) {
+      searchFrom = declaration.start();
+      while ((parametersAt = masked.indexOf(maskedParameters, searchFrom)) >= 0) {
+        int nameStart = methodNameStart(masked, parametersAt, indexName);
+        if (nameStart >= 0) {
+          return masked.substring(declarationBoundary(masked, nameStart), nameStart);
+        }
+        searchFrom = parametersAt + 1;
+      }
+    }
     return null;
   }
 
