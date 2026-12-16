@@ -199,9 +199,11 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
   of all, the ZERO-FORMAL same-line self-call: a missed
   zero-arity declaration whose body self-calls `init()` on the
   same line mints 0 == 0, no "happens" needed. The zero-formal
-  self-call is receipted as the standing residual's CANONICAL
-  case (the K236 fixture pins the arity-1 class; the zero-formal
-  class is the receipted remainder).
+  self-call — the canonical case of the R17-era standing
+  residual — is receipted CLOSED by P2 (no fact channel); the
+  K236 fixture pins the arity-1 class, and the zero-formal class
+  needs no fixture (REV-7: the REV-2 framing is superseded by the
+  REV-4 closure receipt — no admit-direction remainder exists).
 (b) The receiver arm on the conjunct: a receiver-bearing REAL
   declaration (`Child236 this` first param) with index arity A —
   tolerant match A+1-with-this (the K188b shape, by suite run).
@@ -401,3 +403,12 @@ resolve the thread ourselves.
   4. (MINOR) Probes (d) marked RESOLVED with a pointer (the
      round-1 by-run receipt on both JDKs).
   5. (MINOR) The fold-6 "receiptes" typo fixed.
+- REV 7 (2026-12-16): adversarial plan-review round 6 folded (1
+  MINOR doc finding, conf 93; all five REV-6 folds verified
+  landed, the mutation matrix coherent, every code anchor
+  re-verified exact): probe (a)'s final sentence reworded from
+  the superseded REV-2 framing (the zero-formal self-call as a
+  "standing residual's canonical case") to the CLOSED framing
+  (receipted CLOSED by P2; the K236 fixture pins the arity-1
+  class; no admit-direction remainder exists per the REV-4
+  closure receipt).
