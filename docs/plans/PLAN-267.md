@@ -904,3 +904,33 @@ authorization).
   in the scan to POSSIBLE — the `isUnique` empty-diagnostics
   conjunct; AGENTS: "State this blast radius in the commit message
   when adding a diagnostic").
+
+### 10.2 The plan-review round-2 folds
+
+- **CR-M1 safety direction CORRECTED (round-2 finding — the round-1
+  wording inverted it):** the lambda guard is a SHADOW DETECTOR
+  (TRUE ⇒ decline), so a cap-hit UNDER-MATCH is the ADMIT/fabrication
+  direction, never "safe". The implementation therefore makes a
+  scan-length cap-hit DECLINE (fail-closed, consistent with the
+  guard's superset discipline): an over-long `(...)` run that the
+  bounded scan cannot decide is treated as a namesake present and
+  the whole-body simple arm declines. The helper javadoc states
+  this fail-closed cap; a probe cell pins it (an over-long ordinary
+  call must NOT decline — ordinary calls never end `)` then `->`,
+  so they exit the scan early; only a genuinely over-long LAMBDA
+  parameter list can hit the cap, and that shape declines).
+- **The SL-duplicate skip's mechanism named (round-2 residue):**
+  the skip condition is computable synchronously at the
+  sub-producer's position — `ProviderFactNormalizer:60-64`
+  (`hasServiceLoaderEdges`) checks the materialized graph BEFORE
+  any edge resolves; a router dropped file is by definition in
+  `errors`, so "SL edges exist ∧ errors non-empty ⇒ the SL lane
+  covers every error file" (the `withSourceDiagnostics:37-50`
+  precedent) is deterministic.
+- **The dedup rule covers the compile-wide failure entry too
+  (round-2 residue):** `withSourceDiagnostics` also emits the
+  `Failure` diagnostic (path "selected-sources",
+  ServiceLoaderDescriptorScanner:45-46); when SL edges exist, the
+  router channel skips BOTH the per-file entries and the
+  compile-wide failure entry (one shared rule); when no SL edge
+  exists, the router channel is the sole bearer of both.
