@@ -8,8 +8,8 @@
     "findings": [
       {
         "classification": "config-noise",
-        "fingerprint": "87c9206ec7704947a0fb62534b8c60b75b48d99f1e20963721415fcd7426ae6f",
-        "rationale": "#264 CodeRabbit round 4: the record's total cyclomatic complexity crossed 124 when the B-prime annotation-skip landed beside the round-2 no-arg anchor (the coveringAnnotationEnd consult). The record is the #263-era fail-closed clause parser - a single cohesive protocol (anchor, annotation skip, boundary scan, balanced clause, fail-closed abstention) whose extraction would separate one JLS 5.1 clause rule into shards; the degenerate-TCC record shape is the #244 precedent. Covered by the #263-era javac-lane tests plus the #264 wildcard cells (noArgAnchorSkipsLeadingAnnotations pins the new arm)."
+        "fingerprint": "951df7b2c47f50c4c3ff7ad423e6f95e9b4133c7bba4a1c18c04f54c45f1bda5",
+        "rationale": "#264 CodeRabbit rounds 2-7: the record's total cyclomatic complexity crossed 129 with the B-prime annotation skip and the round-7 literal-mask fallback beside the hardened parse (the no-arg anchor). The record is the #263-era fail-closed clause parser \u2014 a single cohesive protocol (anchor, annotation skip, boundary scan, balanced clause, fail-closed abstention); the degenerate-TCC record shape is the #244 precedent. Covered by the javac-lane tests plus the #264 wildcard cells."
       },
       {
         "classification": "intentional",
@@ -18,8 +18,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "83ec54660279b875d2d103671f40c31f06a59d9ec5839f1332e8bbe66cbd43fa",
-        "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 161 with the GROUP E lexical rung and the GROUP F containment chain (both run-verified on the round-4 cells). It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4 resolution machinery - one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+        "fingerprint": "79e1678b300b89aa12a16cc68eee8da9125ccbb88e97614a9f208cbe6b502006",
+        "rationale": "#264 CodeRabbit rounds 4-7: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 176 with the round-7 rung-5 tri-state, the extends-slice fix, and the rung-4 hiding rule. It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4/7 resolution machinery \u2014 one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -143,8 +143,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "16729b1473057f6599be583299a3fbedc85e312220461071a2471dbcaca84b19",
-        "rationale": "#264 CodeRabbit round 4: the class-level cyclomatic complexity (161) rides the same degenerate-TCC all-static shape as the GodClass entry above - the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+        "fingerprint": "2ba7542ca5697a942e25263ae59521d4502c6509fdc23a9801cd72a10147a6e3",
+        "rationale": "#264 CodeRabbit rounds 4-7: the class-level cyclomatic complexity (176) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "6b0aeac2866ca6c4b28f46aa65342207b5dfcc45532d5295b380b27b0377032c",
-        "rationale": "#264 CodeRabbit round 4 (closing verification): the class-level cyclomatic complexity (139) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate + the competing-import consults + the declarator-disciplined field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "102cb602de0d0b3cdc3bd69926f02fd002613be881e39884f7cc11a1c9885cec",
+        "rationale": "#264 CodeRabbit round 7 (closing verification): the class-level cyclomatic complexity (144) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the round-7 hiding rule, the competing-import consults, the member-level field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -163,8 +163,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "64329ccdcaa4756dace5f7dc38e1d1a56209c7907705a1b72835e64119561d5b",
-        "rationale": "#264 CodeRabbit round 4: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC dropped to 64 when the owner-chain arm moved to the containment walk and the widened-occurrence parameters grouped into the OccurrenceQuery record (the Site parameter-list precedent). The class was already split once at the PMD threshold (the full-universe consults extracted to WildcardBindingUniverse, the ISR precedent); the remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol - splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+        "fingerprint": "3add8e05bc56cdce94fd5bfde5e1781f009e5b6cfbc4d0daa52fa13d37d15461",
+        "rationale": "#264 CodeRabbit round 7: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 84 with the round-7 poison wrapper and the container-identity consult. The remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,

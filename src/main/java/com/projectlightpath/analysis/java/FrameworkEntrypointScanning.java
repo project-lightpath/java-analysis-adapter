@@ -373,7 +373,7 @@ final class FrameworkEntrypointScanning {
           .distinct()
           .toList();
       if (!symbols.isEmpty() && coAnnotationsSatisfied(
-          scanner, file, declaringType, entry.getValue().classCoAnnotations())) {
+          scanner, file, scan.declaringType(), entry.getValue().classCoAnnotations())) {
         result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
             file, method, scan.declaringType(), scan.kind(), entry.getKey(), symbols));
       }
