@@ -1392,7 +1392,6 @@ final class InheritedInjectionKeys {
     if (index.isEmpty() || index.orElseThrow().buildFailed()) {
       return false;
     }
-    JavacSourceSymbolIndex.IndexDiagnostic present = null;
     // per-file entry selection: the typesIn join, ambiguity abstains
     java.util.List<JavacSourceSymbolIndex.TypeInfo> byFile =
         index.orElseThrow().typesIn(file.path());
