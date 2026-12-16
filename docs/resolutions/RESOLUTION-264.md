@@ -210,3 +210,48 @@ quoting the pushed hash.
 tests across the three lanes); `make java-lint` PASS (no findings
 outside the reviewed baseline); `make adapter-coverage` PASS (85%
 floor met).
+
+**Round 4 (16 findings: 5 Major, 11 Minor, review run
+`e4c40131-8219-4000-a798-880620df29a3`)** — triaged in
+PLAN-264-coderabbit §ROUND 4 (PLAN_264_17..26): all 16 valid, every
+semantic claim javac-probed (P1-P11b receipts: cross-package protected
+non-supply, the member-type-wins-@-position kind discipline, the
+unverifiable error-import-line abstention, the lexical-superclass
+precedence incl. the P11b decoy). The adversarial plan-review loop ran
+SEVEN rounds (15+11+7+4+5+1+0 behavior-changing findings, closed
+READY-FOR-RED at 0.92); RED landed in four batches (~26 cells incl.
+five labeled guards — the E/F cells moved to the FES scheduler lane
+where nested/`$`-named declaring types mint facts, run-verified), and
+GREEN implements the eight fix groups at commits
+`8d618951..105a6bba` (the kind-gate probe-backed split, the lexical
+rung with the ResolvedType threading, the declaration-containment
+walks with the isLocalType local defense, the `$`-joined binary
+spellings, the annotation-aware modifier window, the identifier
+widening, the protected importer check, the applied-position
+occurrence selection with the repeatable-container carve-out, the
+no-arg anchor's annotation skip). Two implementation discoveries are
+folded into the plan: the repository lane REDIRECTS a query-annotated
+DECLARED method's delegation to `AbstractStringBasedJpaQuery#execute`
+(suppression exists only for guaranteed methods — the
+`queryOverriddenGuaranteedNames` seam), and the applied-position walk
+needed the ordered-terminal + enumerated-tail-vocabulary refinement
+(rounds 3-5). The lint baseline carries six refreshed/new
+degenerate-TCC entries per the #244 precedent (the WBR GodClass
+refreshed at WMC 64 — the containment/record folds dropped the
+ladder's weight). Gates green on the final tree: adapter-test zero
+failures, java-lint PASS, adapter-coverage PASS (both JVM lanes).
+
+**Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
+the STRICT scan's value-occurrence admission
+(`canonicalAnnotationOccurrences`, 12 call sites across the
+legacy-pinned lanes — a behavior change would break the #268/#283
+byte-identity pins; the `r4StrictLaneValueAdmissionResidualGuard`
+cell pins it visibly); (2) ISR's `$`-split walk
+(InheritedSuperclassResolution:190-202, the #226 veto guard — same
+legacy-pin constraint) and the two `SourceMetadataScannerReflectionLayer02`/`TextLayer01`
+siblings; (3) the local-class abstention arms are unobservable in the
+lanes (the row-24 precedent — `localClassMethodMintsNoRoute` pins the
+skip) and are dispositioned rather than celled. A possible follow-up
+the owner may file per the #297 delegation doctrine: delegating the
+ladder's rung-level consults to in-process javac where inputs compile
+(the `javac-symbol-resolver-observation.json` spike measured this).
