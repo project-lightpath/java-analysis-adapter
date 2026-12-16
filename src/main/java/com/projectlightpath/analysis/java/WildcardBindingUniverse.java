@@ -747,6 +747,14 @@ final class WildcardBindingUniverse {
       // the failure visible.
       Path ancestor = child;
       while (ancestor != null && !ancestor.equals(entry)) {
+        // R7-16 (the round-7 correction): a MISSING ancestor means the
+        // child cannot exist — ABSENT, not a lookup failure (the R2-9
+        // walk conflated the two; the rung-5 tri-state surfaced it).
+        // An EXISTING but unreadable ancestor is the failure the walk
+        // exists to catch.
+        if (!Files.exists(ancestor)) {
+          return BinaryLookup.ABSENT;
+        }
         if (!Files.isReadable(ancestor)) {
           return BinaryLookup.UNREADABLE;
         }
