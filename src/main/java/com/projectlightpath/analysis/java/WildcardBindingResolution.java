@@ -289,14 +289,15 @@ final class WildcardBindingResolution {
     if (method != null) {
       // A no-argument method's extraction carries EMPTY parameter text;
       // the parser anchors the declarator THROUGH the parameter list, so
-      // the adapter substitutes the "()" anchor — the parser still
-      // VERIFIES the method's own name before the anchor (a wrong "()"
-      // occurrence fails the check and the search continues), and an
-      // unestablishable boundary abstains, fail closed.
+      // the adapter substitutes the "(" anchor — the parser still
+      // VERIFIES the method's own name before the anchor (a wrong "("
+      // occurrence — e.g. an annotation's argument list — fails the
+      // check and the search continues), and an unestablishable
+      // boundary abstains, fail closed.
       SourceMetadataScannerState.MethodInfo anchored =
           method.parameters() == null || method.parameters().isEmpty()
               ? new SourceMetadataScannerState.MethodInfo(
-                  method.name(), "()", method.annotationBlock(),
+                  method.name(), "(", method.annotationBlock(),
                   method.start(), method.end(), method.line(), method.returnType())
               : method;
       JavacTypeParameterClause clause =
