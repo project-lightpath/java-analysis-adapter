@@ -1308,10 +1308,12 @@ final class WildcardBindingResolutionTest {
         + "}\n");
     SemanticCallFacts abstainFacts = analyzeSpring(abstainRoot, null, null, null,
         List.of("spring-data-repository-contract"));
-    assertTrue(delegationFactsFor(abstainFacts, "demo.AccountRepository#findAll").isEmpty(),
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(abstainFacts, "demo.AccountRepository#findAll"),
         "the unparseable clause abstains, no definite shadow exists, and the"
             + " repository lane's UNPROVABLE is the ADMISSION — the occurrence is"
-            + " query-annotated, NO delegation fact");
+            + " query-annotated and the delegation REROUTES to the string-query"
+            + " machinery (a declared method's fact redirects, never disappears)");
     // Arm 2 — the abstention PLUS the unique same-package Query: the definite rung-3
     // SHADOWED wins over the collected flag and the decline MINTS the fact.
     Path shadowRoot = springRoot("real-abstain-shadow/src/main/java");
@@ -1798,10 +1800,11 @@ final class WildcardBindingResolutionTest {
   /**
    * R4-12: owner chains come from DECLARATION CONTAINMENT, not
    * `$`-name splits — a top-level type literally named `Usage$Nested`
-   * borrows nothing from a SIBLING `Usage` whose superclass declares
-   * the member namesake. PROVEN: trusted, no marker. RED on the paths
-   * (today the `$`-split walks the sibling's hierarchy and returns
-   * SHADOWED).
+   * borrows nothing from a SIBLING `Usage` (in the SAME compilation
+   * unit — the `$`-split walks share the occurrence's file) whose
+   * superclass declares the member namesake. PROVEN: trusted, no
+   * marker. RED on the paths (today the `$`-split walks the sibling's
+   * hierarchy and returns SHADOWED).
    */
   @Test
   void dollarNamedTopLevelDoesNotBorrowSiblingHierarchy() throws IOException {
@@ -1810,11 +1813,10 @@ final class WildcardBindingResolutionTest {
         "package other;\npublic class Parent {\n"
         + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\nclass Usage extends other.Parent { }\n");
     write(root, "demo/Usage$Nested.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
+        + "class Usage extends other.Parent { }\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage$Nested {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
@@ -1822,8 +1824,8 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, "demo.Usage$Nested#h", List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, "demo.Usage$Nested#h"),
-        "the sibling Usage's inherited members are not in the scope of a"
-            + " DIFFERENT top-level type named Usage$Nested: PROVEN");
+        "the same-CU sibling Usage's inherited members are not in the scope"
+            + " of a DIFFERENT top-level type named Usage$Nested: PROVEN");
   }
 
   /**
