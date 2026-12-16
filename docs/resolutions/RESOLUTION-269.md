@@ -816,3 +816,58 @@ Two follow-ups (the getInstanceSupplier thread resolved with thanks):
 Gates at `d29f45f1`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 123/123 (logs
 `/tmp/269-adapter-test-21.log`, `/tmp/269-java-lint-21.log`).
+
+## CodeRabbit re-review round 20 (head 7cbb3606, 14:39Z)
+
+Fourteen findings (4 docs, 4 test strengthenings, 4 harness Majors,
+2 harness Minors) — all fixed in `d3d9fc97` (RED verified by stashing
+the harness and mini):
+
+1. **PLAN-258 D4 acceptance cross-refs** (Minor, docs): the acceptance
+   now names the sibling parts (B #271, C #285) carrying the grading
+   and evidence work; reviewers are pointed at the out-of-scope record.
+2. **PLAN-258 H9 abstention wording** (Minor, docs): H9 documented as a
+   zero-binding abstention cell; H36b named for the erased spelling.
+3. **PLAN-269 CR2 historical note** (Minor, docs): the round-1 fix text
+   is marked historical; the current declared-return rule (rounds
+   9-12, H56) is stated alongside.
+4. **`&`-dereference residual corrected** (Minor, docs):
+   `registerDependentBean` does NOT strip `&` — a recorded `&widget`
+   edge does not satisfy the plain-name check; the residual is the
+   caller who registers a plain-name dependency without obtaining the
+   product.
+5. **H1 exact zero** (Minor, test): `isIntegralNumber()` +
+   `bigIntegerValue()==BigInteger.ZERO` (asInt() narrows 4294967296).
+6. **H55 finally cleanup** (Minor, test): the unique relative path is
+   deleted in `finally` even when an assertion throws.
+7. **H12c dual-token** (Minor, test): the source root is named `@CLS@`
+   and the classes path `@SRC@` — either sequential order rewrites one.
+8. **Standalone compile empty directory** (Minor, test): a FRESH empty
+   directory for `-classpath`/`-sourcepath` (OpenJDK 17 treats `""` as
+   the working directory).
+9. **JavaBeans decapitalization** (Major): `setterPropertyName`
+   implements Introspector semantics — `setURL` → `URL` stays, two
+   leading capitals preserved (H88 both cases).
+10. **`hasConstructorArgumentValues()`** (Major): Spring's real
+    accessor, renamed in the harness and mini.
+11. **NullBean sentinel** (Major): `isNullBean` reads the cached
+    singleton for the null sentinel WITHOUT calling getBean; both the
+    candidate pass and emitBinding abstain (H89).
+12. **Bare type-variable members** (Major): a `TypeVariable` declared
+    generic type abstains — the erased lookup cannot see the
+    instance-class binding (H90).
+13. **Merged scope/laziness** (Minor): the loop-1 scope check and
+    `isEagerFactory` read the MERGED definition (inherited settings
+    survive).
+14. **Late-registration eager flag** (Minor/Heavy): declared residual —
+    registration time is unobservable through this surface; the
+    eager-flag path is retained for pre-refresh registrations (the
+    overwhelmingly common case), and the late-registration shape is
+    documented in PLAN-269.
+
+Interim status (issue #297): items 9-13 are in the delegation scope;
+the round-20 replies carry the #297 reference on those threads.
+
+Gates at `d3d9fc97`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 126/126 (logs
+`/tmp/269-adapter-test-22.log`, `/tmp/269-java-lint-22.log`).
