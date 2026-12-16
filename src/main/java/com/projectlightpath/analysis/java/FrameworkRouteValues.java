@@ -94,7 +94,7 @@ final class FrameworkRouteValues {
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
                   AnnotationSurfaceWildcard.ambiguityEvidence(
                       pathRow, scanner, file, file.typeName(), classBlock,
-                      file.typeName(), List.of())));
+                      file.typeName(), null)));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
