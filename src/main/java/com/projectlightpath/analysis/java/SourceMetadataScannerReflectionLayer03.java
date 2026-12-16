@@ -26,12 +26,12 @@ abstract class SourceMetadataScannerReflectionLayer03 extends SourceMetadataScan
   private static final Pattern SHARED_DECLARATION = Pattern.compile(
       "(?m)(?:^|[;{}:])\\s*"
           + "(?:(?:final|volatile|transient)\\s+"
-          + "|@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
+          + "|@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\s*\\([^;]*\\))?\\s*)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
   private static final Pattern BASIC_FOR_SHARED_DECLARATION = Pattern.compile(
       "(?m)\\bfor\\s*\\(\\s*"
           + "(?:(?:final|volatile|transient)\\s+"
-          + "|@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
+          + "|@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\s*\\([^;]*\\))?\\s*)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
 
   static Optional<LocalDeclaration> sharedLocalDeclaration(

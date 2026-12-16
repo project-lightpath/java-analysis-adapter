@@ -36,7 +36,7 @@ static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource
       // observables).
       Pattern constructor = Pattern.compile(
           "(?m)(?:^|[;{}\\n])\\s*"
-              + "(?:(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\([^)]*\\))?\\s*)|"
+              + "(?:(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\([^)]*\\))?\\s*)|"
               + "(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+))*"
               + Pattern.quote(type.name())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");

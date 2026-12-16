@@ -26,7 +26,7 @@ abstract class SourceMetadataScannerReflectionLayer02 extends SourceMetadataScan
   // real short type name; a presence probe returns a FALSE exemption,
   // so the pinned cell asserts the captured VALUE).
   static final Pattern FIELD_START = Pattern.compile(
-      "(?m)(?:^|[;{}])\\s*(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\s*\\([^;]*\\))?\\s*)*"
+      "(?m)(?:^|[;{}])\\s*(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\s*\\([^;]*\\))?\\s*)*"
           + "(?:(?:public|protected|private|static|final|transient|volatile|strictfp)\\s+)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
 

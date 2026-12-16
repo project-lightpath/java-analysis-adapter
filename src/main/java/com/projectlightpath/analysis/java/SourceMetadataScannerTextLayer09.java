@@ -17,7 +17,21 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
 
 
 
-  /**
+    /**
+   * The per-segment LINEAR qualified-annotation-name form (#280 R15
+   * T7/T8, 4935586449/4935586465): one owner per dot, empty segments
+   * rejected, whitespace tolerated around the separators. Hoisted to
+   * ONE named compile-time constant so every @-occurrence pattern in
+   * src/main composes the SAME form and the class cannot drift (the
+   * round's own transposed-copy rule; javac constant-folds it, so
+   * every composed pattern is byte-identical to the former inline
+   * spellings — the REFACTOR identity receipt). NEVER the [\\w.]*
+   * form (the T8 backtracking class).
+   */
+  static final String ANNOTATION_QUALIFIED_NAME =
+      "[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*";
+
+/**
    * The ignorable-tolerant COMPLETE-Java-identifier occurrence tail
    * (CR3 §11.1 round-9 + R13 item E; #280 R15 T6/4935586439 hoisted
    * to a NAMED SHARED CONSTANT): a zero-width ignorable run followed
@@ -79,7 +93,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // REJECTED by the old form's overmatch — unreachable from
     // compilable selected files.
     Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*\\s*\\.\\s*)?" + Pattern.quote(name)
+        "@(?:" + ANNOTATION_QUALIFIED_NAME + "\\s*\\.\\s*)?" + Pattern.quote(name)
             + IGNORABLE_TOLERANT_TAIL).matcher(searchSource);
     while (matcher.find()) {
       int nameEnd = matcher.end();

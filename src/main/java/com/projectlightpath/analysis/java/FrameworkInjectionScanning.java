@@ -505,7 +505,7 @@ final class FrameworkInjectionScanning {
       // the space before the constructor name, moving the
       // ConstructorInfo offset the phantom-site guard consumes).
       Pattern constructor = Pattern.compile(
-          "(?s)((?:(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\([^)]*\\))?\\s*)*))"
+          "(?s)((?:(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\([^)]*\\))?\\s*)*))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\s*\\{");

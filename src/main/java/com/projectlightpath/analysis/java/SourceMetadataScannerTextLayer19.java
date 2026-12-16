@@ -187,7 +187,7 @@ static List<Parameter> parameters(SourceFile file, String source) {
       // bot's [\w.]* strip form (the T8 backtracking class on a
       // HOTTER path — each dot one owner here).
       String cleaned = maskAnnotationArguments(stripComments(raw))
-          .replaceAll("@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*", " ").trim();
+          .replaceAll("@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "", " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
       // CR-5 boundary shape: whitespace inside/around array brackets
       // (`String args []`, `int grid[ ]`) collapses to the tight form

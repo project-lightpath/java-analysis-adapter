@@ -102,7 +102,7 @@ static String parameterType(String parameter) {
     // `.enterprise.event.ObservesString'). Never the [\w.]* form (the
     // T8 backtracking class).
     String normalized = parameter.trim()
-        .replaceAll("@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*", "")
+        .replaceAll("@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "", "")
         .replaceAll("\\bfinal\\s+", "")
         .trim();
     int nameSeparator = normalized.replaceAll("\\s", " ").lastIndexOf(' ');

@@ -35,7 +35,7 @@ final class JavacFrameworkQualifierFamilies {
    * spaced qualified spelling walks the same occurrence order).
    */
   private static final Pattern TEXTUAL_ANNOTATION_NAME =
-      Pattern.compile("@([A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*)");
+      Pattern.compile("@(" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + ")");
 
   private JavacFrameworkQualifierFamilies() {}
 
