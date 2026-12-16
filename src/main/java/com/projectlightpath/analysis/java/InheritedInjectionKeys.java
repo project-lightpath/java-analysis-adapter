@@ -1418,13 +1418,12 @@ final class InheritedInjectionKeys {
    * named outside the base's names affects no base member's
    * classification — an all-names comparison would over-cap every
    * child with an unrelated method, K234d's discriminator): for
-   * each base name, every index METHOD member so named must have an
-   * extracted declaration with the SAME NAME at the SAME SOURCE
-   * LINE, OWNED by the child type — MULTISET containment per
-   * (name, line): the index's members at a given (name, line) must
-   * be at most as many as the extractor's same-(name, line)
-   * declarations owned by the child (same-name one-line overloads
-   * are probed legal). The extractor anchor is
+   * each base name, every index METHOD member so named must find
+   * one UNCONSUMED extracted declaration at the SAME SOURCE LINE,
+   * OWNED by the child type, with a receiver-TYPED tolerant ARITY
+   * match (R18: per-index-member greedy, exact edge first; the
+   * same-name one-line overloads stay distinguishable by arity).
+   * The extractor anchor is
    * {@code MethodInfo.line()} DIRECTLY (1-based, anchored at the
    * annotation {@code @} when present, else the name token; probed
    * equal to javac's {@code MemberPosition.startLine} on every
@@ -1443,8 +1442,8 @@ final class InheritedInjectionKeys {
    * {@code values}/{@code valueOf}, record accessors — and the
    * defensive {@code JavacMemberDiagnostics} unknown-position paths
    * cannot be line-matched).
-   * Extractor extras are harmless (the test only fails on index
-   * count &gt; extractor count at a line); error-typed members ARE
+   * Extractor extras are harmless (a declaration no index member
+   * consumed never fails the match); error-typed members ARE
    * in the inventory with a recorded flag and count (a missed
    * error-typed-named method is still a miss).
    *
@@ -1525,14 +1524,18 @@ final class InheritedInjectionKeys {
       // no name filter exists, so no member match is possible
       return false;
     }
-    // R17 Fix B (4948234522): the LINE-ANCHORED member match — every
-    // index METHOD member of a base name must have an extracted
-    // same-(name, line) declaration owned by the child, as MULTISET
-    // containment per (name, line). A call-statement phantom lands
-    // on the CALL line, never the indexed member's line, so it can
-    // no longer mask a miss at equal counts (K235a); a null or
-    // non-positive position fails closed (synthetic members — enum
-    // values/valueOf, record accessors — cannot be line-matched).
+    // R17 Fix B, amended R18 (4950954454): the LINE-ANCHORED member
+    // match, now PER-INDEX-MEMBER greedy with the TYPED ARITY
+    // conjunct (memberMatchAttested/findUnconsumedArityMatch
+    // below). A call-statement phantom on a DIFFERENT line never
+    // matches (K235a); a same-line body phantom matches the line
+    // but never the ARITY (K236a); one whose call arguments mint
+    // a this-named first parameter is rejected by the TYPED
+    // tolerant edge (K236d); equal-arity phantoms are leg-3-capped
+    // upstream (probed P1/P3) and the zero-formal shape mints no
+    // fact (P2). A null or non-positive position fails closed
+    // (synthetic members — enum values/valueOf, record accessors
+    // — cannot be line-matched).
     // PMD placement note (CognitiveComplexity): the two line-count
     // builders live in their own helpers below — behavior-identical.
     for (String name : baseNames) {
@@ -1546,7 +1549,7 @@ final class InheritedInjectionKeys {
       }
       java.util.List<SourceMetadataScannerState.MethodInfo> declarations =
           extractorDeclarations(survey, file, typeName, name);
-      if (!memberMatchAttested(survey, file, members, declarations)) {
+      if (!memberMatchAttested(survey, file, members, declarations, typeName)) {
         return false;
       }
     }
@@ -1633,12 +1636,13 @@ final class InheritedInjectionKeys {
       BaseClaimSurvey survey,
       SourceMetadataScannerState.SourceFile file,
       java.util.List<JavacSourceSymbolIndex.MemberInfo> members,
-      java.util.List<SourceMetadataScannerState.MethodInfo> declarations) {
+      java.util.List<SourceMetadataScannerState.MethodInfo> declarations,
+      String typeName) {
     boolean[] consumed = new boolean[declarations.size()];
     for (JavacSourceSymbolIndex.MemberInfo member : members) {
       int match = findUnconsumedArityMatch(
           file, declarations, consumed,
-          member.position().startLine(), member.parameterTypes().size());
+          member.position().startLine(), member.parameterTypes().size(), typeName);
       if (match < 0) {
         return false;
       }
@@ -1656,8 +1660,9 @@ final class InheritedInjectionKeys {
       java.util.List<SourceMetadataScannerState.MethodInfo> declarations,
       boolean[] consumed,
       long line,
-      int arity) {
-    // exact edge first (raw == A), then the tolerant A+1 arm
+      int arity,
+      String typeName) {
+    // exact edge first (raw == A), then the TYPED tolerant A+1 arm
     for (int pass = 0; pass < 2; pass++) {
       for (int i = 0; i < declarations.size(); i++) {
         if (consumed[i] || declarations.get(i).line() != line) {
@@ -1668,12 +1673,60 @@ final class InheritedInjectionKeys {
                   .size() == arity) {
             return i;
           }
-        } else if (receiverTolerantArity(file, declarations.get(i), arity)) {
+        } else if (receiverTypedTolerantArity(
+            file, declarations.get(i), arity, typeName)) {
           return i;
         }
       }
     }
     return -1;
+  }
+
+  /**
+   * R18 impl-review round-1 finding 4 (probed P4d: the untyped arm
+   * FALSE-ATTESTED a compiling, error-free shape — a phantom whose
+   * call arguments mint raw arity A+1 with a {@code this}-named first
+   * parameter, {@code init(a = this, c = h)}). The member match's
+   * tolerant edge is therefore TYPED, the receiverDropped form: the
+   * first parameter must be named {@code this} AND its type's last
+   * segment (after '.' or '$', generic arguments erased, whitespace
+   * stripped) must equal the child type's simple name — javac
+   * type-checks every legal receiver against the declaring type
+   * (the receiverDropped residual-(iii) receipt: no false-drop
+   * class exists for a LEGAL receiver), while a call-argument
+   * fragment's split "type" is arbitrary expression text that
+   * never matches. RECEIPTED RESIDUAL (contrived, the
+   * receiverDropped key-side class): a phantom whose first
+   * argument fragment's split type text HAPPENS to end in the
+   * child's simple name — closing it needs declaration-formal
+   * SHAPE discrimination, follow-up scope. The locator's own
+   * {@link #receiverTolerantArity} stays UNTYPED (its
+   * defensive-site receipt stands).
+   */
+  private static boolean receiverTypedTolerantArity(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo candidate,
+      int effectiveArity,
+      String typeName) {
+    java.util.List<SourceMetadataScannerState.Parameter> raw =
+        SourceMetadataScanner.parameters(file, candidate.parameters());
+    if (raw.size() == effectiveArity) {
+      return true;
+    }
+    if (raw.size() == effectiveArity + 1 && !raw.isEmpty()) {
+      SourceMetadataScannerState.Parameter first = raw.get(0);
+      if (!"this".equals(first.name())) {
+        return false;
+      }
+      String receiverType = first.type().replaceAll("\\s+", "");
+      String previous;
+      do {
+        previous = receiverType;
+        receiverType = previous.replaceAll("<[^<>]*>", "");
+      } while (!receiverType.equals(previous));
+      return simpleNameOf(receiverType).equals(simpleNameOf(typeName));
+    }
+    return false;
   }
 
   /**

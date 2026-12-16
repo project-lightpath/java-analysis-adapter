@@ -175,8 +175,9 @@ direction).
   EVIDENCE-time one-shot M59 run (zero reds expected). The mutation run is the STRONGER observable than the
   error-code enumeration for the exact-partition claim (a green
   verdict under the mutation proves no cell's grade moved, which
-  subsumes the code census); the exact partition holds: M59 kills
-  K235b only, M60 kills K235a only):
+  subsumes the code census); the R17-era partition held at the
+  time — M59 killed K235b only, M60 killed K235a only, both now
+  superseded, see above):
   reverting Fix A to the zero-count-sited check leaves the base
   name's index count
   POSITIVE (1) → no error check → false-attest → reds.

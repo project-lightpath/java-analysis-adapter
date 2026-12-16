@@ -21115,7 +21115,76 @@ final class FrameworkEntrypointFactsTest {
             + "rides leg-4 CERTAIN to DEFINITE; M62 (the A+1-arm-only "
             + "kill) over-abstains the attestation and reds here "
             + "(over-abstention, the safe direction); fact: " + otherFact);
+    // (d) the TYPED-tolerant-arm pin (K236d, the impl-review
+    // round-1 finding-4 P4d probe, RED by run pre-fix): a
+    // COMPILING error-free shape whose phantom call arguments
+    // mint raw arity A+1 with a this-named first parameter —
+    // init(a = this, c = h) against the one-formal missed
+    // override, beside a resolvable two-formal overload (no
+    // @Override on it — that spelling generates an out-of-family
+    // code and the P4 probe series receipts why). The untyped
+    // A+1 arm false-attested this shape at DEFINITE; the TYPED
+    // conjunct (receiverDropped's type check: the first
+    // parameter's type must render the child's simple name — a
+    // legal receiver always does, an assignment fragment's split
+    // type never does) abstains it at POSSIBLE.
+    Path typedRoot = quarkusRoot("quarkus-k236d/src/main/java");
+    write(typedRoot, "demo/Helper236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper236 { }
+        """);
+    write(typedRoot, "demo/Ann236.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann236 { }
+        """);
+    write(typedRoot, "demo/Base236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base236 {
+          @Inject public <T> String init(Helper236 h) { return null; }
+        }
+        """);
+    write(typedRoot, "demo/Child236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child236 extends Base236 {
+          Object a; Helper236 c;
+          @Override public <T> @Ann236 String init(Helper236 h) { return init(a = this, c = h); }
+          public <T> String init(Object x, Helper236 y) { return null; }
+        }
+        """);
+    SemanticCallFacts typed236 = analyzeVerifiedRows(typedRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper236", "demo.Helper236", List.of("demo.Helper236"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact typedFact = injectionsFor(typed236).stream()
+        .filter(item -> item.caller().contains("demo.Base236#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(typed236)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, typedFact.certainty(),
+        "(d) a phantom whose call arguments mint a this-named first "
+            + "parameter must NOT ride the tolerant A+1 arm: the split "
+            + "type of an assignment-expression fragment (\"a =\") never "
+            + "renders the child's simple name, so the TYPED conjunct "
+            + "rejects it and the retention abstains at POSSIBLE with "
+            + "the witness cap (the untyped arm false-attested this "
+            + "COMPILING error-free shape at DEFINITE — the P4d probe "
+            + "run, impl-review round-1 finding 4); fact: " + typedFact);
+    assertTrue(
+        typedFact.limitation() != null
+            && typedFact.limitation().contains("inherited member override identity is unproven"),
+        "(d) the witness cap's OWN reason reaches the limitation; "
+            + "limitation: " + typedFact.limitation());
   }
+
 
   /**
    * K230 (#280 R15 T3, 4935586401 — the SHORT-CIRCUIT EQUIVALENCE

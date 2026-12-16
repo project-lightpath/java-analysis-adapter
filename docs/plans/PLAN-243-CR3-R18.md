@@ -207,9 +207,15 @@ RECEIPTED RESIDUAL — RE-DERIVED ROUND 3 BY RUN (the probes P1-P3,
 (b) The receiver arm on the conjunct: a receiver-bearing REAL
   declaration (`Child236 this` first param) with index arity A —
   tolerant match A+1-with-this (the K188b shape, by suite run).
-(c) Varargs: `init(String... a)` — index parameterTypes size 1
-  (erased array), extractor raw arity 1 (PROBE the captured
-  parameters text).
+(c) RESOLVED by subsumption (round-6 finding 6, receipted): the
+  admit-direction varargs spelling is EQUAL-ARITY (raw 1 == index
+  1, the raw-String[]-fold and the erased-javac-arity agree,
+  probed round-1) — subsumed by P3's leg-3-cap receipt (the
+  equal-arity phantom caps upstream); a MISMATCHED varargs
+  spelling over-abstains (the safe direction). No separate run
+  needed; the P4d probe series additionally receipts the
+  TYPED-tolerant-arm channel (see the impl-review round-1
+  finding-4 fold).
 (d) RESOLVED (round-1, by run on BOTH pinned JDKs 17 AND 25;
   receipted in the K236/K236b cell entries): javac legality of
   the K236 fixtures (the self-call overload resolution inside
