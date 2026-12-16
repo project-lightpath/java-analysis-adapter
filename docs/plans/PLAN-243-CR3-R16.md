@@ -43,11 +43,18 @@ completely, so their verdicts are unchanged.
 The check (ONE per child, computed in unclaimedMethodKeys beside the
 declared map, threaded into classifyRetention):
 - extraction-complete iff the index is enabled, the child type has an
-  index entry RESOLVED BY FILE (REV 2, round-1 finding 4: `type()`
-  returns a canonical+binary union list; the entry whose
-  `TypeInfo.file()` equals the child walk's file is the oracle —
-  same-canonical duplicates are illegal Java → buildFailed →
-  abstention, so ambiguity abstains), and for EVERY BASE-MEMBER NAME
+  index entry RESOLVED BY FILE (REV 2, round-1 finding 4; REV 3
+  round-2 finding 4 corrects the mechanism: `type()` returns a
+  canonical+binary union list; the entry is selected by the
+  per-file `typesIn(file.path())` join — the established
+  in-package precedent, JavacProxyTargetTypeShapes:63 — and
+  ambiguity ABSTAINS. Duplicate declarations are flagged
+  `duplicate_binary_name`, which is NOT an integrity code, so
+  `buildFailed()` stays false and the index still serves entries —
+  the per-file join plus the ambiguity clause is what abstains
+  there; `buildFailed()` abstention applies only to the genuine
+  INTEGRITY_CODES, where the absent entry already abstains), and
+  for EVERY BASE-MEMBER NAME
   (REV 2, round-1 finding 2: parity is scoped to
   `survey.baseNames()` — claimedByChild and the sibling cap both key
   on name, so a missed method named outside the base's names affects
@@ -59,6 +66,14 @@ declared map, threaded into classifyRetention):
   index-count > extractor-count; error-typed members ARE in the
   inventory with a recorded flag (they count — a missed
   error-typed-named method is still a miss).
+- The INDEX INSTANCE comes from `JavacSourceSymbolIndex.of(
+  scanner.context)` (the established 10+-consumer in-package
+  pattern; `ChildType.file()` already carries the scanner SourceFile
+  whose path() joins the index — REV 3, round-2 finding 5).
+  `of()` returns EMPTY only when the flag is off; a FAILED build
+  returns a PRESENT index with empty maps, so "build failed"
+  abstains through the absent-entry/buildFailed() check, never
+  through of()'s emptiness.
 - When the oracle cannot vouch — flag OFF, index build failed, the
   child type absent from the index, entry selection ambiguous, or the
   child's rendered name-form does not match any index canonical/
@@ -95,19 +110,31 @@ FIXTURE LEGALITY (REV 2, round-1 finding 1 — the BLOCKER): JLS
 8.4.2's subsignature rule — a method that declares its own type
 parameters can NEVER override a non-generic method (javac: "name
 clash ... same erasure, yet neither overrides the other", probed on
-BOTH pinned JDKs). The BASE must therefore be the GENERIC side:
-`@Inject public abstract <T> String init(Helper234 h) { return null; }`
-(the extractor EXTRACTS a plain generic clause), and the child
-overrides it with `<T> @Ann234 String init(Helper234 h)` (probed
-legal on both JDKs; the extractor misses it). EVERY fixture shape is
-javac-verified on the pinned 17.0.21.1 AND 25 JDKs BEFORE the RED
-commit (the probe whose absence produced round-1 finding 1).
+BOTH pinned JDKs). The BASE must therefore be the GENERIC side — and REV 3 (round-2
+findings 1+3) drops `abstract` from the METHOD and gives it a body:
+`@Inject public <T> String init(Helper234 h) { return null; }` (the
+base CLASS stays abstract, matching K184/K185/K226's shape). With an
+abstract method, K234c/K234d's no-init children would have to be
+abstract classes — which isArcBeanClassShape REJECTS, so they would
+never reach classifyRetention and pin nothing; the concrete-method
+base makes the no-init child legal AND the generic-over-generic
+override legal (probed on both pinned JDKs; the round-1 subsignature
+concern applies only to generic-over-plain). The child overrides it
+with `<T> @Ann234 String init(Helper234 h)` — REV 3 (round-2
+finding 2) spells the accessors to MATCH: `@Override public <T>
+@Ann234 String init(Helper234 h)` (a package-private child override
+of a public base is illegal Java; probed — and the extractor still
+MISSES with the `public` token consumed by the modifier loop, while
+the K234b control still extracts). EVERY fixture shape is javac-
+verified on the pinned 17.0.21.1 AND 25 JDKs BEFORE the RED commit
+(the probe whose absence produced round-1 finding 1).
 
 - K234a (RED, index-ON default lane): base
   `@ApplicationScoped public abstract class Base234 { @Inject public
-  abstract <T> String init(Helper234 h); }` + child
+  <T> String init(Helper234 h) { return null; } }` + child
   `@ApplicationScoped class Child234 extends Base234 {
-  @Override <T> @Ann234 String init(Helper234 h) { return null; } }`
+  @Override public <T> @Ann234 String init(Helper234 h)
+  { return null; } }`
   (the @Ann234 TYPE_USE annotation declared in the fixture file). The
   extractor misses the child's override → declaredInitializerKeys
   lacks the key → the retention falls to the CERTAIN legs → pre-guard
@@ -227,3 +254,22 @@ thread ourselves.
      the NEW abstention-direction residual.
   8. (MINOR) The probe list enumerated (fixture legality on both
      JDKs; parity boundaries; per-file-error index behavior).
+- REV 3 (2026-12-16): adversarial plan-review round 2 folded (5
+  actionable, confidence 90 — one family, the K234 fixtures):
+  1. (BLOCKER) The base's init drops `abstract` and gains a body —
+     an abstract method forces abstract children, which
+     isArcBeanClassShape rejects (they would never reach
+     classifyRetention); the concrete-method base keeps the base
+     CLASS abstract, makes the no-init child legal, and makes the
+     generic-over-generic override legal (probed on both JDKs).
+  2. (MAJOR) The child spellings match accessors: `@Override public
+     <T> @Ann234 String init(...)` (probed: the extractor still
+     misses; the control still extracts).
+  3. (MODERATE) The illegal abstract-with-body inline snippet
+     replaced with the concrete spelling.
+  4. (MINOR) The duplicate-→buildFailed chain corrected —
+     `duplicate_binary_name` is not an integrity code; the per-file
+     `typesIn` join + ambiguity clause is what abstains.
+  5. (MINOR) `of(scanner.context)` named as the index source; the
+     empty-vs-failed semantics stated (a failed build returns a
+     PRESENT index; abstention flows through the absent entry).
