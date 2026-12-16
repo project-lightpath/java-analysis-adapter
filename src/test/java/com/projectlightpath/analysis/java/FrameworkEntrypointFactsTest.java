@@ -822,6 +822,43 @@ final class FrameworkEntrypointFactsTest {
     assertEquals("jvm-main-entrypoint", fact.modelRule());
   }
 
+  /**
+   * CR2-2 (CodeRabbit round 2) + §11.1 (the impl-review round-1 fold):
+   * the Quarkus.run sibling probe — a long ordinary call with a
+   * trailing lambda argument does not decline the runner (the shared
+   * helper's matching-close fix covers BOTH callers; the sibling-sweep
+   * rule pins it at the sibling site).
+   */
+  @Test
+  void quarkusRunWithTrailingLambdaLongCallIsRunner() throws IOException {
+    StringBuilder args = new StringBuilder();
+    for (int index = 0; index < 1000; index++) {
+      if (index > 0) {
+        args.append(", ");
+      }
+      args.append("null");
+    }
+    Path root = quarkusRoot("quarkus-trailing-lambda/src/main/java");
+    write(root, "App.java", """
+        import io.quarkus.runtime.Quarkus;
+        import java.util.function.Function;
+        public class App {
+          @SuppressWarnings("unused")
+          static Object sink(Object... args, Function<Object, Object> last) { return null; }
+          public static void main(String[] args) {
+            sink(%s, (x) -> x);
+            Quarkus.run(args);
+          }
+        }
+        """.formatted(args));
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, List.of());
+    SemanticCallFacts.Fact fact = entrypoint(facts, "App#main");
+    assertEquals("quarkus-main-runner", fact.modelRule(),
+        "the long ordinary call with a trailing lambda argument must not"
+            + " decline the runner (the shared matching-close fix)");
+  }
+
   /** M6: two mains in one scan are two distinct bounded candidates. */
   @Test
   void twoMainsEmitTwoDistinctCandidates() throws IOException {

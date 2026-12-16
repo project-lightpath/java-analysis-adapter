@@ -416,6 +416,43 @@ final class GeneratedRouterDslMatrixTest {
             "the handler file's error must be visible (diagnostics: "
                 + facts.diagnostics() + ")");
       }));
+      tests.add(cell(row, "8d-typevar-bound-unresolved-signature-decline", () -> {
+        // §11.1 (the impl-review round-1 fold): the TYPEVAR-bound shape —
+        // `<T extends Missing>` — the parameter's type variable carries an
+        // ERROR upper bound; the recursive walk (the TYPEVAR arm) declines.
+        Path root = root(variant, pkg, "typevar-bound");
+        write(root, "demo/DemoHandler.java", """
+            package demo;
+            import %s.ServerRequest;
+            public class DemoHandler {
+              public <T extends Missing> String handle(T request) { return "x"; }
+            }
+            """.formatted(pkg));
+        write(root, "demo/RouteConfig.java", """
+            package demo;
+            import %s.HandlerFunction;
+            import %s.RequestPredicates;
+            import %s.RouterFunction;
+            import %s.RouterFunctions;
+            import org.springframework.context.annotation.Bean;
+            import org.springframework.context.annotation.Configuration;
+            @Configuration
+            public class RouteConfig {
+              private final DemoHandler handler = new DemoHandler();
+              @Bean
+              public RouterFunction<String> routes() {
+                return RouterFunctions.route(RequestPredicates.GET("/x"),
+                    (HandlerFunction<String>) handler::handle);
+              }
+            }
+            """.formatted(pkg, pkg, pkg, pkg));
+        SemanticCallFacts facts = routerFacts(temp, root, true);
+        assertNoEntrypoint(facts, HANDLER_CALLEE);
+        assertTrue(facts.frameworkFacts().stream()
+                .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+                    && item.modelRule().equals("spring-router-function")),
+            "no router-handler fact may mint (facts: " + facts.frameworkFacts() + ")");
+      }));
       tests.add(cell(row, "12-erroring-config-emits-diagnostic", () -> {
         // CR-M5 (CodeRabbit round 1): a javac error in the router CONFIG
         // drops its sites — the miss must be VISIBLE as a scan-global

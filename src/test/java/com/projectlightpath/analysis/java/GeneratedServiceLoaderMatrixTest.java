@@ -321,6 +321,13 @@ final class GeneratedServiceLoaderMatrixTest {
                   context, springScanner).stream()
                   .anyMatch(item -> item.code().equals("router_scan_source_error")),
               "the sub-producer must emit the router diagnostic in both arms");
+          // The SL-edge premise: Bridge.java (the caller source) joins
+          // the fixture so the edge binds at resolution.
+          RegistrationCallSiteMatrixSupport.write(dedupSource, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge { void audit() { ServiceLoader.load(Object.class); } }
+              """);
           CallEdge edge = new CallEdge(
               new MethodSymbol("demo.Bridge", "audit", "()V"),
               new MethodSymbol("demo.ProviderImpl", "record", "()V"),
@@ -335,7 +342,11 @@ final class GeneratedServiceLoaderMatrixTest {
           // code in BOTH arms (the CR2-3(a) gap closed — the old skip
           // suppressed it in the SL-edge arm); the PATH-KEYED merge skip
           // keeps the SL-edge arm's Scan evidence single-carried (the SL
-          // lane's code wins on path).
+          // lane's code wins on path). The merge-skip assertion (the
+          // impl-review round-1 fold): the with-SL arm's PROVIDER FACT
+          // EVIDENCE carries the error file under the SL lane's
+          // javac_source_error and NOT the router code — deleting the
+          // filter fails this on the duplicate.
           SemanticCallFacts factsWithSl = new JavaAnalysisAdapter()
               .analyze(context, withSlEdge);
           assertTrue(factsWithSl.diagnostics().stream()
@@ -343,10 +354,32 @@ final class GeneratedServiceLoaderMatrixTest {
               "the SL-edge arm's OUTPUT must carry the router code"
                   + " (the old sub-producer skip suppressed it — the"
                   + " CR2-3(a) gap this fold closes)");
-          assertTrue(factsWithSl.diagnostics().stream()
-                  .filter(item -> item.code().equals("router_scan_source_error"))
-                  .count() == 1,
-              "exactly one router_scan_source_error (the canonical collapse)");
+          // The MERGE-SKIP pin: the provider-fact evidence for the SL
+          // edge carries the error file ONCE under the SL lane's code —
+          // the router code NEVER enters the Scan (deleting the filter
+          // adds it and fails this).
+          List<String> evidenceCodes = factsWithSl.providerFacts().stream()
+              .flatMap(fact -> fact.evidence().stream())
+              .map(item -> item.kind())
+              .toList();
+          assertTrue(evidenceCodes.stream()
+                  .anyMatch(item -> item.equals("service_loader_scan_diagnostic")),
+              "the SL lane's diagnostic evidence exists (codes: " + evidenceCodes + ")");
+          long errorEvidence = factsWithSl.providerFacts().stream()
+              .flatMap(fact -> fact.evidence().stream())
+              .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+              .filter(item -> item.path().endsWith("RouteConfig.java"))
+              .count();
+          assertEquals(1, errorEvidence,
+              "the error file appears exactly ONCE in the Scan evidence"
+                  + " (the path-keyed merge skip — the SL lane wins)");
+          assertTrue(factsWithSl.providerFacts().stream()
+                  .flatMap(fact -> fact.evidence().stream())
+                  .filter(item -> item.kind().equals("service_loader_scan_diagnostic"))
+                  .filter(item -> item.path().endsWith("RouteConfig.java"))
+                  .noneMatch(item -> "router_scan_source_error"
+                      .equals(item.attributes().get("diagnosticCode"))),
+              "the router code must NOT enter the Scan (the merge skip)");
           SemanticCallFacts factsWithoutSl = new JavaAnalysisAdapter()
               .analyze(context, new AnalysisGraph(
                   List.of(), List.of(), java.util.Set.of(), "SootUp", "3.0.1", 0, 0));

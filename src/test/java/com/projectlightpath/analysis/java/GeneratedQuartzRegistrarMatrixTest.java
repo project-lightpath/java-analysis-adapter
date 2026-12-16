@@ -10,6 +10,8 @@ import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSuppo
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.quartzStubs;
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.rows;
 import static com.projectlightpath.analysis.java.RegistrationCallSiteMatrixSupport.write;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -629,11 +631,14 @@ final class GeneratedQuartzRegistrarMatrixTest {
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
     }));
     tests.add(cell(row, "13b-out-of-scope-variable-controls-admit", () -> {
-      // CR2-5(b) (CodeRabbit round 2): the paired OUT-OF-SCOPE controls —
-      // a local, a catch parameter, a for-each variable, and a resource
-      // named JobBuilder in DIFFERENT methods (or blocks the registrar
-      // never enters) do not decline the registrar: the composite scope
-      // walk is scope-aware and the guards are per-method.
+      // CR2-5(b) (CodeRabbit round 2) + the impl-review round-1 fold:
+      // the paired OUT-OF-SCOPE controls — a local, a catch parameter,
+      // a for-each variable, and a resource named JobBuilder, each in
+      // its OWN method (the suffix workaround of the first draft
+      // (JobBuilder2/3/4) made three of the four arms unmatchable by
+      // ANY token-strict guard — vacuous; separate methods allow the
+      // real name). The registrar method is untouched: the composite
+      // scope walk is scope-aware and the guards per-method.
       Path root = root("out-of-scope-variables");
       write(root, "demo/Config.java", """
           package demo;
@@ -645,14 +650,24 @@ final class GeneratedQuartzRegistrarMatrixTest {
           import org.springframework.context.annotation.Configuration;
           @Configuration
           public class Config {
-            private void otherMethods() {
+            @SuppressWarnings("unused")
+            private void localInAnotherMethod() {
               Object JobBuilder = null;
+            }
+            @SuppressWarnings("unused")
+            private void catchInAnotherMethod() {
               try {
-                ObjectInputStream stream = null;
-              } catch (RuntimeException JobBuilder2) {
+                Object stream = null;
+              } catch (RuntimeException JobBuilder) {
               }
-              for (Object JobBuilder3 : List.of()) { }
-              try (ObjectInputStream JobBuilder4 = null) { } catch (Exception e) { }
+            }
+            @SuppressWarnings("unused")
+            private void forEachInAnotherMethod() {
+              for (Object JobBuilder : List.of()) { }
+            }
+            @SuppressWarnings("unused")
+            private void resourceInAnotherMethod() throws Exception {
+              try (ObjectInputStream JobBuilder = null) { }
             }
             @Bean
             public JobDetail myJobDetail() {
@@ -696,6 +711,22 @@ final class GeneratedQuartzRegistrarMatrixTest {
           """.formatted(args));
       assertEntrypoint(quartzFacts(temp, root), JOB_CALLEE,
           SemanticCallFacts.Certainty.POSSIBLE, ADMIT_EVIDENCE_KINDS);
+    }));
+    tests.add(cell(row, "14-unbalanced-paren-declines-fail-closed", () -> {
+      // §11.1 (the impl-review round-1 fold): an UNBALANCED open (no
+      // close at all) DECLINES fail-closed — a direct unit cell of the
+      // shared helper (an e2e fixture cannot carry the uncompilable
+      // shape). The Quarkus.run sibling shares the helper, so the
+      // change is pinned at the helper level for both callers.
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("(unclosed JobBuilder", "JobBuilder"),
+          "an unbalanced paren run declines fail-closed (the §10.2 rule)");
+      assertFalse(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("(ordinary) call;", "JobBuilder"),
+          "an ordinary closed run does not decline on its own");
+      assertTrue(RegistrationCallSiteTextualScanning
+              .lambdaParameterNamesake("(a, JobBuilder) -> x", "JobBuilder"),
+          "the in-scope lambda parameter still matches");
     }));
     return tests;
   }
