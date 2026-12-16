@@ -26,9 +26,6 @@ import java.util.zip.ZipFile;
  */
 final class WildcardBindingUniverse {
 
-  /** The kind of one single-static import's member (CR-…148). */
-  enum StaticImportKind { TYPE, FIELD_OR_ERROR, UNKNOWN }
-
   /**
    * The TOP-LEVEL types named {@code simpleName} in the same package
    * across the FULL universe (rung 3), at any declaration position,
@@ -325,7 +322,6 @@ final class WildcardBindingUniverse {
     return superFile.packageName().equals(subclassPackage);
   }
 
-  /** The kind of the type directly enclosing one member declaration. */
   /**
    * The kind of the type DIRECTLY enclosing one member declaration —
    * the deepest qualifying encloser (the greatest start), not the

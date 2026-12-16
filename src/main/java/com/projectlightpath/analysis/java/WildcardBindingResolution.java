@@ -71,8 +71,9 @@ import java.util.regex.Pattern;
  * <li>rung 8 — PROVEN_CANONICAL.</li>
  * </ol>
  *
- * <p>The full-universe consults (rungs 3-6) live in
- * {@link WildcardBindingUniverse}. UNPROVABLE is the fail-safe
+ * <p>The full-universe consults (rungs 3-5) live in
+ * {@link WildcardBindingUniverse}; rung 6 lives in
+ * {@link WildcardBindingSuppliers} (the PMD split). UNPROVABLE is the fail-safe
  * verdict: the caller keeps the pre-#264 behavior. The verdict→behavior
  * mapping is LANE-SPECIFIC at the repository seam (PLAN-264 §2, the
  * round-8 fold): declining a {@code @Query} there MINTS the
