@@ -314,6 +314,12 @@ final class WildcardBindingResolution {
       String owner,
       String simpleName,
       SourceMetadataScannerState.MethodInfo method) {
+    // R2-2: abstentions are COLLECTED across the method clause AND every
+    // owner level (a definite NAMESAKE at any scope wins immediately —
+    // javac error-typed; the collected abstention degrades only when no
+    // scope proves the name, never letting a later rung-3 SHADOWED mint
+    // the repository lane's DEFINITE fact over an error-typed site).
+    boolean abstained = false;
     if (method != null) {
       // A no-argument method's extraction carries EMPTY parameter text —
       // the standard parameter-list anchor is unestablishable, so the
@@ -322,19 +328,19 @@ final class WildcardBindingResolution {
       // former "(" substitution could never satisfy methodNameStart's
       // preceding-paren check, abstaining every no-arg site). An
       // unestablishable boundary abstains, fail closed.
+      String methodMasked =
+          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
       JavacTypeParameterClause clause =
           method.parameters() == null || method.parameters().isEmpty()
-              ? JavacTypeParameterClause.parseNoArgument(file, method, method.name())
-              : JavacTypeParameterClause.parse(file, method, method.name());
-      if (clause.abstain()) {
-        return TypeParameterState.ABSTAIN;
-      }
+              ? JavacTypeParameterClause.parseNoArgument(methodMasked, method, method.name())
+              : JavacTypeParameterClause.parse(methodMasked, method, method.name());
       if (clause.names().contains(simpleName)) {
         return TypeParameterState.NAMESAKE;
       }
+      abstained = clause.abstain();
     }
     if (owner == null || owner.isBlank()) {
-      return TypeParameterState.CLEAR;
+      return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
     }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
@@ -344,14 +350,13 @@ final class WildcardBindingResolution {
           ? owner : owner.substring(0, cursor);
       java.util.Set<String> names = classTypeParameterNames(file, masked, level);
       if (names == null) {
-        return TypeParameterState.ABSTAIN;
-      }
-      if (names.contains(simpleName)) {
+        abstained = true;
+      } else if (names.contains(simpleName)) {
         return TypeParameterState.NAMESAKE;
       }
       int dollar = level.lastIndexOf('$');
       if (dollar <= 0) {
-        return TypeParameterState.CLEAR;
+        return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
       }
       cursor = dollar;
     }

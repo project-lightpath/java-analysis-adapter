@@ -1089,12 +1089,17 @@ final class WildcardBindingResolutionTest {
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
-        + "  @jakarta.ws.rs.GET public <Path> String g(Integer r) { return null; }\n"
+        + "  @jakarta.ws.rs.GET public <Path> String h(Integer r) { return null; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    // R2-8: same-name overloads share the callee identity — both routes
+    // appear: the annotated overload's /api/items and the bare overload's
+    // class-path /api. The first overload must NOT borrow the second's
+    // clause (no marker, value kept).
+    assertRoutePaths(facts, CALLEE, List.of("/api", "/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the annotated overload declares no clause: PROVEN, no marker");
+        "the annotated overload declares no clause: PROVEN, no marker on"
+            + " either route");
   }
 
   /** GROUP C / CR-…125: a bounded clause yields the parameter NAME, not the bound. RED. */
@@ -1442,6 +1447,143 @@ final class WildcardBindingResolutionTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "a commented-out import (whose prefix RESOLVES and declares the member"
             + " type) is not an import: PROVEN, no marker");
+  }
+
+
+  /** R2-1: the `h ()` whitespace spelling anchors correctly (PROVEN, no marker). */
+  @Test
+  void whitespaceNoArgMethodIsProven() throws IOException {
+    Path root = root("whitespace-noarg");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h ()"
+        + " { return null; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+  }
+
+  /** R2-1: a body `h()` call never steals the declarator anchor from `<Path> String h ()`. */
+  @Test
+  void bodyCallNeverStealsNoArgAnchor() throws IOException {
+    Path root = root("body-call-anchor");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public <Path> String h ()"
+        + " { return null; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the declarator's own clause anchors first: NAMESAKE, never the body call");
+  }
+
+  /** R2-3: a single-static import of an INHERITED static member type shadows (TYPE, not FIELD_OR_ERROR). */
+  @Test
+  void inheritedStaticImportKindIsType() throws IOException {
+    Path root = quarkusRoot("inherited-static-kind/src/main/java");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Vetoed { }\n"
+        + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Child.Vetoed;\n"
+        + "import jakarta.enterprise.inject.*;\n"
+        + "import io.quarkus.vertx.ConsumeEvent;\n"
+        + "@Vetoed\n"
+        + "public class Usage {\n"
+        + "  @ConsumeEvent(\"orders\")\n"
+        + "  public void onEvent(String message) { }\n"
+        + "}\n");
+    SemanticCallFacts facts = analyzeQuarkus(root, null, null, null,
+        List.of("quarkus-consume-event-annotations"));
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.Usage#onEvent"))
+            .count() == 1,
+        "the inherited static member type shadows the wildcard (JLS 7.5.1"
+            + " through 8.2): NOT wildcard-bound, the veto does not fire;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /** R2-4: a qualified spelling never falls back to an earlier same-simple-name top-level type. */
+  @Test
+  void qualifiedSpellingSkipsSimpleFallback() throws IOException {
+    Path root = root("qualified-fallback");
+    write(root, "other/Holder.java",
+        "package other;\n"
+        + "class Child {}\n"
+        + "public class Holder {\n"
+        + "  public static class Child {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends other.Holder.Child {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the extends clause resolves the NESTED other.Holder.Child (whose"
+            + " member Path shadows), never the earlier top-level other.Child");
+  }
+
+  /** R2-5: a package-private top-level type in another package does not supply. */
+  @Test
+  void crossPackagePackagePrivateNotSupplier() throws IOException {
+    Path root = root("pkg-private-supplier");
+    write(root, "other/Path.java",
+        "package other;\n@interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "package-private other.Path is not importable from demo: no"
+            + " competing supplier, PROVEN");
+  }
+
+  /** R2-6: the TYPE branch's INHERITED member types supply (JLS 7.5.2). */
+  @Test
+  void typeBranchInheritedMemberSupplies() throws IOException {
+    Path root = root("type-branch-inherited");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "Holder's inherited public Path supplies through the type-on-demand"
+            + " import (JLS 7.5.2): a competing supplier, abstain");
   }
 
   // ------------------------------------------------------------------

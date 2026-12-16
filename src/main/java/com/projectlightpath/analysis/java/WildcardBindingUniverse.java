@@ -283,13 +283,18 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superclass,
       String spelling) {
-    String simple = spelling.substring(spelling.lastIndexOf('.') + 1);
+    // R2-4: the simple-name fallback applies ONLY to unqualified
+    // spellings — a qualified `other.Holder.Child` must match its exact
+    // dotted declaration, never an earlier top-level `other.Child`.
+    boolean unqualified = spelling.indexOf('.') < 0;
+    String simple = unqualified ? spelling : null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       String declared = scanner.typeContaining(superclass, type.start());
       if (spelling.equals(declared)
           || spelling.equals(declared.replace('$', '.'))
-          || (!isNested(superclass, type) && simple.equals(type.name()))) {
+          || (simple != null && !isNested(superclass, type)
+              && simple.equals(type.name()))) {
         return declared;
       }
     }
@@ -396,6 +401,18 @@ final class WildcardBindingUniverse {
     }
     if (Files.isDirectory(entry)) {
       Path child = entry.resolve(relative);
+      // R2-9: an unreadable link in the child's ANCESTOR chain (or an
+      // unreadable child itself) means the lookup FAILED — never a
+      // confirmed absence. Files.isRegularFile reads inaccessible
+      // children as plain false; the explicit readability walk makes
+      // the failure visible.
+      Path ancestor = child;
+      while (ancestor != null && !ancestor.equals(entry)) {
+        if (!Files.isReadable(ancestor)) {
+          return BinaryLookup.UNREADABLE;
+        }
+        ancestor = ancestor.getParent();
+      }
       try {
         return Files.isRegularFile(child)
             ? BinaryLookup.FOUND : BinaryLookup.ABSENT;

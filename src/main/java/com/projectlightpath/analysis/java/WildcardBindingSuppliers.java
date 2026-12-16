@@ -52,9 +52,23 @@ final class WildcardBindingSuppliers {
     if (declared == null) {
       return StaticImportKind.UNKNOWN;
     }
-    return hasDirectMember(scanner, prefixFile.get(), declared, simpleName)
-        ? StaticImportKind.TYPE
-        : StaticImportKind.FIELD_OR_ERROR;
+    if (hasDirectMember(scanner, prefixFile.get(), declared, simpleName)) {
+      return StaticImportKind.TYPE;
+    }
+    // R2-3: a single-static import also imports INHERITED static member
+    // types (JLS 7.5.1 through 8.2) — the prefix's supertype chain is
+    // consulted through the rung-4 machinery; an unenumerable chain
+    // abstains (UNKNOWN), never a kind-blind continue.
+    WildcardBindingResolution.Verdict inherited = WildcardBindingUniverse
+        .inheritedMemberAdjudication(scanner, prefixFile.get(), declared,
+            simpleName, false);
+    if (inherited == WildcardBindingResolution.Verdict.SHADOWED) {
+      return StaticImportKind.TYPE;
+    }
+    if (inherited == WildcardBindingResolution.Verdict.UNPROVABLE) {
+      return StaticImportKind.UNKNOWN;
+    }
+    return StaticImportKind.FIELD_OR_ERROR;
   }
 
   private static boolean hasDirectMember(
@@ -132,7 +146,7 @@ final class WildcardBindingSuppliers {
       return true;
     }
     Branch typeBranch = typeBranch(scanner, file, prefix, simpleName);
-    Branch packageBranch = packageBranch(scanner, prefix, simpleName);
+    Branch packageBranch = packageBranch(scanner, file, prefix, simpleName);
     if (typeBranch == Branch.SUPPLIES || packageBranch == Branch.SUPPLIES) {
       return true;
     }
@@ -182,10 +196,25 @@ final class WildcardBindingSuppliers {
     if (typeFile.isPresent()) {
       String declared = WildcardBindingUniverse.declaredNameOf(
           scanner, typeFile.get(), prefix);
-      return declared != null
+      if (declared != null
           && accessibleMemberSupplies(scanner, typeFile.get(), declared,
-              simpleName, file.packageName())
-          ? Branch.SUPPLIES : Branch.NAMES;
+              simpleName, file.packageName())) {
+        return Branch.SUPPLIES;
+      }
+      // R2-6: a type-import-on-demand also imports INHERITED accessible
+      // member types (JLS 7.5.2) — the prefix's supertype chain is
+      // consulted through the rung-4 machinery; an unenumerable chain
+      // SUPPLIES (the abstention), never a proof.
+      if (declared != null) {
+        WildcardBindingResolution.Verdict inherited =
+            WildcardBindingUniverse.inheritedMemberAdjudication(
+                scanner, typeFile.get(), declared, simpleName, false);
+        if (inherited == WildcardBindingResolution.Verdict.SHADOWED
+            || inherited == WildcardBindingResolution.Verdict.UNPROVABLE) {
+          return Branch.SUPPLIES;
+        }
+      }
+      return Branch.NAMES;
     }
     String prefixClass = prefix.replace('.', '/') + ".class";
     AnalysisContext context = scanner.context;
@@ -204,7 +233,9 @@ final class WildcardBindingSuppliers {
    * with files but no supply NAMES the prefix (enumerable, absent).
    */
   private static Branch packageBranch(
-      SourceMetadataScanner scanner, String prefix, String simpleName) {
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile importer,
+      String prefix, String simpleName) {
     boolean namesPackage = false;
     for (SourceMetadataScannerState.SourceFile walked
         : WildcardBindingUniverse.walkedSources(scanner)) {
@@ -215,12 +246,38 @@ final class WildcardBindingSuppliers {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
         if (simpleName.equals(type.name())
-            && !WildcardBindingUniverse.isNested(walked, type)) {
+            && !WildcardBindingUniverse.isNested(walked, type)
+            // R2-5: a package-private top-level type in ANOTHER package
+            // is not importable (JLS 6.6.1) — only public or
+            // same-package types supply through a package-on-demand
+            // import.
+            && (isPublic(walked, type)
+                || walked.packageName().equals(importer.packageName()))) {
           return Branch.SUPPLIES;
         }
       }
     }
-    return namesPackage ? Branch.NAMES : Branch.ABSENT;
+    return namesPackage ? Branch.NAMES : Branch.ABSTENT;
+  }
+
+  /**
+   * True when the type carries an explicit public modifier (JLS 6.6.1) —
+   * read from the masked source window between the previous declaration
+   * delimiter and the type's kind keyword.
+   */
+  private static boolean isPublic(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    int from = Math.max(0, type.start() - 200);
+    String window = masked.substring(from, type.start());
+    int boundary = Math.max(window.lastIndexOf('{'),
+        Math.max(window.lastIndexOf('}'), window.lastIndexOf(';')));
+    String modifiers = boundary >= 0
+        ? window.substring(boundary + 1) : window;
+    return java.util.regex.Pattern
+        .compile("\\bpublic\\b").matcher(modifiers).find();
   }
 
   /**

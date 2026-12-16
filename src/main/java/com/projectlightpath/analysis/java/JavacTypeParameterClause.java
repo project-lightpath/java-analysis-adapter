@@ -18,7 +18,20 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
-    String source = file.source();
+    return parse(
+        SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(file.source())),
+        declaration, indexName);
+  }
+
+  /**
+   * The masked-source variant (the R2-7 perf fold): the caller supplies
+   * the shared cached mask; behavior identical to the file-taking form.
+   */
+  static JavacTypeParameterClause parse(
+      String masked,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
     if (declaration.parameters().isEmpty()) {
       return none();
     }
@@ -32,8 +45,6 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
     // (the method's own name, then back to the previous declaration
     // delimiter), not on the extraction start. If that boundary cannot be
     // established, the clause scope is unknown: abstain, fail closed.
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(source));
     String header = declarationHeader(masked, declaration, indexName);
     if (header == null) {
       return unparsed();
@@ -79,17 +90,33 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(file.source()));
-    String token = indexName + "()";
+    return parseNoArgument(
+        SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(file.source())),
+        declaration, indexName);
+  }
+
+  /**
+   * The masked-source variant (the R2-7 perf fold): the caller supplies
+   * the shared cached mask; behavior identical to the file-taking form.
+   */
+  static JavacTypeParameterClause parseNoArgument(
+      String masked,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
+    // R2-1: the anchor tolerates optional whitespace between the name,
+    // "(" and ")" (`h ()` is legal Java) via a compiled pattern; the
+    // whole-token check rejects longer identifiers; the FIRST match
+    // from the declaration start is the declarator (the body call
+    // always follows it, so a body `h()` can never win the anchor).
+    java.util.regex.Matcher token = java.util.regex.Pattern
+        .compile(java.util.regex.Pattern.quote(indexName) + "\\s*\\(\\s*\\)")
+        .matcher(masked);
     int searchFrom = Math.max(0, declaration.start());
-    while (true) {
-      int at = masked.indexOf(token, searchFrom);
-      if (at < 0) {
-        return unparsed();
-      }
+    while (token.find(searchFrom)) {
+      int at = token.start();
       if (at > 0 && Character.isJavaIdentifierPart(masked.charAt(at - 1))) {
-        searchFrom = at + 1;
+        searchFrom = token.end();
         continue;
       }
       String header = masked.substring(
