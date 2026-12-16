@@ -42,6 +42,13 @@ after four adversarial review rounds).
 
 ## Gates (local, 2026-12-15)
 
+Note: the REVIEW_295_impl_02 commit message asserts "List.contains
+returns false on null" — that claim is FALSE (List.of's immutable ListN
+null-rejects in contains, empirically probed on the pinned Temurin
+17.0.21.1 during impl-review round 3) and is corrected in
+REVIEW_295_impl_03; history is immutable, so this note is the
+authoritative record.
+
 - `make adapter-test` — zero failures across all three executions
   (default 2101 cells, large-archive 332, sootup 2; one transient
   disk-pressure flake in `ServiceLoaderCoverageTest` passed in isolation

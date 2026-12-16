@@ -90,9 +90,9 @@ public record AnalysisManifest(List<Symbol> symbols) {
       // Effective language: a missing language defaults to the consumer's
       // target language (java). The vocabulary below is keyed by it.
       String effectiveLanguage = symbol.language() == null ? "java" : symbol.language();
-      // Null-checked before the vocabulary lookup: List.contains does not
-      // throw on null, but the rejection must carry the validation
-      // message, not a bare miss (mirrors the relationship guard below).
+      // Null-checked before the vocabulary lookup: List.of's immutable
+      // ListN null-rejects in contains (same hazard class as Set.of),
+      // so the explicit check keeps the rejection a validation error.
       List<String> vocabulary = KINDS_BY_LANGUAGE.get(effectiveLanguage);
       if (symbol.kind() == null || !vocabulary.contains(symbol.kind())) {
         throw new IllegalArgumentException(

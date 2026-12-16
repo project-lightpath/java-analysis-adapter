@@ -44,15 +44,16 @@ Concrete case: CVE-2022-1471, `org.yaml.snakeyaml.Yaml#<init>()V`.
   future second language (python, VPE consumer) may promote the map to a
   type — recorded as residual R2.
 - **D4 — `kind: null` or empty is null-checked BEFORE the vocabulary
-  `contains`** so the rejection carries the validation message rather
-  than being a silent vocabulary miss (under the ordered `List` of D5a,
-  `contains(null)` would simply return false; under the original `Set`
-  design it would have thrown NPE — the guard mirrors the relationship
-  null-check at `AnalysisManifest.java:82-88`, which retains its Set.of
-  NPE hazard). Same class audit: every collection lookup in this
-  validation (`RELATIONSHIPS.contains`, the vocabulary `contains`) is
-  null-guarded first; `KINDS_BY_LANGUAGE.get(effectiveLanguage)` cannot
-  miss because D2 validates the language before the lookup.
+  `contains` because `List.of`'s immutable `ListN` null-rejects in
+  `contains` — the same hazard class as `Set.of` (empirically probed on
+  the pinned Temurin 17.0.21.1: `List.of("method","constructor")
+  .contains(null)` throws NPE; impl-review round 3, finding 1). The
+  explicit null-check keeps the rejection a validation error, mirroring
+  the relationship guard at `AnalysisManifest.java:82-88`. Same class
+  audit: every collection lookup in this validation
+  (`RELATIONSHIPS.contains`, the vocabulary `contains`) is null-guarded
+  first; `KINDS_BY_LANGUAGE.get(effectiveLanguage)` cannot miss because
+  D2 validates the language before the lookup.
 - **D5a — new kind error message template** (review round 2, finding 4;
   ordering pinned in round 3, finding 4), satisfying M11/M12's assertions
   and M4's `contains("kind")`:
