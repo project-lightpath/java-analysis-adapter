@@ -20887,11 +20887,14 @@ final class FrameworkEntrypointFactsTest {
             && phantomFact.limitation().contains("inherited member override identity is unproven"),
         "(a) the witness cap's OWN reason reaches the limitation; "
             + "limitation: " + phantomFact.limitation());
-    // (b) the POSITIVE-COUNT parse arm: the missed override's own
-    // body mints a same-line phantom (the member match passes), and
-    // the out-of-family parse error (`int broken = ( ;` in a
-    // separate member) leaves the base name's index count POSITIVE
-    // — only the UNCONDITIONAL member-preserving check abstains.
+    // (b) the POSITIVE-COUNT parse arm (mechanism amended R18): the
+    // missed override's own body mints a same-line phantom that
+    // passes the R17 {name, line} match, and the out-of-family
+    // parse error leaves the base name's index count POSITIVE —
+    // the UNCONDITIONAL member-preserving check abstains it
+    // (post-R18 the ARITY conjunct backstops the same shape, so
+    // the guard is load-bearing in arm (a) alone; the M59
+    // kill-less receipt lives in PLAN-243-CR3-R18).
     Path parseRoot = quarkusRoot("quarkus-k235b/src/main/java");
     write(parseRoot, "demo/Helper235.java", """
         package demo;

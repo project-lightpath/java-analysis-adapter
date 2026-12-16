@@ -168,7 +168,11 @@ direction).
   K184/K185/K188/K188b/K199/K200/K213/K226 — all 8 cells green
   under BOTH mutations, plus K234 (receipted in the f3141b6e
   EVIDENCE message) — so probe (d)'s "K234's children" scope is
-  covered. The mutation run is the STRONGER observable than the
+  covered. SUPERSEDED by R18 (PLAN-243-CR3-R18 REV 4, the M59
+  kill-less receipt): the ARITY conjunct backstops K235b, so M59
+  no longer kills ANY cell — the exact-partition receipt for M59
+  is historical; see the R18 plan's composition receipt and the
+  EVIDENCE-time one-shot M59 run (zero reds expected). The mutation run is the STRONGER observable than the
   error-code enumeration for the exact-partition claim (a green
   verdict under the mutation proves no cell's grade moved, which
   subsumes the code census); the exact partition holds: M59 kills

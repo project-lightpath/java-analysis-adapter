@@ -1404,7 +1404,10 @@ final class InheritedInjectionKeys {
    * shape keeps it — the family boundary, attribution = preserving,
    * parse = possibly-dropping, is the receipted line), so a missing
    * index member must never read as absence-attested at ANY count
-   * (K235b pins the positive-count arm). The attribution-phase
+   * (the positive-count arm's pin, post-R18: the arity conjunct
+   * backstops K235b — the R18 plan's M59 kill-less receipt; the
+   * unconditional placement itself is defensive, with a
+   * decline-direction-only difference). The attribution-phase
    * resolution family preserves the inventory (javac's Enter phase
    * has entered every member when any of them fires), so the
    * stub-less fixtures' ever-present class attests WITH errors
@@ -1452,18 +1455,25 @@ final class InheritedInjectionKeys {
    * degrade the CERTAIN legs to BY-ABSTENTION (the safe direction
    * per AGENTS; no green cell pins a flag-off CERTAIN grade — the
    * plain analyze harness tops out at POSSIBLE with no binding
-   * rows); (ii) ADMIT-direction — CLOSED for the two R16 residuals
-   * (a call-statement phantom lands on the CALL line, never the
+   * rows); (ii) ADMIT-direction — CLOSED for the R16 residuals (a
+   * call-statement phantom lands on the CALL line, never the
    * indexed member's line — K235a; a parse-errored file abstains
-   * unconditionally, positive counts included — K235b). The one
-   * standing shape is contrived and receipted: a missed override
-   * whose OWN BODY mints a same-name phantom AT THE DECLARATION
-   * LINE ({@code <T> @Ann String init(H h) \{ return init(h); \}})
-   * satisfies the {name, line} match on an error-free file — closing
-   * it needs call-site discrimination (the phantom's captured
-   * "parameters" are the call arguments, not the declaration
-   * formals; an arity/parameter-shape conjunct is follow-up scope);
-   * K235b pins that files with out-of-family errors abstain past it.
+   * unconditionally, positive counts included — K235b) AND for
+   * the R18 same-line body-phantom family: the ARITY conjunct
+   * rejects a phantom whose call arguments mint a different raw
+   * arity ({@code <T> @Ann String init(H h) \{ return init(h); \}}
+   * — single-token arguments drop to arity 0, K236); equal-arity
+   * phantoms are leg-3-capped upstream (probed P1/P3: the
+   * garbage-param un-proved text sibling caps before the
+   * attestation is consulted); the zero-formal shape mints no
+   * fact at all (probed P2: a zero-arg @Inject initializer has no
+   * parameter to bind); and the phantom can never borrow the real
+   * member's canonical domain (the windowed declaration-identity
+   * check declines — the index member's startOffset precedes the
+   * call site). NO admit-direction residual remains from this
+   * family; the standing residuals are all ABSTENTION-direction
+   * (the two anchor divergences above + the extractor miss
+   * families).
    */
   private static boolean extractionAttestedByIndex(
       BaseClaimSurvey survey,
@@ -1526,35 +1536,34 @@ final class InheritedInjectionKeys {
     // PMD placement note (CognitiveComplexity): the two line-count
     // builders live in their own helpers below — behavior-identical.
     for (String name : baseNames) {
-      java.util.Map<Long, Long> indexLines = indexMethodLineCounts(entry, name);
-      if (indexLines == null) {
+      java.util.List<JavacSourceSymbolIndex.MemberInfo> members =
+          indexMethodMembers(entry, name);
+      if (members == null) {
         return false;
       }
-      if (indexLines.isEmpty()) {
+      if (members.isEmpty()) {
         continue;
       }
-      java.util.Map<Integer, Long> extractorLines =
-          extractorLineCounts(survey, file, typeName, name);
-      for (java.util.Map.Entry<Long, Long> lineCount : indexLines.entrySet()) {
-        if (lineCount.getValue()
-            > extractorLines.getOrDefault(lineCount.getKey().intValue(), 0L)) {
-          return false;
-        }
+      java.util.List<SourceMetadataScannerState.MethodInfo> declarations =
+          extractorDeclarations(survey, file, typeName, name);
+      if (!memberMatchAttested(survey, file, members, declarations)) {
+        return false;
       }
     }
     return true;
   }
 
   /**
-   * Fix B helper: the index side of the (name, line) multiset — the
-   * startLine counts of the entry's METHOD members so named. Returns
-   * NULL to fail closed (a member with a null or non-positive
-   * position cannot be line-matched — synthetic members: enum
-   * {@code values}/{@code valueOf}, record accessors).
+   * R18 helper: the index side of the per-member match — the entry's
+   * METHOD members so named, in index order. Returns NULL to fail
+   * closed (a member with a null or non-positive position cannot be
+   * line-matched — synthetic members: enum {@code values}/
+   * {@code valueOf}, record accessors, and the defensive
+   * {@code JavacMemberDiagnostics} unknown-position paths).
    */
-  private static java.util.Map<Long, Long> indexMethodLineCounts(
+  private static java.util.List<JavacSourceSymbolIndex.MemberInfo> indexMethodMembers(
       JavacSourceSymbolIndex.TypeInfo entry, String name) {
-    java.util.Map<Long, Long> indexLines = new java.util.HashMap<>();
+    java.util.List<JavacSourceSymbolIndex.MemberInfo> members = new java.util.ArrayList<>();
     for (JavacSourceSymbolIndex.MemberInfo member : entry.members()) {
       if (!member.kind().equals("method") || !member.name().equals(name)) {
         continue;
@@ -1562,26 +1571,27 @@ final class InheritedInjectionKeys {
       if (member.position() == null || member.position().startLine() < 1) {
         return null;
       }
-      indexLines.merge(member.position().startLine(), 1L, Long::sum);
+      members.add(member);
     }
-    return indexLines;
+    return members;
   }
 
   /**
-   * Fix B helper: the extractor side of the (name, line) multiset —
-   * the {@link SourceMetadataScannerState.MethodInfo#line()} counts
-   * of the file's methods so named and OWNED by the child type (the
+   * R18 helper: the extractor side of the per-member match — the
+   * file's methods so named and OWNED by the child type (the
    * ownership conjunct: {@code typeContaining(declarationStart(...))}
    * — two method headers can legally share one line, so a
    * nested/same-file type's same-name method must not satisfy the
    * child's match).
    */
-  private static java.util.Map<Integer, Long> extractorLineCounts(
-      BaseClaimSurvey survey,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      String name) {
-    java.util.Map<Integer, Long> extractorLines = new java.util.HashMap<>();
+  private static java.util.List<SourceMetadataScannerState.MethodInfo>
+      extractorDeclarations(
+          BaseClaimSurvey survey,
+          SourceMetadataScannerState.SourceFile file,
+          String typeName,
+          String name) {
+    java.util.List<SourceMetadataScannerState.MethodInfo> declarations =
+        new java.util.ArrayList<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       if (!method.name().equals(name)) {
@@ -1592,9 +1602,67 @@ final class InheritedInjectionKeys {
           .equals(typeName)) {
         continue;
       }
-      extractorLines.merge(method.line(), 1L, Long::sum);
+      declarations.add(method);
     }
-    return extractorLines;
+    return declarations;
+  }
+
+  /**
+   * R18 (4950954454) — the ARITY conjunct: PER-INDEX-MEMBER greedy
+   * matching. Every index METHOD member must find one UNCONSUMED
+   * extracted declaration with the SAME LINE and a receiver-tolerant
+   * ARITY match ({@link #receiverTolerantArity}: raw count == the
+   * index member's javac parameter count, or one more with a leading
+   * {@code this} receiver — javac excludes receivers, the extractor
+   * counts them). CANDIDATE ORDER: the exact {@code raw == A} edge is
+   * preferred before the tolerant A+1 edge (determinism; any order is
+   * fail-safe — a greedy miss over-abstains, the safe direction).
+   * The call-site DISCRIMINATION (probed, R18): a phantom's captured
+   * "parameters" are the CALL ARGUMENTS — single-token arguments are
+   * dropped by the parameters() separator rule (raw arity 0), never
+   * matching a one-formal index member — while a REAL declaration
+   * carries the declaration formals (raw == A or A+1-with-this).
+   * Together with the leg-3 sibling cap (equal-arity phantoms are
+   * capped upstream — probed P1/P3) and the zero-formal channel's
+   * absence (P2: a zero-arg @Inject initializer mints no fact), the
+   * same-line-phantom family is FULLY closed; the standing residuals
+   * are all abstention-direction (the two anchor divergences + the
+   * extractor miss families).
+   */
+  private static boolean memberMatchAttested(
+      BaseClaimSurvey survey,
+      SourceMetadataScannerState.SourceFile file,
+      java.util.List<JavacSourceSymbolIndex.MemberInfo> members,
+      java.util.List<SourceMetadataScannerState.MethodInfo> declarations) {
+    boolean[] consumed = new boolean[declarations.size()];
+    for (JavacSourceSymbolIndex.MemberInfo member : members) {
+      int arity = member.parameterTypes().size();
+      long line = member.position().startLine();
+      int match = -1;
+      // exact edge first (raw == A), then the tolerant A+1 arm
+      for (int pass = 0; pass < 2 && match < 0; pass++) {
+        for (int i = 0; i < declarations.size(); i++) {
+          if (consumed[i] || declarations.get(i).line() != line) {
+            continue;
+          }
+          if (pass == 0) {
+            if (SourceMetadataScanner.parameters(file, declarations.get(i).parameters())
+                    .size() == arity) {
+              match = i;
+              break;
+            }
+          } else if (receiverTolerantArity(file, declarations.get(i), arity)) {
+            match = i;
+            break;
+          }
+        }
+      }
+      if (match < 0) {
+        return false;
+      }
+      consumed[match] = true;
+    }
+    return true;
   }
 
   /**
@@ -1643,9 +1711,11 @@ final class InheritedInjectionKeys {
    * abstains at positive counts too — K235b). The standing
    * residuals are the receipted ones in extractionAttestedByIndex's
    * javadoc: abstention-direction degradations (flag off, build
-   * failed, errored files, name-form misses) and the contrived
-   * same-line body phantom. An unmatched declaration must not count
-   * as a certain absence — and now cannot, wherever an oracle can
+   * failed, errored files, name-form misses). R18 closed the
+   * last precision residual (the same-line body phantom — the
+   * ARITY conjunct plus the upstream leg-3 cap close the whole
+   * family, K236). An unmatched declaration must not count as a
+   * certain absence — and now cannot, wherever an oracle can
    * vouch.
    */
   private static Boolean classifyRetention(
@@ -1806,11 +1876,14 @@ final class InheritedInjectionKeys {
    * form (raw-count == effective, or effective+1 with a
    * this-named first parameter) — never receiverDropped, whose
    * simple-name type conjunct would additionally require the
-   * declaring type's spelling. A DEFENSIVE site: the windowed
-   * declaration-identity check abstains receiver-bearing
-   * correlations deterministically, so no current shape
-   * discriminates the tolerance — the by-run probe receipt lives
-   * in RESOLUTION-243-CR2's round-7 section (§5.11, implrev-9).
+   * declaring type's spelling. TWO consumers since R18: (i) the locator
+   * here (a DEFENSIVE site — the windowed declaration-identity
+   * check abstains receiver-bearing correlations deterministically;
+   * the by-run probe receipt lives in RESOLUTION-243-CR2's
+   * round-7 section, §5.11, implrev-9) and (ii) the ARITY conjunct
+   * of {@link #extractionAttestedByIndex}'s member match (a
+   * NON-defensive site — the K236r cell's leg-4 grade rides the
+   * A+1 arm, pinned by mutation M62).
    */
   private static boolean receiverTolerantArity(
       SourceMetadataScannerState.SourceFile file,
