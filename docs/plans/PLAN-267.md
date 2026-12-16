@@ -1119,3 +1119,37 @@ owner's authorization).
   scans the `literalMaskedSource` view (comments AND string
   literals blanked — the `SourceMetadataScannerFileExtracts.of(file)
   .literalMaskedSource()` chain); a literal `route(` cannot fire.
+
+## 12. The CodeRabbit round-3 follow-up folds (PR #282, reviewed head da688cda)
+
+One thread RESOLVED (the Quartz matching-close fix); two carry
+remaining checks — both triaged VALID:
+
+- **CR3-1 (the merge-dedup thread, two checks):**
+  (a) a ROUTE-THAT-FAILS-TO-BIND end-to-end cell — the existing
+  erroring-config cells use an unrelated `Missing` declaration; the
+  requested shape is a config whose route() call ITSELF fails to
+  bind (e.g., `handler::nonexistent` — the javac error lands ON the
+  route line), asserting the FINAL `router_scan_source_error`
+  diagnostic (the marker arm's parse-error coverage extended to
+  the bind-failure shape).
+  (b) a DEFINITE-prevention control — the same clean unique-provider
+  shape as cell 7 (which resolves DEFINITE) run in a scan that ALSO
+  carries a router diagnostic: the isUnique empty-diagnostics
+  conjunct must keep the certainty at POSSIBLE (the AGENTS
+  scan-global blast-radius rule, made observable end-to-end).
+- **CR3-2 (the scope-controls thread):** the 13b controls place
+  every namesake in a DIFFERENT method — they pin the per-method
+  boundary but NOT the in-method-out-of-scope boundary (a scanner
+  that rejected every matching variable ANYWHERE in the registrar
+  method would still pass them). The fix: in-method controls where
+  each declaration sits in the registrar method but OUT OF SCOPE
+  at the call (JLS 6.3: a local declared AFTER the call, a nested
+  block's local outside the call's position) — the site must ADMIT;
+  any over-broad rejection fails the cell. Where the composite walk
+  is whole-body rather than positional (the lambda-parameter guard's
+  documented superset), pin the residual instead.
+
+**Protocol:** the same fold discipline — plan review, implement,
+impl review, gates, push, INLINE REPLIES (no resolution without
+authorization).
