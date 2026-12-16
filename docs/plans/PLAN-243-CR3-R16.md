@@ -235,6 +235,34 @@ receipt the outcome (if partial inventories are possible, the guard
 must ALSO abstain on any index diagnostic affecting the child's
 file).
 
+IMPLEMENTATION AMENDMENT (impl-review round-1 finding 1, folded at
+96c48372/f7a92d73; round-2 finding 2 receipts the deviation from
+this probe's parenthetical): the probed outcome is PARTIAL
+inventories (a parse error before a member drops it; buildFailed
+stays false), but the guard does NOT abstain on ANY diagnostic —
+that would break every stub-less-fixture attestation (K234c/K184/
+K185 all record the ever-present resolution family). The refinement:
+a ZERO index count abstains unless every recorded code is in the
+MEMBER_PRESERVING_ERROR_CODES family (attribution-phase resolution:
+doesnt.exist, cannot.find.symbol, cannot.access, cant.resolve,
+cant.resolve.location, cant.apply.symbol — javac's Enter phase has
+already entered every member when any of them fires; probed). The
+allowlist direction is fail-safe (an unknown benign code
+over-abstains). ORDER-NONDETERMINISM receipt: the codes a fixture
+records vary with javac's unit-iteration order (a child attributed
+before its superclass records cant.resolve; after, it does not) —
+the family, never one observation's codes, is what the allowlist
+must cover. The K234e cell (added during the fold, beyond this
+plan's TDD list) pins the member-degraded shape: a NON-BRACE-
+CORRUPTING parse error (`int broken = ( ;` — the first draft's `{`
+broke the textual channel and minted nothing) before a miss-family
+override → the zero index count abstains → POSSIBLE; M57's kill
+list extends to it (harmless extra kill). The residual (admit-
+direction, bounded by contrivedness): a parse error dropping ONE of
+two same-name overloads while the extractor misses the other (a
+DOUBLE fault) can still false-attest — per-member error joins (#76)
+are follow-up scope.
+
 ## Gates/loop
 
 Plan-review loop > 90 BEFORE implementation; RED (K234a red by run),

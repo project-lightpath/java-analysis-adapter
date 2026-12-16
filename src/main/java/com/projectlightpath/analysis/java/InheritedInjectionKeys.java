@@ -1386,16 +1386,19 @@ final class InheritedInjectionKeys {
    * or a name-form miss — LOCAL-class children render
    * {@code demo.Outer$1Local}-proof mismatches, and the java25 lane's
    * implicit classes fail the same way) or AMBIGUOUS matches abstain.
-   * A ZERO index count for a base name abstains whenever the child
-   * file records ANY javac error (probed: per-file errors serve a
-   * PARTIAL inventory — a syntax error before a member drops it from
-   * the index, and a missing index member would otherwise read as
-   * absence-attested); a POSITIVE count is trustworthy (javac's
-   * analyze phase records members through import-resolution errors —
-   * the benign ever-present class on stub-less fixtures). The
-   * attestation therefore means "every method the index RECORDED for
-   * the child was extracted, and the index's zero counts are clean" —
-   * never "javac saw a complete file".
+   * A ZERO index count for a base name abstains unless every error
+   * code recorded for the child file is member-preserving (see
+   * {@link #MEMBER_PRESERVING_ERROR_CODES} — per-file PARSE errors
+   * serve a partial inventory, probed: a syntax error before a
+   * member drops it from the index, and a missing index member would
+   * otherwise read as absence-attested; the attribution-phase
+   * resolution family preserves the inventory, so K234c/K184/K185
+   * attest WITH errors recorded). A POSITIVE count is trustworthy
+   * (javac's analyze phase records members through import-resolution
+   * errors — the benign ever-present class on stub-less fixtures).
+   * The attestation therefore means "every method the index RECORDED
+   * for the child was extracted, and the index's zero counts are
+   * clean" — never "javac saw a complete file".
    *
    * <p>PARITY is scoped to {@code survey.baseNames()} (the claim and
    * sibling-cap arms both key on name, so a missed method named
