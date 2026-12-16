@@ -801,31 +801,34 @@ final class WildcardBindingResolutionTest {
   // clause-parser adapters. GROUP D: uniqueness + health.
   // ------------------------------------------------------------------
 
-  /** GROUP A / CR-…108: an inherited namesake visible through a NESTED owner must shadow (FES declines). RED. */
+  /** GROUP A / CR-…108: an inherited namesake visible through a NESTED owner must shadow — the veto lane's pin (the chain walk finds Base.Vetoed through Outer at Inner's header). RED. */
   @Test
   void inheritedNamesakeThroughNestedOwnerDeclines() throws IOException {
-    Path root = springRoot("nested-owner/src/main/java");
+    Path root = quarkusRoot("nested-owner/src/main/java");
     write(root, "demo/Base.java",
         "package demo;\npublic class Base {\n"
-        + "  public @interface KafkaListener { String[] topics() default {}; }\n"
+        + "  public @interface Vetoed { }\n"
         + "}\n");
     write(root, "demo/Outer.java",
         "package demo;\n"
-        + "import org.springframework.stereotype.Component;\n"
-        + "import org.springframework.kafka.annotation.*;\n"
-        + "@Component\n"
+        + "import jakarta.enterprise.inject.*;\n"
+        + "import io.quarkus.vertx.ConsumeEvent;\n"
         + "public class Outer extends Base {\n"
-        + "  @Component\n"
+        + "  @Vetoed\n"
         + "  public static class Inner {\n"
-        + "    @KafkaListener(topics = \"orders\")\n"
-        + "    public void onKafka(String message) { }\n"
+        + "    @ConsumeEvent(\"orders\")\n"
+        + "    public void onEvent(String message) { }\n"
         + "  }\n"
         + "}\n");
-    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
-        List.of("spring-bean-annotations", "spring-listener-annotations"));
-    assertTrue(entrypoints(facts, "demo.Outer$Inner#onKafka").isEmpty(),
-        "Base.KafkaListener is in scope inside Outer.Inner (JLS 6.3): the"
-            + " wildcard never binds; facts: " + facts.frameworkFacts());
+    SemanticCallFacts facts = analyzeQuarkus(root, null, null, null,
+        List.of("quarkus-consume-event-annotations"));
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.Outer$Inner#onEvent"))
+            .count() == 1,
+        "Base.Vetoed is in scope at Inner's header through Outer (JLS 6.3): the"
+            + " inherited namesake shadows the wildcard, the veto does NOT fire;"
+            + " facts: " + facts.frameworkFacts());
   }
 
   /** GROUP A / CR-…137: a CLASS-HEADER occurrence skips the owner's own inherited members (the route keeps the value, NO marker). RED. */
