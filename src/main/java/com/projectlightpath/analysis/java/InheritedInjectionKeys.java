@@ -63,19 +63,34 @@ final class InheritedInjectionKeys {
 
   /**
    * #280 R16 (K234, impl-review round-1 finding 1): the javac error
-   * codes that NEVER drop members from the index — symbol RESOLUTION
-   * failures (the stub-less fixture harness's ever-present class:
-   * unresolved jakarta imports record doesnt.exist /
-   * cannot.find.symbol, while javac's analyze phase still enters
-   * every declared member). Every other recorded code (parse-phase
-   * errors: illegal.start.of.type, expected, ...) may have dropped
-   * members and must not attest a zero index count.
+   * codes that NEVER drop members from the index — the ATTRIBUTE-
+   * phase symbol-RESOLUTION failures (the stub-less fixture
+   * harness's ever-present class: unresolved jakarta imports record
+   * doesnt.exist / cannot.find.symbol, and an unresolvable
+   * SUPERCLASS records cant.resolve on the child — javac's ENTER
+   * phase has already entered every declared member by then, so the
+   * inventory is complete; probed by run). Every other recorded
+   * code — PARSE-phase errors (illegal.start.of.type, expected, ...)
+   * — may have dropped members and must not attest a zero index
+   * count; the allowlist direction is fail-safe (an unknown benign
+   * code over-abstains, the safe direction).
+   *
+   * <p>ORDER-NONDETERMINISM receipt (probed by run): the codes a
+   * fixture file records VARY with javac's unit-iteration order (a
+   * child attributed before its superclass records cant.resolve;
+   * after, it does not) — the same run-to-run variance class as the
+   * source-root directory iteration. The allowlist must therefore
+   * cover the RESOLUTION FAMILY, never only the codes one
+   * observation happened to record.
    */
   private static final java.util.Set<String> MEMBER_PRESERVING_ERROR_CODES =
       java.util.Set.of(
           "compiler.err.doesnt.exist",
           "compiler.err.cannot.find.symbol",
-          "compiler.err.cannot.access");
+          "compiler.err.cannot.access",
+          "compiler.err.cant.resolve",
+          "compiler.err.cant.resolve.location",
+          "compiler.err.cant.apply.symbol");
 
   /**
    * True when the point fails ANY of the four witness-local
