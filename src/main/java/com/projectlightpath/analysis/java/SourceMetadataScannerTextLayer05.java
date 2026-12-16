@@ -19,7 +19,10 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 
   /** Checks whether a simple {@code @Produces} resolves to a CDI import. */
 static boolean importsCdiProducer(SourceFile file) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\.\\*)?)\\s*;")
+    // R4-11/fold-6: Java identifier classes in every qualified segment
+    // (`import other.$Holder.Produces;` is legal — the P5 family).
+    Matcher matcher = Pattern.compile(
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*(?:\\.\\*)?)\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;

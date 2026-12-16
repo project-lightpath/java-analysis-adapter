@@ -297,6 +297,28 @@ final class WildcardBindingSuppliers {
         continue;
       }
       int nameAt = staticAt + fieldName.start();
+      // The DECLARATOR discipline (the closing-verification finding): the
+      // matched identifier must be the field's own name — immediately
+      // followed by `=` or `;` (never `[`, a type argument, or another
+      // identifier) and never preceded by `.` (a qualified type usage).
+      // `static Path lookup;` or `@Path ... static String s;` are type
+      // positions of the name, not fields OF the name — javac errors the
+      // import there (the P10 abstention class).
+      int after = nameAt + simpleName.length();
+      while (after < statementEnd && Character.isWhitespace(masked.charAt(after))) {
+        after++;
+      }
+      if (after >= statementEnd
+          || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
+        continue;
+      }
+      int before = nameAt - 1;
+      while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
+        before--;
+      }
+      if (before >= 0 && masked.charAt(before) == '.') {
+        continue;
+      }
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
         continue;
       }

@@ -3672,6 +3672,7 @@ final class FrameworkEntrypointFactsTest {
           @KafkaListener public void listen(String message) { }
           @KafkaListener public java.util.Map<String, Integer> count(String topic) { return null; }
           @KafkaListener public String[] poll(String topic) { return null; }
+          @KafkaListener public java.util.List<? extends java.lang.Number> peek(String topic) { return null; }
         }
         """);
 
@@ -3679,6 +3680,7 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.WalkShapes#listen").size(), facts.frameworkFacts().toString());
     assertEquals(1, entrypoints(facts, "demo.WalkShapes#count").size(), facts.frameworkFacts().toString());
     assertEquals(1, entrypoints(facts, "demo.WalkShapes#poll").size(), facts.frameworkFacts().toString());
+    assertEquals(1, entrypoints(facts, "demo.WalkShapes#peek").size(), facts.frameworkFacts().toString());
   }
 
   /**

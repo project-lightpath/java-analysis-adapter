@@ -703,6 +703,16 @@ New probe receipt:
   not produced (`-XDshould-stop.ifError=FLOW` yields nothing) — the
   site binding under a failed import is UNVERIFIABLE, so the
   inaccessible-member kind answer becomes the ABSTENTION.
+- **P11/P11b (batch-3, GREEN-premise probes)**: the extends-clause arm
+  of the enclosing-level inherited member. P11: `Outer extends Parent`
+  with `Parent.Base` declaring a member annotation, `Usage extends
+  Base` nested in Outer — compiles CLEAN (the nested extends resolves
+  the inherited `Parent.Base`; no same-package candidate existed). P11b
+  with the `demo.Base` DECOY present: the method `@Scheduled2` binds
+  `demo.Parent$Base$Scheduled2` (reflection receipt) — the LEXICAL
+  inherited member WINS over the same-package decoy at the nested
+  extends clause. The `r4EnclosingInheritedMemberResolvesAtNestedExtends`
+  cell pins the ladder's resolution of the same shape.
 
 Confidence after round-4 folds: 0.92 (round-5 verification of these
 folds pending).
