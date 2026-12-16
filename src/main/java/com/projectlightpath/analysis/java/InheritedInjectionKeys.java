@@ -62,6 +62,22 @@ final class InheritedInjectionKeys {
       java.util.Set.of("jakarta.inject.Inject");
 
   /**
+   * #280 R16 (K234, impl-review round-1 finding 1): the javac error
+   * codes that NEVER drop members from the index — symbol RESOLUTION
+   * failures (the stub-less fixture harness's ever-present class:
+   * unresolved jakarta imports record doesnt.exist /
+   * cannot.find.symbol, while javac's analyze phase still enters
+   * every declared member). Every other recorded code (parse-phase
+   * errors: illegal.start.of.type, expected, ...) may have dropped
+   * members and must not attest a zero index count.
+   */
+  private static final java.util.Set<String> MEMBER_PRESERVING_ERROR_CODES =
+      java.util.Set.of(
+          "compiler.err.doesnt.exist",
+          "compiler.err.cannot.find.symbol",
+          "compiler.err.cannot.access");
+
+  /**
    * True when the point fails ANY of the four witness-local
    * defenses — the type-member scope gate (the anchor-skip index:
    * a METHOD match anchored AT a boundary char gates at +1), the
@@ -1355,6 +1371,16 @@ final class InheritedInjectionKeys {
    * or a name-form miss — LOCAL-class children render
    * {@code demo.Outer$1Local}-proof mismatches, and the java25 lane's
    * implicit classes fail the same way) or AMBIGUOUS matches abstain.
+   * A ZERO index count for a base name abstains whenever the child
+   * file records ANY javac error (probed: per-file errors serve a
+   * PARTIAL inventory — a syntax error before a member drops it from
+   * the index, and a missing index member would otherwise read as
+   * absence-attested); a POSITIVE count is trustworthy (javac's
+   * analyze phase records members through import-resolution errors —
+   * the benign ever-present class on stub-less fixtures). The
+   * attestation therefore means "every method the index RECORDED for
+   * the child was extracted, and the index's zero counts are clean" —
+   * never "javac saw a complete file".
    *
    * <p>PARITY is scoped to {@code survey.baseNames()} (the claim and
    * sibling-cap arms both key on name, so a missed method named
@@ -1370,15 +1396,21 @@ final class InheritedInjectionKeys {
    *
    * <p>RECEIPTED RESIDUALS: (i) ABSTENTION-direction (lost DEFINITEs)
    * — flag-off, build-failed, ambiguous or unmatched name-forms
-   * degrade the CERTAIN legs to BY-ABSTENTION (decline-safe per
-   * AGENTS; no green cell pins a flag-off CERTAIN grade — the plain
-   * analyze harness tops out at POSSIBLE with no binding rows);
-   * (ii) PARITY-PRECISION bound — the extractor can mint PHANTOM
-   * methods (a {@code return init(h);} call statement matches the
-   * METHOD pattern; the control-flow keyword filter omits
-   * {@code return}), so a phantom can mask a real miss at equal
-   * counts — contrived, decline-direction-safe here, member-level
-   * (name+arity+position) comparison is follow-up scope.
+   * degrade the CERTAIN legs to BY-ABSTENTION (the safe direction
+   * per AGENTS; no green cell pins a flag-off CERTAIN grade — the
+   * plain analyze harness tops out at POSSIBLE with no binding
+   * rows); (ii) ADMIT-direction, bounded by contrivedness — the
+   * extractor can mint PHANTOM methods (a {@code return init(h);}
+   * call statement matches the METHOD pattern; the control-flow
+   * keyword filter omits {@code return}), so a phantom can mask a
+   * real miss at equal counts and re-admit the fabricated CERTAIN;
+   * likewise a parse error dropping ONE of two same-name overloads
+   * while the extractor misses the other (a DOUBLE fault). Both are
+   * the primary bug class's direction, NOT decline-safe — bounded
+   * here only by their contrivedness (each needs a second
+   * independent defect in the same file); member-level
+   * (name+arity+position) comparison and per-member error joins
+   * (#76) are follow-up scope.
    */
   private static boolean extractionAttestedByIndex(
       BaseClaimSurvey survey,
@@ -1416,6 +1448,31 @@ final class InheritedInjectionKeys {
               && member.name().equals(name))
           .count();
       if (indexCount == 0) {
+        // #280 R16 impl-review round-1 finding 1 (probed by run):
+        // per-file javac errors serve a PARTIAL inventory — a syntax
+        // error before the miss-family override DROPS the member from
+        // the index (buildFailed stays FALSE: per-source errors carry
+        // compiler.err.* codes, not integrity codes), so a zero index
+        // count attests NOTHING on a member-degraded file (the
+        // probe: a scratch javac run mirroring compile() indexed
+        // [<init>, broken] with init DROPPED — the exact fabrication
+        // this guard closes, one step removed). The MEMBER-PRESERVING
+        // family is symbol RESOLUTION (probed: the stub-less fixture
+        // imports record only compiler.err.doesnt.exist /
+        // cannot.find.symbol — javac's analyze phase still enters
+        // every member, K234c/K184/K185 stay attested); ANY other
+        // recorded code may have dropped members, so it abstains —
+        // the allowlist direction is fail-safe (an unknown benign
+        // code over-abstains, the safe direction). RECEIPTED
+        // RESIDUAL (admit-direction, bounded by contrivedness): a
+        // parse error dropping ONE of two same-name overloads while
+        // the extractor misses the other (a DOUBLE fault) can still
+        // false-attest — per-MEMBER error joins (#76) are follow-up
+        // scope.
+        if (index.orElseThrow().errorCodesFor(entry.file()).stream()
+            .anyMatch(code -> !MEMBER_PRESERVING_ERROR_CODES.contains(code))) {
+          return false;
+        }
         continue;
       }
       long extractorCount =
@@ -1464,17 +1521,20 @@ final class InheritedInjectionKeys {
    * (leg 3), or all-proven-unequal overloads.</li>
    * </ol>
    *
-   * <p>RESIDUAL (documented, #280 R15 T5/4935586428 — the
-   * fabrication/admit direction, the false-DEFINITE class, NEVER
-   * decline-direction): leg 4 reads DECLARED-KEY ABSENCE as certain
-   * retention, so ANY declaration the extractor still misses
-   * fabricates CERTAIN retention of the base member the child
-   * actually overrides. The `throws\s+` fix (K226) closes the
-   * whitespace family ONLY (newline/tab/CRLF after `throws`);
-   * extractor misses beyond the METHOD pattern's grammar (contrived
-   * shapes) remain this documented residual — a per-declaration
-   * extractor-parity guard is follow-up scope. An unmatched
-   * declaration must not count as a certain absence.
+   * <p>RESIDUAL (re-worded #280 R16/4940410800): the fabrication-
+   * direction residual the R15 disposition left open is CLOSED — the
+   * CERTAIN legs (3 AND 4, the final return) now require
+   * {@link #extractionAttestedByIndex}'s index attestation, so an
+   * extractor-missed override (probed: `<T> @Ann String m()`) reads
+   * BY-ABSTENTION, never CERTAIN (K234). The `throws\s+` fix (K226)
+   * closed the whitespace family at the extractor; the guard makes
+   * EVERY remaining miss family safe by abstention. The standing
+   * residuals are the receipted ones in extractionAttestedByIndex's
+   * javadoc: abstention-direction degradations (flag off, build
+   * failed, errored files, name-form misses) and the parity-
+   * precision bound (phantom methods can mask misses at equal
+   * counts). An unmatched declaration must not count as a certain
+   * absence — and now cannot, wherever an oracle can vouch.
    */
   private static Boolean classifyRetention(
       DeclaredMemberKey baseMember,

@@ -20291,6 +20291,9 @@ final class FrameworkEntrypointFactsTest {
    * TOP-LEVEL type in its OWN file — a nested declaration would
    * make the child file multi-type and force its correlation to
    * abstain (text key), so the K234b control could never claim.
+   * Arm (e) pins the impl-review round-1 finding-1 shape: a
+   * member-degraded child file (a PARSE error before the override
+   * DROPS it from the index — probed) must abstain, not attest.
    */
   @Test
   void k234ExtractorMissedOverrideAbstainsNotCertain() throws IOException {
@@ -20489,6 +20492,62 @@ final class FrameworkEntrypointFactsTest {
             + "base's init classification; an all-names guard would "
             + "over-cap this to POSSIBLE and red here; fact: "
             + markerFact);
+    // (e) the member-degraded arm (impl-review round-1 finding 1,
+    // probed by the reviewer and re-probed in-tree): a PARSE error
+    // before the override DROPS it from the index (the errored file
+    // serves a partial inventory; buildFailed stays false), so the
+    // zero index count must NOT attest — the retention abstains at
+    // POSSIBLE with the witness-cap limitation. The resolution-only
+    // allowlist keeps the benign stub-less-import class (arms a-d)
+    // attested.
+    Path degradedRoot = quarkusRoot("quarkus-k234e/src/main/java");
+    write(degradedRoot, "demo/Helper234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper234 { }
+        """);
+    write(degradedRoot, "demo/Base234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base234 {
+          @Inject public <T> String init(Helper234 h) { return null; }
+        }
+        """);
+    write(degradedRoot, "demo/Ann234.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann234 { }
+        """);
+    write(degradedRoot, "demo/Child234.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child234 extends Base234 {
+          int broken = ( ;
+          @Override public <T> @Ann234 String init(Helper234 h) { return null; }
+        }
+        """);
+    SemanticCallFacts degraded = analyzeVerifiedRows(degradedRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper234", "demo.Helper234", List.of("demo.Helper234"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact degradedFact = injectionsFor(degraded).stream()
+        .filter(item -> item.caller().contains("demo.Base234#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(degraded)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, degradedFact.certainty(),
+        "(e) the PARSE-errored child file serves a PARTIAL index "
+            + "inventory (the override dropped from BOTH inventories), "
+            + "so the zero index count attests NOTHING — the retention "
+            + "abstains at POSSIBLE (an allowlist-free attestation "
+            + "would fabricate CERTAIN here — the impl-review round-1 "
+            + "finding-1 probe shape, one step removed from the bot's "
+            + "scenario); fact: " + degradedFact);
   }
 
   /**
@@ -21425,7 +21484,12 @@ final class FrameworkEntrypointFactsTest {
    * absence as CERTAIN retention, and the base @Inject initializer
    * the child overrides ships certainly retained (the
    * false-CERTAIN-retention class — the false-DEFINITE (admit)
-   * direction per AGENTS, NEVER decline-direction). GREEN: the
+   * direction per AGENTS, NEVER decline-direction). [R16
+   * attestation caveat: that mechanism prose describes the
+   * PRE-GUARD state — since K234, classifyRetention's CERTAIN legs
+   * require index-attested extraction completeness, so a missed
+   * override reads BY-ABSTENTION wherever an oracle can vouch.]
+   * GREEN: the
    * shared METHOD pattern accepts any Java whitespace after
    * `throws` (throws\s+). All three spellings (newline, tab, CRLF)
    * suppress the same inherited initializer as the one-line control.

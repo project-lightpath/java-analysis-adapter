@@ -139,7 +139,13 @@ verified on the pinned 17.0.21.1 AND 25 JDKs BEFORE the RED commit
   .TYPE_USE) @interface Ann234 { }` declared as a package-private
   NESTED member of Child234 — probed: both nested and top-level
   placements compile and are index-neutral to the child's
-  name-filtered selection). The
+  name-filtered selection. IMPLEMENTATION AMENDMENT (impl-review
+  round-1 finding 4, receipted in GREEN_234): the nested placement
+  makes the child file MULTI-TYPE, forcing the child's correlation
+  to abstain (text key) so the K234b control can never claim — the
+  annotation lives in its OWN top-level file (demo/Ann234.java),
+  keeping every child file single-type; the round-3 "index-neutral"
+  probe covered member SELECTION, not correlation). The
   extractor misses the child's override → declaredInitializerKeys
   lacks the key → the retention falls to the CERTAIN legs → pre-guard
   the fact rides uncapped (with a binding row, DEFINITE — the bot's
