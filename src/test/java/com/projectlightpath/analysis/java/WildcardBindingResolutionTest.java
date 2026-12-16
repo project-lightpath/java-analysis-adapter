@@ -1858,10 +1858,9 @@ final class WildcardBindingResolutionTest {
     Path demoDir = classes.resolve("demo");
     Files.createDirectories(demoDir);
     Files.writeString(demoDir.resolve("Path.class"), "stub");
-    Path locked = classes.resolve("locked");
-    Files.createDirectories(locked);
-    Files.writeString(locked.resolve("Marker.class"), "stub");
-    org.junit.jupiter.api.Assumptions.assumeTrue(locked.toFile().setReadable(false, false),
+    // the PACKAGE directory itself becomes unreadable — the deep
+    // lookup the root-only health gate cannot see
+    org.junit.jupiter.api.Assumptions.assumeTrue(demoDir.toFile().setReadable(false, false),
         "POSIX permissions unavailable — the root-skip discipline");
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("unreadable-deep-binary")
@@ -1889,26 +1888,31 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
-   * R7-17: the media-shadow cell asserts the surviving route first —
-   * a dropped route must fail the cell, not pass vacuously.
+   * R7-17: the inherited-Consumes shadow cell asserts the surviving
+   * route FIRST — a dropped route must fail the cell, not pass the
+   * consumes check vacuously (the fixture mirrors the body-form cell
+   * above; the Path value must still be trusted).
    */
   @Test
   void inheritedMediaShadowRouteSurvives() throws IOException {
     Path root = root("media-shadow-survives");
-    write(root, "demo/Produces.java",
-        "package demo;\npublic @interface Produces { String[] value(); }\n");
-    write(root, "demo/Media.java", """
-        package demo;
-        import jakarta.ws.rs.*;
-        public class Media {
-          @Path("/media")
-          @Produces({"application/json"})
-          public String get(String r) { return r; }
-        }
-        """);
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base {\n"
+        + "  public @interface Consumes { String[] value() default {}; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+        + "  @Path(\"/items\") @Consumes(\"text/csv\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "demo.Media#get", List.of("/media"));
-    assertRouteConsumes(facts, "demo.Media#get", List.of());
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(facts, CALLEE, List.of());
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the inherited member binds the Consumes (provably not canonical),"
+            + " the route value survives");
   }
 
   /**
@@ -1933,10 +1937,13 @@ final class WildcardBindingResolutionTest {
         """);
     SemanticCallFacts facts = analyzeSpring(springRoot("anchor-body-call/src/main/java"),
         null, null, null, List.of("spring-data-repository-contract"));
-    assertTrue(delegationFactsFor(facts, "demo.Repo#findAll").isEmpty(),
-        "the <Query> type-parameter namesake abstains the site: the"
-            + " occurrence is query-annotated (the ADMISSION), no delegation"
-            + " fact; facts: " + facts.frameworkFacts());
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.Repo#findAll"),
+        "the anchor binds the DECLARATOR (the first token — the body's"
+            + " return findAll(); must never win): the <Query> namesake"
+            + " abstains the site, the occurrence is query-annotated (the"
+            + " ADMISSION), and the delegation REROUTES to the string-query"
+            + " machinery; facts: " + facts.frameworkFacts());
   }
 
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */

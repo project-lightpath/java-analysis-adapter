@@ -332,7 +332,10 @@ final class WildcardBindingSuppliers {
       String declared,
       String masked,
       int position) {
-    String simple = declared.substring(declared.lastIndexOf('$') + 1);
+    // the OWNER's simple name: after the last `$` or `.` (a top-level
+    // prefix's declared name carries its package)
+    int cut = Math.max(declared.lastIndexOf('$'), declared.lastIndexOf('.'));
+    String simple = declared.substring(cut + 1);
     SourceMetadataScannerState.TypeInfo owner = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(typeFile)) {
