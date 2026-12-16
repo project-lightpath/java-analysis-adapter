@@ -417,20 +417,25 @@ final class GeneratedRouterDslMatrixTest {
                 + facts.diagnostics() + ")");
       }));
       tests.add(cell(row, "8d-typevar-bound-unresolved-signature-decline", () -> {
-        // §11.1 (the impl-review round-1 fold): the TYPEVAR-bound shape —
-        // `<T extends Missing>` — the parameter's type variable carries an
-        // ERROR upper bound; the recursive walk (the TYPEVAR arm) declines.
+        // §11.1 (the impl-review round-1 fold) + round-3 correction: the
+        // TYPEVAR-bound shape — `<T extends Missing>` in the RETURN type,
+        // a BARE method reference (a cast makes the argument a
+        // TypeCastTree and the route() gate returns before the walk
+        // runs — the pre-fix cell was cast-vacuous). The return type's
+        // type variable carries an ERROR upper bound; the recursive
+        // walk's TYPEVAR arm declines.
         Path root = root(variant, pkg, "typevar-bound");
         write(root, "demo/DemoHandler.java", """
             package demo;
             import %s.ServerRequest;
             public class DemoHandler {
-              public <T extends Missing> String handle(T request) { return "x"; }
+              public <T extends Missing> Comparable<T> handle(ServerRequest request) {
+                return null;
+              }
             }
             """.formatted(pkg));
         write(root, "demo/RouteConfig.java", """
             package demo;
-            import %s.HandlerFunction;
             import %s.RequestPredicates;
             import %s.RouterFunction;
             import %s.RouterFunctions;
@@ -441,11 +446,10 @@ final class GeneratedRouterDslMatrixTest {
               private final DemoHandler handler = new DemoHandler();
               @Bean
               public RouterFunction<String> routes() {
-                return RouterFunctions.route(RequestPredicates.GET("/x"),
-                    (HandlerFunction<String>) handler::handle);
+                return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
               }
             }
-            """.formatted(pkg, pkg, pkg, pkg));
+            """.formatted(pkg, pkg, pkg));
         SemanticCallFacts facts = routerFacts(temp, root, true);
         assertNoEntrypoint(facts, HANDLER_CALLEE);
         assertTrue(facts.frameworkFacts().stream()

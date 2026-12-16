@@ -860,12 +860,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * CR2-4 (CodeRabbit round 2) + the impl-review round-2 fold: the
-   * F-BOUNDED type variable — `<T extends Comparable<T>>` — cycles the
-   * naive recursive walk infinitely (an empirically confirmed
-   * StackOverflowError probe); the identity-based visited set breaks
-   * the cycle. The cell pins the cycle at the ROUTER arm (where
-   * signatureUnresolved actually runs) — the handler ADMITS.
+   * CR2-4 (CodeRabbit round 2) + the impl-review round-2/3 folds: the
+   * F-BOUNDED type variable — `<T extends Comparable<T>>` in the RETURN
+   * type — cycles the naive recursive walk infinitely (an empirically
+   * confirmed StackOverflowError probe); the identity-based visited set
+   * breaks the cycle. The BARE method reference (no cast — a cast makes
+   * the argument a TypeCastTree and the route() gate returns before the
+   * walk ever runs) reaches signatureUnresolved; the minted router fact
+   * is asserted so a reverted guard (the SOE) or a broken gate fails
+   * the cell.
    */
   @Test
   void fBoundedTypevarHandlerDoesNotOverflowAndAdmits() throws IOException {
@@ -876,12 +879,13 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         import org.springframework.web.servlet.function.ServerRequest;
         public class DemoHandler {
-          public <T extends Comparable<T>> String handle(T request) { return "x"; }
+          public <T extends Comparable<T>> Comparable<T> handle(ServerRequest request) {
+            return "x";
+          }
         }
         """);
     RegistrationCallSiteMatrixSupport.write(root, "demo/RouteConfig.java", """
         package demo;
-        import org.springframework.web.servlet.function.HandlerFunction;
         import org.springframework.web.servlet.function.RequestPredicates;
         import org.springframework.web.servlet.function.RouterFunction;
         import org.springframework.web.servlet.function.RouterFunctions;
@@ -891,33 +895,36 @@ final class FrameworkEntrypointFactsTest {
         public class RouteConfig {
           private final DemoHandler handler = new DemoHandler();
           @Bean
-          public RouterFunction<String> routes() {
-            return RouterFunctions.route(RequestPredicates.GET("/x"),
-                (HandlerFunction<String>) handler::handle);
+          public RouterFunction<Comparable<String>> routes() {
+            return RouterFunctions.route(RequestPredicates.GET("/x"), handler::handle);
           }
         }
         """);
     Path contextRoot = temp.resolve("f-bounded");
-    org.junit.jupiter.api.Assertions.assertDoesNotThrow(() ->
-        new JavaAnalysisAdapter().analyze(
-            AnalysisContext.builder()
-                .id("f-bounded")
-                .framework(AnalysisContext.Framework.SPRING_BOOT)
-                .frameworkVersion("2.7.18")
-                .fixtureId("k267-f-bounded")
-                .javaRelease(17)
-                .repositoryRoot(contextRoot)
-                .applicationClasses(contextRoot.resolve("classes"))
-                .selectedProfile("production")
-                .analysisScope(AnalysisContext.Scope.PRODUCTION)
-                .sourceRoot("src/main/java", root,
-                    AnalysisContext.Scope.PRODUCTION, true)
-                .dependencyClasspathRequired(false)
-                .provenance(AnalysisContext.Provenance.forTesting())
-                .build(),
-            AnalysisGraph.empty()),
-        "the F-bounded type variable must not overflow the walk"
-            + " (the identity-based visited set)");
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(
+        AnalysisContext.builder()
+            .id("f-bounded")
+            .framework(AnalysisContext.Framework.SPRING_BOOT)
+            .frameworkVersion("2.7.18")
+            .fixtureId("k267-f-bounded")
+            .javaRelease(17)
+            .repositoryRoot(contextRoot)
+            .applicationClasses(contextRoot.resolve("classes"))
+            .selectedProfile("production")
+            .analysisScope(AnalysisContext.Scope.PRODUCTION)
+            .sourceRoot("src/main/java", root,
+                AnalysisContext.Scope.PRODUCTION, true)
+            .dependencyClasspathRequired(false)
+            .provenance(AnalysisContext.Provenance.forTesting())
+            .build(),
+        AnalysisGraph.empty());
+    assertEquals(1,
+        facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().equals("demo.DemoHandler#handle"))
+            .count(),
+        "the F-bounded handler ADMITS (the visited set breaks the cycle; a"
+            + " reverted guard overflows and fails the whole analyze)");
   }
 
   /** M6: two mains in one scan are two distinct bounded candidates. */
