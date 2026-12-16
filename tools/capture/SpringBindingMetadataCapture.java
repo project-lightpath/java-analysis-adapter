@@ -216,9 +216,63 @@ public final class SpringBindingMetadataCapture {
    */
   private static boolean hasInstanceSupplier(Object factory, Object definition) {
     try {
-      Object supplier = definition.getClass().getMethod("getSupplier").invoke(definition);
+      // CodeRabbit round-18: Spring 5.3.31 exposes getInstanceSupplier()
+      // (AbstractBeanDefinition), not getSupplier().
+      Object supplier =
+          definition.getClass().getMethod("getInstanceSupplier").invoke(definition);
       return supplier != null;
     } catch (Throwable noSupplierSurface) {
+      return false;
+    }
+  }
+
+  /** Derives the property name from a setter name (setRepo → repo); null
+   *  when the name is not a setter shape. */
+  private static String setterPropertyName(String methodName) {
+    if (methodName == null || methodName.length() <= 3
+        || !methodName.startsWith("set")) {
+      return null;
+    }
+    char first = methodName.charAt(3);
+    if (!Character.isUpperCase(first)) {
+      return null;
+    }
+    if (methodName.length() == 4) {
+      return String.valueOf(Character.toLowerCase(first));
+    }
+    return Character.toLowerCase(first) + methodName.substring(4);
+  }
+
+  /**
+   * True when the bean definition carries explicitly configured constructor
+   * argument values (CodeRabbit round-18): a reflective
+   * hasConstructorArguments() on the definition. Absent methods read as
+   * none.
+   */
+  private static boolean hasConfiguredConstructorArguments(Object definition) {
+    try {
+      Object configured =
+          definition.getClass().getMethod("hasConstructorArguments").invoke(definition);
+      return Boolean.TRUE.equals(configured);
+    } catch (Throwable noSurface) {
+      return false;
+    }
+  }
+
+  /**
+   * True when the bean definition carries an explicit value for the named
+   * property (CodeRabbit round-18): a reflective getPropertyValues() whose
+   * contains(propertyName) answers true. Absent surfaces read as none.
+   */
+  private static boolean hasExplicitPropertyValue(Object definition,
+      String propertyName) {
+    try {
+      Object propertyValues =
+          definition.getClass().getMethod("getPropertyValues").invoke(definition);
+      Object contains = propertyValues.getClass()
+          .getMethod("contains", String.class).invoke(propertyValues, propertyName);
+      return Boolean.TRUE.equals(contains);
+    } catch (Throwable noSurface) {
       return false;
     }
   }
@@ -399,7 +453,7 @@ public final class SpringBindingMetadataCapture {
       // points abstain exactly like factory-product constructors; fields
       // and methods keep scanning (Spring still injects those).
       boolean supplierCreated = hasInstanceSupplier(factory, definition);
-      collectBindings(factory, name, ownerType, bindingsJson,
+      collectBindings(factory, name, ownerType, definition, bindingsJson,
           factoryMethod != null || supplierCreated);
     }
     // CodeRabbit round-13: two bean definitions of the SAME class produce
@@ -738,7 +792,7 @@ public final class SpringBindingMetadataCapture {
 
   /** Emits one binding row per observed, injection-point-attributable edge. */
   private static void collectBindings(Object factory, String ownerName, Class<?> ownerType,
-      List<String> bindings, boolean factoryProduced) throws Exception {
+      Object definition, List<String> bindings, boolean factoryProduced) throws Exception {
     Class<?> autowired = tryLoad(AUTOWIRED_ANNOTATION);
     if (autowired == null) {
       return;
@@ -779,6 +833,15 @@ public final class SpringBindingMetadataCapture {
       }
       Constructor<?> chosen = autowiredConstructorCount > 1
           ? null : chooseConstructor(ownerType, autowired);
+      // CodeRabbit round-18: explicitly CONFIGURED constructor argument
+      // values are used by Spring BEFORE autowiring (ConstructorResolver.
+      // createArgumentArray) — the constructor ran with the configured
+      // values, so none of its parameters are Spring-selected. Abstain the
+      // whole constructor when any argument value is configured; fields and
+      // methods keep scanning.
+      if (chosen != null && hasConfiguredConstructorArguments(definition)) {
+        chosen = null;
+      }
       // H42: a non-static inner class with a generic-signature constructor
       // has MORE raw parameters than generic ones (the implicit outer
       // instance is omitted from the generic array) — skip the
@@ -863,6 +926,13 @@ public final class SpringBindingMetadataCapture {
             || hasValue(method.getParameterAnnotations()[0], valueAnnotation)) {
           continue;
         }
+        // CodeRabbit round-18: an EXPLICIT property value overrides
+        // annotation-driven setter injection (Spring's property population
+        // supplies the configured object) — abstain the point.
+        String propertyName = setterPropertyName(method.getName());
+        if (propertyName != null && hasExplicitPropertyValue(definition, propertyName)) {
+          continue;
+        }
         Object[] point = {method.getName(), method.getParameterTypes()[0], null,
             method.getGenericParameterTypes()[0]};
         points.add(point);
@@ -941,13 +1011,38 @@ public final class SpringBindingMetadataCapture {
     return false;
   }
 
-  /** True when the point carries a @Value suggestion (never a bean binding). */
+  /**
+   * True when the point carries a @Value suggestion (never a bean binding),
+   * DIRECTLY or through any depth of composed annotations
+   * (CodeRabbit round-18: a runtime-retained @NullRepo meta-annotated with
+   * @Value is resolved by Spring before bean selection), with cycle
+   * protection over the visited annotation types.
+   */
   private static boolean hasValue(Annotation[] annotations, Class<?> valueAnnotation) {
     if (annotations == null || valueAnnotation == null) {
       return false;
     }
     for (Annotation annotation : annotations) {
-      if (valueAnnotation.isInstance(annotation)) {
+      if (valueAnnotation.isInstance(annotation)
+          || carriesValueMetaAnnotation(annotation.annotationType(), valueAnnotation,
+              new LinkedHashSet<String>())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Walks the meta-annotation graph with cycle protection. */
+  private static boolean carriesValueMetaAnnotation(Class<? extends Annotation> type,
+      Class<?> valueAnnotation, Set<String> visited) {
+    if (type == null || !visited.add(type.getName())) {
+      return false;
+    }
+    for (Annotation meta : type.getAnnotations()) {
+      if (valueAnnotation.isInstance(meta)) {
+        return true;
+      }
+      if (carriesValueMetaAnnotation(meta.annotationType(), valueAnnotation, visited)) {
         return true;
       }
     }

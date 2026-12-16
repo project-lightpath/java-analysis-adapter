@@ -8,7 +8,7 @@ import java.lang.annotation.ElementType;
 /** Test-lane stub at the canonical Spring FQN; RUNTIME retention for reflection. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.CONSTRUCTOR, ElementType.FIELD, ElementType.METHOD,
-    ElementType.PARAMETER})
+    ElementType.PARAMETER, ElementType.ANNOTATION_TYPE})
 public @interface Value {
   String value();
 }

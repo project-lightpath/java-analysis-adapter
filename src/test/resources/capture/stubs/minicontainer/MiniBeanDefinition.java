@@ -11,17 +11,37 @@ public final class MiniBeanDefinition {
   private final boolean autowireCandidate;
   private final boolean lazyInit;
   private final boolean supplierPresent;
+  private final boolean constructorArguments;
+  private final java.util.Set<String> explicitProperty;
 
   public MiniBeanDefinition(String beanClassName, String factoryBeanName,
       String factoryMethodName, boolean singleton, boolean primary,
       boolean autowireCandidate) {
     this(beanClassName, factoryBeanName, factoryMethodName, singleton, primary,
-        autowireCandidate, false, false);
+        autowireCandidate, false, false, false,
+        java.util.Collections.<String>emptySet());
+  }
+
+  public MiniBeanDefinition(String beanClassName, String factoryBeanName,
+      String factoryMethodName, boolean singleton, boolean primary,
+      boolean autowireCandidate, boolean lazyInit) {
+    this(beanClassName, factoryBeanName, factoryMethodName, singleton, primary,
+        autowireCandidate, lazyInit, false, false,
+        java.util.Collections.<String>emptySet());
   }
 
   public MiniBeanDefinition(String beanClassName, String factoryBeanName,
       String factoryMethodName, boolean singleton, boolean primary,
       boolean autowireCandidate, boolean lazyInit, boolean supplierPresent) {
+    this(beanClassName, factoryBeanName, factoryMethodName, singleton, primary,
+        autowireCandidate, lazyInit, supplierPresent, false,
+        java.util.Collections.<String>emptySet());
+  }
+
+  public MiniBeanDefinition(String beanClassName, String factoryBeanName,
+      String factoryMethodName, boolean singleton, boolean primary,
+      boolean autowireCandidate, boolean lazyInit, boolean supplierPresent,
+      boolean constructorArguments, java.util.Set<String> explicitProperty) {
     this.beanClassName = beanClassName;
     this.factoryBeanName = factoryBeanName;
     this.factoryMethodName = factoryMethodName;
@@ -30,18 +50,35 @@ public final class MiniBeanDefinition {
     this.autowireCandidate = autowireCandidate;
     this.lazyInit = lazyInit;
     this.supplierPresent = supplierPresent;
+    this.constructorArguments = constructorArguments;
+    this.explicitProperty = explicitProperty;
   }
 
-  public MiniBeanDefinition(String beanClassName, String factoryBeanName,
-      String factoryMethodName, boolean singleton, boolean primary,
-      boolean autowireCandidate, boolean lazyInit) {
-    this(beanClassName, factoryBeanName, factoryMethodName, singleton, primary,
-        autowireCandidate, lazyInit, false);
-  }
-
-  /** CodeRabbit round-17: an instance supplier created the bean. */
-  public Object getSupplier() {
+  /** CodeRabbit round-18: Spring 5.3.31's accessor is getInstanceSupplier()
+   *  (AbstractBeanDefinition), not getSupplier(). */
+  public Object getInstanceSupplier() {
     return supplierPresent ? (Runnable) () -> {} : null;
+  }
+
+  /** CodeRabbit round-18: explicitly configured constructor argument values. */
+  public boolean hasConstructorArguments() {
+    return constructorArguments;
+  }
+
+  /** CodeRabbit round-18: explicit property values (an overridden setter). */
+  public Object getPropertyValues() {
+    return new MiniPropertyValues(explicitProperty);
+  }
+
+  /** A minimal BeanPropertyValues surface: contains(propertyName). */
+  public static final class MiniPropertyValues {
+    private final java.util.Set<String> names;
+    MiniPropertyValues(java.util.Set<String> names) {
+      this.names = names;
+    }
+    public boolean contains(String propertyName) {
+      return names.contains(propertyName);
+    }
   }
 
   public String getBeanClassName() {

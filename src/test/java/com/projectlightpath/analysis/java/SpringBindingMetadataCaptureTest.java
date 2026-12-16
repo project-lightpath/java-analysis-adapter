@@ -77,6 +77,10 @@ class SpringBindingMetadataCaptureTest {
     assertEquals("demo.AccountService", binding.path("injectionOwner").asText());
     assertEquals("<init>", binding.path("injectionMember").asText());
     assertEquals("demo.AccountRepository", binding.path("injectionType").asText());
+    assertTrue(binding.path("parameterIndex").isIntegralNumber()
+        || (binding.path("parameterIndex").isNumber()),
+        "the emitter must WRITE the constructor parameter index (Jackson"
+            + " missing-node asInt() would return 0 and hide its absence)");
     assertEquals(0, binding.path("parameterIndex").asInt());
     assertEquals("accountRepository", binding.path("candidateId").asText());
     assertTrue(binding.path("selected").asBoolean());
@@ -1840,8 +1844,7 @@ class SpringBindingMetadataCaptureTest {
   void h52ProducerIdentityIsTheDeclaredReturnType() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("config", "demo.Config", new String[0])
-        .staticProducer("gateway", "demo.StripeGateway", "gateway",
-            "demo.Config", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway")
         .bean("service", "demo.GatewayService",
             new String[] {"gateway"})
         .sources(
@@ -2006,8 +2009,7 @@ class SpringBindingMetadataCaptureTest {
   void h56PackageGateUsesTheDeclaredProducerIdentity() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("config", "demo.Config", new String[0])
-        .staticProducer("gateway", "demo.StripeGateway", "gateway",
-            "demo.Config", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway")
         .sources(
             "package vendor;\n"
                 + "public interface Gateway {}\n",
@@ -3074,8 +3076,7 @@ class SpringBindingMetadataCaptureTest {
   void h77InheritedDefaultBeanMethodGatesOnDeclaredReturn() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("config", "demo.Config", new String[0])
-        .staticProducer("gateway", "demo.StripeGateway", "gateway",
-            "demo.Config", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway")
         .sources(
             "package vendor;\n"
                 + "public interface Gateway {}\n",
@@ -3196,7 +3197,8 @@ class SpringBindingMetadataCaptureTest {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.OptionalService",
             new String[] {"optionalRepoBean"})
-        .bean("optionalRepoBean", "java.util.Optional", new String[0])
+        .producer("optionalRepoBean", "java.util.Optional", "optionalBean",
+            "demo.OptionalBean", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface Repo {}\n",
@@ -3343,6 +3345,98 @@ class SpringBindingMetadataCaptureTest {
         .appPackages("demo"));
     assertEquals("optionalBean", onlyBinding(envelope).path("candidateId").asText(),
         "the application's own Optional type is not the wrapper");
+  }
+
+  /** H84: explicitly CONFIGURED constructor argument values are used by
+   *  Spring BEFORE autowiring — the constructor's parameters are never
+   *  Spring-selected; the whole constructor abstains (CodeRabbit
+   *  round-18). */
+  @Test
+  void h84ConfiguredConstructorArgumentsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .configuredCtorArgBean("service", "demo.ConfiguredCtorService",
+            new String[] {"repo", "other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ConfiguredCtorService {\n"
+                + "  public ConfiguredCtorService(Repo repo) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "the configured-argument constructor abstains; the field keeps"
+            + " scanning");
+  }
+
+  /** H85: an EXPLICIT property value overrides annotation-driven setter
+   *  injection — Spring's property population supplies the configured
+   *  object, so the setter point abstains (CodeRabbit round-18). */
+  @Test
+  void h85ExplicitPropertyValueOverridesSetter() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .explicitPropertyBean("service", "demo.PropertyOverrideService",
+            new String[] {"repo", "other"}, "repository")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class PropertyOverrideService {\n"
+                + "  @Autowired void setRepository(Repo repository) {}\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "the explicitly-configured setter abstains; the unqualified field"
+            + " keeps scanning");
+  }
+
+  /** H86: a COMPOSED @Value — a runtime-retained @NullRepo meta-annotated
+   *  with @Value — abstains like a direct @Value (CodeRabbit round-18). */
+  @Test
+  void h86ComposedValueAnnotationAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.ComposedValueService",
+            new String[] {"repo", "other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.lang.annotation.*;\n"
+                + "import org.springframework.beans.factory.annotation.Value;\n"
+                + "@Retention(RetentionPolicy.RUNTIME)\n"
+                + "@Target({ElementType.FIELD, ElementType.METHOD,"
+                + " ElementType.PARAMETER})\n"
+                + "@Value(\"#{null}\")\n"
+                + "public @interface NullRepo {\n"
+                + "}\n",
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ComposedValueService {\n"
+                + "  @Autowired @NullRepo Repo nullRepo;\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "the composed @Value meta-annotation abstains the point");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
@@ -3646,6 +3740,22 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** CodeRabbit round-18: explicitly configured constructor arguments. */
+    Fixture configuredCtorArgBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "configuredCtorArg", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** CodeRabbit round-18: an explicit property value overriding a setter. */
+    Fixture explicitPropertyBean(String name, String type, String[] dependencies,
+        String propertyName) {
+      Object[] row = {name, type, dependencies, "explicitProperty", propertyName,
+          null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-17: a supplier-created bean. */
     Fixture supplierBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "supplierBean", null, null, null};
@@ -3847,6 +3957,11 @@ class SpringBindingMetadataCaptureTest {
         "addLazyFactoryBean", String.class, Class.class, Class.class);
     Method addSupplierBean = factory.getClass().getMethod(
         "addSupplierBean", String.class, Class.class, String[].class);
+    Method addConfiguredCtorArgBean = factory.getClass().getMethod(
+        "addConfiguredCtorArgBean", String.class, Class.class, String[].class);
+    Method addExplicitPropertyBean = factory.getClass().getMethod(
+        "addExplicitPropertyBean", String.class, Class.class, String[].class,
+        String.class);
     Method addSupplierFactoryBean = factory.getClass().getMethod(
         "addSupplierFactoryBean", String.class, Class.class, Class.class,
         Class.class);
@@ -3878,6 +3993,10 @@ class SpringBindingMetadataCaptureTest {
             loader.loadClass((String) row[4]), type);
       } else if ("supplierBean".equals(mode)) {
         addSupplierBean.invoke(factory, name, type, deps);
+      } else if ("configuredCtorArg".equals(mode)) {
+        addConfiguredCtorArgBean.invoke(factory, name, type, deps);
+      } else if ("explicitProperty".equals(mode)) {
+        addExplicitPropertyBean.invoke(factory, name, type, deps, row[4]);
       } else if ("supplierFactory".equals(mode)) {
         addSupplierFactoryBean.invoke(factory, name, type,
             loader.loadClass((String) row[5]), loader.loadClass((String) row[4]));

@@ -148,6 +148,36 @@ public final class MiniFactory {
   }
 
   /**
+   * A bean with explicitly CONFIGURED constructor argument values
+   * (CodeRabbit round-18): Spring uses them before autowiring.
+   */
+  public void addConfiguredCtorArgBean(String name, Class<?> type,
+      String[] dependencies) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true,
+        false, false, true, java.util.Collections.<String>emptySet()));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
+   * A bean with an EXPLICIT property value overriding a setter
+   * (CodeRabbit round-18).
+   */
+  public void addExplicitPropertyBean(String name, Class<?> type,
+      String[] dependencies, String propertyName) {
+    types.put(name, type);
+    definitions.put(name, new MiniBeanDefinition(
+        type == null ? null : type.getName(), null, null, true, false, true,
+        false, false, false, java.util.Collections.singleton(propertyName)));
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
+  /**
    * A SUPPLIER-registered FactoryBean instance (CodeRabbit round-17): the
    * definition names a NON-FactoryBean class and has no factory method, but
    * the registered singleton implements FactoryBean — both passes must
