@@ -508,7 +508,13 @@ final class FrameworkInjectionScanning {
           "(?s)((?:(?:@[A-Za-z_]\\w*(?:\\s*\\.\\s*[\\w$]\\w*)*(?:\\([^)]*\\))?\\s*)*))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
-              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^\\{]+)?\\s*\\{");
+              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\s*\\{");
+      // #280 R15 (fresh-eyes round-3 finding 2, K233d): the throws tail
+      // is UNIFIED with TextLayer11.extractConstructors' [^{;]+ form —
+      // the former [^\\{]+ spanned `A; void bar()' into bar's brace on
+      // malformed input and the two extractors disagreed on the same
+      // file (the ONE-extraction-class invariant; identity on every
+      // compilable shape — a throws list cannot contain ';' before '{').
       String maskedSource = scanner.maskAnnotationArguments(file.structuralSource());
       Matcher matcher = constructor.matcher(maskedSource);
       List<ConstructorInfo> constructors = new ArrayList<>();
