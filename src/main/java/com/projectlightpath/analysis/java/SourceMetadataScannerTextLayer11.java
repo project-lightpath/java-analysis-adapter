@@ -30,7 +30,7 @@ static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource
       // arm — the FrameworkInjectionScanning.constructorInfos arm's form, ONE shared extraction class.
       // Probed pre-fix: a spaced qualified constructor annotation
       // broke the quoted-name continuation and the constructor was
-      // GENUINELY unextracted here (no match at all — the FIS:498 arm
+      // GENUINELY unextracted here (no match at all — the constructorInfos arm
       // captured an empty annotation block instead; the two sites'
       // pre-fix states differ and their cells assert different
       // observables).
