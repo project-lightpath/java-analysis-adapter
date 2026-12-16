@@ -874,3 +874,47 @@ the round-20 replies carry the #297 reference on those threads.
 Gates at `d3d9fc97`: adapter-test exit 0 (333 tests, zero failures),
 java-lint exit 0; the H lane is 126/126 (logs
 `/tmp/269-adapter-test-22.log`, `/tmp/269-java-lint-22.log`).
+
+## CodeRabbit re-review round 22 (head 12e4b2c5, 17:08Z)
+
+Ten findings (classified under the disposition policy) — all fixed in
+`14cf0263`:
+
+1. **PLAN-258 inert-by-construction caveat** (class-4 docs): the
+   outside-app row is inert WHEN THE BEAN NAME MATCHES NO SOURCE TYPE
+   FQCN — the G8 collision case (direct-ID arm) is named.
+2. **PLAN-269 late-registration residual** (class-4 docs): the
+   non-lazy post-refresh-registration eager-flag exception is recorded
+   with the #297 delegation mechanism.
+3. **RESOLUTION-269 &-residual corrected** (class-4 docs): a recorded
+   `&widget` edge does NOT match the plain name; the residual is the
+   plain-name-registering caller.
+4. **The REAL NullBean surface** (class-1): `isNullBean` reads
+   `containsSingleton && getType == null` — the actual signature (the
+   sentinel class exposes no `isNullBean()` method); the mini
+   re-modeled (definition present, containsSingleton true, getType
+   null); H89 reworked to the total-abstention expectation.
+5. **Programmatic headless override** (class-4): the harness prefers
+   `new SpringApplication(class)` + `setWebApplicationType(NONE)` +
+   `run(args)` — outranking every property source including an
+   `EnvironmentPostProcessor` with `addFirst`; the run-argument form
+   remains the legacy fallback; new `WebApplicationType` stub.
+6. **Lowercase setter names** (class-1): `setrepo` → `repo` (Spring
+   5.3.31's AutowiredAnnotationBeanPostProcessor); an explicit value
+   overrides it (H91).
+7. **Partial observations abstain** (class-1): loop-2 counts active vs
+   defined singletons per class — any unscanned singleton definition
+   of the class abstains the whole class's bindings (H94); the
+   complete-observation control coalesces (H94b).
+8. **NullBean FactoryBean products** (class-1): emitBinding's factory
+   arm checks `isNullBean` — a `getObject()`-null factory never binds.
+9. **@Lazy injection points abstain** (class-1): `hasLazy` at all
+   three sites — Spring defers resolution to first use; the pre-use
+   edge is only `@DependsOn` (H92); new `Lazy` stub.
+10. **Superclass interface walk** (class-4): `collectAppInterfaces`
+    walks `getSuperclass()` — the repository contract inherited from a
+    base class is collected (H93).
+
+Gates at `14cf0263`: adapter-test exit 0 (333 tests, zero failures),
+java-lint exit 0; the H lane is 131/131 (logs
+`/tmp/269-adapter-test-23.log`, `/tmp/269-java-lint-23.log`).
