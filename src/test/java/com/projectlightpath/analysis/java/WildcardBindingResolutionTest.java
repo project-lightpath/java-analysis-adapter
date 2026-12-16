@@ -1681,8 +1681,10 @@ final class WildcardBindingResolutionTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
+    // The fixture's Usage lives in package base — its own callee identity.
+    String callee = "base.Usage#h";
+    assertRoutePaths(facts, callee, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, callee),
         "base.Parent's package-private Path is NOT inherited into other.Holder"
             + " (cross-package) — the import cannot supply it even to a base"
             + " importer; PROVEN, no marker");
