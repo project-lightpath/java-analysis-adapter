@@ -152,11 +152,15 @@ final class WildcardBindingSuppliers {
       // consult cannot see (MAJOR-3 fold — never an ordering between
       // the branches). A declared binary medium carrying the name
       // supplies; a declared classpath that misses it is enumerable
-      // (absent); an EMPTY classpath leaves it unenumerable (present).
-      return binaryPrefixConsult(scanner, prefix, simpleName);
+      // (absent); an EMPTY classpath is DECLARED-ABSENT (§1a): the
+      // other namespace is provably absent, NOT unenumerable — the
+      // resolved namespace already anchored the prefix's reality.
+      return binaryPrefixConsult(scanner, prefix, simpleName, false);
     }
-    // Neither namespace resolved anywhere: the same binary consult.
-    return binaryPrefixConsult(scanner, prefix, simpleName);
+    // Neither namespace resolved anywhere: the prefix itself is
+    // unverifiable in source — an EMPTY classpath leaves it
+    // unenumerable (the §1a carve-out, present).
+    return binaryPrefixConsult(scanner, prefix, simpleName, true);
   }
 
   /** One namespace's consult: SUPPLIES the name, merely NAMES it (resolvable, no supply), or ABSENT. */
@@ -226,7 +230,8 @@ final class WildcardBindingSuppliers {
    * (the §1a carve-out — supplier present).
    */
   private static boolean binaryPrefixConsult(
-      SourceMetadataScanner scanner, String prefix, String simpleName) {
+      SourceMetadataScanner scanner, String prefix, String simpleName,
+      boolean emptyClasspathMeansPresent) {
     String relative = prefix.replace('.', '/') + "/" + simpleName + ".class";
     AnalysisContext context = scanner.context;
     if (context.applicationClasses() != null
@@ -241,7 +246,7 @@ final class WildcardBindingSuppliers {
       }
       binaryDeclared = true;
     }
-    return !binaryDeclared;
+    return emptyClasspathMeansPresent && !binaryDeclared;
   }
 
   /**
