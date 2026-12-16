@@ -609,3 +609,38 @@ Fifteen findings (7 Major, 5 Minor, 3 NIT), all folded:
 | 15 | Interaction cells missing | Added: A×co-annotation (shared selection changes both consumers), E×rung-4, B(ii)×B(iii) (non-static INHERITED member through the single-static gate), C(i)×both-namespace (`binaryPrefixConsult(false)` path under the availability change), the strict-lane sibling cell (finding 2's guard — pins today's strict-arm behavior so the disposition is visible), the container-shape cell (finding 1) |
 
 Confidence after folds: 0.90 (round 2 pending).
+
+### Round-2 adversarial plan review (NEEDS-WORK 0.78 → folded)
+
+Eleven findings (3 Major, 6 Minor, 2 NIT), all folded; two new probe
+receipts (P7, P8) close the probe gaps:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | GROUP B(ii)'s inherited consult threads the importer package into `levelInheritedVerdict`, whose protected arm (`isInheritedIntoPackage`, WBU:341-344) returns true unconditionally — a false TYPE (⇒ NOT_WILDCARD_BOUND decline ⇒ repository DEFINITE mint) in the P1 shape through a single-static import | CONFIRMED BY PROBE P7: `import static other.Holder.Query;` with a protected member type inherited into cross-package `Holder` — javac 17.0.21.1 errors `cannot find symbol: class Query`; the site is error-typed, NOT a type import. The kind gate's inherited arm is re-based onto the `accessibleMemberSupplies` + staticness discipline (ONE import-site accessibility predicate for all kind-gate arms, per the round-2 suggestion) rather than the inheritance predicate; RED cell: the P7 shape answers FIELD_OR_ERROR (the ladder continues), never TYPE |
+| 2 | The fold-1 container set misses Spring `@Schedules` — repeatable `@Scheduled` would regress (the exact round-1 finding-1 class) | `Scheduled → Schedules` (`org.springframework.scheduling.annotation.Schedules`) added to the container set; the full mechanism tables audited for other repeatables (@SqsListener, @ConsumeEvent, @Observes are NOT repeatable). RED cell: a repeatable `@Schedules({@Scheduled(…), @Scheduled(…)})` pair still emits both facts under the widened arm |
+| 3 | GROUP A is not implementable as written: `AnnotationOccurrence` (record `arguments, source`, State:791) carries no offsets; the raw scan discards `matcher.start()/end()`; the "strict scan's position semantics" prose is doubly wrong | The exact algorithm: (i) `AnnotationOccurrence` gains `int start, int end` (offsets into the stripped+masked source the scan already builds; single construction site TextLayer09:41 populates them; every `.source()`/`.arguments()` reader unaffected); (ii) applied check — walk forward from `end` over whitespace and FURTHER balanced annotations (`annotationEnd`, the JTPC:347 precedent); applied iff the walk reaches the BLOCK END (class-header arm: `typeAnnotationBlock` ends at the kind keyword — the keyword is outside the block, so the terminal is "reaches block end", never "reaches a keyword in the block") without hitting `=`, `,`, `)`, or `;` outside an annotation; (iii) container check — a failed occurrence still qualifies iff a container-set occurrence's argument span strictly encloses it; (iv) the GROUP A prose is corrected to state the offsets change |
+| 4 | GROUP A's paragraph still carries the fabricated "existing container-unwrapping discipline" prose | Corrected: the container support is NEW (the mechanism-table third field + the enclosure check); nothing existing unwraps containers today |
+| 5 | fold-7 mis-cites TextLayer12:204-226 as an abstain discipline — `ownerNestedInEnclosing` falls back to the `$`-prefix test on ambiguity (TL12:221-222), the exact split GROUP F removes | Restated: the new WBU/WBR walks' zero-or-multiple ⇒ ABSTAIN is STRONGER than the ISR/TL12 precedent; the divergence is stated in the fold (ISR keeps the prefix test — dispositioned; the new walks abstain) |
+| 6 | fold-2's manifestation inventory: 12 verified call sites, five un-enumerated | The disposition enumerates ALL twelve: AnnotationSurfaceWildcard:193 (legacyProbe), RepositoryLayer:131, ArcVetoScanning:75, ConfigurationLayer:40, InheritedObserverScanning:188, AnnotationSurfaceRegistry:257/285/297, AutoAddScopeTypesScanning:117, FrameworkInjectionScanning:150, TextLayer13:234/241, WildcardBindingResolution:275 (the ladder's own strict arm — in #264 scope but unchanged this round) |
+| 7 | fold-4's "TYPE whenever a static-eligible member type exists" must scope to IMPORTER-ACCESSIBLE members (private cell unprobed) | Restated: TYPE iff an importer-accessible static-eligible member type exists (P2c/P2d receipts cover the public shapes; the private cell answers FIELD_OR_ERROR via the `accessibleMemberSupplies` R3-2 private rejection — probed: javac errors the single-static import of a private member type, same `cannot find symbol` family; the private RED cell ties to this scope) |
+| 8 | fold-8's "enclosing chain's single-level inherited members" cell unprobed | PROBED (P8): `Outer extends Parent` with `Parent.@interface Scheduled`, `Usage` nested in `Outer` — javac binds the method `@Scheduled` to `demo.Parent$Scheduled` (reflection receipt): the enclosing level's inherited members ARE in scope. RED cell added for the extends-clause lexical rung at a nested level |
+| 9 | GROUP F's sibling sweep misses ReflectionLayer02:52 (`visibleFieldOwners`) and TextLayer01:28 (`enclosingDeclaredTypes`) — same `$`-split walk | Added to the fold-7 disposition inventory with lane bindings (both feed dynamic-call-site/evidence lanes, legacy-pinned); the `\$\d` consumers of javac BINARY names (JavacFrameworkAnnotations:21, JavacLaunchProtocol:42, JavacFrameworkMemberLookup:16) are OUT OF SCOPE by semantics — they consume real binary names where `$digit` IS the anonymous marker; stated in one line |
+| 10 | fold-11's cell describes the OLD `$`-split semantics ("the `Usage` prefix level having no declaration") | Restated in containment terms: the declared sibling `Usage`'s type parameter and member namesake are never consulted (containment yields no parent level for the top-level `Usage$Nested`); the missing-declaration branch is exercised by a shape whose owner chain HAS a level with no declaration — a second fixture arm tests that branch directly |
+| 11 | fold-1's record extension must replicate the null-rejection discipline | `containerNames` gets the same `List.copyOf` null-guard as `classCoAnnotations` (State/FES:42-48 discipline); `of(...)` defaults it empty |
+
+New probe receipts (pinned 17.0.21.1, scratch deleted after):
+
+- **P7**: single-static import of a PROTECTED member type inherited
+  into a cross-package `Holder` (+ same-named static field): javac
+  errors `cannot find symbol: class Query` at the `@Query` site — the
+  protected inherited member is NOT single-static-importable by a
+  non-subclass importer; the kind gate's inherited arm must answer
+  FIELD_OR_ERROR there, never TYPE.
+- **P8**: `Outer extends Parent` (Parent declares `@interface
+  Scheduled`), `Usage` nested in `Outer`: javac binds the nested
+  method's `@Scheduled` to `demo.Parent$Scheduled` — the enclosing
+  level's single-level inherited members are in lexical scope at the
+  nested level (fold-8's scope set confirmed).
+
+Confidence after round-2 folds: 0.90 (round 3 pending).
