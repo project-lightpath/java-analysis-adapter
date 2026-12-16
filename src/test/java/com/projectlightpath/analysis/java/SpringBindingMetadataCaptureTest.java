@@ -2959,6 +2959,81 @@ class SpringBindingMetadataCaptureTest {
         "identical (site, target) observations coalesce into one row");
   }
 
+  /** H73: a factory declared through a NON-FactoryBean interface is
+   *  recognized by its REGISTERED INSTANCE — @Bean Maker widget() returning
+   *  a DemoFactory implements Maker AND FactoryBean<Widget> routes to the
+   *  CR3 product checks in BOTH passes; a non-singleton product abstains
+   *  the candidate row AND any binding (CodeRabbit round-15). */
+  @Test
+  void h73InstanceRecognizedFactoryAbstainsBothPasses() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.Config", "demo.DualFactory",
+            new String[] {"widget"}, true)
+        .bean("consumer", "demo.WidgetConsumer",
+            new String[] {"widget"})
+        .sources(
+            "package demo;\n"
+                + "public interface Maker {}\n",
+            "package demo;\n"
+                + "public class Widget {}\n",
+            "package demo;\n"
+                + "public class DualFactory implements Maker,\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Maker widget() { return new DualFactory(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WidgetConsumer {\n"
+                + "  @Autowired(required = false) Widget widget;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "a non-singleton factory product abstains its candidate row even"
+            + " behind a non-FactoryBean declared return");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "and its binding abstains too");
+  }
+
+  /** H74: Spring treats EVERY @Autowired constructor as a candidate
+   *  (whatever its visibility) and picks the most-satisfiable — with more
+   *  than one, the selection is unidentifiable and the whole constructor
+   *  path abstains (CodeRabbit round-15). */
+  @Test
+  void h74MultipleAutowiredConstructorsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.MultiCtorService",
+            new String[] {"repo", "other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "public class Missing {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class MultiCtorService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  public MultiCtorService(Repo repo, Missing missing) {}\n"
+                + "  @Autowired(required = false)\n"
+                + "  private MultiCtorService(Other other) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the constructor selection among multiple @Autowired candidates is"
+            + " unidentifiable — abstain");
+  }
+
   /** H34: an autowire-candidate=false type-match singleton is not
    *  selection evidence — Rule C abstains it. */
   @Test
