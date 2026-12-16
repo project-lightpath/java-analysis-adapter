@@ -97,7 +97,7 @@ final class TmpDebug264cTest {
     System.out.println("DBG rung2b=" + tp.invoke(null, repoFile, "demo.AccountRepository",
         "Query", method));
     var synthetic = new SourceMetadataScannerState.MethodInfo(
-        method.name(), "()", method.annotationBlock(),
+        method.name(), "(", method.annotationBlock(),
         method.start(), method.end(), method.line(), method.returnType());
     System.out.println("DBG syntheticParse=" + JavacTypeParameterClause.parse(repoFile, synthetic, "findAll"));
     String masked2 = SourceMetadataScanner.maskStringLiterals(
