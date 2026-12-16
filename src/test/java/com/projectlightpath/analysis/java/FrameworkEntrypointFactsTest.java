@@ -20941,6 +20941,179 @@ final class FrameworkEntrypointFactsTest {
             + "zero-count-only residual); fact: " + parseFact);
   }
 
+
+  /**
+   * K236 (#280 R18, 4950954454 on 4935586428 — the ARITY conjunct:
+   * distinguish declarations from call-site phantoms, or abstain).
+   * The bot's demanded error-free regression. Arm (a): the missed
+   * override (the K234a miss family) whose OWN BODY self-calls
+   * {@code init(h)} on the SAME line — the phantom mints at the
+   * declaration line with raw arity 0 (single-token call arguments
+   * are dropped by the parameters() separator rule), so the R17
+   * {name, line} multiset passes (1 <= 1) and the absence
+   * fabricated CERTAIN; the ARITY conjunct must reject it (0 vs
+   * the index member's javac arity 1) and abstain at POSSIBLE with
+   * the witness cap. Arm (b) the control: the annotation BEFORE the
+   * type-parameter clause extracts the header (arity 1 == 1) — the
+   * point is CLAIMED (leg 2, suppressed), 0 facts; the header match
+   * consumes the `{` terminator so no phantom mints (probed,
+   * round-1). Arm (c) the receiver pin (K236r, REV-2 finding 2): a
+   * receiver-bearing override (raw 2, index 1 — the A+1 arm) plus a
+   * genuine-absence SECOND base member riding leg-4 CERTAIN; M62
+   * (the A+1-arm-only kill) over-abstains the attestation and reds
+   * here. Wiring per the plan: Helper236 present, Ann236 TOP-LEVEL
+   * in its own file (a nested annotation would force the
+   * correlation to abstain and void the cells).
+   */
+  @Test
+  void k236SameLineCallCannotAttestAnOverride() throws IOException {
+    // (a) the RED arm: the error-free same-line composite — the
+    // phantom satisfies the {name, line} match on the R17 guard;
+    // the arity conjunct must reject it.
+    Path root = quarkusRoot("quarkus-k236a/src/main/java");
+    write(root, "demo/Helper236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper236 { }
+        """);
+    write(root, "demo/Ann236.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann236 { }
+        """);
+    write(root, "demo/Base236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base236 {
+          @Inject public <T> String init(Helper236 h) { return null; }
+        }
+        """);
+    write(root, "demo/Child236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child236 extends Base236 {
+          @Override public <T> @Ann236 String init(Helper236 h) { return init(h); }
+        }
+        """);
+    SemanticCallFacts facts236 = analyzeVerifiedRows(root, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper236", "demo.Helper236", List.of("demo.Helper236"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact missFact = injectionsFor(facts236).stream()
+        .filter(item -> item.caller().contains("demo.Base236#init"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the witnessed inherited fact emits; facts: " + injectionsFor(facts236)));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, missFact.certainty(),
+        "(a) a same-line call-site phantom must not attest an override: "
+            + "the phantom mints raw arity 0 (single-token call arguments "
+            + "dropped) against the index member's javac arity 1, so the "
+            + "ARITY conjunct abstains the attestation and the retention "
+            + "rides BY-ABSTENTION at POSSIBLE with the witness cap "
+            + "(pre-R18 the {name, line} multiset passed 1 <= 1 and the "
+            + "absence fabricated CERTAIN — 4950954454); fact: " + missFact);
+    assertTrue(
+        missFact.limitation() != null
+            && missFact.limitation().contains("inherited member override identity is unproven"),
+        "(a) the witness cap's OWN reason reaches the limitation; "
+            + "limitation: " + missFact.limitation());
+    // (b) the control: the extractor-VISIBLE spelling — the header
+    // claims the point (leg 2, suppressed), 0 facts.
+    Path controlRoot = quarkusRoot("quarkus-k236b/src/main/java");
+    write(controlRoot, "demo/Helper236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper236 { }
+        """);
+    write(controlRoot, "demo/Ann236.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        @interface Ann236 { }
+        """);
+    write(controlRoot, "demo/Base236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base236 {
+          @Inject public <T> String init(Helper236 h) { return null; }
+        }
+        """);
+    write(controlRoot, "demo/Child236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child236 extends Base236 {
+          @Override public @Ann236 <T> String init(Helper236 h) { return init(h); }
+        }
+        """);
+    SemanticCallFacts control236 = analyzeVerifiedRows(controlRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper236", "demo.Helper236", List.of("demo.Helper236"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    assertEquals(0, injectionsFor(control236).stream()
+            .filter(item -> item.caller().contains("demo.Base236#init"))
+            .count(),
+        "(b) the extractor-VISIBLE override CLAIMS the base point "
+            + "(leg 2, suppressed — 0 facts): probed, the header match "
+            + "consumes the `{` terminator so NO phantom mints; the "
+            + "arity conjunct cannot break the claim path; facts: "
+            + injectionsFor(control236));
+    // (c) the receiver-arm pin (K236r): the child's override
+    // carries an explicit receiver (raw arity 2 vs the index's
+    // javac 1 — the A+1 arm) and a SECOND base member (other) with
+    // NO child override rides leg-4 CERTAIN; the tolerant match
+    // must attest so `other` stays DEFINITE (M62 reds here).
+    Path receiverRoot = quarkusRoot("quarkus-k236r/src/main/java");
+    write(receiverRoot, "demo/Helper236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper236 { }
+        """);
+    write(receiverRoot, "demo/Base236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public abstract class Base236 {
+          @Inject public <T> String init(Helper236 h) { return null; }
+          @Inject public <T> String other(Helper236 h) { return null; }
+        }
+        """);
+    write(receiverRoot, "demo/Child236.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child236 extends Base236 {
+          @Override public <T> String init(Child236 this, Helper236 h) { return null; }
+        }
+        """);
+    SemanticCallFacts receiver236 = analyzeVerifiedRows(receiverRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            "demo.Helper236", "demo.Helper236", List.of("demo.Helper236"), List.of(),
+            "class", Boolean.TRUE, false, false)));
+    SemanticCallFacts.Fact otherFact = injectionsFor(receiver236).stream()
+        .filter(item -> item.caller().contains("demo.Base236#other"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the genuine-absence second member witnesses; facts: " + injectionsFor(receiver236)));
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, otherFact.certainty(),
+        "(c) the receiver-bearing child (raw 2, index 1 — the A+1 "
+            + "arm) still ATTESTS: the tolerant match accepts the "
+            + "receiver spelling, so the genuine-absence second member "
+            + "rides leg-4 CERTAIN to DEFINITE; M62 (the A+1-arm-only "
+            + "kill) over-abstains the attestation and reds here "
+            + "(over-abstention, the safe direction); fact: " + otherFact);
+  }
+
   /**
    * K230 (#280 R15 T3, 4935586401 — the SHORT-CIRCUIT EQUIVALENCE
    * probe, born-green on BOTH sides of the reorder). The walk's
