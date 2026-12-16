@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -65,8 +67,17 @@ final class ProviderFactNormalizer {
     ServiceLoaderDescriptorScanner.Scan descriptors = hasServiceLoaderEdges
         ? ServiceLoaderDescriptorScanner.scan(context, dependencies.get())
         : new ServiceLoaderDescriptorScanner.Scan(List.of());
+    // CR2-3(a) (PLAN-267 §11.2/§11.3): the path-keyed, ROUTER-CODES-ONLY
+    // merge dedup — in the SL-edge arm the SL lane's withSourceDiagnostics
+    // emits the error file under its own code; a router-channel diagnostic
+    // for the SAME path is SKIPPED (the SL lane wins, its evidence
+    // rendering the established one — single-carried). Every OTHER
+    // adapter-level diagnostic merges unconditionally. In the no-SL-edge
+    // arm there is no SL emission to collide with and the router codes
+    // merge through.
     descriptors = descriptors.withAdditionalDiagnostics(
         diagnostics.stream()
+            .filter(item -> !skipsAtMerge(item, hasServiceLoaderEdges, sourceScanner))
             .map(item -> new ServiceLoaderDescriptorScanner.Diagnostic(
                 item.code(), item.path(), item.detail()))
             .toList());
@@ -76,6 +87,38 @@ final class ProviderFactNormalizer {
         context, references.edges(), callIds, descriptors, sourceScanner, evidenceCache);
     facts.addAll(dynamicFacts(context, graph.dynamicFeatures(), ids));
     return List.copyOf(facts);
+  }
+
+  /**
+   * CR2-3(a) (PLAN-267 §11.2/§11.3): TRUE when an adapter-level
+   * diagnostic is SKIPPED at the Scan merge — a ROUTER-CODES-ONLY,
+   * path-keyed skip that fires only in the SL-edge arm: the SL lane's
+   * own {@code withSourceDiagnostics} emission covers that path
+   * (every router-dropped path is by construction in the resolver's
+   * {@code errors} map, which the SL lane reads with the SAME
+   * {@code diagnosticPath} helper — the paths are byte-identical).
+   * Non-router codes never skip (today's merge behavior preserved);
+   * the no-SL-edge arm never skips (no SL emission exists).
+   */
+  private static boolean skipsAtMerge(
+      SemanticCallFacts.Diagnostic diagnostic,
+      boolean hasServiceLoaderEdges,
+      SourceMetadataScanner scanner) {
+    if (scanner == null
+        || !hasServiceLoaderEdges
+        || !(diagnostic.code().equals("router_scan_source_error")
+            || diagnostic.code().equals("router_scan_failure"))) {
+      return false;
+    }
+    Map<Path, String> errors = JavacRegistrationCallSiteResolver.errors(scanner);
+    Optional<JavacRegistrationCallSiteResolver.Failure> failure =
+        JavacRegistrationCallSiteResolver.failure(scanner);
+    if (diagnostic.path().equals("selected-sources")) {
+      return failure.isPresent();
+    }
+    return errors.keySet().stream()
+        .map(path -> ServiceLoaderDescriptorScanner.diagnosticPath(scanner, path))
+        .anyMatch(path -> path.equals(diagnostic.path()));
   }
 
   /** Collects graph edges and the application collision counts used for stable IDs. */
