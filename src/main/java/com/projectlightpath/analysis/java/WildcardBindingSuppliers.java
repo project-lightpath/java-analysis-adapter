@@ -312,11 +312,11 @@ final class WildcardBindingSuppliers {
           || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
         continue;
       }
-      int before = nameAt - 1;
-      while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
-        before--;
+      int nameBefore = nameAt - 1;
+      while (nameBefore >= 0 && Character.isWhitespace(masked.charAt(nameBefore))) {
+        nameBefore--;
       }
-      if (before >= 0 && masked.charAt(before) == '.') {
+      if (nameBefore >= 0 && masked.charAt(nameBefore) == '.') {
         continue;
       }
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
