@@ -644,3 +644,38 @@ New probe receipts (pinned 17.0.21.1, scratch deleted after):
   nested level (fold-8's scope set confirmed).
 
 Confidence after round-2 folds: 0.90 (round 3 pending).
+
+### Round-3 adversarial plan review (NEEDS-WORK 0.83 → folded)
+
+Seven findings (4 Major, 2 Minor, 1 NIT), all folded; probe P9 closes
+the subclass cell:
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The fold-3 walk defines no behavior for MODIFIERS and RETURN TYPES — the method arm's block spans `@… mods returnType` (TL13:34), the class arm's contains `public `; fail-closed on other characters rejects nearly every occurrence, greedy consume false-rejects `Map<String, Integer>` returns | The walk is specified exactly: from `end`, skip whitespace, balanced annotations (`annotationEnd` semantics), the MODIFIER vocabulary, and the declarator tail WITH angle-bracket depth (a `,`/`;`/`)` at paren-or-angle depth > 0 is not a terminator); any other character at depth 0 ⇒ not applied (fail closed). Cells: `@KafkaListener public void` (applied), `@KafkaListener Map<String, Integer> listen()` (applied), value-in-argument (not applied) |
+| 2 | GROUP E mints a false PROVEN on P4's own shape: `fullUniverseTypeFile` returns a file only; `firstNameVerdict` re-resolves the raw spelling through `declaredNameOf` (top-level-only fallback, WBU:317) and picks the decoy `demo.Base` | `fullUniverseTypeFile` returns the winning consult's `(file, declaredName)` pair; `firstNameVerdict` uses it directly and NEVER re-runs `declaredNameOf` on the raw spelling; the P4 decoy shape (empty same-package top-level namesake beside the lexical hit) is its own RED cell |
+| 3 | R4-13's reachability argument is FALSE for LOCAL classes: they ARE declared TypeInfos (`isLocalType`, TL13:100) and render `$digit` ordinals in owner strings (TL16:91-105) — the `$digit` regex is today's ONLY local-class defense; removing it opens a false-DEFINITE window (a local class in a generic method skips the enclosing method's clause) | GROUP F's containment derivation marks every level whose TypeInfo `isLocalType` as UNRESOLVABLE (abstain) in BOTH walks — the declaration-based local-class check replaces the name-based regex (the round-2 fold's "declaration-based local-class check" is now specified: it is `isLocalType`). RED cell: a local class in a generic method stays UNPROVABLE; the declared `Usage$1` cell still proceeds |
+| 4 | The cross-package protected exclusion ignores the SUBCLASS importer (JLS 6.6.2) — probe gap at both the kind gate and the supplier predicate | PROBED (P9): a SUBCLASS importer in another package CANNOT single-static-import the protected member type — the IMPORT LINE ITSELF errors `cannot find symbol`; cross-package protected is uniformly non-supply (P1 on-demand, P7 single-static non-subclass, P9 single-static subclass). Kind gate: cross-package protected answers FIELD_OR_ERROR (the error-import class, the CR-…148 continue discipline); supplier predicate: not a supplier. Same-package protected stays a supplier. No subclass-ness resolution is needed — the probes close the cell |
+| 5 | The missing-declaration branch of `classTypeParameterNames` is unreachable under containment-derived levels (every declared level resolves; only the IMPLICIT class root is undeclared) — fold-10's "second fixture arm" would pin nothing (the K127b/K123 pins-nothing class) | The branch is kept as DEFENSE-IN-DEPTH with the row-24 precedent (rung 6b: no reachable observable in the opted-in lanes, ledgered with residual (g)); the unreachable fixture arm is DROPPED; the missing-level cell becomes the containment cell (a declared sibling `Usage` is never a level of `Usage$Nested`) and the residual is recorded in RESOLUTION-264 |
+| 6 | Two cells assert CURRENT behavior (container shape, strict-lane guard) — green at RED | Labeled GUARD CELLS in the RED-cell list; the blanket red-first sentence now reads "one red cell per finding plus labeled guard cells" |
+| 7 | fold-8's "behavior-identical for existing callers" is stale prose (the lexical rung deliberately flips P4's shape); NIT: the container-enclosure check needs the argument-span offset | The sentence is corrected to "resolution-changing by design, pinned by the P4 decoy cell; the SIGNATURE change is behavior-identical for callers that pass the level they resolve"; the `AnnotationOccurrence` extension gains the argument-list `(` offset (or stores the arguments' span) for the container-enclosure check — one field, single construction site |
+
+New probe receipt:
+
+- **P9**: SUBCLASS importer in another package,
+  `import static other.Holder.Query;` with `Query` a protected member
+  type inherited into `Holder`: the IMPORT LINE errors
+  `cannot find symbol` — protected member types are not
+  single-static-importable by ANY cross-package importer, subclass or
+  not. Cross-package protected is uniformly non-supply.
+
+RED-cell ledger (final): one RED cell per finding R4-1..R4-16 as
+listed, plus the interaction cells (A×co-annotation, E×rung-4,
+E-decoy, B(ii)×B(iii) non-static inherited single-static, C(i)×both-
+namespace, GROUP T containment cell, the local-class-in-generic-method
+abstention) — and the labeled GUARD CELLS (container shape still
+emits; strict-lane sibling behavior pinned; `@KafkaListener public
+void` / `Map<String, Integer>` applied shapes pin the walk).
+
+Confidence after round-3 folds: 0.93 — READY-FOR-RED unless round 4
+finds a behavior-changing defect.
