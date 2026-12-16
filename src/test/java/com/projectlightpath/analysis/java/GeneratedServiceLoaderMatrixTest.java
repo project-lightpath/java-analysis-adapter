@@ -810,6 +810,49 @@ final class GeneratedServiceLoaderMatrixTest {
           assertEquals("true", explicitAttributes.get("callSiteBound"),
               () -> explicitAttributes.toString());
           assertEquals("explicit", explicitAttributes.get("classLoaderSelection"));
+        }),
+        DynamicTest.dynamicTest(row.receiverFqn() + "/" + row.method()
+            + "/18-lineless-edge-keeps-provider-ambiguous", () -> {
+          // The impl-review round-1 fold (the isUnique callSiteBound
+          // conjunct's DEFINITE-blocker pin — deleting the conjunct
+          // flipped NO test in the suite): the clean-twin apparatus
+          // with a LINELESS edge — the sole load site keeps the
+          // service-type hints (providerCount=1, descriptors
+          // observed) while callSiteBound=false is the SOLE isUnique
+          // blocker keeping the certainty POSSIBLE (the lineless
+          // fallback cannot verify the caller or receiver —
+          // ServiceLoaderCallSiteReader's bound rule). Every other
+          // conjunct passes: deleting the callSiteBound conjunct
+          // flips this cell to DEFINITE and fails it.
+          Path root = temp.resolve("adapter-lineless");
+          Path sourceRoot = root.resolve("src/main/java");
+          RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Bridge.java", """
+              package demo;
+              import java.util.*;
+              class Bridge {
+                void audit() { ServiceLoader.load(demo.Api.class).findFirst().ifPresent(value -> value.record()); }
+              }
+              """);
+          RegistrationCallSiteMatrixSupport.write(sourceRoot, "demo/Api.java", API_SOURCE);
+          RegistrationCallSiteMatrixSupport.write(
+              sourceRoot, "demo/ProviderImpl.java", PROVIDER_SOURCE);
+          RegistrationCallSiteMatrixSupport.compile(
+              List.of(sourceRoot.resolve("demo/Api.java"),
+                  sourceRoot.resolve("demo/ProviderImpl.java")),
+              root.resolve("classes"));
+          RegistrationCallSiteMatrixSupport.write(
+              root.resolve("classes"), "META-INF/services/demo.Api", "demo.ProviderImpl\n");
+          SemanticCallFacts.Fact fact =
+              analyzeTwin("adapter-lineless", root, sourceRoot, slEdge(0));
+          assertEquals(SemanticCallFacts.Certainty.POSSIBLE, fact.certainty(),
+              "the lineless edge must keep the provider ambiguous"
+                  + " (limitation: " + fact.limitation() + ")");
+          Map<String, String> attributes = resolutionAttributes(fact);
+          assertEquals("false", attributes.get("callSiteBound"), () -> attributes.toString());
+          assertEquals("observed", attributes.get("descriptorStatus"));
+          assertEquals("1", attributes.get("providerCount"));
+          assertEquals("demo.ProviderImpl", attributes.get("providerCandidates"));
+          assertEquals("ambiguous", attributes.get("selection"));
         }));
   }
 

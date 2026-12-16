@@ -1293,6 +1293,14 @@ loader pair, including the `callSiteBound` evidence attribute.
     — the two-arm differential isolates the `explicitClassLoader`
     conjunct at the analyze level, and both arms assert
     `callSiteBound` (CodeRabbit's explicit ask).
+  - `18-lineless-edge-keeps-provider-ambiguous` (the impl-review
+    round-1 fold): the clean-twin apparatus with a LINELESS edge —
+    the sole load site keeps the service-type hints
+    (`providerCount=1`, descriptors observed) while
+    `callSiteBound=false` is the SOLE `isUnique` blocker keeping the
+    certainty POSSIBLE — the `isUnique` callSiteBound conjunct's
+    DEFINITE-blocker pin, which NO other cell in the suite provided
+    (deleting the conjunct flips only this cell to DEFINITE).
   - Edge-line discipline (round-1 MINOR 4): every chained twin's
     statement sits WHOLLY on one line (cell 7/10's proven shape)
     with the edge line matching it — never cell 8's two-line shape
