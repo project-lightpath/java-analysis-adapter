@@ -785,3 +785,66 @@ suppression exists only for GUARANTEED methods through
 `queryOverriddenGuaranteedNames`. The T2 abstention arm pins the
 redirect; the RepositoryLayer javadoc's "the fact stays suppressed"
 prose is stale for the declared-method arm and is corrected in GREEN.
+
+## ROUND 7 (CodeRabbit's verification pass on 0f27fe14, 2026-12-16 20:25Z)
+
+18 findings (8 Major, 10 Minor). Triage (each verified against the
+tree before acceptance):
+
+| # | ID | Finding | Verdict | Group |
+|---|----|---------|---------|-------|
+| R7-1 | …2819 | `import static other . Holder . Vetoed;` (whitespace around dots) is legal — both static extractors miss it; the Arc veto arm mis-vetoes | VALID — the fold-6 token-normalization class | J |
+| R7-2 | …2834 | No per-analysis caching: namesake walks + binary checks re-run per occurrence (quadratic over sites × files × jars) | VALID (perf, heavy) — dispositioned as a follow-up unless the fold is cheap; correctness unaffected | — |
+| R7-3 | …2850 | `@Observes String event, String other` LOSES its observer fact — the applied-position walk treats a parameter-list comma as a terminator (a REGRESSION of GROUP A on the observer lane) | VALID — parameter-scoped occurrence check | K |
+| R7-4 | …2857 | A USER-defined `@demo.KafkaListeners({...})` wrongly qualifies the contained canonical — the container carve-out checks only the simple name, never the container's binding | VALID — prove the container binding (ladder or qualified-canonical) | L |
+| R7-5 | …2866 | The route fallback runs the adjudication even when the mirror value wins (wasted full-universe consults) | VALID — move into orElseGet | M |
+| R7-6 | …2875 | The file-taking `parse` masks the whole file before returning none() for empty parameter lists | VALID — restore the early return | M |
+| R7-7 | …2888 | `findAll( )` (whitespace-only parameter text) dispatches to `parse` and misbinds on the annotation prefix | VALID — whitespace-only ⇒ the no-argument anchor | M |
+| R7-8 | …2905 | The REPOSITORY lane admits a VALUE-nested `@Carrier(@Query(...))` as a query override — the lane's bare-occurrence path lacks the applied-position check (the GROUP A fix covered only the FES widened arm) | VALID — the same defect class at the repository seam | K |
+| R7-9 | …2918 | The entry gate's kind-UNKNOWN returns UNPROVABLE immediately — a definite same-package shadow at rung 3 never wins (the definite-beats-abstention discipline) | VALID — the abstention is COLLECTED, never returned | N |
+| R7-10 | …2933 | `import other . *;` (whitespace) misses the cached extractor — the supplier rung never sees the competitor | VALID — same class as R7-1 | J |
+| R7-11 | …2945 | `\b` lets `@Vetoed$Other` match `@Vetoed` (`$` is an identifier part) — a partial-name veto | VALID — identifier boundary, reject qualified continuation | J |
+| R7-12 | …2958 | The inherited consult fires before the direct-declaration HIDING check — `Holder{private Query + field} extends Parent{public Query}` must answer from the DIRECT member (hidden), never Parent's | VALID — direct-member first | N |
+| R7-13 | …2976 | A method-local `int Scheduled = 0;` inside `public static void init()` reads as an accessible static field | VALID — member-level brace-depth check | N |
+| R7-14 | …2984 | `static public String Path` (modifier order) fails the `before`-window accessibility check | VALID — read the full declarator modifier list | N |
+| R7-15 | …2996 | `extends Base implements Flag` — the slice sends `Base implements Flag` to typeNames as ONE name | VALID — end at top-level implements/permits | N |
+| R7-16 | …3012 | An UNREADABLE package-level binary lookup falls through as ABSENT — a PROVEN over an unreadable shadow consult (the CR-…197 class) | VALID — UNREADABLE ⇒ non-PROVEN | O |
+| R7-17 | …3025 | The media-shadow cell passes on a dropped route — assert /api first | VALID (test) | T |
+| R7-18 | …3040 | The body-call anchor cell lacks `return h();` in the body | VALID (test) | T |
+
+Fix groups:
+
+- **GROUP J (R7-1/10/11)** — import-token normalization + identifier
+  boundaries: the four import extractors (TextLayer06 ×2, WBR, WBS)
+  parse imports as TOKENS (whitespace tolerated around every dot and
+  the wildcard) and cache the normalized qualified name; the
+  annotation-name pattern ends with a Java-identifier boundary
+  (`(?![\p{javaJavaIdentifierPart}])`), rejecting qualified
+  continuations.
+- **GROUP K (R7-3/8)** — parameter-scoped applied checks: the observer
+  lane's occurrence qualifies when its walk reaches the PARAMETER
+  boundary (commas are separators); the repository lane's
+  bare-occurrence path gains the applied-position check before
+  adjudication.
+- **GROUP L (R7-4)** — container identity: a container occurrence
+  qualifies only when canonically spelled (qualified) or its own
+  wildcard binding is proven (the ladder adjudicates the container
+  name; recursion bounded — the container name is never the mechanism's
+  own).
+- **GROUP M (R7-5/6/7)** — dispatch and laziness: the route fallback's
+  adjudication moves inside orElseGet; the file-taking parse restores
+  the empty-parameter early return; whitespace-only parameter text
+  dispatches to the no-argument anchor.
+- **GROUP N (R7-9/12/13/14/15)** — the kind gate's resolution
+  discipline: the entry-gate UNKNOWN is COLLECTED (a definite later
+  shadow wins); a declared direct member type HIDES the inherited
+  consult; the field check requires the member-level brace depth and
+  the full declarator modifier list; the extends slice ends at
+  top-level implements/permits.
+- **GROUP O (R7-16)** — rung 5's UNREADABLE lookup degrades to
+  UNPROVABLE (never a PROVEN over an unreadable shadow consult).
+- **GROUP T (R7-17/18)** — two cell hardenings.
+- **R7-2 (perf memoization)** — DISPOSITIONED as a follow-up: the
+  quadratic shape is real but correctness-neutral; a per-analysis memo
+  is its own change with its own gates (owner-flagged alongside the
+  other escalations).
