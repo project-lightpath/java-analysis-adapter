@@ -68,10 +68,16 @@ the conversion would false-abstain every attestation including K184;
 probed: javac's startLine == MethodInfo.line() on every single-line
 and annotation-header shape, javac anchoring at the first annotation
 line). EXACT-line matching, NEVER ±1 (round-1 finding 10 — probed:
-the one divergence is a modifier-above-name header WITHOUT
-annotations (javac = modifier line, extractor = name line), an
-ABSTENTION-direction residual no current fixture exhibits; ±1 would
-needlessly widen the phantom match window. Receipted).
+the round-1-observed divergence is a modifier-above-name header
+WITHOUT annotations (javac = modifier line, extractor = name
+line), an ABSTENTION-direction residual no current fixture
+exhibits; ±1 would needlessly widen the phantom match window.
+Receipted. ROUND-2 FRESH-EYES ADDITION, also receipted in the
+oracle javadoc: a SECOND probed divergence — a `@` inside a
+javadoc/line comment preceding the member becomes the extractor
+anchor line while javac anchors past it (the METHOD match spans
+the masked comment) — same abstention-direction class; the proper
+fix (comment-stripped anchor resolution) is follow-up scope).
 
 THE OWNERSHIP CONJUNCT (round-1 finding 6) is KEPT: the extracted
 counterpart must satisfy `typeContaining(declarationStart(...))
@@ -157,11 +163,16 @@ direction).
   R16/Fix-B-only: member-match passes, counts equal → FALSE-ATTEST;
   Fix A's UNCONDITIONAL abstention (the parse codes) kills it.
   Assert POSSIBLE. This cell is M59's ONLY kill (CENSUS RECEIPTED
-  by run at EVIDENCE: M59 and M60 were each run over the full
-  blast-radius neighborhood — K184/K185/K188/K188b/K199/K200/K213/
-  K226 — and all 8 cells stayed green under BOTH mutations, so the
-  exact partition holds: M59 kills K235b only, M60 kills K235a
-  only):
+  by run at EVIDENCE, scope-completed at the round-2 closure: M59
+  and M60 were each run over the full blast-radius neighborhood —
+  K184/K185/K188/K188b/K199/K200/K213/K226 — all 8 cells green
+  under BOTH mutations, plus K234 (receipted in the f3141b6e
+  EVIDENCE message) — so probe (d)'s "K234's children" scope is
+  covered. The mutation run is the STRONGER observable than the
+  error-code enumeration for the exact-partition claim (a green
+  verdict under the mutation proves no cell's grade moved, which
+  subsumes the code census); the exact partition holds: M59 kills
+  K235b only, M60 kills K235a only):
   reverting Fix A to the zero-count-sited check leaves the base
   name's index count
   POSITIVE (1) → no error check → false-attest → reds.
@@ -226,10 +237,14 @@ conversion helper exists or is built).
 
 ## Probes (run before the RED; REV 2 — the round-1 probes already ran)
 
-(a) RESOLVED (round-1 finding 1, probed): index startLine ==
-MethodInfo.line() on annotation and single-line headers; the
-modifier-above-name-without-annotations divergence is the receipted
-abstention-direction residual; EXACT matching adopted (finding 10).
+(a) RESOLVED (round-1 finding 1, probed; round-2-closure finding 2
+amended): index startLine == MethodInfo.line() on annotation and
+single-line headers; TWO probed divergences are the receipted
+abstention-direction residuals — modifier-above-name-without-
+annotations (round 1) and the comment-@ anchor (round-2 fresh-eyes:
+a `@` inside a preceding javadoc/line comment becomes the extractor
+anchor line; proper fix is follow-up scope); EXACT matching adopted
+(finding 10).
 (b) REV 4 (round-3 finding 4): the unclosed-block-comment shape is
 ALREADY probe-settled (S6: it DROPS the member, recording
 unclosed.comment/premature.eof — out-of-family) — the

@@ -377,6 +377,16 @@ final class AdvisoryJavacGroupCompiler {
         List.of(
             "-proc:none",
             "-encoding", "UTF-8",
+            // #280 R17 fresh-eyes finding 2 sibling sweep: the captured
+            // diagnostics feed recordErrorCodesByFile → errorCodesFor →
+            // the javacErrorCodes labeling and cleanUnits' "no codes =
+            // clean" test, so a sibling unit's error flood (default Log
+            // cap: 100) could silently under-report a degraded unit's
+            // codes. -Xmaxerrs removes the cap; tradeoff receipted at
+            // JavacSourceSymbolIndex.options (diagnostic memory bounded
+            // by the value on pathologically-broken trees).
+            "-Xmaxerrs", "10000",
+            "-Xmaxwarns", "10000",
             "--release", Integer.toString(run.release),
             "-classpath", String.join(File.pathSeparator, classpath),
             "-sourcepath", run.sourcepathDir.toString(),

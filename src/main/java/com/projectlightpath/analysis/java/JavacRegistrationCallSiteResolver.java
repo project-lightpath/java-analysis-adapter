@@ -390,6 +390,21 @@ final class JavacRegistrationCallSiteResolver {
     options.add("-proc:none");
     options.add("-encoding");
     options.add("UTF-8");
+    // #280 R17 fresh-eyes finding 2 sibling sweep (ported to the
+    // #267-renamed class at rebase): javac's Log caps reported errors
+    // at 100 by default, so a sibling unit's error flood could leave a
+    // degraded file's parse errors recorded NOWHERE — the per-file
+    // `errors` exclusion map would miss the file and its partial-tree
+    // sites would read safe with no diagnostic (false-DEFINITE
+    // direction, the primary bug class; probed on the pinned JDK 17:
+    // default caps at exactly 100 diagnostics, -Xmaxerrs 10000
+    // records the degraded file's error). The receipted tradeoff:
+    // diagnostic memory bounded by the -Xmaxerrs value on
+    // pathologically-broken trees.
+    options.add("-Xmaxerrs");
+    options.add("10000");
+    options.add("-Xmaxwarns");
+    options.add("10000");
     if (scanner.context.javaRelease() > 0) {
       int release = Math.min(scanner.context.javaRelease(), Runtime.version().feature());
       options.add("--release");

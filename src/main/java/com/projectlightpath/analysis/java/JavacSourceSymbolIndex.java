@@ -353,7 +353,8 @@ final class JavacSourceSymbolIndex {
     // member-preserving check would attest exactly the file it exists
     // to abstain on (AGENTS: silently-skipped input = defect). A large
     // -Xmaxerrs removes the cap; the receipted tradeoff is diagnostic
-    // memory on pathologically-broken trees, bounded by the file count.
+    // memory on pathologically-broken trees, bounded by the -Xmaxerrs
+    // value (probed: a single flood file produced 300 diagnostics).
     return List.of(
         "-proc:none",
         "-encoding", "UTF-8",
