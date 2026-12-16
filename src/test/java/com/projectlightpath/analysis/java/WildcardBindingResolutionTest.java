@@ -1691,6 +1691,178 @@ final class WildcardBindingResolutionTest {
   }
 
   // ------------------------------------------------------------------
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..24): RED cells, batch 1 —
+  // the GROUP B kind gate and the B′ no-arg anchor. Each cell asserts
+  // the POST-fix behavior and fails on the current tree; the probe
+  // receipts (P2c/P2d/P7/P10) back every expected verdict.
+  // ------------------------------------------------------------------
+
+  /**
+   * R4-2: a PRIVATE member type behind a single-static import is
+   * INACCESSIBLE to the importer — the import line errors (P10's
+   * family), the binding is unverifiable, and the kind gate ABSTAINS
+   * (UNKNOWN ⇒ entryGate abstains ⇒ UNPROVABLE, marker kept). RED on
+   * the marker (today hasDirectMember answers TYPE with no
+   * accessibility consult ⇒ NOT_WILDCARD_BOUND ⇒ no marker).
+   */
+  @Test
+  void privateMemberStaticImportAbstains() throws IOException {
+    Path root = root("private-member-static");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Query { String value() default \"\"; }\n"
+        + "  public static String Query = \"field\";\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Query;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the private member type is inaccessible: the kind gate abstains"
+            + " (UNKNOWN), never a TYPE decline");
+  }
+
+  /**
+   * R4-3: the single-static INHERITED consult must check only the
+   * PREFIX's own hierarchy — `Holder.Child.Query` imports the FIELD
+   * when Child declares a static field and the annotation lives on
+   * Holder's superclass (the lexical enclosing walk must not consult
+   * Holder). The field binds (P2), the canonical is free: PROVEN, no
+   * marker. RED on the paths (today the enclosing walk finds
+   * Parent.Query ⇒ TYPE ⇒ NOT_WILDCARD_BOUND ⇒ untrusted /api).
+   */
+  @Test
+  void singleStaticInheritedConsultStaysOnPrefixHierarchy() throws IOException {
+    Path root = root("prefix-hierarchy-only");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Query { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  public static class Child {\n"
+        + "    public static String Query = \"field\";\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Child.Query;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the import binds the FIELD (Child's own hierarchy has no member"
+            + " type): the canonical wildcard is free — PROVEN");
+  }
+
+  /**
+   * R4-4 (no-field variant): a NON-STATIC member class behind a
+   * single-static import is not imported at all (P2c-4: the import
+   * line errors `cannot find symbol`) — declared-static-ineligible ⇒
+   * the ABSTAIN arm (round-6 fold): UNKNOWN ⇒ UNPROVABLE, marker
+   * kept. RED on the marker (today the direct member check answers
+   * TYPE with no staticness filter).
+   */
+  @Test
+  void nonStaticMemberClassStaticImportAbstains() throws IOException {
+    Path root = root("nonstatic-member-static");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  public class Query { }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Query;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "a declared-static-ineligible member is import-line-error territory:"
+            + " the kind gate abstains, never a TYPE decline");
+  }
+
+  /**
+   * B(ii) × B(iii) interaction: a NON-STATIC member class INHERITED
+   * into the prefix behind a single-static import — the same
+   * declared-static-ineligible abstention through the inherited arm.
+   * RED on the marker (today the inherited consult answers TYPE).
+   */
+  @Test
+  void nonStaticInheritedMemberStaticImportAbstains() throws IOException {
+    Path root = root("nonstatic-inherited-static");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public class Query { }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Query;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the static-ineligible INHERITED member abstains through the"
+            + " inherited arm too — never a TYPE decline");
+  }
+
+  /**
+   * R4-16 (B′): the no-arg anchor must not bind INSIDE a leading
+   * annotation — `@Query @meta.findAll() <Query> List<String>
+   * findAll();` has the type-parameter namesake `Query` (error-typed:
+   * rung 2b NAMESAKE ⇒ UNPROVABLE), and the repository lane's
+   * abstention is ADMISSION. RED on the delegation callee (today the
+   * anchor binds the annotation's `findAll()`, the clause parses
+   * unparsed, and the same-package Query shadow declines the fact).
+   */
+  @Test
+  void noArgAnchorSkipsLeadingAnnotations() throws IOException {
+    Path sourceRoot = springRoot("anchor-skip/src/main/java");
+    write(sourceRoot, "demo/Account.java", "package demo; public class Account {}\n");
+    write(sourceRoot, "demo/Query.java",
+        "package demo;\npublic @interface Query { String value(); }\n");
+    write(sourceRoot, "demo/AccountRepository.java",
+        "package demo;\n"
+        + "import org.springframework.data.jpa.repository.*;\n"
+        + "public interface AccountRepository\n"
+        + "    extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {\n"
+        + "  @Query(\"select a from Account a\")\n"
+        + "  @meta.findAll()\n"
+        + "  <Query> java.util.List<Account> findAll();\n"
+        + "}\n");
+    write(sourceRoot, "meta/findAll.java",
+        "package meta;\npublic @interface findAll { }\n");
+    SemanticCallFacts facts = analyzeSpring(sourceRoot, null, null, null,
+        List.of("spring-data-repository-contract"));
+    assertTrue(delegationFactsFor(facts, "demo.AccountRepository#findAll").isEmpty(),
+        "the anchor must skip @meta.findAll(): the <Query> type-parameter"
+            + " namesake is error-typed, rung 2b returns UNPROVABLE, and the"
+            + " repository lane's abstention is the ADMISSION — the occurrence"
+            + " is query-annotated, NO delegation fact is minted (today the"
+            + " anchor misbinds, the clause parses none, and the same-package"
+            + " Query shadow declines the occurrence, minting the fact)");
+  }
+
+  // ------------------------------------------------------------------
   // Harness.
   // ------------------------------------------------------------------
 
