@@ -121,9 +121,14 @@ direction).
 ## TDD cells (K235, extending the K234 cell; REV 2 per findings 2/4)
 
 - K235a (RED, the phantom residual; fixture pinned per round-1
-  finding 2): the K234a shape (a missed `<T> @Ann234 String
-  init(Helper235 h)` override) PLUS a call statement minting a
-  phantom — the call MUST sit at a FRESH boundary: a multi-line
+  finding 2 + round-2 finding 3): a FRESH k235a root with the
+  wiring PINNED — base `init(Helper235 h)` generic, child
+  `<T> @Ann234 String init(Helper235 h)` missed-family, the
+  Helper235 FILE PRESENT (REV 3: a mixed Helper234/Helper235 wiring
+  records ONLY in-family cant.resolve.location — probed S9, javac
+  suppresses the @Override check on error-typed signatures — Fix A
+  would NOT abstain and the cell would be un-green-able) — PLUS a
+  call statement minting a phantom — the call MUST sit at a FRESH boundary: a multi-line
   body, e.g.
   `public String call() {
   return init(null);
@@ -135,8 +140,9 @@ direction).
   indexed member's line unmatched (the phantom is at the CALL line)
   → abstains. Assert POSSIBLE + the witness-cap limitation.
 - K235b (RED, the positive-count error residual; REDESIGNED per
-  round-1 finding 4 — the R16 drop-premise does not reproduce on the
-  K234e shape): the finding-3 composite — the missed override whose
+  round-1 finding 4 — the R16 drop-premise does not reproduce on
+  the K234e shape; the SAME Helper235-present wiring discipline per
+  round-2 finding 3): the finding-3 composite — the missed override whose
   OWN BODY mints a same-line phantom
   (`@Override public <T> @Ann234 String init(Helper235 h) {
   return init(h); }` — the {name, line} match PASSES on the
@@ -146,8 +152,12 @@ direction).
   non-family codes without breaking the textual channel). Under
   R16/Fix-B-only: member-match passes, counts equal → FALSE-ATTEST;
   Fix A's UNCONDITIONAL abstention (the parse codes) kills it.
-  Assert POSSIBLE. This cell is M59's ONLY kill: reverting Fix A to
-  the zero-count-sited check leaves the base name's index count
+  Assert POSSIBLE. This cell is M59's ONLY kill (census-pending per
+  round-2 finding 6 — if the error-code census finds another
+  positive-count out-of-family code, the exact-partition receipt
+  gains a second cell and the mutation receipt is updated):
+  reverting Fix A to the zero-count-sited check leaves the base
+  name's index count
   POSITIVE (1) → no error check → false-attest → reds.
   CONSTRUCTIBILITY PROBE (mandatory, run before RED — the plan's own
   rule): (i) does the body-phantom shape mint at the declaration
@@ -157,10 +167,12 @@ direction).
   parity, is what passes); (iii) javac legality of the composite.
 - K235c (controls): K234c/d/e re-run green under the new guard (the
   genuine-absence attestation, the baseNames scoping, and the
-  member-degraded abstention all unchanged — NOTE per finding 4:
-  K234e abstains via the MEMBER-MATCH path now (the indexed override
-  has no extractor counterpart at its line), not the zero-count
-  branch; its assertion is unchanged); K234a/b re-run green.
+  member-degraded abstention all unchanged — REV 3 round-2 finding 1:
+  K234e abstains via FIX A's UNCONDITIONAL check (its child records
+  out-of-family codes, S4-probed) — the member match never runs on
+  the fixed tree; it is the M59-path BACKSTOP only); K234a/b re-run
+  green. K234e's assertion VALUE is unchanged (POSSIBLE); its
+  MESSAGE is re-worded per the stale-prose obligations below.
 - Mutations: M59 (revert Fix A to the zero-count-sited check) →
   K235b reds (its only kill — the cell is designed for it); M60
   (revert Fix B to count parity, Fix A retained) → K235a reds; M58
@@ -189,11 +201,10 @@ direction).
 The R16 guard's sites are the only absence-as-certainty consumers
 (receipted in R16's plan, re-verified by the round-1 fresh-eyes).
 The escalation touches only `extractionAttestedByIndex` — no new
-consumers. The line-conversion helper is NEW shared text: single-
-sourced beside the guard (never a transposed copy of an existing
-lineAt — the scanner's own lineAt is a SourceFile method; the guard
-works on the file's source directly; PROBE which form is available
-in the static context and single-source accordingly).
+consumers, and NO new shared text (REV 3, round-2 finding 4: the
+REV-1 "line-conversion helper" paragraph is dead prose — Fix B
+anchors to `MethodInfo.line()` DIRECTLY per round-1 finding 1; no
+conversion helper exists or is built).
 
 ## Probes (run before the RED; REV 2 — the round-1 probes already ran)
 
@@ -210,17 +221,22 @@ drop premise's prose is corrected to the K234e reality per
 finding 7b).
 (c) RESOLVED (finding 2, probed): the phantom mints ONLY at a fresh
 boundary — the multi-line call body; the fixture is pinned.
-(d) EXTENDED (finding 9): the error-code census over EVERY
-attestation-consuming cell the blast radius names — K184/K185/K188/
-K188b/K199/K200/K226/K234's children — any out-of-family code that
-would newly abstain under Fix A. Warnings are moot
+(d) EXTENDED (finding 9; REV 3 round-2 finding 6 adds the K213
+family): the error-code census over EVERY attestation-consuming
+cell the blast radius names — K184/K185/K188/K188b/K199/K200/
+K226/K213/K234's children — any out-of-family code that would newly
+abstain under Fix A. K213's base declares a FIELD only (the
+guard's verdict is consumed solely by the baseMethodKeys loop) —
+censused anyway; the census outcome ARBITRATES the "M59's ONLY
+kill" exact-partition receipt (a second positive-count
+out-of-family code would gain a second cell). Warnings are moot
 (recordErrorCodesByFile records Kind.ERROR only; receipt line).
 (e) NEW (finding 3, probed on scratch; re-probe on the adapter
 tree): the K235b composite — the body-phantom at the declaration
 line + the separate parse error; javac legality, phantom line, index
 retention of the override, and the error codes recorded.
 
-## Stale-prose obligations (round-1 finding 7 — the plan's own rule)
+## Stale-prose obligations (round-1 finding 7 + round-2 finding 2)
 
 (a) extractionAttestedByIndex's javadoc RECEIPTED RESIDUALS (ii) and
 the zero-count branch's inline receipt both say "follow-up scope"
@@ -228,10 +244,26 @@ for exactly what this round implements — rewritten at GREEN to the
 closed state, pointing at K235a/K235b.
 (b) The K234 cell javadoc, the guard's inline comment, and the R16
 plan amendment's "parse error DROPS it from the index" mechanism —
-contradicted by the finding-4 probe on the K234e shape — re-worded
-to the real mechanism (the override stays indexed; K234e abstains
-via the member-match/parity path, and Fix A's unconditional check
-covers the drop-capable error shapes).
+re-worded to the real mechanism (the override STAYS indexed on the
+K234e shape; the unclosed-block-comment shape DOES drop —
+S6-probed — and Fix A's unconditional check covers every
+drop-capable shape without inspecting which).
+(c) REV 3: extractionAttestedByIndex's javadoc (~:1389-1398) — THREE
+sentences go stale: the "A ZERO index count abstains unless..."
+description of the branch Fix A REMOVES, the "a syntax error before
+a member drops it" premise (S4-disproved on the K234e shape), and
+"A POSITIVE count is trustworthy" (the bot's residual verbatim —
+the exact sentence Fix A retracts). All three re-worded to the
+unconditional form.
+(d) classifyRetention's javadoc (~:1550-1554) restates "the
+parity-precision bound (phantom methods can mask misses at equal
+counts)" — closed by Fix B up to the receipted same-line
+body-phantom; re-worded.
+(e) The K234e arm-(e) INLINE comment (~FactsTest:20495) and its
+ASSERTION MESSAGE (~:20543: "the override dropped from BOTH
+inventories" — false, S4: the index retains it; "the zero index
+count attests NOTHING" — the count is 1) — both re-worded; the
+expected VALUE (POSSIBLE) is unchanged.
 
 ## Gates/loop
 
@@ -272,10 +304,25 @@ resolve the thread ourselves.
   9. The census extended to every blast-radius cell; warnings moot.
   10. EXACT-line matching; ±1 rejected (the modifier-line divergence
       is the receipted abstention-direction residual).
+- REV 3 (2026-12-16): adversarial plan-review round 2 folded (6
+  findings, conf 88; the critical probes all re-verified on the
+  pinned JDK):
+  1. (MAJOR) K235c and the stale-prose (b) note corrected — under
+     the FULL fix K234e abstains via Fix A's unconditional check
+     (out-of-family codes, S4-probed); the member match is the
+     M59-path backstop only.
+  2. (MAJOR) The stale-prose list extended to five sites (the
+     three stale javadoc sentences incl. "A POSITIVE count is
+     trustworthy" — the bot's residual verbatim; classifyRetention's
+     parity-precision restatement; the K234e inline comment AND
+     assertion message — "dropped from BOTH inventories" is false).
+  3. (MODERATE, probed S9) The K235a/K235b wiring PINNED — a mixed
+     Helper234/Helper235 wiring records only in-family codes (javac
+     suppresses the @Override check on error-typed signatures) and
+     the cell would false-attest under the full fix; both take
+     fresh k235 roots with Helper235 present.
+  4. (MODERATE) The dead REV-1 sibling-sweep helper prose deleted.
+  5. (MINOR) The duplicate revision-log section removed.
+  6. (MINOR) K213 added to the census; the "M59's ONLY kill"
+     receipt marked census-pending.
 
-## Revision log
-
-- REV 1 (2026-12-16): consolidated from the bot's 4948234522 reply
-  (the two escalated residuals + the member-level demand), the R16
-  residual receipts, and the index/extractor API reads
-  (MemberPosition.startLine, MethodInfo.start, the lineAt family).
