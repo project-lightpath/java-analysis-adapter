@@ -334,23 +334,25 @@ final class FrameworkEntrypointScanning {
                     SourceMetadataScanner.stripComments(
                         method.parameters())))
             : method.annotationBlock();
-        addMatchingMechanisms(scanner, file, method, declaringType, annotations,
-            block, kind, parameterPosition, result);
+        addMatchingMechanisms(scanner, file, method,
+            new MechanismScan(declaringType, block, kind, parameterPosition),
+            annotations, result);
       }
     }
     return List.copyOf(result);
   }
 
   /** Adds one entrypoint method per canonically resolved mechanism. */
+  /** One mechanism-scan site (the Site parameter-list precedent). */
+  private record MechanismScan(
+      String declaringType, String block, String kind, boolean parameterPosition) {}
+
   private static void addMatchingMechanisms(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method,
-      String declaringType,
+      MechanismScan scan,
       Map<String, AnnotationMechanism> annotations,
-      String block,
-      String kind,
-      boolean parameterPosition,
       List<SourceMetadataScannerState.FrameworkEntrypointMethod> result) {
     for (Map.Entry<String, AnnotationMechanism> entry : annotations.entrySet()) {
       // Evidence symbols preserve the exact source spellings (a fully
@@ -361,11 +363,11 @@ final class FrameworkEntrypointScanning {
       List<String> symbols = WildcardBindingResolution
           .canonicalOccurrencesResolved(scanner, file,
               new WildcardBindingResolution.OccurrenceQuery(
-                  declaringType, block, entry.getKey(),
+                  scan.declaringType(), scan.block(), entry.getKey(),
                   Set.copyOf(entry.getValue().canonicalNames()), false, method,
                   Set.copyOf(entry.getValue().containerNames()),
                   Set.copyOf(entry.getValue().containerCanonicalNames()),
-                  parameterPosition))
+                  scan.parameterPosition()))
           .stream()
           .map(SourceMetadataScannerState.AnnotationOccurrence::source)
           .distinct()
@@ -373,7 +375,7 @@ final class FrameworkEntrypointScanning {
       if (!symbols.isEmpty() && coAnnotationsSatisfied(
           scanner, file, declaringType, entry.getValue().classCoAnnotations())) {
         result.add(new SourceMetadataScannerState.FrameworkEntrypointMethod(
-            file, method, declaringType, kind, entry.getKey(), symbols));
+            file, method, scan.declaringType(), scan.kind(), entry.getKey(), symbols));
       }
     }
   }
