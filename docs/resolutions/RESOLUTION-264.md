@@ -260,6 +260,35 @@ requires `appliedToEnd`; GREEN_264_09, pinned by
 guard). All three gates re-run green on the final tree `0f27fe14`;
 all 17 round-4/5 threads replied inline quoting the hash.
 
+**Round 6 (the verification pass's follow-ups)**: the declarator
+terminator scan runs TO the semicolon (an uninitialized
+`public static String Query;` is a declarator — GREEN_264_10,
+`uninitializedFieldStaticImportContinues`); the staticness filter
+threads through the static-on-demand inherited consult
+(`staticOnDemandInheritedNonStaticMemberIsNoSupplier`); the stale
+javadoc/plan/cell prose corrected.
+
+**Round 7 (18 findings: 8 Major, 10 Minor)** — triaged in
+PLAN-264-coderabbit §ROUND 7 (PLAN_264_27..31): four adversarial
+plan-review rounds (14+4+3+3 folds; probes P12-P15a), RED in 17
+cells (one root-skip discipline cell), GREEN for the seven groups at
+commits through `GREEN_264_11`: the import-token normalization (the
+whitespace-around-dots class across all five extractors), the
+identifier boundary (`@Vetoed$Other`/`@Vetoed.Other` never
+inner-match), the parameter-applied observers (the paren+angle-depth
+anchor; `@Observes` in any parameter position emits), the container
+identity (the FQNs in the mechanism registry; a user-defined
+same-named container qualifies nothing), the dispatch/laziness
+refactors, the hiding-first kind gate with the entry-gate poison
+(collected, poisoning every definite exit — CR-…148 preserved, the
+P15a receipt), the member-level field discipline, the extends slice
+at top-level implements, and the rung-5 tri-state (whose surfacing
+exposed and fixed the R2-9 walk's missing-vs-unreadable
+conflation — a MISSING ancestor is ABSENT). A literal in the
+parameter list no longer abstains the 2b parse (the masked-needle
+fallback). Gates green on the final tree; 22 threads replied inline
+quoting the hash.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
