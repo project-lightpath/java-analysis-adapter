@@ -484,14 +484,7 @@ final class WildcardBindingResolution {
   }
 
   
-  /**
-   * R18-6/(c): unused stub removed — the wildcard proof reads the
-   * SELECTED container's type directly in the caller.
-   */
-  private static boolean unusedContainerStub() {
-    return false;
-  }
-
+  
   /** placeholder to keep the old code shape during the splice
     return adjudicate(
         new Site(scanner, file, query.owner(), query.block(),
