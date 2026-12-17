@@ -2091,30 +2091,7 @@ final class WildcardBindingResolutionTest {
             + " the marker kept");
   }
 
-  /** R10-3 (P16): a resource declared IN the canonical package binds the canonical — NOT a shadow. RED. */
-  @Test
-  void canonicalSamePackageDeclarationIsNotAShadow() throws IOException {
-    Path root = root("canonical-same-package");
-    write(root, "jakarta/ws/rs/Resource.java", """
-        package jakarta.ws.rs;
-        import jakarta.ws.rs.*;
-        @Path("/api")
-        public class Resource {
-          @Path("/items") @GET
-          public String get(String r) { return r; }
-        }
-        """);
-    write(root, "jakarta/ws/rs/GET.java",
-        "package jakarta.ws.rs;\npublic @interface GET { }\n");
-    write(root, "jakarta/ws/rs/Path.java",
-        "package jakarta.ws.rs;\npublic @interface Path { String value() default \"\"; }\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, "jakarta.ws.rs.Resource#get", List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, "jakarta.ws.rs.Resource#get"),
-        "the canonical same-package declaration IS the canonical (P16"
-            + " reflection receipt): PROVEN, trusted, no marker");
-  }
-
+  
   /** R10-5: `public static String Path[];`, multi-declarators, and annotated declarators are fields. RED. */
   @Test
   void fieldDeclaratorFormsAreFields() throws IOException {

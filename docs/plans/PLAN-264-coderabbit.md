@@ -987,3 +987,11 @@ close-out: no further review round needed once folded.
 | 10 | No lint/blast-radius contingency | WBU/WBS grow under Q/R — the PMD-forced placement contingency is stated (behavior-identical splits documented in the commit); the Q/R abstentions ride the fact-level lastBinaryLookupFailure slot — isUnique DEFINITE promotion untouched, the blast radius stated in the GREEN commit |
 
 **READY-FOR-RED** per the reviewer's close-out criterion.
+
+**R10-3 disposition note**: the route-observable same-package-canonical
+cell is WITHDRAWN — the scanner excludes framework-package sources
+(jakarta.*) from application types, so a resource declared IN
+jakarta.ws.rs is invisible to the route lane (zero facts; the fixture
+cannot reach the ladder). The identity rule (the canonical FQN is not
+a shadow) stands on the P16 javac receipt and the rung-3/5 identity
+code; the harness limitation is recorded as a residual (owner-visible).
