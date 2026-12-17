@@ -268,6 +268,28 @@ final class WildcardBindingUniverse {
     return positionalPermitsIndex(header, from);
   }
 
+  /**
+   * The round-12 depth state for the permits scan: the paren and
+   * angle depths walked positionally through the header.
+   */
+  private static final class HeaderDepths {
+    int paren;
+    int angle;
+
+    void update(String header, int index) {
+      char current = header.charAt(index);
+      if (current == '(') {
+        paren++;
+      } else if (current == ')') {
+        paren--;
+      } else if (current == '<') {
+        angle++;
+      } else if (current == '>') {
+        angle = Math.max(0, angle - 1);
+      }
+    }
+  }
+
   private static int positionalPermitsIndex(String header, int from) {
     // R11-5/R12: EVERY top-level permits occurrence is tested
     // positionally AND depth-aware — the first may be the package name
@@ -275,37 +297,33 @@ final class WildcardBindingUniverse {
     // Usage.Child`), and an annotation-argument `permits` (the round-9
     // `@Mark(permits = 1)` shape) is shielded by the tracked paren
     // depth, never by the incidental `=`.
-    int searchFrom = from;
-    int parenDepth = 0;
-    int angleDepth = 0;
+    HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < header.length(); index++) {
-      char current = header.charAt(index);
-      if (current == '(') {
-        parenDepth++;
-      } else if (current == ')') {
-        parenDepth--;
-      } else if (current == '<') {
-        angleDepth++;
-      } else if (current == '>') {
-        angleDepth = Math.max(0, angleDepth - 1);
-      } else if (parenDepth == 0 && angleDepth == 0
-          && current == 'p' && index >= searchFrom
-          && header.startsWith("permits", index)
-          && (index == 0
-              || !Character.isJavaIdentifierPart(header.charAt(index - 1)))) {
-        int after = index + "permits".length();
-        while (after < header.length()
-            && Character.isWhitespace(header.charAt(after))) {
-          after++;
-        }
-        if (after < header.length()
-            && Character.isJavaIdentifierStart(header.charAt(after))) {
-          return index;
-        }
-        index = after - 1;
+      depths.update(header, index);
+      if (depths.paren != 0 || depths.angle != 0
+          || index < from
+          || !header.startsWith("permits", index)
+          || (index > 0
+              && Character.isJavaIdentifierPart(header.charAt(index - 1)))) {
+        continue;
       }
+      if (permitsClauseFollows(header, index)) {
+        return index;
+      }
+      index += "permits".length() - 1;
     }
     return -1;
+  }
+
+  /** True when a real clause follows: whitespace then an identifier start, never a `.` (the package form). */
+  private static boolean permitsClauseFollows(String header, int index) {
+    int after = index + "permits".length();
+    while (after < header.length()
+        && Character.isWhitespace(header.charAt(after))) {
+      after++;
+    }
+    return after < header.length()
+        && Character.isJavaIdentifierStart(header.charAt(after));
   }
 
   private static WildcardBindingResolution.Verdict firstNameVerdict(
