@@ -110,8 +110,24 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberIdentity,
       SourceMetadataScannerState.MethodInfo method) {
-    if (ladderVerdict(row, scanner, file, owner, rawBlock, method)
-        != WildcardBindingResolution.Verdict.UNPROVABLE) {
+    WildcardBindingResolution.Verdict verdict =
+        ladderVerdict(row, scanner, file, owner, rawBlock, method);
+    if (verdict == WildcardBindingResolution.Verdict.UNPROVABLE) {
+      return new JavacAbstentionEvidence(
+          markerCode(row.kind()), memberIdentity,
+          WildcardBindingUniverse.universeHealthReasons(scanner));
+    }
+    // R10-1: a PROVEN binding whose simple occurrences are ALL
+    // value-nested (none applied) is the old fallback's marked decline —
+    // the value is withheld AND the marker kept (a silent drop would be
+    // an invisible skip).
+    if (verdict == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
+        && memberHasOnlyValueNestedOccurrences(row, rawBlock)) {
+      return new JavacAbstentionEvidence(
+          markerCode(row.kind()), memberIdentity,
+          WildcardBindingUniverse.universeHealthReasons(scanner));
+    }
+    if (verdict != WildcardBindingResolution.Verdict.UNPROVABLE) {
       return JavacAbstentionEvidence.NONE;
     }
     // CR-…954 (the fact-level propagation): the health-gate reasons ride
@@ -121,6 +137,29 @@ final class AnnotationSurfaceWildcard {
     return new JavacAbstentionEvidence(
         markerCode(row.kind()), memberIdentity,
         WildcardBindingUniverse.universeHealthReasons(scanner));
+  }
+
+  /**
+   * R10-1: TRUE when the raw block carries simple-spelled occurrences
+   * of the row's name and NONE of them is applied (all value-nested) —
+   * the widened admission is empty while the occurrence is present.
+   */
+  private static boolean memberHasOnlyValueNestedOccurrences(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row, String rawBlock) {
+    boolean simplePresent = false;
+    boolean anyApplied = false;
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
+      if (!SourceMetadataScanner.annotationType(occurrence.source())
+          .equals(row.simpleName())) {
+        continue;
+      }
+      simplePresent = true;
+      if (SourceMetadataScannerTextLayer09.appliedToEnd(rawBlock, occurrence)) {
+        anyApplied = true;
+      }
+    }
+    return simplePresent && !anyApplied;
   }
 
   // ------------------------------------------------------------------
