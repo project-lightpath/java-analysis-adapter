@@ -734,38 +734,45 @@ final class WildcardBindingUniverse {
    * {@code dependencyContains} cannot express (it reads an unreadable
    * child as absent).
    */
-  static BinaryLookup binaryEntryState(Path entry, String relative) {
+    /**
+   * The R2-9/R7-16 ancestor discrimination: an unreadable link in the
+   * child's chain (or an unreadable child itself) means the lookup
+   * FAILED — never a confirmed absence (Files.isRegularFile reads
+   * inaccessible children as plain false). The walk decides BOTTOM-UP
+   * and only at a level whose PARENT is traversable
+   * (readable+executable) — only then is exists() authoritative (an
+   * unsearchable parent makes exists() fail closed for EXISTING
+   * entries, the unreachable-child shape): a truly missing level under
+   * a traversable parent is ABSENT (the e2e's missing package dir); an
+   * existing-but-unreachable level is UNREADABLE (the child-000 and
+   * unreadable-package shapes). NULL when the chain is clear.
+   */
+  private static BinaryLookup binaryAncestorWalk(Path entry, Path child) {
+    for (Path level = child; level != null && !level.equals(entry);
+        level = level.getParent()) {
+      if (Files.isReadable(level)) {
+        continue;
+      }
+      Path parent = level.getParent();
+      if (parent != null
+          && !(Files.isReadable(parent) && Files.isExecutable(parent))) {
+        // the level is unreachable THROUGH its parent — the parent decides
+        continue;
+      }
+      return Files.exists(level) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
+    }
+    return null;
+  }
+
+static BinaryLookup binaryEntryState(Path entry, String relative) {
     if (!Files.exists(entry)) {
       return BinaryLookup.ABSENT;
     }
     if (Files.isDirectory(entry)) {
       Path child = entry.resolve(relative);
-      // R2-9: an unreadable link in the child's ANCESTOR chain (or an
-      // unreadable child itself) means the lookup FAILED — never a
-      // confirmed absence. Files.isRegularFile reads inaccessible
-      // children as plain false; the explicit readability walk makes
-      // the failure visible.
-      // R7-16 (the CI-run correction): the missing/unreadable
-      // discrimination walks BOTTOM-UP and only decides a level when the
-      // level's PARENT is traversable (readable+executable) — only then is
-      // exists() authoritative (an unsearchable parent makes exists() fail
-      // closed for EXISTING entries, the unreachable-child shape). A level
-      // that is truly missing while its parent is traversable is ABSENT
-      // (the e2e's missing package dir); an existing-but-unreachable level
-      // is the lookup failure the R2-9 walk catches (the child-000 and
-      // unreadable-package shapes).
-      for (Path level = child; level != null && !level.equals(entry);
-          level = level.getParent()) {
-        if (Files.isReadable(level)) {
-          continue;
-        }
-        Path parent = level.getParent();
-        if (parent != null
-            && !(Files.isReadable(parent) && Files.isExecutable(parent))) {
-          // the level is unreachable THROUGH its parent — the parent decides
-          continue;
-        }
-        return Files.exists(level) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
+      BinaryLookup walked = binaryAncestorWalk(entry, child);
+      if (walked != null) {
+        return walked;
       }
       try {
         return Files.isRegularFile(child)
