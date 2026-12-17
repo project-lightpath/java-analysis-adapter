@@ -1,6 +1,7 @@
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -140,41 +141,46 @@ public final class SpringBindingMetadataCapture {
     try {
       Class<?> appClass = Class.forName(mainClass);
       Class<?> springApp = Class.forName("org.springframework.boot.SpringApplication");
-      // CodeRabbit round-22: programmatic setWebApplicationType(NONE) beats
-      // any property source — an EnvironmentPostProcessor with addFirst
-      // outranks command-line arguments, but not the programmatic override.
-      // Fall back to the run-argument form when the constructor API is
-      // unavailable (the test stub's legacy path).
+      // PR-315 review (boot-precedence correction): Boot binds
+      // spring.main.* onto the application during run(), AFTER the
+      // programmatic setWebApplicationType call — the setter does NOT
+      // outrank property sources. Headlessness therefore rides the
+      // command-line run argument, the property source Spring addFirsts
+      // above every standard source. A hostile EnvironmentPostProcessor
+      // with addFirst can still outrank it — the documented residual
+      // (no programmatic override survives environment binding).
       Object context;
-      // CodeRabbit round-24: a FAILURE from the application itself (a
-      // runner throwing, a startup exception) must NOT be retried — the
-      // legacy fallback would boot a SECOND context, re-running runners
-      // and potentially succeeding where the first boot failed. Only
-      // API-shape failures (NoSuchMethodException from an old Boot)
-      // take the fallback; application failures fail the capture.
+      // PR-315 review (legacy-fallback ordering): ALL modern handles are
+      // resolved BEFORE any startup code runs — only their LOOKUP failing
+      // (an old Boot without the instance API) takes the legacy entry
+      // point. An InvocationTargetException from the invocations is an
+      // application failure whose startup effects already happened: it is
+      // rethrown, never retried (a listener's bare ClassNotFoundException
+      // must not look like a missing API).
       try {
-        Object app = springApp.getConstructor(Class[].class)
-            .newInstance(new Object[] {new Class<?>[] {appClass}});
+        Constructor<?> bootConstructor = springApp.getConstructor(Class[].class);
         Class<?> webType = Class.forName(
             "org.springframework.boot.WebApplicationType");
+        Method setWebApplicationType =
+            springApp.getMethod("setWebApplicationType", webType);
+        Method runApplication = springApp.getMethod("run", String[].class);
         Object none = java.lang.Enum.valueOf(
             (Class<? extends Enum>) (Class<?>) webType, "NONE");
-        springApp.getMethod("setWebApplicationType", webType).invoke(app, none);
-        context = springApp.getMethod("run", String[].class)
-            .invoke(app, (Object) new String[0]);
-      } catch (Throwable bootFailure) {
-        Throwable cause = bootFailure.getCause() != null
-            ? bootFailure.getCause() : bootFailure;
-        if (cause instanceof NoSuchMethodException
-            || cause instanceof ClassNotFoundException) {
-          // The API surface is missing (an old Boot or the test stub):
-          // the run-argument form is the LEGACY path.
-          Method run = springApp.getMethod("run", Class.class, String[].class);
-          context = run.invoke(null, appClass,
-              new String[] {"--spring.main.web-application-type=none"});
-        } else {
-          throw bootFailure;
-        }
+        Object app = bootConstructor
+            .newInstance(new Object[] {new Class<?>[] {appClass}});
+        setWebApplicationType.invoke(app, none);
+        context = runApplication.invoke(app, (Object) new String[] {
+            "--spring.main.web-application-type=none"});
+      } catch (InvocationTargetException startupFailure) {
+        // Startup code ran and failed: never re-boot.
+        throw startupFailure;
+      } catch (Throwable modernApiMissing) {
+        // The modern API surface is missing (an old Boot): the
+        // run-argument form is the LEGACY path — headlessness rides the
+        // argument there too, for the same binding reason.
+        Method run = springApp.getMethod("run", Class.class, String[].class);
+        context = run.invoke(null, appClass,
+            new String[] {"--spring.main.web-application-type=none"});
       }
       if (context == null) {
         System.err.println("capture: context refresh failed (no context returned)");
