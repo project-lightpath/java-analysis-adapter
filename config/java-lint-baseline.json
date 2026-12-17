@@ -18,8 +18,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "79e1678b300b89aa12a16cc68eee8da9125ccbb88e97614a9f208cbe6b502006",
-        "rationale": "#264 CodeRabbit rounds 4-7: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 176 with the round-7 rung-5 tri-state, the extends-slice fix, and the rung-4 hiding rule. It was extracted from WildcardBindingResolution at the PMD GodClass threshold (the ISR split precedent, GREEN_264_01) and holds the ladder's rungs 3-6 plus the round-4/7 resolution machinery \u2014 one universe-consultation surface over one walk, not separable state machines. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+        "fingerprint": "2a7da71423b419c6ba1b58da1ecf957b2a78b05add07db6beab265a2fa477d75",
+        "rationale": "#264 CodeRabbit rounds 4-8: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 181 with the rung-5 tri-state, the extends-slice fix, the rung-4 hiding rule, and the extracted binary ancestor walk. One universe-consultation surface over one walk, not separable state machines (the ISR split precedent). The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -143,8 +143,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "2ba7542ca5697a942e25263ae59521d4502c6509fdc23a9801cd72a10147a6e3",
-        "rationale": "#264 CodeRabbit rounds 4-7: the class-level cyclomatic complexity (176) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+        "fingerprint": "fe1c3b600e7295a46fd44be2ef18403cda800815c7252622b7e4aa3663aa7173",
+        "rationale": "#264 CodeRabbit rounds 4-8: the class-level cyclomatic complexity (181) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "102cb602de0d0b3cdc3bd69926f02fd002613be881e39884f7cc11a1c9885cec",
-        "rationale": "#264 CodeRabbit round 7 (closing verification): the class-level cyclomatic complexity (144) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the round-7 hiding rule, the competing-import consults, the member-level field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "a45bec9eaf9ff60ceb03589e0c96ab76237ec96e717bd78d54ba67d360151d7a",
+        "rationale": "#264 CodeRabbit rounds 7-8: the class-level cyclomatic complexity (147) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule, the competing-import consults, the member-level declarator-disciplined field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
