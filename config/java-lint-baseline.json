@@ -173,13 +173,18 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "bca763da49b283f24848a2259b4ddced76da6032247e94b843cf2d1ba0d36412",
+        "fingerprint": "0941bac17467bcdc116d4946d4e866bb695c96c7a293e3a89416ba8acc6250e6",
         "rationale": "#264 CodeRabbit rounds 4-12: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
         "fingerprint": "5a6fed13a6a0df3df3ada16016fb710ab2cdc29d2025d234967aa0d552e2194f",
         "rationale": "#264 CodeRabbit rounds 4-12: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "45bdc9a3b2dd698bc2a2b943b9fa3a32d63d06f1964fe6f7acd4f927ef694c44",
+        "rationale": "#264 CodeRabbit rounds 11-13: binaryEntryState (cognitive 20) is the tri-state binary lookup \u2014 the entry-root gate, the ancestor-chain existence probe (the round-12/13 both-false shapes), the ancestor walk, and the format-based archive consult; one lookup protocol, the fact-level failure slot carrying every failure. Measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
