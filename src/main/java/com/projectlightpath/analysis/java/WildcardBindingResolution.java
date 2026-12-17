@@ -299,8 +299,19 @@ final class WildcardBindingResolution {
         .matcher(masked);
     while (matcher.find()) {
       String imported = matcher.group(1).replaceAll("\\s+", "");
-      if (imported.substring(imported.lastIndexOf('.') + 1).equals(simpleName)) {
-        result.add(imported.substring(0, imported.lastIndexOf('.')));
+      int dot = imported.lastIndexOf('.');
+      if (dot < 0) {
+        // R18-5: a MALFORMED single-static import (`import static
+        // Query;` — a one-segment name, non-compilable) carries no
+        // prefix: the ABSTENTION marker (never a substring(0,-1)
+        // throw, never a silent skip that treats the binding as
+        // unshadowed). The empty prefix makes the entry gate's kind
+        // consult abstain (the unresolvable-prefix shape).
+        result.add("");
+        continue;
+      }
+      if (imported.substring(dot + 1).equals(simpleName)) {
+        result.add(imported.substring(0, dot));
       }
     }
     return result;

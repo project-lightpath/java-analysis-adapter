@@ -116,7 +116,10 @@ static-on-demand and both-canonical, imported-but-unenumerable packages,
 type-parameter namesakes, multi-level/superinterface inheritance,
 unenumerable superclasses); the stays-strict lanes (route class gate,
 verbs, injection markers, EnableJpaRepositories, auto-add-scope,
-@Observes, canonicalPathDeclared, the Spring proxy/bean arms — each a
+canonicalPathDeclared, the Spring proxy/bean arms (the @Observes
+direct scan is now widened — parameter-applied through the shared
+walk; only the inherited witness channel stays strict; the round-18
+correction) — each a
 false-silence residual); java.lang's implicit on-demand import
 (near-vacuous, unenumerable beyond the 8-type JDK list); same-package
 namesakes in UNDECLARED binary inputs or packages with no declared root

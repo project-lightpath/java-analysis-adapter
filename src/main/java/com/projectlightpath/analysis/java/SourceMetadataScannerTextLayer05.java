@@ -28,7 +28,11 @@ static boolean importsCdiProducer(SourceFile file) {
     boolean explicitOther = false;
     boolean cdiWildcard = false;
     while (matcher.find()) {
-      String imported = matcher.group(1);
+      // R18-2: the captured name is whitespace-normalized (the same
+      // `\s*\.\s*` tolerance the extractors use) — an explicit
+      // `import other . $Holder . Produces;` binds @Produces to the
+      // non-CDI type and must reject ahead of the CDI wildcard check.
+      String imported = matcher.group(1).replaceAll("\\s+", "");
       if (CDI_PRODUCER_ANNOTATIONS.contains(imported)) {
         explicitCdi = true;
       } else if (imported.endsWith(".Produces")) {

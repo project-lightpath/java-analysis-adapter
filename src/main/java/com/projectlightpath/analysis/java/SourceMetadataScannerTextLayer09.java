@@ -101,6 +101,17 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
       state[0] = annotationEnd;
       return true;
     }
+    // R18-3: `non-sealed` is a legal class modifier — recognized as a
+    // complete token BEFORE the identifier run consumes `non` and
+    // rejects the hyphen.
+    if (current == 'n' && source.startsWith("non-sealed", cursor)) {
+      int after = cursor + "non-sealed".length();
+      if (after >= source.length()
+          || !Character.isJavaIdentifierPart(source.charAt(after))) {
+        state[0] = after;
+        return true;
+      }
+    }
     if (Character.isJavaIdentifierStart(current)) {
       state[0] = appliedIdentifierEnd(source, cursor);
       return true;
@@ -244,11 +255,33 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
    * {@code annotationEnd} semantics, local to this scan's string).
    */
   private static int appliedScanAnnotationEnd(String source, int from) {
+    // R18-4: the qualified name is consumed SEGMENT BY SEGMENT with
+    // whitespace tolerated around every dot (`@demo . Label(1)` is
+    // legal Java); the balanced argument list follows as one span.
     int nameEnd = from + 1;
-    while (nameEnd < source.length()
-        && (Character.isJavaIdentifierPart(source.charAt(nameEnd))
-            || source.charAt(nameEnd) == '.')) {
-      nameEnd++;
+    while (true) {
+      while (nameEnd < source.length()
+          && Character.isJavaIdentifierPart(source.charAt(nameEnd))) {
+        nameEnd++;
+      }
+      int dot = nameEnd;
+      while (dot < source.length()
+          && Character.isWhitespace(source.charAt(dot))) {
+        dot++;
+      }
+      if (dot >= source.length() || source.charAt(dot) != '.') {
+        break;
+      }
+      int next = dot + 1;
+      while (next < source.length()
+          && Character.isWhitespace(source.charAt(next))) {
+        next++;
+      }
+      if (next >= source.length()
+          || !Character.isJavaIdentifierStart(source.charAt(next))) {
+        break;
+      }
+      nameEnd = next;
     }
     while (nameEnd < source.length()
         && Character.isWhitespace(source.charAt(nameEnd))) {
