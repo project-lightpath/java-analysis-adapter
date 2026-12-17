@@ -20,7 +20,7 @@ mid-verification).
 consults, its clause parser, the scanner seams it consumes, and the
 route/veto/repository lane arms that observe it.
 
-**Production files** (17):
+**Production files** (17 Java + the config rider):
 - `WildcardBindingResolution.java` (+665) — the ladder
 - `WildcardBindingUniverse.java` (+946) — rungs 3-5, containment, the binary tri-state
 - `WildcardBindingSuppliers.java` (+845) — rung 6 + the kind gate
@@ -89,7 +89,7 @@ re-fix them in a review round.
 applied-position selection with the repeatable-container carve-out —
 and the e2e scenario pinning it.
 
-**Production files** (2):
+**Production files** (2 Java + the docs rider):
 - `FrameworkEntrypointScanning.java` (+94/−34) — the containerNames
   registry, the OccurrenceQuery wiring, the parameter-applied observer
   mode
@@ -146,7 +146,9 @@ working tree.
       threads BEFORE the PR closes; its findings route into these bodies.
 - [ ] The partition is a partition: every diff hunk of #286 lands in
       exactly one sub-PR; the k53 hunk is the only cross-file contract.
-- [ ] Every routed thread appears in exactly one sub-issue's receipt list.
+- [ ] Every routed thread appears in exactly one sub-issue's receipt
+      list (PR B's routing NOTES that point at PR A's fix sites are
+      disambiguation, not dual routing).
 - [ ] Sub-PR gates run on helios08 sequentially (no concurrent make).
 - [ ] Fold → COMMIT → mutate; verify folds by `git diff | grep -c '^@@'`,
       never a script's success message; force-clean recompiles between steps.
