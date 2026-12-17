@@ -3874,7 +3874,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class ObsCompare {
-          void listen(@Flag(1 < 2) @Observes String event) { }
+          void listen(@Flag(1 < 2) String first, @Observes String event) { }
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
@@ -3905,7 +3905,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         public class ObsLiteral {
-          void listen(@Label(")") @Observes String event) { }
+          void listen(@Label(")") String first, @Observes String event) { }
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,

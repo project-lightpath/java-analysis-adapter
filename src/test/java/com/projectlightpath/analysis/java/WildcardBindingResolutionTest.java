@@ -930,6 +930,67 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
+   * Round-21 fold-1: a MULTI-SEGMENT on-demand package
+   * (`import com.example.pkg.*;`) — the whole dotted package is
+   * captured (a first-segment-only capture made the consult a silent
+   * no-op). The head resolves through it and the member shadows.
+   */
+  @Test
+  void multiSegmentOnDemandPackageSuppliesHead() throws IOException {
+    Path root = root("multi-segment-on-demand");
+    write(root, "com/example/pkg/Outer.java",
+        "package com.example.pkg;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "Outer/Base.java",
+        "package Outer;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import com.example.pkg.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the multi-segment on-demand package supplies the head: its"
+            + " nested Base's member shadows — SHADOWED, no marker");
+  }
+
+  /**
+   * Round-21 fold-2: a PACKAGE-PRIVATE namesake in the on-demand
+   * package is NOT imported (JLS 6.6.1/7.5.2) — it is never a head
+   * candidate, so the package reading stays the only reading and the
+   * resolution abstains (the wrong Base supplies nothing).
+   */
+  @Test
+  void packagePrivateOnDemandHeadIsNotImported() throws IOException {
+    Path root = root("package-private-on-demand-head");
+    write(root, "other/Outer.java",
+        "package other;\nclass Outer { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the package-private namesake is not imported: no head, no"
+            + " package-Outer Base exists — the resolution abstains"
+            + " with the marker");
+  }
+
+  /**
    * R21-6 (ambiguity): TWO on-demand packages both supplying the head
    * — the ambiguity abstains (the marker), never a first-match pick.
    */

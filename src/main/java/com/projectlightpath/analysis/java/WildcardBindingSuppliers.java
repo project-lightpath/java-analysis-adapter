@@ -324,8 +324,12 @@ final class WildcardBindingSuppliers {
       if (statementEnd < 0) {
         continue;
       }
+      // fold-4: the field name with JAVA-IDENTIFIER boundaries (the
+      // same lookarounds as the keyword — `x$Path` is one identifier).
       java.util.regex.Matcher fieldName = java.util.regex.Pattern
-          .compile("\\b" + java.util.regex.Pattern.quote(simpleName) + "\\b")
+          .compile("(?<![\\p{javaJavaIdentifierPart}])"
+              + java.util.regex.Pattern.quote(simpleName)
+              + "(?![\\p{javaJavaIdentifierPart}])")
           .matcher(masked.substring(staticAt, statementEnd));
       if (!fieldName.find()) {
         continue;
@@ -760,7 +764,7 @@ final class WildcardBindingSuppliers {
    * read from the masked source window between the previous declaration
    * delimiter and the type's kind keyword.
    */
-  private static boolean isPublic(
+  static boolean isPublic(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
     // R4-8/R4-9: the COMPLETE declaration prefix — an
@@ -772,8 +776,10 @@ final class WildcardBindingSuppliers {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     int boundary = declarationPrefixBoundary(masked, type.start());
     String modifiers = masked.substring(boundary, type.start());
-    return java.util.regex.Pattern
-        .compile("\\bpublic\\b").matcher(modifiers).find();
+    // fold-5: the TOKEN check (`R$public`/`publicThing` inside an
+    // annotation argument or identifier never matches — the errs are
+    // toward SUPPLIES/abstention, but the token keeps the metric honest).
+    return hasModifierToken(modifiers, "public");
   }
 
   /** The previous declaration delimiter at parenthesis depth zero, scanning backwards. */

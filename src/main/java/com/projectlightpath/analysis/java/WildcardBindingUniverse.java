@@ -506,7 +506,14 @@ final class WildcardBindingUniverse {
       }
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
+      // fold-3 (the R21-5 sibling): an AMBIGUOUS full spelling
+      // (duplicate declared roots) is distinguished from a missing
+      // one — ABSTAIN, never the noneOf that lets callers consult
+      // binary media over a name javac could not bind.
       if (qualified.isEmpty()) {
+        if (qualifiedDeclarationCount(scanner, spelling) > 1) {
+          return TypeResolution.abstainOf();
+        }
         return TypeResolution.noneOf();
       }
       String declared = declaredNameOf(scanner, qualified.get(), spelling);
@@ -839,12 +846,17 @@ final class WildcardBindingUniverse {
     java.util.regex.Matcher onDemand = java.util.regex.Pattern
         .compile("(?m)\\bimport\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)"
-            + "(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*"
+            + "((?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)"
             + "\\s*\\.\\s*\\*\\s*;")
         .matcher(masked);
     java.util.Set<String> packages = new java.util.LinkedHashSet<>();
     while (onDemand.find()) {
-      String imported = onDemand.group(1).replaceAll("\\s+", "");
+      // the WHOLE dotted package (the group must include the segment
+      // repetition — a first-segment-only capture made the consult a
+      // silent no-op for multi-segment packages, the round-21 review
+      // fold-1).
+      String imported =
+          (onDemand.group(1) + onDemand.group(2)).replaceAll("\\s+", "");
       if (!imported.equals(file.packageName())) {
         packages.add(imported);
       }
@@ -856,7 +868,12 @@ final class WildcardBindingUniverse {
         }
         for (SourceMetadataScannerState.TypeInfo type
             : SourceMetadataScanner.typeDeclarations(walked)) {
-          if (head.equals(type.name()) && !isNested(walked, type)) {
+          // fold-2: only an ACCESSIBLE (public) top-level type is
+          // imported from another package (JLS 6.6.1/7.5.2 — the
+          // packageBranch R2-5 gate precedent); a package-private
+          // namesake is never a candidate, never a fabricated head.
+          if (head.equals(type.name()) && !isNested(walked, type)
+              && WildcardBindingSuppliers.isPublic(walked, type)) {
             candidates.add(new ResolvedType(
                 walked, scanner.typeContaining(walked, type.start())));
           }

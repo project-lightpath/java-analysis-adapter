@@ -429,8 +429,7 @@ final class WildcardBindingResolution {
    */
   private static boolean explicitlyImportedCanonicalContainer(
       OccurrenceQuery query,
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.AnnotationOccurrence container) {
+      SourceMetadataScannerState.SourceFile file) {
     String containerSimple = query.containerNames().iterator().next();
     for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
       if (query.containerCanonicalNames().contains(imported)) {
@@ -477,7 +476,7 @@ final class WildcardBindingResolution {
     }
     String containerSimple = query.containerNames().iterator().next();
     if (selectedType.equals(containerSimple)) {
-      if (explicitlyImportedCanonicalContainer(query, file, innermost)) {
+      if (explicitlyImportedCanonicalContainer(query, file)) {
         return true;
       }
       return adjudicate(
@@ -491,31 +490,7 @@ final class WildcardBindingResolution {
 
   
   
-  /** placeholder to keep the old code shape during the splice
-    return adjudicate(
-        new Site(scanner, file, query.owner(), query.block(),
-            query.headerScoped(), query.headerScoped(), query.method()),
-        query.containerNames().iterator().next(),
-        query.containerCanonicalNames()) == Verdict.PROVEN_CANONICAL;
-  }
-
-  // ------------------------------------------------------------------
-  // Rung 2b — the type-parameter namesake (the shared clause parser).
-  // ------------------------------------------------------------------
-
-  /**
-   * TRUE when an in-scope type parameter carries the name, OR the
-   * clause scope cannot be established (the ABSTENTION — an
-   * unparseable or unanchorable clause can never prove the binding;
-   * REVIEW_264 MAJOR-1 + CR-…125). The caller COLLECTS the flag: a
-   * definite shadow at a later rung still wins, the flag degrades
-   * only the final PROVEN. The METHOD'S own clause parses LAZILY
-   * through {@link JavacTypeParameterClause} (declarator-anchored
-   * with the method's own name verified — an overload's clause can
-   * never apply; balanced; fail-closed). A no-argument method's
-   * parameter-content anchor is unestablishable ⇒ the flag. The
-   * OWNER CHAIN's class clauses parse through {@code typeClauseNames}.
-   */
+  
   private static TypeParameterState typeParameterState(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
