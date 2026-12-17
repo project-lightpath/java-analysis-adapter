@@ -2626,12 +2626,15 @@ final class WildcardBindingResolutionTest {
             + " unprovable: UNPROVABLE with the marker and the fact-level"
             + " unreadable_binary_lookup reason");
     String reasons = facts.frameworkFacts().stream()
+        .filter(item -> item.callee() != null && item.callee().equals(CALLEE))
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
         .flatMap(item -> item.evidence().stream())
         .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
         .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
         .findFirst().orElse("");
-    assertTrue(reasons.contains("unreadable_binary_lookup:"),
-        "the ancestor failure rides the marker evidence; got [" + reasons + "]");
+    assertTrue(reasons.contains("unreadable_binary_lookup:demo/Path.class"),
+        "the ancestor failure rides the AFFECTED route marker's evidence"
+            + " with the exact relative path; got [" + reasons + "]");
   }
 
   /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
