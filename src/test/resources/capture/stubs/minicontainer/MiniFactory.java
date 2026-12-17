@@ -236,7 +236,8 @@ public final class MiniFactory {
       MiniBeanDefinition inherited = new MiniBeanDefinition(child.getBeanClassName(),
           child.getFactoryBeanName(), inheritedMethod, child.isSingleton(),
           child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(),
-          false, false, java.util.Collections.<String>emptySet());
+          child.getInstanceSupplier() != null, child.hasConstructorArgumentValues(),
+          ((MiniBeanDefinition.MiniPropertyValues) child.getPropertyValues()).names());
       if (child.isAbstract()) {
         inherited.markAbstract();
       }
@@ -250,7 +251,8 @@ public final class MiniFactory {
     merged.addAll(parent);
     MiniBeanDefinition mergedDefinition = new MiniBeanDefinition(child.getBeanClassName(),
         child.getFactoryBeanName(), child.getFactoryMethodName(), child.isSingleton(),
-        child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(), false, false,
+        child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(),
+        child.getInstanceSupplier() != null, child.hasConstructorArgumentValues(),
         merged);
     if (child.isAbstract()) {
       mergedDefinition.markAbstract();
@@ -378,8 +380,9 @@ public final class MiniFactory {
     }
     MiniBeanDefinition merged = new MiniBeanDefinition(child.getBeanClassName(),
         child.getFactoryBeanName(), inherited, child.isSingleton(), child.isPrimary(),
-        child.isAutowireCandidate(), child.isLazyInit(), false, false,
-        java.util.Collections.<String>emptySet());
+        child.isAutowireCandidate(), child.isLazyInit(),
+        child.getInstanceSupplier() != null, child.hasConstructorArgumentValues(),
+        ((MiniBeanDefinition.MiniPropertyValues) child.getPropertyValues()).names());
     if (child.isAbstract()) {
       merged.markAbstract();
     }

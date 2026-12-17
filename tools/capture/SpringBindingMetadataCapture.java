@@ -458,8 +458,10 @@ public final class SpringBindingMetadataCapture {
         // PLAN-269 CR3: a FactoryBean-created bean is three different
         // observations (factory instance, factory scope, product type) —
         // never a loop-2 injection owner, and a candidates row only
-        // through the scoped observability rule.
-        String row = factoryProductRow(factory, name, definition, type, type,
+        // through the scoped observability rule. (An abstract definition
+        // is never instantiated, so the getSingleton-null guard inside
+        // covers the isAbstract case implicitly here.)
+        String row = factoryProductRow(factory, name, identityDefinition, type, type,
             repositoryMarker, packages, inboundEdges);
         if (row != null) {
           candidatesJson.add(row);
@@ -468,8 +470,10 @@ public final class SpringBindingMetadataCapture {
       }
       // CR1: recover the SOURCE identity BEFORE the gate. A JDK-proxied
       // app service's getType is the proxy class; the definition's bean
-      // class carries the source identity.
-      Class<?> identityType = resolveSourceType(type, definition, packages);
+      // class carries the source identity. The MERGED definition supplies
+      // the bean class — Spring's merge inherits it from the parent
+      // (PR-315 review sweep: raw reads bypassed the H94c guard's key).
+      Class<?> identityType = resolveSourceType(type, identityDefinition, packages);
       String factoryMethod = text(invoke(identityDefinition, "getFactoryMethodName"));
       // CR2 (CodeRabbit round-9): a factory-method row's identity is the
       // DECLARED return type, and the package gate applies to THAT
@@ -592,12 +596,15 @@ public final class SpringBindingMetadataCapture {
       if (activeType != null) {
         // CodeRabbit round-24: count by the SOURCE-resolved identity (the
         // definition class), not the runtime proxy class — a proxied bean
-        // and its lazy sibling share the source class.
+        // and its lazy sibling share the source class. The MERGED
+        // definition supplies the bean class (PR-315 review sweep).
         Object activeDef = invoke(factory, "getBeanDefinition", activeName);
+        Object activeMerged = mergedDefinition(factory, activeName, activeDef);
         Class<?> sourceType = activeType;
         if (activeDef != null) {
           try {
-            sourceType = resolveSourceType(activeType, activeDef, packages);
+            sourceType = resolveSourceType(activeType,
+                activeMerged != null ? activeMerged : activeDef, packages);
           } catch (Throwable sourceUnresolved) {
             sourceType = activeType;
           }
@@ -622,7 +629,9 @@ public final class SpringBindingMetadataCapture {
       }
       Class<?> definedSourceType = definedType;
       try {
-        definedSourceType = resolveSourceType(definedType, definedDef, packages);
+        Object definedMerged = mergedDefinition(factory, definedName, definedDef);
+        definedSourceType = resolveSourceType(definedType,
+            definedMerged != null ? definedMerged : definedDef, packages);
       } catch (Throwable definedSourceUnresolved) {
         definedSourceType = definedType;
       }
@@ -639,15 +648,24 @@ public final class SpringBindingMetadataCapture {
         continue;
       }
       Object definition = invoke(factory, "getBeanDefinition", name);
+      // CodeRabbit round-23: a CHILD definition can INHERIT a factory
+      // method from its parent — the raw definition doesn't name it, but
+      // the merged one does. The factory-method lookup reads the MERGED
+      // definition (a false emission when the raw lookup misses it and
+      // the constructor is scanned as autowired).
+      Object loop2Merged = mergedDefinition(factory, name, definition);
+      Object effectiveDefinition = loop2Merged != null ? loop2Merged : definition;
       // PR-315 review: the OWNER key is computed ONCE per definition and
       // used for the guard AND member discovery — the count maps are
       // keyed by the SOURCE-resolved identity (round-24), so a guard
       // looked up by the runtime name would miss them whenever the
-      // runtime type is a JDK proxy.
+      // runtime type is a JDK proxy. The MERGED definition supplies the
+      // bean class — Spring's merge inherits it from the parent
+      // (PR-315 review sweep: raw reads bypassed the H94c guard's key).
       Class<?> sourceType = type;
       try {
         if (definition != null) {
-          sourceType = resolveSourceType(type, definition, packages);
+          sourceType = resolveSourceType(type, effectiveDefinition, packages);
         }
       } catch (Throwable sourceUnresolved) {
         sourceType = type;
@@ -662,15 +680,8 @@ public final class SpringBindingMetadataCapture {
         // the whole class abstains.
         continue;
       }
-      // CodeRabbit round-23: a CHILD definition can INHERIT a factory
-      // method from its parent — the raw definition doesn't name it, but
-      // the merged one does. The factory-method lookup reads the MERGED
-      // definition (a false emission when the raw lookup misses it and
-      // the constructor is scanned as autowired).
-      Object loop2Merged = mergedDefinition(factory, name, definition);
-      Object factoryMethodSource = loop2Merged != null ? loop2Merged : definition;
       String factoryMethod =
-          text(invoke(factoryMethodSource, "getFactoryMethodName"));
+          text(invoke(effectiveDefinition, "getFactoryMethodName"));
       // PLAN-269 (loop-2 owner identity): a factory-method bean's
       // injection surface is the PRODUCT class (Spring's post-processors
       // inject its @Autowired fields/setters); the configuration class's
@@ -679,8 +690,11 @@ public final class SpringBindingMetadataCapture {
       // CodeRabbit round-17: a supplier-created bean's constructor was
       // invoked by the SUPPLIER, never Spring-autowired — the constructor
       // points abstain exactly like factory-product constructors; fields
-      // and methods keep scanning (Spring still injects those).
-      boolean supplierCreated = hasInstanceSupplier(factory, definition);
+      // and methods keep scanning (Spring still injects those). The
+      // supplier flag reads the MERGED definition — Spring's merge copies
+      // the parent's instance supplier (PR-315 review sweep: the raw read
+      // misclassified a supplier-inheriting child as Spring-autowired).
+      boolean supplierCreated = hasInstanceSupplier(factory, effectiveDefinition);
       collectBindings(factory, name, ownerType, definition, bindingsJson,
           factoryMethod != null || supplierCreated);
     }
