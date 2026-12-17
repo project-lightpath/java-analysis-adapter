@@ -437,14 +437,15 @@ final class WildcardBindingSuppliers {
       String declared,
       String masked,
       int position) {
-    // the OWNER's simple name: after the last `$` or `.` (a top-level
-    // prefix's declared name carries its package)
-    int cut = Math.max(declared.lastIndexOf('$'), declared.lastIndexOf('.'));
-    String simple = declared.substring(cut + 1);
+    // R10-6: the RESOLVED owner — the TypeInfo whose typeContaining
+    // equals the declared name — never a simple-name search (two
+    // enclosing types can each declare an `Inner`).
     SourceMetadataScannerState.TypeInfo owner = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(typeFile)) {
-      if (simple.equals(type.name())) {
+      String ownerName = SourceMetadataScannerTextLayer16
+          .typeContaining(typeFile, type.start());
+      if (declared.equals(ownerName)) {
         owner = type;
         break;
       }
