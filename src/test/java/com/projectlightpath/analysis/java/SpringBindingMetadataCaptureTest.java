@@ -305,6 +305,51 @@ class SpringBindingMetadataCaptureTest {
     assertEquals(1, run.exitCode());
     assertFalse(Files.exists(run.outputFile()), "a failed capture must write no file");  }
 
+  /** H10b: headless boot must survive {@code spring.main} property
+   *  binding (PR-315 review). Boot binds {@code spring.main.*} onto the
+   *  application during {@code run}, AFTER the programmatic
+   *  {@code setWebApplicationType(NONE)} call — the setter alone does NOT
+   *  hold. The stub models the hostile case (an application property
+   *  supplying servlet); headlessness must ride the higher-precedence
+   *  run argument. The cell fails when the effective type is not NONE. */
+  @Test
+  void h10bHeadlessBootHoldsThroughEnvironmentBinding() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n")
+        .appPackages("demo"));
+    assertEquals(0, run.exitCode());
+    assertTrue(run.headlessEffective(),
+        "the effective web application type must be NONE: spring.main "
+            + "property binding during run() overrides the programmatic "
+            + "setter, so headlessness must ride a run argument");
+  }
+
+  /** H10c: a startup failure AFTER the modern API resolved must never
+   *  re-boot the legacy entry point (PR-315 review). A Boot 2.7.18
+   *  starting listener propagating a bare ClassNotFoundException is
+   *  wrapped as the cause of an InvocationTargetException — startup
+   *  effects have already happened, so a legacy re-boot would run
+   *  runners twice. The modern handles resolve BEFORE any invocation;
+   *  only their LOOKUP failing takes the legacy path. */
+  @Test
+  void h10cStartupFailureNeverRebootsLegacy() throws Exception {
+    CaptureRun run = compileAndBoot(new Fixture()
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n")
+        .appPackages("demo")
+        .instanceRunFailsWithClassNotFound());
+    assertEquals(1, run.exitCode(),
+        "a startup failure must fail the capture, not retry the boot");
+    assertEquals(0, run.legacyBoots(),
+        "the legacy entry point must never boot after startup effects");
+    assertFalse(Files.exists(run.outputFile()), "a failed capture must write no file");
+  }
+
   // ---------------------------------------------------------------------
   // H11 — boundary probes (fail-closed gate, single-char names, prefix
   // overlap, default-package classes).
@@ -4063,8 +4108,16 @@ class SpringBindingMetadataCaptureTest {
     private String appPackages = "demo";
     private boolean contextNull;
     private boolean factoryLookupFails;
+    private boolean instanceRunFailsWithClassNotFound;
     private String outputOverride;
     private final List<String> extraArgs = new ArrayList<>();
+
+    /** PR-315 review (H10c): the stub instance run() throws a bare
+     *  ClassNotFoundException after the modern handles resolved. */
+    Fixture instanceRunFailsWithClassNotFound() {
+      this.instanceRunFailsWithClassNotFound = true;
+      return this;
+    }
 
     Fixture sources(String... files) {
       sources.addAll(List.of(files));
@@ -4291,7 +4344,7 @@ class SpringBindingMetadataCaptureTest {
 
   /** One capture execution's observable outcome. */
   private record CaptureRun(int exitCode, Path outputFile, boolean typeLookupInitialized,
-      boolean contextClosed) {}
+      boolean contextClosed, int legacyBoots, boolean headlessEffective) {}
 
   private CaptureRun compileAndBoot(Fixture fixture) throws Exception {
     Path scratch = Files.createTempDirectory(temp, "capture-");
@@ -4497,6 +4550,18 @@ class SpringBindingMetadataCaptureTest {
     Field contextHook = loader.loadClass("org.springframework.boot.CaptureControl")
         .getField("CONTEXT");
     contextHook.set(null, context);
+    Class<?> springAppStub = loader.loadClass("org.springframework.boot.SpringApplication");
+    springAppStub.getField("STATIC_RUN_COUNT").setInt(null, 0);
+    springAppStub.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
+    springAppStub.getField("EFFECTIVE_WEB_APPLICATION_TYPE").set(null, null);
+    Class<?> captureControlStub = loader.loadClass("org.springframework.boot.CaptureControl");
+    captureControlStub.getField("INSTANCE_RUN_FAILURE").set(null, null);
+    if (fixture.instanceRunFailsWithClassNotFound) {
+      // A starting listener propagating a bare ClassNotFoundException —
+      // wrapped by the harness's reflection as InvocationTargetException.
+      captureControlStub.getField("INSTANCE_RUN_FAILURE").set(null,
+          new ClassNotFoundException("simulated starting-listener failure"));
+    }
 
     Path outputFile = fixture.outputOverride != null
         ? java.nio.file.Paths.get(fixture.outputOverride) : temp.resolve("bindings.json");
@@ -4523,7 +4588,14 @@ class SpringBindingMetadataCaptureTest {
           (Boolean) loader.loadClass("minicontainer.ClosableFailingContext")
               .getField("CLOSED").get(null);
     }
-    return new CaptureRun(exit, outputFile, typeLookupInitialized, contextClosed);
+    int legacyBoots =
+        springAppStub.getField("STATIC_RUN_COUNT").getInt(null);
+    Object effectiveType =
+        springAppStub.getField("EFFECTIVE_WEB_APPLICATION_TYPE").get(null);
+    boolean headlessEffective = effectiveType != null
+        && "NONE".equals(((Enum<?>) effectiveType).name());
+    return new CaptureRun(exit, outputFile, typeLookupInitialized, contextClosed,
+        legacyBoots, headlessEffective);
   }
 
   private static String packageNameOf(String source) {
