@@ -213,15 +213,26 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals("service", spaced.get(0).name());
   }
 
-  /** R5 (control): return-type extraction parity between spellings. */
+  /** R5 (control): the return-type strip pins the SHARED FRAGMENT directly. */
   @Test
   void returnTypeStripParity() {
+    // CodeRabbit PR-#325 round-3: the old last-token parity assertion was
+    // insensitive (returnType's last token is "make()" with or without the
+    // residue) — the discriminating pin is the strip itself: the shared
+    // fragment must consume the spaced spelling whole, leaving exactly the
+    // compact twin's stripped text.
+    String declaration = "@demo . Named public String make()";
+    String compact = "@demo.Named public String make()";
     assertEquals(
-        SourceMetadataScannerTextLayer12.returnType(
-            "@demo.Named public demo.Bean make()"),
-        SourceMetadataScannerTextLayer12.returnType(
-            "@demo . Named public demo.Bean make()"),
-        "spaced and compact spellings extract the same return type (R14 twin)");
+        declaration.replaceAll(SourceMetadataScannerState.STRIP_ANNOTATION_NAME, ""),
+        compact.replaceAll(SourceMetadataScannerState.STRIP_ANNOTATION_NAME, ""),
+        "the spaced and compact spellings strip to identical text (a "
+            + "compact-only regression leaves ` . Named ` residue and "
+            + "fails this)");
+    assertEquals(
+        " public String make()",
+        declaration.replaceAll(SourceMetadataScannerState.STRIP_ANNOTATION_NAME, ""),
+        "the strip consumes the spaced annotation whole");
   }
 
   // ------------------------------------------------------------------
@@ -1010,6 +1021,78 @@ final class WsQualifiedAnnotationNameTest {
             syntheticSource(aboveCap), masked(aboveCap)).size(),
         "32 on one line are above METHOD's cap: fail-closed (the same "
             + "anchored-prefix residual as TL11's, pinned as a sibling)");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-3 pins: the qualified-$ mirror theft declines;
+   * the class literal consumes complete `$` identifiers and skips the
+   * consumed-dot continuation while keeping later array elements
+   * discoverable; `@.Broken` never disturbs the walk.
+   */
+  @Test
+  void qualifiedDollarCaptureNeverStealsTheMirror() {
+    AnnotationInfo namedMirror =
+        new AnnotationInfo("jakarta.inject.Named", Map.of("value", "\"a\""));
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named$Other(\"a\")", List.of(namedMirror), false)
+        .isEmpty(),
+        "a qualified capture truncated at `$` never pairs with the prefix's "
+            + "mirror: the site declines (the mirror is not stolen from any "
+            + "later genuine occurrence)");
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named(\"a\")", List.of(namedMirror), false)
+        .orElseThrow()
+        .contains("Named:a"),
+        "the complete-spelling control still pairs");
+  }
+
+  @Test
+  void classLiteralConsumesCompleteIdentifiersAndSkipsConsumedDots() {
+    // $-identifier: the literal consumes Foo$Bar whole (no restart at Bar)
+    String dollar = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ demo . Foo$Bar . class }, h);";
+    List<String> dollarNames = SourceMetadataScanner.proxyInterfaceNames(
+        dollar, dollar.indexOf("newProxyInstance"));
+    assertTrue(dollarNames.contains("demo.Foo$Bar"),
+        "the complete $-qualified literal resolves: " + dollarNames);
+    // Tight continuation dot consumed by a join tail after the bound: the
+    // suffix never mints, but a LATER comma-separated element stays
+    // discoverable (the skip stops at the comma).
+    StringBuilder tightSuffix = new StringBuilder("a");
+    for (int index = 0; index < 64; index++) {
+      tightSuffix.append(" . s");
+    }
+    tightSuffix.append(". Foo.class, Bar.class");
+    String overBound = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ " + tightSuffix + " }, h);";
+    List<String> names = SourceMetadataScanner.proxyInterfaceNames(
+        overBound, overBound.indexOf("newProxyInstance"));
+    assertTrue(names.stream().noneMatch(name -> name.equals("Foo")),
+        "the consumed-dot continuation is skipped whole — no Foo: " + names);
+    assertTrue(names.stream().noneMatch(name -> name.startsWith("a.s")),
+        "the over-bound prefix never mints either: " + names);
+    assertTrue(names.contains("Bar"),
+        "the separate later array element stays discoverable: " + names);
+  }
+
+  @Test
+  void malformedAtTokenNeverDisturbsTheWalk() {
+    AnnotationInfo namedMirror =
+        new AnnotationInfo("jakarta.inject.Named", Map.of("value", "\"a\""));
+    // `@.Broken` alone: no textual occurrence can pair — the mirror stays
+    // unconsumed and the site declines (fail-closed).
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@.Broken", List.of(namedMirror), false)
+        .isEmpty(),
+        "an `@` followed by a non-name character declines the site when a "
+            + "mirror is present");
+    // `@.Broken` beside a genuine occurrence: the genuine occurrence pairs
+    // and the malformed token is inert (decline-safe, pre-#300 parity).
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@.Broken\n@Named(\"a\")", List.of(namedMirror), false)
+        .orElseThrow()
+        .contains("Named:a"),
+        "the malformed token never disturbs a genuine pairing");
   }
 
   /** R1 e2e: a ws-qualified carrier correlates end-to-end like compact. */

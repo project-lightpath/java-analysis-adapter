@@ -74,6 +74,19 @@ final class JavacFrameworkQualifierFamilies {
           == null) {
         return Optional.empty();
       }
+      // CodeRabbit PR-#325 round-3: a QUALIFIED capture truncated at an
+      // identifier-part character (`@jakarta . inject . Named$Other`
+      // captures `jakarta.inject.Named`) must not pair with the prefix's
+      // mirror — the complete source name differs, and the pairing would
+      // both fabricate the occurrence's identity and steal the mirror
+      // from any later genuine occurrence. Skip; the mirror stays in
+      // `remaining` and the site declines. SIMPLE captures keep the
+      // designed $-truncation + asciiPrefix correction (delta (iii)).
+      if (matcher.group(1).contains(".")
+          && matcher.end() < masked.length()
+          && Character.isJavaIdentifierPart(masked.charAt(matcher.end()))) {
+        return Optional.empty();
+      }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }
     for (JavacSourceSymbolIndex.AnnotationInfo mirror : remaining) {

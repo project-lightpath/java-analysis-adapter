@@ -153,8 +153,12 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     // loop replaces the find() restart that re-anchored inside the name).
     String interfaceNames = interfaces.group(1);
     Matcher literal = CLASS_LITERAL.matcher(interfaceNames);
+    // Round-3: `$` included (complete identifiers), and the skip also
+    // fires when the rejected match ENDED with a consumed dot (a tight
+    // continuation dot eaten by a join tail) — the continuation probe
+    // alone misses it and the find() restart mints the suffix.
     java.util.regex.Matcher nameTail =
-        Pattern.compile("[\\w.\\s]*+").matcher(interfaceNames);
+        Pattern.compile("[\\w$.\\s]*+").matcher(interfaceNames);
     java.util.regex.Matcher continuation = DOT_JOIN_CONTINUATION.matcher(interfaceNames);
     int search = 0;
     while (search < interfaceNames.length()) {
@@ -164,8 +168,10 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       }
       String name = classLiteralName(literal.group());
       int matchEnd = literal.end();
+      boolean consumedDot = literal.group().endsWith(".");
       if (name == null
-          && continuation.region(matchEnd, interfaceNames.length()).lookingAt()) {
+          && (consumedDot
+              || continuation.region(matchEnd, interfaceNames.length()).lookingAt())) {
         nameTail.region(matchEnd, interfaceNames.length());
         nameTail.find();
         search = nameTail.end();

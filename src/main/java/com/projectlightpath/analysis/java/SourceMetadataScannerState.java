@@ -207,8 +207,12 @@ static final Pattern QUALIFIED_THIS_RECEIVER_CALL = Pattern.compile(
           + "\\s*\\(");
 static final Pattern PROXY_INTERFACES = Pattern.compile(
       "new\\s+Class\\s*<[^>]*>\\s*\\[\\s*\\]\\s*\\{([^}]*)\\}");
-static final Pattern CLASS_LITERAL = Pattern.compile(
-    "[A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64}");
+// CodeRabbit PR-#325 round-3: the classes include `$` — a literal
+//    // match or rejected-name skip that stops before `$` restarts INSIDE a
+//    // Java identifier (`demo . Foo$Bar . class` emitted `Bar`);
+//    // complete identifiers are consumed whole.
+    static final Pattern CLASS_LITERAL = Pattern.compile(
+    "[A-Za-z_$][\\w$.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w$.]*+){0,64}");
 
   /**
    * #300 REVIEW_300_01 (impl-review finding 1): CLASS_LITERAL is the
