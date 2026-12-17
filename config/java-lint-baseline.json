@@ -153,7 +153,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "83de37233fc76283aa3665b009b043b1deb0ac519aade795e753728cf2a489e7",
+        "fingerprint": "b0f05ed4b5cc0e4de97d74f281a8023f09a2c3bc29f3f27f595c2f7e0cf2d1e6",
         "rationale": "#264 CodeRabbit rounds 7-10: the class-level cyclomatic complexity (169) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator field grammar, the tri-state member lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
@@ -163,13 +163,23 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "d63aee6546cad8c906cc7d5488a3978cabd1889895e64a9de25820a4177b41ee",
+        "fingerprint": "652a0a61cad478395728b5d18b328414088cc099bc97c137284424a18a42b856",
         "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 93 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
-        "fingerprint": "b93af04605636df05704852a6bd478ccddcc2723200d4e291cd0e7b32fbd7bb3",
+        "fingerprint": "a9b71ba9d0f97426839dd774c987634b9c05eecd25ae2747ea2a42f6628ca1a6",
         "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 169 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "a9b71ba9d0f97426839dd774c987634b9c05eecd25ae2747ea2a42f6628ca1a6",
+        "rationale": "#264 CodeRabbit rounds 4-10: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "ee39dec853d50faf78cf795d5deedae3397e6ddb8bc389e520dd5115d92b55df",
+        "rationale": "#264 CodeRabbit rounds 4-10: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
