@@ -110,12 +110,18 @@ final class WildcardBindingSuppliers {
       return implementsClause
           ? StaticImportKind.UNKNOWN : StaticImportKind.FIELD_OR_ERROR;
     }
-    // R10-8: the same POSITIONAL permits boundary as clauseEnd.
+    // R10-8/R12: the same POSITIONAL, depth-aware permits boundary as
+    // clauseEnd — the slice ends at the clause, never includes it.
     int end = header.length();
     int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
-    if (implementsIndex >= 0) {
+    int permitsIndex = WildcardBindingUniverse
+        .positionalPermitsIndexForKindGate(header, extendsIndex);
+    if (implementsIndex >= 0
+        && (permitsIndex < 0 || implementsIndex < permitsIndex)) {
       end = implementsIndex;
+    } else if (permitsIndex >= 0) {
+      end = permitsIndex;
     }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));

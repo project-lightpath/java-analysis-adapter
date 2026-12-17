@@ -264,31 +264,48 @@ final class WildcardBindingUniverse {
    * identifier start, never a `.` (the package form `permits.Base`).
    * Depth-aware through the shared top-level lookup's candidate set.
    */
+  static int positionalPermitsIndexForKindGate(String header, int from) {
+    return positionalPermitsIndex(header, from);
+  }
+
   private static int positionalPermitsIndex(String header, int from) {
-    // R11-5: EVERY top-level permits occurrence is tested positionally
-    // — the first may be the package name (`permits.Base`), the second
-    // the real clause (`permits Usage.Child`).
+    // R11-5/R12: EVERY top-level permits occurrence is tested
+    // positionally AND depth-aware — the first may be the package name
+    // (`permits.Base`), the second the real clause (`permits
+    // Usage.Child`), and an annotation-argument `permits` (the round-9
+    // `@Mark(permits = 1)` shape) is shielded by the tracked paren
+    // depth, never by the incidental `=`.
     int searchFrom = from;
-    while (true) {
-      int index = SourceMetadataScanner
-          .keywordIndexAfter(header, "permits", searchFrom);
-      if (index < 0) {
-        return -1;
+    int parenDepth = 0;
+    int angleDepth = 0;
+    for (int index = 0; index < header.length(); index++) {
+      char current = header.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '<') {
+        angleDepth++;
+      } else if (current == '>') {
+        angleDepth = Math.max(0, angleDepth - 1);
+      } else if (parenDepth == 0 && angleDepth == 0
+          && current == 'p' && index >= searchFrom
+          && header.startsWith("permits", index)
+          && (index == 0
+              || !Character.isJavaIdentifierPart(header.charAt(index - 1)))) {
+        int after = index + "permits".length();
+        while (after < header.length()
+            && Character.isWhitespace(header.charAt(after))) {
+          after++;
+        }
+        if (after < header.length()
+            && Character.isJavaIdentifierStart(header.charAt(after))) {
+          return index;
+        }
+        index = after - 1;
       }
-      boolean boundaryBefore = index == 0
-          || !Character.isJavaIdentifierPart(header.charAt(index - 1));
-      int after = index + "permits".length();
-      while (after < header.length()
-          && Character.isWhitespace(header.charAt(after))) {
-        after++;
-      }
-      boolean identifierAfter = after < header.length()
-          && Character.isJavaIdentifierStart(header.charAt(after));
-      if (boundaryBefore && identifierAfter) {
-        return index;
-      }
-      searchFrom = index + "permits".length();
     }
+    return -1;
   }
 
   private static WildcardBindingResolution.Verdict firstNameVerdict(
@@ -960,7 +977,17 @@ final class WildcardBindingUniverse {
   }
 
 static BinaryLookup binaryEntryState(Path entry, String relative) {
+    // R11-7/R12: the existence probe is PARENT-AWARE — an entry behind
+    // an existing-but-unsearchable parent makes exists() fail without
+    // proving absence (their probe: exists() and notExists() both
+    // false). A traversable parent plus a missing entry is ABSENT; an
+    // unsearchable parent is the lookup FAILURE.
     if (!Files.exists(entry)) {
+      Path parent = entry.getParent();
+      if (parent != null && Files.exists(parent)
+          && !(Files.isReadable(parent) && Files.isExecutable(parent))) {
+        return BinaryLookup.UNREADABLE;
+      }
       return BinaryLookup.ABSENT;
     }
     if (Files.isDirectory(entry)) {

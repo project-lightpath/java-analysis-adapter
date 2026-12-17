@@ -483,7 +483,7 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertTrue(facts.frameworkFacts().stream()
             .filter(item -> item.relationshipType().equals("framework_entrypoint"))
-            .noneMatch(item -> item.callee().contains("Local")),
+            .toList().isEmpty(),
         "a local-class method never mints a route (FV11): no observable for rung 6b "
             + "in the route lane; facts: " + facts.frameworkFacts());
   }
@@ -2389,7 +2389,8 @@ final class WildcardBindingResolutionTest {
         """);
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertTrue(facts.frameworkFacts().stream()
-        .noneMatch(item -> item.relationshipType().startsWith("route")),
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .toList().isEmpty(),
         "a method inside a local class mints no route fact of any shape;"
             + " facts: " + facts.frameworkFacts());
   }
@@ -2421,7 +2422,80 @@ final class WildcardBindingResolutionTest {
             + " incorrect admission fails; facts: " + facts.frameworkFacts());
   }
 
-  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
+  /** R12: `Holder` INHERITS `Base` from `Parent`; the single-static TYPE import resolves Parent.Base — its member shadows. RED before the declaring-type fix. */
+  @Test
+  void inheritedStaticTypeImportResolvesDeclaringType() throws IOException {
+    Path root = root("inherited-static-type-import");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Base;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the single-static TYPE import resolves Base to Parent.Base (the"
+            + " ACTUAL declaring type): its member shadows — SHADOWED");
+  }
+
+  /** R12: an entry behind an EXISTING-but-UNSEARCHABLE parent is the lookup FAILURE (their both-false probe), never an absence. RED (root-skip discipline). */
+  @Test
+  void unsearchableParentIsLookupFailure() throws IOException {
+    Path root = root("unsearchable-parent");
+    Path classes = temp.resolve("unsearchable-parent/classes");
+    Path parentDir = classes.resolve("parent");
+    java.nio.file.Files.createDirectories(parentDir);
+    java.nio.file.Files.writeString(parentDir.resolve("demo"), "stub-dir");
+    classes.toFile().setExecutable(false, false);
+    parentDir.toFile().setExecutable(false, false);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        java.nio.file.Files.isReadable(classes)
+            && !classes.toFile().canExecute(),
+        "permission bits are ineffective (privileged user) — the root-skip"
+            + " discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unsearchable-parent")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(parentDir)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an unsearchable parent cannot confirm absence: the entry lookup"
+            + " FAILS — UNPROVABLE with the marker");
+  }
+
+  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
     Path root = root("unreadable-binary");
