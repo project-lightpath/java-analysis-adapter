@@ -3854,6 +3854,69 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * R21-1: a comparison inside a PRIOR annotation's argument
+   * (`@Flag(1 < 2)`) never opens a generic depth — the directly
+   * applied @Observes survives. RED before: the angle counted at
+   * depth 1 rejected the occurrence.
+   */
+  @Test
+  void comparisonInPriorAnnotationArgumentKeepsObserver() throws IOException {
+    Path root = quarkusRoot("r21-comparison-observer/src/main/java");
+    write(root, "demo/Flag.java", """
+        package demo;
+        import java.lang.annotation.*;
+        @Target({ElementType.PARAMETER, ElementType.TYPE_USE})
+        public @interface Flag { boolean value(); }
+        """);
+    write(root, "demo/ObsCompare.java", """
+        package demo;
+        import jakarta.enterprise.event.*;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ObsCompare {
+          void listen(@Flag(1 < 2) @Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.ObsCompare#listen").certainty(),
+        "the comparison inside the prior annotation's argument never"
+            + " shifts the parameter depths; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R21-1: a literal closer inside a PRIOR annotation's argument
+   * (`@Label(")")`) never closes the parameter paren — the masked
+   * literal is transparent to the depth walk.
+   */
+  @Test
+  void literalCloserInPriorAnnotationArgumentKeepsObserver() throws IOException {
+    Path root = quarkusRoot("r21-literal-observer/src/main/java");
+    write(root, "demo/Label.java", """
+        package demo;
+        import java.lang.annotation.*;
+        @Target(ElementType.PARAMETER)
+        public @interface Label { String value(); }
+        """);
+    write(root, "demo/ObsLiteral.java", """
+        package demo;
+        import jakarta.enterprise.event.*;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class ObsLiteral {
+          void listen(@Label(")") @Observes String event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.ObsLiteral#listen").certainty(),
+        "the literal closer never shifts the depths; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * R7-3 GUARDS: the parameter-context masks and anchors — the
    * value-nested occurrences are blanked by the F1 mask (never
    * applied), and a TYPE-ARGUMENT observer sits at angle depth >= 1
