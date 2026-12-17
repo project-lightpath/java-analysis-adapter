@@ -519,8 +519,17 @@ public final class SpringBindingMetadataCapture {
       }
       boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name)
           && !isNullBean(factory, name);
-      if (instantiated) {
+      // CodeRabbit round-25: an ABSTRACT template definition supplies
+      // definition metadata, not a second instance — the concrete child
+      // IS the bean; the template abstains its own row.
+      boolean abstractTemplate = productType != null
+          && !productType.isInterface()
+          && Modifier.isAbstract(productType.getModifiers());
+      if (instantiated && !abstractTemplate) {
         activeAppBeans.add(name);
+      }
+      if (abstractTemplate) {
+        continue;
       }
       String candidate = candidateRow(factory, name, type, productType, definition,
           repositoryMarker, packages, instantiated);
@@ -1828,11 +1837,15 @@ public final class SpringBindingMetadataCapture {
       return false;
     }
     if (boundArgument instanceof Class && resolvedCandidate instanceof Class) {
-      // The candidate must be a SUPERtype of the bound's argument
-      // (List<Integer> does not accept List<? extends Number>).
-      return ((Class<?>) resolvedCandidate)
-          .isAssignableFrom((Class<?>) boundArgument);
+      // CodeRabbit round-25: concrete type arguments are INVARIANT inside
+      // a lower bound — Repo<List<Number>> does NOT satisfy
+      // ? super List<Integer> (their inner arguments differ). Only
+      // EXACT equality accepts (the assignability direction was wrong).
+      return ((Class<?>) boundArgument).equals(resolvedCandidate);
     }
+    // Concrete type arguments inside a lower bound are invariant: only
+    // exact structural equality accepts (Repo<List<Integer>> satisfies
+    // ? super List<Integer>).
     return boundArgument.equals(resolvedCandidate);
   }
 
