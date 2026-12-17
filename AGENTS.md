@@ -38,7 +38,7 @@ methodology") — the load-bearing rules, each learned the hard way:
   cell/test ownership by METHOD NAME, never bare K-ids.
 - Hunk-level ownership contracts for shared files; compile-dependency
   call-graph closure traced before cutting (a "3-helper" hoist was
-  really 18 methods + a constant across 6 files).
+  really 18 methods + a constant across 10 files).
 - Two adversarial review rounds on the ISSUE BODIES themselves (then
   a cross-boundary pass) before cutting any branch — ~2 hours that
   preempts dozens of bot rounds.
