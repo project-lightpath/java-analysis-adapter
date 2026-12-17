@@ -2147,6 +2147,9 @@ final class WildcardBindingResolutionTest {
     Path root = root("dollar-prefix-own-type");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+        + "  public static class First {\n"
+        + "    public static class Inner { }\n"
+        + "  }\n"
         + "  public static class Inner {\n"
         + "    private @interface Path { String value() default \"\"; }\n"
         + "    public static String Path = \"f\";\n"
@@ -2373,7 +2376,7 @@ final class WildcardBindingResolutionTest {
         import org.springframework.data.jpa.repository.*;
         public interface Repo
             extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
-          @org.springframework.data.jpa.repository.Query("select a from Account a")
+          @Query("select a from Account a")
           <T extends java.io.Serializable & Runnable> java.util.List<Account> lookup();
         }
         """);
