@@ -290,6 +290,31 @@
     "classification": "config-noise",
     "fingerprint": "9a1c23f1355265212cb6c4f18cec5d6a17b5ab300e10b807d59f673028015818",
     "rationale": "#264 CodeRabbit round 20: the WBU metrics shifted down with the dotted-only source-spelling match (the $-form is internal \u2014 a source `Outer$Base` never names the nested type; the P18 javac receipt). Pinned by the round-20 dollar-spelling pair and the re-derived R10-6 cell. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "22019879710e0625db779a21b3e864296c140d8fbf4e8827c6841368c07964bd",
+    "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "9d5fa2a9c815662d2b58f9344c3ca901098a24733cf95dcb537b2d385366a1b0",
+    "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "55eab89639d85df9df0ba6f918c46e4ce3b8851d55c204bc7f55405edfc17888",
+    "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "c398589d474bda7c88d158dbe90c7c4d58ffd2cc7f2671804ce298188724da02",
+    "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "27b8db20566fccaa781c6b610b784568421b381bddf2f6d2157a22e170d76876",
+    "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
    }
   ],
   "includeTests": false,
