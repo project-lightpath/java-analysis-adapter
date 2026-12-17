@@ -1881,10 +1881,157 @@ public final class SpringBindingMetadataCapture {
       // EXACT equality accepts (the assignability direction was wrong).
       return ((Class<?>) boundArgument).equals(resolvedCandidate);
     }
+    if (boundArgument instanceof ParameterizedType) {
+      // PR-315 review (H64f): apply the retained substitutions INSIDE
+      // concrete lower-bound arguments before the invariant comparison —
+      // the candidate's nested argument can still carry unresolved type
+      // variables (Base<T> implements Repo<List<List<T>>> with T -> String
+      // retained), and comparing it un-substituted rejects a valid
+      // binding. Concrete arguments remain invariant: a substituted
+      // argument that still differs rejects (H64g).
+      Type substituted = substituteNested(resolvedCandidate, substitution);
+      return boundArgument.equals(substituted);
+    }
     // Concrete type arguments inside a lower bound are invariant: only
     // exact structural equality accepts (Repo<List<Integer>> satisfies
     // ? super List<Integer>).
     return boundArgument.equals(resolvedCandidate);
+  }
+
+  /**
+   * Rebuilds a concrete type with the retained substitution applied
+   * INSIDE it (PR-315 review, H64f): type variables resolve through the
+   * substitution, parameterized/wildcard/generic-array arguments rebuild
+   * recursively; anything else returns unchanged.
+   */
+  private static Type substituteNested(Type type,
+      Map<TypeVariable<?>, Type> substitution) {
+    if (substitution == null) {
+      return type;
+    }
+    if (type instanceof TypeVariable) {
+      return resolveThrough(type, substitution);
+    }
+    if (type instanceof ParameterizedType) {
+      ParameterizedType parameterized = (ParameterizedType) type;
+      Type[] arguments = parameterized.getActualTypeArguments();
+      Type[] substituted = new Type[arguments.length];
+      boolean changed = false;
+      for (int i = 0; i < arguments.length; i++) {
+        substituted[i] = substituteNested(arguments[i], substitution);
+        changed |= substituted[i] != arguments[i];
+      }
+      if (!changed) {
+        return type;
+      }
+      return new ParameterizedType() {
+        @Override
+        public Type[] getActualTypeArguments() {
+          return substituted;
+        }
+
+        @Override
+        public Type getRawType() {
+          return parameterized.getRawType();
+        }
+
+        @Override
+        public Type getOwnerType() {
+          return parameterized.getOwnerType();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+          if (!(other instanceof ParameterizedType)) {
+            return false;
+          }
+          ParameterizedType compared = (ParameterizedType) other;
+          return getRawType().equals(compared.getRawType())
+              && java.util.Objects.equals(getOwnerType(), compared.getOwnerType())
+              && Arrays.equals(getActualTypeArguments(),
+                  compared.getActualTypeArguments());
+        }
+
+        @Override
+        public int hashCode() {
+          return Arrays.hashCode(getActualTypeArguments())
+              ^ getRawType().hashCode();
+        }
+      };
+    }
+    if (type instanceof WildcardType) {
+      WildcardType wildcard = (WildcardType) type;
+      Type[] upper = wildcard.getUpperBounds();
+      Type[] lower = wildcard.getLowerBounds();
+      Type[] substitutedUpper = new Type[upper.length];
+      Type[] substitutedLower = new Type[lower.length];
+      boolean changed = false;
+      for (int i = 0; i < upper.length; i++) {
+        substitutedUpper[i] = substituteNested(upper[i], substitution);
+        changed |= substitutedUpper[i] != upper[i];
+      }
+      for (int i = 0; i < lower.length; i++) {
+        substitutedLower[i] = substituteNested(lower[i], substitution);
+        changed |= substitutedLower[i] != lower[i];
+      }
+      if (!changed) {
+        return type;
+      }
+      return new WildcardType() {
+        @Override
+        public Type[] getUpperBounds() {
+          return substitutedUpper;
+        }
+
+        @Override
+        public Type[] getLowerBounds() {
+          return substitutedLower;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+          if (!(other instanceof WildcardType)) {
+            return false;
+          }
+          WildcardType compared = (WildcardType) other;
+          return Arrays.equals(getUpperBounds(), compared.getUpperBounds())
+              && Arrays.equals(getLowerBounds(), compared.getLowerBounds());
+        }
+
+        @Override
+        public int hashCode() {
+          return Arrays.hashCode(getUpperBounds())
+              ^ Arrays.hashCode(getLowerBounds());
+        }
+      };
+    }
+    if (type instanceof GenericArrayType) {
+      GenericArrayType array = (GenericArrayType) type;
+      Type component = array.getGenericComponentType();
+      Type substitutedComponent = substituteNested(component, substitution);
+      if (substitutedComponent == component) {
+        return type;
+      }
+      return new GenericArrayType() {
+        @Override
+        public Type getGenericComponentType() {
+          return substitutedComponent;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+          return other instanceof GenericArrayType
+              && substitutedComponent.equals(
+                  ((GenericArrayType) other).getGenericComponentType());
+        }
+
+        @Override
+        public int hashCode() {
+          return substitutedComponent.hashCode();
+        }
+      };
+    }
+    return type;
   }
 
   /**
