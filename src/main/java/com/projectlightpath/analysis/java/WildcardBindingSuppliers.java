@@ -665,7 +665,6 @@ final class WildcardBindingSuppliers {
     }
     return false;
   }
-  }
 
   /**
    * The PACKAGE branch: TOP-LEVEL declarations only (CR-…246 — nested
