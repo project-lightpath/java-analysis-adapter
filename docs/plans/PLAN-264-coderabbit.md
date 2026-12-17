@@ -967,3 +967,23 @@ Fix groups (all PR A):
 RED cells: one per finding (13) + the interaction cells (P×Q: a
 canonical same-package resource with a value-nested wrap; R×S: the
 unsearchable root with a single-static type import).
+
+### Round-10 adversarial plan review (NEEDS-WORK 0.78 → folded)
+
+Ten findings (6 Major, 4 Minor), all plan-text folds; the reviewer's
+close-out: no further review round needed once folded.
+
+| # | Finding | Fold |
+|---|---------|------|
+| 1 | The `permits` fix under-enumerates boundary sites — clauseEnd passes `permits.Base` (the `.` boundary), and prefixHierarchyKind's `keywordIndexAfter` is not even depth-aware, fabricating a "no hierarchy" definite on the empty slice | ONE shared positional predicate (preceded by an identifier boundary; followed — after whitespace — by an identifier start, never `.`), switched to by all FIVE sites: clauseEnd, prefixHierarchyKind, TextLayer22's resolved-contracts slice, ISR.firstSuperclassSpelling, TextLayer09.addInterfaceParents; empty-slice-after-permits ⇒ ABSTAIN (levelInheritedVerdict's names.isEmpty() ⇒ PROVEN arm is the false-DEFINITE — flipped to UNPROVABLE for the permits case) |
+| 2 | The per-declarator field grammar unspecified; interface constants and enum constants are invisible to the `\bstatic\b` window | The grammar: split the declarator tail at paren-depth-zero, brace-tracked (member-level) commas; a declarator name is the first identifier of its segment whose SEGMENT-prefix contains no `=`/`(`, followed by dims (`[]`, annotated dims) then `=`/`;`/`,`. Interface/enum constants are DISPOSITIONED residuals (implicitly static, textually `static`-less — enumerated, owner-flagged) |
+| 3 | `&` at depth 0 must stay closed; splitTopLevel/clauseNames already tolerate it | `&` accepted ONLY at angle depth > 0 (both windows: declaration + parameter); splitTopLevel/clauseNames confirmed unchanged — noted to avoid double-fixing; the stripComments-only depth seed (literals corrupt blockDepthsAt) is ledgered as an adjacent residual |
+| 4 | The applied filter must not touch collectTrusted — it is shared with legacyOccurrences (the #268 byte-identity pins) | The ladder channel only: a separate collector (or flag) for the trust arm; canonical-qualified occurrences stay admitted, simple-spelled occurrences get the applied-position check (mirroring canonicalOccurrencesResolved); the row scope picks appliedToEnd vs appliedToParameter |
+| 5 | R10-9 creates the ladder's FIRST cross-file recursion (kind gate → prefixHierarchyKind → fullUniverseTypeFile) and needs a resolving return | An in-progress set keyed by (file, spelling) abstains on revisit (the crash becomes the abstention); the resolving variant returns ResolvedType; precedence: single-static TYPE imports rank WITH single-type imports (conflict ⇒ abstain), FIELD does not displace (falls through), UNKNOWN ⇒ abstain (P2c-4) |
+| 6 | dependencyContains is a third `.jar`-only consumer (the invisible-skip class) | The contract drops the extension check entirely: attempt ZipFile on any entry, IOException ⇒ UNREADABLE (exact lookup/gate agreement with jarReadable); dependencyContains swept or explicitly dispositioned |
+| 7 | The walk never checks the entry root; binaryEntryEnumerable's probe is a tautology | The entry's readable+executable test gates every child lookup (failure ⇒ UNREADABLE) and REPLACES the tautological probe; rung-6 UNREADABLE consults DO set lastBinaryLookupFailure (the fact-level reason) |
+| 8 | Acceptance orders and normalizations | Rung 3: the M-2 health gate runs BEFORE identity; `$`-form vs dot-form compared with the declaredNameOf tolerance. Rung 5: the FQN is entry-independent (derived, no signature change); with identity established, UNREADABLE can hide nothing ⇒ PROVEN stays safe — stated. Container order: (1) canonically-spelled source, (2) NEW — importedTypes non-empty AND the imported FQN ∈ containerCanonicalNames (a non-canonical same-simple-name import does NOT accept), (3) the wildcard proof |
+| 9 | The RED ledger misses the pairwise cells | Added: `&` × parameter mode; permits × prefixHierarchyKind; permits × qualified-spelling resolution; field declarator × array-initializer commas; canonical-carry × a competing non-canonical on-demand supplier; `.zip` × tri-state ordering. No pinned cell flips (verified) |
+| 10 | No lint/blast-radius contingency | WBU/WBS grow under Q/R — the PMD-forced placement contingency is stated (behavior-identical splits documented in the commit); the Q/R abstentions ride the fact-level lastBinaryLookupFailure slot — isUnique DEFINITE promotion untouched, the blast radius stated in the GREEN commit |
+
+**READY-FOR-RED** per the reviewer's close-out criterion.
