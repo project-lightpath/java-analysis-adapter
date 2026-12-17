@@ -3979,6 +3979,8 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    System.out.println("PROBE-FACTS: " + facts.frameworkFacts());
+    System.out.println("PROBE-DIAGS: " + facts.diagnostics());
     assertFalse(entrypoints(facts, "demo.NonSealedUsage#onKafka").isEmpty(),
         "the non-sealed modifier never breaks the applied scan: the"
             + " listener fact emits; facts: " + facts.frameworkFacts());
