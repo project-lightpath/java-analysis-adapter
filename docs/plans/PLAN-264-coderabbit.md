@@ -1098,3 +1098,23 @@ spelling declines safely (annotationType trims only the ends); the
 the R18-9 cycle cell was not constructible deterministically — the
 threading is compile+suite verified, the cycle fixture is a
 follow-up candidate.
+
+## ROUND 19 (the verification pass after the round-18 replies)
+
+2 threads resolved (the non-sealed token — with CodeRabbit's own
+correction that classAnnotationBlock retains the preceding modifier
+and the Quarkus no-mirror fallback can pass it to appliedToEnd; the
+deeper-hierarchy abstention). 3 findings, all VALID, all fixed:
+
+| # | ID | Finding | Fix |
+|---|----|---------|-----|
+| R19-1 | …87946 | An AMBIGUOUS head (duplicate same-package top-level types) falls through to the package reading and can fabricate a canonical verdict | The head consult distinguishes ambiguous from missing: samePackageTopLevelDeclarations > 1 ⇒ ABSTAIN |
+| R19-2 | …201963 | The dotted form's TYPE portion still converts every `$` — a top-level `p.Outer$Base` matches `p.Outer.Base` | dottedFormOf rebuilt from the DECLARATION CONTAINMENT CHAIN: each level's identifier verbatim, only the nesting joins become dots |
+| R19-3 | …234267 | An undeterminable DECLARED entry (inaccessible symlink target) with a searchable parent reads as ABSENT | The entry-level discrimination before the ancestor walk: exists AND notExists both false ⇒ UNREADABLE |
+
+Cells: 4 added — ambiguousHeadAbstains, the literal-$ type-name
+pair (decline + literal-spelling guard), declaredEntrySymlinkIsLookupFailure
+(carries the privileged-user assumption). RED evidence: both
+false-canonical cells failed against 4976f409 (marker absent =
+false DEFINITE); the guard cell green before and after. Lint: 6
+reviewed baseline entries at the round-19 metrics. Gates green.
