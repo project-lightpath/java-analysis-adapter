@@ -59,13 +59,34 @@ header-scope pin, member-shape cells, the #160 metadata ladder). The
 quartz rows are LEGACY-consult registry data: the existing Quartz
 gate consults their identity; their facts keep the registrar
 evidence shape (`quartzFacts`), never the generic SPI channel.
+## Registration call-site rows (`RegistrationCallSiteRegistry.rows()`, #267)
+
+The registry-c rows — receiver type + method pattern → bound member.
+Each row declares its binding mechanism, argument shape, site gate,
+fact channel, and certainty ceiling (machine-checked per channel):
+
+| Row | Mechanism | Channel | Ceiling |
+|---|---|---|---|
+| `org.quartz.JobBuilder#newJob` (the retired QuartzRegistrarSiteScanning seam) | TEXTUAL_RECEIVER | framework_entrypoint | POSSIBLE |
+| `java.util.ServiceLoader#load` (the retired hardcoded javac matching) | JAVAC_BOUND | provider lane | DEFINITE (the javac-bound uniqueness ladder — never downgraded) |
+| `…servlet.function.RouterFunctions#route` (WebMvc.fn DSL-referenced handlers) | JAVAC_BOUND | framework_entrypoint | POSSIBLE |
+| `…reactive.function.server.RouterFunctions#route` (WebFlux.fn) | JAVAC_BOUND | framework_entrypoint | POSSIBLE |
+
+Each row generates its mechanism matrix (the #264-boundary
+receiver-resolution cells for the textual arm; the javac authority
+cells — owner-FQN lookalike, overload selection, error-typed and
+classpath-origin declines, fail-closed diagnostics — for the javac
+arms). The remaining registration-call-site residuals (lambda and
+Builder-DSL handler bindings #275, classpath-origin handlers #276,
+the textual over-decline guards #277) are enumerated in ledger
+entry 2.
 
 ## Ledger entries (`EntrySurfaceCoverageLedger.entries()`)
 
 | # | Surface | Direction | Status | Follow-up |
 |---|---|---|---|---|
 | 1 | SPI super-type HYBRID surfaces (gRPC bases, RouterFunction, @ApplicationPath, @ServerEndpoint — the ill-fitting remainders; servlets/websockets/JMS are registry-b rows above) | false-silence | NOT_COVERED | #267 (gRPC call-site rows, RouterFunction), registry-a follow-ups (@ApplicationPath, @ServerEndpoint) |
-| 2 | Registration call-sites (Quartz registrar, ServiceLoader — covered by legacy seams; Router DSL + the general surface NOT covered) | false-silence | COVERED_LEGACY_SEAM | registry-c rows |
+| 2 | Registration call-sites (Quartz registrar + ServiceLoader + Router DSL `route` handlers — COVERED BY THE REGISTRY-C ROWS; lambda/Builder-DSL bindings #275, classpath-origin handlers #276, the general receiver×method surface remain declared residuals) | both | COVERED_ROWS | #275 #276 #277 |
 | 3 | Route selection: inherited + nested handler methods | false-silence | NOT_COVERED, PINNED (3 cells) | selection-rule change, owner's call |
 | 4 | Spring route identity | both | COVERED_LEGACY_SEAM | migrate to rows |
 | 5 | Annotation-mechanism entrypoints (FES registries; ConsumeEvent/Scheduled inherited shapes probed) | both | COVERED_LEGACY_SEAM | schema unification |

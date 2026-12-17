@@ -332,6 +332,13 @@ final class AnnotationSurfaceRegistry {
         SourceMetadataScanner.values(arguments, null));
   }
 
+   // The wildcard trust-and-mark machinery (the probe, the trusted
+   // argument/source collectors, and the visibility marker) lives in
+   // {@link AnnotationSurfaceWildcard} since #268 — a PMD-forced,
+   // behavior-identical extraction (the registry's WMC crossed the
+   // GodClass threshold when the lane's collectors landed beside the
+   // route ones; placement documented per AGENTS).
+
   // The wildcard trust-and-mark machinery (the probe, the trusted
   // argument/source collectors, and the visibility marker) lives in
   // {@link AnnotationSurfaceWildcard} since #268 — a PMD-forced,

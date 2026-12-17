@@ -1,0 +1,47 @@
+{
+  "scenarioId": "router-dsl/route-method-ref-handler",
+  "matrixProvenance": {
+    "caseId": "route-method-ref-handler",
+    "expectedRelationship": "framework_owned",
+    "note": "#267 registry-c: the WebMvc.fn Router DSL canonical shape. RouterFunctions.route(predicate, handler::handle) inside a @Bean RouterFunction-returning method of a @Configuration class: the method-referenced handler member (demo.DemoHandler#handle) is a runtime entrypoint, minted as a framework_entrypoint fact at POSSIBLE under the observed spring-router-function-registrations family (the #160 entrypoint-ladder ceiling; the quartzFacts precedent). Evidence: router_registration_call_site (anchored on the config file) + handler_method (anchored on the handler's own file — the javac-bound member correlation, #197 lineage, per the PLAN-267 §0 spike). The @Bean registrar method also emits a lifecycle_callback fact (UNRESOLVED — spring-bean-annotations is not observed under this context kind); pinned so the fixture documents every fact it produces (the quartz-registrar precedent, implementation review round 1 finding 3)."
+  },
+  "analysisContext": {
+    "kind": "spring-webfn",
+    "note": "Spring Boot 2.7.18 with spring-router-function-registrations observed (gates the router ladder at POSSIBLE). Fixture-declared stubs at the canonical Spring FQNs."
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "framework_entrypoint",
+      "caller": "Spring WebFlux/WebMvc.fn RouterFunctions registration",
+      "callee": "demo.DemoHandler#handle",
+      "certainty": "POSSIBLE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "router_registration_call_site",
+          "attributes": {
+            "mechanism": "router_dsl",
+            "kind": "router_handler",
+            "registrationMetadata": "spring-router-function-registrations",
+            "registrationMetadataObserved": "true"
+          }
+        },
+        {
+          "kind": "handler_method"
+        }
+      ]
+    },
+    {
+      "relationshipType": "lifecycle_callback",
+      "caller": "Spring ApplicationContext",
+      "callee": "demo.RouteConfig#routes",
+      "certainty": "UNRESOLVED",
+      "status": "ABSTAINED",
+      "evidence": [
+        {
+          "kind": "bean_factory_annotation"
+        }
+      ]
+    }
+  ]
+}

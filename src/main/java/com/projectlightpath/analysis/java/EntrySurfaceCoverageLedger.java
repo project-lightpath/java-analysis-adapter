@@ -82,21 +82,33 @@ final class EntrySurfaceCoverageLedger {
                 + " out; the member-selector residuals (abstract bases,"
                 + " inherited members, one-level clause reading) are the"
                 + " FLPATH-5124-family documented misses."),
-        // 2. Registration call-site surfaces (registry-c schema deferred).
+        // 2. Registration call-site surfaces (registry-c rows; #267).
         new OutOfCoverageEntry(
             "registration-call-site-surfaces",
-            "FALSE_SILENCE",
-            "COVERED_LEGACY_SEAM",
-            "#262",
-            "BOUNDED coverage by legacy seams (impl-review round 1, finding 2):"
-                + " the Quartz registrar IS modeled (QuartzRegistrarSiteScanning ->"
-                + " BoundedFrameworkModelEntrypointFacts.quartzFacts:230) and"
-                + " ServiceLoader call sites ARE modeled (JavacServiceLoaderSiteResolver"
-                + " .sites:76, javac-bound, consumed via ServiceLoaderSourceCache/"
-                + " ServiceLoaderCallSiteReader in the provider lane). Router DSL and"
-                + " the GENERAL registration-call-site surface are NOT covered —"
-                + " registry-c (receiver type + method pattern -> bound member) is"
-                + " the chartered follow-up shape for those."),
+            "BOTH",
+            "COVERED_ROWS",
+            "#267",
+            "COVERED BY THE REGISTRY-C ROWS (#267): the Quartz registrar"
+                + " (org.quartz.JobBuilder.newJob — RegistrationCallSite"
+                + "TextualScanning, the retired QuartzRegistrarSiteScanning"
+                + " seam's identity), the ServiceLoader discovery"
+                + " (java.util.ServiceLoader.load — the row-driven javac"
+                + " resolver; the provider-lane DEFINITE ladder preserved,"
+                + " never downgraded), and the Router DSL handlers (the"
+                + " servlet + reactive RouterFunctions.route rows,"
+                + " javac-bound member correlation). The REMAINING"
+                + " residuals are false-silence, each with its pinned cell"
+                + " and follow-up: lambda/Builder-DSL handler bindings"
+                + " (#275), classpath-origin handler members (#276), the"
+                + " textual receiver's over-decline guards (#277), the"
+                + " on-demand-import receiver decline (#264 boundary), and"
+                + " arbitrary receiver x method bindings beyond the four"
+                + " rows (Kafka Streams builder, RequestMappingHandlerMapping"
+                + " registration, etc. — the rows are the coverage, this"
+                + " entry is the enumeration). RouterFunction BEAN"
+                + " implementations stay registry-b's SPI super-type rows"
+                + " (#266 — the hybrid-fit call: DSL-referenced handlers"
+                + " are #267's, bean implementations are #266's)."),
         // 3. Route selection: inherited and nested handler methods (pinned).
         new OutOfCoverageEntry(
             "route-selection-inherited-and-nested-handlers",

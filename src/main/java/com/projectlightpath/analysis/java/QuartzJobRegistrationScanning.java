@@ -9,7 +9,8 @@ import java.util.List;
  * bounded registrar seam — a canonical Spring {@code @Bean} method,
  * declared in a Spring component, returning {@code org.quartz.JobDetail},
  * whose body contains {@code JobBuilder.newJob(X.class)} (extracted by
- * {@link QuartzRegistrarSiteScanning}). The annotation or implements
+ * {@link RegistrationCallSiteTextualScanning}, the #267 registry-c row
+ * adapter). The annotation or implements
  * clause alone is never entrypoint evidence: an unregistered {@code Job}
  * implementation is unreachable dead code, and a fact emitted without
  * proven registration would fabricate a reachability root (the primary
@@ -41,7 +42,7 @@ final class QuartzJobRegistrationScanning {
       return List.of();
     }
     List<SourceMetadataScannerState.RegistrarSite> sites =
-        QuartzRegistrarSiteScanning.registrarSites(scanner);
+        RegistrationCallSiteTextualScanning.registrarSites(scanner);
     if (sites.isEmpty()) {
       return List.of();
     }

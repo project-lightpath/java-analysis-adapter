@@ -230,23 +230,13 @@ final class AnnotationSurfaceWildcard {
    * declaration not nested inside any other declared type) — in scope
    * for the whole compilation unit, ranking above an on-demand import
    * (JLS 6.4.1). Nested member namesakes are NOT top-level; their
-   * scope-aware handling is the #246-B guard.
+   * scope-aware handling is the #246-B guard. Delegates to the SHARED
+   * helper (#267 implementation-review round 2: the byte-equivalent
+   * private twins deduped — behavior-identical).
    */
   private static boolean sameFileTopLevelNamesake(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
-        SourceMetadataScanner.typeDeclarations(file);
-    for (SourceMetadataScannerState.TypeInfo type : declarations) {
-      if (!simpleName.equals(type.name())) {
-        continue;
-      }
-      boolean nested = declarations.stream()
-          .anyMatch(other -> other.start() < type.start() && type.start() < other.end());
-      if (!nested) {
-        return true;
-      }
-    }
-    return false;
+    return RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
   }
 
   /** The per-kind visibility-only wildcard marker code. */
