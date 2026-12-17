@@ -290,12 +290,20 @@ static List<String> annotationQualifiers(
 
   /**
    * #300 tier 2 (PLAN-300 §4.1): whether one normalized QUALIFIED capture
-   * is a canonical-known spelling of its simple name — the FQN families
-   * the repo already carries. The reuse is the arm-1 canonical predicate
-   * of {@code canonicalAnnotationOccurrences} (a fully-qualified canonical
-   * spelling resolves without imports); SPRING_PROXY/SPRING_ROUTE values
-   * are unreachable here (their simple suffixes sit in
-   * NON_QUALIFIER_ANNOTATIONS, preempted by tier 1).
+   * is a canonical-known spelling of its simple name — decided by TABLE
+   * MEMBERSHIP over the FQN families the repo already carries:
+   * {@code ArcVetoScanning}'s jakarta {@code @Vetoed} FQN,
+   * {@code CDI_PRODUCER_ANNOTATIONS}, and the
+   * {@code SPRING_BEAN_ANNOTATION_TYPES} values (REVIEW_300_01, finding 5:
+   * the earlier "arm-1 canonical predicate reuse" phrasing described the
+   * round-4 plan sketch, not this body — the arm-1 semantics coincide for
+   * every table-listed name, and a qualified spelling of a simple name
+   * OUTSIDE these tables falls to tier 3: the outcome-equivalence holds
+   * because every such table-free name whose simple key would arm a
+   * table-driven mint sits in {@code NON_QUALIFIER_ANNOTATIONS} (tier 1
+   * preempts) — SPRING_PROXY/SPRING_ROUTE values included). Unknown
+   * qualified annotations keep their qualifier family under tier 3's
+   * full-name identity.
    */
   private static boolean canonicalQualifiedAnnotationName(String capture, String simpleKey) {
     if (ArcVetoScanning.isCanonicalVetoedName(capture)) {

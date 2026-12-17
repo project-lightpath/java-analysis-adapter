@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.projectlightpath.analysis.java.JavacSourceSymbolIndex.AnnotationInfo;
@@ -464,14 +465,19 @@ final class WsQualifiedAnnotationNameTest {
     java.util.regex.Matcher spaced =
         SourceMetadataScannerState.CLASS_LITERAL.matcher("jakarta . x . Foo . class");
     assertTrue(spaced.find(),
-        "a ws-qualified class literal is visible to the capture");
-    assertEquals("jakarta.x.Foo", spaced.group(1).replaceAll("\\s+", ""),
-        "the captured name normalizes to the compact spelling");
+        "a ws-qualified class literal is visible to the maximal match");
+    assertEquals("jakarta.x.Foo",
+        SourceMetadataScannerState.classLiteralName(spaced.group()),
+        "the post-check names the literal's type, dot-normalized");
     java.util.regex.Matcher compact =
         SourceMetadataScannerState.CLASS_LITERAL.matcher("jakarta.x.Foo.class");
     assertTrue(compact.find());
-    assertEquals("jakarta.x.Foo", compact.group(1),
+    assertEquals("jakarta.x.Foo",
+        SourceMetadataScannerState.classLiteralName(compact.group()),
         "the compact twin is unchanged");
+    assertTrue(spaced.find() == false || spaced.group().isEmpty());
+    assertNull(SourceMetadataScannerState.classLiteralName("Foo"),
+        "a plain identifier match carries no class literal and declines");
   }
 
   // ------------------------------------------------------------------
@@ -539,6 +545,128 @@ final class WsQualifiedAnnotationNameTest {
   // cells; the scanner is where every widened regex is reachable)
   // ------------------------------------------------------------------
 
+  /**
+   * REVIEW_300_01 (impl-review finding 1): the tight-dot failure-input
+   * hang class against every pattern the change widened — the four
+   * non-possessive sites the reviewer probe-killed at 20s are now
+   * possessive/maximal; each must complete linearly and mint nothing.
+   */
+  @Test
+  @Timeout(20)
+  void tightDotHangClassCompletesOnEveryWidenedPattern() {
+    StringBuilder hostileImport = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostileImport.append(".a");
+    }
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hostileImport.toString()),
+        "explicit extractor: no-terminator tight-dot input completes, mints nothing");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                hostileImport + ".*;")
+            .isEmpty()
+            || SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                    hostileImport + ".*;")
+                .stream().allMatch(packageName -> packageName.startsWith("a.a")),
+        "on-demand extractor: the same input completes (a maximal legal "
+            + "package or nothing — never a hang)");
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource(hostileImport.toString())),
+        "CDI producer extractor: the hostile import completes with no CDI "
+            + "match (and no hang)");
+    StringBuilder hostileLiteral = new StringBuilder("a");
+    for (int index = 0; index < 2000; index++) {
+      hostileLiteral.append(".a");
+    }
+    java.util.regex.Matcher literal =
+        SourceMetadataScannerState.CLASS_LITERAL.matcher(hostileLiteral.toString());
+    assertTrue(!literal.find() || SourceMetadataScannerState.classLiteralName(
+            literal.group()) == null,
+        "class literal: no-terminator tight-dot input completes, mints nothing");
+  }
+
+  /**
+   * REVIEW_300_01 (impl-review finding 3): the capture family admits
+   * whitespace after `@` — `@ Named("a")` mints the same family as
+   * `@Named("a")`, and the spaced qualified spelling pairs its mirror.
+   */
+  @Test
+  void captureAdmitsPostAtWhitespace() {
+    assertEquals(
+        List.of("Named:a"),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@ Named(\"a\")"),
+        "whitespace after `@` is token separation (JLS 3.5): the capture "
+            + "family must not silently mint nothing");
+    assertEquals(
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@Named(\"a\")"),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@ Named(\"a\")"),
+        "the compact twin is byte-identical (R14)");
+    AnnotationInfo namedMirror =
+        new AnnotationInfo("jakarta.inject.Named", Map.of("value", "\"a\""));
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@ jakarta . inject . Named(\"a\")", List.of(namedMirror), false)
+            .orElseThrow()
+            .contains("Named:a"),
+        "the spaced post-`@` qualified spelling still pairs its mirror by "
+            + "canonical name");
+  }
+
+  /**
+   * REVIEW_300_01 (impl-review finding 2): the foreign-qualified
+   * Resource/bean-name value arms DECLINE (a declared delta of the (ii)
+   * class: on main the simple-suffix key minted `Resource:x` /
+   * bean-name families for `@demo.Resource(\"x\")`-shaped captures; the
+   * tier-1 NON_QUALIFIER suffix rule now suppresses them — fabrication
+   * removal, the contract-item-7 direction). Canonical spellings keep
+   * main's arms exactly.
+   */
+  @Test
+  void foreignQualifiedResourceAndBeanNameArmsDecline() {
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@demo.Resource(\"x\")"),
+        "a foreign qualified Resource never mints from its simple suffix");
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@com.acme.Bean(\"x\")"),
+        "a foreign qualified Bean never mints a bean-name family");
+    assertEquals(
+        List.of("Resource:x"),
+        SourceMetadataScannerTextLayer19.qualifierNames(
+            null, "@jakarta.annotation.Resource(name = \"x\")"),
+        "the CANONICAL qualified spelling keeps main's Resource arm "
+            + "exactly (tier 2 fall-through)");
+  }
+
+  /**
+   * REVIEW_300_01 (impl-review finding 7): the javac parameter-repair
+   * seam's post-GREEN state — a ws-qualified annotation on a parameter
+   * is consumed by the widened strip, so repair does NOT fire
+   * (pre-GREEN the strip residue triggered it; outcome-equivalent
+   * fact-source switch), while the suite-pinned `$`/Unicode repair
+   * triggers stay armed.
+   */
+  @Test
+  void repairSeamPostGreenState() throws IOException {
+    AnalysisContext context = quarkusContext("ws-qualified-repair", Map.of(
+        "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}",
+        "demo/Repair.java", """
+            package demo;
+            public class Repair {
+              public void configure(@jakarta . inject . Inject String service) {}
+            }
+            """));
+    JavacAnnotationAccess access =
+        JavacAnnotationAccess.of(new SourceMetadataScanner(context));
+    assertFalse(access.repairTriggered("@jakarta . inject . Inject String service"),
+        "the widened strip consumes the ws-qualified annotation: no "
+            + "repair (the javac-authoritative type stands)");
+    assertTrue(access.repairTriggered("String@$Ann[] x"),
+        "the `$`-shape repair trigger stays armed (suite-pinned direction)");
+    assertTrue(access.repairTriggered("@Ω String x"),
+        "the Unicode-name repair trigger stays armed");
+  }
+
   /** R1 e2e: a ws-qualified carrier correlates end-to-end like compact. */
   @Test
   void wsQualifiedCarrierCorrelatesEndToEnd() throws IOException {
@@ -569,13 +697,20 @@ final class WsQualifiedAnnotationNameTest {
    * R13 e2e: the adversarial ws-join shape must complete the WHOLE scan —
    * a StackOverflowError or hang out of the scanner is the contract's RED
    * (issue #300 stack-safety item) — and mint no fact for the hostile
-   * class, while a legal neighbor still correlates.
+   * class, while a legal neighbor still correlates. SIZING: 200 ws-joins
+   * — 3x above the {0,64} bound, so the truncation-decline runs through
+   * the full scan path. The contract's ~4000-segment probe is pinned at
+   * the PATTERN level (stackSafetyBoundedJoinsComplete, 3ms): at 4000
+   * the file's ADVISORY JAVAC compile needs ~4-6GB (probed: green at
+   * -Xmx6g in 15s, OOM at the parallel lane's 1.5GB slot budget) — a
+   * javac-lane-budget property, not a property of the regex layer under
+   * test.
    */
   @Test
   @Timeout(60)
   void adversarialJoinsCompleteTheWholeScan() throws IOException {
     StringBuilder hostile = new StringBuilder("@a");
-    for (int index = 0; index < 4000; index++) {
+    for (int index = 0; index < 200; index++) {
       hostile.append(" . b");
     }
     AnalysisContext context = quarkusContext("ws-qualified-hostile", Map.of(

@@ -222,7 +222,11 @@ final class JavacFrameworkQualifierFamilies {
       return mirror.canonicalName().equals(capture);
     }
     String mirrorName = JavacFrameworkAnnotations.simpleName(mirror);
-    if (mirrorName.equals(capture) || capture.endsWith("." + mirrorName)) {
+    // REVIEW_300_01: the `endsWith("." + mirrorName)` arm of the pre-#300
+    // rule is unreachable for SIMPLE captures (they contain no dot) —
+    // the qualified captures it served are routed to the canonical arm
+    // above; removed as dead code, behavior identical.
+    if (mirrorName.equals(capture)) {
       return true;
     }
     String prefix = asciiPrefix(mirrorName);

@@ -77,7 +77,12 @@ static Set<String> onDemandImportPackages(SourceFile sourceFile) {
 
   /** Parses explicit import names once per file. */
 static List<String> extractImportedNames(String source) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64})\\s*;")
+    Matcher matcher = Pattern.compile(// REVIEW_300_01 (impl-review finding 1): every quantifier POSSESSIVE — a
+    // non-possessive copy HANGS on tight-dot failure input (`import a` +
+    // `.a`×2000 with no `;`, probe-killed at 20s); the possessive failure
+    // is linear, and on-demand `.*` lines fail the required `;` at `*`
+    // exactly as the pre-#300 pattern did.
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64})\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
@@ -88,11 +93,23 @@ static List<String> extractImportedNames(String source) {
 
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64})\\s*\\.\\s*\\*\\s*;")
+    Matcher matcher = Pattern.compile(// REVIEW_300_01 (finding 1): possessive throughout (see above). The `*`
+    // rides IN the tail class so the maximal match spans the whole
+    // `package.*` body — the required `;` anchors the line, and the
+    // `.*` suffix is validated post-match (an explicit import that does
+    // not end in `.*` is skipped here, preserving the on-demand-only
+    // semantics of the pre-#300 pattern).
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:\\s*\\.\\s*[\\w.*]++){0,64})\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
-      packages.add(matcher.group(1).replaceAll("\\s+", ""));
+      // REVIEW_300_01: the maximal capture includes the `.*` suffix;
+      // only on-demand spellings become packages (an explicit import in
+      // the same capture is skipped, the pre-#300 semantics).
+      String imported = matcher.group(1).replaceAll("\\s+", "");
+      if (imported.endsWith(".*")) {
+        packages.add(imported.substring(0, imported.length() - 2));
+      }
     }
     return Collections.unmodifiableSet(packages);
   }

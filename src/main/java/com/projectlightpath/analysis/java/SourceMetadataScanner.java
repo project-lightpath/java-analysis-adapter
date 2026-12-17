@@ -146,7 +146,13 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     List<String> result = new ArrayList<>();
     Matcher literal = CLASS_LITERAL.matcher(interfaces.group(1));
     while (literal.find()) {
-      result.add(literal.group(1));
+      // #300 REVIEW_300_01: the maximal possessive match carries the
+      // whole `name.class` text; the post-check keeps the collection
+      // selective (plain identifiers decline).
+      String name = classLiteralName(literal.group());
+      if (name != null) {
+        result.add(name);
+      }
     }
     return List.copyOf(result);
   }

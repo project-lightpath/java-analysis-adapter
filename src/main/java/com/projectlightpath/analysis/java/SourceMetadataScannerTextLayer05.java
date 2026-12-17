@@ -21,9 +21,13 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 static boolean importsCdiProducer(SourceFile file) {
     // #300: ws-qualified imports are legal Java (JLS 6.5.2) and resolve
     // like the compact spelling; the capture is normalized (whitespace is
-    // always dot-adjacent) before the table lookups.
+    // always dot-adjacent) before the table lookups. REVIEW_300_01
+    // (finding 1): possessive throughout — the non-possessive copy HANGS
+    // on tight-dot failure input; the `*` rides in the tail class so the
+    // single pattern spans explicit and on-demand bodies (the pre-#300
+    // optional `.*` group, same capture semantics).
     Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64}(?:\\s*\\.\\s*\\*)?)\\s*;")
+            "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:\\s*\\.\\s*[\\w.*]++){0,64})\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;

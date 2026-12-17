@@ -498,3 +498,52 @@ statement before landing.
   (delta (iii) cancelled) — all decline/fabrication-removal direction
   or identity-precision; SIMPLE spellings are byte-identical (R14
   twins).
+
+## 9. GREEN-run and REVIEW_300_01 corrections (the plan follows the code)
+
+The GREEN run and the first adversarial implementation review
+(REVIEW_300_01, findings 1-9) corrected four §3/§4 designs; the code
+is authoritative, this section records the deltas:
+
+1. **The strip/discovery arms keep the pre-#300 ASCII identifier
+   classes** (`WS_QUALIFIED_NAME_ASCII`: lead `[A-Za-z_]`, word `\w` —
+   no `$`, no Unicode), NOT the JLS classes §3 sketched. The suite
+   pins `$`-truncated strip semantics as load-bearing
+   (`JavacResolverAccuracyTest:202` keeps `String@$Ann[]`;
+   `JavacFrameworkAnnotationMigrationTest:1014-1030` keeps
+   `@Named$k("y")` fields undiscoverable through INJECT_FIELD). The
+   `$`-boundary contract item is carried by the OCCURRENCE matcher
+   alone (full-name matching, JLS classes) — §8 gains this residual:
+   strips truncate at `$`, the javac path is authoritative for
+   `$`-shapes.
+2. **The tier dispatch preserves main's arm ORDER** (§4.1's
+   "tier dispatch" sketch returned before the Resource/bean-name value
+   arms, an undeclared delta): the guarded `:238` check runs
+   unconditionally at main's exact position; the ONLY qualified
+   special-case is `qualified && !canonical-known` → tier 1
+   (NON_QUALIFIER suffix → nothing) or tier 3 (full-name mint);
+   canonical-known qualified falls through to main's arms unchanged.
+   REVIEW_300_01 finding 2 extended delta (ii): foreign-qualified
+   `@demo.Resource("x")` / `@com.acme.Bean("x")` now decline (on main
+   the simple-suffix key minted `Resource:x`/bean-name families) —
+   same fabrication-removal class, pinned by its own cell.
+3. **Imports and CLASS_LITERAL are MAXIMAL-POSSESSIVE with post-match
+   checks**, not §3's "same collapsing-tail possessive fragment" with
+   required suffixes (a required dotted suffix cannot combine with
+   possessive tails — the tail eats the dot; the non-possessive copies
+   HUNG on tight-dot failure input, probe-killed at 20s, REVIEW_300_01
+   finding 1). The explicit-import extractor keeps the required `;`
+   (on-demand `.*` lines fail at `*` exactly as pre-#300); the
+   on-demand and CDI extractors fold `*` into the tail class and
+   post-check the `.*` suffix; CLASS_LITERAL matches maximal names and
+   `classLiteralName` post-checks `.class` (malformed names decline).
+4. **The capture family admits `@\s*`** (REVIEW_300_01 finding 3):
+   `@ Named("a")` is legal token separation and mints like
+   `@Named("a")`.
+5. The REFACTOR fold (finding 6) ran inside REVIEW_300_01: METHOD and
+   INJECT_FIELD splice `STRIP_ANNOTATION_NAME`; the import and class
+   literal sites document their own maximal patterns. The §4.4 census
+   disposition is recorded in RESOLUTION-300 (finding 8) rather than
+   the RED commit body; `canonicalQualifiedAnnotationName` is table
+   membership over the three FQN families (finding 5's javadoc
+   correction, in-code).
