@@ -60,14 +60,22 @@ the fact-level `javacRouteAbstentionDiagnostics` slot; the route
 lane's marker emission.
 **Surface (fresh)**: the resolution class + the scanner-state slot +
 the route-lane marker wiring. All rungs stub ABSTAIN.
+**Goal (adds the plain single-type-import entry-gate arm)**: the
+entry gate reads the site's import state — a SINGLE-TYPE import of
+the name binds it at the site (JLS 6.4.1's strongest import rung): a
+canonical FQN import ⇒ PROVEN_CANONICAL, a non-canonical one ⇒
+SHADOWED. This arm is definite at T-1 and needs no rung.
 **Acceptance cells** (pinnable at T-1): the abstention guard — a
-wildcard-bound simple name with no implemented rung NEVER mints a
-trusted route (marker present, route values untrusted); the poison
-wiring — an entry-gate UNKNOWN reaches the fact-level diagnostics
-slot with the exact reason; the marker rides the AFFECTED fact's
-evidence (callee-scoped assertion). The PROVEN baseline and the
-definite-exit poison cells land with the rungs that first produce
-definite exits (T-3, T-6).
+wildcard-bound simple name with no import and no implemented rung
+NEVER mints a trusted route (marker present, route values
+untrusted), pinned through a DURABLY-UNKNOWN fixture (the R18-5
+malformed import — never the stub, so the cell survives T-5/T-6);
+the single-type-import pair (canonical ⇒ trusted, non-canonical ⇒
+shadowed, no marker); the poison wiring — an entry-gate UNKNOWN
+reaches the fact-level diagnostics slot with the exact reason; the
+marker rides the AFFECTED fact's evidence (callee-scoped assertion).
+The PROVEN-no-competitor baseline lands with T-6 (needs every rung);
+the rung poison-flip cell lands in T-3.
 **Dependencies**: none. **Pitfalls**: the marker must ride the
 affected fact (never a global findFirst); the poison is collected at
 the entry gate, not re-derived per rung.
@@ -82,13 +90,17 @@ ancestor walk, and the child probe; the nearest-existing-ancestor
 discipline; the format-based archive contract (a readable .zip is
 consulted like a .jar); the UNIVERSE HEALTH GATE (a walk that cannot
 prove uniqueness — an unsearchable root can hide a second namesake —
-degrades definite verdicts to UNPROVABLE: the M-2 rule every later
-definite-emitting rung consults).
+degrades UNIQUENESS-DEPENDENT definite verdicts (rung-3 SHADOWED, the
+final PROVEN) to UNPROVABLE: the M-2 rule every later
+definite-emitting rung consults; POSITIVE rung-4/5 hits never
+degrade — a hit is a hit, the GROUP D ruling).
 **Acceptance cells**: the classfile shadow; the unsearchable-root /
 higher-ancestor / symlink-target / declared-entry-symlink family
 (R10-10, the round-13/14/15 records, R19-3, R20-1); the .zip parity
 (R10-11); the double-read race discipline (R18-11); the
-health-gate degradation cell (the round-12 M-2 shape).
+health-gate cells T-2 can pin at its own merge — the rung-5 UNREADABLE
+degrade (the R7-16/GROUP O shape) and the rung-8 PROVEN block. (The
+M-2 rung-3 interaction shape lives solely in T-3.)
 **Dependencies**: T-1. **Pitfalls**: permission-gated cells carry the
 privileged-user assumption; the reason evidence asserts the EXACT
 relative path (`unreadable_binary_lookup:demo/Path.class`) on the
@@ -109,12 +121,20 @@ unhealthy walk it degrades to UNPROVABLE (the M-2 interaction cell).
 identity cell; the duplicate-roots abstention (R11-2); the
 health-gate interaction; same-package vs single-type-import
 precedence; the poison flip (a rung-3 SHADOWED flipped to UNPROVABLE
-by an entry-gate UNKNOWN — T-1's poison becomes observable here).
+by an entry-gate UNKNOWN, pinned through a DURABLY-UNKNOWN gate
+fixture — the R18-7 Grand shape — so the cell survives T-5/T-6).
 **Dependencies**: T-1, T-2. **Pitfalls**: uniqueness is a COUNT,
 never a first-match.
 
-### T-4 — Rung 4: the extends-clause machinery and one-level inherited members
-**Goal**: the extends-clause reader — positional, depth-aware keyword
+### T-4 — The clause-parsing rung: extends clause, type-parameter clauses, and one-level inherited members
+**Goal**: the TYPE-PARAMETER clause machinery first — the
+`JavacTypeParameterClause` adapter discipline (the load-bearing
+round-1 M-1 rewrite): the sentinel mapping (no clause ⇒ empty;
+failed parse ⇒ ABSTAIN, never empty), the lazy-extraction gate, the
+`h ()`/overload anchor hardenings (R2-1/R2-8), the third adapter
+state (round-2), and the `<@Mark Path>` abstention fixtures with the
+valid TYPE_PARAMETER annotation and compilable shapes (the R22
+discipline) — then the extends-clause reader — positional, depth-aware keyword
 boundaries (`permits` only at a real clause boundary; `permits.Base`
 is a package name; `@Mark(1 < 2)` never poisons depth;
 `non-sealed`/`extends permitsBase` are single identifiers) — plus the
@@ -131,8 +151,11 @@ false SHADOWED on main for the interim).
 round-13/14 permits cells); the inherited shadow; the
 unenumerable-superclass abstention; the enclosing-chain lexical rung
 (P4/P8/P11b); `implements`-clause unenumerability; the R10-2
-intersection-bound pairwise cell (`<T extends A & B>` after an
-applied `@Query` — T-7 owns the applied-walk side).
+intersection-bound cell's CLAUSE side (`<T extends A & B>` — the
+type-parameter clause tolerates `&`; T-7 owns the applied-walk side);
+the JDK-4901280 header-scope rule and the occurrence-site rung keying
+(the inherited walk's scope rules — the machinery T-8's asymmetry
+sits on top of).
 **Dependencies**: T-1, T-2, T-3. **Pitfalls**: clause-slice grammar
 is probed empirically for the boundary classes (prefix/suffix
 overlap) per AGENTS — never by inspection.
@@ -155,9 +178,10 @@ for plain package-qualified top-level spellings; every other prefix
 shape (literal-`$` forms, dotted-nested, on-demand) ⇒ UNKNOWN until
 T-6 lands.
 **Acceptance cells**: the P2/P5/P7/P10 families; R10-5/6
-(the R10-6 cell sanctioned by the P18 receipt: its fixture declares
-a top-level type LITERALLY named `Holder$Inner` — the existing-test
-edit is receipt-sanctioned, PROVEN expectation unchanged);
+(the fixture declares a top-level type LITERALLY named `Holder$Inner`
+FROM THE START — the P18 javac receipt is the SPEC EVIDENCE that the
+$-form never names the nested type; the PROVEN expectation is the
+member-depth check through the resolved literal TypeInfo);
 R10-9 (the static-type import beats the same-package decoy —
 removing T-4's interim abstention); R21-3/4.
 **Dependencies**: T-1..T-4. **Pitfalls**: a FIELD never displaces a
@@ -167,8 +191,10 @@ type; an UNKNOWN kind abstains, never a FIELD fall-through.
 **Goal**: JLS 6.5.2 for dotted spellings — the first segment resolves
 as a type in scope (standard precedence, then the same-package
 ambiguity abstention, then the TYPE-IMPORT-ON-DEMAND candidates with
-the accessibility gate, the WHOLE dotted package captured, and a
-declared-binary head ABSTAINING as present-but-unenumerable); the
+the accessibility gate, the WHOLE dotted package captured (the
+round-21 fold-1 regex discipline — T-6 owns the on-demand package
+extraction), and a declared-binary head ABSTAINING as
+present-but-unenumerable); the
 tail walks DIRECT member types; the dotted form is STRUCTURAL (the
 package verbatim, only nesting joins convert; a literal `$` in one
 identifier never converts; the `$`-form is the internal binary name —
