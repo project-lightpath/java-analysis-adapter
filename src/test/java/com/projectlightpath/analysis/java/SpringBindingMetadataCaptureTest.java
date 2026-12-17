@@ -3946,6 +3946,33 @@ class SpringBindingMetadataCaptureTest {
             + " emit");
   }
 
+  /** H74b: a NON-PUBLIC @Autowired constructor abstains rather than
+   *  substituting a public overload (PR-315 review).
+   *  AutowiredAnnotationBeanPostProcessor treats every @Autowired
+   *  constructor as a candidate whatever its visibility; when the marked
+   *  candidate is non-public, Spring ran IT — attributing the sole public
+   *  overload's parameters fabricates a constructor that did not run. */
+  @Test
+  void h74bAutowiredNonPublicConstructorAbstainsNotSubstitutes() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.Service", new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Service {\n"
+                + "  @Autowired(required = false)\n"
+                + "  private Service() {}\n"
+                + "  public Service(Repo repo) {}\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "Spring ran the private @Autowired constructor — the public"
+            + " overload's parameters must not be attributed");
+  }
+
   /** H97: Spring's ObjectFactory injection points abstain — Spring
    *  supplies its OWN deferred resolver; the injected object is never the
    *  bean the erased lookup matches (CodeRabbit round-23). PR-315 review:
