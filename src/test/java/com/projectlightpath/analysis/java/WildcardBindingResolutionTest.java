@@ -2641,19 +2641,21 @@ final class WildcardBindingResolutionTest {
         "an argument-carrying annotation on the declarator never makes"
             + " the segment prefix dirty: the field imports — PROVEN");
   }
-  /** R10-6: the prefix `other.Holder$Inner` resolves its OWN TypeInfo for the member-depth check. RED. */
+  /**
+   * R10-6/R20 (re-derived under the P18 javac receipt): the prefix
+   * `other.Holder$Inner` names a type LITERALLY named `Holder$Inner`
+   * — javac 17 rejects the $-form as a reference to the NESTED type
+   * (`cannot find symbol: class Holder$Inner`), so the prefix
+   * resolves its OWN top-level TypeInfo for the member-depth check
+   * (the round-10 machinery unchanged, the fixture corrected).
+   */
   @Test
   void dollarNamedPrefixResolvesOwnType() throws IOException {
     Path root = root("dollar-prefix-own-type");
-    write(root, "other/Holder.java",
-        "package other;\npublic class Holder {\n"
-        + "  public static class First {\n"
-        + "    public static class Inner { }\n"
-        + "  }\n"
-        + "  public static class Inner {\n"
-        + "    private @interface Path { String value() default \"\"; }\n"
-        + "    public static String Path = \"f\";\n"
-        + "  }\n"
+    write(root, "other/Holder$Inner.java",
+        "package other;\npublic class Holder$Inner {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static String Path = \"f\";\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
