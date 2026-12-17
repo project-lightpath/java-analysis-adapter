@@ -250,6 +250,36 @@
     "classification": "config-noise",
     "fingerprint": "fb87ad672d19258ef37f7bd9606c1b63a99ac9baf0d7f88726ce29c250ea5c60",
     "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "d885bb371c149979b2b59d57b8c68eeb8da1979b74e6e36726835c963e1504a9",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "448c977d9f465c28ca08562a946def3d4acbb1779d9471a1c487f647e3306445",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "ec9ff1f2d56b136d92475b23bfac4943082ea840cfd3e436c545fb2811d46f65",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "e6e4386d286f95f278458474eabe577d43f357e8bf381074ff304e02597b62e1",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "00df51ed31aa10921dfce50227985c1c8932fab25c9ce2259b9ea72efec84423",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "444391a5d4b0672aa43e7b0e4c3240f51b3fab964339d10d7c063510d7f5b833",
+    "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
    }
   ],
   "includeTests": false,
