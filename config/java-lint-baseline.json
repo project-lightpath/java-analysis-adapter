@@ -280,6 +280,16 @@
     "classification": "config-noise",
     "fingerprint": "444391a5d4b0672aa43e7b0e4c3240f51b3fab964339d10d7c063510d7f5b833",
     "rationale": "#264 CodeRabbit round 19: the WBU metrics shifted with the ambiguous-head abstention, the containment-chain dotted form (a literal `$` identifier never converts), and the undeterminable-declared-entry discrimination \u2014 one degenerate-TCC all-static consult surface (the ISR split precedent), pinned by the round-19 cells (ambiguousHeadAbstains, the literal-$ type-name pair, declaredEntrySymlinkIsLookupFailure). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "ba1745f91edddda2a5e77926ff31808c8e10e7ae4affa0d984185d83c9f149e9",
+    "rationale": "#264 CodeRabbit round 20: the WBU metrics shifted down with the dotted-only source-spelling match (the $-form is internal \u2014 a source `Outer$Base` never names the nested type; the P18 javac receipt). Pinned by the round-20 dollar-spelling pair and the re-derived R10-6 cell. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "9a1c23f1355265212cb6c4f18cec5d6a17b5ab300e10b807d59f673028015818",
+    "rationale": "#264 CodeRabbit round 20: the WBU metrics shifted down with the dotted-only source-spelling match (the $-form is internal \u2014 a source `Outer$Base` never names the nested type; the P18 javac receipt). Pinned by the round-20 dollar-spelling pair and the re-derived R10-6 cell. Measured under the pinned Temurin 17 (#64)."
    }
   ],
   "includeTests": false,
