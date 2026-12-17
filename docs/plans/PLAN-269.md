@@ -45,7 +45,7 @@ sanctions these edits (AGENTS zero-edit rule).
   both boundary probes. A generated effective identity excludes the bean
   from `activeAppBeans` as well (no row, no loop-2 ownership — uniform
   rule, round-2 finding 6). Note: `normalize()` mangles a source-named
-  `A$$B` into the unjoinable `demo.A.B` — a pre-existing F4 gap; H33a
+  `A$$B` into the unjoinable `demo.A..B` — a pre-existing F4 gap; H33a
   pins the abstention boundary only, not an end-to-end join (round-2
   finding 8).
 - **Factory-shaped bean.** A bean whose definition's `getBeanClassName()`
@@ -223,8 +223,11 @@ row `active:true`; this is the demo-acceptance carrier, round-2 finding
 4), **H29c** (factory instance absent → abstain, reworked per the
 CodeRabbit re-review follow-up), **H29d**
 (plain `FactoryBean`, no inbound edge → no row), **H30** (binding to a
-factory product with the edge → emits; binding to an edge-less factory
-product → abstains, siblings survive).
+factory product with the edge → emits; binding to a factory product
+whose product is NON-singleton (factory `isSingleton()` false) →
+abstains, siblings survive — the binding edge always supplies the
+inbound edge, so an edge-less binding target is unconstructible; see
+the H30 matrix entry).
 
 ### CR4 (Major, line 250) — `declaringType` serialized from the CGLIB-enhanced class
 
@@ -509,12 +512,16 @@ sources compile afterwards (also `--release 8`, unchanged for them).
 1. CGLIB-enhanced factory PRODUCT with proxyTargetClass: abstained via
    the generated-name rule — no metadata rather than a wrong identity.
 2. Single UNQUALIFIED member, same-type `@DependsOn` contradiction
-   (CR6): unreachable through the observable surface after Rules A-D
-   (including the meta-annotation qualifier level) — EXCEPT custom
+   (CR6): Rules A-D remove the factory-constructor, multi-member,
+   non-candidate, and qualifier-filtered paths (including the
+   meta-annotation qualifier level) but are not proof that injection
+   occurred — the surviving shape (an eligible same-type candidate
+   plus a dependency edge existing while the member was genuinely not
+   injected) remains possible through this surface, and custom
    qualifier types registered on a custom
    `QualifierAnnotationAutowireCandidateResolver` with no
-   meta-annotation link, which this surface cannot see (the CR6
-   section's v6 residual names the same escape); documented.
+   meta-annotation link are undetectable (the CR6 section's v6
+   residual names both); documented.
 3. Factory-shaped beans as INJECTION OWNERS and edge-less
    non-eager factory products: abstained/unprovable (the safe
    direction — no row is emitted). Two FALSE-ACTIVE outcomes: a
@@ -622,7 +629,8 @@ eager flag alone does not establish product activity for such beans;
 registration TIME (before vs after the eager pass) is unobservable
 through the ConfigurableListableBeanFactory read surface. The
 eager-flag path is retained for pre-refresh registrations — the
-overwhelmingly common case (H29a/H29b pin it) — and the
+overwhelmingly common case (H29a pins the eager path; H29b the
+inbound-edge path) — and the
 late-registration shape is a FALSE-ACTIVE residual (round-24
 distinction: the harness can emit `active:true` even when the product
 was not created — not a safe abstention), tracked in **#287** (the

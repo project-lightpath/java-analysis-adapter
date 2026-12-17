@@ -62,10 +62,14 @@ activeness, or attribution the observed surface does not prove.
 
 1. CGLIB-enhanced factory products (proxyTargetClass): abstained via the
    generated-name rule — no metadata rather than a wrong identity.
-2. Single unqualified member with a same-type `@DependsOn` edge: closed
-   by Rules A-D except qualifier types registered on a custom
-   `QualifierAnnotationAutowireCandidateResolver` with no
-   meta-annotation link (undetectable through this surface).
+2. Single unqualified member with a same-type `@DependsOn` edge:
+   Rules A-D remove the factory-constructor, multi-member,
+   non-candidate, and qualifier-filtered paths but are not proof that
+   injection occurred — the surviving shape (an eligible same-type
+   candidate plus a dependency edge while the member was genuinely
+   not injected) remains possible, and qualifier types registered on
+   a custom `QualifierAnnotationAutowireCandidateResolver` with no
+   meta-annotation link are undetectable through this surface.
 3. A caller that registers a PLAIN-NAME dependency without creating the
    product (round-20 correction: a recorded `&widget` edge does NOT
    match the plain `widget` name — `registerDependentBean` resolves
