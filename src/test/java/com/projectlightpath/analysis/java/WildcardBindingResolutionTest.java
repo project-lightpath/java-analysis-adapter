@@ -2358,6 +2358,34 @@ final class WildcardBindingResolutionTest {
             + " the same-package classfile shadows — SHADOWED");
   }
 
+  /**
+   * R10-2: `<T extends java.io.Serializable & Runnable>` — the
+   * intersection bound after a directly applied `@Query` keeps the
+   * string-query target. RED (today the walk rejects `&` and the
+   * query annotation is lost).
+   */
+  @Test
+  void r10IntersectionBoundAfterAppliedQueryKeepsTarget() throws IOException {
+    Path root = springRoot("r10-intersection-bound/src/main/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/Repo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface Repo
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select a from Account a")
+          <T extends java.io.Serializable & Runnable> java.util.List<Account> lookup();
+        }
+        """);
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.Repo#lookup"),
+        "the applied @Query with an intersection-bounded type parameter"
+            + " keeps the string-query reroute; facts: " + facts.frameworkFacts());
+  }
+
+
   /** R10-12 (guard hardening): the local-class fixture emits NO route facts at all. */
   @Test
   void localClassFixtureEmitsNoRouteFacts() throws IOException {
