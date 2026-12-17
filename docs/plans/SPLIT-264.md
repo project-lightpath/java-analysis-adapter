@@ -1,0 +1,137 @@
+# SPLIT-264 — the PR #286 breakdown (sub-issue bodies, pre-approval draft)
+
+Source of record: the CI-green tree at `90c805ef`+ on
+`issue-264-cross-file-resolution` (all three gates green; the 159
+commits squash at merge). Methodology: the #243/#280 split (Engram
+"PR split methodology"). Sequential merges — each sub-PR branches off
+main AFTER its predecessor merges, carries ONE squashed commit of its
+domain's final state, and diffs against main (budget-full reviews).
+
+Parent: issue #264. PR #286 stays OPEN until the in-flight CodeRabbit
+verification pass resolves the 3 pending threads — its findings are
+routed into these bodies before any branch is cut (never split
+mid-verification).
+
+---
+
+## SUB-ISSUE 1 — the wildcard-binding resolution engine (PR A)
+
+**Scope**: the JLS 6.4.1 adjudication ladder, its full-universe
+consults, its clause parser, the scanner seams it consumes, and the
+route/veto/repository lane arms that observe it.
+
+**Production files** (17):
+- `WildcardBindingResolution.java` (+665) — the ladder
+- `WildcardBindingUniverse.java` (+946) — rungs 3-5, containment, the binary tri-state
+- `WildcardBindingSuppliers.java` (+845) — rung 6 + the kind gate
+- `JavacTypeParameterClause.java` (+136) — the shared clause parser
+- `SourceMetadataScanner.java` (+28) — the fact-level lookup-failure slot
+- `SourceMetadataScannerState.java` (+7) — the AnnotationOccurrence offsets
+- `SourceMetadataScannerTextLayer05.java` (+4), `...TextLayer06.java` (+11), `...TextLayer09.java` (+230) — the import extractors + the applied-position walk
+- `SourceMetadataScannerRepositoryLayer.java` (+38/−49) — the ladder seam + prose
+- `SourceMetadataScannerConfigurationLayer.java` (+8)
+- `AnnotationSurfaceRegistry.java` (+4), `AnnotationSurfaceWildcard.java` (+153/−92) — the route lane's widened arms
+- `FrameworkRouteScanning.java` (+24/−16), `FrameworkRouteValues.java` (+24/−19)
+- `ArcVetoScanning.java` (+28/−10) — the veto wildcard arm
+- `FrameworkConditionProfileValues.java` (+9/−7)
+- `config/java-lint-baseline.json` (+35) — the reviewed degenerate-TCC entries
+
+**Test files**:
+- `WildcardBindingResolutionTest.java` (+2814) — ALL ~100 cells and
+  every harness helper (root/springRoot/quarkusRoutes/analyzeSpring/
+  compileClasses/delegationFacts*). Every cell exercises engine
+  surfaces through the route/veto/repository seams this PR owns.
+- `GeneratedRouteMediaSurfaceMatrixTest.java`, `GeneratedRouteMethodValueSurfaceMatrixTest.java` — the two marker flips.
+- `FrameworkEntrypointFactsTest.java` — HUNK CONTRACT: this PR carries
+  ONLY the `k53VetoedWildcardImportSuppresses` flip (a behavioral
+  consequence of the veto wildcard arm; main's k53 asserts EMITS and
+  would fail without it). Every other FES-test hunk routes to
+  sub-issue 2.
+
+**Routed CodeRabbit threads** (this PR's files, all dispositioned on
+the source branch; re-land the receipts in the sub-PR's plan):
+rounds 4/6/7/8/9 on WBS, WBU, WBR, JTPC, TextLayer05/06/09,
+RepositoryLayer, ArcVeto, RouteScanning — incl. the kind-gate
+probe-backed split (P2c/P2d/P7/P10), the lexical rung (P4/P8/P11b),
+the containment walks, the hiding rules, the field declarator
+discipline, the rung-5 tri-state + the parent-traversable ancestor
+walk, the import normalization, the entry-gate poison
+(CR-…148 preserved, the P15a receipt).
+
+**Dependencies**: none (branches off main).
+**Gates**: adapter-test / java-lint / adapter-coverage, sequential on helios08.
+**Pitfalls** (bake into the sub-PR): CodeRabbit re-finds receipted
+residuals unless a reply cites this sub-issue; it probes its own
+examples (never disposition by inspection); it reads assertion
+messages and javadocs for stale prose; the strict-scan
+value-admission, the ISR `$`-split walk, and the R7-2 memoization are
+DISPOSITIONED residuals carried by the parent — cite them, never
+re-fix them in a review round.
+
+---
+
+## SUB-ISSUE 2 — the FES/veto widened occurrence arms (PR B)
+
+**Scope**: the framework-entrypoint lane's wildcard admission — the
+applied-position selection with the repeatable-container carve-out —
+and the e2e scenario pinning it.
+
+**Production files** (2):
+- `FrameworkEntrypointScanning.java` (+94/−34) — the containerNames
+  registry, the OccurrenceQuery wiring, the parameter-applied observer
+  mode
+- `EntrySurfaceCoverageLedger.java` (+56/−23) + `docs/entry-surface-coverage.md` (+1)
+
+**Test files**:
+- `FrameworkEntrypointFactsTest.java` (+607/−13, EXCEPT the k53 hunk):
+  the r4/r7 cells (annotation values, containers, observers, the
+  Vetoed boundary), `wildcardImportListenerIsResolved`, the walk
+  guards, the residual guard.
+- e2e: the `wildcard-import-decline` → `wildcard-import-resolution`
+  rename (5 fixture files + expected-facts).
+
+**Routed CodeRabbit threads**: 4945379055 (the value-nested listener
+Major), 4952692850 (@Observes), 4952692857 (container identity),
+4948581737 + round-5 (the container-applied refinement), the r7
+observer/boundary cells.
+
+**Dependencies**: sub-issue 1 (branches off main after PR A merges —
+FES calls the engine from its first line).
+**Gates**: as above.
+**Pitfalls**: the container carve-out requires the IMMEDIATELY
+enclosing container to be applied (round-5) and its identity proven
+(round-7 L) — both pinned; the observer lane's parameter block is
+F1-masked (value-nested shapes are mask-pinned, the anchor cells are
+the live ones).
+
+---
+
+## SUB-ISSUE 3 — the #264 documentation (PR C)
+
+**Scope**: the plan and resolution records receipting the whole arc.
+
+**Files** (3):
+- `docs/plans/PLAN-264.md` (+682)
+- `docs/plans/PLAN-264-coderabbit.md` (+917)
+- `docs/resolutions/RESOLUTION-264.md` (+338)
+
+**Dependencies**: merges LAST (receipts the merged state of PRs A and
+B). Documentation-only — no red-first cell per AGENTS.
+**Pitfalls**: receipts must describe the COMMITTED trees of the
+sub-PRs (adjust the commit hashes at merge time), never the dying PR's
+working tree.
+
+---
+
+## Cross-cutting checklist (parent #264)
+
+- [ ] The verification pass on PR #286 resolves/updates the 3 pending
+      threads BEFORE the PR closes; its findings route into these bodies.
+- [ ] The partition is a partition: every diff hunk of #286 lands in
+      exactly one sub-PR; the k53 hunk is the only cross-file contract.
+- [ ] Every routed thread appears in exactly one sub-issue's receipt list.
+- [ ] Sub-PR gates run on helios08 sequentially (no concurrent make).
+- [ ] Fold → COMMIT → mutate; verify folds by `git diff | grep -c '^@@'`,
+      never a script's success message; force-clean recompiles between steps.
+- [ ] The owner-flagged escalations (CR-…954's three-lane surface, §1a,
+      the dispositioned residuals) carry on the parent issue, not the sub-PRs.
