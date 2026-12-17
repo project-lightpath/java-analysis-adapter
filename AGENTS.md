@@ -3,7 +3,7 @@
 Guidance for AI agents reviewing and changing this repository. This is a
 living document: when a review cycle reveals a new failure class, add it here.
 
-## PR granularity (lesson from #243, 2026-12-14)
+## PR granularity (lesson from #243, 2026-12-14; HARD THRESHOLD added 2026-12-17 from the #280 post-mortem)
 A multi-item issue split into ONE PR accumulates its TDD receipts
 (RED/GREEN/REFACTOR/EVIDENCE per finding) across every review round:
 #243 reached 117 commits and nine CodeRabbit rounds before merging.
@@ -21,6 +21,35 @@ was too big. Chunk instead:
   diff against the bot's per-PR Fair-Usage budget.
 - Never split a PR mid-review-loop: the bot's thread resolutions and
   receipts are anchored to the PR and cannot move.
+
+**HARD WARNING (the #280 lesson, 2026-12-17): a PR whose diff exceeds
+~2k lines, or whose review loop passes ~10 CodeRabbit rounds, is at
+risk of entering a self-sustaining review loop — every fix spawns
+follow-up findings against a re-read of the entire diff, receipts
+accumulate on anchors that cannot move, and the loop has no natural
+terminus inside the PR.** #280 reached 124 commits and 18 rounds
+before the owner closed it unmerged and split its CI-green tree into
+four stacked domain PRs driven by sub-issues (#300-#303 under #243).
+The split methodology is receipted in Engram (query: "PR split
+methodology") — the load-bearing rules, each learned the hard way:
+- Slice the CI-green reference tree into one-squashed-commit domain
+  PRs; never redo reviewed work.
+- Sub-issues under the parent issue, scope captured BEFORE cutting;
+  cell/test ownership by METHOD NAME, never bare K-ids.
+- Hunk-level ownership contracts for shared files; compile-dependency
+  call-graph closure traced before cutting (a "3-helper" hoist was
+  really 18 methods + a constant across 6 files).
+- Two adversarial review rounds on the ISSUE BODIES themselves (then
+  a cross-boundary pass) before cutting any branch — ~2 hours that
+  preempts dozens of bot rounds.
+- Pitfall sections per sub-issue (the bot's re-finding patterns:
+  receipted residuals need tracker-issue links; it probes its own
+  examples by run; "bounded by contrivedness" never survives its
+  verify step; it reads assertion messages for stale prose).
+When you notice the loop shape (rounds that never reach zero
+findings, a diff nobody can hold in mind, threads re-raising
+receipted residuals), STOP and propose the split to the owner —
+do not spend another round fixing into the spiral.
 
 ## Standing CodeRabbit resolution loop (owner prompt of record, 2026-12-15)
 The owner's standing prompt for addressing unresolved CodeRabbit threads on
