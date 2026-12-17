@@ -800,6 +800,164 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
+   * R21-3: a field named `R$static` is NOT a static field — the kind
+   * gate's keyword match uses Java-identifier boundaries, so the
+   * instance field never reads as an accessible static field.
+   * RED before: `\\bstatic\\b` matched inside the identifier, the
+   * FIELD verdict freed the canonical, and the ladder fabricated a
+   * PROVEN.
+   */
+  @Test
+  void dollarInsideIdentifierIsNotStatic() throws IOException {
+    Path root = root("dollar-not-static");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public R$static Path;\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the instance field `R$static Path` is not static: the kind gate"
+            + " abstains (UNKNOWN) — the marker, never a fabricated FIELD");
+  }
+
+  /**
+   * R21-4: a field's TYPE named `publicType` is not the `public`
+   * modifier — the package-private field is not importable
+   * cross-package. RED before: `contains(\"public\")` matched the
+   * type identifier and the FIELD verdict fabricated a PROVEN.
+   */
+  @Test
+  void typeIdentifierIsNotAPublicModifier() throws IOException {
+    Path root = root("type-not-public");
+    write(root, "other/publicType.java",
+        "package other;\npublic class publicType { }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  static publicType Path;\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the package-private field (its type spelled publicType) is not"
+            + " accessible cross-package: the kind gate abstains — the"
+            + " marker, never a fabricated FIELD");
+  }
+
+  /**
+   * R21-5: DUPLICATE declared roots for the on-demand prefix — the
+   * ambiguity SUPPLIES (the abstention direction), never falls to the
+   * binary fallback's fabricated PROVEN.
+   */
+  @Test
+  void duplicateOnDemandPrefixAbstains() throws IOException {
+    Path root = root("duplicate-on-demand-prefix");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/HolderAgain.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the AMBIGUOUS on-demand prefix supplies: UNPROVABLE with the"
+            + " marker, never a fabricated PROVEN over the unprovable"
+            + " competitor");
+  }
+
+  /**
+   * R21-6: the head from an ON-DEMAND import beats a same-named
+   * package — `import other.*;` + `extends Outer.Base` binds
+   * other.Outer.Base (the nested member's Path shadows), never the
+   * package Outer's Base. RED before: the package reading resolved
+   * the wrong Base and the wildcard was PROVEN.
+   */
+  @Test
+  void onDemandHeadBeatsSameNamedPackage() throws IOException {
+    Path root = root("on-demand-head");
+    write(root, "other/Outer.java",
+        "package other;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "Outer/Base.java",
+        "package Outer;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the on-demand-imported other.Outer wins over the same-named"
+            + " package: its nested Base's member shadows — SHADOWED,"
+            + " no marker");
+  }
+
+  /**
+   * R21-6 (ambiguity): TWO on-demand packages both supplying the head
+   * — the ambiguity abstains (the marker), never a first-match pick.
+   */
+  @Test
+  void ambiguousOnDemandHeadAbstains() throws IOException {
+    Path root = root("ambiguous-on-demand-head");
+    write(root, "one/Outer.java",
+        "package one;\npublic class Outer { }\n");
+    write(root, "two/Outer.java",
+        "package two;\npublic class Outer { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import one.*;\n"
+        + "import two.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "two on-demand packages supply the head: the ambiguity"
+            + " abstains with the marker");
+  }
+
+  /**
    * R21-9 (the method-scope CONTROL): a VALID TYPE_PARAMETER
    * annotation on a benign `<T>` — the clause parses (annotation
    * stripped, T read) and the wildcard @Path is PROVEN. A parser that
