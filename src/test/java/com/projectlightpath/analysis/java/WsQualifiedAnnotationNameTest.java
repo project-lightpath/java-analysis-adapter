@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.projectlightpath.analysis.java.JavacSourceSymbolIndex.AnnotationInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.MethodInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.Timeout;
 final class WsQualifiedAnnotationNameTest {
 
   private static final AtomicInteger SYNTHETIC = new AtomicInteger();
+
+  @org.junit.jupiter.api.io.TempDir Path temp;
 
   private static SourceFile syntheticSource(String source) {
     String structural = JavaSourceText.stripComments(source);
@@ -528,5 +532,101 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of(), SourceMetadataScannerTextLayer09.annotationOccurrences(
             edge65.toString(), "Named"),
         "65 ws-joins stop mid-name: the truncated shape declines");
+  }
+
+  // ------------------------------------------------------------------
+  // E2E — full-scanner cells (the analyze-path equivalents of the unit
+  // cells; the scanner is where every widened regex is reachable)
+  // ------------------------------------------------------------------
+
+  /** R1 e2e: a ws-qualified carrier correlates end-to-end like compact. */
+  @Test
+  void wsQualifiedCarrierCorrelatesEndToEnd() throws IOException {
+    AnalysisContext context = quarkusContext("ws-qualified-e2e", Map.of(
+        "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}",
+        "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}",
+        "demo/WsCarrier.java", """
+            package demo;
+            @jakarta . enterprise . context . ApplicationScoped
+            public class WsCarrier {
+              @jakarta . inject . Inject private String field;
+            }
+            """));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    assertTrue(scanner.beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+            .anyMatch(bean -> bean.candidateId().equals("demo.WsCarrier")),
+        "the ws-qualified @ApplicationScoped spelling admits the bean "
+            + "candidate exactly like the compact spelling");
+    assertTrue(scanner.injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+            .anyMatch(point -> point.member().equals("field")),
+        "the ws-qualified @Inject member is discoverable");
+  }
+
+  /**
+   * R13 e2e: the adversarial ws-join shape must complete the WHOLE scan —
+   * a StackOverflowError or hang out of the scanner is the contract's RED
+   * (issue #300 stack-safety item) — and mint no fact for the hostile
+   * class, while a legal neighbor still correlates.
+   */
+  @Test
+  @Timeout(60)
+  void adversarialJoinsCompleteTheWholeScan() throws IOException {
+    StringBuilder hostile = new StringBuilder("@a");
+    for (int index = 0; index < 4000; index++) {
+      hostile.append(" . b");
+    }
+    AnalysisContext context = quarkusContext("ws-qualified-hostile", Map.of(
+        "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}",
+        "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}",
+        "demo/Hostile.java", """
+            package demo;
+            """ + hostile + """
+            public class Hostile {
+              @jakarta.inject.Inject private String field;
+            }
+            """,
+        "demo/Neighbor.java", """
+            package demo;
+            @jakarta.enterprise.context.ApplicationScoped
+            public class Neighbor {}
+            """));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    assertTrue(scanner.beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+            .noneMatch(bean -> bean.candidateId().equals("demo.Hostile")),
+        "the above-bound ws-qualified shape mints no fact");
+    assertTrue(scanner.beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+            .anyMatch(bean -> bean.candidateId().equals("demo.Neighbor")),
+        "the legal neighbor still correlates");
+  }
+
+  private AnalysisContext quarkusContext(String id, Map<String, String> files)
+      throws IOException {
+    Path root = temp.resolve(id);
+    Path sourceRoot = root.resolve("src/main/java");
+    for (Map.Entry<String, String> entry : files.entrySet()) {
+      Path file = sourceRoot.resolve(entry.getKey());
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, entry.getValue());
+    }
+    return AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("ws-qualified-annotation-name-test")
+        .javaRelease(17)
+        .repositoryRoot(root)
+        .applicationClasses(root.resolve("classes"))
+        .selectedProfile("test")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
   }
 }
