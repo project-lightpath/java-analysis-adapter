@@ -1,202 +1,267 @@
 {
-  "cpd": {
-    "findings": [],
-    "minimumTokens": 100,
-    "pmdVersion": "7.17.0"
-  },
-  "pmd": {
-    "findings": [
-      {
-        "classification": "config-noise",
-        "fingerprint": "951df7b2c47f50c4c3ff7ad423e6f95e9b4133c7bba4a1c18c04f54c45f1bda5",
-        "rationale": "#264 CodeRabbit rounds 2-7: the record's total cyclomatic complexity crossed 129 with the B-prime annotation skip and the round-7 literal-mask fallback beside the hardened parse (the no-arg anchor). The record is the #263-era fail-closed clause parser \u2014 a single cohesive protocol (anchor, annotation skip, boundary scan, balanced clause, fail-closed abstention); the degenerate-TCC record shape is the #244 precedent. Covered by the javac-lane tests plus the #264 wildcard cells."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "144bde992ed9d67132c240ccda909b1526f31ac653e8e16874af5846c4e36a32",
-        "rationale": "#264 CodeRabbit rounds 4-8: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 181 with the rung-5 tri-state, the extends-slice fix, the rung-4 hiding rule, and the extracted binary ancestor walk. One universe-consultation surface over one walk, not separable state machines (the ISR split precedent). The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
-        "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
-        "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
-        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "592874351e49201189a31737b98093a2fbb594ef9891812507279f1bb3efc16b",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "92c13ebd77f2e0646d798fb93a467e4b1fa4f7184fdb8dd040f87a51b5866559",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "9d44220341319b3a45f2b74a8e2f50a063998cd0c6865f2ae349c5e256510d9a",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "b51db80c5392e5c0f6f34647ff5620ac168bca6bce09af0b10995aaf3594b557",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "c5d17d98bba98c77c3b139fbbaa789f74605a465028de1a8ee1c24211dc4a6a7",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "266598001126d65ff3249561cd869c236ce6085b3cbd71240e69eb9ada8ae84a",
-        "rationale": "#264 CodeRabbit rounds 4-13: the class-level cyclomatic complexity (226) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "65fdb595cf23a73649ae3a76f6ec3841dd03cc341afdd067bdb16a5e1295eda8",
-        "rationale": "#264 CodeRabbit round 4: enclosingInheritedScopeType (complexity 16) is the GROUP E lexical rung's enclosing-level inherited-member consult - extends-clause parse, the standard-resolution recursion, duplicate abstention, and the inheritance-visibility check are one JLS 6.4.1 scope rule; the P8/P11b javac receipts and the r4EnclosingInheritedMemberResolvesAtNestedExtends cell pin every arm."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "3fb9ea13cab0eaccddb9f5b147dbd2e3e7bf0ddbd7992da565aa12b057d7f1f9",
-        "rationale": "#264 CodeRabbit rounds 7-11: the class-level cyclomatic complexity (183) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator grammar with the annotation-strip, the tri-state lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "26f50c4756d0b02a4ebab430fb487a68ef33db811ddd08898083da4763472b4c",
-        "rationale": "#264 CodeRabbit round 4: appliedScanStep (complexity 15) is the applied-position walk's per-character step - the ordered terminal/vocabulary check of the R4-1 selection (the round-5 fold-3 enumeration); each branch is one vocabulary token, the fail-closed default is the invisible-skip discipline, and the r4AppliedWalkVocabularyGuards cells pin the accepted shapes."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "ab8880482cafc18672cf5d466a1a575c540342212f633db5bb41f7dff0fab0ac",
-        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 93 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "3eaef6c63dfe9660d2d574e758a578b2d58d28f952e51f8cdd587492caf381b6",
-        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 169 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "0941bac17467bcdc116d4946d4e866bb695c96c7a293e3a89416ba8acc6250e6",
-        "rationale": "#264 CodeRabbit rounds 4-12: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "5a6fed13a6a0df3df3ada16016fb710ab2cdc29d2025d234967aa0d552e2194f",
-        "rationale": "#264 CodeRabbit rounds 4-12: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "45bdc9a3b2dd698bc2a2b943b9fa3a32d63d06f1964fe6f7acd4f927ef694c44",
-        "rationale": "#264 CodeRabbit rounds 11-13: binaryEntryState (cognitive 20) is the tri-state binary lookup \u2014 the entry-root gate, the ancestor-chain existence probe (the round-12/13 both-false shapes), the ancestor walk, and the format-based archive consult; one lookup protocol, the fact-level failure slot carrying every failure. Measured under the pinned Temurin 17."
-      }
-    ],
-    "includeTests": false,
-    "minimumPriority": 3,
-    "pmdVersion": "7.17.0",
-    "rulesetSha256": "780ee85ac689a3a9b651d08bda79ac36ac2f6983156510322e099a683e71f83f",
-    "rulesets": [
-      "config/pmd-production.xml"
-    ],
-    "sourceScope": [
-      "src/main/java"
-    ]
-  },
-  "schemaVersion": 1
+ "cpd": {
+  "findings": [],
+  "minimumTokens": 100,
+  "pmdVersion": "7.17.0"
+ },
+ "pmd": {
+  "findings": [
+   {
+    "classification": "config-noise",
+    "fingerprint": "951df7b2c47f50c4c3ff7ad423e6f95e9b4133c7bba4a1c18c04f54c45f1bda5",
+    "rationale": "#264 CodeRabbit rounds 2-7: the record's total cyclomatic complexity crossed 129 with the B-prime annotation skip and the round-7 literal-mask fallback beside the hardened parse (the no-arg anchor). The record is the #263-era fail-closed clause parser \u2014 a single cohesive protocol (anchor, annotation skip, boundary scan, balanced clause, fail-closed abstention); the degenerate-TCC record shape is the #244 precedent. Covered by the javac-lane tests plus the #264 wildcard cells."
+   },
+   {
+    "classification": "intentional",
+    "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "144bde992ed9d67132c240ccda909b1526f31ac653e8e16874af5846c4e36a32",
+    "rationale": "#264 CodeRabbit rounds 4-8: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 181 with the rung-5 tri-state, the extends-slice fix, the rung-4 hiding rule, and the extracted binary ancestor walk. One universe-consultation surface over one walk, not separable state machines (the ISR split precedent). The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
+    "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
+    "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
+    "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "592874351e49201189a31737b98093a2fbb594ef9891812507279f1bb3efc16b",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "92c13ebd77f2e0646d798fb93a467e4b1fa4f7184fdb8dd040f87a51b5866559",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "9d44220341319b3a45f2b74a8e2f50a063998cd0c6865f2ae349c5e256510d9a",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "b51db80c5392e5c0f6f34647ff5620ac168bca6bce09af0b10995aaf3594b557",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "c5d17d98bba98c77c3b139fbbaa789f74605a465028de1a8ee1c24211dc4a6a7",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "intentional",
+    "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "intentional",
+    "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "intentional",
+    "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "intentional",
+    "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "maintainability",
+    "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
+    "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "266598001126d65ff3249561cd869c236ce6085b3cbd71240e69eb9ada8ae84a",
+    "rationale": "#264 CodeRabbit rounds 4-13: the class-level cyclomatic complexity (226) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "65fdb595cf23a73649ae3a76f6ec3841dd03cc341afdd067bdb16a5e1295eda8",
+    "rationale": "#264 CodeRabbit round 4: enclosingInheritedScopeType (complexity 16) is the GROUP E lexical rung's enclosing-level inherited-member consult - extends-clause parse, the standard-resolution recursion, duplicate abstention, and the inheritance-visibility check are one JLS 6.4.1 scope rule; the P8/P11b javac receipts and the r4EnclosingInheritedMemberResolvesAtNestedExtends cell pin every arm."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "3fb9ea13cab0eaccddb9f5b147dbd2e3e7bf0ddbd7992da565aa12b057d7f1f9",
+    "rationale": "#264 CodeRabbit rounds 7-11: the class-level cyclomatic complexity (183) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator grammar with the annotation-strip, the tri-state lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "26f50c4756d0b02a4ebab430fb487a68ef33db811ddd08898083da4763472b4c",
+    "rationale": "#264 CodeRabbit round 4: appliedScanStep (complexity 15) is the applied-position walk's per-character step - the ordered terminal/vocabulary check of the R4-1 selection (the round-5 fold-3 enumeration); each branch is one vocabulary token, the fail-closed default is the invisible-skip discipline, and the r4AppliedWalkVocabularyGuards cells pin the accepted shapes."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "ab8880482cafc18672cf5d466a1a575c540342212f633db5bb41f7dff0fab0ac",
+    "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 93 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "3eaef6c63dfe9660d2d574e758a578b2d58d28f952e51f8cdd587492caf381b6",
+    "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 169 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "0941bac17467bcdc116d4946d4e866bb695c96c7a293e3a89416ba8acc6250e6",
+    "rationale": "#264 CodeRabbit rounds 4-12: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "5a6fed13a6a0df3df3ada16016fb710ab2cdc29d2025d234967aa0d552e2194f",
+    "rationale": "#264 CodeRabbit rounds 4-12: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "45bdc9a3b2dd698bc2a2b943b9fa3a32d63d06f1964fe6f7acd4f927ef694c44",
+    "rationale": "#264 CodeRabbit rounds 11-13: binaryEntryState (cognitive 20) is the tri-state binary lookup \u2014 the entry-root gate, the ancestor-chain existence probe (the round-12/13 both-false shapes), the ancestor walk, and the format-based archive consult; one lookup protocol, the fact-level failure slot carrying every failure. Measured under the pinned Temurin 17."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "959b8f197750fc3df4cff22b7a6e39f7789a1587c86024633e01a56e9fa5d49a",
+    "rationale": "#264 CodeRabbit round 18: the applied walk's annotation-name scan rewritten SEGMENT BY SEGMENT for the R18-4 whitespace-dot tolerance (`@demo . Label(1)` \u2014 legal Java) and the R18-3 non-sealed token with the before-boundary guard; the metrics crossed the thresholds with the segment loop's boundary probes. One fail-closed applied-walk vocabulary, pinned by the round-18 whitespace-dotted route cell and the container cells."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "6a897e900ef3d15c5170b624458e356db7e0ca38714658f78e6294e8b158c109",
+    "rationale": "#264 CodeRabbit round 18: the applied walk's annotation-name scan rewritten SEGMENT BY SEGMENT for the R18-4 whitespace-dot tolerance (`@demo . Label(1)` \u2014 legal Java) and the R18-3 non-sealed token with the before-boundary guard; the metrics crossed the thresholds with the segment loop's boundary probes. One fail-closed applied-walk vocabulary, pinned by the round-18 whitespace-dotted route cell and the container cells."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "3ce24e5909785b8b1b54470485a08b011eba878ea90aa32aace1f68eaff9905c",
+    "rationale": "#264 CodeRabbit round 18: the applied walk's annotation-name scan rewritten SEGMENT BY SEGMENT for the R18-4 whitespace-dot tolerance (`@demo . Label(1)` \u2014 legal Java) and the R18-3 non-sealed token with the before-boundary guard; the metrics crossed the thresholds with the segment loop's boundary probes. One fail-closed applied-walk vocabulary, pinned by the round-18 whitespace-dotted route cell and the container cells."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "2515c532b7af8492932f46056eeba51f6ebd995f8abb9208361239f5a217e51e",
+    "rationale": "#264 CodeRabbit round 18: the applied walk's annotation-name scan rewritten SEGMENT BY SEGMENT for the R18-4 whitespace-dot tolerance (`@demo . Label(1)` \u2014 legal Java) and the R18-3 non-sealed token with the before-boundary guard; the metrics crossed the thresholds with the segment loop's boundary probes. One fail-closed applied-walk vocabulary, pinned by the round-18 whitespace-dotted route cell and the container cells."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "75a2093143617b9e13eac4da4a49dad09b0365e50d36de6873aa161c39937128",
+    "rationale": "#264 CodeRabbit round 18: the container identity predicate (R18-6 \u2014 exact FQN / simple+import / simple+PROVEN in every branch) plus the malformed-import abstention (R18-5); the degenerate-TCC all-static class crossed WMC 96 through the same consult surface (the ISR split precedent). Pinned by the round-18 container cells."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "2c040eb871545fe863492d974d03a6145bf9387aee0eb081339b651fed762074",
+    "rationale": "#264 CodeRabbit round 18: the R18-7 deeper-hierarchy kind abstention (the resolved superclass's own extends/implements clause \u21d2 UNKNOWN, mirroring firstNameVerdict); the class-total and the method metric crossed with the clause-consult additions. Pinned by the grandparent-member-kind cell."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "290eff92b728b5e1c34a8c4c3684f4b0365b73305f6eb2236c9078a1878e2f32",
+    "rationale": "#264 CodeRabbit round 18: the R18-7 deeper-hierarchy kind abstention (the resolved superclass's own extends/implements clause \u21d2 UNKNOWN, mirroring firstNameVerdict); the class-total and the method metric crossed with the clause-consult additions. Pinned by the grandparent-member-kind cell."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "17408f2fa3849a852393521770e205fc2869388dd237e7c2b6e0641050ee1b3a",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "b2fc6e3f8732ecdc6a88a6432970d48dd78978a9e1cad5592cb01bba2d3b6c54",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "d5d8edf8100f66b6505641a6ab1482be58aeadddd2877df1cbb53d90c07ac77f",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "07c0dbfcffd54d3eb2d3c248a154ac41d1ec142d2af9c50017ab8798e0d98271",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "a3dd8dc3443999a92f65b5db4e24853a3f876cc8bf73f2ec3f6473d96d7853fc",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "fb87ad672d19258ef37f7bd9606c1b63a99ac9baf0d7f88726ce29c250ea5c60",
+    "rationale": "#264 CodeRabbit rounds 13-18: the full-universe consult set grew through the R18-8 head qualification (JLS 6.5.2) + member walk, the R18-10 structural dotted form, the R18-9 guard threading, the R18-11 merged single-pass binary verdict, and the R18-12 notExists-confirmed-absence discrimination; the degenerate-TCC GodClass crossed WMC 243 (the ISR split precedent \u2014 one consultation surface over one walk), and the method metrics crossed with the head/discrimination branches. Pinned by the round-14 through round-18 cells. Measured under the pinned Temurin 17 (#64)."
+   }
+  ],
+  "includeTests": false,
+  "minimumPriority": 3,
+  "pmdVersion": "7.17.0",
+  "rulesetSha256": "780ee85ac689a3a9b651d08bda79ac36ac2f6983156510322e099a683e71f83f",
+  "rulesets": [
+   "config/pmd-production.xml"
+  ],
+  "sourceScope": [
+   "src/main/java"
+  ]
+ },
+ "schemaVersion": 1
 }
