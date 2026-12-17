@@ -153,7 +153,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "29e3a6e64e12f685be1055b8c75c6e754afe1c6c75f7d2e098c5799909566403",
+        "fingerprint": "3fb9ea13cab0eaccddb9f5b147dbd2e3e7bf0ddbd7992da565aa12b057d7f1f9",
         "rationale": "#264 CodeRabbit rounds 7-11: the class-level cyclomatic complexity (183) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator grammar with the annotation-strip, the tri-state lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
@@ -173,13 +173,13 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "6220f542957d3fc32435f0f7da5dad29b313651622c939cd04c4da3db309a250",
-        "rationale": "#264 CodeRabbit rounds 4-10: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
+        "fingerprint": "bca763da49b283f24848a2259b4ddced76da6032247e94b843cf2d1ba0d36412",
+        "rationale": "#264 CodeRabbit rounds 4-12: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 202 with the round-10 recursion-guarded resolution and the positional permits boundary. One universe-consultation surface over one walk (the ISR split precedent). Measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
-        "fingerprint": "3fbb03b5f05bb25cddfea927d13c6bbd0a29b06ac6f65d9ce36660bb02bfe45f",
-        "rationale": "#264 CodeRabbit rounds 4-10: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+        "fingerprint": "5a6fed13a6a0df3df3ada16016fb710ab2cdc29d2025d234967aa0d552e2194f",
+        "rationale": "#264 CodeRabbit rounds 4-12: the class-level cyclomatic complexity (202) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
