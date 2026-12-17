@@ -18,7 +18,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "2a7da71423b419c6ba1b58da1ecf957b2a78b05add07db6beab265a2fa477d75",
+        "fingerprint": "144bde992ed9d67132c240ccda909b1526f31ac653e8e16874af5846c4e36a32",
         "rationale": "#264 CodeRabbit rounds 4-8: the GodClass metric fires on this all-static full-universe consult set solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 181 with the rung-5 tri-state, the extends-slice fix, the rung-4 hiding rule, and the extracted binary ancestor walk. One universe-consultation surface over one walk, not separable state machines (the ISR split precedent). The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
       },
       {
@@ -143,7 +143,7 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "fe1c3b600e7295a46fd44be2ef18403cda800815c7252622b7e4aa3663aa7173",
+        "fingerprint": "87366e95868943b8827ab63885e4845a82c93505c1fce50e15d9b8571e7a79fc",
         "rationale": "#264 CodeRabbit rounds 4-8: the class-level cyclomatic complexity (181) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       },
       {

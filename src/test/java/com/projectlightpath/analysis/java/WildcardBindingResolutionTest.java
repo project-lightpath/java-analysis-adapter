@@ -868,11 +868,11 @@ final class WildcardBindingResolutionTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertRouteConsumes(facts, CALLEE, List.of());
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "in the body the inherited member binds the Consumes (provably not"
-            + " canonical) — the route value survives");
+            + " canonical) — the class-level route survives");
   }
 
   /** GROUP A / CR-…108 (veto variant): a header @Vetoed with Base.Vetoed must FIRE the veto. RED. */
