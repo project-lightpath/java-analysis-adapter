@@ -3966,7 +3966,7 @@ final class FrameworkEntrypointFactsTest {
     Path root = springRoot("r18-non-sealed/src/main/java");
     write(root, "demo/Seal.java", """
         package demo;
-        public sealed interface Seal permits NonSealedUsage { }
+        public interface Seal { }
         """);
     write(root, "demo/NonSealedUsage.java", """
         package demo;
