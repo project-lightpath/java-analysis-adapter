@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "b0f05ed4b5cc0e4de97d74f281a8023f09a2c3bc29f3f27f595c2f7e0cf2d1e6",
-        "rationale": "#264 CodeRabbit rounds 7-10: the class-level cyclomatic complexity (169) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator field grammar, the tri-state member lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "91811ea44d8aac2c33dab9fa61e5ec98191ac50150f4d8d4ba080f1f950feff7",
+        "rationale": "#264 CodeRabbit rounds 7-11: the class-level cyclomatic complexity (182) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator grammar with the annotation-strip, the tri-state lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
