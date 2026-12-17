@@ -97,7 +97,9 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
    * {@code @Ann T} are stripped; an argument-carrying annotation that
    * survives the strip makes the segment unparsable, which abstains).
    */
-  private static Set<String> clauseNames(String clause) {
+  // #300 RED visibility stub (behavior-neutral): package-private so the
+  // clause-strip cells can pin the seam directly; no behavior change.
+  static Set<String> clauseNames(String clause) {
     Set<String> names = new HashSet<>();
     for (String segment : splitTopLevel(clause)) {
       String cleaned = segment.replaceAll("@[A-Za-z_][\\w.]*\\s+", "").trim();
