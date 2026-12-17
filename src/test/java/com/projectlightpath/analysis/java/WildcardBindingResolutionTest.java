@@ -2098,6 +2098,61 @@ final class WildcardBindingResolutionTest {
 
   
     /**
+   * R18-3 (the route-lane pin): the WILDCARD-BOUND class-level
+   * @Path on a `non-sealed` class — the applied walk must recognize
+   * the complete token and cross the class header (extends clause,
+   * permits-bearing sealed parent) to apply the class route. RED
+   * before: the identifier run consumed `non` and the hyphen failed
+   * the walk closed.
+   */
+  @Test
+  void nonSealedRouteClassStillScans() throws IOException {
+    Path root = root("non-sealed-route-class");
+    write(root, "demo/SealBase.java",
+        "package demo;\npublic sealed class SealBase permits Usage { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@Path(\"/api\") public non-sealed class Usage extends SealBase {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the non-sealed token never breaks the class-header walk: the"
+            + " wildcard-bound class @Path applies — SHADOWED at the class"
+            + " level (the method has no @Path), no marker");
+  }
+
+  /**
+   * R18-4 (the route-lane pin): a SUBSEQUENT annotation with
+   * whitespace-dotted qualified name (`@demo . Label(1)`) between the
+   * wildcard @Path and the method — the applied walk consumes the
+   * spaced name segment by segment. RED before: the dot-scan without
+   * whitespace tolerance derailed the walk and the method route
+   * abstained.
+   */
+  @Test
+  void whitespaceDottedAnnotationDoesNotDerailAppliedScan() throws IOException {
+    Path root = root("whitespace-dotted-route");
+    write(root, "demo/Label.java",
+        "package demo;\npublic @interface Label { int value(); }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET @demo . Label(1)"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the whitespace-dotted annotation ends where it should: the"
+            + " wildcard @Path is applied to the method — PROVEN, no"
+            + " marker");
+  }
+
+  /**
    * R18-8: the head-qualified extends — `import other.Outer;` makes
    * `Outer.Base` a TYPE qualification (JLS 6.5.2): the member walk
    * resolves Base inside Outer, its member Path shadows — SHADOWED.
