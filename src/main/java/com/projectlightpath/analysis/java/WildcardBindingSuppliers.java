@@ -431,13 +431,13 @@ final class WildcardBindingSuppliers {
         }
         if (after < prefix.length() && prefix.charAt(after) == '(') {
           int close = after;
-          int depth = 0;
+          int annotationDepth = 0;
           while (close < prefix.length()) {
             if (prefix.charAt(close) == '(') {
-              depth++;
+              annotationDepth++;
             } else if (prefix.charAt(close) == ')') {
-              depth--;
-              if (depth == 0) {
+              annotationDepth--;
+              if (annotationDepth == 0) {
                 break;
               }
             }
