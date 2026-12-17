@@ -1118,3 +1118,31 @@ pair (decline + literal-spelling guard), declaredEntrySymlinkIsLookupFailure
 false-canonical cells failed against 4976f409 (marker absent =
 false DEFINITE); the guard cell green before and after. Lint: 6
 reviewed baseline entries at the round-19 metrics. Gates green.
+
+## ROUND 20 (the verification pass after the round-19 replies)
+
+2 findings, both VALID, both fixed:
+
+| # | ID | Finding | Fix |
+|---|----|---------|-----|
+| R20-1 | …554769 | The declared-entry symlink cell pointed `classes` AT the unsearchable dir — exists() stayed true, the ancestor walk already abstained; the new entry-level discrimination was unreached | The cell points INSIDE the unsearchable directory; both probes asserted false; the marker AND the fact-level `unreadable_binary_lookup:demo/Path.class` reason asserted |
+| R20-2 | …555778 | The reverse $ collision: `extends other.Outer$Base` matched the NESTED `Outer.Base` through the raw $-form comparison | The source-spelling match is the DOTTED FORM ONLY (resolveQualified and declaredNameOf together); the $-form stays internal |
+
+**The P18 javac receipt**: javac 17 rejects the $-form in BOTH
+positions — `import static other.Holder$Inner.Path;` → `cannot find
+symbol: class Holder$Inner`; `extends other.Outer$Base` → `cannot
+find symbol: class Outer$Base`. Consequence: the R10-6 cell
+(dollarNamedPrefixResolvesOwnType) pinned a FALSE resolution — its
+$-form prefix never named the nested type under javac. RE-DERIVED
+under the receipt: the fixture now declares a top-level type
+LITERALLY named `Holder$Inner` (the dotted form preserves the
+literal identifier), the round-10 member-depth machinery and the
+PROVEN expectation unchanged. This is an existing-test edit
+sanctioned by the receipt + the round-20 finding (AGENTS
+zero-edits rule exception documented here).
+
+RED evidence: nestedTypeDoesNotMatchDollarSpelling failed against
+2b30f605 (the marker absent — the fabricated shadow); the dotted
+guard green before and after; the literal-$ cells (round 19) stay
+green (the dotted form preserves literal identifiers). Lint: 2
+reviewed baseline entries at the shifted (249) metrics.
