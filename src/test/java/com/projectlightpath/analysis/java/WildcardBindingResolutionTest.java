@@ -2495,14 +2495,20 @@ final class WildcardBindingResolutionTest {
             + " FAILS — UNPROVABLE with the marker");
   }
 
-  /** R14: the `permits.Base` package name AND the real clause in ONE header — the scan iterates positionally. */
+  /**
+   * R14/R16: the `permits.Base` package name AND the real clause in
+   * ONE header — the INHERITED shadow from permits.Base is the
+   * observable: Base declares the member, there is no same-package
+   * namesake, so the rung-4 SHADOWED outcome PROVES the positional
+   * iteration resolved permits.Base through both spellings.
+   */
   @Test
   void permitsPackageAndClauseInOneHeader() throws IOException {
     Path root = root("permits-package-and-clause");
     write(root, "permits/Base.java",
-        "package permits;\npublic class Base { }\n");
-    write(root, "demo/Path.java",
-        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+        "package permits;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
     write(root, "demo/Usage.java", """
         package demo;
         import jakarta.ws.rs.*;
@@ -2517,9 +2523,82 @@ final class WildcardBindingResolutionTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the first permits is the package name, the second the real"
             + " clause: the positional iteration ends the slice at the"
-            + " clause, permits.Base resolves, and the DEFINITE"
-            + " same-package demo.Path namesake shadows at rung 3 —"
-            + " SHADOWED, no marker");
+            + " clause, permits.Base RESOLVES (its inherited member is"
+            + " the rung-4 shadow — no same-package namesake exists, so"
+            + " ONLY the boundary's resolution can produce this"
+            + " SHADOWED)");
+  }
+
+  /**
+   * R16: the DIRECT boundary differential — the comparison shape with
+   * NO member in Base and NO namesake: the boundary working means the
+   * slice ends cleanly at the clause and the ladder PROVES (no
+   * marker); the boundary missing means the clause pollutes the
+   * superclass spelling and the resolution ABSTAINS (marker). The
+   * absence of the marker IS the direct boundary assertion.
+   */
+  @Test
+  void comparisonBoundaryProvenDirectly() throws IOException {
+    Path root = root("comparison-boundary-direct");
+    write(root, "demo/Mark.java", """
+        package demo;
+        import java.lang.annotation.*;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mark { boolean value(); }
+        """);
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base<T> { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api")
+        public sealed class Usage extends Base<@Mark(1 < 2) String>
+            permits Usage.Child {
+          @Path("/items") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          public static final class Child extends Usage { }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the boundary ends the slice at the real permits clause:"
+            + " Base<@Mark(1 < 2) String> resolves through the"
+            + " paren-shielded depth, the ladder PROVES the binding —"
+            + " a missed boundary would abstain with the marker (the"
+            + " direct differential)");
+  }
+
+  /**
+   * R16: the SUPPLIER path exercises the shared boundary —
+   * `prefixHierarchyKindResolving` slices a prefix's extends clause
+   * carrying a `permits` clause: the member kind resolves (TYPE)
+   * through the clean slice, and the canonical stays wildcard-bound
+   * (NOT wildcard-bound decline).
+   */
+  @Test
+  void supplierPathWithPermitsClauseResolvesKind() throws IOException {
+    Path root = root("supplier-permits-clause");
+    write(root, "other/Holder.java", """
+        package other;
+        public sealed class Holder extends Object permits Holder.Child {
+          public static @interface Path { String value() default ""; }
+          public static final class Child extends Holder { }
+        }
+        """);
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the supplier path's kind gate slices the extends clause at"
+            + " the shared permits boundary: the direct member type"
+            + " resolves (TYPE) — NOT wildcard-bound, no marker");
   }
 
   /** R14: the comparison fixture is VALID (boolean value, TYPE_USE target) and asserts the boundary directly. */
