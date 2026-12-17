@@ -2571,7 +2571,7 @@ final class WildcardBindingResolutionTest {
     String header = "sealed class Usage extends Base<@Mark(1 < 2) String>"
         + " permits Usage.Child {";
     int boundary = WildcardBindingUniverse.positionalPermitsIndexForKindGate(header, 0);
-    int expected = header.indexOf(" permits Usage.Child");
+    int expected = header.indexOf("permits Usage.Child");
     assertTrue(boundary == expected,
         "the boundary is the CLAUSE's index [" + expected + "], got ["
             + boundary + "]");
