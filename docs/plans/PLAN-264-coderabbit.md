@@ -1014,3 +1014,35 @@ VALID against the tree:
 | R11-9 | …860167 | The ORIGINAL local-class cell still filters by `Local`; the new guard checks `route*` relationship types but route facts use `framework_entrypoint` | The original cell asserts no framework_entrypoint facts for the fixture; the new guard's filter corrected |
 | R11-10 | …867986 | The ORIGINAL Kafka-lookalike guard still calls the caller-filtering entrypoints helper; the new test doesn't exercise it | The original helper filters on callee (or the cell asserts directly on the facts); the new test exercises the original fixture path |
 | R11-11 | …825053 | (resolved — the applied-filter thread) | — |
+
+## ROUND 18 (the full review pass of 2026-12-17 12:18Z)
+
+14 findings (2 Major, 12 Minor), all PR A. Triage — all VALID:
+
+| # | ID | Finding | Group |
+|---|----|---------|-------|
+| R18-1 | …6983 | The coverage ledger's strict-only list still carries @Observes (the widened arm handles it) | U (prose) |
+| R18-2 | …6990 | importsCdiProducer must use the NORMALIZED inventories (a whitespace explicit non-CDI import misses; the wildcard then fires true) | V |
+| R18-3 | …6995 | `non-sealed` after an applied class annotation — the walk consumes `non` and rejects the hyphen | V |
+| R18-4 | …7007 | Whitespace around the dots of a SUBSEQUENT annotation (`@demo . Label(1)`) breaks appliedScanAnnotationEnd | V |
+| R18-5 | …7014 | A malformed single-static import (`import static Query;`) throws substring(0,-1) — must ABSTAIN, never throw | V |
+| R18-6 | …7021 (MAJOR) | The container fallback accepts `@other.KafkaListeners({...})` when a separate `@KafkaListeners({})` is in the block; the prefix branch accepts `KafkaListenersExtra.KafkaListeners` | W |
+| R18-7 | …7027 (MAJOR) | Single-static imports miss inherited member types ABOVE the superclass (Grand declares; Holder extends Parent extends Grand) — return UNKNOWN when the resolved superclass has its own clauses | W |
+| R18-8 | …7044 | `extends Outer.Base` with `import other.Outer;` — the dotted branch fails before the qualifier expands (heavy) | X |
+| R18-9 | …7056 | The recursion guard is bypassed: enclosingInheritedScopeType calls the 4-arg overload (fresh set) — StackOverflow | W |
+| R18-10 | …7064 | resolveQualified's blanket `$`→`.` conflates literal `$` packages (heavy) | X |
+| R18-11 | …7075 | The double-read race: a classfile appearing between the two binary reads yields PROVEN for a shadowed name | Y |
+| R18-12 | …7087 | An inaccessible symlink target reads as absent; notExists for confirmed absence | Y |
+| R18-13 | …7093 | The field-declarator cell declares Path twice — split into three fixtures | Z |
+| R18-14 | …7104 | The local-class test can't reach the containment guard (Usage has no class @Path) | Z |
+
+Fix groups:
+- **GROUP U (R18-1)**: the ledger + RESOLUTION prose.
+- **GROUP V (R18-2/3/4/5)**: the grammar/normalization quick wins.
+- **GROUP W (R18-6/7/9)**: the container identity discipline + the
+  kind gate's deeper-hierarchy abstention + the guard threading.
+- **GROUP X (R18-8/10)**: the qualified-name resolution (imported
+  qualifiers; literal-`$` preservation) — the heavy pair.
+- **GROUP Y (R18-11/12)**: the binary read discipline (single-read
+  merge, notExists-confirmed absence).
+- **GROUP Z (R18-13/14)**: the two cell hardenings.
