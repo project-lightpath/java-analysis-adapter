@@ -414,6 +414,10 @@ public final class SpringBindingMetadataCapture {
       // CodeRabbit round-20: scope and laziness come from the MERGED
       // definition — inherited settings survive the merge.
       Object loop1Merged = mergedDefinition(factory, name, definition);
+      // PR-315 review (H95b): producer classification, identity, and
+      // target verification all read the MERGED definition — a child
+      // inheriting a factory method is factory-produced here too.
+      Object identityDefinition = loop1Merged != null ? loop1Merged : definition;
       if (loop1Merged == null || definition == null
           || !((Boolean) invoke(loop1Merged, "isSingleton"))) {
         // Non-singleton scopes are a declared abstention: the instantiation
@@ -427,7 +431,7 @@ public final class SpringBindingMetadataCapture {
         // initializing the bean — abstain (CodeRabbit round-3 finding 1).
         continue;
       }
-      if (isFactoryShaped(definition, factory)) {
+      if (isFactoryShaped(identityDefinition, factory)) {
         // PLAN-269 CR3: a FactoryBean-created bean is three different
         // observations (factory instance, factory scope, product type) —
         // never a loop-2 injection owner, and a candidates row only
@@ -443,7 +447,7 @@ public final class SpringBindingMetadataCapture {
       // app service's getType is the proxy class; the definition's bean
       // class carries the source identity.
       Class<?> identityType = resolveSourceType(type, definition, packages);
-      String factoryMethod = text(invoke(definition, "getFactoryMethodName"));
+      String factoryMethod = text(invoke(identityDefinition, "getFactoryMethodName"));
       // CR2 (CodeRabbit round-9): a factory-method row's identity is the
       // DECLARED return type, and the package gate applies to THAT
       // identity (PLAN-258 D2) — a vendor-declared producer returning an
@@ -460,7 +464,7 @@ public final class SpringBindingMetadataCapture {
         if (isGeneratedName(type.getName())) {
           continue;
         }
-        productType = producerIdentityType(factory, definition, type);
+        productType = producerIdentityType(factory, identityDefinition, type);
         if (productType == null) {
           continue;
         }
@@ -487,7 +491,7 @@ public final class SpringBindingMetadataCapture {
           // rowIdentity = productType here is the DECLARED return type
           // (producerIdentityType already resolved it) — the joinable
           // producer identity (CodeRabbit round-12).
-          String row = factoryProductRow(factory, name, definition, type,
+          String row = factoryProductRow(factory, name, identityDefinition, type,
               productType, repositoryMarker, packages, inboundEdges);
           if (row != null) {
             candidatesJson.add(row);
@@ -501,11 +505,11 @@ public final class SpringBindingMetadataCapture {
         // method) routes to the product checks in the candidate pass too.
         Class<?> supplierFactoryInterface = tryLoad(FACTORY_BEAN_INTERFACE);
         if (supplierFactoryInterface != null
-            && !isFactoryShaped(definition, factory)) {
+            && !isFactoryShaped(identityDefinition, factory)) {
           Object registeredInstance = invoke(factory, "getSingleton", name);
           if (registeredInstance != null
               && supplierFactoryInterface.isInstance(registeredInstance)) {
-            String row = factoryProductRow(factory, name, definition, type,
+            String row = factoryProductRow(factory, name, identityDefinition, type,
                 productType, repositoryMarker, packages, inboundEdges);
             if (row != null) {
               candidatesJson.add(row);
@@ -546,8 +550,8 @@ public final class SpringBindingMetadataCapture {
       if (abstractTemplate) {
         continue;
       }
-      String candidate = candidateRow(factory, name, type, productType, definition,
-          repositoryMarker, packages, instantiated);
+      String candidate = candidateRow(factory, name, type, productType,
+          identityDefinition, repositoryMarker, packages, instantiated);
       if (candidate != null) {
         candidatesJson.add(candidate);
       }
@@ -1981,7 +1985,15 @@ public final class SpringBindingMetadataCapture {
     if (!((Boolean) invoke(factory, "containsBeanDefinition", bound))) {
       return;
     }
-    Object definition = invoke(factory, "getBeanDefinition", bound);
+    // PR-315 review (H95b): producer and generic-target metadata read the
+    // MERGED definition — a bound child inheriting a factory method is
+    // factory-produced in this pass too; the raw definition (no factory
+    // method) would misclassify it as an ordinary component.
+    Object boundRawDefinition = invoke(factory, "getBeanDefinition", bound);
+    Object definition = mergedDefinition(factory, bound, boundRawDefinition);
+    if (definition == null) {
+      definition = boundRawDefinition;
+    }
     // Rule E (CodeRabbit re-reviews, CR6 follow-ups): Spring 5.3 uses
     // generic type arguments as autowiring qualifiers — resolved
     // INVARIANTLY, with wildcard bounds checked, type variables
