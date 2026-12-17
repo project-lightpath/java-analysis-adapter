@@ -74,34 +74,19 @@ final class JavacFrameworkQualifierFamilies {
           == null) {
         return Optional.empty();
       }
-      // CodeRabbit PR-#325 round-3: a QUALIFIED capture truncated at an
-      // identifier-part character (`@jakarta . inject . Named$Other`
+      // CodeRabbit PR-#325 round-3/round-4: a QUALIFIED capture truncated
+      // at an identifier-part character (`@jakarta . inject . Named$Other`
       // captures `jakarta.inject.Named`) must not pair with the prefix's
       // mirror — the complete source name differs, and the pairing would
       // both fabricate the occurrence's identity and steal the mirror
-      // from any later genuine occurrence. Skip; the mirror stays in
-      // `remaining` and the site declines. SIMPLE captures keep the
-      // designed $-truncation + asciiPrefix correction (delta (iii)).
-      // Round-4 refinement: identifier-IGNORABLE characters are skipped
-      // before the boundary check — `Named\u0000(args)` normalizes into
-      // the name (CR-6) and must NOT decline, while `Named\u0000Other`
-      // (the name continues with a non-ignorable part) and `Named$Other`
-      // still do.
-      if (matcher.group(1).contains(".")) {
-        int after = matcher.end();
-        while (after < masked.length()
-            && Character.isIdentifierIgnorable(masked.charAt(after))) {
-          after++;
-        }
-        boolean continuesWithName = after < masked.length()
-            && (Character.isJavaIdentifierPart(masked.charAt(after))
-                || SourceMetadataScannerState.DOT_JOIN_CONTINUATION
-                    .matcher(masked)
-                    .region(after, masked.length())
-                    .lookingAt());
-        if (continuesWithName) {
-          return Optional.empty();
-        }
+      // from any later genuine occurrence. The site declines; SIMPLE
+      // captures keep the designed $-truncation + asciiPrefix correction
+      // (delta (iii)). PMD-forced helper extraction (CognitiveComplexity
+      // on this method crossed the 20 threshold in the round-4 fold);
+      // behavior identical — see qualifiedCaptureContinues for the
+      // ignorable-skipping boundary rule.
+      if (qualifiedCaptureContinues(matcher.group(1), masked, matcher.end())) {
+        return Optional.empty();
       }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }
@@ -119,6 +104,34 @@ final class JavacFrameworkQualifierFamilies {
       }
     }
     return Optional.of(List.copyOf(new LinkedHashSet<>(result)));
+  }
+
+
+  /**
+   * #300 CodeRabbit PR-#325 round-3/round-4: whether a QUALIFIED capture
+   * is truncated mid-identifier — a Java identifier-part character or a
+   * dot continuation follows the capture (identifier-IGNORABLE
+   * characters are skipped first: they normalize into the name per CR-6
+   * and are not a truncation — `Named\u0000(args)` pairs, while
+   * `Named\u0000Other` and `Named$Other` still decline).
+   */
+  private static boolean qualifiedCaptureContinues(
+      String capture, String masked, int matchEnd) {
+    if (!capture.contains(".")) {
+      return false;
+    }
+    int after = matchEnd;
+    while (after < masked.length()
+        && Character.isIdentifierIgnorable(masked.charAt(after))) {
+      after++;
+    }
+    if (after < masked.length()
+        && Character.isJavaIdentifierPart(masked.charAt(after))) {
+      return true;
+    }
+    return SourceMetadataScannerState.DOT_JOIN_CONTINUATION.matcher(masked)
+        .region(after, masked.length())
+        .lookingAt();
   }
 
   /**
