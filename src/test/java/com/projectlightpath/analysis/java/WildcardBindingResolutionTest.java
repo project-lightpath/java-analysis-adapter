@@ -2514,11 +2514,12 @@ final class WildcardBindingResolutionTest {
         """);
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the first permits is the package name, the second the real"
-            + " clause: the positional iteration resolves the superclass"
-            + " through both, and the same-package demo.Path namesake"
-            + " shadows via rung 3 with the clause abstention collected");
+            + " clause: the positional iteration ends the slice at the"
+            + " clause, permits.Base resolves, and the DEFINITE"
+            + " same-package demo.Path namesake shadows at rung 3 —"
+            + " SHADOWED, no marker");
   }
 
   /** R14: the comparison fixture is VALID (boolean value, TYPE_USE target) and asserts the boundary directly. */
