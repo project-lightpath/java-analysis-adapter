@@ -1046,3 +1046,55 @@ Fix groups:
 - **GROUP Y (R18-11/12)**: the binary read discipline (single-read
   merge, notExists-confirmed absence).
 - **GROUP Z (R18-13/14)**: the two cell hardenings.
+
+## ROUND 18 — RESOLUTION (all 14 findings fixed, gates green)
+
+All six groups landed; the adversarial plan review's five blocking folds
+(NEEDS-WORK 0.85) dispositioned:
+- Fold 1 (R18-14 never landed): the local-class class-@Path actually
+  landed — the first commit's prose claim was false, caught by the
+  plan review (AGENTS pre-push rule (c)).
+- Fold 2 (R18-2's fix was dead code): the capture regex now tolerates
+  `\\s*\\.\\s*` between segments — `import other . Produces;` rejects.
+- Fold 3 (the container predicate): spelled out as (a) exact FQN,
+  (b) simple + single-type import of a canonical FQN, (c) simple +
+  PROVEN wildcard binding; prefix matching and simple-name FQN
+  membership removed. The four guard cells traced green.
+- Fold 4 (Y precedence): the merged single-pass verdict reads every
+  entry once — any FOUND ⇒ SHADOWED (definite beats abstention),
+  else any UNREADABLE ⇒ UNPROVABLE, else PROVEN.
+- Fold 5 (the third recursion site): the guard threaded through
+  `staticImportMemberResolution` too, not just the two planned sites.
+
+RED evidence (cells run against fc08f3ed's production tree):
+- importedQualifierResolvesMemberType, literalDollarPackageIsNotDotted,
+  grandparentMemberTypeAbstainsKindGate — FAILURE;
+  malformedStaticImportAbstains — ERROR (the substring throw).
+- nonSealedRouteClassStillScans (probe) — FAILURE both before AND
+  after: NO reachable observable crosses a class header in the
+  applied walk's call graph; the R18-3 token fix stands as
+  vocabulary defense, the probe cell removed (pins-nothing).
+- whitespaceDottedAnnotationDoesNotDerailAppliedScan (route lane) —
+  FAILURE before ([/api] only), green after ([/api/items]).
+- fallbackSimpleContainerDoesNotAdmitQualifiedUserContainer —
+  FAILURE before (the exact false-admission fact CodeRabbit
+  described), green after.
+
+Cells: 12 added (7 WBRT + 5 FES), 2 removed as pins-nothing (the
+FES non-sealed and the route probe). The symlink cell carries the
+privileged-user assumption (skips where permission bits are
+ineffective).
+
+Lint: the leftover unusedContainerStub removed (a real defect the
+splice left behind); 13 reviewed baseline entries added at the
+round-18 metrics (the applied-walk segment scan, the container
+identity predicate, the deeper-hierarchy abstention, the head
+qualification + member walk, the merged binary verdict, the
+notExists discrimination).
+
+Residuals recorded, not fixed: the whitespace-qualified container
+spelling declines safely (annotationType trims only the ends); the
+`get(0)` duplicate-import bias is FIXED (distinct>1 ⇒ abstain);
+the R18-9 cycle cell was not constructible deterministically — the
+threading is compile+suite verified, the cycle fixture is a
+follow-up candidate.

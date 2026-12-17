@@ -375,3 +375,30 @@ skip) and are dispositioned rather than celled. A possible follow-up
 the owner may file per the #297 delegation doctrine: delegating the
 ladder's rung-level consults to in-process javac where inputs compile
 (the `javac-symbol-resolver-observation.json` spike measured this).
+
+## Round 18 (2026-12-17, the full review pass of 12:18Z)
+
+14 findings (2 Major, 12 Minor), all fixed in six groups:
+- U: the @Observes ledger/resolution prose (the widened direct scan).
+- V: the CDI import capture (fold-2 re-fix — the first was dead
+  code), the non-sealed token + before-boundary, the
+  whitespace-tolerant annotation-name scan, the malformed-import
+  abstention.
+- W: the container identity predicate (exact FQN / simple+import /
+  simple+PROVEN), the deeper-hierarchy kind abstention, the guard
+  threading through all three recursion sites.
+- X: the head qualification (JLS 6.5.2 first-segment rule + the
+  member walk), the structural dotted form (the package verbatim,
+  only nesting separators convert — resolveQualified and
+  declaredNameOf together), the distinct-import abstention.
+- Y: the merged single-pass binary verdict (FOUND beats UNREADABLE),
+  the notExists-confirmed-absence discrimination at all four probe
+  sites.
+- Z: the three field-declarator fixtures, the armed local-class cell.
+
+RED evidence recorded in PLAN-264-coderabbit round 18; one
+pins-nothing probe removed (the non-sealed class header is not
+crossed by the applied walk's call graph). 12 cells added. The lint
+baseline extended by 13 reviewed entries at the round-18 metrics;
+the splice's unusedContainerStub removed. Gates green: adapter-test
+zero failures, java-lint PASS, adapter-coverage floor met.
