@@ -3863,6 +3863,45 @@ class SpringBindingMetadataCaptureTest {
         "a child inheriting a factory method abstains its constructor");
   }
 
+  /** H95b: the MERGED definition identifies the producer in BOTH passes
+   *  (PR-315 review). A child definition inheriting a factory method
+   *  whose declared return is a FactoryBean is a factory-produced bean:
+   *  the candidate pass abstains the row (the product's scope/state is
+   *  unobservable through the plain singleton) and the binding pass
+   *  applies the product checks — reading the RAW definition (no factory
+   *  method) misclassifies it as an ordinary component and fabricates an
+   *  active row and a selected binding. */
+  @Test
+  void h95bInheritedFactoryMethodGatesBothPasses() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .parentFactoryMethod("widget", "demo.Widget", "make", new String[0])
+        .bean("consumer", "demo.Consumer", new String[] {"widget"})
+        .sources(
+            "package demo;\n"
+                + "public class Widget {\n"
+                + "  public static DemoFactory make() { return new DemoFactory(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class DemoFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return false; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Consumer {\n"
+                + "  @Autowired(required = false) Widget widget;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+        "the merged definition's producer identity classifies the bean as"
+            + " factory-produced — no ordinary component row");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the binding pass must apply the factory-product checks, not emit"
+            + " a selected binding from the raw definition");
+  }
+
   /** H96: generic BRIDGE methods are excluded from binding discovery —
    *  the compiler generates setRepo(Repo) beside the user's
    *  setRepo(UserRepo); only the user method is scanned (CodeRabbit
