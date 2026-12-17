@@ -466,6 +466,21 @@ final class WildcardBindingUniverse {
       String spelling,
       java.util.Set<String> inProgress) {
     if (spelling.indexOf('.') >= 0) {
+      // R18-8: JLS 6.5.2 — the FIRST segment is resolved as a type in
+      // scope FIRST (`extends Outer.Base` with `import other.Outer;`
+      // is type qualification, not a package reading). Only a head
+      // that names no type falls through to the package reading; an
+      // ambiguous head abstains.
+      int firstDot = spelling.indexOf('.');
+      TypeResolution headResolution = fullUniverseTypeFileInner(
+          scanner, file, level, spelling.substring(0, firstDot), inProgress);
+      if (headResolution.abstain()) {
+        return TypeResolution.abstainOf();
+      }
+      if (headResolution.resolved() != null) {
+        return qualifiedMemberWalk(
+            scanner, headResolution.resolved(), spelling.substring(firstDot + 1));
+      }
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
       if (qualified.isEmpty()) {
@@ -493,8 +508,17 @@ final class WildcardBindingUniverse {
     if (staticImport.resolved() != null) {
       return staticImport;
     }
-    if (!SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
-      String imported = SourceMetadataScanner.importedTypes(spelling, file).get(0);
+    List<String> importedNames =
+        new ArrayList<>(SourceMetadataScanner.importedTypes(spelling, file));
+    // R18-fold7: DISTINCT duplicate imports of the SAME type are legal
+    // (JLS 7.5.1) and collapse; DISTINCT types are a non-compilable
+    // ambiguity — ABSTAIN, never a first-match verdict.
+    long distinct = importedNames.stream().distinct().count();
+    if (distinct > 1) {
+      return TypeResolution.abstainOf();
+    }
+    if (distinct == 1) {
+      String imported = importedNames.get(0);
       Optional<SourceMetadataScannerState.SourceFile> importedFile =
           resolveQualified(scanner, imported);
       if (importedFile.isEmpty()) {
@@ -775,6 +799,54 @@ final class WildcardBindingUniverse {
 
 
   /**
+   * R18-8: the tail of a head-qualified spelling walks DIRECT member
+   * types level by level (`Outer.Base` with Outer resolved ⇒ Base must
+   * be declared inside Outer). A segment that is no direct member is
+   * the failure of the type reading — noneOf (the package reading was
+   * already excluded by the head resolving as a type; fabricating a
+   * package hit there would be a false DEFINITE).
+   */
+  private static TypeResolution qualifiedMemberWalk(
+      SourceMetadataScanner scanner, ResolvedType head, String remaining) {
+    String declared = head.declaredName();
+    SourceMetadataScannerState.SourceFile file = head.file();
+    for (String segment : remaining.split("\\.")) {
+      boolean found = false;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (segment.equals(type.name())
+            && scanner.typeContaining(file, type.start())
+                .equals(declared + "$" + segment)) {
+          declared = declared + "$" + segment;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        return TypeResolution.noneOf();
+      }
+    }
+    return TypeResolution.hitOf(new ResolvedType(file, declared));
+  }
+
+  /**
+   * R18-10: the STRUCTURAL dotted form of a declared ($-form) name —
+   * the package is kept VERBATIM (a directory literally named `a$b`
+   * is package `a$b`, never `a.b`), and only the NESTING separators
+   * convert `$`→`.`. A blanket replace conflated a literal-`$`
+   * package with a dotted one and fabricated resolutions.
+   */
+  private static String dottedFormOf(
+      SourceMetadataScannerState.SourceFile file, String declared) {
+    String pkg = file.packageName();
+    String rest = declared;
+    if (!pkg.isBlank() && declared.startsWith(pkg + ".")) {
+      rest = declared.substring(pkg.length() + 1);
+    }
+    return (pkg.isBlank() ? "" : pkg + ".") + rest.replace('$', '.');
+  }
+
+  /**
    * The EXACT qualified match — unique ⇒ present; ZERO or DUPLICATE ⇒
    * empty (the CR-…6963 uniqueness abstention: both a miss and a
    * walk-order ambiguity abstain, never a first-match verdict). Nested
@@ -789,7 +861,7 @@ final class WildcardBindingUniverse {
           : SourceMetadataScanner.typeDeclarations(walked)) {
         String declared = scanner.typeContaining(walked, type.start());
         if (declared.equals(qualified)
-            || declared.replace('$', '.').equals(qualified)) {
+            || dottedFormOf(walked, declared).equals(qualified)) {
           matches.add(walked);
           break;
         }
@@ -840,7 +912,7 @@ final class WildcardBindingUniverse {
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       String declared = scanner.typeContaining(superclass, type.start());
       if (spelling.equals(declared)
-          || spelling.equals(declared.replace('$', '.'))
+          || spelling.equals(dottedFormOf(superclass, declared))
           || (simple != null && !isNested(superclass, type)
               && simple.equals(type.name()))) {
         return declared;
