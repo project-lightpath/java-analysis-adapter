@@ -20,7 +20,7 @@ abstract class SourceMetadataScannerTextLayer15 extends SourceMetadataScannerTex
   /** Field declaration shape used for initializer attribution. */
   private static final Pattern INITIALIZER_FIELD = Pattern.compile(
       "(?m)(?:^|[;{}])\\s*"
-          + "(?:(?:@[A-Za-z_][\\w.]*(?:\\([^;{}]*\\))?\\s*)|"
+          + "(?:(?:@\\s*" + WS_QUALIFIED_NAME_ASCII + "(?:\\([^;{}]*\\))?\\s*)|"
           + "(?:(?:public|protected|private|static|final|transient|volatile|strictfp)\\s+))*"
           + "[A-Za-z_$][\\w$.<>?,\\[\\] ]*\\s+[A-Za-z_$][\\w$]*\\s*=");
   private static final Pattern STATIC_MODIFIER = Pattern.compile("\\bstatic\\b");

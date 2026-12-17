@@ -77,22 +77,22 @@ static Set<String> onDemandImportPackages(SourceFile sourceFile) {
 
   /** Parses explicit import names once per file. */
 static List<String> extractImportedNames(String source) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*)\\s*;")
+    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64})\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
-      result.add(matcher.group(1));
+      result.add(matcher.group(1).replaceAll("\\s+", ""));
     }
     return List.copyOf(result);
   }
 
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*)\\.\\*\\s*;")
+    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64})\\s*\\.\\s*\\*\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
-      packages.add(matcher.group(1));
+      packages.add(matcher.group(1).replaceAll("\\s+", ""));
     }
     return Collections.unmodifiableSet(packages);
   }

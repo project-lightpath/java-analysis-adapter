@@ -20,7 +20,7 @@ static final Pattern TYPE_DECLARATION = Pattern.compile(
       "(?U)\\b(class|interface|record|enum)\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)");
 static final Pattern NEW_EXPRESSION = Pattern.compile("\\bnew\\b");
 static final Pattern METHOD = Pattern.compile(
-      "(?m)(?:^|[;{}\\n])\\s*(?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+))*(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws [^{;]+)?(?:\\{|;)");
+      "(?m)(?:^|[;{}\\n])\\s*(?:(?:@\\s*[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+))*(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;)");
 static final Pattern METHOD_BODY_STATEMENT = Pattern.compile(
       "^(?:return|throw|if|for|while|switch|catch|try|synchronized|new|assert|case|else|do)\\b.*");
 static final Pattern QUOTED = Pattern.compile("\\\"([^\\\"]*)\\\"");
@@ -81,7 +81,84 @@ static final Pattern QUALIFIED_THIS_RECEIVER_CALL = Pattern.compile(
           + "\\s*\\(");
 static final Pattern PROXY_INTERFACES = Pattern.compile(
       "new\\s+Class\\s*<[^>]*>\\s*\\[\\s*\\]\\s*\\{([^}]*)\\}");
-static final Pattern CLASS_LITERAL = Pattern.compile("([A-Za-z_][\\w.]*)\\.class");
+static final Pattern CLASS_LITERAL = Pattern.compile(
+    "([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64})\\s*\\.\\s*class");
+
+  // #300 (PLAN-300 §3): ONE ws-qualified annotation-name fragment shared
+  // by every textual seam. JLS 3.5/6.5.2: token separation puts whitespace
+  // after `@` and around every qualified-name dot. Every repeated group is
+  // BOUNDED (the {1,127} INJECT_FIELD precedent: java.util.regex Loop
+  // nodes recurse ~6 frames/iteration, SOE onset ~650-900 iterations on a
+  // 1 MB stack) and every quantifier here POSSESSIVE (round-2 plan-review
+  // probe: an in-regex qualifier-prefix design hangs on tight-dot failure
+  // input; possessive segments make failure O(n)). The bound counts
+  // WS-JOINS only — tight dots collapse into the [...]++ tail class, so
+  // compact names of any legal length parse. Above-bound shapes stop
+  // mid-name; every NAME-CONSUMING site carries the post-match
+  // truncation-decline (TextLayer09, JavacFrameworkQualifierFamilies).
+  static final String WS_QUALIFIED_NAME =
+      "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*+"
+          + "(?:\\s*\\.\\s*[\\p{javaJavaIdentifierPart}.]*+){0,64}";
+  // The STRIP/DISCOVERY variant keeps the pre-#300 ASCII identifier
+  // classes (lead `[A-Za-z_]`, word `\\w` — NO `$`, NO Unicode): the
+  // suite pins the `$`-truncated strip semantics as load-bearing
+  // (JavacResolverAccuracyTest:202 keeps `String@$Ann[]` — a `$`-lead
+  // annotation must NOT be stripped; JavacFrameworkAnnotationMigrationTest
+  // :1044 keeps `@Named$k("y")` fields undiscoverable through
+  // INJECT_FIELD). Only the bounded ws-joins and possessive segments are
+  // gained; the strips are not identity consumers (the javac path is
+  // authoritative for `$`-shapes) — the `$`-boundary contract item is
+  // carried by the OCCURRENCE matcher above (full-name matching), not by
+  // the strips (PLAN-300 §8 residual, updated by the GREEN run).
+  static final String WS_QUALIFIED_NAME_ASCII =
+      "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}";
+  static final String STRIP_ANNOTATION_NAME =
+      "@\\s*" + WS_QUALIFIED_NAME_ASCII;
+  // The OCCURRECE matcher keeps the JLS identifier classes (identifier-part
+  // includes `$`): full-name matching is what carries the identifier-boundary
+  // contract item (`@Vetoed$Other` matches as ONE name and declines against
+  // `Vetoed`), while the strips above stay ASCII for suite-pinned parity.
+  static final Pattern ANNOTATION_OCCURRENCE =
+      Pattern.compile("@\\s*" + WS_QUALIFIED_NAME);
+  // The CAPTURE variant keeps the ASCII lead/word class of the pre-#300
+  // capture sites: `@Named$k` and Unicode-lead names keep today's
+  // truncated capture and the JFQF asciiPrefix mirror correction exactly
+  // (PLAN-300 §4.2 delta (iii) cancelled); only the bounded ws-joins and
+  // the possessive segments are gained.
+  static final Pattern ANNOTATION_NAME_CAPTURE =
+      Pattern.compile("@([A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64})");
+  // A match continues past the {0,64} ws-join bound when the next input
+  // is dot-joined identifier-part text — the name-consuming sites decline
+  // such truncated matches (a fabricated truncated name must never mint).
+  static final Pattern DOT_JOIN_CONTINUATION =
+      Pattern.compile("\\s*\\.\\s*[\\p{javaJavaIdentifierPart}]");
+  // A normalized capture is mintable only when it is a syntactically valid
+  // Java qualified name (every dot-separated segment starts with an
+  // identifier start character): `a..b`, `a.1b`, and a dangling `Named.`
+  // decline (PLAN-300 R15/R17; identifier-part includes `$`).
+  static final Pattern VALID_QUALIFIED_NAME = Pattern.compile(
+      "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*"
+          + "(?:\\.\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*)*");
+
+  /**
+   * #300: the normalized (whitespace-stripped, dot-adjacent-only) capture
+   * of one annotation-name matcher match, or null when the capture is a
+   * malformed qualified name or continues past the ws-join bound — the
+   * caller declines the occurrence (abstention is the safe direction).
+   */
+  static String normalizedAnnotationCapture(String rawCapture, String text, int matchEnd) {
+    if (rawCapture == null) {
+      return null;
+    }
+    String normalized = rawCapture.replaceAll("\\s+", "");
+    if (normalized.isEmpty() || !VALID_QUALIFIED_NAME.matcher(normalized).matches()) {
+      return null;
+    }
+    Matcher continuation = DOT_JOIN_CONTINUATION.matcher(text);
+    return continuation.region(matchEnd, text.length()).lookingAt()
+        ? null : normalized;
+  }
+
 static final Pattern PROXY_CALL = Pattern.compile(
       "(?<![\\w$.])\\b([A-Za-z_$][\\w$]*|java\\.lang\\.reflect\\.Proxy)"
           + "\\s*\\.\\s*newProxyInstance\\s*\\(");
@@ -154,7 +231,7 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // Java; above-cap garbage-span restarts cannot fabricate names
     // (k167 pins zero-facts-from-file). The modifier-'*' loop SOEs
     // only on non-compiling input (~3200 reps) — declared residual.
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@\\s*[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(

@@ -22,9 +22,22 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     List<AnnotationOccurrence> result = new ArrayList<>();
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
-    Matcher matcher = Pattern.compile(
-        "@(?:[A-Za-z_][\\w.]*\\.)?" + Pattern.quote(name) + "\\b").matcher(searchSource);
+    // #300 (PLAN-300 §3): ONE possessive full-name occurrence pattern plus
+    // POST-MATCH comparison — an in-regex target/prefix design either
+    // inner-matches qualified continuations or hangs on tight-dot failure
+    // input (round-2 plan-review probes). The match is the COMPLETE
+    // annotation name by construction (identifier-part classes include
+    // `$`; tight dots collapse into the tail class), so `@demo.Vetoed.Other`
+    // and `@ jakarta . x . Vetoed . More` match as FULL names and fail the
+    // comparison below — the boundary is structural, never a lookahead.
+    Matcher matcher = ANNOTATION_OCCURRENCE.matcher(searchSource);
     while (matcher.find()) {
+      String fullName = normalizedAnnotationCapture(
+          matcher.group().substring(1), searchSource, matcher.end());
+      if (fullName == null
+          || !fullName.equals(name) && !fullName.endsWith("." + name)) {
+        continue;
+      }
       int end = matcher.end();
       while (end < source.length() && Character.isWhitespace(source.charAt(end))) {
         end++;
@@ -38,9 +51,18 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         arguments = source.substring(end + 1, closing);
         end = closing + 1;
       }
+      // The occurrence spelling carries the DOT-NORMALIZED, whitespace-free
+      // name (`@ Query` IS `@Query`, a spaced qualified name IS its compact
+      // spelling — R1) while the argument tail keeps today's whitespace
+      // collapse; compact inputs are byte-identical to the pre-#300
+      // transform (the head never contained whitespace there).
+      String occurrenceHead = source
+          .substring(matcher.start(), matcher.end())
+          .replaceAll("\\s+", "");
+      String occurrenceTail = source.substring(matcher.end(), end);
       result.add(new AnnotationOccurrence(
           arguments,
-          source.substring(matcher.start(), end).replaceAll("\\s+", " ").trim()));
+          (occurrenceHead + occurrenceTail).replaceAll("\\s+", " ").trim()));
     }
     return List.copyOf(result);
   }

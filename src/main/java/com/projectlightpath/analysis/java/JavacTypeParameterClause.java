@@ -102,7 +102,7 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   static Set<String> clauseNames(String clause) {
     Set<String> names = new HashSet<>();
     for (String segment : splitTopLevel(clause)) {
-      String cleaned = segment.replaceAll("@[A-Za-z_][\\w.]*\\s+", "").trim();
+      String cleaned = segment.replaceAll("@\\s*" + SourceMetadataScannerState.WS_QUALIFIED_NAME_ASCII + "\\s+", "").trim();
       String name = cleaned.split("[\\s<]")[0];
       if (!name.matches("[A-Za-z_$][\\w$]*")) {
         return null;

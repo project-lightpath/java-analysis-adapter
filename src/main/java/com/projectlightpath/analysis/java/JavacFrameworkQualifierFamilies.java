@@ -29,9 +29,14 @@ import java.util.regex.Pattern;
 final class JavacFrameworkQualifierFamilies {
   /**
    * The textual occurrence pattern of {@code qualifierNames}; used to walk
-   * occurrences in textual order, never for value extraction.
+   * occurrences in textual order, never for value extraction. #300: the
+   * shared CAPTURE pattern (ASCII lead/word class kept so `$`-truncated
+   * and Unicode-lead captures keep their pre-#300 shapes and the
+   * {@code asciiPrefix} mirror correction below keeps working); only the
+   * bounded ws-joins and possessive segments are gained.
    */
-  private static final Pattern TEXTUAL_ANNOTATION_NAME = Pattern.compile("@([A-Za-z_][\\w.]*)");
+  private static final Pattern TEXTUAL_ANNOTATION_NAME =
+      SourceMetadataScannerState.ANNOTATION_NAME_CAPTURE;
 
   private JavacFrameworkQualifierFamilies() {}
 
@@ -58,6 +63,14 @@ final class JavacFrameworkQualifierFamilies {
     List<JavacSourceSymbolIndex.AnnotationInfo> remaining = new ArrayList<>(mirrors);
     Matcher matcher = TEXTUAL_ANNOTATION_NAME.matcher(masked);
     while (matcher.find()) {
+      // #300: malformed, dangling-dot, and past-bound captures decline —
+      // the occurrence is skipped and its mirror (if any) stays in
+      // `remaining`, which declines the site (abstention, fail closed).
+      if (SourceMetadataScannerState.normalizedAnnotationCapture(
+              matcher.group(1), masked, matcher.end())
+          == null) {
+        continue;
+      }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }
     for (JavacSourceSymbolIndex.AnnotationInfo mirror : remaining) {
@@ -180,18 +193,35 @@ final class JavacFrameworkQualifierFamilies {
       Matcher matcher,
       SourceMetadataScannerState.ParsedAnnotation occurrence) {
     String occurrenceArguments = occurrence.arguments();
+    // #300: the pairing key is the NORMALIZED capture (whitespace is
+    // always dot-adjacent); malformed/past-bound captures were declined
+    // by the walk before reaching here.
+    String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
-      String mirrorName = JavacFrameworkAnnotations.simpleName(remaining.get(index));
-      if (captureMatches(matcher.group(1), mirrorName, occurrenceArguments)) {
+      if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {
         return remaining.remove(index);
       }
     }
     return null;
   }
 
-  /** Reports whether one textual capture can denote one mirror name. */
+  /**
+   * Reports whether one textual capture can denote one mirror. #300
+   * (contract item 7): a QUALIFIED capture matches ONLY by full canonical
+   * name — the qualified spelling IS the identity; no {@code endsWith},
+   * no {@code asciiPrefix} fallback (a foreign qualified occurrence must
+   * never consume a same-simple-named mirror and fabricate its
+   * qualifier). The mismatch leaves the mirror in {@code remaining},
+   * which declines the site — abstention is the safe direction.
+   */
   private static boolean captureMatches(
-      String capture, String mirrorName, String occurrenceArguments) {
+      JavacSourceSymbolIndex.AnnotationInfo mirror,
+      String capture,
+      String occurrenceArguments) {
+    if (capture.contains(".")) {
+      return mirror.canonicalName().equals(capture);
+    }
+    String mirrorName = JavacFrameworkAnnotations.simpleName(mirror);
     if (mirrorName.equals(capture) || capture.endsWith("." + mirrorName)) {
       return true;
     }

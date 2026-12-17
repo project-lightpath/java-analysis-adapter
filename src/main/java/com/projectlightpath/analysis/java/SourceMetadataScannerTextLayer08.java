@@ -166,7 +166,11 @@ static int topLevelKeywordIndex(String source, String keyword) {
   }
 
 static ParsedAnnotation parseAnnotation(String source, Matcher matcher) {
-    String name = simpleName(matcher.group(1));
+    // #300: the capture is NORMALIZED before the simple-name keying — a
+    // ws-qualified capture's whitespace is always dot-adjacent, so the
+    // simple suffix would otherwise carry a leading space; compact
+    // captures are byte-identical.
+    String name = simpleName(matcher.group(1).replaceAll("\\s+", ""));
     int end = skipWhitespace(source, matcher.end());
     String arguments = "";
     int annotationEnd = matcher.end();

@@ -92,5 +92,14 @@ final class ArcVetoScanning {
             scanner, file, "Vetoed", declaringType);
   }
 
+  /**
+   * #300 tier 2 (PLAN-300 §4.1): whether one normalized capture IS a
+   * canonical {@code @Vetoed} spelling — the jakarta FQN this class
+   * already carries (the javax spelling is not a veto in ArC 3.x).
+   */
+  static boolean isCanonicalVetoedName(String capture) {
+    return VETOED_CANONICAL_NAMES.contains(capture);
+  }
+
   private ArcVetoScanning() {}
 }

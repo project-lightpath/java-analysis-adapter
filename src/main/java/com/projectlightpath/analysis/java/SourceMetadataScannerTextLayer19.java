@@ -179,7 +179,7 @@ static List<Parameter> parameters(SourceFile file, String source) {
     for (String raw : splitArguments(source)) {
       List<String> qualifiers = qualifierNames(file, raw);
       String cleaned = maskAnnotationArguments(stripComments(raw))
-          .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
+          .replaceAll(STRIP_ANNOTATION_NAME, " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
       // CR-5 boundary shape: whitespace inside/around array brackets
       // (`String args []`, `int grid[ ]`) collapses to the tight form

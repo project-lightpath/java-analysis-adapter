@@ -19,13 +19,17 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 
   /** Checks whether a simple {@code @Produces} resolves to a CDI import. */
 static boolean importsCdiProducer(SourceFile file) {
-    Matcher matcher = Pattern.compile("(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\.\\*)?)\\s*;")
+    // #300: ws-qualified imports are legal Java (JLS 6.5.2) and resolve
+    // like the compact spelling; the capture is normalized (whitespace is
+    // always dot-adjacent) before the table lookups.
+    Matcher matcher = Pattern.compile(
+            "(?m)\\bimport\\s+([A-Za-z_][\\w.]*(?:\\s*\\.\\s*[\\w.]*){0,64}(?:\\s*\\.\\s*\\*)?)\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;
     boolean cdiWildcard = false;
     while (matcher.find()) {
-      String imported = matcher.group(1);
+      String imported = matcher.group(1).replaceAll("\\s+", "");
       if (CDI_PRODUCER_ANNOTATIONS.contains(imported)) {
         explicitCdi = true;
       } else if (imported.endsWith(".Produces")) {
