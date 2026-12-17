@@ -154,3 +154,34 @@ working tree.
       never a script's success message; force-clean recompiles between steps.
 - [ ] The owner-flagged escalations (CR-…954's three-lane surface, §1a,
       the dispositioned residuals) carry on the parent issue, not the sub-PRs.
+
+---
+
+## ROUND 10 (the verification pass of 2026-12-17 04:03Z) — PR A's pre-publication fix list
+
+All 13 findings route to SUB-ISSUE 1 (the engine file set; zero in PR
+B's files). Per the owner's direction they are ADDRESSED on the
+source-of-record branch BEFORE PR A is published. Triage verdicts are
+run-verified at implementation time; probes follow the round-4
+discipline.
+
+| # | ID | Finding | Group |
+|---|----|---------|-------|
+| R10-1 | …449 | The route fallback trusts a VALUE-nested `@Wrap(@Path("/leak"))` occurrence (no applied-position filter on the widened trust arm) — the old fallback marked it; the new one trusts it | ASW filter |
+| R10-2 | …463 (MAJOR) | `<T extends A & B>` — the clause walk rejects `&` after a directly applied `@Query`; the intersection bound loses the string-query target | JTPC/TL09 vocabulary |
+| R10-3 | …473 | The CANONICAL same-package annotation counts as a shadow (a jakarta.ws.rs resource in package jakarta.ws.rs) — carry the resolved FQN and compare with `canonical` before SHADOWED; demo.Path stays a shadow | WBR rungs 3/5 |
+| R10-4 | …481 | An EXPLICITLY IMPORTED canonical container (`import ...KafkaListeners;`) fails the wildcard-only container gate — resolve the applied container through the strict identity check first | WBR container consult |
+| R10-5 | …492 | `public static String Path[];`, multi-declarators, and annotated declarators fail the field check's prefix/suffix rules — parse modifiers and individual declarators; keep rejecting initializer assignments | WBS field discipline |
+| R10-6 | …503 | The member-depth check searches `Inner` for the prefix `other.Holder$Inner` — use the RESOLVED TypeInfo for the body opening | WBS field discipline |
+| R10-7 | …509 (MAJOR) | The supplier consults ignore UNREADABLE binary results — a readable root with an unreadable `other/` dir can prove a bare @Path; use the tri-state for both prefix and member probes | WBS binary consults |
+| R10-8 | …514 (MAJOR) | `extends permits.Base` — `permits` as a PACKAGE name false-ends the slice; recognize it only at a real clause boundary; abstain when the slice yields no name | WBU clauseEnd |
+| R10-9 | …517 (MAJOR) | A single-static TYPE import (`import static other.Holder.Base;`) resolves the extends name before the same-package decoy — resolve accessible static member types at the import step or abstain; a static FIELD named Base must not displace a type | WBU fullUniverseTypeFile |
+| R10-10 | …525 (MAJOR) | An unsearchable-but-readable ROOT: exists()/notExists() both false — the walk returns ABSENT and the health gate passes; distinguish confirmed absence from access failure at the root and child (their javac probe) | WBU ancestor walk |
+| R10-11 | …530 | `.zip` dependencies: the health gate accepts them as enumerable but the lookup never reads entries — align the archive contract (consult entries or report unenumerable) | WBU binary contract |
+| R10-12 | …535 | The local-class guard asserts on callee containing "Local" — assert NO route facts for the fixture instead | WBRT cell |
+| R10-13 | …541 | `unselectedKafkaListenerLookalikeDeclines` filters caller() — filter callee() so an incorrect admission fails the guard | WBRT cell |
+
+**Sequencing**: these fixes land on the #286 branch (the source of
+record), the three gates re-run, THEN PR A is cut from the final
+tree — the sub-PR publishes with the findings already addressed and
+each routed thread's reply citing the sub-issue.
