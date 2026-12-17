@@ -481,6 +481,13 @@ final class WildcardBindingUniverse {
         return qualifiedMemberWalk(
             scanner, headResolution.resolved(), spelling.substring(firstDot + 1));
       }
+      // R19: an AMBIGUOUS head (duplicate same-package top-level types)
+      // is distinguished from a missing head — the package reading
+      // must not run over a name javac could not bind.
+      if (samePackageTopLevelDeclarations(
+              scanner, file, spelling.substring(0, firstDot)).size() > 1) {
+        return TypeResolution.abstainOf();
+      }
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
       if (qualified.isEmpty()) {
@@ -837,13 +844,61 @@ final class WildcardBindingUniverse {
    * package with a dotted one and fabricated resolutions.
    */
   private static String dottedFormOf(
-      SourceMetadataScannerState.SourceFile file, String declared) {
-    String pkg = file.packageName();
-    String rest = declared;
-    if (!pkg.isBlank() && declared.startsWith(pkg + ".")) {
-      rest = declared.substring(pkg.length() + 1);
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    // R19: the dotted form is built from the DECLARATION CONTAINMENT
+    // CHAIN — each level's identifier VERBATIM (a literal `$` inside
+    // one identifier is preserved: a top-level `Outer$Base` stays
+    // `Outer$Base`), only the nesting JOINS become dots.
+    List<String> chain = new ArrayList<>();
+    chain.add(type.name());
+    SourceMetadataScannerState.TypeInfo current = type;
+    while (true) {
+      SourceMetadataScannerState.TypeInfo innermost = null;
+      for (SourceMetadataScannerState.TypeInfo candidate
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (candidate.start() < current.start()
+            && current.start() < candidate.end()
+            && (innermost == null || candidate.start() > innermost.start())) {
+          innermost = candidate;
+        }
+      }
+      if (innermost == null) {
+        break;
+      }
+      chain.add(innermost.name());
+      current = innermost;
     }
-    return (pkg.isBlank() ? "" : pkg + ".") + rest.replace('$', '.');
+    java.util.Collections.reverse(chain);
+    String pkg = file.packageName();
+    return (pkg.isBlank() ? "" : pkg + ".") + String.join(".", chain);
+  }
+
+  /**
+   * R19: the same-package TOP-LEVEL declarations of a simple name —
+   * the shared collector behind {@link #resolveSamePackageUnique}: a
+   * count above one is the AMBIGUOUS head (duplicate same-package
+   * types), which the dotted-name head consult must distinguish from
+   * a missing head and ABSTAIN (never fall through to the package
+   * reading and fabricate a canonical verdict).
+   */
+  private static List<String> samePackageTopLevelDeclarations(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    List<String> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
+      if (!walked.packageName().equals(file.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (simpleName.equals(type.name()) && !isNested(walked, type)) {
+          matches.add(scanner.typeContaining(walked, type.start()));
+        }
+      }
+    }
+    return matches;
   }
 
   /**
@@ -861,7 +916,7 @@ final class WildcardBindingUniverse {
           : SourceMetadataScanner.typeDeclarations(walked)) {
         String declared = scanner.typeContaining(walked, type.start());
         if (declared.equals(qualified)
-            || dottedFormOf(walked, declared).equals(qualified)) {
+            || dottedFormOf(walked, type).equals(qualified)) {
           matches.add(walked);
           break;
         }
@@ -875,18 +930,7 @@ final class WildcardBindingUniverse {
           SourceMetadataScanner scanner,
           SourceMetadataScannerState.SourceFile file,
           String simpleName) {
-    List<String> matches = new ArrayList<>();
-    for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
-      if (!walked.packageName().equals(file.packageName())) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(walked)) {
-        if (simpleName.equals(type.name()) && !isNested(walked, type)) {
-          matches.add(scanner.typeContaining(walked, type.start()));
-        }
-      }
-    }
+    List<String> matches = samePackageTopLevelDeclarations(scanner, file, simpleName);
     if (matches.size() != 1) {
       return Optional.empty();
     }
@@ -912,7 +956,7 @@ final class WildcardBindingUniverse {
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       String declared = scanner.typeContaining(superclass, type.start());
       if (spelling.equals(declared)
-          || spelling.equals(dottedFormOf(superclass, declared))
+          || spelling.equals(dottedFormOf(superclass, type))
           || (simple != null && !isNested(superclass, type)
               && simple.equals(type.name()))) {
         return declared;
@@ -1109,6 +1153,13 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
     // false). A traversable parent plus a missing entry is ABSENT; an
     // unsearchable parent is the lookup FAILURE.
     if (!Files.exists(entry)) {
+      // R19: an undeterminable ENTRY (exists() and notExists() both
+      // false — the declared entry itself is an inaccessible symlink
+      // target) is the lookup FAILURE before the ancestor walk runs;
+      // a searchable parent never turns it into a confirmed absence.
+      if (!Files.notExists(entry)) {
+        return BinaryLookup.UNREADABLE;
+      }
       // R13: the NEAREST EXISTING ANCESTOR decides — an unsearchable
       // ancestor at ANY depth makes the missing entry unprovable (its
       // children cannot be stat'd); a fully traversable chain plus a
