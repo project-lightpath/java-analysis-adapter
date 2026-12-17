@@ -20,8 +20,8 @@
          the provider wires the Maven POM descriptor/version services
          (MavenRepositorySystemUtils lives in maven-resolver-provider -
          corrected in GREEN via decompile evidence). -->
-    <maven.resolver.version>2.0.27</maven.resolver.version>
-    <maven.version>3.10.3</maven.version>
+    <maven.resolver.version>1.9.25</maven.resolver.version>
+    <maven.version>3.9.11</maven.version>
     <test.heap>-Xmx10g</test.heap>
     <pmd.version>7.17.0</pmd.version>
     <!-- Empty by default; coverage runs inject -javaagent here. -->
@@ -128,7 +128,7 @@
       <dependency>
         <groupId>org.codehaus.plexus</groupId>
         <artifactId>plexus-utils</artifactId>
-        <version>4.3.0</version>
+        <version>3.6.1</version>
       </dependency>
       <!-- REVIEW_244_3 (supply-chain ratchet): sootup.java.bytecode.frontend
            4.0.0 is compiled against the ASM 9.11.x family (asm-util, -tree,

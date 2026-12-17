@@ -9,8 +9,8 @@ Attribution inventory for the runtime dependencies redistributed by this reposit
 
 Lists of 46 third-party dependencies.
      (The Apache Software License, Version 2.0) Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.23 - https://github.com/FasterXML/jackson)
-     (The Apache Software License, Version 2.0) Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.0 - https://github.com/FasterXML/jackson-core)
-     (The Apache Software License, Version 2.0) jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.0 - https://github.com/FasterXML/jackson)
+     (The Apache Software License, Version 2.0) Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.1 - https://github.com/FasterXML/jackson-core)
+     (The Apache Software License, Version 2.0) jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.1 - https://github.com/FasterXML/jackson)
      (Apache-2.0) Gson (com.google.code.gson:gson:2.15.0 - https://github.com/google/gson)
      (Apache 2.0) error-prone annotations (com.google.errorprone:error_prone_annotations:2.52.0 - https://errorprone.info/error_prone_annotations)
      (Apache License, Version 2.0) Guava InternalFutureFailureAccess and InternalFutures (com.google.guava:failureaccess:1.0.3 - https://github.com/google/guava/failureaccess)
