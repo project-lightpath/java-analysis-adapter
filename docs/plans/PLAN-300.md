@@ -91,122 +91,200 @@ in GREEN):
   offset arithmetic at S6 (`annotationBlock = file.source().substring(...)`,
   TextLayer11:38) runs on `file.source()` (raw), so the pattern only
   gates where a match STARTS — widening never shifts existing match
-  starts on compact spellings (strict superset, verified by the #250
-  differential method).
-- `QUALIFIED_TARGET(name)` — for the occurrence matcher (S1):
-  `@\s*(?:PRE(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*){0,63}\s*\.\s*)?`
-  + quote(name) + `(?![\p{javaJavaIdentifierPart}]|\s*\.\s*[\p{javaJavaIdentifierPart}])`
-  (PRE = `[A-Za-z_$][\p{javaJavaIdentifierPart}]*` — the ASCII-lead
-  class; `\p{javaJavaIdentifierPart}` includes `$`, probe P1). The
-  boundary lookahead REPLACES `\b` and blocks BOTH continuation forms
-  (probe P3e falsified the simple `(?![…$.])` form: the qualifier group
-  backtracked around a spaced continuation): an identifier part (so
-  `$`/letter/digit end the match) AND a spaced-or-tight
-  `\s*\.\s*` + identifier-part tail (so `@demo.Vetoed.Other` AND
-  `@ jakarta . x . Vetoed . More` never inner-match `Vetoed`). With the
-  boundary in place, backtracking cannot rescue an inner-match: any
-  candidate split leaves the boundary check failing.
-- Import bodies (S10): the same collapsing-tail fragment for the
-  qualified name; `.*` on-demand suffix tolerates `jakarta . inject . *`.
-- CAPTURE fragment (S11/S12) — deliberately DIFFERENT lead from the
-  strip family: `@([A-Za-z_][\p{javaJavaIdentifierPart}]*(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*){0,64})`.
-  The ASCII lead is load-bearing: it keeps the Unicode-lead residual
-  (§8) and the mirror-side `asciiPrefix` correction loop
-  (JavacFrameworkQualifierFamilies:63-75) EXACTLY as they are — a
-  Unicode-lead occurrence must keep flowing through the remaining-mirror
-  correction arm, not into the textual capture (round-1 finding 5c).
-  The identifier-correct tail (`\p{javaJavaIdentifierPart}`, `$`
-  included) is a declared compact delta: `@ApplicationScoped$k`
-  captures FULLY today-as-truncated → mints as an unknown-annotation
-  family instead of silently clearing the NON_QUALIFIER check —
-  javac-correct direction, pinned in R14.
+  starts on compact spellings (match-span superset, verified by the
+  #250 differential method; divergences are confined to shapes
+  containing ws-joins — previously stripped only partially — and
+  trailing-dot/continuation shapes, which gain javac-correct
+  consumption; declared in R14/R17, round-2 finding 5).
+- `QUALIFIED_TARGET` — RESTRUCTURED after round-2 finding 2 (the
+  in-regex qualifier-prefix design has a probe-proven catastrophic
+  backtracking hang on tight dots: `@` + `a.`×2000 with no target
+  killed at 25s; the possessive-tail "fix" probe broke compact
+  multi-dot matching). The new design is ONE possessive full-name
+  occurrence pattern plus POST-MATCH comparison in Java:
+  `@\s*LEAD[\p{javaJavaIdentifierPart}]*+(?:\s*\.\s*[\p{javaJavaIdentifierPart}.]*+){0,64}`
+  (LEAD = `\p{javaJavaIdentifierStart}`; every quantifier POSSESSIVE —
+  no decomposition enumeration on failure, O(n) on hostile input).
+  The matched region is the COMPLETE annotation name by construction:
+  tight dots collapse into the `[...]++ ` tail class (one loop
+  iteration), ws-joins each take one bounded iteration, and the
+  possessive segments consume through `$`/digits/Unicode by
+  identifier-part class. Post-match, the scanner NORMALIZES the match
+  (strip ws around dots) and admits the occurrence iff
+  `normalized.equals(target) || normalized.endsWith("." + target)` —
+  `@demo.Vetoed.Other` and `@ jakarta . x . Vetoed . More` match as
+  the FULL names `demo.Vetoed.Other`/`a.b.Vetoed.More`, which fail the
+  comparison (round-1 finding 1's boundary is structural now — no
+  lookahead needed); `@Vetoed$Other` matches `Vetoed$Other` ≠
+  `Vetoed`. A trailing-dot match (`@Vetoed.` with no segment after)
+  declines. A TRUNCATED match (bound hit: followed by
+  `\s*\.\s*[\p{javaJavaIdentifierPart}]`) declines — pinned as
+  "no fact", not "no match" (round-1 finding 3). An adversarial
+  TIGHT-DOT no-target input is a mandatory R13 cell (the round-2
+  hang receipt).
+- Import bodies (S10): the same collapsing-tail possessive fragment
+  for the qualified name; `.*` on-demand suffix tolerates
+  `jakarta . inject . *`.
+- CAPTURE fragment (S11/S12) — deliberately ASCII-IDENTIFIER and
+  LEAD-preserving relative to today, cancelling round-1's delta (ii):
+  `@([A-Za-z_][\w.]*+(?:\s*\.\s*[\w.]*+){0,64})` — the identifier
+  class stays ASCII-word (`\w`, NO `$` gain, NO Unicode gain), so
+  `@Named$k` still captures `Named` and flows through the
+  `asciiPrefix` mirror correction exactly as today, `@Ωga` stays
+  uncaptured (the remaining-mirror Unicode correction loop,
+  JFQF:63-75, is untouched — round-2 finding 3's escalation
+  disappears), and the ONLY gains are the bounded ws-joins and
+  possessive no-backtracking segments. Post-match: normalize, decline
+  truncated matches (`\s*\.\s*[\w]` following), decline
+  trailing-dot captures (round-2 finding 8b: `@Named .` today
+  captures `Named.` — garbled; now declined, a declared
+  decline-direction divergence).
 
 Bounds rationale: `{0,64}` counts **ws-joins** only (tight dots
-collapse, #250 precedent; probe P4b). SOE onset for the Loop node is
-~650-900 iterations on a 1 MB stack (#250 probe); the bound sits ≥5x
-below. Above-bound shapes STOP MID-NAME (probe P5c: the match is
-truncated, NOT absent) — so every site that CONSUMES a match as a NAME
-(occurrence matcher S1, capture sites S11/S12) needs a POST-MATCH
-decline rule: skip the occurrence when the match is followed by
-`\s*\.\s*[\p{javaJavaIdentifierPart}]` (the name continues beyond the
-bound — the capture would be a fabricated truncated name, round-1
-finding 3). Discovery/strip arms need no such rule: a truncated
-annotation-name match still consumes the whole `@`-token region they
-gate on, fail-closed. The adversarial 4000-segment input therefore
-completes the scan with NO fact minted (R13 pins "no fact", not "no
-match"); a tight 100-segment control parses; the 64/65 **ws-join**
-edge is the bound boundary. Every repeated-group site is probed by run
-(§5 R-class cells), never by inspection.
+collapse into the possessive tail class, #250 precedent; probe P4b).
+SOE onset for the Loop node is ~650-900 iterations on a 1 MB stack
+(#250 probe); the bound sits ≥5x below. Above-bound shapes STOP
+MID-NAME (probe P5c: the match is truncated, NOT absent) — so every
+site that CONSUMES a match as a NAME (S1, S11/S12) carries the
+POST-MATCH truncation-decline rule of §3 (skip when the match is
+followed by `\s*\.\s*` + identifier-part). Discovery/strip arms need
+no such rule: a truncated annotation-name match still consumes the
+whole `@`-token region they gate on, fail-closed. The adversarial
+4000-ws-join input completes the scan with NO fact minted (R13 pins
+"no fact", not "no match"); the adversarial TIGHT-DOT no-target input
+completes in bounded time (round-2 finding 2's hang receipt — the
+possessive segments make failure O(n)); a tight 100-segment control
+parses; the 64/65 **ws-join** edge is the bound boundary. Every
+repeated-group site is probed by run (§5 R-class cells), never by
+inspection. Round-2 finding 6 is moot in the restructured design: S1
+declines truncations in its own post-match step, same rule as S11/S12.
 
 Capture sites (S11/S12) additionally NORMALIZE the capture: strip
 whitespace around the dots (`capture.replaceAll("\\s+", "")` is safe —
 a capture cannot contain interior whitespace once the regex ends at an
 identifier boundary, probe P10). The normalized value feeds
-`captureMatches`.
+`captureMatches` AND the trigger tables (§4).
 
-## 4. Mirror identity (contract item 7)
+## 4. Mirror identity and qualified-keying (contract item 7)
 
-`JavacFrameworkQualifierFamilies.captureMatches:195` gains a split rule
-keyed on whether the NORMALIZED capture contains a `.`:
+CORRECTED after round-2 finding 1: `parseAnnotation`
+(TextLayer08:167-168) builds `ParsedAnnotation.name()` as
+`simpleName(capture)` — the `lastIndexOf('.')` SUFFIX — so every guard
+in `TextLayer16.annotationQualifiers:238-257` (`NON_QUALIFIER_ANNOTATIONS.contains`,
+`SPRING_BEAN_ANNOTATION_TYPES.containsKey`, `equals("Named")`,
+`equals("Resource")`, …) keys on the SIMPLE name today, and the
+unknown-annotation arm (`:257`) mints the simple-suffix name. Today's
+compact facts, therefore: `@jakarta.inject.Named("a")` mints
+`Named:<value>`; `@missing.Named("a")` mints `Named:<value>` (the
+simple-suffix mint that contract item 7 explicitly forbids);
+`@jakarta.enterprise.context.ApplicationScoped` mints NOTHING (the
+simple name hits NON_QUALIFIER).
 
-- SIMPLE capture: unchanged semantics (`equals` + `endsWith("."
-  + mirrorName)` + the `asciiPrefix` argument-less correction).
-- QUALIFIED capture: matches ONLY on full canonical-name equality —
-  `canonicalName(mirror).equals(capture)`. This requires plumbing the
-  mirror's canonical name into the comparison
-  (`JavacAnnotationAccess:208` exposes it; `simpleName(mirror)` is what
-  the method receives today — the call-site change is part of GREEN).
-  No `endsWith`, no `asciiPrefix` fallback for qualified captures.
+### 4.1 The qualified-keying rule
 
-Declared compact delta (round-1 finding 5a): the strict qualified arm
-applies to COMPACT qualified captures too — today
-`capture=example.Named` consumes a mirror whose canonical name is
-`jakarta.inject.Named` through `endsWith(".Named")` (fabricating the
-qualifier); after the change it declines to the textual answer.
-Safe direction (decline), declared here, and R14 is scoped
-accordingly: compact-unchanged holds for SIMPLE spellings;
-compact QUALIFIED spellings gain the stricter mirror rule.
+Split on whether the NORMALIZED capture contains a `.`:
 
-The textual fallback's actual mechanism (round-1 finding 5b — the
-trigger tables key on the FULL captured name, not the simple suffix):
-`TextLayer16.annotationQualifiers:238-257` compares
-`annotation.name()` by equality (`NON_QUALIFIER_ANNOTATIONS.contains`,
-`SPRING_BEAN_ANNOTATION_TYPES.containsKey`, `equals("Named")`), and
-unknown annotations intentionally mint their full name as a qualifier
-family (`:257`). Consequences, accepted as parse-like-compact (the
-same things happen for compact qualified spellings TODAY, and
-contract item 1 demands the spaced form behave like the compact
-form):
+- SIMPLE capture: EVERY existing behavior unchanged — trigger tables,
+  mirror pairing (`equals` + `endsWith(".")` + `asciiPrefix`
+  argument-less correction), the `:257` unknown-annotation mint.
+- QUALIFIED capture: keys on the FULL normalized name.
+  - Mirror pairing (`JavacFrameworkQualifierFamilies.captureMatches:195`):
+    matches ONLY on full canonical-name equality —
+    `canonicalName(mirror).equals(capture)` (the canonical name is
+    plumbed in GREEN; `JavacAnnotationAccess:208` exposes it;
+    `simpleName(mirror)` is what the method receives today). No
+    `endsWith`, no `asciiPrefix` fallback. A qualified capture that
+    matches no mirror leaves the mirror in `remaining` — and an
+    unconsumed ASCII-simple-named mirror makes
+    `JFQF.qualifiers` return `Optional.empty()` (JFQF:63-75): the
+    WHOLE SITE declines, not just the occurrence. That is the
+    intended abstention (round-2 finding 3 declared): a foreign
+    qualified occurrence next to a same-simple-named mirror is an
+    untrustworthy correlation, and the site-level decline is the
+    codebase's existing one-correlation-verdict-per-block boundary.
+  - Textual trigger tables (`annotationQualifiers`): the simple-name
+    tables arm ONLY when the full name is a KNOWN CANONICAL spelling
+    for that simple name — a new canonical-qualified lookup built
+    from the tables the repo already carries
+    (`SPRING_BEAN_ANNOTATION_TYPES` / `SPRING_PROXY_ANNOTATION_TYPES` /
+    `SPRING_ROUTE_ANNOTATION_TYPES` values, `CDI_PRODUCER_ANNOTATIONS`,
+    the jakarta/javax FQN families for CDI scopes and
+    `java.lang` types). A canonical qualified spelling behaves exactly
+    like its simple form (`@jakarta.inject.Named("a")` → `Named:a`;
+    `@jakarta.enterprise.context.ApplicationScoped` → NON_QUALIFIER →
+    no family — both unchanged from today's compact facts). A
+    QUALIFIED capture that is NOT canonical ABSTAINS: no families at
+    all — not the simple suffix, not the full name (contract item 7;
+    `@missing.Named("a")` mints nothing, simple or spaced).
 
-- `@jakarta . inject . Named("a")` (no mirror) mints family
-  `jakarta.inject.Named` — the same family the compact spelling mints.
-- `@missing . Named("a")` mints family `missing.Named` (the FULL
-  normalized foreign name, never the bare simple suffix `Named`), and
-  consumes NO mirror (the qualified arm above declines it). The
-  contract's "never mint families from its simple suffix" is satisfied
-  by the full-name mint; the contract's "never consume a
-  same-simple-named mirror and fabricate its qualifier" is satisfied
-  by the canonical-equality rule.
-- `@jakarta . enterprise . context . ApplicationScoped` mints the
-  full name as a family — identical to today's compact behavior for
-  that spelling (the simple-name NON_QUALIFIER guard was ALREADY
-  bypassed by qualified spellings pre-change; the canonical-Spring
-  guard at :238 is likewise keyed by simple name today). No new
-  mechanism is built for these; the parity cell R10 pins the
-  equivalence, and any tightening of qualified-suffix family minting
-  is out of scope (recorded residual).
+### 4.2 Declared compact deltas (complete list — round-2 finding 1
+### supersedes round-1's two-delta list)
+
+- (i) QUALIFIED captures take the canonical-equality mirror rule:
+  today `capture=example.Named` consumes a mirror with canonical
+  `jakarta.inject.Named` through `endsWith(".Named")` (fabricating
+  the qualifier); after the change the site declines. Decline
+  direction.
+- (ii) QUALIFIED non-canonical captures abstain from the textual
+  trigger tables: today `@missing.Named("a")` (compact or spaced)
+  mints `Named:<value>`; after the change it mints nothing. Decline
+  direction — and it is what the existing lookalike-exclusion cells
+  (`JavacSymbolIndexDefaultOnTest:131/144/158/176`,
+  `JavaAnalysisAdapterTest:517-529`) already assert the qualified
+  LOOKALIKE side of; each is run in RED and dispositioned per §6.1.
+- (iii) `$`-capture widening is CANCELLED (round-2 finding 3): the
+  capture fragment keeps the ASCII-word class, so `@Named$k` /
+  `@ApplicationScoped$k` keep today's truncated capture and the
+  `asciiPrefix` correction path; no delta.
+- (iv) The trailing-dot/continuation shapes (`@Vetoed. other`,
+  `@Vetoed . More`) decline instead of inner-matching (round-2
+  finding 5): javac-correct per contract item 2, decline direction,
+  pinned by R17.
+- (v) The S1 strip/`parameterType` family: ws-qualified and
+  continuation shapes strip javac-correctly (`@demo . Named String x`
+  → type `String`); tight compact behavior unchanged.
+
+Compact SIMPLE spellings are otherwise byte-identical (R14 twins).
+
+### 4.3 javac-mirror constructor half (contract item 4)
+
+The round-2 sweep found NO javac-side textual `throws` consumer
+(`JavacReflectionConstructors` is the reflection path; the Trees API
+tokenizes ws-qualified names natively). The "per-segment capture"
+clause of the contract is therefore read as: the javac half
+correlates ws-spelled constructors BECAUSE the trees are ws-agnostic;
+R7's javac half is a CONTROL cell pinning that correlation already
+holds under ws spellings, verified by run in RED. If the run shows a
+textual-side seam feeding the correlation, that seam joins S6/S7 and
+is named in the RED commit.
+
+## 4.4 Existing-test disposition (round-2 finding 4)
+
+Zero edits to existing tests without a sanctioned disposition. Cells
+that pin current behavior in the delta classes, each RUN in RED_300_01
+and dispositioned by name in the RED commit message:
+
+- `JavacSymbolIndexDefaultOnTest:131/144/158/176` — qualified
+  lookalike exclusions (asserting `Named:custom`/etc. absent): must
+  stay green (delta (ii) is the same direction).
+- `JavacSymbolIndexDefaultOnTest:201` (`unguardedInjectionSites…`,
+  asserting `Qualifier:custom`/`Named:custom` present): must stay
+  green iff its spellings are SIMPLE captures (expected) — if any is
+  a qualified capture, the delta flips it and the disposition goes to
+  the owner before any edit.
+- `JavaAnalysisAdapterTest:517-529` (`@demo.Configuration` /
+  `@demo.Bean` excluded from symbols): must stay green.
+- `JavacFrameworkAnnotationMigrationTest:1021` (`@Named$k`): must stay
+  green (delta (iii) cancelled).
+- Full-suite RED run surfaces any further pinning cell; each is
+  dispositioned in the same RED commit.
+
+## 4.5 Round-1 residue
 
 Round-1 finding 5c is resolved by the ASCII-lead CAPTURE fragment
 (§3): the Unicode mirror-correction loop (JFQF:63-75) sees exactly the
 occurrences it sees today; a Unicode-lead occurrence never enters the
 textual capture, so no double-family path opens.
-
-The javac-mirror constructor half (contract item 4): the constructor
-correlation pair (S6/S7 textual + the javac index constructor
-correlation) must accept the spaced qualified `throws` spellings and
-per-segment qualified capture; the exact javac-side site is discovered
-in RED (whichever `Javac*` constructor index consumes the source
-`throws` clause / parameter spellings).
 
 ## 5. Equivalence-class matrix (derived from JLS 3.5/3.8/6.5.2 + AGENTS boundary conditions)
 
@@ -232,16 +310,17 @@ Cells (fresh names; each is a distinct behavior from the contract):
 | R4 parameterStripHandlesQualifiedAndDollar | S2/S3 | `@demo . Named String x`, `@Vetoed$Other String x` → type `String` |
 | R5 returnTypeStripQualified | S4 | qualified annotation stripped from return-type extraction |
 | R6 methodFieldDiscoveryWsQualified | S5/S8/S9 | method/field/inject/field-candidate discovery sees ws-qualified annotations; `void m() throws\nE {}` extracts through METHOD (S5b sibling) |
-| R7 constructorThrowsWhitespaceMatrix | S6+S7 | `throws\n`, `throws\t`, `throws\r\n`, `throws   ` all extract; javac-mirror half correlates the spaced qualified form (per-segment capture) |
+| R7 constructorThrowsWhitespaceMatrix | S6+S7 | `throws\n`, `throws\t`, `throws\r\n`, `throws   ` all extract; javac-mirror half is a CONTROL cell per §4.3 (trees are ws-agnostic; any textual seam feeding the correlation joins S6/S7 and is named in RED) |
 | R8 parameterTabsFinalDimensions | S5/S6/S7 key machinery | tabs/final/dimensions are GREEN on main today (TextLayer19:183-209, CR2-1/CR2-2/CR-5) — CONTROL cells pinning the key machinery stays green under the widened strips; the red half is the ws-qualified annotation ON a parameter (folded into R4) |
 | R9 wsQualifiedImportResolves | S10 | `import jakarta . enterprise . inject . Produces;` resolves canonical import (importsCdiProducer + importedTypes) |
-| R10 qualifiedCaptureMatchesMirrorByCanonicalNameOnly | S11/S12 | `@jakarta . inject . Named("a")` takes mirror families by canonical equality; `@missing . Named("a")` consumes NO mirror (canonical mismatch → decline) and mints ONLY the full normalized foreign name — never the bare simple suffix; compact-qualified `example.Named` vs canonical `jakarta.inject.Named` mirror likewise declines (declared §4 delta); spaced/compact parity pinned |
+| R10 qualifiedCaptureMatchesMirrorByCanonicalNameOnly | S11/S12 | `@jakarta . inject . Named("a")` takes mirror families by canonical equality; `@missing . Named("a")` consumes NO mirror (canonical mismatch → mirror stays in `remaining` → whole-site decline, §4.1) and mints NO family — neither the simple suffix nor the full name (delta (ii)); compact-qualified `example.Named` vs canonical `jakarta.inject.Named` mirror likewise declines (delta (i)); spaced/compact parity pinned |
 | R11 repositoryBareSpellingQualifiedParity | S13 | bare `@Query` gate treats qualified/compact spellings identically |
 | R12 clauseStripQualifiedTypeUse | S14 | type-parameter clause strip handles `@demo . Foo Bar` |
-| R13 stackSafetyBoundedJoins | all `{0,64}` sites | 4000-segment adversarial name completes `analyze()` with NO fact minted (post-match truncation-decline rule, probe P5c) and NO SOE; tight 100-segment control parses; 64-ws-join edge parses, 65-ws-join edge mints no fact |
-| R14 compactBehaviorByteIdentical | all sites | every R-class cell has a compact twin asserting unchanged facts; scope per §4: compact-unchanged holds for SIMPLE spellings; two declared deltas are pinned explicitly — (i) compact QUALIFIED captures take the stricter canonical-equality mirror rule (decline where `endsWith` used to fabricate), (ii) `$`-bearing captures complete fully (`@ApplicationScoped$k` mints as an unknown-annotation family instead of silently clearing the NON_QUALIFIER check — javac-correct direction) |
+| R13 stackSafetyBoundedJoins | all `{0,64}` sites | 4000-ws-join adversarial name completes `analyze()` with NO fact minted (post-match truncation-decline, probe P5c) and NO SOE; adversarial TIGHT-DOT no-target input (`@` + `a.`×2000, round-2 finding 2's hang receipt) completes in bounded time; tight 100-segment control parses; 64-ws-join edge parses, 65-ws-join edge mints no fact |
+| R14 compactBehaviorByteIdentical | all sites | every R-class cell has a compact twin asserting unchanged facts; scope per §4.2: compact-unchanged holds for SIMPLE spellings; the declared deltas (i), (ii), (iv), (v) are pinned explicitly, each with its own compact twin cell |
 | R15 malformedSegmentsDecline | S1/S11 | `@a..b`, `@a.1b` accepted by the tail class (masker precedent) but mint no fact from a truncated/garbled capture; no crash |
 | R16 classLiteralSpacedQualified | S16 | `jakarta . x . Foo . class` correlates like `jakarta.x.Foo.class` |
+| R17 trailingDotAndSpacedTrailingDecline | S1/S11 | `@Vetoed. other`, `@Vetoed . More`, `@Named .` (trailing dot, capture garble) decline / capture-decline — never inner-match, never mint a garbled family (delta (iv); round-2 findings 5/8b) |
 
 Pairwise interactions (AGENTS minimum): ws-qualified × occurrence-gate
 (R1×canonical import resolution), ws-qualified × mirror-correlation
@@ -320,9 +399,10 @@ statement before landing.
   `hasOnDemandImport` non-cached fallback arm stay as-is (the fallback
   already handles `$`/Unicode exactly; widening the cached arm is a
   pure-cache tradeoff with no behavior change — audited in review).
-- Qualified-suffix family minting through the textual fallback keeps
-  today's compact-qualified semantics (full-name mint, §4) — any
-  tightening is out of #300 scope, recorded for the family ledger.
-- Declared compact deltas are exactly two (R14): the
-  canonical-equality mirror rule for qualified captures and the full
-  `$`-bearing capture — both decline/javac-correct direction.
+- The textual fallback's UNKNOWN-ANNOTATION mint (`:257`) is
+  unchanged for SIMPLE captures; qualified captures arm it only via
+  the canonical-qualified lookup (§4.1) — a foreign qualified capture
+  abstains entirely (declared delta (ii)).
+- Declared compact deltas are exactly (i), (ii), (iv), (v) of §4.2
+  (delta (iii) cancelled) — all decline/javac-correct direction;
+  SIMPLE spellings are byte-identical (R14 twins).
