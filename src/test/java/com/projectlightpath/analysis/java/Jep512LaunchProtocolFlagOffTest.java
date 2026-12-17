@@ -34,14 +34,25 @@ import org.junit.jupiter.api.parallel.Isolated;
 final class Jep512LaunchProtocolFlagOffTest {
   @TempDir Path temp;
 
+  /** The saved incoming flag value (K231, 4935586493). */
+  private String savedIncoming;
+
   @BeforeEach
   void optOut() {
+    // K231 (4935586493): save the incoming value first — the restore
+    // must return it (clear only if initially absent), never destroy
+    // an operator's -Dflpath.java.symbolindex setting.
+    savedIncoming = System.getProperty("flpath.java.symbolindex");
     System.setProperty("flpath.java.symbolindex", "false");
   }
 
   @AfterEach
   void restore() {
-    System.clearProperty("flpath.java.symbolindex");
+    if (savedIncoming == null) {
+      System.clearProperty("flpath.java.symbolindex");
+    } else {
+      System.setProperty("flpath.java.symbolindex", savedIncoming);
+    }
   }
 
   /** J8: with the index off, the launch-protocol arm silently declines. */

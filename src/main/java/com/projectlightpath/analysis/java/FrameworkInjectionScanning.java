@@ -415,11 +415,27 @@ final class FrameworkInjectionScanning {
       if (cached != null) {
         return cached;
       }
+      // #280 R15 T7 (4935586449): the per-segment LINEAR annotation
+      // arm — the TextLayer11 arm's form, ONE shared extraction rule.
+      // Probed pre-fix: a spaced qualified constructor annotation
+      // (@jakarta . inject . Inject Bean(...)) broke the quoted-name
+      // continuation and g1 captured an EMPTY annotation block (the
+      // constructor's injection fact silently lost — the
+      // incomplete-scan defect class); the fix restores g1 AND the
+      // match offset (the empty-block match's start had shifted to
+      // the space before the constructor name, moving the
+      // ConstructorInfo offset the phantom-site guard consumes).
       Pattern constructor = Pattern.compile(
-          "(?s)((?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)*))"
+          "(?s)((?:(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\([^)]*\\))?\\s*)*))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
-              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^\\{]+)?\\s*\\{");
+              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\s*\\{");
+      // #280 R15 (fresh-eyes round-3 finding 2, K233d): the throws tail
+      // is UNIFIED with TextLayer11.extractConstructors' [^{;]+ form —
+      // the former [^\\{]+ spanned `A; void bar()' into bar's brace on
+      // malformed input and the two extractors disagreed on the same
+      // file (the ONE-extraction-class invariant; identity on every
+      // compilable shape — a throws list cannot contain ';' before '{').
       String maskedSource = scanner.maskAnnotationArguments(file.structuralSource());
       Matcher matcher = constructor.matcher(maskedSource);
       List<ConstructorInfo> constructors = new ArrayList<>();

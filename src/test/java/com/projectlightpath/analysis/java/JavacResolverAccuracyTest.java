@@ -203,6 +203,119 @@ class JavacResolverAccuracyTest {
     assertEquals("(value=1)String", SourceMetadataScanner.parameterType("@Ann(value = 1) String value"));
   }
 
+  /**
+   * K208's unit pin (#243 round-10 §14.2, 4917185133): the textual
+   * parameter-type extractor must split type from name on ANY Java
+   * whitespace — an ASCII-space-only split parses `String\tx` as one
+   * token (rendering `Stringx`) and leaves a tab-separated `final`
+   * unstripped (`finalString`). The two parser arms of the class:
+   * the TextLayer19 separator (via the K208 cell) and TextLayer02's
+   * parameterType + its `final\s+` modifier strip (here). Mutation
+   * M34 reds this cell together with K208.
+   */
+  @Test
+  void tabSeparatedParameterNamesSplit() {
+    assertEquals("String", SourceMetadataScanner.parameterType("String\tx"));
+    assertEquals("String", SourceMetadataScanner.parameterType("final\tString\tx"));
+    assertEquals("String", SourceMetadataScanner.parameterType("final String x"));
+    assertEquals("Helper", SourceMetadataScanner.parameterType("Helper\th"));
+    // K211 (#274 item 1, 4918885360): post-name array dimension ranks
+    // belong to the TYPE — `Helper\th[]` reported Helper (the ranks
+    // stayed on the NAME), corrupting the emitted parameter evidence
+    // and the javac-descriptor repair paths. RED by run pre-fix.
+    assertEquals("Helper[]", SourceMetadataScanner.parameterType("Helper\th[]"));
+    assertEquals("Helper[][]", SourceMetadataScanner.parameterType("Helper\th[][]"));
+    assertEquals("Helper[]", SourceMetadataScanner.parameterType("Helper h[]"));
+    assertEquals("int[]", SourceMetadataScanner.parameterType("final\tint\tx[]"));
+    // the prefix/suffix-overlap cell: brackets on BOTH sides (legal
+    // Java meaning Helper[][] h) — only the name's ranks move.
+    assertEquals("Helper[][]", SourceMetadataScanner.parameterType("Helper[]\th[]"));
+    // the Unicode NAME cell: the relocation runs on the name token, so
+    // a \w class (which cannot match é) would leave the name
+    // unchanged — kill-attributed to M38.
+    assertEquals("Helper[]", SourceMetadataScanner.parameterType("Helper\thé[]"));
+    // unchanged controls: type-side ranks, scalar tab-separated,
+    // varargs.
+    assertEquals("Helper[]", SourceMetadataScanner.parameterType("Helper[]\th"));
+    assertEquals("int", SourceMetadataScanner.parameterType("int\tx"));
+    assertEquals("Helper[]", SourceMetadataScanner.parameterType("Helper...\th"));
+  }
+
+  /**
+   * K211/K212 (#274 items 1+2, 4918885360/4918885381 — the
+   * TextLayer19 parameters arm): the post-name `[]` ranks must move
+   * from the NAME into the TYPE (tab- and space-separated forms, one
+   * and several ranks, the both-sides overlap, a Unicode name), the
+   * receiver and scalar shapes stay unchanged, and the ORDINARY
+   * tab-separated parameter is pinned directly (`int\tx` → int/x —
+   * the round-10 companion test checked parameterType, never
+   * parameters; a normalize-only-when-a-space-is-present regression
+   * would pass K208 and skip this).
+   */
+  @Test
+  void tabSeparatedArrayDimensionRanksRelocate() {
+    SourceMetadataScannerState.SourceFile file =
+        new SourceMetadataScannerState.SourceFile(
+            java.nio.file.Path.of("demo/C.java"), "demo/C.java",
+            "package demo; class C { void m(int x) { } }",
+            "package demo; class C { void m(int x) { } }",
+            "demo", "demo.C", "C", 0, false, false);
+    List<SourceMetadataScannerState.Parameter> one =
+        SourceMetadataScanner.parameters(file, "Helper\th[]");
+    assertEquals(1, one.size());
+    assertEquals("Helper[]", one.get(0).type());
+    assertEquals("h", one.get(0).name());
+    List<SourceMetadataScannerState.Parameter> two =
+        SourceMetadataScanner.parameters(file, "Helper\th[][]");
+    assertEquals(1, two.size());
+    assertEquals("Helper[][]", two.get(0).type());
+    assertEquals("h", two.get(0).name());
+    List<SourceMetadataScannerState.Parameter> spaced =
+        SourceMetadataScanner.parameters(file, "Helper h[]");
+    assertEquals(1, spaced.size());
+    assertEquals("Helper[]", spaced.get(0).type());
+    assertEquals("h", spaced.get(0).name());
+    List<SourceMetadataScannerState.Parameter> typeSide =
+        SourceMetadataScanner.parameters(file, "Helper[]\th");
+    assertEquals(1, typeSide.size());
+    assertEquals("Helper[]", typeSide.get(0).type());
+    assertEquals("h", typeSide.get(0).name());
+    List<SourceMetadataScannerState.Parameter> overlap =
+        SourceMetadataScanner.parameters(file, "Helper[]\th[]");
+    assertEquals(1, overlap.size());
+    assertEquals("Helper[][]", overlap.get(0).type());
+    assertEquals("h", overlap.get(0).name());
+    List<SourceMetadataScannerState.Parameter> unicode =
+        SourceMetadataScanner.parameters(file, "Helper\thé[]");
+    assertEquals(1, unicode.size());
+    assertEquals("Helper[]", unicode.get(0).type());
+    assertEquals("hé", unicode.get(0).name());
+    // K212 (#274 item 2, 4918885381): the ordinary tab-separated
+    // parameter pinned directly.
+    List<SourceMetadataScannerState.Parameter> scalar =
+        SourceMetadataScanner.parameters(file, "int\tx");
+    assertEquals(1, scalar.size());
+    assertEquals("int", scalar.get(0).type());
+    assertEquals("x", scalar.get(0).name());
+    // the receiver control: name `this`, no bracket relocation.
+    List<SourceMetadataScannerState.Parameter> receiver =
+        SourceMetadataScanner.parameters(file, "Child< T >\tthis");
+    assertEquals(1, receiver.size());
+    assertEquals("Child< T >", receiver.get(0).type());
+    assertEquals("this", receiver.get(0).name());
+    // the empty-component control: no phantom parameter.
+    assertTrue(SourceMetadataScanner.parameters(file, "").isEmpty());
+    // the trailing-comma path through splitArguments: the empty tail
+    // emits no PHANTOM parameter — the one real parameter parses
+    // (Helper[]/h) and the count stays one (impl-review round-1 probe
+    // receipt, re-probed by run).
+    List<SourceMetadataScannerState.Parameter> trailingComma =
+        SourceMetadataScanner.parameters(file, "Helper h[],");
+    assertEquals(1, trailingComma.size());
+    assertEquals("Helper[]", trailingComma.get(0).type());
+    assertEquals("h", trailingComma.get(0).name());
+  }
+
   @Test
   void newFamilyCellsMeetGoThresholds() throws IOException {
     JavacResolverAccuracyHarness.Report report =

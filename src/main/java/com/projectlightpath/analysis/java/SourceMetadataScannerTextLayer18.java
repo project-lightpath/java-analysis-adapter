@@ -131,7 +131,16 @@ static List<String> profileValues(SourceFile file, String block) {
 static List<String> qualifierNames(SourceFile file, String block) {
     String source = stripComments(block == null ? "" : block);
     List<String> result = new ArrayList<>();
-    Matcher matcher = Pattern.compile("@([A-Za-z_][\\w.]*)")
+    // #280 R15 T7 (4935586449): the per-segment LINEAR capture (the
+    // occurrence seam's prefix form) — a spaced qualified annotation
+    // (@jakarta . enterprise . event . Observes) captures its WHOLE
+    // qualified name; the RENDERING COMPANION normalizes the capture
+    // at the parseAnnotation/simpleName seam (TextLayer06.simpleName
+    // strips internal whitespace before the last-segment cut — a
+    // spaced capture would otherwise render the qualifier name
+    // " Observes", miss every annotationQualifiers check, and emit a
+    // bogus fallback qualifier).
+    Matcher matcher = Pattern.compile("@(" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + ")")
         .matcher(maskStringLiterals(source));
     while (matcher.find()) {
       result.addAll(annotationQualifiers(file, source, matcher));

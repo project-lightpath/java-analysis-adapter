@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -39,9 +40,21 @@ class JavacReflectionTargetMigrationTest {
 
   @TempDir Path temp;
 
+  /** The saved incoming flag value (K231, 4935586493). */
+  private String savedIncomingFlag;
+
+  @BeforeEach
+  void saveIncomingFlag() {
+    savedIncomingFlag = System.getProperty(FLAG);
+  }
+
   @AfterEach
   void clearFlag() {
-    System.clearProperty(FLAG);
+    if (savedIncomingFlag == null) {
+      System.clearProperty(FLAG);
+    } else {
+      System.setProperty(FLAG, savedIncomingFlag);
+    }
   }
 
   // F1: source-defined class target -> DEFINITE, binary keying, evidence.

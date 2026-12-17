@@ -26,12 +26,20 @@ static List<MethodInfo> constructors(SourceFile file) {
 static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource) {
     List<MethodInfo> result = new ArrayList<>();
     for (TypeInfo type : typeDeclarations(file)) {
+      // #280 R15 T7 (4935586449): the per-segment LINEAR annotation
+      // arm — the FrameworkInjectionScanning.constructorInfos arm's form, ONE shared extraction class.
+      // Probed pre-fix: a spaced qualified constructor annotation
+      // broke the quoted-name continuation and the constructor was
+      // GENUINELY unextracted here (no match at all — the constructorInfos arm
+      // captured an empty annotation block instead; the two sites'
+      // pre-fix states differ and their cells assert different
+      // observables).
       Pattern constructor = Pattern.compile(
           "(?m)(?:^|[;{}\\n])\\s*"
-              + "(?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)|"
+              + "(?:(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\([^)]*\\))?\\s*)|"
               + "(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+))*"
               + Pattern.quote(type.name())
-              + "\\s*\\(([^)]*)\\)\\s*(?:throws [^{;]+)?\\{");
+              + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");
       Matcher matcher = constructor.matcher(maskedSource);
       while (matcher.find()) {
         int start = matcher.start();

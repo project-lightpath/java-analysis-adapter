@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Execution;
@@ -36,9 +37,21 @@ class JavacSymbolIndexDefaultOnTest {
 
   @TempDir Path temp;
 
+  /** The saved incoming flag value (K231, 4935586493). */
+  private String savedIncomingFlag;
+
+  @BeforeEach
+  void saveIncomingFlag() {
+    savedIncomingFlag = System.getProperty(FLAG);
+  }
+
   @AfterEach
   void restoreFlag() {
-    System.clearProperty(FLAG);
+    if (savedIncomingFlag == null) {
+      System.clearProperty(FLAG);
+    } else {
+      System.setProperty(FLAG, savedIncomingFlag);
+    }
   }
 
   @Test

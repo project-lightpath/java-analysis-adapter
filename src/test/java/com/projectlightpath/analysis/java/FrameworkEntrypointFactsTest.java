@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -13205,6 +13207,29 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
+  /** The scanned SourceFile for one fixture file (the K233 unit helper). */
+  private SourceMetadataScannerState.SourceFile fileFor(
+      Path sourceRoot, String relative) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("k233-unit")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    return new SourceMetadataScanner(context).files().stream()
+        .filter(file -> file.path().equals(sourceRoot.resolve(relative)))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("file not scanned: " + relative));
+  }
+
   private SemanticCallFacts analyze(
       AnalysisContext.Framework framework,
       Path sourceRoot,
@@ -13236,6 +13261,44 @@ final class FrameworkEntrypointFactsTest {
       builder.frameworkMetadata(item);
     }
     return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
+
+  /**
+   * #243 CR2 §2 (the RED-pin harness): the analyze variant with ONE
+   * ACTIVE binding-candidate row — the ladder's exactCandidateSelection
+   * arm fires only when the context carries a matching ACTIVE row
+   * (the plain analyze harness carries no binding rows, so its
+   * injection facts top out at POSSIBLE and the cap pins could never
+   * contrast the ladder's DEFINITE against the witness arm's
+   * ABSTENTION-capped POSSIBLE). The row's candidateId matches the
+   * fixture's helper bean exactly.
+   */
+  private SemanticCallFacts analyzeVerified(
+      Path sourceRoot, AnalysisContext.BindingCandidateMetadata row) {
+    return new JavaAnalysisAdapter().analyze(AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0", List.of(row), List.of(), List.of()))
+        .build(), AnalysisGraph.empty());
+  }
+
+  /** Returns the dependency_injection facts (the K191 multi-root helper). */
+  private static List<SemanticCallFacts.Fact> injectionsFor(SemanticCallFacts facts) {
+    return facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
   }
 
   /** Returns the entrypoint facts for one callee identity. */
@@ -14274,9 +14337,510 @@ final class FrameworkEntrypointFactsTest {
         "both facts name the nested resource; facts: " + injections);
   }
 
-  // ------------------------------------------------------------------
-  // K123/K124/K124b (the two-layer guard and the @Path value mask).
-  // ------------------------------------------------------------------
+  /**
+   * K219 (thread 4923679877 — the identifier-ignorable suffix): a
+   * scoped bean's {@code on(@Observes<U+200C> Event<X> event)} — the
+   * LITERAL U+200C, an identifier part to javac — IS the annotation
+   * Observes (the bot's OpenJDK 17.0.21.1 probe receipt); the
+   * round-9 complete-identifier lookahead rejected it and the
+   * observer entrypoint disappeared. GREEN: the tail is a zero-width
+   * ignorable run followed by the boundary — matcher.end() stays
+   * after the NAME so every annotationType equality holds; the
+   * substantive {@code $Other} suffix stays rejected. The combined
+   * D+E pairwise probe rides the same cell (a spaced-qualified
+   * ignorable-tailed Inject occurrence).
+   */
+  @Test
+  void k219IdentifierIgnorableSuffixPreserved() throws IOException {
+    Path root = quarkusRoot("quarkus-k219/src/main/java");
+    write(root, "demo/Payload219.java", """
+        package demo;
+        public class Payload219 { }
+        """);
+    write(root, "demo/Bean219.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Bean219 {
+          void on(@Observes\u200c Payload219 event) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().contains("demo.Bean219#on"))
+            .count(),
+        "the U+200C-tailed @Observes IS the annotation Observes "
+            + "(javac-verified by the bot's probe) — the observer "
+            + "entrypoint emits (pre-fix the lookahead rejected the "
+            + "spelling and the entrypoint disappeared — 4923679877); "
+            + "facts: " + facts.frameworkFacts());
+    // the SUBSTANTIVE suffix control stays rejected.
+    Path otherRoot = quarkusRoot("quarkus-k219o/src/main/java");
+    write(otherRoot, "demo/Payload219.java", """
+        package demo;
+        public class Payload219 { }
+        """);
+    write(otherRoot, "demo/Bean219.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Bean219 {
+          void on(@Observes$Other Payload219 event) { }
+        }
+        """);
+    SemanticCallFacts other = analyze(AnalysisContext.Framework.QUARKUS, otherRoot,
+        List.of(metadata("quarkus-cdi-observer-annotations")));
+    assertEquals(0, other.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .filter(item -> item.callee().contains("demo.Bean219#on"))
+            .count(),
+        "the SUBSTANTIVE $Other suffix stays rejected (a DIFFERENT "
+            + "annotation name); facts: " + other.frameworkFacts());
+    // the combined D+E pairwise probe: a spaced-qualified
+    // ignorable-tailed Inject occurrence normalizes AND survives the
+    // boundary.
+    Path comboRoot = quarkusRoot("quarkus-k219x");
+    write(comboRoot, "src/main/java/demo/Bean219x.java", """
+        package demo;
+        public class Bean219x {
+          @jakarta . inject . Inject\u200c String dep;
+        }
+        """);
+    AnalysisContext comboContext = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(comboRoot)
+        .applicationClasses(comboRoot.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", comboRoot.resolve("src/main/java"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner comboScanner = new SourceMetadataScanner(comboContext);
+    SourceMetadataScannerState.SourceFile comboFile = comboScanner.files().stream()
+        .filter(file -> file.path().toString().endsWith("Bean219x.java"))
+        .findFirst().orElseThrow();
+    List<SourceMetadataScannerState.AnnotationOccurrence> combo =
+        SourceMetadataScanner.annotationOccurrences(comboFile.source(), "Inject");
+    assertEquals(1, combo.size(),
+        "the combined spaced+ignorable shape is found; occurrences: "
+            + combo);
+    assertEquals("jakarta.inject.Inject",
+        SourceMetadataScanner.annotationType(combo.get(0).source()),
+        "the combined identity normalizes; source: "
+            + combo.get(0).source());
+  }
+
+
+
+  /**
+   * K233 (#280 R15 impl-review round 1 — the sweep's closure cells).
+   * (a) the CONSTRUCTOR extractor's throws arm: TextLayer11's
+   * extractConstructors kept the literal `throws ' (one ASCII space)
+   * after T5 fixed the METHOD pattern — the sibling-of-own-fix class
+   * (fresh-eyes F1): a constructor declared `Foo() throws\n
+   * RuntimeException {` was silently unextracted while the SIBLING
+   * extractor FrameworkInjectionScanning.constructorInfos (throws\\s+)
+   * accepted it — the incomplete-scan defect class. All three
+   * whitespace spellings extract. RED by run pre-fix.
+   * (b) the QUALIFIER OUTCOME through the TextLayer18 capture (the
+   * plan's pinned form the K232(d) simpleName unit could not cover —
+   * impl-review finding 1, the pins-nothing gap): reverting the
+   * qualifierNames/TEXTUAL_ANNOTATION_NAME pair alone leaves the
+   * whole suite green without this arm. A spaced qualified
+   * @jakarta . enterprise . event . Observes parameter renders NO
+   * bogus qualifier (pre-fix the compact capture fed simpleName
+   * `jakarta' — the fallback qualifier). Mutation M55: revert the
+   * pair -> this arm reds.
+   */
+  @Test
+  void k233ConstructorThrowsAndQualifierOutcomeClosures() throws IOException {
+    // (a) the constructor extractor accepts every whitespace spelling
+    // after `throws' — asserted DIRECTLY on the extractor (the
+    // K226-style newline/tab/CRLF matrix; this is also the
+    // extractConstructors unit receipt the K232(e) arm lacked).
+    Path root = quarkusRoot("quarkus-k233a/src/main/java");
+    write(root, "demo/Foo233.java", """
+        package demo;
+        public class Foo233 {
+          Foo233() throws
+        RuntimeException { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile newlineFile = fileFor(root, "demo/Foo233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                newlineFile, newlineFile.structuralSource()).size(),
+        "(a-newline) the split-line throws constructor IS extracted "
+            + "(pre-fix the literal single-space arm missed it — the "
+            + "sibling constructorInfos accepted it, the correlation "
+            + "abstained, and the scan was silently incomplete)");
+    write(root, "demo/Bar233.java",
+        "package demo;\n"
+            + "public class Bar233 {\n"
+            + "  Bar233() throws\tRuntimeException { }\n"
+            + "}\n");
+    SourceMetadataScannerState.SourceFile tabFile = fileFor(root, "demo/Bar233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                tabFile, tabFile.structuralSource()).size(),
+        "(a-tab) the tab spelling extracts identically");
+    write(root, "demo/Baz233.java",
+        "package demo;\r\n"
+            + "public class Baz233 {\r\n"
+            + "  Baz233() throws\r\n"
+            + "  RuntimeException { }\r\n"
+            + "}\r\n");
+    SourceMetadataScannerState.SourceFile crlfFile = fileFor(root, "demo/Baz233.java");
+    assertEquals(1,
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                crlfFile, crlfFile.structuralSource()).size(),
+        "(a-crlf) the CRLF spelling extracts identically");
+    // (b) the qualifier outcome through the TextLayer18 capture: a
+    // spaced qualified @Observes parameter carries NO bogus qualifier.
+    Path qRoot = quarkusRoot("quarkus-k233b/src/main/java");
+    write(qRoot, "demo/Q233.java", """
+        package demo;
+        public class Q233 {
+          void on(@jakarta . enterprise . event . Observes String e) { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile qFile = fileFor(qRoot, "demo/Q233.java");
+    List<SourceMetadataScannerState.Parameter> qualified =
+        SourceMetadataScannerTextLayer19.parameters(
+            qFile, "@jakarta . enterprise . event . Observes String e");
+    assertEquals(1, qualified.size(), "(b) the parameter extracts");
+    assertEquals("String", qualified.get(0).type(),
+        "(b) the parameter TYPE is clean (the whole qualified name is "
+            + "stripped — the TextLayer19 arm)");
+    assertTrue(qualified.get(0).qualifiers().isEmpty(),
+        "(b) the QUALIFIER OUTCOME is clean: the per-segment capture "
+            + "renders simpleName `Observes' — a NON_QUALIFIER "
+            + "annotation — so NO bogus fallback qualifier emits "
+            + "(pre-fix the compact capture fed simpleName `jakarta' "
+            + "and the bogus qualifier shipped); qualifiers: "
+            + qualified.get(0).qualifiers());
+
+    // (c) the JAVAC half of the pair (impl-review round-2 finding 1):
+    // the same spaced qualified annotation through the MIRROR lane —
+    // K233b covers only the textual half, and a one-sided revert of
+    // TEXTUAL_ANNOTATION_NAME alone is killed by NO other cell. With
+    // the per-segment capture the occurrence correlates with the
+    // class-level mirror and the outcome is PRESENT; under the
+    // compact capture the occurrence renders `jakarta' — the mirror
+    // is never consumed, the correlation is untrustworthy, and the
+    // site DECLINES. Mutations M56 (the one-sided TEXTUAL_ANNOTATION_NAME
+    // revert) and the captureMatches normalization revert EACH red
+    // this arm.
+    Path jRoot = quarkusRoot("quarkus-k233c/src/main/java");
+    write(jRoot, "demo/J233c.java", """
+        package demo;
+        @jakarta . enterprise . context . ApplicationScoped
+        public class J233c { }
+        """);
+    SourceMetadataScannerState.SourceFile jFile =
+        fileFor(jRoot, "demo/J233c.java");
+    // the mirror is SYNTHETIC (a plain AnnotationInfo record — the
+    // pin's subject is the CAPTURE/CORRELATION pair, not the index
+    // build, whose in-lane javac compilation was nondeterministic
+    // under the coverage lane's parallel load; the first draft built
+    // a real index and flaked there).
+    JavacSourceSymbolIndex.AnnotationInfo mirror =
+        new JavacSourceSymbolIndex.AnnotationInfo(
+            "jakarta.enterprise.context.ApplicationScoped", java.util.Map.of());
+    java.util.Optional<List<String>> families =
+        JavacFrameworkQualifierFamilies.qualifiers(
+            jFile, jFile.classAnnotationBlock(), List.of(mirror), false);
+    assertTrue(families.isPresent(),
+        "(c) the per-segment capture correlates the SPACED qualified "
+            + "occurrence with its mirror — the outcome is PRESENT and "
+            + "clean (under the compact capture the occurrence renders "
+            + "`jakarta', the mirror is never consumed, and the site "
+            + "declines — the one-sided drift the textual K233b arm "
+            + "cannot catch); families: " + families);
+
+    // (d) the ONE-extraction-class invariant on the throws tails
+    // (fresh-eyes round-3 finding 2): the two constructor extractors'
+    // throws arms must agree on MALFORMED input too — the former FIS
+    // tail [^{]+ spanned `A; void bar()` into bar's brace while
+    // TextLayer11's [^{;]+ declined, so the two extractors
+    // disagreed on the same file (the K232e phantom-site offset
+    // machinery leans on the invariant). Post-unify BOTH decline the
+    // malformed shape. RED by run pre-unify (constructorInfos
+    // extracted; extractConstructors did not).
+    Path mRoot = quarkusRoot("quarkus-k233d/src/main/java");
+    write(mRoot, "demo/M233.java", """
+        package demo;
+        public class M233 {
+          M233() throws A; void bar() { }
+        }
+        """);
+    SourceMetadataScannerState.SourceFile mFile = fileFor(mRoot, "demo/M233.java");
+    assertTrue(
+        SourceMetadataScannerTextLayer11.extractConstructors(
+                mFile, mFile.structuralSource()).isEmpty(),
+        "(d-newline) TextLayer11 declines the malformed throws tail "
+            + "(the ; in the tail ends the span)");
+    assertTrue(
+        FrameworkInjectionScanning.constructorInfos(
+                new SourceMetadataScanner(AnalysisContext.builder()
+                    .id("quarkus-production")
+                    .framework(AnalysisContext.Framework.QUARKUS)
+                    .frameworkVersion("3.40.1")
+                    .fixtureId("java21-quarkus")
+                    .javaRelease(21)
+                    .repositoryRoot(temp)
+                    .applicationClasses(temp.resolve("classes"))
+                    .selectedProfile("production")
+                    .analysisScope(AnalysisContext.Scope.PRODUCTION)
+                    .sourceRoot("src/main/java", mRoot,
+                        AnalysisContext.Scope.PRODUCTION, true)
+                    .dependencyClasspathRequired(false)
+                    .provenance(AnalysisContext.Provenance.forTesting())
+                    .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+                    .build()), mFile).isEmpty(),
+        "(d-FIS) constructorInfos declines the SAME malformed shape — "
+            + "the ONE-extraction-class invariant holds (pre-unify its "
+            + "[^{]+ tail spanned into bar's brace and extracted a "
+            + "phantom constructor; the K232e offset machinery leaned "
+            + "on the disagreement)");
+  }
+
+  /**
+   * K232 (#280 R15 T7, 4935586449 — the per-site sweep cells for the
+   * compact-only @[A-Za-z_][\\w.]* class). Each FIXED site gets a
+   * RED-or-exemption-receipt pin: the unit arms assert the CAPTURED
+   * VALUE (never extraction-presence — the round-5 probe showed a
+   * presence probe returns a FALSE exemption on the ReflectionLayer
+   * give-back shape); the end-to-end arm asserts the constructor
+   * injection FACT. EXEMPTION receipts (in-tree comments):
+   * TextLayer12.returnType (trailing token, grammar-positioned),
+   * JavacTypeParameterClause.clauseNames (abstain, safe direction),
+   * TextLayer15.INITIALIZER_FIELD (uncaptured type region),
+   * SourceMetadataScannerState.METHOD arm (uncapped return-type region — now carries
+   * the same per-segment form anyway, the transposed-copy rule).
+   * ReflectionLayer03's SHARED_DECLARATION pair is private; its pin
+   * is ReflectionLayer02's cell + the one-form comment.
+   */
+  @Test
+  void k232SpacedQualifiedAnnotationSweepSites() throws IOException {
+    // (a) TextLayer02.parameterType — the javac-descriptor repair
+    // input renders the clean declared type (pre-fix
+    // `.enterprise.event.ObservesString').
+    assertEquals("Helper232",
+        SourceMetadataScannerTextLayer02.parameterType(
+            "@jakarta . inject . Inject Helper232 h"),
+        "(a) parameterType strips the WHOLE spaced qualified name; "
+            + "value: " + SourceMetadataScannerTextLayer02.parameterType(
+                "@jakarta . inject . Inject Helper232 h"));
+    // (b) the INJECT_FIELD pattern — the CAPTURED type group (3) is the
+    // declared type (probed pre-fix: `. inject . Inject Helper').
+    java.util.regex.Matcher injectField =
+        SourceMetadataScannerState.INJECT_FIELD
+            .matcher("@jakarta . inject . Inject Helper232 dep;");
+    assertTrue(injectField.find(), "(b) the spaced-annotated field matches");
+    assertEquals("Helper232", injectField.group(3),
+        "(b) the CAPTURED type is the declared type — the residue is "
+            + "consumed by the annotation arm, never the type group; "
+            + "captured: " + injectField.group(3));
+    // (c) ReflectionLayer02 FIELD_START — the CAPTURED type is the
+    // declared type (probed pre-fix: `a' via the greedy give-back —
+    // a presence probe would FALSELY exempt this site).
+    java.util.regex.Matcher fieldStart =
+        SourceMetadataScannerReflectionLayer02.FIELD_START
+            .matcher("@jakarta . inject . Inject Helper232 dep;");
+    assertTrue(fieldStart.find(), "(c) the spaced-annotated field matches");
+    assertEquals("Helper232", fieldStart.group(1),
+        "(c) the CAPTURED type is the declared type, never the first "
+            + "segment fragment; captured: " + fieldStart.group(1));
+    // (d) the rendering companion — a spaced qualified capture renders
+    // the clean simple name (pre-fix ` Observes' with the leading
+    // space, the bogus-qualifier fallback).
+    assertEquals("Observes",
+        SourceMetadataScannerTextLayer06.simpleName(
+            "jakarta . enterprise . event . Observes"),
+        "(d) simpleName normalizes internal whitespace before the "
+            + "last-segment cut");
+    assertEquals("Inject",
+        SourceMetadataScannerTextLayer06.simpleName("jakarta.inject.Inject"),
+        "(d-control) byte-identical for compact spellings");
+    // (e) the constructor-extractor pair (constructorInfos +
+    // extractConstructors):
+    // the spaced-qualified @Inject constructor MINTS its injection
+    // fact (pre-fix constructorInfos captured an EMPTY annotation block and
+    // the fact was lost — the incomplete-scan defect class).
+    Path root = quarkusRoot("quarkus-k232e/src/main/java");
+    write(root, "demo/Helper232.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Helper232 { }
+        """);
+    write(root, "demo/Host232.java", """
+        package demo;
+        public class Host232 {
+          @jakarta . inject . Inject
+          Host232(Helper232 h) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, injectionsFor(facts).stream()
+            .filter(item -> item.caller().contains("demo.Host232#<init>"))
+            .count(),
+        "(e) the spaced-qualified @Inject constructor MINTS its "
+            + "injection fact — the annotation block is captured whole "
+            + "(pre-fix constructorInfos' block was EMPTY and the fact was "
+            + "silently lost, extractConstructors' match missing entirely); "
+            + "facts: " + injectionsFor(facts));
+  }
+
+  /**
+   * K229 (#280 R15 T9, 4935586479 — Minor: arguments lost after an
+   * ignorable suffix). matcher.end() stops BEFORE the U+200C (the
+   * zero-width ignorable-tolerant tail), so the argument cursor — a
+   * WHITESPACE-only skip — never reached the '(', and
+   * `@RequestMapping<U+200C>("/x")' recorded EMPTY arguments. GREEN:
+   * the cursor skips ONLY identifier-ignorables (the whitespace skip
+   * stays on the '('-detection path, so spaced legal spellings
+   * record byte-identically), and the recording SPLICES — the clean
+   * name through matcher.end() plus the argument span from the
+   * post-ignorable cursor — so the recorded source carries the
+   * ignorable NOWHERE (annotationType cuts at '(' and every
+   * canonical comparison holds; a naive separate cursor that kept
+   * the ignorable inside the name would break the identity). The
+   * no-argument-list branch records NAME-ONLY (byte-identical to
+   * today — the REV-7 fold: the literal splice would THROW
+   * StringIndexOutOfBoundsException when no '(' follows, probed).
+   * Arms: (a) the U+200C-suffixed argumented route (RED pre-fix:
+   * the path template is lost); (b) the spaced-legal control
+   * (records unchanged); (c) the no-args ignorable tail (born-green
+   * byte-identity pin); (d) the empty-args () exact-boundary
+   * spelling (records identically to the clean @RequestMapping()).
+   * Mutation M52: the naive separate-cursor revert (no splice, no
+   * ignorable skip) reds (a) and (d); (b)/(c) unaffected.
+   */
+  @Test
+  void k229IgnorableSuffixDoesNotLoseAnnotationArguments() throws IOException {
+    List<AnalysisContext.FrameworkMetadata> spring = List.of(
+        new AnalysisContext.FrameworkMetadata(
+            "spring-web-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"),
+        new AnalysisContext.FrameworkMetadata(
+            "spring-mvc-handler-mappings", "runtime_or_build_metadata",
+            AnalysisContext.MetadataStatus.NOT_CAPTURED, null));
+    // (a) the ignorable-suffixed CLASS-LEVEL qualified mapping — the
+    // RED arm. The bot's shape: a spaced, fully qualified
+    // @RequestMapping with a literal U+200C before ("/api") — the
+    // class-level block bypasses the method extractor (whose name
+    // conjunct cannot carry the ignorable), flows through the
+    // occurrence seam, and pre-fix the textual mapping parser read
+    // EMPTY class arguments and used the DEFAULT path.
+    Path root = quarkusRoot("spring-k229a/src/main/java");
+    write(root, "demo/Suffixed229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c(\"/api\")\n"
+            + "public class Suffixed229 {\n"
+            + "  @GetMapping(\"/x\") public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts suffixed = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, spring, 17);
+    SemanticCallFacts.Fact suffixedRoute = suffixed.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Suffixed229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "the ignorable-suffixed route EMITS with its clean identity "
+                + "(the recorded source carries the ignorable nowhere); "
+                + "facts: " + suffixed.frameworkFacts()));
+    assertEquals("/api/x", suffixedRoute.selectionCriteria().pathTemplate(),
+        "(a) the argument list after the U+200C suffix is CAPTURED — the "
+            + "CLASS-level \"/api\" prefix reaches the route (pre-fix the "
+            + "whitespace-only cursor never reached the '(' and the "
+            + "textual mapping parser read EMPTY class arguments, using the "
+            + "DEFAULT path — 4935586479); fact: " + suffixedRoute);
+    // (b) the spaced-legal control: records unchanged.
+    Path spacedRoot = quarkusRoot("spring-k229b/src/main/java");
+    write(spacedRoot, "demo/Spaced229.java", """
+        package demo;
+        import org.springframework.web.bind.annotation.RequestMapping;
+        import org.springframework.web.bind.annotation.RestController;
+        @RestController
+        public class Spaced229 {
+          @RequestMapping ("/x") public String handle() { return "ok"; }
+        }
+        """);
+    SemanticCallFacts spaced = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        spacedRoot, spring, 17);
+    SemanticCallFacts.Fact spacedRoute = spaced.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Spaced229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + spaced.frameworkFacts()));
+    assertEquals("/x", spacedRoute.selectionCriteria().pathTemplate(),
+        "(b) the SPACED-LEGAL spelling records byte-identically to today "
+            + "(the cursor skips ignorables ONLY — whitespace stays on the "
+            + "'('-detection path); fact: " + spacedRoute);
+    // (c) the no-args ignorable tail: byte-identity with today (the
+    // branch records name-only — the REV-7 fold; the shape is
+    // CLASS-level because the METHOD extractor's name conjunct
+    // cannot carry the ignorable — receipted in the cell javadoc).
+    Path noArgsRoot = quarkusRoot("spring-k229c/src/main/java");
+    write(noArgsRoot, "demo/NoArgs229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c\n"
+            + "public class NoArgs229 {\n"
+            + "  @GetMapping(\"/base\") public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts noArgs = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        noArgsRoot, spring, 17);
+    SemanticCallFacts.Fact noArgsRoute = noArgs.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.NoArgs229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + noArgs.frameworkFacts()));
+    assertEquals("/base", noArgsRoute.selectionCriteria().pathTemplate(),
+        "(c) the no-argument-list ignorable tail records the NAME ONLY "
+            + "(arguments empty, the ignorable nowhere — byte-identical to "
+            + "today's recording; the route rides the class-level path); "
+            + "fact: " + noArgsRoute);
+    // (d) the empty-args () exact-boundary spelling.
+    Path emptyRoot = quarkusRoot("spring-k229d/src/main/java");
+    write(emptyRoot, "demo/Empty229.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "@RestController\n"
+            + "@org . springframework . web . bind . annotation . RequestMapping\u200c()\n"
+            + "public class Empty229 {\n"
+            + "  @GetMapping(\"/base\") public String handle() { return \"ok\"; }\n"
+            + "}\n");
+    SemanticCallFacts empty = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        emptyRoot, spring, 17);
+    SemanticCallFacts.Fact emptyRoute = empty.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .filter(item -> item.callee().equals("demo.Empty229#handle"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("facts: " + empty.frameworkFacts()));
+    assertEquals("/base", emptyRoute.selectionCriteria().pathTemplate(),
+        "(d) the empty-args () spelling after the ignorable records "
+            + "identically to the clean @RequestMapping() form (the cursor "
+            + "lands ON the '('); fact: " + emptyRoute);
+  }
 
   /**
    * K123 (the grafted record, post-impl round 8, finding 1 — the witness-side
@@ -15499,6 +16063,76 @@ final class FrameworkEntrypointFactsTest {
             + "delegates the post-dot @ to TextLayer08's inline "
             + "skipInlineTypeUseAnnotations), "
             + "no fabricated top-level owner; facts: " + injections);
+  }
+
+  /**
+   * K147 (#243 item 4, C7vvU, RED): JLS 3.5 permits WHITESPACE AROUND
+   * THE DOT in a qualified annotation name — `@ demo . Mk147`. The
+   * inline type-use skipper's name scan consumes identifier
+   * characters and dots only, so it stops at the space, the scan
+   * exits at the dot, and the anonymous allocation's range is never
+   * recorded — the producer's anonymous gate never fires and the
+   * top-level owner is fabricated (the K129 degrade, whitespace
+   * flavor). The fix makes the name scan whitespace-aware in the
+   * segment-parser style: whitespace around the dot is a SEGMENT
+   * SEPARATOR, never part of a segment (`segmentAfterDot` itself is
+   * already whitespace-correct — the fix touches only the name scan
+   * in `skipInlineTypeUseAnnotations`). Boundary probes (bare dot
+   * `@ . M` declines, `@A.B` parses identically to `@ A . B`, empty
+   * segment, tabs/newlines, trailing dot, arguments arm) are
+   * receipted in PLAN-243 §0.3 (8/9 RED -> 9/9 GREEN on the
+   * reference tree, K129/K126 regressions green); this cell is the
+   * end-to-end gate shape. The ordinary-text control is K129
+   * itself.
+   */
+  @Test
+  void k147WhitespaceQualifiedAnnotationNameTypeUseDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k147/src/main/java");
+    write(root, "demo/Mk147.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mk147 { }
+        """);
+    write(root, "demo/AnonProd147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        @ApplicationScoped
+        public class AnonProd147 {
+          Object holder = new java.lang.@ demo . Mk147 Object() {
+            @Produces Widget147 produce() { return null; }
+          };
+        }
+        """);
+    write(root, "demo/Widget147.java", """
+        package demo;
+        public class Widget147 { }
+        """);
+    write(root, "demo/WidgetConsumer147.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        @ApplicationScoped
+        public class WidgetConsumer147 {
+          @Inject Widget147 widget;
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.callee().startsWith("demo.AnonProd147#produce"))
+            .count(),
+        "the whitespace-qualified type-use annotation's anonymous "
+            + "allocation records its range (JLS 3.5: whitespace "
+            + "around the dot in @ demo . Mk147 is a segment "
+            + "separator), so the producer abstains and no "
+            + "top-level owner is fabricated; facts: " + injections);
   }
 
   // ------------------------------------------------------------------

@@ -20,7 +20,7 @@ static final Pattern TYPE_DECLARATION = Pattern.compile(
       "(?U)\\b(class|interface|record|enum)\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)");
 static final Pattern NEW_EXPRESSION = Pattern.compile("\\bnew\\b");
 static final Pattern METHOD = Pattern.compile(
-      "(?m)(?:^|[;{}\\n])\\s*(?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+))*(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws [^{;]+)?(?:\\{|;)");
+      "(?m)(?:^|[;{}\\n])\\s*(?:(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+))*(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;)");
 static final Pattern METHOD_BODY_STATEMENT = Pattern.compile(
       "^(?:return|throw|if|for|while|switch|catch|try|synchronized|new|assert|case|else|do)\\b.*");
 static final Pattern QUOTED = Pattern.compile("\\\"([^\\\"]*)\\\"");
@@ -154,7 +154,19 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // Java; above-cap garbage-span restarts cannot fabricate names
     // (k167 pins zero-facts-from-file). The modifier-'*' loop SOEs
     // only on non-compiling input (~3200 reps) — declared residual.
-    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
+    // #280 R15 T7 (4935586449): BOTH annotation arms below carry the
+    // PER-SEGMENT LINEAR capture — a spaced qualified annotation
+    // (@jakarta . inject . Inject) is consumed by ONE arm repetition.
+    // INJECT_FIELD: the former compact-only @[A-Za-z_][\\w.]* stopped
+    // at the first segment and the residue fell into the CAPTURED type
+    // group ([\\w.$<>?,\\[\\] ]+ admits dots and spaces — probed: type
+    // `. inject . Inject Helper', the captured-group corruption class).
+    // METHOD: receipted EXEMPT-class before this round (the residue
+    // landed in the UNCAPPED return-type region and was absorbed
+    // harmlessly); the arm now carries the same per-segment form
+    // anyway so the two arms cannot drift (the transposed-copy rule —
+    // one form, both arms).
+    "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(

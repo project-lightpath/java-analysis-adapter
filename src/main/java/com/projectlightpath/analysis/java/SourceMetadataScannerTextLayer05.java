@@ -45,14 +45,25 @@ static boolean importsCdiProducer(SourceFile file) {
     return cdiWildcard;
   }
 
-  /** Extracts the annotation type name from its source spelling. */
+  /**
+   * Extracts the annotation type name from its source spelling.
+   * PLAN-243-CR3-R13 item D (thread 4923679851): whitespace around
+   * qualified-name separators is normalized (the occurrence is
+   * FOUND with the TextLayer09 spaced-prefix pattern, but the
+   * canonical-identity comparisons —
+   * canonical.contains(annotationType(...)) — would otherwise fail on
+   * the internal spaces). The shared seam serves every consumer
+   * (TextLayer12:68-69, the witness pre-gate, the producer
+   * qualifiedCanonical envelope).
+   */
 static String annotationType(String source) {
     String normalized = source == null ? "" : source.trim();
     if (normalized.startsWith("@")) {
       normalized = normalized.substring(1);
     }
     int opening = normalized.indexOf('(');
-    return opening < 0 ? normalized : normalized.substring(0, opening).trim();
+    normalized = opening < 0 ? normalized : normalized.substring(0, opening).trim();
+    return normalized.replaceAll("\\s*\\.\\s*", ".");
   }
 
 static String stripComments(String source) {

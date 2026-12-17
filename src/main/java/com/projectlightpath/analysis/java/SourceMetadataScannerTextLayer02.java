@@ -11,6 +11,16 @@ import java.util.stream.Stream;
 /** Responsibility layer for the source-backed Java metadata scanner. */
 abstract class SourceMetadataScannerTextLayer02 extends SourceMetadataScannerTextLayer01 {
 
+  /**
+   * #274 item 1 (4918885360): the same name-tail shape as
+   * TextLayer19's POST_NAME_DIMS relocation — the identifier part is
+   * ungrouped; group 1 is the bracket ranks appended to the returned
+   * type. Hoisted per the impl-review round-1 finding 7.
+   */
+  private static final java.util.regex.Pattern POST_NAME_DIMS =
+      java.util.regex.Pattern
+          .compile("[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*((?:\\[\\])+)");
+
   SourceMetadataScannerTextLayer02(AnalysisContext context) {
     super(context);
   }
@@ -76,13 +86,40 @@ static int quotedArgumentEnd(String source, int start, int closing) {
   }
 
 static String parameterType(String parameter) {
+    // CR3 §14.2 (round-10, 4917185133 — the tab-separated parameter
+    // class, the TextLayer02 arm): the separator index is computed
+    // on a whitespace-normalized length-preserving copy, and the
+    // `final` modifier strip is whitespace-tolerant (`final\s+`) —
+    // the former ASCII-space literals left `String\tx` rendering as
+    // `Stringx` and `final\tString\tx` as `finalString`, corrupting
+    // the javac-descriptor repair paths (JavacAnnotationAccess,
+    // JavacOverloadBijection).
+    // #280 R15 T7 (4935586449): the per-segment LINEAR strip (the
+    // TextLayer19 arm's form) — a spaced qualified annotation loses
+    // its WHOLE qualified name (the former compact @[A-Za-z_][\w.]*
+    // left the `. enterprise . event . Observes' residue, corrupting
+    // the javac-descriptor repair rendering —
+    // `.enterprise.event.ObservesString'). Never the [\w.]* form (the
+    // T8 backtracking class).
     String normalized = parameter.trim()
-        .replaceAll("@[A-Za-z_][\\w.]*", "")
-        .replace("final ", "")
+        .replaceAll("@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "", "")
+        .replaceAll("\\bfinal\\s+", "")
         .trim();
-    int nameSeparator = normalized.lastIndexOf(' ');
+    int nameSeparator = normalized.replaceAll("\\s", " ").lastIndexOf(' ');
     if (nameSeparator > 0) {
-      normalized = normalized.substring(0, nameSeparator).trim();
+      // #274 item 1 (4918885360): the post-name `[]` ranks belong to
+      // the type — the same relocation as TextLayer19.parameters, run
+      // on the discarded name tail before the varargs/whitespace
+      // normalizations compose. RECEIPTED RESIDUAL (a bracket group
+      // separated from the name, `Foo x []`, corrupts this arm —
+      // TextLayer19's parameters arm FIXED that shape in #284's
+      // CR-5 collapse; the residual lives only here,
+      // PLAN-243-CR3-R13 REV 5 item 4 / R14 REV 3 finding 6).
+      String namePart = normalized.substring(nameSeparator + 1).trim();
+      java.util.regex.Matcher postNameDims = POST_NAME_DIMS.matcher(namePart);
+      normalized = postNameDims.matches()
+          ? normalized.substring(0, nameSeparator).trim() + postNameDims.group(1)
+          : normalized.substring(0, nameSeparator).trim();
     }
     return normalized.replace("...", "[]").replaceAll("\\s+", "");
   }

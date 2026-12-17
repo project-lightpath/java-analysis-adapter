@@ -17,7 +17,17 @@ abstract class SourceMetadataScannerTextLayer15 extends SourceMetadataScannerTex
 
 
 
-  /** Field declaration shape used for initializer attribution. */
+  /**
+   * Field declaration shape used for initializer attribution.
+   *
+   * <p>#280 R15 T7 (4935586449) — RECEIPTED EXEMPT from the spaced-strip
+   * class: the pattern captures NOTHING (positional match only), and
+   * its type region [\w$.<>?,\[\] ]* admits dots and spaces, so a
+   * spaced-annotation residue is absorbed into the UNCAPPED type
+   * region without shifting the declaration-start anchor the
+   * extractor records (unlike the ReflectionLayer CAPTURED-type
+   * corruption class, fixed this round).
+   */
   private static final Pattern INITIALIZER_FIELD = Pattern.compile(
       "(?m)(?:^|[;{}])\\s*"
           + "(?:(?:@[A-Za-z_][\\w.]*(?:\\([^;{}]*\\))?\\s*)|"

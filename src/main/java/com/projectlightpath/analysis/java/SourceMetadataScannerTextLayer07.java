@@ -167,6 +167,19 @@ static String maskAnnotationArguments(String source) {
     // differential + whole-corpus walk, zero divergences); whitespace
     // INSIDE a simple name is deliberately not covered — the group
     // requires a dot at every join (`@Fo o` is two JLS 3.5 tokens).
+    // #280 R15 T8 (4935586465) — RECEIPTED EXEMPT from the per-segment
+    // backtracking sweep: this masker's tail class carries dots in BOTH
+    // the bracket class and the repeated group (the two-owners-per-dot
+    // shape the seam's fix targets), but the pattern has NO failing
+    // continuation — it ends after the bounded group, so find() always
+    // succeeds greedily at every @+identifier-start and the
+    // dot-ownership ambiguity is never explored (probed: 2,000 spaced
+    // joins and 3,000 all-fail positions both 0 ms; commit 00c482e7).
+    // The {0,64} bound above caps StackOverflow only; the failed-match
+    // time was never at risk here. The occurrence seam (TextLayer09) —
+    // which HAS a failing continuation through its name conjunct —
+    // carries the per-segment form; this site is the masker,
+    // decline-safe, outside that class.
     Matcher matcher =
         Pattern.compile(
             "@\\s*\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierPart}.]*){0,64}")

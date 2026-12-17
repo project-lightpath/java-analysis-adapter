@@ -17,7 +17,19 @@ abstract class SourceMetadataScannerTextLayer12 extends SourceMetadataScannerTex
 
 
 
-  /** Extracts the outer return type, retaining generic arguments for producer matching. */
+  /**
+   * Extracts the outer return type, retaining generic arguments for producer matching.
+   *
+   * <p>#280 R15 T7 (4935586449) — RECEIPTED EXEMPT from the spaced-strip
+   * class: this arm returns the TRAILING token
+   * ({@code parts[parts.length - 1]}), and an annotation residue
+   * strictly PRECEDES the return type in the Java grammar
+   * (annotations, modifiers, return type, name), so the trailing
+   * token is unaffected — probed: the spaced qualified
+   * {@code @jakarta . inject . Inject Helper make()} still renders
+   * {@code Helper}. The compact strip stays AS-IS (a redundant
+   * per-segment change would churn a receipted-exempt site).
+   */
 static String returnType(String declaration) {
     String cleaned = maskAnnotationArguments(stripComments(declaration))
         .replaceAll("@[A-Za-z_][\\w.]*", " ")
@@ -264,6 +276,32 @@ static boolean hasModifier(String block, String modifier) {
   }
 
   /**
+   * CR3 §8.2 (round-8, 4907557123 — the CPD-safe extraction, a
+   * behavior-identical REFACTOR of cdiProducerAnnotation's inline
+   * chain, now shared with the producer walk's LOCAL spaced admit
+   * arm): whether the compilation unit declares a NON-LOCAL,
+   * non-anonymous-contained TOP-LEVEL type named
+   * {@code simpleName} — the CU-wide on-demand-import shadow of
+   * JLS 6.4.1 (the weakest declaration form; K143). The
+   * anonymous-CONTAINED exclusion is the R1-F4 twin's: a namesake
+   * inside an anonymous body is NOT top-level (isLocalType
+   * deliberately counts it non-local, so the span check alone
+   * would arm the CU-wide wildcard shadow from inside an
+   * anonymous body).
+   */
+  static boolean cuTopLevelNamesake(SourceFile file, String simpleName) {
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(type -> type.name().equals(simpleName))
+        .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
+        .filter(type -> SourceMetadataScannerFileExtracts.of(file)
+            .anonymousTypes().stream().noneMatch(range ->
+                range.start() <= type.start() && type.start() <= range.end()))
+        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
+            .noneMatch(outer -> outer.start() < type.start()
+                && type.start() < outer.end()));
+  }
+
+  /**
    * Recognizes only the CDI producer annotation, not JAX-RS response
    * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
    * simple {@code @Produces} spelling admits only when the name BINDS
@@ -292,21 +330,7 @@ static boolean hasModifier(String block, String modifier) {
         .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\.enterprise\\.inject\\.\\*\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
-    boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
-        .filter(type -> type.name().equals("Produces"))
-        .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
-        // #246 §CR3 S2 (the R1-F4 twin): an anonymous-CONTAINED
-        // namesake is NOT top-level — isLocalType deliberately counts it
-        // non-local, so the span check alone would arm the CU-wide
-        // wildcard shadow from inside an anonymous body (the compact-file
-        // twin of the Quarkus repro). Excluded; genuine top-level and
-        // zero-depth member namesakes keep firing (k142/k143/k154).
-        .filter(type -> SourceMetadataScannerFileExtracts.of(file)
-            .anonymousTypes().stream().noneMatch(range ->
-                range.start() <= type.start() && type.start() <= range.end()))
-        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
-            .noneMatch(outer -> outer.start() < type.start()
-                && type.start() < outer.end()));
+    boolean topLevelProduces = cuTopLevelNamesake(file, "Produces");
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces);
     return annotationOccurrences(block, "Produces").stream()

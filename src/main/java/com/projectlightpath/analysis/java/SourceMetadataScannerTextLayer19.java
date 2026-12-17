@@ -178,8 +178,16 @@ static List<Parameter> parameters(SourceFile file, String source) {
     List<Parameter> result = new ArrayList<>();
     for (String raw : splitArguments(source)) {
       List<String> qualifiers = qualifierNames(file, raw);
+      // #280 R15 T7 (4935586449): the per-segment LINEAR strip — a
+      // spaced qualified annotation (@jakarta . enterprise . event .
+      // Observes) loses its WHOLE qualified name (the former compact
+      // @[A-Za-z_][\w.]* removed exactly @jakarta and left the
+      // `. enterprise . event . Observes' residue in the parameter
+      // TYPE — the observer text-key mismatch, K228). NEVER the
+      // bot's [\w.]* strip form (the T8 backtracking class on a
+      // HOTTER path — each dot one owner here).
       String cleaned = maskAnnotationArguments(stripComments(raw))
-          .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
+          .replaceAll("@" + SourceMetadataScannerTextLayer09.ANNOTATION_QUALIFIED_NAME + "", " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
       // CR-5 boundary shape: whitespace inside/around array brackets
       // (`String args []`, `int grid[ ]`) collapses to the tight form
