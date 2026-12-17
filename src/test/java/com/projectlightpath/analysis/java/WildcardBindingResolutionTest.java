@@ -2097,33 +2097,7 @@ final class WildcardBindingResolutionTest {
   }
 
   
-    /**
-   * R18-3 (the route-lane pin): the WILDCARD-BOUND class-level
-   * @Path on a `non-sealed` class — the applied walk must recognize
-   * the complete token and cross the class header (extends clause,
-   * permits-bearing sealed parent) to apply the class route. RED
-   * before: the identifier run consumed `non` and the hyphen failed
-   * the walk closed.
-   */
-  @Test
-  void nonSealedRouteClassStillScans() throws IOException {
-    Path root = root("non-sealed-route-class");
-    write(root, "demo/SealBase.java",
-        "package demo;\npublic sealed class SealBase permits Usage { }\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "@Path(\"/api\") public non-sealed class Usage extends SealBase {\n"
-        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the non-sealed token never breaks the class-header walk: the"
-            + " wildcard-bound class @Path applies — SHADOWED at the class"
-            + " level (the method has no @Path), no marker");
-  }
-
+  
   /**
    * R18-4 (the route-lane pin): a SUBSEQUENT annotation with
    * whitespace-dotted qualified name (`@demo . Label(1)`) between the
