@@ -382,6 +382,24 @@ final class WildcardBindingResolution {
             query.block(), occurrence);
   }
 
+  /** The IMMEDIATELY enclosing container-set occurrence (greatest start), or null. */
+  private static SourceMetadataScannerState.AnnotationOccurrence innermostEnclosingContainer(
+      OccurrenceQuery query,
+      SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    SourceMetadataScannerState.AnnotationOccurrence innermost = null;
+    for (String containerName : query.containerNames()) {
+      for (SourceMetadataScannerState.AnnotationOccurrence container
+          : SourceMetadataScanner.annotationOccurrences(query.block(), containerName)) {
+        if (container.start() < occurrence.start()
+            && occurrence.end() <= container.end()
+            && (innermost == null || container.start() > innermost.start())) {
+          innermost = container;
+        }
+      }
+    }
+    return innermost;
+  }
+
   /**
    * R10-4: the STRICT identity — an explicitly imported canonical
    * container qualifies before the wildcard proof; a non-canonical
@@ -416,17 +434,8 @@ final class WildcardBindingResolution {
     if (query.containerNames().isEmpty() || occurrence.start() < 0) {
       return false;
     }
-    SourceMetadataScannerState.AnnotationOccurrence innermost = null;
-    for (String containerName : query.containerNames()) {
-      for (SourceMetadataScannerState.AnnotationOccurrence container
-          : SourceMetadataScanner.annotationOccurrences(query.block(), containerName)) {
-        if (container.start() < occurrence.start()
-            && occurrence.end() <= container.end()
-            && (innermost == null || container.start() > innermost.start())) {
-          innermost = container;
-        }
-      }
-    }
+    SourceMetadataScannerState.AnnotationOccurrence innermost =
+        innermostEnclosingContainer(query, occurrence);
     if (innermost == null || !appliedForQuery(query, innermost)) {
       return false;
     }

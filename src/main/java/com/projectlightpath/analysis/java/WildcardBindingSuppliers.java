@@ -191,15 +191,6 @@ final class WildcardBindingSuppliers {
    * name exists but fails either discipline; FIELD_OR_ERROR (NONE)
    * when the enumerable hierarchy carries no member of the name.
    */
-  private static StaticImportKind prefixHierarchyKind(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile prefixFile,
-      String declared,
-      String simpleName,
-      String importerPackage) {
-    return prefixHierarchyKindResolving(
-        scanner, prefixFile, declared, simpleName, importerPackage, null);
-  }
 
   /**
    * The resolved superclass's member consult for the kind gate: TYPE on

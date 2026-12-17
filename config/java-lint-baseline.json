@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "0709b585206c8500a40fbbb36dc2c78d9f0a7289b1adceec511f9476a9f18a05",
-        "rationale": "#264 CodeRabbit rounds 7-10: the class-level cyclomatic complexity (182) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator field grammar, the tri-state member lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "83de37233fc76283aa3665b009b043b1deb0ac519aade795e753728cf2a489e7",
+        "rationale": "#264 CodeRabbit rounds 7-10: the class-level cyclomatic complexity (169) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator field grammar, the tri-state member lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -163,13 +163,13 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "8b86cd11b8a090a0dd0eb0ee4a926e7f4a89c0b162789a3ffb4027f804c6b6d7",
-        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 91 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
+        "fingerprint": "d63aee6546cad8c906cc7d5488a3978cabd1889895e64a9de25820a4177b41ee",
+        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 93 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
-        "fingerprint": "92ea9d72e38ba152384c642ebeafd2b63014282c2713602c79bb792a3d394b04",
-        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 182 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
+        "fingerprint": "b93af04605636df05704852a6bd478ccddcc2723200d4e291cd0e7b32fbd7bb3",
+        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 169 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
