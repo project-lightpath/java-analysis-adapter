@@ -2495,7 +2495,65 @@ final class WildcardBindingResolutionTest {
             + " FAILS — UNPROVABLE with the marker");
   }
 
-  /** R13: `extends permitsBase` — a plain identifier named permitsBase is never the clause keyword. */
+  /** R14: the `permits.Base` package name AND the real clause in ONE header — the scan iterates positionally. */
+  @Test
+  void permitsPackageAndClauseInOneHeader() throws IOException {
+    Path root = root("permits-package-and-clause");
+    write(root, "permits/Base.java",
+        "package permits;\npublic class Base { }\n");
+    write(root, "demo/Path.java",
+        "package demo;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api")
+        public sealed class Usage extends permits.Base permits Usage.Child {
+          @Path("/items") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          public static final class Child extends Usage { }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the first permits is the package name, the second the real"
+            + " clause: the positional iteration resolves the superclass"
+            + " through both, and the same-package demo.Path namesake"
+            + " shadows via rung 3 with the clause abstention collected");
+  }
+
+  /** R14: the comparison fixture is VALID (boolean value, TYPE_USE target) and asserts the boundary directly. */
+  @Test
+  void comparisonInAnnotationArgumentDoesNotPoisonDepth() throws IOException {
+    Path root = root("comparison-annotation-depth");
+    write(root, "demo/Mark.java", """
+        package demo;
+        import java.lang.annotation.*;
+        @Target(ElementType.TYPE_USE)
+        public @interface Mark { boolean value(); }
+        """);
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base<T> {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api")
+        public sealed class Usage extends Base<@Mark(1 < 2) String>
+            permits Usage.Child {
+          @Path("/items") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          public static final class Child extends Usage { }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the `1 < 2` inside the annotation argument never increments the"
+            + " generic depth: the real permits clause ends the slice,"
+            + " Base resolves, its member shadows — SHADOWED, no marker");
+  }
+
+  /** R13: `extends permitsBase` — a plain identifier named permitsBase is never the clause keyword. */  /** R13: `extends permitsBase` — a plain identifier named permitsBase is never the clause keyword. */
   @Test
   void permitsNamedIdentifierIsNotTheClause() throws IOException {
     Path root = root("permits-named-identifier");
@@ -2517,33 +2575,6 @@ final class WildcardBindingResolutionTest {
             + " permitsBase resolves, its member shadows — SHADOWED");
   }
 
-  /** R13: the comparison inside an annotation argument never poisons the angle depth — the real permits clause is found. */
-  @Test
-  void comparisonInAnnotationArgumentDoesNotPoisonDepth() throws IOException {
-    Path root = root("comparison-annotation-depth");
-    write(root, "demo/Mark.java",
-        "package demo;\npublic @interface Mark { int value(); }\n");
-    write(root, "demo/Base.java",
-        "package demo;\npublic class Base<T> {\n"
-        + "  public @interface Path { String value() default \"\"; }\n"
-        + "}\n");
-    write(root, "demo/Usage.java", """
-        package demo;
-        import jakarta.ws.rs.*;
-        @jakarta.ws.rs.Path("/api")
-        public sealed class Usage extends Base<@Mark(1 < 2) String>
-            permits Usage.Child {
-          @Path("/items") @jakarta.ws.rs.GET public String h(String r) { return r; }
-          public static final class Child extends Usage { }
-        }
-        """);
-    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the `1 < 2` inside the annotation argument never increments the"
-            + " generic depth: the real permits clause ends the slice,"
-            + " Base resolves, its member shadows — SHADOWED");
-  }
 
   /** R13: an unsearchable ancestor ABOVE the immediate parent — the lookup fails, never reads absent (root-skip discipline). */
   @Test
@@ -2551,7 +2582,10 @@ final class WildcardBindingResolutionTest {
     Path root = root("unsearchable-higher-ancestor");
     Path classes = temp.resolve("unsearchable-higher-ancestor/classes");
     Path top = classes.resolve("top");
-    Path leaf = top.resolve("leaf");
+    // R14: an intermediate level between the unsearchable ancestor and
+    // the declared entry — the grandparent's searchability decides.
+    Path middle = top.resolve("middle");
+    Path leaf = middle.resolve("leaf");
     java.nio.file.Files.createDirectories(leaf);
     java.nio.file.Files.writeString(leaf.resolve("demo"), "stub");
     top.toFile().setExecutable(false, false);
