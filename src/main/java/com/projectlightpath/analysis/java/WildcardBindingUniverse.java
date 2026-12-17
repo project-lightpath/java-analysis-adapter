@@ -805,11 +805,35 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
     return binaryEntryState(entry, relative) == BinaryLookup.FOUND;
   }
 
-  /* R7-16: an UNREADABLE lookup never reads as a confirmed shadow —
-     * the caller degrades to UNPROVABLE and the failure rides the
-     * per-adjudication fact-level slot (unreadable_binary_lookup), not
-     * this root-level health enumeration.
-     */
+  /**
+   * True when one declared binary entry is READABLE and enumerable
+   * (the CR-…197 fix): an existing directory must be readable; a jar
+   * must open. An ABSENT entry is declared-absent (enumerable — §1a).
+   * R7-16: an UNREADABLE lookup never reads as a confirmed shadow —
+   * the caller degrades to UNPROVABLE and the failure rides the
+   * per-adjudication fact-level slot (unreadable_binary_lookup), not
+   * this root-level health enumeration.
+   */
+  static boolean binaryEntryEnumerable(Path entry) {
+    if (!Files.exists(entry)) {
+      return true;
+    }
+    if (Files.isDirectory(entry)) {
+      // CR-…197: a readable root with an UNLOOKABLE child directory
+      // (access denied below the root) is not enumerable — probe a
+      // stat of the root itself; deeper unreadability is caught by
+      // the per-adjudication fact-level slot.
+      try {
+        return Files.isReadable(entry)
+            && entry.resolve("probe").getParent() != null;
+      } catch (java.security.AccessControlException
+          | UnsupportedOperationException error) {
+        return false;
+      }
+    }
+    return jarReadable(entry);
+  }
+
   static boolean jarReadable(Path entry) {
     try (ZipFile archive = new ZipFile(entry.toFile())) {
       return archive.size() >= 0;
