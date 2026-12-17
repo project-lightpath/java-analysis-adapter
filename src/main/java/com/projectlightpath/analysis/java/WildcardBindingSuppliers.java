@@ -413,46 +413,55 @@ final class WildcardBindingSuppliers {
     // assignment (the assignment shapes carry `=` before the name
     // OUTSIDE any annotation group).
     String prefix = masked.substring(segmentStart, nameAt);
+    // R11-3: the annotation groups are skipped by the shared strip
+    // helper; the remaining text decides the clean check.
+    String clean = stripAnnotationGroups(prefix);
+    return !clean.contains("=") && !clean.contains("(");
+  }
+
+  /**
+   * The segment prefix with every annotation GROUP (its name and
+   * balanced argument list) removed — `@Tag(1) String ` reduces to
+   * ` String `, the annotation's `(` never an initializer signal.
+   */
+  private static String stripAnnotationGroups(String prefix) {
     StringBuilder cleaned = new StringBuilder();
-    int cleanDepth = 0;
     for (int index = 0; index < prefix.length(); index++) {
       char current = prefix.charAt(index);
-      if (current == '@' && cleanDepth == 0) {
-        // skip the annotation: its name and balanced argument list
-        int after = index + 1;
-        while (after < prefix.length()
-            && (Character.isJavaIdentifierPart(prefix.charAt(after))
-                || prefix.charAt(after) == '.')) {
-          after++;
-        }
-        while (after < prefix.length()
-            && Character.isWhitespace(prefix.charAt(after))) {
-          after++;
-        }
-        if (after < prefix.length() && prefix.charAt(after) == '(') {
-          int close = after;
-          int annotationDepth = 0;
-          while (close < prefix.length()) {
-            if (prefix.charAt(close) == '(') {
-              annotationDepth++;
-            } else if (prefix.charAt(close) == ')') {
-              annotationDepth--;
-              if (annotationDepth == 0) {
-                break;
-              }
-            }
-            close++;
-          }
-          index = close;
-        } else {
-          index = after - 1;
-        }
+      if (current != '@') {
+        cleaned.append(current);
         continue;
       }
-      cleaned.append(current);
+      int after = index + 1;
+      while (after < prefix.length()
+          && (Character.isJavaIdentifierPart(prefix.charAt(after))
+              || prefix.charAt(after) == '.')) {
+        after++;
+      }
+      while (after < prefix.length()
+          && Character.isWhitespace(prefix.charAt(after))) {
+        after++;
+      }
+      if (after < prefix.length() && prefix.charAt(after) == '(') {
+        int close = after;
+        int annotationDepth = 0;
+        while (close < prefix.length()) {
+          if (prefix.charAt(close) == '(') {
+            annotationDepth++;
+          } else if (prefix.charAt(close) == ')') {
+            annotationDepth--;
+            if (annotationDepth == 0) {
+              break;
+            }
+          }
+          close++;
+        }
+        index = close;
+      } else {
+        index = after - 1;
+      }
     }
-    String clean = cleaned.toString();
-    return !clean.contains("=") && !clean.contains("(");
+    return cleaned.toString();
   }
 
   /**
@@ -620,34 +629,42 @@ final class WildcardBindingSuppliers {
     // R10-7: the tri-state — an UNREADABLE entry is an UNENUMERABLE
     // competitor (SUPPLIES, the abstention), never an absence.
     AnalysisContext context = scanner.context;
-    Path classes = context.applicationClasses();
     for (String prefixClass : prefixClassSpellings(prefix)) {
-      // R11-4: the UNREADABLE failure rides the fact-level slot — both
-      // binary media, both the prefix and member spellings.
-      if (classes != null) {
-        WildcardBindingUniverse.BinaryLookup state =
-            WildcardBindingUniverse.binaryEntryState(classes, prefixClass);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
-          return Branch.SUPPLIES;
-        }
-        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
-          scanner.lastBinaryLookupFailure = prefixClass;
-          return Branch.SUPPLIES;
-        }
-      }
-      for (java.nio.file.Path entry : context.dependencyClasspath()) {
-        WildcardBindingUniverse.BinaryLookup state =
-            WildcardBindingUniverse.binaryEntryState(entry, prefixClass);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
-          return Branch.SUPPLIES;
-        }
-        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
-          scanner.lastBinaryLookupFailure = prefixClass;
-          return Branch.SUPPLIES;
-        }
+      if (binaryPrefixLookupState(scanner, context, prefixClass)) {
+        return Branch.SUPPLIES;
       }
     }
     return Branch.ABSENT;
+  }
+
+  /**
+   * The R11-4 prefix lookup across both binary media: FOUND or
+   * UNREADABLE ⇒ present (the UNREADABLE failure rides the fact-level
+   * slot with the PREFIX path); the caller continues only when every
+   * medium is ABSENT.
+   */
+  private static boolean binaryPrefixLookupState(
+      SourceMetadataScanner scanner,
+      AnalysisContext context,
+      String prefixClass) {
+    java.util.List<Path> media = new ArrayList<>();
+    if (context.applicationClasses() != null) {
+      media.add(context.applicationClasses());
+    }
+    media.addAll(context.dependencyClasspath());
+    for (Path entry : media) {
+      WildcardBindingUniverse.BinaryLookup state =
+          WildcardBindingUniverse.binaryEntryState(entry, prefixClass);
+      if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
+        return true;
+      }
+      if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+        scanner.lastBinaryLookupFailure = prefixClass;
+        return true;
+      }
+    }
+    return false;
+  }
   }
 
   /**

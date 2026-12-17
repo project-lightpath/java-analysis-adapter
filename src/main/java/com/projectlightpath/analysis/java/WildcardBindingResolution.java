@@ -191,20 +191,21 @@ final class WildcardBindingResolution {
     // non-canonical residue and the fact-level reason.
     WildcardBindingResolution.Verdict binary =
         WildcardBindingUniverse.binaryUniverseVerdict(scanner, file, simpleName);
-    if (binary == Verdict.SHADOWED) {
+    if (binary == Verdict.UNPROVABLE) {
+      return binary;
+    }
+    boolean canonicalBinaryShadow = binary == Verdict.SHADOWED;
+    if (canonicalBinaryShadow) {
       String binaryFqn = (file.packageName().isBlank()
           ? "" : file.packageName() + ".") + simpleName;
-      if (canonical.contains(binaryFqn)) {
-        // R11-2: the canonical's OWN classfile is not a shadow (P16) —
-        // but the ladder CONTINUES through the remaining rungs (the
-        // competing suppliers, the health gates, the 2b flag); only the
-        // shadow answer is suppressed, never the gates.
-        // fall through to rung 6.
-      } else {
-        return Verdict.SHADOWED;
-      }
-    } else if (binary == Verdict.UNPROVABLE) {
-      return binary;
+      // R11-2: the canonical's OWN classfile is not a shadow (P16) —
+      // but the ladder CONTINUES through the remaining rungs (the
+      // competing suppliers, the health gates, the 2b flag); only the
+      // shadow answer is suppressed, never the gates.
+      canonicalBinaryShadow = !canonical.contains(binaryFqn);
+    }
+    if (canonicalBinaryShadow) {
+      return Verdict.SHADOWED;
     }
     // Rung 6 — the competing on-demand suppliers.
     if (WildcardBindingUniverse
