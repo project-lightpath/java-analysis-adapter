@@ -315,6 +315,16 @@
     "classification": "config-noise",
     "fingerprint": "27b8db20566fccaa781c6b610b784568421b381bddf2f6d2157a22e170d76876",
     "rationale": "#264 CodeRabbit round 21: the class-level metrics shifted with the round-21 grammar hardenings (the literal-masked paren-shielded depth measurement, the identifier-bounded static keyword, the token-based modifier reading), the container bare-spelling branch, the ambiguity abstentions (the on-demand prefix, the full-spelling consult), and the on-demand head consult \u2014 the degenerate-TCC all-static consult surfaces (the ISR split precedent), pinned by the round-21 cells. The method-level metrics stay under the reviewed ceiling via the headQualifiedResolution REFACTOR. Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "9bcc8257507d7d2cb89df0e454a4510d87d803b76c32c39006258a4e733579ab",
+    "rationale": "#264 CodeRabbit round 22: the WBU class-level metrics shifted with the binary on-demand head abstention (present-but-unenumerable, never the package reading over a decoy) \u2014 the degenerate-TCC all-static consult surface (the ISR split precedent), pinned by binaryOnDemandHeadAbstains (RED: the decoy fabricated the PROVEN). Measured under the pinned Temurin 17 (#64)."
+   },
+   {
+    "classification": "config-noise",
+    "fingerprint": "6a07b808f1c76ac22b63186e4393e992260865906edf7849a190af27bbe23f4c",
+    "rationale": "#264 CodeRabbit round 22: the WBU class-level metrics shifted with the binary on-demand head abstention (present-but-unenumerable, never the package reading over a decoy) \u2014 the degenerate-TCC all-static consult surface (the ISR split precedent), pinned by binaryOnDemandHeadAbstains (RED: the decoy fabricated the PROVEN). Measured under the pinned Temurin 17 (#64)."
    }
   ],
   "includeTests": false,

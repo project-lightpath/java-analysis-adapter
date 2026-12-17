@@ -934,14 +934,6 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String head) {
     java.util.List<ResolvedType> candidates = new ArrayList<>();
-    String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    java.util.regex.Matcher onDemand = java.util.regex.Pattern
-        .compile("(?m)\\bimport\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)"
-            + "((?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)"
-            + "\\s*\\.\\s*\\*\\s*;")
-        .matcher(masked);
     java.util.Set<String> packages = onDemandImportPackages(file);
     for (String importedPackage : packages) {
       for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
