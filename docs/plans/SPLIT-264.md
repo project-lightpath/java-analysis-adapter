@@ -50,16 +50,29 @@ route/veto/repository lane arms that observe it.
 
 **Routed CodeRabbit threads** (this PR's files, all dispositioned on
 the source branch; re-land the receipts in the sub-PR's plan):
-rounds 4/6/7/8/9 on WBS, WBU, WBR, JTPC, TextLayer05/06/09,
-RepositoryLayer, ArcVeto, RouteScanning — incl. the kind-gate
-probe-backed split (P2c/P2d/P7/P10), the lexical rung (P4/P8/P11b),
-the containment walks, the hiding rules, the field declarator
-discipline, the rung-5 tri-state + the parent-traversable ancestor
-walk, the import normalization, the entry-gate poison
-(CR-…148 preserved, the P15a receipt).
+- Round 4: 4945379072 (JTPC); 4945379085/…91/…104/…115/…129/…138/…148/…155/…163 (WBS); 4945379178/…189/…199 (WBU); 4945379204/…213 (WBRT)
+- Round 5: 4948581737 (the container-applied refinement — the fix site is TextLayer09.containedByContainer, this PR; PR B carries the FES consumer)
+- Round 6: 4952382499/…933/…554 (WBS); 4952435226 (WBRT prose)
+- Round 7: 4952692819 (ArcVeto + the WBR extractor); 4952692866 (RouteScanning); 4952692875/…888 (JTPC); 4952692905/…918 (RepositoryLayer); 4952692933 (TextLayer06); 4952692945 (TextLayer09 boundary); 4952692958/…976/…984 (WBS); 4952692996/…012 (WBU); 4952693025/…040 (WBRT); 4952692834 (perf — DISPOSITIONED to the parent follow-up)
+- Round 8: 4953934453/…7500 (WBS); 4953918453 (the CI ancestor-walk root-cause)
+- Round 9: 4955701193/…8882 (WBU); 4955711019/4955727409 (WBRT); 4955921333 (the permits cell)
+Key receipts: the kind-gate probe-backed split (P2c/P2d/P7/P10), the
+lexical rung (P4/P8/P11b), the containment walks, the hiding rules,
+the field declarator discipline, the rung-5 tri-state + the
+parent-traversable ancestor walk, the import normalization, the
+entry-gate poison (CR-…148 preserved, the P15a receipt).
 
 **Dependencies**: none (branches off main).
-**Gates**: adapter-test / java-lint / adapter-coverage, sequential on helios08.
+**Gates**: adapter-test / java-lint / adapter-coverage, sequential on
+helios08. `supply-chain-scan` and `license-inventory` are
+main-identical (both poms untouched) — the omission is a decision, not
+an oversight; CI runs them anyway.
+**Coverage-floor note**: PR B's FES cells also exercise engine paths;
+if any engine surface were covered ONLY through FES, PR A alone could
+dip under the 85% floor — the round-1 audit found none (grep: no
+FES-only engine surface), so an A-alone shortfall would itself be a
+finding.
+
 **Pitfalls** (bake into the sub-PR): CodeRabbit re-finds receipted
 residuals unless a reply cites this sub-issue; it probes its own
 examples (never disposition by inspection); it reads assertion
@@ -88,16 +101,19 @@ and the e2e scenario pinning it.
   Vetoed boundary), `wildcardImportListenerIsResolved`, the walk
   guards, the residual guard.
 - e2e: the `wildcard-import-decline` → `wildcard-import-resolution`
-  rename (5 fixture files + expected-facts).
+  5-path rename (3 R100 sources + expected-facts delete/add),
+  discovery-safe post-#231.
 
 **Routed CodeRabbit threads**: 4945379055 (the value-nested listener
-Major), 4952692850 (@Observes), 4952692857 (container identity),
-4948581737 + round-5 (the container-applied refinement), the r7
-observer/boundary cells.
+Major), 4952692850 (@Observes parameter positions),
+4952692857 (container identity). The container-applied refinement
+(4948581737) and the r7 boundary cells
+(4952692945/…2819/…933) route to PR A — their fix sites are the
+engine files this PR consumes.
 
 **Dependencies**: sub-issue 1 (branches off main after PR A merges —
 FES calls the engine from its first line).
-**Gates**: as above.
+**Gates**: as above; supply-chain/license likewise main-identical.
 **Pitfalls**: the container carve-out requires the IMMEDIATELY
 enclosing container to be applied (round-5) and its identity proven
 (round-7 L) — both pinned; the observer lane's parameter block is
@@ -110,10 +126,11 @@ the live ones).
 
 **Scope**: the plan and resolution records receipting the whole arc.
 
-**Files** (3):
+**Files** (4):
 - `docs/plans/PLAN-264.md` (+682)
 - `docs/plans/PLAN-264-coderabbit.md` (+917)
 - `docs/resolutions/RESOLUTION-264.md` (+338)
+- `docs/plans/SPLIT-264.md` (this document — the split record)
 
 **Dependencies**: merges LAST (receipts the merged state of PRs A and
 B). Documentation-only — no red-first cell per AGENTS.
