@@ -427,41 +427,48 @@ final class WildcardBindingSuppliers {
   private static String stripAnnotationGroups(String prefix) {
     StringBuilder cleaned = new StringBuilder();
     for (int index = 0; index < prefix.length(); index++) {
-      char current = prefix.charAt(index);
-      if (current != '@') {
-        cleaned.append(current);
+      if (prefix.charAt(index) != '@') {
+        cleaned.append(prefix.charAt(index));
         continue;
       }
-      int after = index + 1;
-      while (after < prefix.length()
-          && (Character.isJavaIdentifierPart(prefix.charAt(after))
-              || prefix.charAt(after) == '.')) {
-        after++;
-      }
-      while (after < prefix.length()
-          && Character.isWhitespace(prefix.charAt(after))) {
-        after++;
-      }
-      if (after < prefix.length() && prefix.charAt(after) == '(') {
-        int close = after;
-        int annotationDepth = 0;
-        while (close < prefix.length()) {
-          if (prefix.charAt(close) == '(') {
-            annotationDepth++;
-          } else if (prefix.charAt(close) == ')') {
-            annotationDepth--;
-            if (annotationDepth == 0) {
-              break;
-            }
-          }
-          close++;
-        }
-        index = close;
-      } else {
-        index = after - 1;
-      }
+      index = annotationGroupEnd(prefix, index) - 1;
     }
     return cleaned.toString();
+  }
+
+  /**
+   * The index just past one annotation group at {@code from} — its
+   * qualified name and, when present, its balanced argument list (the
+   * R11-3 declarator-prefix discipline).
+   */
+  private static int annotationGroupEnd(String prefix, int from) {
+    int after = from + 1;
+    while (after < prefix.length()
+        && (Character.isJavaIdentifierPart(prefix.charAt(after))
+            || prefix.charAt(after) == '.')) {
+      after++;
+    }
+    while (after < prefix.length()
+        && Character.isWhitespace(prefix.charAt(after))) {
+      after++;
+    }
+    if (after >= prefix.length() || prefix.charAt(after) != '(') {
+      return after;
+    }
+    int close = after;
+    int annotationDepth = 0;
+    while (close < prefix.length()) {
+      if (prefix.charAt(close) == '(') {
+        annotationDepth++;
+      } else if (prefix.charAt(close) == ')') {
+        annotationDepth--;
+        if (annotationDepth == 0) {
+          break;
+        }
+      }
+      close++;
+    }
+    return close + 1;
   }
 
   /**
