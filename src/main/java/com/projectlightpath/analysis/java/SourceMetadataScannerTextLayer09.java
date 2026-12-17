@@ -104,7 +104,9 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
     // R18-3: `non-sealed` is a legal class modifier — recognized as a
     // complete token BEFORE the identifier run consumes `non` and
     // rejects the hyphen.
-    if (current == 'n' && source.startsWith("non-sealed", cursor)) {
+    if (current == 'n' && source.startsWith("non-sealed", cursor)
+        && (cursor == 0
+            || !Character.isJavaIdentifierPart(source.charAt(cursor - 1)))) {
       int after = cursor + "non-sealed".length();
       if (after >= source.length()
           || !Character.isJavaIdentifierPart(source.charAt(after))) {

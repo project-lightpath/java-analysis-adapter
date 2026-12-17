@@ -2425,7 +2425,7 @@ final class WildcardBindingResolutionTest {
     write(root, "demo/Usage.java", """
         package demo;
         import jakarta.ws.rs.*;
-        public class Usage {
+        @jakarta.ws.rs.Path("/api") public class Usage {
           void m() {
             class Local {
               @jakarta.ws.rs.Path("/inner") @jakarta.ws.rs.GET

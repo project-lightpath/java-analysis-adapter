@@ -22,7 +22,7 @@ static boolean importsCdiProducer(SourceFile file) {
     // R4-11/fold-6: Java identifier classes in every qualified segment
     // (`import other.$Holder.Produces;` is legal — the P5 family).
     Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}.]*(?:\\.\\*)?)\\s*;")
+            "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*(?:\\s*\\.\\s*\\*)?)\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;
