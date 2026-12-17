@@ -1175,3 +1175,42 @@ Fix groups:
   before the package reading (unique supply ⇒ the type; multiple ⇒
   abstain; the package reading only for an unexported head).
 - **GROUP Z (R21-7/8/9)**: the three test hardenings.
+
+## ROUND 21 — RESOLUTION (all 9 findings fixed, review folded, gates green)
+
+The adversarial plan review (NEEDS-WORK 0.82) audited the landed
+groups; its folds all landed:
+- Fold 1 (HIGH): the on-demand regex captured only the FIRST package
+  segment — multi-segment packages were a silent no-op; the group now
+  includes the repetition. Pinned by multiSegmentOnDemandPackageSuppliesHead
+  (RED against 7af57e91: the wrong Base fabricated the PROVEN).
+- Fold 2: head candidates now pass the accessibility gate (public
+  only, JLS 6.6.1/7.5.2 — the packageBranch R2-5 precedent). Pinned by
+  packagePrivateOnDemandHeadIsNotImported.
+- Fold 3: the R21-5 sibling at the full-spelling consult — an
+  ambiguous full spelling abstains, never the noneOf that let callers
+  consult binary media.
+- Folds 4/5: the fieldName matcher and isPublic read Java-identifier
+  tokens.
+- Folds 6/7: the splice's orphaned comment removed; the unused
+  parameter dropped.
+
+RED evidence against 7af57e91: r10ExplicitlyImportedContainerStillQualifies
+(the R21-8 edit made it the R21-2 RED shape — the bare container with
+an explicit canonical import lost its listener), dollarInsideIdentifierIsNotStatic,
+typeIdentifierIsNotAPublicModifier, duplicateOnDemandPrefixAbstains,
+onDemandHeadBeatsSameNamedPackage, multiSegmentOnDemandPackageSuppliesHead
+— all FAILED; the guards green before and after.
+
+R21-1 disposition (honest): the depth-measurement fix (literal-masked,
+paren-shielded) is verified correct by reading, but NO reachable
+observable reproduces the failure modes — the caller already passes
+the masked block and the parameter-segment slicing; both the
+same-parameter and prior-parameter shapes probed behavior-identical
+on the pre-fix tree. The fix stands as defense-in-depth; the two
+cells pin the current green behavior as integration guards.
+
+The fullUniverseTypeFileInner complexity (cognitive 31) returned
+under the ceiling via the headQualifiedResolution REFACTOR
+(behavior-identical, the head-consult block extracted). Lint: 5
+reviewed class-level baseline entries at the round-21 metrics.
