@@ -602,8 +602,23 @@ public final class SpringBindingMetadataCapture {
         // initializing the bean — abstain (CodeRabbit round-3 finding 1).
         continue;
       }
-      Integer activeCount = activeTypeCounts.get(type.getName());
-      Integer definedCount = definedTypeCounts.get(type.getName());
+      Object definition = invoke(factory, "getBeanDefinition", name);
+      // PR-315 review: the OWNER key is computed ONCE per definition and
+      // used for the guard AND member discovery — the count maps are
+      // keyed by the SOURCE-resolved identity (round-24), so a guard
+      // looked up by the runtime name would miss them whenever the
+      // runtime type is a JDK proxy.
+      Class<?> sourceType = type;
+      try {
+        if (definition != null) {
+          sourceType = resolveSourceType(type, definition, packages);
+        }
+      } catch (Throwable sourceUnresolved) {
+        sourceType = type;
+      }
+      String sourceKey = sourceType.getName();
+      Integer activeCount = activeTypeCounts.get(sourceKey);
+      Integer definedCount = definedTypeCounts.get(sourceKey);
       if (definedCount != null && activeCount != null
           && definedCount.intValue() > activeCount.intValue()) {
         // Some singleton definition of this class was not scanned (failed
@@ -611,7 +626,6 @@ public final class SpringBindingMetadataCapture {
         // the whole class abstains.
         continue;
       }
-      Object definition = invoke(factory, "getBeanDefinition", name);
       // CodeRabbit round-23: a CHILD definition can INHERIT a factory
       // method from its parent — the raw definition doesn't name it, but
       // the merged one does. The factory-method lookup reads the MERGED
@@ -625,8 +639,7 @@ public final class SpringBindingMetadataCapture {
       // injection surface is the PRODUCT class (Spring's post-processors
       // inject its @Autowired fields/setters); the configuration class's
       // members are scanned once, for the config bean itself.
-      Class<?> ownerType = factoryMethod != null ? type
-          : resolveSourceType(type, definition, packages);
+      Class<?> ownerType = factoryMethod != null ? type : sourceType;
       // CodeRabbit round-17: a supplier-created bean's constructor was
       // invoked by the SUPPLIER, never Spring-autowired — the constructor
       // points abstain exactly like factory-product constructors; fields
