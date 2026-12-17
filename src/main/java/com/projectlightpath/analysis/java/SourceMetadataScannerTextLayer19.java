@@ -153,7 +153,14 @@ static String typeHeader(SourceFile file) {
         }
       }
     }
-    if (hasAnnotation(annotations, "Resource")
+    // CodeRabbit PR #325 (major): a QUALIFIED foreign Resource no longer
+    // mints a `Resource:` family (the tier rule), so the suffix-matching
+    // `hasAnnotation` guard would ADD `ResourceDefault:` from a foreign
+    // annotation the base suppressed via its family. The default
+    // enrichment admits only canonical Resource occurrences; SIMPLE
+    // spellings keep the base behavior exactly (import binding stays the
+    // base's suffix semantics — the delta is qualified-spelling only).
+    if (hasCanonicalResourceAnnotation(annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
       if (setterMethod && name.startsWith("set") && name.length() > 3) {

@@ -416,7 +416,7 @@ final class FrameworkInjectionScanning {
         return cached;
       }
       Pattern constructor = Pattern.compile(
-          "(?s)((?:(?:@\\s*" + SourceMetadataScannerState.WS_QUALIFIED_NAME_ASCII + "(?:\\([^)]*\\))?\\s*)*))"
+          "(?s)((?:(?:@\\s*" + SourceMetadataScannerState.WS_QUALIFIED_NAME_DISCOVERY + "(?:\\([^)]*\\))?\\s*){0,31}))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^\\{]+)?\\s*\\{");

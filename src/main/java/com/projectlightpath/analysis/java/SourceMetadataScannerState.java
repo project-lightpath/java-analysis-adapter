@@ -14,7 +14,7 @@ abstract class SourceMetadataScannerState {
   // #300 (PLAN-300 §3): ONE ws-qualified annotation-name fragment shared
   // by every textual seam. JLS 3.5/6.5.2: token separation puts whitespace
   // after `@` and around every qualified-name dot. Every repeated group is
-  // BOUNDED (the {1,127} INJECT_FIELD precedent: java.util.regex Loop
+  // BOUNDED (the INJECT_FIELD precedent: java.util.regex Loop
   // nodes recurse ~6 frames/iteration, SOE onset ~650-900 iterations on a
   // 1 MB stack) and every quantifier here POSSESSIVE (round-2 plan-review
   // probe: an in-regex qualifier-prefix design hangs on tight-dot failure
@@ -41,6 +41,22 @@ abstract class SourceMetadataScannerState {
       "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}";
   static final String STRIP_ANNOTATION_NAME =
       "@\\s*" + WS_QUALIFIED_NAME_ASCII;
+  // The DISCOVERY variant tightens the ws-join bound to {0,7} (the
+  // deepest real-world annotation FQN is 6 joins) because these arms sit
+  // INSIDE repetition loops whose iterations stay resident on the matcher
+  // stack until the whole match completes: the accumulated depth is
+  // annotations x joins x ~4 frames, and CodeRabbit's PR-#325 probe
+  // showed 20 annotations x 60 joins StackOverflowError at 1MB worker
+  // stacks (10 x 60 clean; the onset is ~1200 total joins). The paired
+  // {0,31}/{1,31} annotation caps put the worst case at 217 joins, 5.5x
+  // below the onset; above-cap shapes fail closed (the member is
+  // undiscoverable, the documented residual). Single-shot sites (the
+  // strips, the occurrence matcher, imports) keep {0,64} — each match is
+  // independent, no accumulation.
+  static final String WS_QUALIFIED_NAME_DISCOVERY =
+      "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,7}";
+  static final String STRIP_ANNOTATION_NAME_DISCOVERY =
+      "@\\s*" + WS_QUALIFIED_NAME_DISCOVERY;
   // The OCCURRENCE matcher keeps the JLS identifier classes (identifier-part
   // includes `$`): full-name matching is what carries the identifier-boundary
   // contract item (`@Vetoed$Other` matches as ONE name and declines against
@@ -113,7 +129,7 @@ static final Pattern TYPE_DECLARATION = Pattern.compile(
       "(?U)\\b(class|interface|record|enum)\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)");
 static final Pattern NEW_EXPRESSION = Pattern.compile("\\bnew\\b");
 static final Pattern METHOD = Pattern.compile(
-      "(?m)(?:^|[;{}\\n])\\s*(?:(?:(?:" + STRIP_ANNOTATION_NAME + ")(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+))*(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;)");
+      "(?m)(?:^|[;{}\\n])\\s*(?:(?:(?:" + STRIP_ANNOTATION_NAME_DISCOVERY + ")(?:\\([^)]*\\))?\\s*)|(?:(?:public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\s+)){0,31}(?:<[^>{}]+>\\s+)?[\\w.?$<>\\[\\], ]+\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;)");
 static final Pattern METHOD_BODY_STATEMENT = Pattern.compile(
       "^(?:return|throw|if|for|while|switch|catch|try|synchronized|new|assert|case|else|do)\\b.*");
 static final Pattern QUOTED = Pattern.compile("\\\"([^\\\"]*)\\\"");
@@ -278,21 +294,31 @@ static final Pattern INJECT_FIELD = Pattern.compile(
     // Fail-closed, NOT a safe-direction wave-off; any fix is #243
     // scope.
     // #246 §CR5 V1+R5-F1 (CR 4902920333's MAJOR): BOTH repetition
-    // quantifiers are BOUNDED — the arg alternation {0,63} and the
-    // lead {1,127} — because java.util.regex's Loop/GroupHead nodes
+    // quantifiers are BOUNDED — the arg alternation {0,63} and the lead
+    // {1,31} — because java.util.regex's Loop/GroupHead nodes
     // recurse per repetition: an unbounded arm SOEs at ~650-900 reps
     // on a 1m stack (probe: 800 in-string '()' pairs, or 850 adjacent
     // annotations; both reproduced). The bounds sit >=5x below the
     // measured onset; every realistic shape is under them (800
     // SEPARATE one-annotation fields are 1 lead rep each). Above-cap
     // shapes fail closed: >63 nested one-level groups in one arg
-    // list, or >127 annotations on one field — beyond any real-world
+    // list, or >31 annotations on one field — beyond any real-world
     // Java; above-cap garbage-span restarts cannot fabricate names
-    // (k167 pins zero-facts-from-file). The modifier-'*' loop SOEs
+    // (k167 pins the restart re-anchoring). The modifier-'*' loop SOEs
     // only on non-compiling input (~3200 reps) — declared residual.
+    // #300 CodeRabbit PR-#325 fold: the lead tightens {1,127} -> {1,31}
+    // and the annotation-name ws-joins cap at {0,7}
+    // (WS_QUALIFIED_NAME_DISCOVERY): the per-rep stack cost grew with
+    // the join loop, and the ACCUMULATED depth (annotations x joins)
+    // is what overflows — the bot's probe: 20 annotations x 60 joins
+    // SOE at 1MB worker stacks (10 x 60 clean; onset ~1200 joins). The
+    // 31 x 7 worst case sits 5.5x below onset; compact annotations
+    // keep the pre-#300 per-rep cost (0 join iterations), and the
+    // k167 restart mechanism is bound-generic (a >31-annotation pile
+    // re-anchors on the tail 31-window and still mints).
     "(?ms)((?:(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*(?:(?:"
-        + STRIP_ANNOTATION_NAME
-        + ")(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,127})"
+        + STRIP_ANNOTATION_NAME_DISCOVERY
+        + ")(?:\\s*\\([^;{}()]*+(?:(?:\\([^;{}()]*+\\)|\\{[^;{}]*+\\})[^;{}()]*+){0,63}+\\))?\\s*)){1,31})"
         + "((?:(?:public|protected|private|static|final|transient|volatile)\\s+)*)"
         + "([\\w.$<>?,\\[\\] ]+)\\s+(\\w+)\\s*(?:=[^;]*)?;");
 static final Set<String> NON_QUALIFIER_ANNOTATIONS = Set.of(

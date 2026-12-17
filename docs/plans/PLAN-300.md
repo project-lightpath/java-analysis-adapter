@@ -547,3 +547,41 @@ is authoritative, this section records the deltas:
    the RED commit body; `canonicalQualifiedAnnotationName` is table
    membership over the three FQN families (finding 5's javadoc
    correction, in-code).
+
+## 10. CodeRabbit PR-#325 folds (round 1 on the PR, all four findings)
+
+1. **(major) Accumulated ws-join stack depth**: the discovery arms sit
+   inside repetition loops whose iterations stay resident on the
+   matcher stack, so the depth is annotations × joins — 20
+   annotations × 60 joins SOE'd at 1MB worker stacks (bot + own
+   probes; onset ~1200 total joins). Fix: `WS_QUALIFIED_NAME_DISCOVERY`
+   caps the discovery arms' ws-joins at {0,7} (deepest real FQN is 6)
+   and the outer annotation loops at {0,31}/{1,31} — worst case 217
+   joins, 5.5x below onset; above-cap shapes fail closed
+   (undiscoverable, the documented residual). Single-shot sites
+   (strips, occurrence matcher, imports) keep {0,64} — each match is
+   independent. The k167 lead-cap cell keeps minting through the
+   restart mechanism (bound-generic, re-anchoring on the 31-window);
+   its message prose updated (plan-sanctioned, behavior-neutral).
+2. **(major) Foreign-qualified Resource default enrichment**: the
+   tier rule removed `@demo.Resource("x")`'s value family, and the
+   suffix-matching `hasAnnotation` guard would compensate by adding
+   `ResourceDefault:` — a fabricated family the base never minted.
+   Fix: both enrichment guards (TL19 `injectionQualifiers`, JFQF)
+   admit only canonical Resource occurrences via
+   `hasCanonicalResourceAnnotation` (simple spellings keep the base
+   import-binding semantics; the delta is qualified-spelling only).
+3. **(minor) U+0000 disposition — declined, pinned, not "fixed"**:
+   JLS 3.8 makes ignorable control characters identifier PARTS
+   (`Character.isJavaIdentifierPart('\0')` is true — probed), so
+   `@RequestMapping\u0000` names a DIFFERENT (lookalike) annotation
+   and the full-name comparison declines it — never a false DEFINITE
+   on a lookalike (AGENTS's primary bug class). Contract item 3's
+   "identifier-ignorables" are JLS 3.6 whitespace and comments (both
+   handled: form feed extracts arguments, comments strip
+   offset-preserving). Cell pins both shapes.
+4. **(minor) The e2e hostile fixture now discriminates**: the target
+   sits exactly at join 64 with more joins behind it — without the
+   truncation-decline the bounded match would suffix-match the scope
+   and mint the hostile class; with it, nothing. The earlier flat
+   ` . b` run glued to `public` pinned only scan-completion.

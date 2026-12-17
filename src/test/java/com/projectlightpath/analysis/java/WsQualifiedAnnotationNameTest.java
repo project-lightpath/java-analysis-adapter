@@ -677,6 +677,108 @@ final class WsQualifiedAnnotationNameTest {
         "the Unicode-name repair trigger stays armed");
   }
 
+  /**
+   * CodeRabbit PR #325 (minor) disposition, pinned by run: JLS 3.8 makes
+   * ignorable control characters (Character.isIdentifierIgnorable —
+   * U+0000 among them) identifier PARTS, so `@RequestMapping\u0000` names
+   * a DIFFERENT annotation (a lookalike), and the full-name comparison
+   * declines it — never a false DEFINITE on a lookalike (AGENTS's primary
+   * bug class). The identifier-ignorables of contract item 3 are JLS 3.6
+   * WHITESPACE and comments (both handled: form feed extracts arguments,
+   * comments are stripped offset-preserving). Probe receipts: NUL → [],
+   * FF → occurrence with arguments.
+   */
+  @Test
+  void ignorableControlCharactersAreIdentifierPartsAndDecline() {
+    assertEquals(List.of(), SourceMetadataScannerTextLayer09.annotationOccurrences(
+            "@RequestMapping\u0000(path = \"/x\")\nvoid m() {}", "RequestMapping"),
+        "U+0000 is a JLS 3.8 identifier part: the name is the lookalike "
+            + "`RequestMapping\\u0000`, never RequestMapping");
+    List<SourceMetadataScannerState.AnnotationOccurrence> formFeed =
+        SourceMetadataScannerTextLayer09.annotationOccurrences(
+            "@RequestMapping\f(path = \"/x\")\nvoid m() {}", "RequestMapping");
+    assertEquals(1, formFeed.size(),
+        "form feed is JLS 3.6 whitespace: the cursor reaches the "
+            + "argument list");
+    assertEquals("path = \"/x\"", formFeed.get(0).arguments());
+  }
+
+  /**
+   * CodeRabbit PR #325 (major) fold: a foreign qualified
+   * `@demo.Resource("x")` no longer mints `Resource:x` (the tier rule),
+   * so the default-name enrichment must not compensate with
+   * `ResourceDefault:` — the enrichment admits only canonical Resource
+   * occurrences (simple spellings keep the base behavior).
+   */
+  @Test
+  void foreignQualifiedResourceDoesNotMintDefaultFamily() {
+    List<String> foreign = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        "@demo.Resource(\"x\")", "service", false, false);
+    assertTrue(foreign.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
+        "a foreign qualified Resource never produces a default family: "
+            + foreign);
+    assertTrue(foreign.stream().noneMatch(value -> value.startsWith("Resource:")),
+        "and never the value family either (the tier rule): " + foreign);
+    List<String> canonical = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        "@Resource", "service", false, false);
+    assertTrue(canonical.contains("ResourceDefault:service"),
+        "the simple canonical spelling keeps the base default family: "
+            + canonical);
+    List<String> canonicalQualified = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        "@jakarta.annotation.Resource(name = \"x\")", "service", false, false);
+    assertTrue(canonicalQualified.contains("Resource:x")
+            && canonicalQualified.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
+        "the canonical qualified spelling with an explicit name keeps the "
+            + "base semantics: the value family, never the default: "
+            + canonicalQualified);
+    List<String> canonicalNoValue = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        "@jakarta . annotation . Resource", "service", false, false);
+    assertTrue(canonicalNoValue.contains("ResourceDefault:service"),
+        "the canonical qualified spelling with no value keeps the base "
+            + "default family (tier-2 fall-through): " + canonicalNoValue);
+  }
+
+  /**
+   * CodeRabbit PR #325 (major) fold: many ws-qualified annotations on one
+   * declaration cannot accumulate matcher stack — the discovery arms pair
+   * the {0,7} ws-join bound with {0,31}/{1,31} annotation caps (worst 217
+   * joins, 5.5x below the ~1200-join SOE onset the bot probed at 1MB
+   * stacks; 20 annotations x 60 joins SOE'd pre-fix). Above-cap shapes
+   * fail closed (undiscoverable); the bound edges are pinned.
+   */
+  @Test
+  @Timeout(30)
+  void manyWsQualifiedAnnotationsCompleteWithoutOverflow() {
+    // 128 annotations x 60 joins: pre-fix StackOverflowError at CI's 1MB
+    // worker stacks; post-fix the declaration is above-cap and
+    // undiscoverable — the scan completes, nothing mints.
+    StringBuilder pile = new StringBuilder("package demo;\npublic class C {\n  ");
+    for (int annotation = 0; annotation < 128; annotation++) {
+      pile.append("@jakarta");
+      for (int join = 0; join < 60; join++) {
+        pile.append(" . x");
+      }
+      pile.append('\n');
+    }
+    pile.append("  private String f;\n}\n");
+    String masked = SourceMetadataScanner.maskAnnotationArguments(
+        SourceMetadataScanner.stripComments(pile.toString()));
+    assertFalse(SourceMetadataScannerState.INJECT_FIELD.matcher(masked).find(),
+        "the above-cap pile matches nothing (fail-closed)");
+    // The bound edges: 7 ws-joins are discoverable, 8 are above-cap.
+    String sevenJoins = SourceMetadataScanner.maskAnnotationArguments(
+        SourceMetadataScanner.stripComments(
+            "package demo;\npublic class C {\n  @a . b . c . d . e . f . g . Inject\n  private String f;\n}\n"));
+    assertTrue(SourceMetadataScannerState.INJECT_FIELD.matcher(sevenJoins).find(),
+        "a 7-join ws-qualified annotation is inside the discovery bound");
+    String eightJoins = SourceMetadataScanner.maskAnnotationArguments(
+        SourceMetadataScanner.stripComments(
+            "package demo;\npublic class C {\n  @a . b . c . d . e . f . g . h . Inject\n  private String f;\n}\n"));
+    assertFalse(SourceMetadataScannerState.INJECT_FIELD.matcher(eightJoins).find(),
+        "an 8-join ws-qualified annotation is above the discovery bound "
+            + "(fail-closed; single-shot sites keep {0,64})");
+  }
+
   /** R1 e2e: a ws-qualified carrier correlates end-to-end like compact. */
   @Test
   void wsQualifiedCarrierCorrelatesEndToEnd() throws IOException {
@@ -719,10 +821,22 @@ final class WsQualifiedAnnotationNameTest {
   @Test
   @Timeout(60)
   void adversarialJoinsCompleteTheWholeScan() throws IOException {
+    // CodeRabbit PR #325 fold: the fixture is DISCRIMINATING — the target
+    // sits exactly at join 64 (the bound) with more joins behind it.
+    // Without the post-match truncation-decline the bounded match would
+    // stop at `... . ApplicationScoped`, suffix-match the scope, and mint
+    // the hostile class; with the decline it mints nothing. The earlier
+    // fixture (a flat run of ` . b` joins glued to `public`) pinned only
+    // scan-completion.
     StringBuilder hostile = new StringBuilder("@a");
-    for (int index = 0; index < 200; index++) {
+    for (int index = 0; index < 63; index++) {
+      hostile.append(" . s");
+    }
+    hostile.append(" . ApplicationScoped"); // join 64: the truncation point
+    for (int index = 0; index < 136; index++) {
       hostile.append(" . b");
     }
+    hostile.append('\n');
     AnalysisContext context = quarkusContext("ws-qualified-hostile", Map.of(
         "jakarta/inject/Inject.java",
         "package jakarta.inject; public @interface Inject {}",

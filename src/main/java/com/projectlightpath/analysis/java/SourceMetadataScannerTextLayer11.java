@@ -28,8 +28,8 @@ static List<MethodInfo> extractConstructors(SourceFile file, String maskedSource
     for (TypeInfo type : typeDeclarations(file)) {
       Pattern constructor = Pattern.compile(
           "(?m)(?:^|[;{}\\n])\\s*"
-              + "(?:(?:@\\s*" + WS_QUALIFIED_NAME_ASCII + "(?:\\([^)]*\\))?\\s*)|"
-              + "(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+))*"
+              + "(?:(?:@\\s*" + WS_QUALIFIED_NAME_DISCOVERY + "(?:\\([^)]*\\))?\\s*)|"
+              + "(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+)){0,31}"
               + Pattern.quote(type.name())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");
       Matcher matcher = constructor.matcher(maskedSource);

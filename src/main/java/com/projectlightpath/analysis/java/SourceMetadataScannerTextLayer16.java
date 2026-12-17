@@ -289,6 +289,27 @@ static List<String> annotationQualifiers(
   }
 
   /**
+   * #300 CodeRabbit PR-#325 fold (major): whether a block carries a
+   * CANONICAL {@code @Resource} occurrence — {@code Resource} (the base's
+   * simple-spelling semantics, import binding unchanged),
+   * {@code jakarta.annotation.Resource}, or {@code javax.annotation.Resource}.
+   * The default-name enrichment must not fire for a QUALIFIED foreign
+   * annotation ({@code @demo.Resource}): the tier rule removed its
+   * {@code Resource:} family, and the old suffix-matching guard would
+   * compensate by adding {@code ResourceDefault:} — a fabricated family
+   * the base never minted.
+   */
+  static boolean hasCanonicalResourceAnnotation(String block) {
+    return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()
+        .anyMatch(occurrence -> {
+          String type = annotationType(occurrence.source());
+          return type.equals("Resource")
+              || type.equals("jakarta.annotation.Resource")
+              || type.equals("javax.annotation.Resource");
+        });
+  }
+
+  /**
    * #300 tier 2 (PLAN-300 §4.1): whether one normalized QUALIFIED capture
    * is a canonical-known spelling of its simple name — decided by TABLE
    * MEMBERSHIP over the FQN families the repo already carries:
