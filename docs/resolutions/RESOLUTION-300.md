@@ -175,6 +175,13 @@ No existing test was edited.
   truncation-decline still runs through the full scan) and the
   contract's ~4000-segment probe stays pinned at the pattern level
   (3ms, `stackSafetyBoundedJoinsComplete`).
+- One CI fold (first push): the validity check was a regex whose
+  `(?:\.Y[\p*]*)*` group recurses ~6 frames per segment — the
+  collapsing-tail design admits arbitrarily many TIGHT segments, so
+  a 2000-dot name StackOverflowError'd CI's 1MB parallel-worker
+  stacks (green locally on big-stack threads). Replaced with an
+  ITERATIVE segment walker (`isValidQualifiedName`); the
+  stack-safety cell gained the direct 4000-segment regression pin.
 
 ## 6. Gates (EVIDENCE)
 

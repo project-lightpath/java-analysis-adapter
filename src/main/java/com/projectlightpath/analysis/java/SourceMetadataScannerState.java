@@ -63,12 +63,46 @@ abstract class SourceMetadataScannerState {
   static final Pattern DOT_JOIN_CONTINUATION =
       Pattern.compile("\\s*\\.\\s*[\\p{javaJavaIdentifierPart}]");
   // A normalized capture is mintable only when it is a syntactically valid
-  // Java qualified name (every dot-separated segment starts with an
-  // identifier start character): `a..b`, `a.1b`, and a dangling `Named.`
-  // decline (PLAN-300 R15/R17; identifier-part includes `$`).
-  static final Pattern VALID_QUALIFIED_NAME = Pattern.compile(
-      "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*"
-          + "(?:\\.\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*)*");
+  // Java qualified name (every dot-separated segment is an identifier):
+  // `a..b`, `a.1b`, and a dangling `Named.` decline (PLAN-300 R15/R17).
+  // REVIEW_300_01 CI fix: the check is ITERATIVE — a regex
+  // `(?:\.Y[\p]*)*` group recurses ~6 frames per segment and a tight-dot
+  // name (the collapsing-tail design admits arbitrarily many tight
+  // segments) StackOverflowError'd CI's 1MB worker stacks (probe: 4000
+  // segments SOE at -Xss1m); plain-Java segment walking is stack-free.
+  static boolean isValidQualifiedName(String name) {
+    if (name == null || name.isEmpty()) {
+      return false;
+    }
+    int segmentStart = 0;
+    for (int index = 0; index <= name.length(); index++) {
+      if (index == name.length() || name.charAt(index) == '.') {
+        if (!isJavaIdentifier(name, segmentStart, index)) {
+          return false;
+        }
+        segmentStart = index + 1;
+      }
+    }
+    return true;
+  }
+
+  private static boolean isJavaIdentifier(String text, int start, int end) {
+    if (start >= end) {
+      return false;
+    }
+    int point = text.codePointAt(start);
+    if (!Character.isJavaIdentifierStart(point)) {
+      return false;
+    }
+    for (int index = start + Character.charCount(point); index < end;
+        index += Character.charCount(point)) {
+      point = text.codePointAt(index);
+      if (!Character.isJavaIdentifierPart(point)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
 static final Pattern PACKAGE = Pattern.compile(
       "(?U)\\bpackage\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*"
@@ -162,7 +196,7 @@ static final Pattern CLASS_LITERAL = Pattern.compile(
     }
     String name = normalized.substring(0, normalized.length() - ".class".length());
     return name.isEmpty() || name.endsWith(".")
-        || !VALID_QUALIFIED_NAME.matcher(name).matches() ? null : name;
+        || !isValidQualifiedName(name) ? null : name;
   }
 
   /**
@@ -176,7 +210,7 @@ static final Pattern CLASS_LITERAL = Pattern.compile(
       return null;
     }
     String normalized = rawCapture.replaceAll("\\s+", "");
-    if (normalized.isEmpty() || !VALID_QUALIFIED_NAME.matcher(normalized).matches()) {
+    if (normalized.isEmpty() || !isValidQualifiedName(normalized)) {
       return null;
     }
     Matcher continuation = DOT_JOIN_CONTINUATION.matcher(text);

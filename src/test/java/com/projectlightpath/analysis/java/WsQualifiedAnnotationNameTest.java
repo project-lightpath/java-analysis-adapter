@@ -511,6 +511,19 @@ final class WsQualifiedAnnotationNameTest {
             tightDots + "zz", "Named"),
         "a tight-dot no-target input completes without hanging");
 
+    // CI-fold regression pin: the collapsing-tail design admits arbitrarily
+    // many TIGHT segments, so the validity check must be stack-free — the
+    // regex form recursed ~6 frames per segment and StackOverflowError'd
+    // CI's 1MB worker stacks (probe: 4000 segments SOE at -Xss1m; the
+    // iterative walker completes).
+    StringBuilder deep = new StringBuilder("a");
+    for (int index = 0; index < 4000; index++) {
+      deep.append(".b");
+    }
+    assertTrue(SourceMetadataScannerState.isValidQualifiedName(deep.toString()),
+        "a 4000-segment tight name validates stack-free (the bound counts "
+            + "ws-joins only; tight segments are legal Java)");
+
     // Tight 100-segment control: parses (the bound counts ws-joins only).
     StringBuilder tight = new StringBuilder("@q");
     for (int index = 0; index < 98; index++) {
