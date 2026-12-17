@@ -27,13 +27,14 @@ static boolean importsCdiProducer(SourceFile file) {
     // single pattern spans explicit and on-demand bodies (the pre-#300
     // optional `.*` group, same capture semantics).
     Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:\\s*\\.\\s*[\\w.*]++){0,64})\\s*;")
+            "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;
     boolean cdiWildcard = false;
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (CDI_PRODUCER_ANNOTATIONS.contains(imported)) {
         explicitCdi = true;
       } else if (imported.endsWith(".Produces")) {

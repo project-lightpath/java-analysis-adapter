@@ -288,8 +288,13 @@ static boolean hasModifier(String block, String modifier) {
     // non-CDI producer (k143b's receipt: the lookalike candidate formed).
     // The check also reads the literal-masked view — an in-literal import
     // string ("import ... ;" inside a method body) cannot arm the guard.
+    // #300 CodeRabbit PR-#325 round-2 fold: the wildcard import spelling
+    // is ws-tolerant to match importsCdiProducer — a spaced
+    // `import jakarta . enterprise . inject . *;` must arm the shadow
+    // term exactly like the compact one, or a top-level Produces type
+    // would fail to disarm a spaced wildcard importer.
     boolean wildcardCdiImporter = Pattern
-        .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\.enterprise\\.inject\\.\\*\\s*;")
+        .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\s*\\.\\s*enterprise\\s*\\.\\s*inject\\s*\\.\\s*\\*\\s*;")
         .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
         .find();
     boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()

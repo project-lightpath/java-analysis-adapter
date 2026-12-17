@@ -228,3 +228,22 @@ No existing test was edited.
   to that exact-text check (decline-direction miss, the pre-#300
   behavior preserved; same class as the family ledger, follow-up
   candidate).
+- **CodeRabbit PR-#325 round-2 fresh-eyes receipts (pre-existing
+  sibling family, NOT #300 scope)**: the dot-before-whitespace join
+  defect class also sits in the RECEIVER-join patterns —
+  `CHAINED_CLASS_LITERAL_RECEIVER` (State) and the
+  `RegistrationCallSiteTextualScanning.CLASS_LITERAL_ARGUMENT` /
+  `JavacReflectionArguments` family eat a trailing dot into their name
+  classes, so `Foo. class`-shaped spaced receivers are invisible
+  (decline-direction, pre-#300, receipted to the family ledger per the
+  RESOLUTION-250 §10.3 convention; the #300 fix family covers
+  ANNOTATION names, not receivers).
+- **Identifier-ignorable placement residual (CR-6)**: the ASCII capture
+  class stops at a mid-name ignorable control (`@Na\u0000med` captures
+  `Na` — under-mint, safe direction); trailing placement is handled
+  everywhere (normalize + cursor skip), and the occurrence matcher's
+  JLS classes consume mid-name ignorables whole.
+- **Textual-path rejected captures (CR-2 sibling)**:
+  `TextLayer18.qualifierNames` keeps the per-occurrence `continue` (the
+  textual path has no site-abstention channel); the JFQF path — the
+  seam the finding named — declines the site.

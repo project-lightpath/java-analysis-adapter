@@ -144,15 +144,37 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       return List.of();
     }
     List<String> result = new ArrayList<>();
-    Matcher literal = CLASS_LITERAL.matcher(interfaces.group(1));
-    while (literal.find()) {
-      // #300 REVIEW_300_01: the maximal possessive match carries the
-      // whole `name.class` text; the post-check keeps the collection
-      // selective (plain identifiers decline).
+    // #300 REVIEW_300_01: the maximal possessive match carries the
+    // whole `name.class` text; the post-check keeps the collection
+    // selective (plain identifiers decline). CodeRabbit PR-#325 round-2
+    // fold: a DECLINED match that continues dot-joined is an over-bound
+    // name — the remainder of that name is skipped whole so a suffix can
+    // never mint as an independent class literal (the region-controlled
+    // loop replaces the find() restart that re-anchored inside the name).
+    String interfaceNames = interfaces.group(1);
+    Matcher literal = CLASS_LITERAL.matcher(interfaceNames);
+    java.util.regex.Matcher nameTail =
+        Pattern.compile("[\\w.\\s]*+").matcher(interfaceNames);
+    java.util.regex.Matcher continuation = DOT_JOIN_CONTINUATION.matcher(interfaceNames);
+    int search = 0;
+    while (search < interfaceNames.length()) {
+      literal.region(search, interfaceNames.length());
+      if (!literal.find()) {
+        break;
+      }
       String name = classLiteralName(literal.group());
+      int matchEnd = literal.end();
+      if (name == null
+          && continuation.region(matchEnd, interfaceNames.length()).lookingAt()) {
+        nameTail.region(matchEnd, interfaceNames.length());
+        nameTail.find();
+        search = nameTail.end();
+        continue;
+      }
       if (name != null) {
         result.add(name);
       }
+      search = matchEnd;
     }
     return List.copyOf(result);
   }

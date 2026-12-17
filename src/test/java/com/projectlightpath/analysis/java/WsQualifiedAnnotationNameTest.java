@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -678,22 +679,26 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * CodeRabbit PR #325 (minor) disposition, pinned by run: JLS 3.8 makes
-   * ignorable control characters (Character.isIdentifierIgnorable —
-   * U+0000 among them) identifier PARTS, so `@RequestMapping\u0000` names
-   * a DIFFERENT annotation (a lookalike), and the full-name comparison
-   * declines it — never a false DEFINITE on a lookalike (AGENTS's primary
-   * bug class). The identifier-ignorables of contract item 3 are JLS 3.6
-   * WHITESPACE and comments (both handled: form feed extracts arguments,
-   * comments are stripped offset-preserving). Probe receipts: NUL → [],
-   * FF → occurrence with arguments.
+   * CodeRabbit PR #325 round-2 fold — CORRECTED by a javac receipt: JLS
+   * identifiers are EQUAL after removing identifier-ignorable control
+   * characters (probed: {@code int a\u0000} and {@code int a} collide as
+   * one variable — "variable a is already defined"). The round-1
+   * disposition (decline as a lookalike) was wrong. The normalization
+   * {@code normalizeAnnotationText} strips ignorable controls, so
+   * {@code @RequestMapping\u0000(args)} IS a RequestMapping occurrence
+   * whose arguments extract; the form-feed (JLS 3.6 whitespace) control
+   * is pinned alongside.
    */
   @Test
-  void ignorableControlCharactersAreIdentifierPartsAndDecline() {
-    assertEquals(List.of(), SourceMetadataScannerTextLayer09.annotationOccurrences(
-            "@RequestMapping\u0000(path = \"/x\")\nvoid m() {}", "RequestMapping"),
-        "U+0000 is a JLS 3.8 identifier part: the name is the lookalike "
-            + "`RequestMapping\\u0000`, never RequestMapping");
+  void ignorableControlCharactersNormalizeIntoTheName() {
+    List<SourceMetadataScannerState.AnnotationOccurrence> nul =
+        SourceMetadataScannerTextLayer09.annotationOccurrences(
+            "@RequestMapping\u0000(path = \"/x\")\nvoid m() {}", "RequestMapping");
+    assertEquals(1, nul.size(),
+        "U+0000 is an identifier-ignorable: the name IS RequestMapping "
+            + "(javac receipt: identifiers equal after removing ignorables)");
+    assertEquals("path = \"/x\"", nul.get(0).arguments(),
+        "the cursor reaches the argument list through the consumed ignorable");
     List<SourceMetadataScannerState.AnnotationOccurrence> formFeed =
         SourceMetadataScannerTextLayer09.annotationOccurrences(
             "@RequestMapping\f(path = \"/x\")\nvoid m() {}", "RequestMapping");
@@ -701,6 +706,157 @@ final class WsQualifiedAnnotationNameTest {
         "form feed is JLS 3.6 whitespace: the cursor reaches the "
             + "argument list");
     assertEquals("path = \"/x\"", formFeed.get(0).arguments());
+    assertEquals(
+        List.of("Named:a"),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@Named\u0000(\"a\")"),
+        "the capture path strips ignorables identically (javac-equal names "
+            + "mint the same family)");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-2 (major): a dot immediately before
+   * whitespace still joins the qualified name — the possessive tail
+   * consumes the dot, and the lookbehind join alternative
+   * ({@code (?<=\.)\s*segment}) recovers the following segment.
+   */
+  @Test
+  void dotBeforeWhitespaceStillJoinsTheName() {
+    assertEquals(
+        List.of("a.b.Named"),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@a.b. Named(\"a\")"),
+        "`@a.b. Named` is the qualified name a.b.Named (JLS 3.5/6.5.2): "
+            + "foreign-qualified tier 3 mints the FULL name, never the "
+            + "simple-suffix fabrication");
+    assertEquals(
+        List.of("a.b.Named"),
+        SourceMetadataScannerTextLayer19.qualifierNames(null, "@a. b. Named"),
+        "the token-side-of-dot variant joins identically");
+    List<SourceMetadataScannerState.AnnotationOccurrence> spacedDot =
+        SourceMetadataScannerTextLayer09.annotationOccurrences(
+            "@jakarta. enterprise. context. ApplicationScoped\nclass C {}",
+            "ApplicationScoped");
+    assertEquals(1, spacedDot.size(),
+        "the occurrence matcher admits dot-before-whitespace spellings");
+    assertEquals("@jakarta.enterprise.context.ApplicationScoped",
+        spacedDot.get(0).source());
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+                "import java. util.List;")
+            .contains("java.util.List"),
+        "`import java. util.List;` extracts (the bot's exact case)");
+    assertEquals(
+        List.of("jakarta.x.Foo"),
+        java.util.stream.Stream.of(
+                SourceMetadataScannerState.classLiteralName(
+                    SourceMetadataScannerState.CLASS_LITERAL
+                        .matcher("jakarta. x. Foo . class")
+                        .results().findFirst().orElseThrow().group()))
+            .toList(),
+        "the class literal joins dot-before-whitespace spellings");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-2 (minor): a dangling dot AFTER the bound
+   * still continues the name — the truncation-decline fires on
+   * {@code \s*\.} even when no identifier follows the dot.
+   */
+  @Test
+  void danglingDotAfterTheBoundContinuesTheName() {
+    // The bot's EXACT shape: the target sits INSIDE the bound (join 64)
+    // and only a dangling dot follows — the pre-CR-4 continuation check
+    // (which required an identifier behind the dot) would have ADMITTED
+    // the truncated `a.s…s.Named` as a Named occurrence; `\s*\.`
+    // declines it. A complete 64-join name stays valid (pinned in
+    // stackSafetyBoundedJoinsComplete).
+    StringBuilder botShape = new StringBuilder("@a");
+    for (int index = 0; index < 63; index++) {
+      botShape.append(" . s");
+    }
+    botShape.append(" . Named .");
+    assertEquals(List.of(), SourceMetadataScannerTextLayer09.annotationOccurrences(
+            botShape.toString(), "Named"),
+        "the remaining dangling dot continues the name past the bound: "
+            + "the truncated shape declines even with no identifier after "
+            + "the dot");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-2 (minor): a suffix of an over-bound name
+   * never mints as an independent class literal — pinned THROUGH the
+   * production proxy-interfaces extractor (the consumer the finding
+   * targeted), on the bot's exact 64-join shape.
+   */
+  @Test
+  void classLiteralOverBoundSuffixNeverMintsIndependently() {
+    StringBuilder overBound = new StringBuilder("a");
+    for (int index = 0; index < 64; index++) {
+      overBound.append(" . s");
+    }
+    overBound.append(" . Foo.class");
+    String source = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ " + overBound + " }, h);";
+    List<String> names = SourceMetadataScanner.proxyInterfaceNames(
+        source, source.indexOf("newProxyInstance"));
+    assertTrue(names.stream().noneMatch(name -> name.equals("Foo")),
+        "the over-bound name's suffix never mints independently: " + names);
+    assertTrue(names.stream().noneMatch(name -> name.startsWith("a.s")),
+        "the over-bound prefix itself never mints either: " + names);
+    String control = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ demo. Foo . class }, h);";
+    List<String> controlNames = SourceMetadataScanner.proxyInterfaceNames(
+        control, control.indexOf("newProxyInstance"));
+    assertFalse(controlNames.isEmpty(),
+        "the control reachability check: " + controlNames);
+    assertTrue(controlNames.contains("demo.Foo"),
+        "the under-bound ws-qualified literal still resolves: " + controlNames);
+  }
+
+  /**
+   * CodeRabbit PR #325 round-2 (minor) disposition: the {0,31}
+   * annotation-prefix caps on the anchored discovery arms (METHOD, TL11
+   * constructor, TL15 initializer field) are fail-closed above the cap —
+   * a >31-annotation prefix on ONE anchored header makes the member
+   * undiscoverable (decline-direction, beyond any real-world Java; the
+   * INJECT_FIELD lead keeps the k167 restart re-anchoring, which the
+   * anchored arms lack). Pinned: 31 annotations extract, 32 do not.
+   */
+  @Test
+  void annotationPrefixCapIsFailClosedAboveThirtyOne() throws IOException {
+    // Newline-separated annotations RESTART like k167 (each line is an
+    // anchor) — the fail-closed residual is the SAME-LINE shape only,
+    // exactly the bot's case (`@A0 @A1 ... @A31 C(String s) {}`).
+    StringBuilder newlined = new StringBuilder();
+    for (int index = 0; index < 40; index++) {
+      newlined.append("@jakarta. enterprise. inject. Inject\n");
+    }
+    String restartable = "class C {\n" + newlined + "  C() throws Exception { }\n}\n";
+    SourceFile restartableFile = syntheticSource(restartable);
+    assertEquals(1, SourceMetadataScannerTextLayer11.extractConstructors(
+            restartableFile, masked(restartable)).size(),
+        "newline-separated >31 annotations restart on the tail 31-window "
+            + "(the k167 mechanism, anchor-generic)");
+
+    StringBuilder sameLine = new StringBuilder();
+    StringBuilder sameLineAtCap = new StringBuilder();
+    for (int index = 0; index < 31; index++) {
+      sameLineAtCap.append("@jakarta. enterprise. inject. Inject ");
+    }
+    for (int index = 0; index < 32; index++) {
+      sameLine.append("@jakarta. enterprise. inject. Inject ");
+    }
+    String atCap = "class C {\n  " + sameLineAtCap + " C() throws Exception { }\n}\n";
+    String aboveCap = "class C {\n  " + sameLine + " C() throws Exception { }\n}\n";
+    SourceFile atCapFile = syntheticSource(atCap);
+    SourceFile aboveCapFile = syntheticSource(aboveCap);
+    assertEquals(1, SourceMetadataScannerTextLayer11.extractConstructors(
+            atCapFile, masked(atCap)).size(),
+        "31 same-line ws-qualified annotations are inside the prefix cap");
+    assertEquals(0, SourceMetadataScannerTextLayer11.extractConstructors(
+            aboveCapFile, masked(aboveCap)).size(),
+        "32 on ONE line are above the cap: the constructor is "
+            + "undiscoverable (fail-closed, documented residual — "
+            + "decline-direction, beyond any real-world Java; the "
+            + "anchored prefix cannot restart inside a header line)");
   }
 
   /**
@@ -777,6 +933,83 @@ final class WsQualifiedAnnotationNameTest {
     assertFalse(SourceMetadataScannerState.INJECT_FIELD.matcher(eightJoins).find(),
         "an 8-join ws-qualified annotation is above the discovery bound "
             + "(fail-closed; single-shot sites keep {0,64})");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-2 (minor) fresh-eyes pins — the four
+   * previously-unpinned folds: CR-2 (the JFQF site-decline with NO
+   * mirror present), CR-5 (the spaced wildcard import arms AND disarms
+   * the top-level-Produces shadow term), CR-1's strip consumers, and
+   * CR-7's METHOD sibling.
+   */
+  @Test
+  void jfqfRejectedCaptureDeclinesTheSiteWithoutMirrors() {
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@Named(\"a\") @a..b", List.of(), false)
+        .isEmpty(),
+        "a malformed capture with NO mirrors declines the whole site "
+            + "(abstention, not an empty family list)");
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@Named(\"a\")", List.of(), false).isPresent(),
+        "the clean control still answers");
+  }
+
+  @Test
+  void spacedWildcardImportArmsAndDisarmsTheProducesShadow() {
+    // No top-level Produces namesake: the spaced wildcard import arms.
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        syntheticSource("import jakarta . enterprise . inject . *;\n"
+            + "class C {}\n"),
+        "demo.C", "@Produces"),
+        "the spaced wildcard import arms the CDI producer check");
+    // A top-level Produces namesake SHADOWS the on-demand import — the
+    // spaced spelling must arm the shadow term exactly like the compact
+    // one (the bot's regression: pre-fix the spaced import never armed
+    // the guard, misclassifying a lookalike as a CDI producer).
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        syntheticSource("import jakarta . enterprise . inject . *;\n"
+            + "@interface Produces {}\nclass C {}\n"),
+        "demo.C", "@Produces"),
+        "a top-level Produces type disarms the spaced wildcard importer "
+            + "(the shadow term is ws-tolerant)");
+  }
+
+  @Test
+  void stripConsumersJoinDotBeforeWhitespace() {
+    assertEquals("String",
+        SourceMetadataScannerTextLayer02.parameterType("@a.b. Named String x"),
+        "the parameter strip consumes the dot-before-whitespace name whole");
+    SourceFile file = syntheticSource("class C { void m() {} }");
+    List<SourceMetadataScannerState.Parameter> spaced =
+        SourceMetadataScannerTextLayer19.parameters(
+            file, "@jakarta. enterprise. inject. Named String service");
+    assertEquals(1, spaced.size(),
+        "the parameters strip consumes the joined name");
+    assertEquals("String", spaced.get(0).type());
+    assertEquals("service", spaced.get(0).name());
+  }
+
+  @Test
+  void methodPrefixCapIsFailClosedAboveThirtyOneSameLine() throws IOException {
+    StringBuilder sameLineAtCap = new StringBuilder();
+    StringBuilder sameLineAboveCap = new StringBuilder();
+    for (int index = 0; index < 31; index++) {
+      sameLineAtCap.append("@jakarta. enterprise. inject. Inject ");
+    }
+    for (int index = 0; index < 32; index++) {
+      sameLineAboveCap.append("@jakarta. enterprise. inject. Inject ");
+    }
+    String atCap = "class C {\n  " + sameLineAtCap
+        + "  void m() throws Exception { }\n}\n";
+    String aboveCap = "class C {\n  " + sameLineAboveCap
+        + "  void m() throws Exception { }\n}\n";
+    assertEquals(1, SourceMetadataScannerTextLayer13.extractMethods(
+            syntheticSource(atCap), masked(atCap)).size(),
+        "31 same-line ws-qualified annotations are inside METHOD's cap");
+    assertEquals(0, SourceMetadataScannerTextLayer13.extractMethods(
+            syntheticSource(aboveCap), masked(aboveCap)).size(),
+        "32 on one line are above METHOD's cap: fail-closed (the same "
+            + "anchored-prefix residual as TL11's, pinned as a sibling)");
   }
 
   /** R1 e2e: a ws-qualified carrier correlates end-to-end like compact. */

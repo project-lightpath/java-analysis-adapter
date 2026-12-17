@@ -56,9 +56,8 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       // spelling — R1) while the argument tail keeps today's whitespace
       // collapse; compact inputs are byte-identical to the pre-#300
       // transform (the head never contained whitespace there).
-      String occurrenceHead = source
-          .substring(matcher.start(), matcher.end())
-          .replaceAll("\\s+", "");
+      String occurrenceHead = SourceMetadataScannerState.normalizeAnnotationText(
+          source.substring(matcher.start(), matcher.end()));
       String occurrenceTail = source.substring(matcher.end(), end);
       result.add(new AnnotationOccurrence(
           arguments,

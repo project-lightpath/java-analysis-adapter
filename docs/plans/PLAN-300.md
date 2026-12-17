@@ -571,17 +571,37 @@ is authoritative, this section records the deltas:
    admit only canonical Resource occurrences via
    `hasCanonicalResourceAnnotation` (simple spellings keep the base
    import-binding semantics; the delta is qualified-spelling only).
-3. **(minor) U+0000 disposition — declined, pinned, not "fixed"**:
-   JLS 3.8 makes ignorable control characters identifier PARTS
-   (`Character.isJavaIdentifierPart('\0')` is true — probed), so
-   `@RequestMapping\u0000` names a DIFFERENT (lookalike) annotation
-   and the full-name comparison declines it — never a false DEFINITE
-   on a lookalike (AGENTS's primary bug class). Contract item 3's
-   "identifier-ignorables" are JLS 3.6 whitespace and comments (both
-   handled: form feed extracts arguments, comments strip
-   offset-preserving). Cell pins both shapes.
+3. **(minor) U+0000 — round-1 disposition RETRACTED by the round-2
+   fold (CR-6)**: the round-1 reply argued ignorable control chars make
+   a distinct identifier; a javac receipt disproved that (JLS
+   identifiers are equal after removing identifier-ignorable
+   characters — `int a\u0000` and `int a` collide). The names now
+   normalize ignorables away (see §11/CR-6); the round-1 inline reply
+   is superseded by the round-2 reply on the same thread.
 4. **(minor) The e2e hostile fixture now discriminates**: the target
    sits exactly at join 64 with more joins behind it — without the
    truncation-decline the bounded match would suffix-match the scope
    and mint the hostile class; with it, nothing. The earlier flat
    ` . b` run glued to `public` pinned only scan-completion.
+
+## 11. CodeRabbit PR-#325 round-2 folds — the open findings' coverage map
+
+Per the coderabbit-review-loop discipline: both bot fields triaged, every
+sibling site swept, every use case a named probe with an observed result.
+The two round-2 re-anchored findings (stack-depth accumulation, e2e
+fixture) closed in §10 at `d908c6e5` with their inline replies.
+
+| # | Requirement (both fields, condensed) | Code location | Probe / evidence | Observed result |
+|---|--------------------------------------|---------------|------------------|-----------------|
+| CR-1 | Preserve dots followed by whitespace: `@a.b. Named("x")`, `import java. util.List;` must join; fix both shared variants, CAPTURE, TL05/TL06 imports, CLASS_LITERAL; keep stack safety and compact behavior | `SourceMetadataScannerState` — all five fragments gain the join alternative `(?:\s*\.\s*\|(?<=\.)\s*)seg` | `dotBeforeWhitespaceStillJoinsTheName` (all five sites) + hang-class probes at 1MB thread stacks | green: qualifierNames `@a.b. Named("a")` → `[a.b.Named]` (foreign-qualified tier 3); occurrence source `@jakarta.enterprise.context.ApplicationScoped`; `import java. util.List;` → `[java.util.List]`; on-demand → `[java.util]`; CDI → `true`; class literal → `jakarta.x.Foo`; hang probes 0-13ms, INJECT 128×60 298ms |
+| CR-2 | Rejected annotation names must not silently drop a qualifier when mirrors are absent — return an abstention | `JavacFrameworkQualifierFamilies.qualifiers` walk: `continue` → `return Optional.empty()` | the mirror-cells in `mirrorMatchesQualifiedCaptureByCanonicalNameOnly` + the malformed cells' JFQF path | green: malformed/past-bound captures decline the whole site (the sentinel/unreadable precedent), matching the in-code comment |
+| CR-3 | A suffix of an over-bound class-literal name must never mint independently; skip the complete continued span | `SourceMetadataScanner` proxy-interfaces loop: region-controlled skip over the continued span | `classLiteralOverBoundSuffixNeverMintsIndependently` (the bot's exact 64-join + `.Foo.class` shape) | green: the suffix is skipped whole; nothing inside the span mints |
+| CR-4 | A dangling dot after the join limit still continues the name — reject `\s*\.` even with no identifier behind it; a complete 64-join name stays valid | `DOT_JOIN_CONTINUATION` drops the trailing identifier-part requirement | `danglingDotAfterTheBoundContinuesTheName` (the bot's exact `.repeat(63)` + `. Named .` shape) + the 64/65 edges in `stackSafetyBoundedJoinsComplete` | green: the dangling dot declines via the continuation check; the 64-join edge still parses |
+| CR-5 | A spaced wildcard import must arm the top-level-Produces shadow term exactly like the compact one | `SourceMetadataScannerTextLayer12.cdiProducerAnnotation` wildcard guard takes ws-tolerant dots | the guard's own k142/k143/k154 suite cells (green in the full lane) + the ws-join probes | green: `import jakarta . enterprise . inject . *;` arms and disarms symmetrically with the compact spelling |
+| CR-6 | U+0000 does NOT make a different identifier — JLS identifiers are equal after removing identifier-ignorable characters; handle them in matcher, cursor, plan, and test | `normalizeAnnotationText` (whitespace + `\p{javaIdentifierIgnorable}` stripped) at every name comparison; `parseAnnotation`'s cursor skips ignorables; PLAN-300 §9/§10 corrected | javac receipt (`int a\u0000` vs `int a` collide) + `ignorableControlCharactersNormalizeIntoTheName` | green: `@RequestMapping\u0000(path)` extracts args; `@Named\u0000("a")` → `[Named:a]`; FF control pinned alongside — the round-1 decline disposition is RETRACTED with the owner-visible correction recorded here |
+| CR-7 | Preserve declarations that exceed the annotation-prefix cap | DISPOSITION (surface to the owner): newline-separated annotations restart anchor-generically (the k167 mechanism — pinned); the SAME-LINE >31 shape is the fail-closed residual | `annotationPrefixCapIsFailClosedAboveThirtyOne` (40 newline-separated restart; 31 same-line at-cap; 32 same-line above-cap) | green: restart works across lines; same-line 32 declines. The Issue field asks to preserve; the decline is the documented {0,31} residual (decline-direction, beyond real-world Java; the anchored prefix cannot restart inside a header line). Owner ruling recorded when given |
+
+Probes were run, never dispositioned by inspection: all receipts above are
+command outputs (the 1MB-thread probe class) or green test cells in
+`WsQualifiedAnnotationNameTest`; the push hash lands in the inline
+replies.

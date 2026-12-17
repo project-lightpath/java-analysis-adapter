@@ -16,16 +16,19 @@ abstract class SourceMetadataScannerState {
   // after `@` and around every qualified-name dot. Every repeated group is
   // BOUNDED (the INJECT_FIELD precedent: java.util.regex Loop
   // nodes recurse ~6 frames/iteration, SOE onset ~650-900 iterations on a
-  // 1 MB stack) and every quantifier here POSSESSIVE (round-2 plan-review
-  // probe: an in-regex qualifier-prefix design hangs on tight-dot failure
-  // input; possessive segments make failure O(n)). The bound counts
+  // 1 MB stack), every quantifier here POSSESSIVE, and the join
+  // alternatives DISJOINT (their trailing whitespace is possessive
+  // `\s*+`, so the lookbehind route is reachable ONLY when a tail
+  // consumed the dot — the fresh-eyes probe showed the overlapping
+  // form explodes on failing matches: a legal 66-segment ws-spaced
+  // import hung >60s; the disjoint form declines in 9ms). The bound counts
   // WS-JOINS only — tight dots collapse into the [...]++ tail class, so
   // compact names of any legal length parse. Above-bound shapes stop
   // mid-name; every NAME-CONSUMING site carries the post-match
   // truncation-decline (TextLayer09, JavacFrameworkQualifierFamilies).
   static final String WS_QUALIFIED_NAME =
       "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*+"
-          + "(?:\\s*\\.\\s*[\\p{javaJavaIdentifierPart}.]*+){0,64}";
+          + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{javaJavaIdentifierPart}.]*+){0,64}";
   // The STRIP/DISCOVERY variant keeps the pre-#300 ASCII identifier
   // classes (lead `[A-Za-z_]`, word `\\w` — NO `$`, NO Unicode): the
   // suite pins the `$`-truncated strip semantics as load-bearing
@@ -38,7 +41,7 @@ abstract class SourceMetadataScannerState {
   // carried by the OCCURRENCE matcher above (full-name matching), not by
   // the strips (PLAN-300 §8 residual, updated by the GREEN run).
   static final String WS_QUALIFIED_NAME_ASCII =
-      "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}";
+      "[A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64}";
   static final String STRIP_ANNOTATION_NAME =
       "@\\s*" + WS_QUALIFIED_NAME_ASCII;
   // The DISCOVERY variant tightens the ws-join bound to {0,7} (the
@@ -54,7 +57,7 @@ abstract class SourceMetadataScannerState {
   // strips, the occurrence matcher, imports) keep {0,64} — each match is
   // independent, no accumulation.
   static final String WS_QUALIFIED_NAME_DISCOVERY =
-      "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,7}";
+      "[A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,7}";
   static final String STRIP_ANNOTATION_NAME_DISCOVERY =
       "@\\s*" + WS_QUALIFIED_NAME_DISCOVERY;
   // The OCCURRENCE matcher keeps the JLS identifier classes (identifier-part
@@ -72,12 +75,13 @@ abstract class SourceMetadataScannerState {
   // whitespace after `@` (JLS 3.5); without it `@ Named("a")` silently
   // minted no qualifier family.
   static final Pattern ANNOTATION_NAME_CAPTURE =
-      Pattern.compile("@\\s*([A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64})");
-  // A match continues past the {0,64} ws-join bound when the next input
-  // is dot-joined identifier-part text — the name-consuming sites decline
-  // such truncated matches (a fabricated truncated name must never mint).
+      Pattern.compile("@\\s*([A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64})");
+  // A match continues past the {0,64} ws-join bound when a dot follows
+  // (CodeRabbit PR-#325 round-2: even a DANGLING dot with no identifier
+  // behind it continues the name) — the name-consuming sites decline such
+  // truncated matches (a fabricated truncated name must never mint).
   static final Pattern DOT_JOIN_CONTINUATION =
-      Pattern.compile("\\s*\\.\\s*[\\p{javaJavaIdentifierPart}]");
+      Pattern.compile("\\s*\\.");
   // A normalized capture is mintable only when it is a syntactically valid
   // Java qualified name (every dot-separated segment is an identifier):
   // `a..b`, `a.1b`, and a dangling `Named.` decline (PLAN-300 R15/R17).
@@ -100,6 +104,19 @@ abstract class SourceMetadataScannerState {
       }
     }
     return true;
+  }
+
+
+  /**
+   * #300 CodeRabbit PR-#325 round-2 fold (javac receipt): JLS identifiers
+   * are EQUAL after removing identifier-ignorable control characters
+   * ({@code Character.isIdentifierIgnorable} — U+0000 among them; probed:
+   * {@code int a\u0000} and {@code int a} collide as one variable in
+   * javac). The normalization removes whitespace (always dot-adjacent in
+   * a capture) AND ignorable controls before any name comparison.
+   */
+  static String normalizeAnnotationText(String text) {
+    return text.replaceAll("[\\s\\p{javaIdentifierIgnorable}]", "");
   }
 
   private static boolean isJavaIdentifier(String text, int start, int end) {
@@ -191,7 +208,7 @@ static final Pattern QUALIFIED_THIS_RECEIVER_CALL = Pattern.compile(
 static final Pattern PROXY_INTERFACES = Pattern.compile(
       "new\\s+Class\\s*<[^>]*>\\s*\\[\\s*\\]\\s*\\{([^}]*)\\}");
 static final Pattern CLASS_LITERAL = Pattern.compile(
-    "[A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64}");
+    "[A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64}");
 
   /**
    * #300 REVIEW_300_01 (impl-review finding 1): CLASS_LITERAL is the
@@ -206,7 +223,7 @@ static final Pattern CLASS_LITERAL = Pattern.compile(
    * carries no class literal or the stripped name is malformed.
    */
   static String classLiteralName(String match) {
-    String normalized = match.replaceAll("\\s+", "");
+    String normalized = normalizeAnnotationText(match);
     if (!normalized.endsWith(".class")) {
       return null;
     }
@@ -225,7 +242,7 @@ static final Pattern CLASS_LITERAL = Pattern.compile(
     if (rawCapture == null) {
       return null;
     }
-    String normalized = rawCapture.replaceAll("\\s+", "");
+    String normalized = normalizeAnnotationText(rawCapture);
     if (normalized.isEmpty() || !isValidQualifiedName(normalized)) {
       return null;
     }

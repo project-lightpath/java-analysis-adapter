@@ -64,12 +64,15 @@ final class JavacFrameworkQualifierFamilies {
     Matcher matcher = TEXTUAL_ANNOTATION_NAME.matcher(masked);
     while (matcher.find()) {
       // #300: malformed, dangling-dot, and past-bound captures decline —
-      // the occurrence is skipped and its mirror (if any) stays in
-      // `remaining`, which declines the site (abstention, fail closed).
+      // CodeRabbit PR-#325 round-2 fold: the WHOLE SITE declines (fail
+      // closed, matching the sentinel/unreadable precedent at the top of
+      // this method), not just the occurrence — with no mirrors present
+      // a bare `continue` would have returned an empty family list and
+      // let the site's certainty continue without the qualifier.
       if (SourceMetadataScannerState.normalizedAnnotationCapture(
               matcher.group(1), masked, matcher.end())
           == null) {
-        continue;
+        return Optional.empty();
       }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }

@@ -82,11 +82,11 @@ static List<String> extractImportedNames(String source) {
     // `.a`×2000 with no `;`, probe-killed at 20s); the possessive failure
     // is linear, and on-demand `.*` lines fail the required `;` at `*`
     // exactly as the pre-#300 pattern did.
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.]*+(?:\\s*\\.\\s*[\\w.]*+){0,64})\\s*;")
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64})\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
-      result.add(matcher.group(1).replaceAll("\\s+", ""));
+      result.add(SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1)));
     }
     return List.copyOf(result);
   }
@@ -99,14 +99,14 @@ static Set<String> extractOnDemandImportPackages(String source) {
     // `.*` suffix is validated post-match (an explicit import that does
     // not end in `.*` is skipped here, preserving the on-demand-only
     // semantics of the pre-#300 pattern).
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:\\s*\\.\\s*[\\w.*]++){0,64})\\s*;")
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
       // REVIEW_300_01: the maximal capture includes the `.*` suffix;
       // only on-demand spellings become packages (an explicit import in
       // the same capture is skipped, the pre-#300 semantics).
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      String imported = SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (imported.endsWith(".*")) {
         packages.add(imported.substring(0, imported.length() - 2));
       }
