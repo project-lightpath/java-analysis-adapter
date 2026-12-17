@@ -82,10 +82,26 @@ final class JavacFrameworkQualifierFamilies {
       // from any later genuine occurrence. Skip; the mirror stays in
       // `remaining` and the site declines. SIMPLE captures keep the
       // designed $-truncation + asciiPrefix correction (delta (iii)).
-      if (matcher.group(1).contains(".")
-          && matcher.end() < masked.length()
-          && Character.isJavaIdentifierPart(masked.charAt(matcher.end()))) {
-        return Optional.empty();
+      // Round-4 refinement: identifier-IGNORABLE characters are skipped
+      // before the boundary check — `Named\u0000(args)` normalizes into
+      // the name (CR-6) and must NOT decline, while `Named\u0000Other`
+      // (the name continues with a non-ignorable part) and `Named$Other`
+      // still do.
+      if (matcher.group(1).contains(".")) {
+        int after = matcher.end();
+        while (after < masked.length()
+            && Character.isIdentifierIgnorable(masked.charAt(after))) {
+          after++;
+        }
+        boolean continuesWithName = after < masked.length()
+            && (Character.isJavaIdentifierPart(masked.charAt(after))
+                || SourceMetadataScannerState.DOT_JOIN_CONTINUATION
+                    .matcher(masked)
+                    .region(after, masked.length())
+                    .lookingAt());
+        if (continuesWithName) {
+          return Optional.empty();
+        }
       }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }

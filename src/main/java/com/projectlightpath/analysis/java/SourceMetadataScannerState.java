@@ -81,7 +81,7 @@ abstract class SourceMetadataScannerState {
   // behind it continues the name) — the name-consuming sites decline such
   // truncated matches (a fabricated truncated name must never mint).
   static final Pattern DOT_JOIN_CONTINUATION =
-      Pattern.compile("\\s*\\.");
+      Pattern.compile("[\\s\\p{javaIdentifierIgnorable}]*\\.");
   // A normalized capture is mintable only when it is a syntactically valid
   // Java qualified name (every dot-separated segment is an identifier):
   // `a..b`, `a.1b`, and a dangling `Named.` decline (PLAN-300 R15/R17).

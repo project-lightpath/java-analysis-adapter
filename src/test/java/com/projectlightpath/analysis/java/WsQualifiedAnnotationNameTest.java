@@ -1044,6 +1044,19 @@ final class WsQualifiedAnnotationNameTest {
         .orElseThrow()
         .contains("Named:a"),
         "the complete-spelling control still pairs");
+    // CodeRabbit PR-#325 round-4, the three boundary cases:
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named\u0000(\"a\")", List.of(namedMirror), false)
+        .orElseThrow()
+        .contains("Named:a"),
+        "an identifier-ignorable before the arguments normalizes into the "
+            + "name (CR-6 preserved: the site does NOT decline)");
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named\u0000Other(\"a\")", List.of(namedMirror), false)
+        .isEmpty(),
+        "an ignorable followed by a non-ignorable identifier part still "
+            + "declines: the complete source name is NamedOther, a "
+            + "different annotation");
   }
 
   @Test
@@ -1073,6 +1086,25 @@ final class WsQualifiedAnnotationNameTest {
         "the over-bound prefix never mints either: " + names);
     assertTrue(names.contains("Bar"),
         "the separate later array element stays discoverable: " + names);
+    // CodeRabbit PR-#325 round-4: the continuation skip is NOT gated on
+    // the name being null — an ACCEPTED literal ending `.class` mid-name
+    // (the over-bound match happened to close on a `.class` join) skips
+    // its suffix whole too.
+    StringBuilder acceptedTruncated = new StringBuilder("a");
+    for (int index = 0; index < 63; index++) {
+      acceptedTruncated.append(" . s");
+    }
+    acceptedTruncated.append(" . class . More . class, Bar.class");
+    String accepted = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ " + acceptedTruncated + " }, h);";
+    List<String> acceptedNames = SourceMetadataScanner.proxyInterfaceNames(
+        accepted, accepted.indexOf("newProxyInstance"));
+    assertTrue(acceptedNames.stream().noneMatch(name -> name.startsWith("a.s")),
+        "the accepted-but-truncated prefix never mints: " + acceptedNames);
+    assertTrue(acceptedNames.stream().noneMatch(name -> name.equals("More")),
+        "the skipped suffix never mints: " + acceptedNames);
+    assertTrue(acceptedNames.contains("Bar"),
+        "the later comma-separated element stays discoverable: " + acceptedNames);
   }
 
   @Test

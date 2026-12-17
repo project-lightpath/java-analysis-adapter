@@ -169,9 +169,15 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       String name = classLiteralName(literal.group());
       int matchEnd = literal.end();
       boolean consumedDot = literal.group().endsWith(".");
-      if (name == null
-          && (consumedDot
-              || continuation.region(matchEnd, interfaceNames.length()).lookingAt())) {
+      // CodeRabbit PR-#325 round-4: the continuation check is NOT gated on
+      // the name being null — an ACCEPTED literal followed by a
+      // continuation is a truncated fabrication (the over-bound match
+      // happened to end in `.class` mid-name) and skips its suffix whole
+      // too; complete literals without a continuation still resolve, and
+      // the skip's class stops at a comma so later array elements stay
+      // discoverable.
+      if (consumedDot
+          || continuation.region(matchEnd, interfaceNames.length()).lookingAt()) {
         nameTail.region(matchEnd, interfaceNames.length());
         nameTail.find();
         search = nameTail.end();

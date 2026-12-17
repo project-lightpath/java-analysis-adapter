@@ -243,6 +243,13 @@ No existing test was edited.
   `Na` — under-mint, safe direction); trailing placement is handled
   everywhere (normalize + cursor skip), and the occurrence matcher's
   JLS classes consume mid-name ignorables whole.
+- **The >31 same-line annotation prefix residual (CR-7, owner ruling
+  2026-12-17 on PR #325 thread 4969695889): WAIVED** — the
+  {0,31}/{1,31} caps keep the accumulated ws-join stack bounded (the
+  bot's own 20×60 probe); above the cap the declaration is
+  undiscoverable, fail-closed, decline-direction. Newline-separated
+  shapes restart anchor-generically (pinned, 40-annotation). The
+  iterative-locator improvement is tracked in #330.
 - **Textual-path rejected captures (CR-2 sibling)**:
   `TextLayer18.qualifierNames` keeps the per-occurrence `continue` (the
   textual path has no site-abstention channel); the JFQF path — the
