@@ -68,7 +68,14 @@ final class AnnotationSurfaceWildcard {
         row.simpleName(), AnnotationSurfaceRegistry.canonicalSet(row));
   }
 
-  /** The ladder channel's shared collector: the gate, then the filter. */
+  /**
+   * The ladder channel's shared collector: the gate, then the filter.
+   * R10-1: the ladder channel adds the APPLIED-POSITION selection —
+   * a value-nested simple-spelled occurrence is not an application and
+   * is never trusted (canonical-qualified occurrences stay admitted —
+   * they carry their own identity). The LEGACY channel's
+   * {@code collectTrusted} stays byte-identical (the #268/#283 pins).
+   */
   private static List<String> ladderOccurrences(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
@@ -78,7 +85,18 @@ final class AnnotationSurfaceWildcard {
         != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return null;
     }
-    return collectTrusted(row, file, rawBlock, sources);
+    List<String> result = new ArrayList<>();
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
+      String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+        result.add(sources ? occurrence.source() : occurrence.arguments());
+      } else if (type.equals(row.simpleName())
+          && SourceMetadataScannerTextLayer09.appliedToEnd(rawBlock, occurrence)) {
+        result.add(sources ? occurrence.source() : occurrence.arguments());
+      }
+    }
+    return result;
   }
 
   /**

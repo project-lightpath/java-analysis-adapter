@@ -168,7 +168,7 @@ final class WildcardBindingResolution {
     // Rung 3 — a cross-file same-package TOP-LEVEL namesake over the
     // full universe (unique ⇒ shadow; duplicates ⇒ abstain; on an
     // unhealthy walk the unique-match verdict degrades — the M-2 gate).
-    Verdict samePackage = samePackageAdjudication(scanner, file, simpleName);
+    Verdict samePackage = samePackageAdjudication(scanner, file, simpleName, canonical);
     if (samePackage != Verdict.PROVEN_CANONICAL) {
       return samePackage;
     }
@@ -182,10 +182,26 @@ final class WildcardBindingResolution {
     // Rung 5 — the same-package BINARY shadow, tri-state (R7-16): a
     // FOUND entry shadows; an UNREADABLE entry (deep-unreadability the
     // root-only health gate cannot see) degrades — never a PROVEN over
-    // an unreadable shadow consult.
+    // an unreadable shadow consult. R10-3: the FQN is entry-independent
+    // (derived from the occurrence's own package) — a FOUND entry that
+    // IS the canonical classfile is not a shadow (the P16 discipline,
+    // binary arm); with identity established the canonical cannot hide
+    // behind UNREADABLE either (only the canonical FQN can occupy the
+    // same-package slot), so the degradation is kept for the
+    // non-canonical residue and the fact-level reason.
     WildcardBindingResolution.Verdict binary =
         WildcardBindingUniverse.binaryUniverseVerdict(scanner, file, simpleName);
-    if (binary != Verdict.PROVEN_CANONICAL) {
+    if (binary == Verdict.SHADOWED) {
+      String binaryFqn = (file.packageName().isBlank()
+          ? "" : file.packageName() + ".") + simpleName;
+      if (canonical.contains(binaryFqn)) {
+        // the canonical's OWN classfile — the binding is proven by
+        // the strict arm's own admission; not a shadow (P16).
+        return Verdict.PROVEN_CANONICAL;
+      }
+      return Verdict.SHADOWED;
+    }
+    if (binary == Verdict.UNPROVABLE) {
       return binary;
     }
     // Rung 6 — the competing on-demand suppliers.
@@ -265,7 +281,7 @@ final class WildcardBindingResolution {
    * COMMENT-STRIPPED, LITERAL-MASKED source (CR-…163 — import-like
    * text inside comments and literals is ignored).
    */
-  private static List<String> singleStaticImportPrefixes(
+  static List<String> singleStaticImportPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
@@ -401,6 +417,16 @@ final class WildcardBindingResolution {
       if (source.startsWith("@" + canonicalContainer)
           || ("@" + canonicalContainer + " ").regionMatches(
               0, source, 0, Math.min(source.length(), canonicalContainer.length() + 2))) {
+        return true;
+      }
+    }
+    // R10-4: the STRICT identity — an explicitly imported canonical
+    // container qualifies before the wildcard proof; a non-canonical
+    // same-simple-name import does NOT (the ladder's SHADOWED handles
+    // it). The import must name the canonical FQN exactly.
+    String containerSimple = query.containerNames().iterator().next();
+    for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
+      if (query.containerCanonicalNames().contains(imported)) {
         return true;
       }
     }
@@ -602,14 +628,27 @@ final class WildcardBindingResolution {
   private static Verdict samePackageAdjudication(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String simpleName) {
-    int count = WildcardBindingUniverse
-        .samePackageTopLevelNamesakes(scanner, file, simpleName).size();
-    if (count == 1) {
+      String simpleName,
+      Set<String> canonical) {
+    // R10-3 (the P16 receipt): a same-package top-level namesake that
+    // IS the canonical annotation is NOT a shadow — a resource declared
+    // IN jakarta.ws.rs binds the canonical @Path (reflection-proven).
+    // The comparison carries $/dot tolerance (the declaredNameOf
+    // precedent); a different-FQN namesake stays a shadow.
+    List<String> namesakes = WildcardBindingUniverse
+        .samePackageTopLevelNamesakes(scanner, file, simpleName);
+    List<String> nonCanonical = new ArrayList<>();
+    for (String namesake : namesakes) {
+      String dotted = namesake.replace('$', '.');
+      if (canonical.stream().noneMatch(fqn -> fqn.equals(dotted))) {
+        nonCanonical.add(namesake);
+      }
+    }
+    if (nonCanonical.size() == 1) {
       return declaredUniverseHealthy(scanner)
           ? Verdict.SHADOWED : Verdict.UNPROVABLE;
     }
-    return count > 1 ? Verdict.UNPROVABLE : Verdict.PROVEN_CANONICAL;
+    return nonCanonical.size() > 1 ? Verdict.UNPROVABLE : Verdict.PROVEN_CANONICAL;
   }
 
   // ------------------------------------------------------------------

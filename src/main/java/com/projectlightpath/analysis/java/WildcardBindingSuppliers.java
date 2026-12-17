@@ -80,6 +80,93 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * The R10-9 resolving variant: the inherited consult threads the
+   * resolution guard through prefixHierarchyKind into
+   * fullUniverseTypeFile (the recursion edge becomes the abstention).
+   */
+  static StaticImportKind singleStaticImportKindResolving(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String simpleName,
+      java.util.Set<String> inProgress) {
+    Optional<SourceMetadataScannerState.SourceFile> prefixFile =
+        WildcardBindingUniverse.resolveQualified(scanner, prefix);
+    if (prefixFile.isEmpty()) {
+      return StaticImportKind.UNKNOWN;
+    }
+    String declared = WildcardBindingUniverse.declaredNameOf(
+        scanner, prefixFile.get(), prefix);
+    if (declared == null) {
+      return StaticImportKind.UNKNOWN;
+    }
+    String importerPackage = file.packageName();
+    if (importableStaticMemberType(
+        scanner, prefixFile.get(), declared, simpleName, importerPackage)) {
+      return StaticImportKind.TYPE;
+    }
+    if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
+      return accessibleStaticFieldOnPrefix(
+          scanner, prefixFile.get(), declared, simpleName, importerPackage)
+              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
+    }
+    StaticImportKind inherited = prefixHierarchyKindResolving(
+        scanner, prefixFile.get(), declared, simpleName, importerPackage, inProgress);
+    if (inherited != StaticImportKind.FIELD_OR_ERROR) {
+      return inherited;
+    }
+    return StaticImportKind.FIELD_OR_ERROR;
+  }
+
+  /** prefixHierarchyKind with the resolution guard threaded through. */
+  private static StaticImportKind prefixHierarchyKindResolving(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile prefixFile,
+      String declared,
+      String simpleName,
+      String importerPackage,
+      java.util.Set<String> inProgress) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(prefixFile, declared));
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    boolean implementsClause =
+        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
+    if (extendsIndex < 0) {
+      return implementsClause
+          ? StaticImportKind.UNKNOWN : StaticImportKind.FIELD_OR_ERROR;
+    }
+    // R10-8: the same POSITIONAL permits boundary as clauseEnd.
+    int end = header.length();
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    if (implementsIndex >= 0) {
+      end = implementsIndex;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty()) {
+      return StaticImportKind.UNKNOWN;
+    }
+    if (names.size() > 1 || implementsClause) {
+      return StaticImportKind.UNKNOWN;
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, prefixFile, declared, names.get(0), inProgress);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return StaticImportKind.UNKNOWN;
+    }
+    WildcardBindingUniverse.ResolvedType resolved = superResolution.resolved();
+    StaticImportKind memberKind = inheritedMemberKind(
+        scanner, resolved, prefixFile, declared, simpleName, importerPackage);
+    if (memberKind != StaticImportKind.FIELD_OR_ERROR) {
+      return memberKind;
+    }
+    return StaticImportKind.FIELD_OR_ERROR;
+  }
+
+  /**
    * True when the prefix declares a MEMBER TYPE of the name that is
    * importable by the importer (public, implicitly-public interface
    * member, or same-package; cross-package protected is NOT —
@@ -146,13 +233,20 @@ final class WildcardBindingSuppliers {
       return implementsClause
           ? StaticImportKind.UNKNOWN : StaticImportKind.FIELD_OR_ERROR;
     }
-    int permitsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
-    int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    // R10-8: the same POSITIONAL permits boundary as clauseEnd — a
+    // `permits.Base` package reference never ends the slice, and an
+    // empty slice is the ABSTENTION (a fabricated "no hierarchy"
+    // definite would mint over an unparseable clause).
+    int end = header.length();
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    if (implementsIndex >= 0) {
+      end = implementsIndex;
+    }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty()) {
-      return StaticImportKind.FIELD_OR_ERROR;
+      return StaticImportKind.UNKNOWN;
     }
     if (names.size() > 1 || implementsClause) {
       return StaticImportKind.UNKNOWN;
@@ -297,16 +391,15 @@ final class WildcardBindingSuppliers {
       if (!isDeclaratorName(masked, nameAt, simpleName.length(), statementEnd)) {
         continue;
       }
-      // R7-13 (the round-8 fold): the DECLARATOR PREFIX must be clean —
-      // a declarator position never has an `=` or `(` between the
-      // statement start and the name; `public static int dummy =
-      // (Path = 0);` is an assignment expression inside another
-      // field's initializer, not a field OF the name.
+      // R10-5 (the per-declarator grammar): the declaration splits at
+      // paren-depth-zero, brace-tracked commas — a declarator name's
+      // SEGMENT prefix must carry no `=`/`(` (an assignment inside
+      // another declarator's initializer is never a declarator), and
+      // trailing dimensions precede the terminator (isDeclaratorName).
       int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
           Math.max(masked.lastIndexOf('{', staticAt) + 1,
               masked.lastIndexOf('}', staticAt) + 1));
-      String declaratorPrefix = masked.substring(statementStart, nameAt);
-      if (declaratorPrefix.contains("=") || declaratorPrefix.contains("(")) {
+      if (!declaratorSegmentPrefixIsClean(masked, statementStart, nameAt)) {
         continue;
       }
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
@@ -367,6 +460,37 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * True when the declarator name's SEGMENT prefix (from its
+   * comma-separated segment start to the name) carries no `=` or `(` —
+   * the segments split at paren-depth-zero, brace-tracked commas, so a
+   * later declarator after an initializer (`a = "", Path = ""`) is
+   * clean while an assignment INSIDE an initializer
+   * (`dummy = (Path = 0)`) is not.
+   */
+  private static boolean declaratorSegmentPrefixIsClean(
+      String masked, int statementStart, int nameAt) {
+    int parenDepth = 0;
+    int braceDepth = 0;
+    int segmentStart = statementStart;
+    for (int index = statementStart; index < nameAt; index++) {
+      char current = masked.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '{') {
+        braceDepth++;
+      } else if (current == '}') {
+        braceDepth--;
+      } else if (current == ',' && parenDepth == 0 && braceDepth == 0) {
+        segmentStart = index + 1;
+      }
+    }
+    String prefix = masked.substring(segmentStart, nameAt);
+    return !prefix.contains("=") && !prefix.contains("(");
+  }
+
+  /**
    * The DECLARATOR discipline (the closing-verification finding): the
    * matched identifier must be the field's own name — immediately
    * followed by {@code =} or {@code ;} (never {@code [}, a type
@@ -384,6 +508,14 @@ final class WildcardBindingSuppliers {
     int after = nameAt + nameLength;
     while (after < masked.length() && Character.isWhitespace(masked.charAt(after))) {
       after++;
+    }
+    // R10-5: trailing dimensions (`Path[]`) precede the terminator.
+    while (after < masked.length() - 1
+        && masked.charAt(after) == '[' && masked.charAt(after + 1) == ']') {
+      after += 2;
+      while (after < masked.length() && Character.isWhitespace(masked.charAt(after))) {
+        after++;
+      }
     }
     if (after >= masked.length()
         || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
@@ -520,17 +652,26 @@ final class WildcardBindingSuppliers {
     // R4-6: a nested prefix's classfile is ALL-$ (`other/Holder$Child.class`)
     // or package-split (`other/Holder/Child.class`) — never only the slash
     // form; every split of the dotted prefix is probed.
+    // R10-7: the tri-state — an UNREADABLE entry is an UNENUMERABLE
+    // competitor (SUPPLIES, the abstention), never an absence.
     AnalysisContext context = scanner.context;
     Path classes = context.applicationClasses();
     for (String prefixClass : prefixClassSpellings(prefix)) {
-      if (classes != null
-          && WildcardBindingUniverse.binaryEntryDeclares(classes, prefixClass)) {
-        return Branch.SUPPLIES;
+      if (classes != null) {
+        WildcardBindingUniverse.BinaryLookup state =
+            WildcardBindingUniverse.binaryEntryState(classes, prefixClass);
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND
+            || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          return Branch.SUPPLIES;
+        }
       }
-      if (context.dependencyClasspath().stream()
-          .anyMatch(entry -> WildcardBindingUniverse.binaryEntryDeclares(entry,
-              prefixClass))) {
-        return Branch.SUPPLIES;
+      for (java.nio.file.Path entry : context.dependencyClasspath()) {
+        WildcardBindingUniverse.BinaryLookup state =
+            WildcardBindingUniverse.binaryEntryState(entry, prefixClass);
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND
+            || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          return Branch.SUPPLIES;
+        }
       }
     }
     return Branch.ABSENT;
@@ -623,13 +764,29 @@ final class WildcardBindingSuppliers {
     // (the member as a top-level classfile of a real package prefix).
     AnalysisContext context = scanner.context;
     for (String relative : memberClassSpellings(prefix, simpleName)) {
-      if (context.applicationClasses() != null
-          && WildcardBindingUniverse.binaryEntryDeclares(
-              context.applicationClasses(), relative)) {
-        return true;
+      // R10-7: the tri-state — an UNREADABLE lookup is an unenumerable
+      // supplier (present, the abstention), and the failure rides the
+      // fact-level slot.
+      if (context.applicationClasses() != null) {
+        WildcardBindingUniverse.BinaryLookup state =
+            WildcardBindingUniverse.binaryEntryState(
+                context.applicationClasses(), relative);
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
+          return true;
+        }
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = relative;
+          return true;
+        }
       }
       for (Path entry : context.dependencyClasspath()) {
-        if (WildcardBindingUniverse.binaryEntryDeclares(entry, relative)) {
+        WildcardBindingUniverse.BinaryLookup state =
+            WildcardBindingUniverse.binaryEntryState(entry, relative);
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
+          return true;
+        }
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = relative;
           return true;
         }
       }

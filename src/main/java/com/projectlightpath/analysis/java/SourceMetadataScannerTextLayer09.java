@@ -121,7 +121,10 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
       state[0] = cursor + 1;
       return true;
     }
-    if (state[1] > 0 && (current == ',' || current == '?')) {
+    // R10-2: an intersection bound's `&` (and commas/`?`) live inside
+    // the angle brackets — accepted ONLY at depth > 0 (a depth-0 `&`
+    // is not legal applied-tail grammar and stays fail-closed).
+    if (state[1] > 0 && (current == ',' || current == '?' || current == '&')) {
       state[0] = cursor + 1;
       return true;
     }

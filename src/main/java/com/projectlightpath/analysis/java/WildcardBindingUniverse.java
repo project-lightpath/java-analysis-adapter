@@ -212,7 +212,10 @@ final class WildcardBindingUniverse {
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty()) {
-      return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
+      // R10-8: an extends clause that slices to NO name (the positional
+      // permits boundary, a malformed clause) is UNPARSEABLE — never a
+      // fabricated "no hierarchy" definite.
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     return firstNameVerdict(scanner, file, level, names, implementsClause,
         simpleName, accessibilityPackage, requireStaticEligible);
@@ -237,20 +240,45 @@ final class WildcardBindingUniverse {
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
-    // R7-15/R9: the slice ends at the first TOP-LEVEL `implements` or
-    // `permits` (BOTH depth-aware — an annotation-argument keyword
-    // cannot end it, the round-9 `@Mark(permits = 1)` shape);
-    // `extends Base implements Flag` must slice to `Base`, never parse
-    // `Base implements Flag` as one name.
+    // R7-15/R9/R10-8: the slice ends at the first TOP-LEVEL
+    // `implements` or a POSITIONAL `permits` (both depth-aware — an
+    // annotation-argument keyword cannot end it, the round-9
+    // `@Mark(permits = 1)` shape; and `permits.Base` is a PACKAGE
+    // reference, never the clause keyword — the P17 receipt: a real
+    // permits clause is preceded by an identifier boundary and
+    // followed, after whitespace, by an identifier start, never `.`).
     int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
-    int permitsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "permits");
+    int permitsIndex = positionalPermitsIndex(header, extendsIndex);
     if (implementsIndex >= 0
         && (permitsIndex < 0 || implementsIndex < permitsIndex)) {
       return implementsIndex;
     }
     return permitsIndex >= 0 ? permitsIndex : header.length();
+  }
+
+  /**
+   * The POSITIONAL `permits` index (the R10-8 fix): a real clause
+   * keyword is preceded by an identifier BOUNDARY (whitespace or the
+   * clause's opening) and followed — after whitespace — by an
+   * identifier start, never a `.` (the package form `permits.Base`).
+   * Depth-aware through the shared top-level lookup's candidate set.
+   */
+  private static int positionalPermitsIndex(String header, int from) {
+    int index = SourceMetadataScanner.topLevelKeywordIndex(header, "permits");
+    if (index < 0) {
+      return -1;
+    }
+    boolean boundaryBefore = index == 0
+        || !Character.isJavaIdentifierPart(header.charAt(index - 1));
+    int after = index + "permits".length();
+    while (after < header.length()
+        && Character.isWhitespace(header.charAt(after))) {
+      after++;
+    }
+    boolean identifierAfter = after < header.length()
+        && Character.isJavaIdentifierStart(header.charAt(after));
+    return boundaryBefore && identifierAfter ? index : -1;
   }
 
   private static WildcardBindingResolution.Verdict firstNameVerdict(
@@ -342,6 +370,42 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling) {
+    return fullUniverseTypeFile(scanner, file, level, spelling, null);
+  }
+
+  /**
+   * The full resolution with the R10-9 recursion guard: the
+   * single-static TYPE import consult (below) re-enters the kind gate
+   * → prefixHierarchyKind → this method — the ladder's first
+   * cross-file recursive edge. The in-progress set keyed by
+   * (file, spelling) turns a revisit into the ABSTENTION (a crash
+   * never reaches a verdict).
+   */
+  static TypeResolution fullUniverseTypeFile(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      java.util.Set<String> inProgress) {
+    java.util.Set<String> guard = inProgress == null
+        ? new java.util.HashSet<>() : inProgress;
+    String key = file.path() + "::" + spelling;
+    if (!guard.add(key)) {
+      return TypeResolution.abstainOf();
+    }
+    try {
+      return fullUniverseTypeFileInner(scanner, file, level, spelling, guard);
+    } finally {
+      guard.remove(key);
+    }
+  }
+
+  private static TypeResolution fullUniverseTypeFileInner(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      java.util.Set<String> inProgress) {
     if (spelling.indexOf('.') >= 0) {
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
@@ -355,6 +419,20 @@ final class WildcardBindingUniverse {
     TypeResolution lexical = lexicalScopeType(scanner, file, level, spelling);
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
+    }
+    // R10-9: the SINGLE-STATIC TYPE import ranks with single-type
+    // imports (JLS 6.4.1) — `import static other.Holder.Base;` puts
+    // the accessible static member TYPE in scope ahead of the
+    // same-package decoy. A FIELD never displaces a type (falls
+    // through); an UNKNOWN kind (inaccessible, static-ineligible,
+    // unenumerable) ABSTAINS (the P2c-4 discipline).
+    TypeResolution staticImport =
+        singleStaticTypeImportResolution(scanner, file, spelling, inProgress);
+    if (staticImport.abstain()) {
+      return TypeResolution.abstainOf();
+    }
+    if (staticImport.resolved() != null) {
+      return staticImport;
     }
     if (!SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
       String imported = SourceMetadataScanner.importedTypes(spelling, file).get(0);
@@ -377,6 +455,41 @@ final class WildcardBindingUniverse {
     return declared == null
         ? TypeResolution.noneOf()
         : TypeResolution.hitOf(new ResolvedType(samePackage.get(), declared));
+  }
+
+  /**
+   * The R10-9 single-static TYPE import consult: resolves the import's
+   * prefix through the kind gate; a TYPE answer yields the member's
+   * ResolvedType (prefix file + `$`-joined name), FIELD_OR_ERROR falls
+   * through (none), UNKNOWN abstains.
+   */
+  private static TypeResolution singleStaticTypeImportResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String spelling,
+      java.util.Set<String> inProgress) {
+    for (String prefix : WildcardBindingResolution
+        .singleStaticImportPrefixes(file, spelling)) {
+      WildcardBindingSuppliers.StaticImportKind kind =
+          WildcardBindingSuppliers.singleStaticImportKindResolving(
+              scanner, file, prefix, spelling, inProgress);
+      if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+        Optional<SourceMetadataScannerState.SourceFile> prefixFile =
+            resolveQualified(scanner, prefix);
+        if (prefixFile.isPresent()) {
+          String declared = declaredNameOf(scanner, prefixFile.get(), prefix);
+          if (declared != null) {
+            return TypeResolution.hitOf(new ResolvedType(prefixFile.get(),
+                declared + "$" + spelling));
+          }
+        }
+        return TypeResolution.abstainOf();
+      }
+      if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+        return TypeResolution.abstainOf();
+      }
+    }
+    return TypeResolution.noneOf();
   }
 
   /**
@@ -751,6 +864,13 @@ final class WildcardBindingUniverse {
    * unreadable-package shapes). NULL when the chain is clear.
    */
   private static BinaryLookup binaryAncestorWalk(Path entry, Path child) {
+    // R10-10: the ENTRY's own searchability gates every child lookup —
+    // a readable-but-unsearchable root makes exists() fail closed for
+    // EXISTING children (their probe: exists() and notExists() both
+    // false), which is a lookup FAILURE, never an absence.
+    if (!Files.isReadable(entry) || !Files.isExecutable(entry)) {
+      return Files.exists(entry) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
+    }
     for (Path level = child; level != null && !level.equals(entry);
         level = level.getParent()) {
       if (Files.isReadable(level)) {
@@ -785,9 +905,10 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
         return BinaryLookup.UNREADABLE;
       }
     }
-    if (!entry.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) {
-      return BinaryLookup.ABSENT;
-    }
+    // R10-11: the archive contract is FORMAT-based, never
+    // extension-based — a readable .zip is consulted exactly like a
+    // .jar (the health gate's jarReadable ignores the extension; a
+    // non-archive file fails the ZipFile open ⇒ UNREADABLE).
     try (ZipFile archive = new ZipFile(entry.toFile())) {
       return archive.getEntry(relative) != null
           ? BinaryLookup.FOUND : BinaryLookup.ABSENT;
@@ -819,13 +940,13 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
       return true;
     }
     if (Files.isDirectory(entry)) {
-      // CR-…197: a readable root with an UNLOOKABLE child directory
-      // (access denied below the root) is not enumerable — probe a
-      // stat of the root itself; deeper unreadability is caught by
-      // the per-adjudication fact-level slot.
+      // R10-10: the probe matches the walk — a root that is not both
+      // READABLE and SEARCHABLE (executable) cannot enumerate its
+      // children (the round-9 probe: exists() fails closed under an
+      // unsearchable root); deeper unreadability rides the
+      // per-adjudication fact-level slot.
       try {
-        return Files.isReadable(entry)
-            && entry.resolve("probe").getParent() != null;
+        return Files.isReadable(entry) && Files.isExecutable(entry);
       } catch (java.security.AccessControlException
           | UnsupportedOperationException error) {
         return false;
