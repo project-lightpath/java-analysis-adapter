@@ -343,6 +343,21 @@ ladder's first cross-file recursion guard. The CPD dedup collapsed
 the kind-gate variants into delegators. All three gates green on the
 final tree; all 13 threads replied inline quoting the hash.
 
+**Round 11 (the verification pass of 2026-12-17 07:49Z)**: ten
+follow-ups on the round-10 fixes (all PR A), the refinement cycle of
+a converged loop. All ten folded: the container spelling check (the
+SELECTED occurrence must carry the imported FQN), the
+duplicates-before-identity count with the canonical-binary
+fall-through (the gates continue past a canonical classfile hit), the
+annotation-aware segment prefix (the strip helper), the typeBranch
+failure slot (the extracted prefix lookup), the iterative positional
+permits boundary, the inherited static member's ACTUAL declaring type
+(never a fabricated prefix-local name), the parent-aware existence
+probe (the both-false shape is the FAILURE), the dependencyContains
+sweep, and the two original-cell guard fixes. All three gates green
+on the final tree; all eleven threads replied inline quoting the
+hash.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
