@@ -3966,24 +3966,23 @@ final class FrameworkEntrypointFactsTest {
     Path root = springRoot("r18-non-sealed/src/main/java");
     write(root, "demo/Seal.java", """
         package demo;
-        public interface Seal { }
+        public sealed interface Seal permits NonSealedUsage { }
         """);
     write(root, "demo/NonSealedUsage.java", """
         package demo;
         import org.springframework.stereotype.Component;
-        import org.springframework.kafka.annotation.*;
+        import org.springframework.kafka.annotation.KafkaListener;
         @Component
-        public class NonSealedUsage implements Seal {
+        public non-sealed class NonSealedUsage implements Seal {
           @KafkaListener(topics = "orders")
           public void onKafka(String message) { }
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
-    System.out.println("PROBE-FACTS: " + facts.frameworkFacts());
-    System.out.println("PROBE-DIAGS: " + facts.diagnostics());
     assertFalse(entrypoints(facts, "demo.NonSealedUsage#onKafka").isEmpty(),
         "the non-sealed modifier never breaks the applied scan: the"
-            + " listener fact emits; facts: " + facts.frameworkFacts());
+            + " explicitly-imported canonical listener emits; facts: "
+            + facts.frameworkFacts());
   }
 
   /**
