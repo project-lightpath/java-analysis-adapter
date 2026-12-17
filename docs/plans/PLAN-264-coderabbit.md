@@ -1214,3 +1214,50 @@ The fullUniverseTypeFileInner complexity (cognitive 31) returned
 under the ceiling via the headQualifiedResolution REFACTOR
 (behavior-identical, the head-consult block extracted). Lint: 5
 reviewed class-level baseline entries at the round-21 metrics.
+
+## ROUNDS 12–17 (the verification-pass refinement sequence, restored record)
+
+- **Round 12**: the verification pass caught THREE silent no-op fixes
+  from round 11 (scripted folds that wrote nothing — the
+  `git diff | grep -c '^@@'` rule enters AGENTS practice). The M-2
+  health-gate widening: a unique same-package SHADOWED degrades to
+  UNPROVABLE on an unhealthy walk (a second namesake can hide in a
+  missing root) — the repository lane's false-DEFINITE guard.
+- **Round 13**: the ancestor-chain existence probe (the NEAREST
+  EXISTING ancestor decides — traversable ⇒ confirmed ABSENCE,
+  unsearchable at ANY depth ⇒ the lookup FAILURE); the keyword-end
+  boundary (`extends permitsBase` is one identifier); the
+  paren-shielded angle depth (`@Mark(1 < 2)`). Three regression
+  cells. The lint baseline settled at the round-13 metrics (WBU
+  GodClass 226 ×2 + the binaryEntryState method entry).
+- **Round 14**: the middle-ancestor level between the unsearchable
+  ancestor and the declared entry (the grandparent decides);
+  permitsPackageAndClauseInOneHeader; the comparison fixture made
+  valid (TYPE_USE, boolean).
+- **Round 15**: the reason assertion scoped to the AFFECTED route
+  marker with the exact relative path
+  (`unreadable_binary_lookup:demo/Path.class`).
+- **Round 16**: the three coverage folds — the package-and-clause
+  cell proves resolution through the INHERITED shadow; the direct
+  boundary differential (PROVEN vs the missed-boundary abstention);
+  the supplier-path kind-gate cell with a permits clause.
+- **Round 17**: the DIRECT boundary index assertion
+  (positionalPermitsIndexForKindGate on the raw header — the keyword
+  index, paren-shielded annotation argument returning -1); the
+  supplier path's member moved to the SUPERCLASS (the hierarchy
+  consult). Both threads resolved on reply — the first immediate
+  resolutions since round 8.
+
+## ROUND 22 (the binary head and the fixtures)
+
+- 4966751672: a DECLARED BINARY input supplies the on-demand head's
+  classfile while a source decoy package holds the namesake — the
+  head consult abstained only for source candidates and fell to the
+  package reading. Fixed: `onDemandBinaryHeadPresent` (FOUND and
+  UNREADABLE both count as present-but-unenumerable ⇒ ABSTAIN);
+  pinned by binaryOnDemandHeadAbstains (RED: the decoy fabricated
+  the PROVEN).
+- 4966781224: the `<Path>` abstention fixtures used `@Deprecated`
+  (not applicable to type parameters) and `void` methods returning
+  values. Fixed: the valid TYPE_PARAMETER `@Mark` annotation and
+  `String` returns.
