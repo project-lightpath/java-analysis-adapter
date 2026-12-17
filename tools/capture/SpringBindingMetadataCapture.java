@@ -1178,34 +1178,40 @@ public final class SpringBindingMetadataCapture {
   }
 
   /**
-   * The single public constructor, or the @Autowired one (non-public
-   * constructors are a declared abstention).
+   * The constructor Spring would run: the sole {@code @Autowired}
+   * candidate (whatever its visibility), else the single public
+   * constructor. A non-public {@code @Autowired} candidate abstains —
+   * it IS Spring's selection, so substituting a public overload would
+   * attribute a constructor that never ran (PR-315 review). Non-public
+   * constructors without the marker are a declared abstention.
    */
   private static Constructor<?> chooseConstructor(Class<?> ownerType, Class<?> autowired) {
     Constructor<?>[] constructors = ownerType.getDeclaredConstructors();
-    Constructor<?> chosen = null;
+    Constructor<?> annotated = null;
     for (Constructor<?> constructor : constructors) {
-      if (!Modifier.isPublic(constructor.getModifiers())) {
-        continue;
-      }
       if (constructor.isAnnotationPresent((Class<? extends java.lang.annotation.Annotation>)
           (Class<?>) autowired)) {
-        chosen = constructor;
-        break;
-      }
-    }
-    if (chosen == null) {
-      List<Constructor<?>> publicOnes = new ArrayList<>();
-      for (Constructor<?> constructor : constructors) {
-        if (Modifier.isPublic(constructor.getModifiers())) {
-          publicOnes.add(constructor);
+        if (annotated != null) {
+          // More than one @Autowired candidate: unidentifiable — the
+          // caller (H74) abstains the whole path; abstain here too.
+          return null;
         }
-      }
-      if (publicOnes.size() == 1) {
-        chosen = publicOnes.get(0);
+        annotated = constructor;
       }
     }
-    return chosen;
+    if (annotated != null) {
+      return Modifier.isPublic(annotated.getModifiers()) ? annotated : null;
+    }
+    List<Constructor<?>> publicOnes = new ArrayList<>();
+    for (Constructor<?> constructor : constructors) {
+      if (Modifier.isPublic(constructor.getModifiers())) {
+        publicOnes.add(constructor);
+      }
+    }
+    if (publicOnes.size() == 1) {
+      return publicOnes.get(0);
+    }
+    return null;
   }
 
   /**
