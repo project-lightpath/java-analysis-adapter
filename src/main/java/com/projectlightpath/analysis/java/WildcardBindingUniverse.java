@@ -745,20 +745,27 @@ final class WildcardBindingUniverse {
       // confirmed absence. Files.isRegularFile reads inaccessible
       // children as plain false; the explicit readability walk makes
       // the failure visible.
-      Path ancestor = child;
-      while (ancestor != null && !ancestor.equals(entry)) {
-        // R7-16 (the round-7 correction): a MISSING ancestor means the
-        // child cannot exist — ABSENT, not a lookup failure (the R2-9
-        // walk conflated the two; the rung-5 tri-state surfaced it).
-        // An EXISTING but unreadable ancestor is the failure the walk
-        // exists to catch.
-        if (!Files.exists(ancestor)) {
-          return BinaryLookup.ABSENT;
+      // R7-16 (the CI-run correction): the missing/unreadable
+      // discrimination walks BOTTOM-UP and only decides a level when the
+      // level's PARENT is traversable (readable+executable) — only then is
+      // exists() authoritative (an unsearchable parent makes exists() fail
+      // closed for EXISTING entries, the unreachable-child shape). A level
+      // that is truly missing while its parent is traversable is ABSENT
+      // (the e2e's missing package dir); an existing-but-unreachable level
+      // is the lookup failure the R2-9 walk catches (the child-000 and
+      // unreadable-package shapes).
+      for (Path level = child; level != null && !level.equals(entry);
+          level = level.getParent()) {
+        if (Files.isReadable(level)) {
+          continue;
         }
-        if (!Files.isReadable(ancestor)) {
-          return BinaryLookup.UNREADABLE;
+        Path parent = level.getParent();
+        if (parent != null
+            && !(Files.isReadable(parent) && Files.isExecutable(parent))) {
+          // the level is unreachable THROUGH its parent — the parent decides
+          continue;
         }
-        ancestor = ancestor.getParent();
+        return Files.exists(level) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
       }
       try {
         return Files.isRegularFile(child)
