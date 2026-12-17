@@ -3973,6 +3973,69 @@ class SpringBindingMetadataCaptureTest {
             + " overload's parameters must not be attributed");
   }
 
+  /** H64f: retained type substitutions apply INSIDE concrete lower-bound
+   *  arguments (PR-315 review). {@code Base<T> implements
+   *  Repo<List<List<T>>>} with {@code StringRepo extends Base<String>}
+   *  leaves the candidate argument as the unresolved reflection type
+   *  {@code List<List<T>>}; the retained {@code T -> String} must be
+   *  applied recursively before the invariant comparison, or a valid
+   *  {@code Repo<? super List<List<String>>>} binding is rejected. */
+  @Test
+  void h64fNestedLowerBoundSubstitutionMatches() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.NestedService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T>>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>>> nested;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the retained T -> String substitution makes the nested concrete"
+            + " lower-bound arguments structurally equal");
+  }
+
+  /** H64g: the control — concrete lower-bound arguments stay INVARIANT
+   *  under substitution (PR-315 review): {@code Base<Integer>}'s
+   *  {@code List<List<Integer>>} does not satisfy
+   *  {@code Repo<? super List<List<String>>>}. */
+  @Test
+  void h64gNestedLowerBoundConcreteMismatchRejects() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("repoBean", "demo.IntegerRepo", new String[0])
+        .bean("consumer", "demo.NestedService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T>>> {}\n",
+            "package demo;\n"
+                + "public class IntegerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>>> nested;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a substituted concrete argument that still differs rejects the"
+            + " binding");
+  }
+
   /** H97: Spring's ObjectFactory injection points abstain — Spring
    *  supplies its OWN deferred resolver; the injected object is never the
    *  bean the erased lookup matches (CodeRabbit round-23). PR-315 review:
