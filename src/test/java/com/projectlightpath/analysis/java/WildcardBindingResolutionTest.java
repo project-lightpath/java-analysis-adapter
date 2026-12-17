@@ -2127,6 +2127,142 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
+   * R19: the AMBIGUOUS head — two same-package top-level `Outer`
+   * declarations and a competing package-qualified `Outer.Base`
+   * type: the head consult abstains, never falls through to the
+   * package reading and fabricates the canonical verdict.
+   */
+  @Test
+  void ambiguousHeadAbstains() throws IOException {
+    Path root = root("ambiguous-head");
+    write(root, "demo/Outer.java",
+        "package demo;\npublic class Outer { }\n");
+    write(root, "demo/OuterAgain.java",
+        "package demo;\npublic class Outer { }\n");
+    write(root, "Outer/Base.java",
+        "package Outer;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the duplicate same-package Outer heads are the ambiguity: the"
+            + " package reading never runs — abstain with the marker");
+  }
+
+  /**
+   * R19: a top-level type LITERALLY named `Outer$Base` — the dotted
+   * spelling `demo.Outer.Base` must NOT match it (only the nesting
+   * joins convert, a literal `$` inside one identifier is preserved).
+   */
+  @Test
+  void literalDollarTypeNameIsNotDotted() throws IOException {
+    Path root = root("literal-dollar-type");
+    write(root, "demo/Outer$Base.java",
+        "package demo;\npublic class Outer$Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends demo.Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the containment chain keeps `Outer$Base` verbatim: the dotted"
+            + " spelling never matches — abstain with the marker");
+  }
+
+  /**
+   * R19 (guard): the literal `$` type name spelled LITERALLY in the
+   * extends — the exact declared match still resolves (SHADOWED).
+   */
+  @Test
+  void literalDollarTypeNameSpelledLiterallyResolves() throws IOException {
+    Path root = root("literal-dollar-type-literal");
+    write(root, "demo/Outer$Base.java",
+        "package demo;\npublic class Outer$Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends demo.Outer$Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the exact $-spelling resolves: the member shadows — SHADOWED,"
+            + " no marker");
+  }
+
+  /**
+   * R19: the DECLARED binary entry itself is an inaccessible-symlink
+   * target — the entry probe is undeterminable (exists and notExists
+   * both false): the lookup FAILS (UNPROVABLE with the marker), never
+   * a searchable-parent-confirmed absence.
+   */
+  @Test
+  void declaredEntrySymlinkIsLookupFailure() throws IOException {
+    Path root = root("declared-entry-symlink");
+    Path classes = temp.resolve("declared-entry-symlink/classes");
+    Path hidden = temp.resolve("declared-entry-symlink/hidden");
+    java.nio.file.Files.createDirectories(hidden.resolve("demo"));
+    java.nio.file.Files.writeString(
+        hidden.resolve("demo").resolve("Path.class"), "stub");
+    hidden.toFile().setReadable(false, false);
+    hidden.toFile().setExecutable(false, false);
+    java.nio.file.Files.createSymbolicLink(classes, hidden);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        !java.nio.file.Files.isReadable(hidden),
+        "permission bits are ineffective (privileged user) — the"
+            + " declared-entry symlink discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("declared-entry-symlink")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the undeterminable declared entry is the lookup FAILURE:"
+            + " UNPROVABLE with the marker, never a confirmed absence");
+  }
+
+  /**
    * R18-8: the head-qualified extends — `import other.Outer;` makes
    * `Outer.Base` a TYPE qualification (JLS 6.5.2): the member walk
    * resolves Base inside Outer, its member Path shadows — SHADOWED.
