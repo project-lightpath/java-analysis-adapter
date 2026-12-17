@@ -2914,9 +2914,12 @@ class SpringBindingMetadataCaptureTest {
   }
 
   /** H70: the binding pass classifies @Bean-FactoryBean targets — a
-   *  consumer injecting the factory class of a NON-SINGLETON product with
+   *  consumer injecting the PRODUCT type of a NON-SINGLETON product with
    *  an edge abstains (CodeRabbit round-13: the candidate pass recognizes
-   *  the shape; the binding pass must apply the same product checks). */
+   *  the shape; the binding pass must apply the same product checks).
+   *  PR-315 review: the consumer injects Widget (the product), not the
+   *  factory class — Spring 5.3.31 returns {@code &widget} for a
+   *  factory-class lookup, so a DemoFactory field pins nothing. */
   @Test
   void h70BindingPassChecksFactoryProductScope() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -2943,7 +2946,7 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class FactoryConsumer {\n"
-                + "  @Autowired(required = false) DemoFactory widgetFactory;\n"
+                + "  @Autowired(required = false) Widget widget;\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
@@ -3708,7 +3711,10 @@ class SpringBindingMetadataCaptureTest {
   /** H95: the MERGED definition identifies factory-created owners — a
    *  CHILD definition inheriting a factory method from its parent must
    *  abstain the constructor (the factory invoked it, not Spring)
-   *  (CodeRabbit round-23). */
+   *  (CodeRabbit round-23). PR-315 review: the no-arg overload is REMOVED
+   *  so the merged guard is decisive — with two unannotated public
+   *  constructors, chooseConstructor() would return null on the raw
+   *  definition too and the cell would pass without pinning the merge. */
   @Test
   void h95MergedDefinitionFactoryOwnerAbstains() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -3721,7 +3727,6 @@ class SpringBindingMetadataCaptureTest {
             "package demo;\n"
                 + "public class MergedCtorService {\n"
                 + "  public MergedCtorService(Repo repo) {}\n"
-                + "  public MergedCtorService() {}\n"
                 + "}\n")
         .appPackages("demo"));
     // The mini's getMergedBeanDefinition reports the inherited factory
@@ -3733,7 +3738,10 @@ class SpringBindingMetadataCaptureTest {
   /** H96: generic BRIDGE methods are excluded from binding discovery —
    *  the compiler generates setRepo(Repo) beside the user's
    *  setRepo(UserRepo); only the user method is scanned (CodeRabbit
-   *  round-23). */
+   *  round-23). PR-315 review: {@code T} is BOUNDED to Repo — unbounded
+   *  T erases to Object, so the bridge would match NO dependency and the
+ *  exclusion would pin nothing; with the bound the bridge matches only
+   *  userRepo and the cell detects the phantom duplicate row. */
   @Test
   void h96BridgeMethodsExcluded() throws Exception {
     JsonNode envelope = capture(new Fixture()
@@ -3750,7 +3758,7 @@ class SpringBindingMetadataCaptureTest {
                 + "public class Other {}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
-                + "public interface Setter<T> {\n"
+                + "public interface Setter<T extends Repo> {\n"
                 + "  void setRepo(T repo);\n"
                 + "}\n",
             "package demo;\n"
@@ -3773,19 +3781,29 @@ class SpringBindingMetadataCaptureTest {
 
   /** H97: Spring's ObjectFactory injection points abstain — Spring
    *  supplies its OWN deferred resolver; the injected object is never the
-   *  bean the erased lookup matches (CodeRabbit round-23). */
+   *  bean the erased lookup matches (CodeRabbit round-23). PR-315 review:
+   *  manualProvider is a TYPED ObjectFactory<Repo> implementation (a plain
+   *  Repo bean would match nothing once the wrapper guard is removed — the
+   *  cell would pin nothing); the typed implementation passes Rule E, so
+   *  only the wrapper guard blocks the row. */
   @Test
   void h97ObjectFactoryPointsAbstain() throws Exception {
     JsonNode envelope = capture(new Fixture()
         .bean("service", "demo.ObjectFactoryService",
             new String[] {"manualProvider", "other"})
-        .bean("manualProvider", "demo.Repo", new String[0])
+        .bean("manualProvider", "demo.ManualRepoFactory", new String[0])
         .bean("other", "demo.Other", new String[0])
         .sources(
             "package demo;\n"
                 + "public interface Repo {}\n",
             "package demo;\n"
                 + "public class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.ObjectFactory;\n"
+                + "public class ManualRepoFactory\n"
+                + "    implements ObjectFactory<Repo> {\n"
+                + "  public Repo getObject() { return null; }\n"
+                + "}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.ObjectFactory;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
@@ -3797,6 +3815,43 @@ class SpringBindingMetadataCaptureTest {
     assertEquals(1, envelope.path("resolvedBindings").size());
     assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
         "an ObjectFactory point is never bound to the matched bean");
+  }
+
+  /** H97b: Jakarta provider injection points abstain — Spring 6.1 supplies
+   *  a deferred resolver for {@code jakarta.inject.Provider<Repo>} exactly
+   *  like the javax form (PR-315 review: the provider guard must carry the
+   *  Jakarta FQN; an application's own {@code demo.Provider} stays
+   *  eligible). The matched bean is a TYPED Provider implementation, so
+   *  Rule E cannot hide a missing guard. */
+  @Test
+  void h97bJakartaProviderPointsAbstain() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("service", "demo.JakartaProviderService",
+            new String[] {"manualProvider", "other"})
+        .bean("manualProvider", "demo.ManualJakartaRepoProvider", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "public class Other {}\n",
+            "package demo;\n"
+                + "import jakarta.inject.Provider;\n"
+                + "public class ManualJakartaRepoProvider\n"
+                + "    implements Provider<Repo> {\n"
+                + "  public Repo get() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import jakarta.inject.Provider;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class JakartaProviderService {\n"
+                + "  @Autowired(required = false) Provider<Repo> repoProvider;\n"
+                + "  @Autowired Other other;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size());
+    assertEquals("other", onlyBinding(envelope).path("injectionMember").asText(),
+        "a jakarta.inject.Provider point is never bound to the matched bean");
   }
 
   /** H34: an autowire-candidate=false type-match singleton is not
