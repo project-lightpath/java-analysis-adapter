@@ -320,6 +320,29 @@ public final class SpringBindingMetadataCapture {
   }
 
   /**
+   * Non-creating evidence of a NON-NULL factory product (PR-315 review,
+   * H29f). Callers must have PROVEN the product's creation first (an
+   * eager SmartFactoryBean or a recorded inbound edge — Spring created
+   * the product during refresh or dependency resolution), so
+   * {@code getBean} here is a cache read, not an instantiation probe:
+   * the real container serves the cached product, and a factory that
+   * returned null serves its package-private NullBean sentinel (detected
+   * by class name — the real class exposes no public surface) while
+   * getType keeps returning the advertised type. Unreadable evidence
+   * abstains.
+   */
+  private static boolean provenNonNullProduct(Object factory, String name) {
+    try {
+      Object product = invoke(factory, "getBean", name);
+      return product != null
+          && !"org.springframework.beans.factory.NullBean"
+              .equals(product.getClass().getName());
+    } catch (Throwable unreadable) {
+      return false;
+    }
+  }
+
+  /**
    * The MERGED bean definition (CodeRabbit round-19): Spring merges parent
    * definitions into the effective definition used for bean creation — a
    * reflective getMergedBeanDefinition(name) on the factory when it exposes
@@ -761,6 +784,15 @@ public final class SpringBindingMetadataCapture {
         // A plain (non-eager) FactoryBean's product is created on demand
         // and cached out of sight: with no recorded inbound edge its
         // creation state is unobservable — abstain rather than synthesize.
+        return null;
+      }
+      // PR-315 review (H29f): proven creation is not proof of a NON-NULL
+      // product — Spring caches a NullBean sentinel when the factory
+      // returned null while getType keeps returning the advertised type.
+      // Under proven creation the cached product is observable without
+      // re-creation (getBean is a cache read); a null product or the
+      // sentinel abstains, and unreadable evidence abstains too.
+      if (!provenNonNullProduct(factory, name)) {
         return null;
       }
     }
@@ -2220,6 +2252,15 @@ public final class SpringBindingMetadataCapture {
       Boolean productSingleton = reflectivelyInvokeBoolean(factoryInstance,
           "isSingleton", factoryIface);
       if (productSingleton == null || !productSingleton.booleanValue()) {
+        return;
+      }
+      // PR-315 review (H29f): the edge proves creation, not a non-null
+      // product — a null-returning factory caches Spring's NullBean
+      // sentinel while the type lookup keeps matching. The cached value
+      // is observable under proven creation (a cache read); a null
+      // product or the sentinel abstains, and unreadable evidence
+      // abstains too.
+      if (!provenNonNullProduct(factory, bound)) {
         return;
       }
     } else {
