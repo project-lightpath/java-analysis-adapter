@@ -1951,7 +1951,73 @@ final class WildcardBindingResolutionTest {
             + " machinery; facts: " + facts.frameworkFacts());
   }
 
-  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
+  /**
+   * Round-8 (the static-on-demand hiding fold): an INACCESSIBLE direct
+   * member type on the base HIDES the inherited member for the
+   * import — the inherited consult never runs, no supplier: PROVEN.
+   * RED (today the direct check fails and the hidden inherited member
+   * supplies — a false marker).
+   */
+  @Test
+  void staticOnDemandInaccessibleDirectMemberHidesInherited() throws IOException {
+    Path root = root("sod-hiding");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the inaccessible direct member HIDES Parent's for the import"
+            + " (JLS 8.5): no supplier — PROVEN");
+  }
+
+  /**
+   * Round-8 (the assignment-expression guard): `public static int
+   * dummy = (Path = 0);` is an assignment inside another field's
+   * initializer — NOT a field of the name. The private member type is
+   * the import's only candidate: the ABSTENTION. RED (today the scan
+   * reads `Path =` as a declarator and the ladder continues to
+   * PROVEN).
+   */
+  @Test
+  void assignmentInInitializerIsNotAField() throws IOException {
+    Path root = root("assignment-not-field");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static int dummy;\n"
+        + "  public static int other = (dummy = 0) + (Path = 1);\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the assignment expression is not a field declaration: the"
+            + " private member type is the import's only candidate — the"
+            + " ABSTENTION");
+  }
+
+  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
     Path root = root("unreadable-binary");

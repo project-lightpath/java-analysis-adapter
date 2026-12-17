@@ -297,6 +297,18 @@ final class WildcardBindingSuppliers {
       if (!isDeclaratorName(masked, nameAt, simpleName.length(), statementEnd)) {
         continue;
       }
+      // R7-13 (the round-8 fold): the DECLARATOR PREFIX must be clean —
+      // a declarator position never has an `=` or `(` between the
+      // statement start and the name; `public static int dummy =
+      // (Path = 0);` is an assignment expression inside another
+      // field's initializer, not a field OF the name.
+      int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
+          Math.max(masked.lastIndexOf('{', staticAt) + 1,
+              masked.lastIndexOf('}', staticAt) + 1));
+      String declaratorPrefix = masked.substring(statementStart, nameAt);
+      if (declaratorPrefix.contains("=") || declaratorPrefix.contains("(")) {
+        continue;
+      }
       if (!scanner.typeContaining(typeFile, nameAt).equals(declared)) {
         continue;
       }
