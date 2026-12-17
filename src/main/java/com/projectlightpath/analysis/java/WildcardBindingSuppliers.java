@@ -785,6 +785,13 @@ final class WildcardBindingSuppliers {
               simpleName, file.packageName(), true)) {
         return true;
       }
+      // R7-12 (the round-8 fold): a DECLARED direct member type of the
+      // name on the base HIDES every inherited member (JLS 8.5,
+      // access-independent) — the inherited consult never runs; the
+      // inaccessible direct member supplies nothing.
+      if (declaredMemberOfName(scanner, baseFile.get(), declared, simpleName)) {
+        continue;
+      }
       // The base's single-level inherited members (CR-…259): the base's
       // own header must be enumerable; its superclass's members count.
       if (staticOnDemandHierarchySupplies(scanner, baseFile.get(), declared,
