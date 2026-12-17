@@ -31,7 +31,7 @@ abstract class SourceMetadataScannerState {
   // suite pins the `$`-truncated strip semantics as load-bearing
   // (JavacResolverAccuracyTest:202 keeps `String@$Ann[]` — a `$`-lead
   // annotation must NOT be stripped; JavacFrameworkAnnotationMigrationTest
-  // :1044 keeps `@Named$k("y")` fields undiscoverable through
+  // :1014-1030 keeps `@Named$k("y")` fields undiscoverable through
   // INJECT_FIELD). Only the bounded ws-joins and possessive segments are
   // gained; the strips are not identity consumers (the javac path is
   // authoritative for `$`-shapes) — the `$`-boundary contract item is

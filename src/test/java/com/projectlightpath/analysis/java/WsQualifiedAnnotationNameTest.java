@@ -564,12 +564,9 @@ final class WsQualifiedAnnotationNameTest {
     assertTrue(
         SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
                 hostileImport + ".*;")
-            .isEmpty()
-            || SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
-                    hostileImport + ".*;")
-                .stream().allMatch(packageName -> packageName.startsWith("a.a")),
-        "on-demand extractor: the same input completes (a maximal legal "
-            + "package or nothing — never a hang)");
+            .stream().anyMatch(packageName -> packageName.startsWith("a.a")),
+        "on-demand extractor: the same input completes with the maximal "
+            + "legal package (never a hang)");
     assertFalse(
         SourceMetadataScannerTextLayer05.importsCdiProducer(
             syntheticSource(hostileImport.toString())),
