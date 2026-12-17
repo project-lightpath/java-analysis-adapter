@@ -33,7 +33,11 @@ four stacked domain PRs driven by sub-issues (#300-#303 under #243).
 The split methodology is receipted in Engram (query: "PR split
 methodology") — the load-bearing rules, each learned the hard way:
 - Slice the CI-green reference tree into one-squashed-commit domain
-  PRs; never redo reviewed work.
+  PRs; never redo reviewed work. (OWNER EXCEPTION, 2026-12-17: for the
+  #243 split, sub-issues #300-#303 are REBUILT FRESH off main instead
+  — the reference tree carried patched-on review-loop debt a sliced
+  diff would transplant. Steps 2-7 still apply to a clean-slate
+  rebuild. Receipted in Engram, query: "PR split methodology".)
 - Sub-issues under the parent issue, scope captured BEFORE cutting;
   cell/test ownership by METHOD NAME, never bare K-ids.
 - Hunk-level ownership contracts for shared files; compile-dependency
