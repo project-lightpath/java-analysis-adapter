@@ -322,6 +322,27 @@ by the compile gate and restored); and the two cell hardenings (the
 cell). All three gates green on the final tree; all five threads
 replied inline quoting the hash.
 
+**Round 10 (the verification pass of 2026-12-17 04:03Z — the split's
+pre-publication fix list)**: 13 findings (5 Major, 8 Minor), all PR A.
+One adversarial plan-review round (10 folds, READY-FOR-RED); probes
+P16 (the same-package canonical binds — reflection receipt) and P17
+(`package permits` compiles). RED in 14 cells (one withdrawn: the
+same-package-canonical resource is harness-unreachable — the scanner
+excludes framework-package sources from application types; the P16
+receipt stands, the residual recorded); GREEN for the five groups:
+the `&` intersection vocabulary (angle-depth-gated), the
+per-declarator field grammar (segment-prefix discipline; the R8 guard
+generalized), the positional permits boundary (five sites, the
+empty-slice abstention), the binary tri-state everywhere (the
+supplier arms, the root searchability — the walk's entry-level gate
+replacing the tautological health probe — and the format-based
+archive contract), the canonical identity in rungs 3/5, the container
+strict identity, the ladder collector's applied filter with the
+empty-admission marker, and the single-static type import with the
+ladder's first cross-file recursion guard. The CPD dedup collapsed
+the kind-gate variants into delegators. All three gates green on the
+final tree; all 13 threads replied inline quoting the hash.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
