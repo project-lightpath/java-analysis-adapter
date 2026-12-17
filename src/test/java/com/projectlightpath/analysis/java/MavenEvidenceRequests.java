@@ -118,8 +118,24 @@ final class MavenEvidenceRequests {
     return array.toString();
   }
 
+  /** PLAN-269 round-13 full sweep: ALL tokens substitute in a SINGLE
+   *  pass — a workspace path containing a token literal cannot corrupt the
+   *  document (the sequential .replace chain re-scanned replacements). */
+  private static String fillTokens(String template, java.util.Map<String, String> tokens) {
+    java.util.regex.Matcher matcher = java.util.regex.Pattern
+        .compile("@([A-Z]+)@").matcher(template);
+    StringBuilder out = new StringBuilder();
+    while (matcher.find()) {
+      String replacement = tokens.get(matcher.group(1));
+      matcher.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(
+          replacement == null ? matcher.group(0) : replacement));
+    }
+    matcher.appendTail(out);
+    return out.toString();
+  }
+
   private static String requestJson(String workspace, String seeded, String occurrences) {
-    return """
+    String requestTemplate = """
         {
           "schemaVersion": "0.1.0",
           "helperVersion": "0.1.0",
@@ -138,17 +154,19 @@ final class MavenEvidenceRequests {
           "mountMap": [{"id": "ext-0", "containerPath": "/external/0"}],
           "mavenInvocationFingerprint": "INVOCATION_FP_PLACEHOLDER"
         }
-        """
-        .replace("@WORKSPACE@", jsonEscape(workspace))
-        .replace("@SEEDED@", jsonEscape(seeded))
-        .replace("@OCCURRENCES@", occurrences);
+        """;
+    java.util.Map<String, String> tokens = new java.util.HashMap<>();
+    tokens.put("WORKSPACE", jsonEscape(workspace));
+    tokens.put("SEEDED", jsonEscape(seeded));
+    tokens.put("OCCURRENCES", occurrences);
+    return fillTokens(requestTemplate, tokens);
   }
 
   /** The fixture effective POM for the given environment. */
   static void writeFixtureEffectivePom(MavenEvidenceTestEnvironment env) throws IOException {
     String workspace = MavenEvidenceTestEnvironment.canonical(env.workspace());
     String seeded = MavenEvidenceTestEnvironment.canonical(env.seededRepository());
-    env.writeEffectivePom("""
+    String effectivePomTemplate = """
         <?xml version="1.0" encoding="utf-8"?>
         <project xmlns="http://maven.apache.org/POM/4.0.0">
           <modelVersion>4.0.0</modelVersion>
@@ -165,9 +183,11 @@ final class MavenEvidenceRequests {
             </repository>
           </repositories>
         </project>
-        """
-        .replace("@WORKSPACE@", workspace)
-        .replace("@SEEDED@", seeded));
+        """;
+    java.util.Map<String, String> tokens = new java.util.HashMap<>();
+    tokens.put("WORKSPACE", workspace);
+    tokens.put("SEEDED", seeded);
+    env.writeEffectivePom(fillTokens(effectivePomTemplate, tokens));
   }
 
   /**
@@ -209,7 +229,7 @@ final class MavenEvidenceRequests {
       array.append(index + 1 < occurrences.size() ? ",\n" : "\n  ");
     }
     array.append("]");
-    return """
+    String reorderedTemplate = """
         {
           "mavenInvocationFingerprint": "INVOCATION_FP_PLACEHOLDER",
           "seededRepositoryPath": "@SEEDED@",
@@ -228,10 +248,12 @@ final class MavenEvidenceRequests {
           "effectivePomPath": "@WORKSPACE@/effective-pom.xml",
           "projectPom": "@WORKSPACE@/pom.xml"
         }
-        """
-        .replace("@WORKSPACE@", jsonEscape(workspace))
-        .replace("@SEEDED@", jsonEscape(seeded))
-        .replace("@OCCURRENCES@", array.toString());
+        """;
+    java.util.Map<String, String> tokens = new java.util.HashMap<>();
+    tokens.put("WORKSPACE", jsonEscape(workspace));
+    tokens.put("SEEDED", jsonEscape(seeded));
+    tokens.put("OCCURRENCES", array.toString());
+    return fillTokens(reorderedTemplate, tokens);
   }
 
   /** Decode helper for tests that operate on parsed maps. */
