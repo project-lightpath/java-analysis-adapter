@@ -1,0 +1,60 @@
+{
+  "scenarioId": "framework-models/spring-binding-factory-producer-join",
+  "matrixProvenance": {
+    "caseId": "spring-binding-factory-producer-join",
+    "expectedRelationship": null,
+    "note": "CodeRabbit round-12 join test: a FactoryBean-returned @Bean producer's hand-written row carries the DECLARED return type (demo.SingletonDemoFactory) \u2014 the identity the source producer candidate records \u2014 so the row joins the scanned @Bean producer candidate and the consumer's DI fact grades DEFINITE. Round-13 claim narrowed: this scenario pins the ADAPTER join for the hand-written producer-row shape; factory-OBJECT (dereference) injection capture is the declared &-abstention residual in PLAN-269 (Spring records &name for such injections)."
+  },
+  "analysisContext": {
+    "kind": "spring-binding-metadata",
+    "note": "The join test: the factory-producer row must match the scanned @Bean producer candidate (PLAN-269 round 12 finding 4; round 13 claim narrowed to the adapter join).",
+    "frameworkBindingMetadata": {
+      "candidates": [
+        {
+          "id": "widget",
+          "candidateType": "demo.SingletonDemoFactory",
+          "kind": "producer",
+          "declaringType": "demo.Config",
+          "producerMethod": "widget",
+          "active": true
+        }
+      ],
+      "resolvedBindings": [
+        {
+          "id": "binding-consumer-factory",
+          "injectionOwner": "demo.FactoryConsumer",
+          "injectionMember": "widgetFactory",
+          "injectionType": "demo.SingletonDemoFactory",
+          "candidateId": "widget",
+          "selected": true,
+          "active": true,
+          "selectionReason": "runtime-observed container binding"
+        }
+      ]
+    }
+  },
+  "expectedFacts": [
+    {
+      "relationshipType": "dependency_injection",
+      "caller": "spring:injection:demo.FactoryConsumer#widgetFactory(SingletonDemoFactory)",
+      "callee": "demo.Config#widget",
+      "certainty": "DEFINITE",
+      "status": "EMITTED",
+      "evidence": [
+        {
+          "kind": "bean_candidate",
+          "attributes": {
+            "candidateCount": "1",
+            "candidateType": "demo.SingletonDemoFactory",
+            "candidateId": "demo.Config#widget()",
+            "candidateMetadataId": "widget",
+            "bindingMetadataId": "binding-consumer-factory",
+            "bindingSelected": "true",
+            "bindingActive": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "expectedAbsent": []
+}
