@@ -2110,15 +2110,15 @@ final class WildcardBindingResolutionTest {
     write(root, "other/Outer.java",
         "package other;\npublic class Outer {\n"
         + "  public static class Base {\n"
-        + "    public @interface Path { String value() default \\"\\"; }\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
         + "  }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import other.Outer;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends Outer.Base {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2140,14 +2140,14 @@ final class WildcardBindingResolutionTest {
     write(root, "other/Outer.java",
         "package other;\npublic class Outer {\n"
         + "  public static class Base {\n"
-        + "    public @interface Path { String value() default \\"\\"; }\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
         + "  }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends Outer.Base {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2169,15 +2169,15 @@ final class WildcardBindingResolutionTest {
     Path root = root("literal-dollar-package");
     write(root, "a$b/Base.java",
         "package a$b;\npublic class Base {\n"
-        + "  public @interface Path { String value() default \\"\\"; }\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n");
     write(root, "a/b/Other.java",
         "package a.b;\npublic class Other { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends a.b.Base {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends a.b.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2197,13 +2197,13 @@ final class WildcardBindingResolutionTest {
     Path root = root("literal-dollar-literal");
     write(root, "a$b/Base.java",
         "package a$b;\npublic class Base {\n"
-        + "  public @interface Path { String value() default \\"\\"; }\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends a$b.Base {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends a$b.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2225,7 +2225,7 @@ final class WildcardBindingResolutionTest {
     Path root = root("grandparent-member-kind");
     write(root, "other/Grand.java",
         "package other;\npublic class Grand {\n"
-        + "  public static @interface Path { String value() default \\"\\"; }\n"
+        + "  public static @interface Path { String value() default \"\"; }\n"
         + "}\n");
     write(root, "other/Parent.java",
         "package other;\npublic class Parent extends Grand { }\n");
@@ -2235,8 +2235,8 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import static other.Holder.Path;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2260,8 +2260,8 @@ final class WildcardBindingResolutionTest {
         "package demo;\n"
         + "import static Path;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -2298,8 +2298,8 @@ final class WildcardBindingResolutionTest {
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
-        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
     AnalysisContext.Builder builder = AnalysisContext.builder()
