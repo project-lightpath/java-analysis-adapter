@@ -3,6 +3,10 @@ package minicontainer;
 /** One bean definition the test configures per cell. */
 public final class MiniBeanDefinition {
 
+  /** PR-315 review: Spring's BeanDefinition#isAbstract — an abstract
+   *  template definition supplies metadata, never an instance. */
+  private boolean abstractDefinition;
+
   private final String beanClassName;
   private final String factoryBeanName;
   private final String factoryMethodName;
@@ -114,5 +118,16 @@ public final class MiniBeanDefinition {
   /** CodeRabbit round-10: a lazy definition is not eagerly pre-instantiated. */
   public boolean isLazyInit() {
     return lazyInit;
+  }
+
+  /** PR-315 review: template-ness lives on the DEFINITION (Spring's
+   *  isAbstract), not on the predicted Java type. */
+  public boolean isAbstract() {
+    return abstractDefinition;
+  }
+
+  /** Package-private: the mark survives only through the merge copies. */
+  void markAbstract() {
+    abstractDefinition = true;
   }
 }

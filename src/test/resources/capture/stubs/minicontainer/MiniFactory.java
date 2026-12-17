@@ -229,10 +229,14 @@ public final class MiniFactory {
     if (inheritedMethod != null
         && (child.getFactoryMethodName() == null
             || child.getFactoryMethodName().isEmpty())) {
-      child = new MiniBeanDefinition(child.getBeanClassName(),
+      MiniBeanDefinition inherited = new MiniBeanDefinition(child.getBeanClassName(),
           child.getFactoryBeanName(), inheritedMethod, child.isSingleton(),
           child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(),
           false, false, java.util.Collections.<String>emptySet());
+      if (child.isAbstract()) {
+        inherited.markAbstract();
+      }
+      child = inherited;
     }
     if (parent == null || parent.isEmpty()) {
       return child;
@@ -240,9 +244,14 @@ public final class MiniFactory {
     java.util.Set<String> merged = new LinkedHashSet<String>();
     merged.addAll(((MiniBeanDefinition.MiniPropertyValues) child.getPropertyValues()).names());
     merged.addAll(parent);
-    return new MiniBeanDefinition(child.getBeanClassName(), child.getFactoryBeanName(),
-        child.getFactoryMethodName(), child.isSingleton(), child.isPrimary(),
-        child.isAutowireCandidate(), child.isLazyInit(), false, false, merged);
+    MiniBeanDefinition mergedDefinition = new MiniBeanDefinition(child.getBeanClassName(),
+        child.getFactoryBeanName(), child.getFactoryMethodName(), child.isSingleton(),
+        child.isPrimary(), child.isAutowireCandidate(), child.isLazyInit(), false, false,
+        merged);
+    if (child.isAbstract()) {
+      mergedDefinition.markAbstract();
+    }
+    return mergedDefinition;
   }
 
   /**
@@ -329,10 +338,14 @@ public final class MiniFactory {
     if (child == null || inherited == null) {
       return child;
     }
-    return new MiniBeanDefinition(child.getBeanClassName(), child.getFactoryBeanName(),
-        inherited, child.isSingleton(), child.isPrimary(),
+    MiniBeanDefinition merged = new MiniBeanDefinition(child.getBeanClassName(),
+        child.getFactoryBeanName(), inherited, child.isSingleton(), child.isPrimary(),
         child.isAutowireCandidate(), child.isLazyInit(), false, false,
         java.util.Collections.<String>emptySet());
+    if (child.isAbstract()) {
+      merged.markAbstract();
+    }
+    return merged;
   }
 
   /**
@@ -352,6 +365,23 @@ public final class MiniFactory {
     definitions.put(name, new MiniBeanDefinition(
         type == null ? null : type.getName(), null, null, true, false, true));
     dependencies.put(name, new String[0]);
+  }
+
+  /**
+   * An ABSTRACT template definition (PR-315 review): isAbstract() is true
+   * while the bean class is CONCRETE and the singleton EXISTS — the
+   * abstention must come from the definition flag, not from the predicted
+   * Java type.
+   */
+  public void addAbstractTemplate(String name, Class<?> type, String[] dependencies) {
+    types.put(name, type);
+    MiniBeanDefinition definition = new MiniBeanDefinition(
+        type.getName(), null, null, true, false, true);
+    definition.markAbstract();
+    definitions.put(name, definition);
+    this.dependencies.put(name, dependencies);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
   }
 
   public String[] getBeanDefinitionNames() {

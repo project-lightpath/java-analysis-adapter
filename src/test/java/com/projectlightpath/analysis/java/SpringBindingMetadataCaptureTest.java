@@ -3763,6 +3763,59 @@ class SpringBindingMetadataCaptureTest {
             + " singleton with a lazy sibling is a partial observation");
   }
 
+  /** H94d: template-ness is a property of the DEFINITION, not the
+   *  predicted Java type (PR-315 review). An abstract definition whose
+   *  bean class is CONCRETE and whose singleton exists abstains its
+   *  candidates row AND member discovery — the type-modifier check
+   *  cannot see this shape. */
+  @Test
+  void h94dAbstractDefinitionTemplateAbstains() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .abstractTemplate("template", "demo.ConcreteService", new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ConcreteService {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "template").isEmpty(),
+        "an abstract definition abstains its candidates row even when the"
+            + " predicted type is concrete");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an abstract template's members are never discovered");
+  }
+
+  /** H94e: the control — a CONCRETE definition whose producer declares
+   *  an ABSTRACT return type is a REAL bean (PR-315 review): the row
+   *  keeps the abstract declared return as the producer identity. */
+  @Test
+  void h94eConcreteDefinitionAbstractReturnEmits() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "demo.Base", "gateway",
+            "demo.Config", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public abstract class Base {}\n",
+            "package demo;\n"
+                + "public class ConcreteGateway extends Base {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Base gateway() { return new ConcreteGateway(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "gateway");
+    assertEquals("demo.Base", row.path("candidateType").asText(),
+        "the abstract declared return type is the producer identity");
+    assertEquals("producer", row.path("kind").asText());
+    assertTrue(row.path("active").asBoolean(),
+        "a concrete definition with an instantiated singleton is active");
+  }
+
   /** H94b: the complete-observation control — both definitions active and
    *  identical: the rows coalesce (H71) and the binding emits. */
   @Test
@@ -4261,6 +4314,14 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** PR-315 review: an ABSTRACT definition whose bean class is concrete
+     *  and whose singleton exists — template-ness on the definition. */
+    Fixture abstractTemplate(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "abstractTemplate", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-20: a null-returning producer (NullBean sentinel). */
     Fixture nullBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "nullBean", null, null, null};
@@ -4508,6 +4569,8 @@ class SpringBindingMetadataCaptureTest {
         "addNullBean", String.class, Class.class, String[].class);
     Method addSecondLazyDefinition = factory.getClass().getMethod(
         "addSecondLazyDefinition", String.class, Class.class);
+    Method addAbstractTemplate = factory.getClass().getMethod(
+        "addAbstractTemplate", String.class, Class.class, String[].class);
     Method addParentFactoryMethod = factory.getClass().getMethod(
         "addParentFactoryMethod", String.class, Class.class, String.class,
         String[].class);
@@ -4553,6 +4616,8 @@ class SpringBindingMetadataCaptureTest {
         addNullBean.invoke(factory, name, type, deps);
       } else if ("secondLazy".equals(mode)) {
         addSecondLazyDefinition.invoke(factory, name, type);
+      } else if ("abstractTemplate".equals(mode)) {
+        addAbstractTemplate.invoke(factory, name, type, deps);
       } else if ("parentFactoryMethod".equals(mode)) {
         addParentFactoryMethod.invoke(factory, name, type, row[4], deps);
       } else if ("supplierFactory".equals(mode)) {
