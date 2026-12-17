@@ -488,6 +488,22 @@ final class WildcardBindingUniverse {
               scanner, file, spelling.substring(0, firstDot)).size() > 1) {
         return TypeResolution.abstainOf();
       }
+      // R21-6: the TYPE-IMPORT-ON-DEMAND packages supply the head
+      // BEFORE the package reading (JLS 6.5.2 — a type in scope beats
+      // a same-named package); exactly one candidate ⇒ the member
+      // walk, more than one ⇒ the ambiguity abstention, none ⇒ the
+      // package reading. The on-demand rung sits BELOW single-type
+      // imports and same-package types, which the head consult above
+      // already resolved.
+      java.util.List<ResolvedType> onDemandHeads = onDemandHeadCandidates(
+          scanner, file, spelling.substring(0, firstDot));
+      if (onDemandHeads.size() > 1) {
+        return TypeResolution.abstainOf();
+      }
+      if (onDemandHeads.size() == 1) {
+        return qualifiedMemberWalk(
+            scanner, onDemandHeads.get(0), spelling.substring(firstDot + 1));
+      }
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
       if (qualified.isEmpty()) {
@@ -804,6 +820,51 @@ final class WildcardBindingUniverse {
     return false;
   }
 
+
+  /**
+   * R21-6: the top-level types of the head's simple name supplied by
+   * the file's TYPE-IMPORT-ON-DEMAND packages (JLS 7.5.2). The
+   * importer's OWN package is skipped — same-package types were the
+   * head consult's earlier rung (and an on-demand of the importer's
+   * own package imports nothing new, JLS 6.4.1). The STATIC
+   * on-demand form (member types) is a documented residual.
+   */
+  private static java.util.List<ResolvedType> onDemandHeadCandidates(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String head) {
+    java.util.List<ResolvedType> candidates = new ArrayList<>();
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    java.util.regex.Matcher onDemand = java.util.regex.Pattern
+        .compile("(?m)\\bimport\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)"
+            + "(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*"
+            + "\\s*\\.\\s*\\*\\s*;")
+        .matcher(masked);
+    java.util.Set<String> packages = new java.util.LinkedHashSet<>();
+    while (onDemand.find()) {
+      String imported = onDemand.group(1).replaceAll("\\s+", "");
+      if (!imported.equals(file.packageName())) {
+        packages.add(imported);
+      }
+    }
+    for (String importedPackage : packages) {
+      for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
+        if (!walked.packageName().equals(importedPackage)) {
+          continue;
+        }
+        for (SourceMetadataScannerState.TypeInfo type
+            : SourceMetadataScanner.typeDeclarations(walked)) {
+          if (head.equals(type.name()) && !isNested(walked, type)) {
+            candidates.add(new ResolvedType(
+                walked, scanner.typeContaining(walked, type.start())));
+          }
+        }
+      }
+    }
+    return candidates;
+  }
 
   /**
    * R18-8: the tail of a head-qualified spelling walks DIRECT member
