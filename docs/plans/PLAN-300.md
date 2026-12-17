@@ -219,26 +219,44 @@ Split on whether the NORMALIZED capture contains a `.`:
     2. FULL name is canonical-known → behave EXACTLY like the simple
        form (`@jakarta.inject.Named("a")` → `Named:a`). Data sources,
        enumerated (all verified on main): the
-       `SPRING_BEAN_ANNOTATION_TYPES` / `SPRING_PROXY_ANNOTATION_TYPES` /
-       `SPRING_ROUTE_ANNOTATION_TYPES` values,
+       `SPRING_BEAN_ANNOTATION_TYPES` values,
        `CDI_PRODUCER_ANNOTATIONS`, and `ArcVetoScanning:26`
-       (`jakarta.enterprise.inject.Vetoed`) — the only FQN families
-       in main. The lookup REUSES the guarded-seam resolution of
-       `canonicalAnnotationOccurrences` (TextLayer12:48-85, whose
-       arm 1 already admits fully-qualified canonical spellings
-       without imports) rather than a parallel table, so the
-       canonical mapping and the #246 member-shadow guard cannot
-       diverge (round-3 finding 6); the simple KEY for the
-       table-driven arms is recovered as the canonical-known name's
-       simple suffix, and the textual guard at TextLayer16:238 plus
-       `mirrorFamilies`' `occurrenceCanonicalFqn`
-       (JavacFrameworkQualifierTable:71-81) consume it the same way.
+       (`jakarta.enterprise.inject.Vetoed`) — the FQN families
+       reachable at this site (round-4 MINOR-4: SPRING_PROXY /
+       SPRING_ROUTE values are preempted by tier 1 — every one of
+       their simple suffixes sits in NON_QUALIFIER — listed for
+       completeness only). The lookup REUSES the canonical predicate
+       of `canonicalAnnotationOccurrences` (TextLayer12:48-85, whose
+       arm 1 admits fully-qualified canonical spellings without
+       imports) rather than a parallel table (round-4 NIT-5: the
+       reuse is the arm-1 canonical predicate plus the :238 guard;
+       the #246 member-shadow guard is irrelevant to arm-1 — no
+       import binding — and the null-owner wrapper residual covers
+       the rest); the simple KEY for the table-driven arms is
+       recovered as the canonical-known name's simple suffix, and the
+       textual guard at TextLayer16:238 plus `mirrorFamilies`'
+       `occurrenceCanonicalFqn` (JavacFrameworkQualifierTable:71-81)
+       consume it the same way.
     3. otherwise (foreign/unknown qualified) → mint the FULL
        normalized name as the family (`:257` with full identity, not
        the simple suffix). `@missing.Named("a")` mints
        `missing.Named` (bare — no `Named:a` fabrication, contract
        item 7); a user qualifier `@com.acme.Qual` KEEPS its qualifier
-       family, spelled `com.acme.Qual`.
+       family, spelled `com.acme.Qual`. The `:251` Qualifier/Named
+       VALUE arms are SKIPPED for unknown-qualified captures
+       (`@demo.Qualifier("custom")` → bare `demo.Qualifier`, never
+       `demo.Qualifier:custom` — round-4 MINOR-2).
+    ORDERING (round-4 MAJOR-1, load-bearing for §4.4): the GUARDED
+    arm's `:238` Spring-bean check runs on the recovered simple key
+    BEFORE tier dispatch — on the guarded arm
+    (`TextLayer18.qualifierNames` with a non-null file),
+    `@demo.Qualifier("custom")` mints NOTHING today (the
+    `canonicalSpringAnnotation` guard fails for the lookalike), and
+    tier dispatch must preserve that. Tier 3's full-name mint is the
+    UNGUARDED arm's behavior (JFQF:104 passes `guarded ? file :
+    null`); delta (ii)'s direction claim is scoped per arm — decline
+    (fabrication removed) on the unguarded arm, unchanged-guard on
+    the guarded arm.
 
 ### 4.2 Declared compact deltas (complete list — round-2 finding 1
 ### supersedes round-1's two-delta list)
@@ -466,6 +484,16 @@ statement before landing.
   three-tier rule of §4.1 — tier 1 parity for NON_QUALIFIER suffixes,
   tier 2 canonical parity, tier 3 full-name identity (fabrication
   removed, family kept).
+- Mixed-spelling qualifier joins (round-4 MINOR-3): tier 3 spells
+  unknown-qualified families FULLY while mirror-side and
+  simple-spelling families mint SIMPLE names
+  (`qualifierEquals` is String equality,
+  BoundedFrameworkModelQualifierSupport:172-174) — an injection point
+  `@com.acme.Qual` no longer joins a candidate spelled `@Qual` /
+  mirror-derived. Decline-direction and consistent with contract
+  item 7's abstention; recorded here so the implementation review
+  does not re-litigate it. Re-joining mixed spellings is follow-up
+  scope, not #300.
 - Declared compact deltas are exactly (i), (ii), (iv), (v) of §4.2
   (delta (iii) cancelled) — all decline/fabrication-removal direction
   or identity-precision; SIMPLE spellings are byte-identical (R14
