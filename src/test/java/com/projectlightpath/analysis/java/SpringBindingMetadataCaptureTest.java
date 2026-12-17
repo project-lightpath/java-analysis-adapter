@@ -3733,6 +3733,36 @@ class SpringBindingMetadataCaptureTest {
             + " whole class");
   }
 
+  /** H94c: the partial-observation guard counts by the SOURCE key
+   *  (PR-315 review). A JDK-proxied active singleton and its lazy
+   *  sibling share the definition's source class, but the runtime type
+   *  is the proxy — a guard keyed on the runtime name misses both count
+   *  maps and publishes a class-wide selection from one instance. The
+   *  unproxied case is H94's control. */
+  @Test
+  void h94cPartialObservationCountsBySourceKey() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .proxied("serviceOne", "demo.SharedServiceProxy",
+            "demo.SharedService", new String[] {"repo"})
+        .secondLazyDefinition("serviceTwo", "demo.SharedService")
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class SharedService {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class SharedServiceProxy extends SharedService {\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the guard must look up the SOURCE class key: a proxied active"
+            + " singleton with a lazy sibling is a partial observation");
+  }
+
   /** H94b: the complete-observation control — both definitions active and
    *  identical: the rows coalesce (H71) and the binding emits. */
   @Test
