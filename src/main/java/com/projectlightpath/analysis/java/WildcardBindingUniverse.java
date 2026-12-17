@@ -466,43 +466,13 @@ final class WildcardBindingUniverse {
       String spelling,
       java.util.Set<String> inProgress) {
     if (spelling.indexOf('.') >= 0) {
-      // R18-8: JLS 6.5.2 — the FIRST segment is resolved as a type in
-      // scope FIRST (`extends Outer.Base` with `import other.Outer;`
-      // is type qualification, not a package reading). Only a head
-      // that names no type falls through to the package reading; an
-      // ambiguous head abstains.
-      int firstDot = spelling.indexOf('.');
-      TypeResolution headResolution = fullUniverseTypeFileInner(
-          scanner, file, level, spelling.substring(0, firstDot), inProgress);
-      if (headResolution.abstain()) {
-        return TypeResolution.abstainOf();
-      }
-      if (headResolution.resolved() != null) {
-        return qualifiedMemberWalk(
-            scanner, headResolution.resolved(), spelling.substring(firstDot + 1));
-      }
-      // R19: an AMBIGUOUS head (duplicate same-package top-level types)
-      // is distinguished from a missing head — the package reading
-      // must not run over a name javac could not bind.
-      if (samePackageTopLevelDeclarations(
-              scanner, file, spelling.substring(0, firstDot)).size() > 1) {
-        return TypeResolution.abstainOf();
-      }
-      // R21-6: the TYPE-IMPORT-ON-DEMAND packages supply the head
-      // BEFORE the package reading (JLS 6.5.2 — a type in scope beats
-      // a same-named package); exactly one candidate ⇒ the member
-      // walk, more than one ⇒ the ambiguity abstention, none ⇒ the
-      // package reading. The on-demand rung sits BELOW single-type
-      // imports and same-package types, which the head consult above
-      // already resolved.
-      java.util.List<ResolvedType> onDemandHeads = onDemandHeadCandidates(
-          scanner, file, spelling.substring(0, firstDot));
-      if (onDemandHeads.size() > 1) {
-        return TypeResolution.abstainOf();
-      }
-      if (onDemandHeads.size() == 1) {
-        return qualifiedMemberWalk(
-            scanner, onDemandHeads.get(0), spelling.substring(firstDot + 1));
+      // R18-8/R19/R21-6: the head consult (JLS 6.5.2 — a type in
+      // scope beats a package reading) — empty means NO type reading
+      // exists and the package reading below runs.
+      java.util.Optional<TypeResolution> headQualified =
+          headQualifiedResolution(scanner, file, level, spelling, inProgress);
+      if (headQualified.isPresent()) {
+        return headQualified.get();
       }
       Optional<SourceMetadataScannerState.SourceFile> qualified =
           resolveQualified(scanner, spelling);
@@ -827,6 +797,54 @@ final class WildcardBindingUniverse {
     return false;
   }
 
+
+  /**
+   * R18-8/R19/R21-6: the head-qualified reading of a dotted spelling
+   * (JLS 6.5.2 — the FIRST segment resolved as a type in scope beats
+   * the package reading): the standard-precedence head consult, then
+   * the same-package ambiguity abstention, then the
+   * type-import-on-demand candidates (unique ⇒ the direct-member
+   * walk; more than one ⇒ abstain). EMPTY means no type reading
+   * exists — the caller's package reading runs.
+   */
+  private static java.util.Optional<TypeResolution> headQualifiedResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      java.util.Set<String> inProgress) {
+    int firstDot = spelling.indexOf('.');
+    String head = spelling.substring(0, firstDot);
+    TypeResolution headResolution =
+        fullUniverseTypeFileInner(scanner, file, level, head, inProgress);
+    if (headResolution.abstain()) {
+      return java.util.Optional.of(TypeResolution.abstainOf());
+    }
+    if (headResolution.resolved() != null) {
+      return java.util.Optional.of(qualifiedMemberWalk(
+          scanner, headResolution.resolved(), spelling.substring(firstDot + 1)));
+    }
+    // R19: an AMBIGUOUS head (duplicate same-package top-level types)
+    // is distinguished from a missing head — the package reading
+    // must not run over a name javac could not bind.
+    if (samePackageTopLevelDeclarations(scanner, file, head).size() > 1) {
+      return java.util.Optional.of(TypeResolution.abstainOf());
+    }
+    // R21-6: the TYPE-IMPORT-ON-DEMAND packages supply the head
+    // BEFORE the package reading; the on-demand rung sits BELOW
+    // single-type imports and same-package types, which the head
+    // consult above already resolved.
+    java.util.List<ResolvedType> onDemandHeads =
+        onDemandHeadCandidates(scanner, file, head);
+    if (onDemandHeads.size() > 1) {
+      return java.util.Optional.of(TypeResolution.abstainOf());
+    }
+    if (onDemandHeads.size() == 1) {
+      return java.util.Optional.of(qualifiedMemberWalk(
+          scanner, onDemandHeads.get(0), spelling.substring(firstDot + 1)));
+    }
+    return java.util.Optional.empty();
+  }
 
   /**
    * R21-6: the top-level types of the head's simple name supplied by
