@@ -897,6 +897,42 @@ class SpringBindingMetadataCaptureTest {
         "an edge-less plain-FactoryBean product must emit no candidates row");
   }
 
+  /** H29f: a FactoryBean whose product was created and came back NULL is
+   *  never active or selected (PR-315 review). Spring 5.3.31 caches its
+   *  package-private NullBean sentinel under the name while getType keeps
+   *  returning the advertised type — the factory singleton, the inbound
+   *  edge, and the type lookup all pass, so both passes must require
+   *  non-creating evidence of a NON-NULL product before claiming
+   *  active/selected. Under proven creation (the edge) the cached
+   *  product is a cache read — no re-creation. */
+  @Test
+  void h29fNullFactoryBeanProductAbstainsBothPasses() throws Exception {
+    JsonNode envelope = capture(new Fixture()
+        .factoryBeanNullProduct("repo", "repo.support.NullFactory",
+            "demo.Repo", true)
+        .bean("consumer", "demo.RepoConsumer", new String[] {"repo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package repo.support;\n"
+                + "public class NullFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return demo.Repo.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class RepoConsumer {\n"
+                + "  @Autowired(required = false) Repo repo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "repo").isEmpty(),
+        "a null FactoryBean product is not an active candidates row");
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a null product must not receive a selected binding");
+  }
+
   /** H29e: a factory declaring NON-singleton product semantics is the
    *  non-singleton abstention (the definition itself is singleton — the
    *  factory's scope — so only the product check catches it). */
@@ -4420,6 +4456,16 @@ class SpringBindingMetadataCaptureTest {
       return this;
     }
 
+    /** PR-315 review (H29f): a FactoryBean whose product was created and
+     *  came back null (Spring's NullBean sentinel under the name). */
+    Fixture factoryBeanNullProduct(String name, String factoryInstanceClass,
+        String productType, boolean instantiated) {
+      Object[] row = {name, productType, new String[0], "factoryNullProduct",
+          factoryInstanceClass, Boolean.valueOf(instantiated), null};
+      beans.add(row);
+      return this;
+    }
+
     /** CodeRabbit round-18: explicitly configured constructor arguments. */
     Fixture configuredCtorArgBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "configuredCtorArg", null, null, null};
@@ -4679,6 +4725,9 @@ class SpringBindingMetadataCaptureTest {
         "addDefinitionLessSingleton", String.class, Class.class, String[].class);
     Method addFactoryBean = factory.getClass().getMethod(
         "addFactoryBean", String.class, Class.class, Class.class, boolean.class);
+    Method addFactoryBeanReturningNull = factory.getClass().getMethod(
+        "addFactoryBeanReturningNull", String.class, Class.class, Class.class,
+        boolean.class);
     Method addFactoryBeanProducer = factory.getClass().getMethod(
         "addFactoryBeanProducer", String.class, Class.class, String.class,
         Class.class, Class.class, String[].class, boolean.class);
@@ -4725,6 +4774,9 @@ class SpringBindingMetadataCaptureTest {
       } else if ("factory".equals(mode)) {
         addFactoryBean.invoke(factory, name, loader.loadClass((String) row[4]), type,
             row[5]);
+      } else if ("factoryNullProduct".equals(mode)) {
+        addFactoryBeanReturningNull.invoke(factory, name,
+            loader.loadClass((String) row[4]), type, row[5]);
       } else if ("factoryProducer".equals(mode)) {
         addFactoryBeanProducer.invoke(factory, name, type, row[7],
             loader.loadClass((String) row[6]), loader.loadClass((String) row[4]),

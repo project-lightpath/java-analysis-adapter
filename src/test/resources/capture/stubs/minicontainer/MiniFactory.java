@@ -35,6 +35,9 @@ public final class MiniFactory {
   private final Map<String, String[]> dependencies = new LinkedHashMap<>();
   private final Set<String> instantiatedSingletons = new LinkedHashSet<>();
   private final Map<String, Object> singletonInstances = new LinkedHashMap<>();
+  /** PR-315 review (H29f): the cached PRODUCT for factory-shaped beans
+   *  (normally a marker; Spring's NullBean sentinel for a null product). */
+  private final Map<String, Object> productInstances = new LinkedHashMap<>();
 
   public void addBean(String name, Class<?> type, boolean singleton, boolean primary,
       String[] dependencies) {
@@ -129,6 +132,7 @@ public final class MiniFactory {
           factoryInstanceClass.getDeclaredConstructor();
       ctor.setAccessible(true);
       singletonInstances.put(name, ctor.newInstance());
+      productInstances.put(name, new Object());
     }
   }
 
@@ -270,6 +274,38 @@ public final class MiniFactory {
     java.lang.reflect.Constructor<?> ctor = instanceClass.getDeclaredConstructor();
     ctor.setAccessible(true);
     singletonInstances.put(name, ctor.newInstance());
+    productInstances.put(name, new Object());
+  }
+
+  /**
+   * A FactoryBean whose product was created and came back NULL
+   * (PR-315 review, H29f): Spring 5.3.31 caches its package-private
+   * NullBean sentinel under the name while getType KEEPS returning the
+   * advertised type — the factory singleton, the edge, and the type
+   * lookup all pass, so only the cached product value distinguishes the
+   * shape. The sentinel is modeled at Spring's exact FQN so the
+   * harness's reflective name check fires.
+   */
+  public void addFactoryBeanReturningNull(String name,
+      Class<?> factoryInstanceClass, Class<?> productType, boolean instantiated)
+      throws Exception {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        factoryInstanceClass.getName(), null, null, true, false, true, false));
+    dependencies.put(name, new String[0]);
+    if (instantiated) {
+      instantiatedSingletons.add(name);
+      java.lang.reflect.Constructor<?> ctor =
+          factoryInstanceClass.getDeclaredConstructor();
+      ctor.setAccessible(true);
+      singletonInstances.put(name, ctor.newInstance());
+      Class<?> nullBean = Class.forName(
+          "org.springframework.beans.factory.NullBean");
+      java.lang.reflect.Constructor<?> nullCtor =
+          nullBean.getDeclaredConstructor();
+      nullCtor.setAccessible(true);
+      productInstances.put(name, nullCtor.newInstance());
+    }
   }
 
   /**
@@ -292,6 +328,7 @@ public final class MiniFactory {
           factoryInstanceClass.getDeclaredConstructor();
       ctor.setAccessible(true);
       singletonInstances.put(name, ctor.newInstance());
+      productInstances.put(name, new Object());
     }
   }
 
@@ -310,6 +347,7 @@ public final class MiniFactory {
     instantiatedSingletons.add(name);
     singletonInstances.put(name,
         factoryInstanceClass.getDeclaredConstructor().newInstance());
+    productInstances.put(name, new Object());
   }
 
   /**
@@ -470,6 +508,22 @@ public final class MiniFactory {
 
   /** Never instantiates: returns the existing singleton or null. */
   public Object getSingleton(String name) {
+    return singletonInstances.get(name);
+  }
+
+  /**
+   * PR-315 review (H29f): getBean NEVER creates here — the harness calls
+   * it only under PROVEN creation (an eager SmartFactoryBean or a
+   * recorded inbound edge), where the real container serves a cached
+   * value. For factory-shaped beans the cached PRODUCT is returned: a
+   * marker for a normal product, or Spring's NullBean sentinel when the
+   * factory returned null (getType keeps returning the advertised type
+   * either way).
+   */
+  public Object getBean(String name) {
+    if (productInstances.containsKey(name)) {
+      return productInstances.get(name);
+    }
     return singletonInstances.get(name);
   }
 }
