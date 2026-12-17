@@ -767,15 +767,20 @@ final class WildcardBindingResolutionTest {
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
   }
 
-  /** Cell 16's method arm, ANNOTATED type parameter: `<@Deprecated Path>` — the annotation must be stripped off the name, never adopted as the name. */
+  /** Cell 16's method arm, ANNOTATED type parameter: `<@Mark Path>` — the annotation must be stripped off the name, never adopted as the name (R22: the valid TYPE_PARAMETER annotation). */
   @Test
   void methodAnnotatedTypeParameterAbstains() throws IOException {
     Path root = root("method-type-parameter-annotated");
+    write(root, "demo/Mark.java",
+        "package demo;\n"
+        + "import java.lang.annotation.*;\n"
+        + "@Target(ElementType.TYPE_PARAMETER)\n"
+        + "public @interface Mark { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "  @jakarta.ws.rs.GET @Path(\"/items\") <@Deprecated Path> void h(String r)"
+        + "  @jakarta.ws.rs.GET @Path(\"/items\") <@Mark Path> String h(String r)"
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
@@ -783,14 +788,19 @@ final class WildcardBindingResolutionTest {
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
   }
 
-  /** Cell 16's OWNER arm, ANNOTATED type parameter: `class Usage<@Deprecated Path>` — same stripping on the owner header. */
+  /** Cell 16's OWNER arm, ANNOTATED type parameter: `class Usage<@Mark Path>` — same stripping on the owner header (R22: the valid TYPE_PARAMETER annotation). */
   @Test
   void ownerAnnotatedTypeParameterAbstains() throws IOException {
     Path root = root("owner-type-parameter-annotated");
+    write(root, "demo/Mark.java",
+        "package demo;\n"
+        + "import java.lang.annotation.*;\n"
+        + "@Target(ElementType.TYPE_PARAMETER)\n"
+        + "public @interface Mark { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
-        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<@Deprecated Path> {\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<@Mark Path> {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
@@ -960,6 +970,55 @@ final class WildcardBindingResolutionTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the multi-segment on-demand package supplies the head: its"
             + " nested Base's member shadows — SHADOWED, no marker");
+  }
+
+  /**
+   * R22: a DECLARED BINARY input supplies the on-demand head's
+   * classfile (`other/Outer.class`) while a source decoy package
+   * `Outer` holds a Base — the head exists but is unenumerable, so
+   * the consult ABSTAINS (the marker), never the package reading over
+   * the decoy that would fabricate a PROVEN.
+   */
+  @Test
+  void binaryOnDemandHeadAbstains() throws IOException {
+    Path root = root("binary-on-demand-head");
+    Path classes = temp.resolve("binary-on-demand-head/classes");
+    java.nio.file.Files.createDirectories(classes.resolve("other"));
+    java.nio.file.Files.writeString(
+        classes.resolve("other").resolve("Outer.class"), "stub");
+    write(root, "Outer/Base.java",
+        "package Outer;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("binary-on-demand-head")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the binary head is present-but-unenumerable: ABSTAIN with the"
+            + " marker, never the decoy package reading");
   }
 
   /**

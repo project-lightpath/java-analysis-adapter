@@ -843,7 +843,82 @@ final class WildcardBindingUniverse {
       return java.util.Optional.of(qualifiedMemberWalk(
           scanner, onDemandHeads.get(0), spelling.substring(firstDot + 1)));
     }
+    // R22: a DECLARED BINARY head under an on-demand package is
+    // present-but-unenumerable — ABSTAIN, never the package reading
+    // over a decoy (a source package-Base would mask the binary
+    // type's inherited shadow).
+    if (onDemandBinaryHeadPresent(scanner, file, head)) {
+      return java.util.Optional.of(TypeResolution.abstainOf());
+    }
     return java.util.Optional.empty();
+  }
+
+  /**
+   * R21-6: the file's TYPE-IMPORT-ON-DEMAND packages (JLS 7.5.2) —
+   * the WHOLE dotted package captured (the group includes the segment
+   * repetition; a first-segment-only capture made the consult a
+   * silent no-op for multi-segment packages, the round-21 review
+   * fold-1). The importer's OWN package is skipped (same-package
+   * types were the earlier rung; an on-demand of the importer's own
+   * package imports nothing new, JLS 6.4.1).
+   */
+  private static java.util.Set<String> onDemandImportPackages(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    java.util.regex.Matcher onDemand = java.util.regex.Pattern
+        .compile("(?m)\\bimport\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)"
+            + "((?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)"
+            + "\\s*\\.\\s*\\*\\s*;")
+        .matcher(masked);
+    java.util.Set<String> packages = new java.util.LinkedHashSet<>();
+    while (onDemand.find()) {
+      String imported =
+          (onDemand.group(1) + onDemand.group(2)).replaceAll("\\s+", "");
+      if (!imported.equals(file.packageName())) {
+        packages.add(imported);
+      }
+    }
+    return packages;
+  }
+
+  /**
+   * R22: a DECLARED BINARY input supplies the head's classfile under
+   * one of the on-demand packages (`other/Outer.class`) — the head
+   * exists but its members are UNENUMERABLE to the source member
+   * walk, so the head consult ABSTAINS (fail-closed: never fall to
+   * the package reading over a decoy and miss an inherited shadow).
+   * FOUND and UNREADABLE both count as present; only a confirmed
+   * absence in EVERY entry lets the consult continue.
+   */
+  private static boolean onDemandBinaryHeadPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String head) {
+    AnalysisContext context = scanner.context;
+    if (context.applicationClasses() == null
+        && (context.dependencyClasspath() == null
+            || context.dependencyClasspath().isEmpty())) {
+      return false;
+    }
+    for (String importedPackage : onDemandImportPackages(file)) {
+      String relative = importedPackage.replace('.', '/') + "/" + head + ".class";
+      java.util.List<Path> media = new ArrayList<>();
+      if (context.applicationClasses() != null) {
+        media.add(context.applicationClasses());
+      }
+      if (context.dependencyClasspath() != null) {
+        media.addAll(context.dependencyClasspath());
+      }
+      for (Path entry : media) {
+        BinaryLookup state = binaryEntryState(entry, relative);
+        if (state == BinaryLookup.FOUND || state == BinaryLookup.UNREADABLE) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -867,18 +942,7 @@ final class WildcardBindingUniverse {
             + "((?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)"
             + "\\s*\\.\\s*\\*\\s*;")
         .matcher(masked);
-    java.util.Set<String> packages = new java.util.LinkedHashSet<>();
-    while (onDemand.find()) {
-      // the WHOLE dotted package (the group must include the segment
-      // repetition — a first-segment-only capture made the consult a
-      // silent no-op for multi-segment packages, the round-21 review
-      // fold-1).
-      String imported =
-          (onDemand.group(1) + onDemand.group(2)).replaceAll("\\s+", "");
-      if (!imported.equals(file.packageName())) {
-        packages.add(imported);
-      }
-    }
+    java.util.Set<String> packages = onDemandImportPackages(file);
     for (String importedPackage : packages) {
       for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
         if (!walked.packageName().equals(importedPackage)) {
