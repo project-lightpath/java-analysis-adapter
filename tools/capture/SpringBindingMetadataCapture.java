@@ -2072,8 +2072,12 @@ public final class SpringBindingMetadataCapture {
     // CodeRabbit round-24: provider wrappers are identified by their
     // Spring/JSR-330 FQCN, not by simple name — an application's own
     // demo.Provider or demo.ObjectProvider bean stays eligible.
+    // PR-315 review: jakarta.inject.Provider joins the set — Spring 6.1
+    // supplies a deferred resolver for the Jakarta FQN exactly like the
+    // javax form (H97b).
     String name = type.getName();
     if ("javax.inject.Provider".equals(name)
+        || "jakarta.inject.Provider".equals(name)
         || "org.springframework.beans.factory.ObjectProvider".equals(name)) {
       return false;
     }
