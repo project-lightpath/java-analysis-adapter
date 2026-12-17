@@ -289,6 +289,25 @@ parameter list no longer abstains the 2b parse (the masked-needle
 fallback). Gates green on the final tree; 22 threads replied inline
 quoting the hash.
 
+**Round 8 (the verification pass on b29a1123 + the CI fold)**: two
+real findings folded — the hiding rule extended to the
+static-on-demand supplier path (an inaccessible direct member HIDES
+the inherited consult) and the assignment-expression declarator
+guard (`public static int other = (dummy = 0) + (Path = 1);` is not a
+field of the name); both pinned by their cells. CodeRabbit WITHDREW
+the SHADOWED-for-unknown-kind recommendation (the entry-gate poison
+design stands). The CI Adapter-tests/adapter-coverage failures were
+root-caused: the round-7 missing/unreadable discrimination used
+exists() at the child level, where an unsearchable parent makes
+exists() fail closed for EXISTING entries — the root host (where the
+cell skips) could not exercise the shape. The binary ancestor walk
+now decides a level only when its parent is traversable
+(readable+executable), covering all five shapes; the walk is
+extracted at the PMD thresholds. The branch merged the two
+behind-commits from main (the #299/#296 merges). All three gates
+green on the merged tree; the five rate-limit-bounced replies
+re-sent.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
