@@ -3973,7 +3973,7 @@ final class FrameworkEntrypointFactsTest {
         import org.springframework.stereotype.Component;
         import org.springframework.kafka.annotation.*;
         @Component
-        public non-sealed class NonSealedUsage implements Seal {
+        public non-sealed class NonSealedUsage {
           @KafkaListener(topics = "orders")
           public void onKafka(String message) { }
         }
