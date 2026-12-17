@@ -3,6 +3,101 @@
 Guidance for AI agents reviewing and changing this repository. This is a
 living document: when a review cycle reveals a new failure class, add it here.
 
+## PR granularity (lesson from #243, 2026-12-14; HARD THRESHOLD added 2026-12-17 from the #280 post-mortem)
+A multi-item issue split into ONE PR accumulates its TDD receipts
+(RED/GREEN/REFACTOR/EVIDENCE per finding) across every review round:
+#243 reached 117 commits and nine CodeRabbit rounds before merging.
+The per-finding commit discipline is correct and stays — the PR SCOPE
+was too big. Chunk instead:
+- One PR per heavy lift (the plan's own item numbering is the split).
+- A blocking defect found while a PR is open is fixed on that SAME
+  PR before merge — fix commits inside the review loop are the
+  route; stacked PRs are reserved for follow-up work after the
+  predecessor has merged.
+- Review-round follow-up batches as stacked PRs against the merged
+  previous one, not as further commits on the same PR.
+- The repo squash-merges, so a PR branch's commit count is reviewable
+  history only — but every extra round on a big PR re-reads the whole
+  diff against the bot's per-PR Fair-Usage budget.
+- Never split a PR mid-review-loop: the bot's thread resolutions and
+  receipts are anchored to the PR and cannot move.
+
+**HARD WARNING (the #280 lesson, 2026-12-17): a PR whose diff exceeds
+~2k lines, or whose review loop passes ~10 CodeRabbit rounds, is at
+risk of entering a self-sustaining review loop — every fix spawns
+follow-up findings against a re-read of the entire diff, receipts
+accumulate on anchors that cannot move, and the loop has no natural
+terminus inside the PR.** #280 reached 124 commits and 18 rounds
+before the owner closed it unmerged and split its CI-green tree into
+four stacked domain PRs driven by sub-issues (#300-#303 under #243).
+The split methodology is receipted in Engram (query: "PR split
+methodology") — the load-bearing rules, each learned the hard way:
+- Slice the CI-green reference tree into one-squashed-commit domain
+  PRs; never redo reviewed work.
+- Sub-issues under the parent issue, scope captured BEFORE cutting;
+  cell/test ownership by METHOD NAME, never bare K-ids.
+- Hunk-level ownership contracts for shared files; compile-dependency
+  call-graph closure traced before cutting (a "3-helper" hoist was
+  really 18 methods + a constant across 10 files).
+- Two adversarial review rounds on the ISSUE BODIES themselves (then
+  a cross-boundary pass) before cutting any branch — ~2 hours that
+  preempts dozens of bot rounds.
+- Pitfall sections per sub-issue (the bot's re-finding patterns:
+  receipted residuals need tracker-issue links; it probes its own
+  examples by run; "bounded by contrivedness" never survives its
+  verify step; it reads assertion messages for stale prose).
+When you notice the loop shape (rounds that never reach zero
+findings, a diff nobody can hold in mind, threads re-raising
+receipted residuals), STOP and propose the split to the owner —
+do not spend another round fixing into the spiral.
+
+## Standing CodeRabbit resolution loop (owner prompt of record, 2026-12-15)
+The owner's standing prompt for addressing unresolved CodeRabbit threads on
+any PR in this repo. The escalation-prevention additions (versus the
+pre-#280 form) are the plan's mandatory sibling sweeps, empirical probes,
+and the pre-push fresh-eyes pass — those three are what catch a round's
+edge findings before the bot does.
+
+> Address unresolved comments. Triage with engram using the provided
+> prompt to fix the issue from coderabbit and consolidate the changes
+> in a plan. The plan must, for EVERY finding: (a) restate the bot's
+> requirement verbatim as the spec of record, (b) enumerate every
+> sibling site of the same pattern across the ENTIRE codebase — fix or
+> explicitly receipt each, never fix only the flagged site, (c) list
+> the empirical probes required (boundary conditions: empty,
+> single-char, prefix/suffix overlap, exact-boundary lengths;
+> rejected-shape timing for any regex change — the backtracking fires
+> on the failing match, not an accepted one; fixture-gate
+> satisfaction for any new test — e.g. the three isCompactUnit gates),
+> and (d) audit every javadoc/comment the change makes stale.
+>
+> Then dispatch a subagent for an adversarial/coderabbit-style review
+> on the plan grounded in facts, performing a FULL review — including
+> verifying the sibling-sweep list is complete and the probes are the
+> right probes. Loop with full reviews each time until no actionable
+> items are disclosed and confidence is >90%, then implement the plan.
+>
+> After implementation, dispatch another subagent to perform a full
+> review of the implementation to ensure it aligns with the plan, AND
+> a fresh-eyes subagent that reviews the entire cumulative PR diff as
+> if it were a brand-new PR (regex complexity/backtracking,
+> data-integrity edges, sibling patterns, stale prose/javadoc claims,
+> test hygiene: pins-nothing fixtures, save/restore correctness, leak
+> pins), grounded in facts using engram. Loop over these reviews with
+> subsequent full reviews until no actionable items and confidence is
+> >90%, or escalate.
+>
+> Before pushing, run the mandatory gates — `make adapter-test` (zero
+> failures), `make java-lint` (zero findings), `make adapter-coverage`
+> (85% floor met) — AND every probe the plan promised. No probe may be
+> dispositioned by inspection alone; run it.
+>
+> Then commit and push, and reply inline to coderabbit comments with
+> our actions, quoting only pushed hashes, >=65s apart. DO NOT resolve
+> the comments without authorization. Loop until coderabbit has
+> resolved all comments (old and new) or there is no actionable
+> resolution and escalate.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
