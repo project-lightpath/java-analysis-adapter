@@ -1838,6 +1838,42 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
+   * Round-9 (the depth-aware permits boundary): `permits` inside an
+   * annotation argument of the extends-clause's generic bound must NOT
+   * end the slice — `extends Base<@Mark(permits = 1) String>
+   * implements Flag` slices to `Base`, whose member shadows. RED
+   * before the top-level lookup (keywordIndexAfter ended the slice
+   * inside the annotation argument and the resolution abstained).
+   */
+  @Test
+  void permitsInAnnotationArgumentDoesNotEndSlice() throws IOException {
+    Path root = root("permits-argument-slice");
+    write(root, "demo/Mark.java",
+        "package demo;\npublic @interface Mark { int permits(); }\n");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base<T> {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Flag.java",
+        "package demo;\npublic interface Flag { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends Base<@Mark(permits = 1) String> implements Flag {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the top-level permits lookup does not end inside the annotation"
+            + " argument: Base resolves and its member shadows — SHADOWED,"
+            + " no marker");
+  }
+
+  /**
+   * R7-16: an UNREADABLE package directory inside a readable  /**
    * R7-16: an UNREADABLE package directory inside a readable
    * applicationClasses root must NOT read as absent — rung 5 degrades
    * to UNPROVABLE (a PROVEN over an unreadable shadow consult is the
