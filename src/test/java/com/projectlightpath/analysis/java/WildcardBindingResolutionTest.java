@@ -2127,6 +2127,65 @@ final class WildcardBindingResolutionTest {
   }
 
   /**
+   * R20: a source spelling written `other.Outer$Base` is a LITERAL
+   * identifier name — it never names the NESTED `Outer.Base` (the
+   * $-form is the internal binary name). With only the nested Base
+   * declared, the spelling abstains (marker), never resolves to the
+   * nested type and suppresses the marker.
+   */
+  @Test
+  void nestedTypeDoesNotMatchDollarSpelling() throws IOException {
+    Path root = root("dollar-spelling-decline");
+    write(root, "other/Outer.java",
+        "package other;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends other.Outer$Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the $-spelling never names the nested type: the resolution"
+            + " abstains with the marker, never a fabricated shadow");
+  }
+
+  /**
+   * R20 (guard): the DOTTED spelling of the nested type still
+   * resolves — the containment-chain form carries it (SHADOWED).
+   */
+  @Test
+  void nestedTypeDottedSpellingStillResolves() throws IOException {
+    Path root = root("dollar-spelling-guard");
+    write(root, "other/Outer.java",
+        "package other;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+        + " extends other.Outer.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the dotted spelling resolves the nested Base: its member"
+            + " shadows — SHADOWED, no marker");
+  }
+
+  /**
    * R19: the AMBIGUOUS head — two same-package top-level `Outer`
    * declarations and a competing package-qualified `Outer.Base`
    * type: the head consult abstains, never falls through to the
@@ -2221,16 +2280,24 @@ final class WildcardBindingResolutionTest {
     Path root = root("declared-entry-symlink");
     Path classes = temp.resolve("declared-entry-symlink/classes");
     Path hidden = temp.resolve("declared-entry-symlink/hidden");
-    java.nio.file.Files.createDirectories(hidden.resolve("demo"));
+    // R20: the entry points INSIDE the unsearchable directory — the
+    // symlink resolution itself fails (exists AND notExists both
+    // false), which is the case the entry-level discrimination gates.
+    Path inner = hidden.resolve("inner");
+    java.nio.file.Files.createDirectories(inner.resolve("demo"));
     java.nio.file.Files.writeString(
-        hidden.resolve("demo").resolve("Path.class"), "stub");
+        inner.resolve("demo").resolve("Path.class"), "stub");
     hidden.toFile().setReadable(false, false);
     hidden.toFile().setExecutable(false, false);
-    java.nio.file.Files.createSymbolicLink(classes, hidden);
+    java.nio.file.Files.createSymbolicLink(classes, inner);
     org.junit.jupiter.api.Assumptions.assumeTrue(
         !java.nio.file.Files.isReadable(hidden),
         "permission bits are ineffective (privileged user) — the"
             + " declared-entry symlink discipline");
+    org.junit.jupiter.api.Assertions.assertFalse(java.nio.file.Files.exists(classes),
+        "the entry probe is undeterminable: exists() is false");
+    org.junit.jupiter.api.Assertions.assertFalse(java.nio.file.Files.notExists(classes),
+        "the entry probe is undeterminable: notExists() is false too");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
@@ -2260,6 +2327,16 @@ final class WildcardBindingResolutionTest {
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
         "the undeterminable declared entry is the lookup FAILURE:"
             + " UNPROVABLE with the marker, never a confirmed absence");
+    String reasons = facts.frameworkFacts().stream()
+        .filter(item -> item.callee() != null && item.callee().equals(CALLEE))
+        .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+    assertTrue(reasons.contains("unreadable_binary_lookup:demo/Path.class"),
+        "the entry failure rides the AFFECTED route marker's evidence"
+            + " with the exact relative path; got [" + reasons + "]");
   }
 
   /**

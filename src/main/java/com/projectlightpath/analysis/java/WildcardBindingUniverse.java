@@ -914,9 +914,12 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
-        String declared = scanner.typeContaining(walked, type.start());
-        if (declared.equals(qualified)
-            || dottedFormOf(walked, type).equals(qualified)) {
+        // R20: the SOURCE-spelling match is the DOTTED FORM ONLY — a
+        // spelling written `Outer$Base` in Java source is a LITERAL
+        // identifier name, never the nested `Outer.Base` (the $-form
+        // is the internal binary name; internal lookups never route
+        // through this predicate).
+        if (dottedFormOf(walked, type).equals(qualified)) {
           matches.add(walked);
           break;
         }
@@ -955,8 +958,10 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       String declared = scanner.typeContaining(superclass, type.start());
-      if (spelling.equals(declared)
-          || spelling.equals(dottedFormOf(superclass, type))
+      // R20: the source-spelling match is the DOTTED FORM ONLY (the
+      // $-form is internal; a source `Outer$Base` never names the
+      // nested `Outer.Base`).
+      if (spelling.equals(dottedFormOf(superclass, type))
           || (simple != null && !isNested(superclass, type)
               && simple.equals(type.name()))) {
         return declared;
