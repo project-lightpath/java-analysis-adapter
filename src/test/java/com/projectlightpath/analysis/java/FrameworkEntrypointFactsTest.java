@@ -4010,6 +4010,67 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
+  // ROUND 10 (the verification pass of 2026-12-17 04:03Z): the two
+  // FES-lane cells of the pre-publication fix list.
+  // ------------------------------------------------------------------
+
+  /**
+   * R10-2: `<T extends java.io.Serializable & Runnable>` — the
+   * intersection bound after a directly applied `@Query` keeps the
+   * string-query target. RED (today the walk rejects `&` and the
+   * query annotation is lost).
+   */
+  @Test
+  void r10IntersectionBoundAfterAppliedQueryKeepsTarget() throws IOException {
+    Path root = springRoot("r10-intersection-bound/src/main/java");
+    write(root, "demo/Account.java", "package demo; public class Account {}\n");
+    write(root, "demo/Repo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface Repo
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select a from Account a")
+          <T extends java.io.Serializable & Runnable> java.util.List<Account> lookup();
+        }
+        """);
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-data-repository-contract"));
+    assertEquals("org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegationCallee(facts, "demo.Repo#lookup"),
+        "the applied @Query with an intersection-bounded type parameter"
+            + " keeps the string-query reroute; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R10-4: an EXPLICITLY IMPORTED canonical container still
+   * qualifies its contained values. RED (today the wildcard-only
+   * container gate rejects any single-type import, including the
+   * canonical one).
+   */
+  @Test
+  void r10ExplicitlyImportedContainerStillQualifies() throws IOException {
+    Path root = springRoot("r10-imported-container/src/main/java");
+    write(root, "demo/ImportedContainer.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.KafkaListener;
+        import org.springframework.kafka.annotation.KafkaListeners;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class ImportedContainer {
+          @KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertEquals(1, entrypoints(facts, "demo.ImportedContainer#onKafka").size(),
+        "the explicitly imported canonical container qualifies its"
+            + " contained listener (the strict identity check precedes the"
+            + " wildcard proof); facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP A): the  // ------------------------------------------------------------------
   // ROUND 4 (CodeRabbit round-4, PLAN-264_17..26, GROUP A): the
   // applied-position occurrence selection. A value-nested listener
   // (@Carrier(@KafkaListener(…))) is NOT an application of the

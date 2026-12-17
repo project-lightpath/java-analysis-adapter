@@ -2063,7 +2063,352 @@ final class WildcardBindingResolutionTest {
             + " ABSTENTION");
   }
 
-  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
+  // ------------------------------------------------------------------
+  // ROUND 10 (the verification pass of 2026-12-17 04:03Z, the
+  // pre-publication fix list): the grammar, identity, and binary
+  // tri-state cells. One RED cell per finding plus the pairwise
+  // guards from the plan-review fold 9.
+  // ------------------------------------------------------------------
+
+  /** R10-1: a VALUE-nested `@Wrap(@Path("/leak"))` is not applied — the route keeps the class path and the marker. RED. */
+  @Test
+  void valueNestedWrapIsNotTrusted() throws IOException {
+    Path root = root("value-nested-wrap");
+    write(root, "demo/Wrap.java",
+        "package demo;\nimport jakarta.ws.rs.Path;\n"
+        + "public @interface Wrap { Path[] value(); }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Wrap(@Path(\"/leak\")) @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "a value-nested @Path is not applied to the method: untrusted,"
+            + " the marker kept");
+  }
+
+  /** R10-3 (P16): a resource declared IN the canonical package binds the canonical — NOT a shadow. RED. */
+  @Test
+  void canonicalSamePackageDeclarationIsNotAShadow() throws IOException {
+    Path root = root("canonical-same-package");
+    write(root, "jakarta/ws/rs/Resource.java", """
+        package jakarta.ws.rs;
+        import jakarta.ws.rs.*;
+        @Path("/api")
+        public class Resource {
+          @Path("/items") @GET
+          public String get(String r) { return r; }
+        }
+        """);
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\npublic @interface Path { String value() default \"\"; }\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, "jakarta.ws.rs.Resource#get", List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, "jakarta.ws.rs.Resource#get"),
+        "the canonical same-package declaration IS the canonical (P16"
+            + " reflection receipt): PROVEN, trusted, no marker");
+  }
+
+  /** R10-5: `public static String Path[];`, multi-declarators, and annotated declarators are fields. RED. */
+  @Test
+  void fieldDeclaratorFormsAreFields() throws IOException {
+    Path root = root("field-declarator-forms");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static String Path[];\n"
+        + "  public static String a = \"\", Path = \"f\";\n"
+        + "  public static @Deprecated String Path2;\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an array-typed field and a later declarator are still declarators:"
+            + " the field imports, the canonical is free — PROVEN");
+  }
+
+  /** R10-6: the prefix `other.Holder$Inner` resolves its OWN TypeInfo for the member-depth check. RED. */
+  @Test
+  void dollarNamedPrefixResolvesOwnType() throws IOException {
+    Path root = root("dollar-prefix-own-type");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  public static class Inner {\n"
+        + "    private @interface Path { String value() default \"\"; }\n"
+        + "    public static String Path = \"f\";\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder$Inner.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the resolved TypeInfo (other.Holder$Inner) locates the body"
+            + " opening: the field imports — PROVEN");
+  }
+
+  /** R10-7: an UNREADABLE directory under a readable root makes the supplier consult abstain. RED. */
+  @Test
+  void unreadableSupplierDirectoryAbstains() throws IOException {
+    Path root = root("unreadable-supplier-dir");
+    Path classes = temp.resolve("unreadable-supplier-dir/classes");
+    Path otherDir = classes.resolve("other");
+    java.nio.file.Files.createDirectories(otherDir);
+    java.nio.file.Files.writeString(otherDir.resolve("Path.class"), "stub");
+    otherDir.toFile().setReadable(false, false);
+    otherDir.toFile().setExecutable(false, false);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        !java.nio.file.Files.isReadable(otherDir),
+        "permission bits are ineffective (privileged user) — the root-skip"
+            + " discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unreadable-supplier-dir")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an unreadable supplier directory is an unenumerable competitor:"
+            + " UNPROVABLE with the marker");
+  }
+
+  /** R10-8 (P17): `extends permits.Base` — `permits` as a package name must not end the slice. RED. */
+  @Test
+  void permitsPackageNameDoesNotEndSlice() throws IOException {
+    Path root = root("permits-package");
+    write(root, "permits/Base.java",
+        "package permits;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends permits.Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the positional permits boundary does not fire on the package"
+            + " name: Base resolves, its member shadows — SHADOWED");
+  }
+
+  /** R10-9: a single-static TYPE import resolves the extends name before the same-package decoy. RED. */
+  @Test
+  void singleStaticTypeImportResolvesExtendsName() throws IOException {
+    Path root = root("static-type-import-extends");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \"\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Base;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the single-static TYPE import resolves Base to Holder.Base (JLS"
+            + " 6.4.1): its member shadows — SHADOWED, no marker");
+  }
+
+  /** R10-10: a readable-but-unsearchable ROOT is a lookup failure, never an absence. RED (root-skip discipline). */
+  @Test
+  void unsearchableRootIsLookupFailure() throws IOException {
+    Path root = root("unsearchable-root");
+    Path classes = temp.resolve("unsearchable-root/classes");
+    java.nio.file.Files.createDirectories(classes.resolve("demo"));
+    java.nio.file.Files.writeString(classes.resolve("demo/Path.class"), "stub");
+    classes.toFile().setExecutable(false, false);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        java.nio.file.Files.isReadable(classes)
+            && !classes.toFile().canExecute(),
+        "permission bits are ineffective (privileged user) — the root-skip"
+            + " discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unsearchable-root")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an unsearchable root cannot confirm absence: UNPROVABLE with the"
+            + " marker and the fact-level unreadable_binary_lookup reason");
+    String reasons = facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+    assertTrue(reasons.contains("unreadable_binary_lookup:"),
+        "the root-level failure rides the marker evidence; got [" + reasons + "]");
+  }
+
+  /** R10-11: a readable `.zip` dependency containing the classfile SHADOWS like a `.jar`. RED. */
+  @Test
+  void zipDependencyShadowsLikeJar() throws IOException {
+    Path root = root("zip-dependency");
+    Path classes = temp.resolve("zip-dependency/classes");
+    java.nio.file.Files.createDirectories(classes);
+    Path zip = classes.resolve("deps.zip");
+    java.net.URI uri = java.net.URI.create("jar:" + zip.toUri());
+    try (java.nio.file.FileSystem zipfs = java.nio.file.FileSystems.newFileSystem(
+            uri, java.util.Map.of("create", "true"))) {
+      java.nio.file.Files.createDirectories(zipfs.getPath("demo"));
+      java.nio.file.Files.writeString(zipfs.getPath("demo/Path.class"), "stub");
+    }
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("zip-dependency")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("zip-dependency/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspath(List.of(zip))
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a readable .zip dependency is consulted exactly like a .jar:"
+            + " the same-package classfile shadows — SHADOWED");
+  }
+
+  /** R10-12 (guard hardening): the local-class fixture emits NO route facts at all. */
+  @Test
+  void localClassFixtureEmitsNoRouteFacts() throws IOException {
+    Path root = root("local-no-route");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          void m() {
+            class Local {
+              @jakarta.ws.rs.Path("/inner") @jakarta.ws.rs.GET
+              public String h(String r) { return r; }
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertTrue(facts.frameworkFacts().stream()
+        .noneMatch(item -> item.relationshipType().startsWith("route")),
+        "a method inside a local class mints no route fact of any shape;"
+            + " facts: " + facts.frameworkFacts());
+  }
+
+  /** R10-13 (guard hardening): the Kafka lookalike guard filters callee(), not caller(). */
+  @Test
+  void kafkaLookalikeGuardFiltersCallee() throws IOException {
+    Path root = springRoot("kafka-lookalike-callee/src/main/java");
+    write(root, "demo/KafkaListener.java", """
+        package demo;
+        public @interface KafkaListener { String[] topics(); }
+        """);
+    write(root, "demo/Wildcard.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class Wildcard {
+          @KafkaListener(topics = "orders")
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyzeSpring(root, null, null, null,
+        List.of("spring-listener-annotations"));
+    assertTrue(facts.frameworkFacts().stream()
+        .noneMatch(item -> item.relationshipType().equals("framework_entrypoint")
+            && "demo.Wildcard#onKafka".equals(item.callee())),
+        "the lookalike never emits: the guard filters on the callee so an"
+            + " incorrect admission fails; facts: " + facts.frameworkFacts());
+  }
+
+  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
     Path root = root("unreadable-binary");
