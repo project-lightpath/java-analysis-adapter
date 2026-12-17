@@ -2097,16 +2097,14 @@ final class WildcardBindingResolutionTest {
   }
 
   
-  /** R10-5: `public static String Path[];`, multi-declarators, and annotated declarators are fields. RED. */
+    /** R18-13: the array-typed field — its OWN fixture. */
   @Test
-  void fieldDeclaratorFormsAreFields() throws IOException {
-    Path root = root("field-declarator-forms");
+  void arrayTypedFieldIsAField() throws IOException {
+    Path root = root("field-array-typed");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
         + "  private @interface Path { String value() default \"\"; }\n"
         + "  public static String Path[];\n"
-        + "  public static String a = \"\", Path = \"f\";\n"
-        + "  public static @Deprecated String Path2;\n"
         + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -2119,10 +2117,59 @@ final class WildcardBindingResolutionTest {
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "an array-typed field and a later declarator are still declarators:"
-            + " the field imports, the canonical is free — PROVEN");
+        "an array-typed field is still a declarator: the field imports,"
+            + " the canonical is free — PROVEN");
   }
 
+  /** R18-13: the multi-declarator form — its OWN fixture. */
+  @Test
+  void laterDeclaratorIsAField() throws IOException {
+    Path root = root("field-multi-declarator");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static String a = \"\", Path = \"f\";\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a later declarator after an initializer is still a declarator:"
+            + " the segment-prefix discipline holds — PROVEN");
+  }
+
+  /** R18-13: the annotated declarator (with arguments) named Path — its OWN fixture. */
+  @Test
+  void annotatedDeclaratorNamedPathIsAField() throws IOException {
+    Path root = root("field-annotated-declarator");
+    write(root, "demo/Tag.java",
+        "package demo;\npublic @interface Tag { int value(); }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n"
+        + "  public static @Tag(1) String Path;\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an argument-carrying annotation on the declarator never makes"
+            + " the segment prefix dirty: the field imports — PROVEN");
+  }
   /** R10-6: the prefix `other.Holder$Inner` resolves its OWN TypeInfo for the member-depth check. RED. */
   @Test
   void dollarNamedPrefixResolvesOwnType() throws IOException {
