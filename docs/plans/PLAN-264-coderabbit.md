@@ -915,3 +915,55 @@ Four findings (2 Major, 2 Minor), all folded:
 AT THE IMPORT LINE (`package … does not exist`); the error-recovered
 site binding is unverifiable (P10's `-XDshould-stop.ifError=FLOW`
 receipt) — the CR-…148 protection stands, per fold 2.
+
+## ROUND 10 (the verification pass of 2026-12-17 04:03Z)
+
+13 findings (5 Major, 8 Minor), all PR A (SPLIT-264 §round-10 — the
+pre-publication fix list). Triage (each verified against the tree;
+P16/P17 probes run):
+
+| # | ID | Finding | Verdict |
+|---|----|---------|---------|
+| R10-1 | …449 | The route fallback trusts a VALUE-nested `@Wrap(@Path)` occurrence — no applied-position filter on the widened trust arm | VALID (ASW's trusted-arguments path filters the name only) |
+| R10-2 | …463 | `<T extends A & B>` — the applied walk rejects `&` after a directly applied `@Query` | VALID (the vocabulary has no `&`) |
+| R10-3 | …473 | The canonical same-package annotation counts as a shadow (a resource IN jakarta.ws.rs) | VALID — PROBED (P16: javac binds the canonical, no ambiguity; carry the resolved FQN, compare with `canonical` before SHADOWED; demo.Path stays a shadow) |
+| R10-4 | …481 | An EXPLICITLY IMPORTED canonical container fails the wildcard-only container gate | VALID (the container adjudicate's entry gate rejects any single-type import — accept the strict identity first: canonically spelled or explicitly imported) |
+| R10-5 | …492 | `Path[];`, multi-declarators, annotated declarators fail the field prefix/suffix rules | VALID (parse modifiers + individual declarators; keep rejecting initializer assignments — the R8 guard generalizes to a per-declarator parse) |
+| R10-6 | …503 | The member-depth check searches the simple name (`Inner`) for the prefix `other.Holder$Inner` | VALID (locate the owner via the RESOLVED TypeInfo/typeContaining, not a name search) |
+| R10-7 | …509 | The supplier consults (typeBranch + binaryPrefixConsult) ignore UNREADABLE results — a readable root with an unreadable dir can prove a bare @Path | VALID (the rung-5 tri-state extends to the rung-6 consults, both directions) |
+| R10-8 | …514 | `extends permits.Base` — `permits` as a PACKAGE name false-ends the slice | VALID — PROBED (P17: `package permits;` compiles; recognize `permits` only at a real clause boundary — preceded by whitespace-or-`{` boundary and followed by an identifier; abstain when the slice yields no name) |
+| R10-9 | …517 | A single-static TYPE import resolves the extends name before the same-package decoy | VALID (JLS 6.4.1: the static type import is in scope; consult the kind gate's TYPE answers at the import step — a FIELD must not displace a type; UNKNOWN kind ⇒ abstain) |
+| R10-10 | …525 | An unsearchable-but-readable ROOT: exists()/notExists() both false ⇒ ABSENT while the health gate passes | VALID (their probe; the walk's root-level decision mirrors the child-level: when the root is readable but unsearchable, the child lookup is a FAILURE — UNREADABLE — and the health gate's probe must match) |
+| R10-11 | …530 | `.zip` dependencies: enumerable by the health gate but never read by the lookup | VALID (align the contract: the lookup reads any readable zip-format archive; the health gate agrees) |
+| R10-12 | …535 | The local-class guard asserts callee-contains-"Local" | VALID (assert NO route facts for the fixture) |
+| R10-13 | …541 | The Kafka lookalike guard filters caller() — filter callee() | VALID |
+
+Probes: **P16** — a resource declared IN jakarta.ws.rs with
+`import jakarta.ws.rs.*;` binds the canonical @Path (reflection
+receipt) — the canonical same-package declaration is NOT a shadow.
+**P17** — `package permits;` compiles under the pinned 17.0.21.1 — the
+keyword boundary must be positional, not lexical.
+
+Fix groups (all PR A):
+- **GROUP P (R10-2/5/8)** — grammar fixes: `&` joins the walk
+  vocabulary (an intersection bound, angle-depth-tracked); the field
+  check parses per-declarator (modifiers, annotations, dimensions,
+  `=`/`;` terminators, initializer assignments still rejected);
+  `permits` recognized only at a real clause boundary.
+- **GROUP Q (R10-3/4)** — identity discipline: the canonical FQN
+  flows through rungs 3/5 (a self-canonical same-package hit is NOT a
+  shadow; a different FQN is); the container gate accepts strict
+  identity (canonically spelled or explicitly imported) before the
+  wildcard proof.
+- **GROUP R (R10-7/10/11)** — the binary tri-state everywhere: the
+  rung-6 supplier consults and the ancestor walk use the tri-state;
+  the root's searchability joins the walk's decision and the health
+  gate's probe; `.zip` archives read like `.jar` in both.
+- **GROUP S (R10-1/9)** — the applied filter on the route trust arm;
+  the single-static TYPE import consult in fullUniverseTypeFile
+  (FIELD kinds never displace; UNKNOWN ⇒ abstain).
+- **GROUP T (R10-12/13)** — the two cell hardenings.
+
+RED cells: one per finding (13) + the interaction cells (P×Q: a
+canonical same-package resource with a value-nested wrap; R×S: the
+unsearchable root with a single-static type import).
