@@ -121,18 +121,32 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
       state[0] = cursor + 1;
       return true;
     }
-    // R10-2: an intersection bound's `&` (and commas/`?`) live inside
-    // the angle brackets — accepted ONLY at depth > 0 (a depth-0 `&`
-    // is not legal applied-tail grammar and stays fail-closed).
-    if (state[1] > 0 && (current == ',' || current == '?' || current == '&')) {
-      state[0] = cursor + 1;
-      return true;
-    }
-    if (startsModifierKeyword(source, cursor)) {
-      state[0] = cursor + modifierKeywordLength(source, cursor);
+    // R10-2: the angle-interior tokens (`&`, commas, `?`) and the
+    // modifier keywords live in the tail step helper.
+    int tailStep = appliedTailStep(source, cursor, state[1]);
+    if (tailStep >= 0) {
+      state[0] = tailStep;
       return true;
     }
     return false;
+  }
+
+  /**
+   * The tail step (R10-2): the angle-interior tokens — accepted ONLY at
+   * depth > 0 (a depth-0 `&` is not legal applied-tail grammar and
+   * stays fail-closed) — and the modifier keywords. -1 = fail closed.
+   */
+  private static int appliedTailStep(String source, int cursor, int angleDepth) {
+    if (angleDepth > 0
+        && (source.charAt(cursor) == ','
+            || source.charAt(cursor) == '?'
+            || source.charAt(cursor) == '&')) {
+      return cursor + 1;
+    }
+    if (startsModifierKeyword(source, cursor)) {
+      return cursor + modifierKeywordLength(source, cursor);
+    }
+    return -1;
   }
 
   private static int appliedIdentifierEnd(String source, int from) {

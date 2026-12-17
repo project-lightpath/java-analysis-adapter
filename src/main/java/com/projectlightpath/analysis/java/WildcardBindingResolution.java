@@ -383,6 +383,24 @@ final class WildcardBindingResolution {
   }
 
   /**
+   * R10-4: the STRICT identity — an explicitly imported canonical
+   * container qualifies before the wildcard proof; a non-canonical
+   * same-simple-name import does NOT (the ladder's SHADOWED handles
+   * it). The import must name the canonical FQN exactly.
+   */
+  private static boolean explicitlyImportedCanonicalContainer(
+      OccurrenceQuery query,
+      SourceMetadataScannerState.SourceFile file) {
+    String containerSimple = query.containerNames().iterator().next();
+    for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
+      if (query.containerCanonicalNames().contains(imported)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The repeatable-container carve-out with IDENTITY (the round-7
    * GROUP L fix): the IMMEDIATELY enclosing container-set occurrence
    * must itself be applied AND either canonically spelled (its source
@@ -420,15 +438,8 @@ final class WildcardBindingResolution {
         return true;
       }
     }
-    // R10-4: the STRICT identity — an explicitly imported canonical
-    // container qualifies before the wildcard proof; a non-canonical
-    // same-simple-name import does NOT (the ladder's SHADOWED handles
-    // it). The import must name the canonical FQN exactly.
-    String containerSimple = query.containerNames().iterator().next();
-    for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
-      if (query.containerCanonicalNames().contains(imported)) {
-        return true;
-      }
+    if (explicitlyImportedCanonicalContainer(query, file)) {
+      return true;
     }
     return adjudicate(
         new Site(scanner, file, query.owner(), query.block(),

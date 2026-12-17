@@ -768,28 +768,8 @@ final class WildcardBindingSuppliers {
       // R10-7: the tri-state — an UNREADABLE lookup is an unenumerable
       // supplier (present, the abstention), and the failure rides the
       // fact-level slot.
-      if (context.applicationClasses() != null) {
-        WildcardBindingUniverse.BinaryLookup state =
-            WildcardBindingUniverse.binaryEntryState(
-                context.applicationClasses(), relative);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
-          return true;
-        }
-        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
-          scanner.lastBinaryLookupFailure = relative;
-          return true;
-        }
-      }
-      for (Path entry : context.dependencyClasspath()) {
-        WildcardBindingUniverse.BinaryLookup state =
-            WildcardBindingUniverse.binaryEntryState(entry, relative);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
-          return true;
-        }
-        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
-          scanner.lastBinaryLookupFailure = relative;
-          return true;
-        }
+      if (binaryMemberLookupState(scanner, context, relative)) {
+        return true;
       }
     }
     // R4-7: only AVAILABLE inputs count as searched suppliers (the
@@ -821,6 +801,41 @@ final class WildcardBindingSuppliers {
     }
     spellings.add(prefix.replace('.', '/') + ".class");
     return spellings;
+  }
+
+  /**
+   * The R10-7 member lookup across both binary media: FOUND or
+   * UNREADABLE ⇒ present (the UNREADABLE failure rides the fact-level
+   * slot); the caller continues only when every medium is ABSENT.
+   */
+  private static boolean binaryMemberLookupState(
+      SourceMetadataScanner scanner,
+      AnalysisContext context,
+      String relative) {
+    if (context.applicationClasses() != null) {
+      WildcardBindingUniverse.BinaryLookup state =
+          WildcardBindingUniverse.binaryEntryState(
+              context.applicationClasses(), relative);
+      if (state == WildcardBindingUniverse.BinaryLookup.FOUND
+          || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = relative;
+        }
+        return true;
+      }
+    }
+    for (Path entry : context.dependencyClasspath()) {
+      WildcardBindingUniverse.BinaryLookup state =
+          WildcardBindingUniverse.binaryEntryState(entry, relative);
+      if (state == WildcardBindingUniverse.BinaryLookup.FOUND
+          || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = relative;
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The classfile spellings of one member of a dotted prefix (every split, `$`-joined, plus the package form). */

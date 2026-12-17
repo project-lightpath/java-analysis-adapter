@@ -153,8 +153,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "a45bec9eaf9ff60ceb03589e0c96ab76237ec96e717bd78d54ba67d360151d7a",
-        "rationale": "#264 CodeRabbit rounds 7-8: the class-level cyclomatic complexity (147) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule, the competing-import consults, the member-level declarator-disciplined field check); split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent), one supplier-consultation surface, measured under the pinned Temurin 17."
+        "fingerprint": "0709b585206c8500a40fbbb36dc2c78d9f0a7289b1adceec511f9476a9f18a05",
+        "rationale": "#264 CodeRabbit rounds 7-10: the class-level cyclomatic complexity (182) rides the degenerate-TCC all-static shape of the rung-6 supplier set (the kind gate with the hiding rule and the resolving variant, the per-declarator field grammar, the tri-state member lookups); one supplier-consultation surface, measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
@@ -163,8 +163,13 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "3add8e05bc56cdce94fd5bfde5e1781f009e5b6cfbc4d0daa52fa13d37d15461",
-        "rationale": "#264 CodeRabbit round 7: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%); the WMC crossed 84 with the round-7 poison wrapper and the container-identity consult. The remaining rung sequence (entry gate, type parameters, in-file namesakes, the full-universe delegations, health gates, the widened scan) is one adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. The GodClass metric diverges across JVM majors (#64) and this entry is measured under the pinned Temurin 17."
+        "fingerprint": "8b86cd11b8a090a0dd0eb0ee4a926e7f4a89c0b162789a3ffb4027f804c6b6d7",
+        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static adjudication ladder solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 91 with the round-10 canonical identity, the container strict identity, and the empty-admission marker. One adjudication protocol \u2014 splitting the ladder from its own rungs would separate one JLS 6.4.1 precedence rule into artificial shards. Measured under the pinned Temurin 17."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "92ea9d72e38ba152384c642ebeafd2b63014282c2713602c79bb792a3d394b04",
+        "rationale": "#264 CodeRabbit rounds 7-10: the GodClass metric fires on this all-static supplier set solely through its degenerate TCC term (TCC 0.000%); the WMC crossed 182 with the round-10 resolving kind-gate variant and the per-declarator grammar. Split from WildcardBindingUniverse at the PMD thresholds (the ISR precedent) \u2014 one supplier-consultation surface. Measured under the pinned Temurin 17."
       }
     ],
     "includeTests": false,
