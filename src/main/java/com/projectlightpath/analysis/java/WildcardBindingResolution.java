@@ -415,10 +415,17 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * R10-4: the STRICT identity — an explicitly imported canonical
-   * container qualifies before the wildcard proof; a non-canonical
-   * same-simple-name import does NOT (the ladder's SHADOWED handles
-   * it). The import must name the canonical FQN exactly.
+   * R10-4/R21-2: the STRICT identity — an explicitly imported
+   * canonical container qualifies before the wildcard proof. The
+   * caller has already verified the SELECTED container's type IS the
+   * simple name, so BOTH spellings qualify: the qualified FQN
+   * spelling AND the bare spelling whose single-type import names the
+   * canonical FQN exactly (`import ...KafkaListeners;` with the Kafka
+   * members on demand — the wildcard path never sees the container).
+   * A non-canonical same-simple-name import does NOT (the ladder's
+   * SHADOWED handles it); a same-package user namesake has no
+   * single-type import at all and falls to the wildcard proof, which
+   * adjudicates it away from the canonical.
    */
   private static boolean explicitlyImportedCanonicalContainer(
       OccurrenceQuery query,
@@ -426,8 +433,7 @@ final class WildcardBindingResolution {
       SourceMetadataScannerState.AnnotationOccurrence container) {
     String containerSimple = query.containerNames().iterator().next();
     for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
-      if (query.containerCanonicalNames().contains(imported)
-          && container.source().startsWith("@" + imported)) {
+      if (query.containerCanonicalNames().contains(imported)) {
         return true;
       }
     }

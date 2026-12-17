@@ -656,6 +656,14 @@ final class WildcardBindingSuppliers {
       String simpleName) {
     Optional<SourceMetadataScannerState.SourceFile> typeFile =
         WildcardBindingUniverse.resolveQualified(scanner, prefix);
+    // R21-5: an AMBIGUOUS prefix (duplicate declared roots) is
+    // distinguished from a missing one — it SUPPLIES (the abstention
+    // direction), never falls through to the binary fallback that
+    // can fabricate a PROVEN_CANONICAL over an unprovable competitor.
+    if (typeFile.isEmpty()
+        && WildcardBindingUniverse.qualifiedDeclarationCount(scanner, prefix) > 1) {
+      return Branch.SUPPLIES;
+    }
     if (typeFile.isPresent()) {
       String declared = WildcardBindingUniverse.declaredNameOf(
           scanner, typeFile.get(), prefix);

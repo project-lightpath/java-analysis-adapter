@@ -875,6 +875,28 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * R21: the count of walked declarations matching one qualified
+   * spelling — above one is the AMBIGUOUS qualified name (duplicate
+   * declared roots), which callers must distinguish from a missing
+   * one and ABSTAIN (never a fall-through to a package/binary
+   * reading that fabricates a verdict).
+   */
+  static int qualifiedDeclarationCount(
+      SourceMetadataScanner scanner, String qualified) {
+    int count = 0;
+    for (SourceMetadataScannerState.SourceFile walked : walkedSources(scanner)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (dottedFormOf(walked, type).equals(qualified)) {
+          count++;
+          break;
+        }
+      }
+    }
+    return count;
+  }
+
+  /**
    * R19: the same-package TOP-LEVEL declarations of a simple name —
    * the shared collector behind {@link #resolveSamePackageUnique}: a
    * count above one is the AMBIGUOUS head (duplicate same-package
