@@ -525,12 +525,21 @@ public final class SpringBindingMetadataCapture {
       }
       boolean instantiated = (Boolean) invoke(factory, "containsSingleton", name)
           && !isNullBean(factory, name);
-      // CodeRabbit round-25: an ABSTRACT template definition supplies
-      // definition metadata, not a second instance — the concrete child
-      // IS the bean; the template abstains its own row.
-      boolean abstractTemplate = productType != null
-          && !productType.isInterface()
-          && Modifier.isAbstract(productType.getModifiers());
+      // PR-315 review: template-ness is a property of the DEFINITION, not
+      // the predicted Java type. A producer declared to return an abstract
+      // Base with a concrete runtime product is a REAL bean — its row
+      // keeps the abstract return type as the producer identity (H94e);
+      // an ABSTRACT definition abstains even when type prediction yields
+      // a concrete class (H94d). Check isAbstract() on the MERGED
+      // definition; the Java-modifier check survives only as the fallback
+      // for definition surfaces without the accessor.
+      Boolean definitionAbstract = reflectivelyInvokeBoolean(loop1Merged,
+          "isAbstract");
+      boolean abstractTemplate = definitionAbstract != null
+          ? definitionAbstract.booleanValue()
+          : productType != null
+              && !productType.isInterface()
+              && Modifier.isAbstract(productType.getModifiers());
       if (instantiated && !abstractTemplate) {
         activeAppBeans.add(name);
       }
