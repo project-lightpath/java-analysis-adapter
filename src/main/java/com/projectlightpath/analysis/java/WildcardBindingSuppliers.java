@@ -414,10 +414,10 @@ final class WildcardBindingSuppliers {
     // OUTSIDE any annotation group).
     String prefix = masked.substring(segmentStart, nameAt);
     StringBuilder cleaned = new StringBuilder();
-    int parenDepth = 0;
+    int cleanDepth = 0;
     for (int index = 0; index < prefix.length(); index++) {
       char current = prefix.charAt(index);
-      if (current == '@' && parenDepth == 0) {
+      if (current == '@' && cleanDepth == 0) {
         // skip the annotation: its name and balanced argument list
         int after = index + 1;
         while (after < prefix.length()
