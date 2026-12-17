@@ -995,3 +995,22 @@ jakarta.ws.rs is invisible to the route lane (zero facts; the fixture
 cannot reach the ladder). The identity rule (the canonical FQN is not
 a shadow) stands on the P16 javac receipt and the rung-3/5 identity
 code; the harness limitation is recorded as a residual (owner-visible).
+
+## ROUND 11 (the verification pass of 2026-12-17 07:49Z)
+
+Eleven follow-ups on the round-10 fixes (all PR A). Triage — all
+VALID against the tree:
+
+| # | ID | Finding | Fix |
+|---|----|---------|-----|
+| R11-1 | …1633 | The container import check qualifies `@demo.KafkaListeners` when the canonical container is imported (no spelling check on the SELECTED container); the positive cell imports KafkaListener explicitly, bypassing the wildcard path | The strict-identity arm checks the innermost container's OWN source spelling against the imported FQN (an exact-prefix match), not merely the import's presence; the cell imports ONLY the container |
+| R11-2 | …2844 | samePackageAdjudication filters canonical BEFORE counting duplicates (duplicate canonicals reach PROVEN); the canonical binary hit returns early, skipping rungs 6/7 and the 2b flag | Duplicates counted first (non-canonical OR canonical duplicates ⇒ UNPROVABLE); the canonical binary identity CONTINUES through the remaining rungs (only the shadow answer is suppressed, never the gates) |
+| R11-3 | …14210 | `declaratorSegmentPrefixIsClean` rejects the `(` of `public static @Tag(1) String Path;`; the cell doesn't isolate the forms (Path declared twice, the annotated field named Path2) | The segment prefix skips BALANCED annotation groups before the clean check; three isolated cells (array-typed, multi-declarator, annotated-with-arguments) |
+| R11-4 | …25591 | typeBranch's UNREADABLE arm doesn't set lastBinaryLookupFailure (the prefix path) | Both branches record the failed prefix path; a fact-level evidence cell added |
+| R11-5 | …44657 | positionalPermitsIndex inspects only the FIRST top-level permits — `extends permits.Base permits Usage.Child` misses the real clause; prefixHierarchyKindResolving never strips a permits clause | The helper iterates every top-level permits occurrence (positional test each); the resolving variant's slice gains the same boundary |
+| R11-6 | …46485 | singleStaticTypeImportResolution returns `Holder$Base` in Holder's file when Base is INHERITED from Parent — the declaring file/type is wrong | The consult resolves the member's actual declaring type through the inheritedMember machinery or abstains; an inherited-static-member-type cell |
+| R11-7 | …54763 | `!Files.exists(entry)` reads ABSENT when the entry sits behind an UNSEARCHABLE PARENT (their probe) | The exists probe becomes parent-aware: an unresolvable existence is the lookup FAILURE (UNREADABLE), keeping genuinely-missing ABSENT; the health gate agrees |
+| R11-8 | …57831 | dependencyContains still rejects non-.jar (the round-10 sweep note said "swept or dispositioned" — it was neither) | Swept: the same format-based ZipFile contract |
+| R11-9 | …860167 | The ORIGINAL local-class cell still filters by `Local`; the new guard checks `route*` relationship types but route facts use `framework_entrypoint` | The original cell asserts no framework_entrypoint facts for the fixture; the new guard's filter corrected |
+| R11-10 | …867986 | The ORIGINAL Kafka-lookalike guard still calls the caller-filtering entrypoints helper; the new test doesn't exercise it | The original helper filters on callee (or the cell asserts directly on the facts); the new test exercises the original fixture path |
+| R11-11 | …825053 | (resolved — the applied-filter thread) | — |
