@@ -47,36 +47,10 @@ final class WildcardBindingSuppliers {
       SourceMetadataScannerState.SourceFile file,
       String prefix,
       String simpleName) {
-    Optional<SourceMetadataScannerState.SourceFile> prefixFile =
-        WildcardBindingUniverse.resolveQualified(scanner, prefix);
-    if (prefixFile.isEmpty()) {
-      return StaticImportKind.UNKNOWN;
-    }
-    String declared = WildcardBindingUniverse.declaredNameOf(
-        scanner, prefixFile.get(), prefix);
-    if (declared == null) {
-      return StaticImportKind.UNKNOWN;
-    }
-    String importerPackage = file.packageName();
-    if (importableStaticMemberType(
-        scanner, prefixFile.get(), declared, simpleName, importerPackage)) {
-      return StaticImportKind.TYPE;
-    }
-    // R7-12 (the P12 receipt): a declared direct member type of the
-    // name HIDES every inherited member for the import (JLS 8.5,
-    // access-independent) — the inherited consult never runs; the
-    // field/error arms decide.
-    if (declaredMemberOfName(scanner, prefixFile.get(), declared, simpleName)) {
-      return accessibleStaticFieldOnPrefix(
-          scanner, prefixFile.get(), declared, simpleName, importerPackage)
-              ? StaticImportKind.FIELD_OR_ERROR : StaticImportKind.UNKNOWN;
-    }
-    StaticImportKind inherited = prefixHierarchyKind(
-        scanner, prefixFile.get(), declared, simpleName, importerPackage);
-    if (inherited != StaticImportKind.FIELD_OR_ERROR) {
-      return inherited;
-    }
-    return StaticImportKind.FIELD_OR_ERROR;
+    // R10-9: the non-resolving form delegates (the guard-less call
+    // creates a fresh set — the recursion edge only exists through the
+    // resolving variant's threaded set; behavior identical).
+    return singleStaticImportKindResolving(scanner, file, prefix, simpleName, null);
   }
 
   /**
@@ -223,53 +197,8 @@ final class WildcardBindingSuppliers {
       String declared,
       String simpleName,
       String importerPackage) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(prefixFile, declared));
-    int extendsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
-    boolean implementsClause =
-        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
-    if (extendsIndex < 0) {
-      return implementsClause
-          ? StaticImportKind.UNKNOWN : StaticImportKind.FIELD_OR_ERROR;
-    }
-    // R10-8: the same POSITIONAL permits boundary as clauseEnd — a
-    // `permits.Base` package reference never ends the slice, and an
-    // empty slice is the ABSTENTION (a fabricated "no hierarchy"
-    // definite would mint over an unparseable clause).
-    int end = header.length();
-    int implementsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
-    if (implementsIndex >= 0) {
-      end = implementsIndex;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty()) {
-      return StaticImportKind.UNKNOWN;
-    }
-    if (names.size() > 1 || implementsClause) {
-      return StaticImportKind.UNKNOWN;
-    }
-    WildcardBindingUniverse.TypeResolution superResolution =
-        WildcardBindingUniverse.fullUniverseTypeFile(
-            scanner, prefixFile, declared, names.get(0));
-    if (superResolution.abstain() || superResolution.resolved() == null) {
-      return StaticImportKind.UNKNOWN;
-    }
-    WildcardBindingUniverse.ResolvedType resolved = superResolution.resolved();
-    StaticImportKind memberKind = inheritedMemberKind(
-        scanner, resolved, prefixFile, declared, simpleName, importerPackage);
-    if (memberKind != StaticImportKind.FIELD_OR_ERROR) {
-      return memberKind;
-    }
-    String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
-    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
-        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
-      return StaticImportKind.UNKNOWN;
-    }
-    return StaticImportKind.FIELD_OR_ERROR;
+    return prefixHierarchyKindResolving(
+        scanner, prefixFile, declared, simpleName, importerPackage, null);
   }
 
   /**
