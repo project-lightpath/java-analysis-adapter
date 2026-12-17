@@ -2097,7 +2097,236 @@ final class WildcardBindingResolutionTest {
   }
 
   
-    /** R18-13: the array-typed field — its OWN fixture. */
+    /**
+   * R18-8: the head-qualified extends — `import other.Outer;` makes
+   * `Outer.Base` a TYPE qualification (JLS 6.5.2): the member walk
+   * resolves Base inside Outer, its member Path shadows — SHADOWED.
+   * RED before: the package reading found no `Outer.Base` and the
+   * ladder abstained.
+   */
+  @Test
+  void importedQualifierResolvesMemberType() throws IOException {
+    Path root = root("imported-qualifier");
+    write(root, "other/Outer.java",
+        "package other;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \\"\\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import other.Outer;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends Outer.Base {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the imported qualifier resolves Outer.Base through the member"
+            + " walk: its member shadows — SHADOWED, no marker");
+  }
+
+  /**
+   * R18-8 (decline): the same spelling WITHOUT the import — the head
+   * `Outer` names no type in scope, and no `Outer` package exists: the
+   * resolution fails and the ladder abstains (marker), never a
+   * fabricated package hit.
+   */
+  @Test
+  void unimportedQualifierAbstains() throws IOException {
+    Path root = root("unimported-qualifier");
+    write(root, "other/Outer.java",
+        "package other;\npublic class Outer {\n"
+        + "  public static class Base {\n"
+        + "    public @interface Path { String value() default \\"\\"; }\n"
+        + "  }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends Outer.Base {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the type-less head leaves the package reading, which finds"
+            + " nothing: abstain with the marker");
+  }
+
+  /**
+   * R18-10 (decline): a package directory LITERALLY named `a$b` with
+   * top-level Base — the importer's `extends a.b.Base` (a REAL dotted
+   * package that exists without Base) must NOT resolve a$b.Base. RED
+   * before: the blanket `$`→`.` conflation matched and fabricated the
+   * shadow.
+   */
+  @Test
+  void literalDollarPackageIsNotDotted() throws IOException {
+    Path root = root("literal-dollar-package");
+    write(root, "a$b/Base.java",
+        "package a$b;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \\"\\"; }\n"
+        + "}\n");
+    write(root, "a/b/Other.java",
+        "package a.b;\npublic class Other { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends a.b.Base {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the structural dotted form keeps the package verbatim:"
+            + " a$b.Base never matches the dotted a.b.Base — abstain");
+  }
+
+  /**
+   * R18-10 (guard): the `a$b` package spelled LITERALLY in the extends
+   * — the exact declared match still resolves (SHADOWED), the
+   * structural derivation changed nothing for the direct spelling.
+   */
+  @Test
+  void literalDollarPackageSpelledLiterallyResolves() throws IOException {
+    Path root = root("literal-dollar-literal");
+    write(root, "a$b/Base.java",
+        "package a$b;\npublic class Base {\n"
+        + "  public @interface Path { String value() default \\"\\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage extends a$b.Base {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the exact $-spelling resolves: Base's member shadows —"
+            + " SHADOWED, no marker");
+  }
+
+  /**
+   * R18-7: the member type lives on GRAND (two levels up) — the
+   * single-static import still binds it in Java, so the kind gate
+   * ABSTAINS (the superclass Parent has its own extends clause).
+   * RED before: FIELD_OR_ERROR treated the live type import as a
+   * field and the ladder fabricated a PROVEN.
+   */
+  @Test
+  void grandparentMemberTypeAbstainsKindGate() throws IOException {
+    Path root = root("grandparent-member-kind");
+    write(root, "other/Grand.java",
+        "package other;\npublic class Grand {\n"
+        + "  public static @interface Path { String value() default \\"\\"; }\n"
+        + "}\n");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent extends Grand { }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static other.Holder.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the level-two-and-beyond inherited set is UNENUMERABLE: the"
+            + " kind gate abstains — never a FIELD verdict over a live"
+            + " type import");
+  }
+
+  /**
+   * R18-5: a MALFORMED one-segment static import is non-compilable
+   * input — the prefix consult ABSTAINS (marker), never a
+   * substring(0,-1) throw and never a silent skip that proves the
+   * wildcard.
+   */
+  @Test
+  void malformedStaticImportAbstains() throws IOException {
+    Path root = root("malformed-static-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import static Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the unresolvable empty prefix makes the kind consult abstain"
+            + " — the marker, never a throw");
+  }
+
+  /**
+   * R18-12: a symlinked binary package whose target sits behind an
+   * inaccessible directory — the probe is undeterminable (exists AND
+   * notExists both false): the lookup FAILS (UNPROVABLE with the
+   * marker), never a confirmed absence. RED before: exists()==false
+   * read as ABSENT and the ladder PROVED over it.
+   */
+  @Test
+  void inaccessibleSymlinkTargetIsLookupFailure() throws IOException {
+    Path root = root("symlink-target");
+    Path classes = temp.resolve("symlink-target/classes");
+    Path hidden = temp.resolve("symlink-target/hidden");
+    java.nio.file.Files.createDirectories(classes);
+    java.nio.file.Files.createDirectories(hidden.resolve("demo"));
+    java.nio.file.Files.writeString(
+        hidden.resolve("demo").resolve("Path.class"), "stub");
+    hidden.toFile().setReadable(false, false);
+    hidden.toFile().setExecutable(false, false);
+    java.nio.file.Files.createSymbolicLink(
+        classes.resolve("demo"), hidden.resolve("demo"));
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        !java.nio.file.Files.isReadable(hidden.resolve("demo")),
+        "permission bits are ineffective (privileged user) — the"
+            + " symlink-target discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\\"/api\\") public class Usage {\n"
+        + "  @Path(\\"/items\\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("symlink-target")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an undeterminable symlink-target probe is the lookup FAILURE:"
+            + " UNPROVABLE with the marker, never a confirmed absence");
+  }
+
+  /** R18-13: the array-typed field — its OWN fixture. */
   @Test
   void arrayTypedFieldIsAField() throws IOException {
     Path root = root("field-array-typed");

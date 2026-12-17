@@ -3892,6 +3892,130 @@ final class FrameworkEntrypointFactsTest {
    * container's binding is proven before its values count. RED
    * (today the simple name qualifies and the listener fact emits).
    */
+  /**
+   * R18-6 (prefix decline): `@KafkaListenersExtra.KafkaListeners` —
+   * the spelling merely STARTS WITH the container's simple name. The
+   * exact-identity predicate declines (RED before: the prefix branch
+   * admitted it and the listener fact emitted).
+   */
+  @Test
+  void prefixedContainerNameDoesNotQualify() throws IOException {
+    Path root = springRoot("r18-prefix-container/src/main/java");
+    write(root, "demo/KafkaListenersExtra.java", """
+        package demo;
+        import org.springframework.kafka.annotation.KafkaListener;
+        public class KafkaListenersExtra {
+          public @interface KafkaListeners { KafkaListener[] value(); }
+        }
+        """);
+    write(root, "demo/PrefixUsage.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class PrefixUsage {
+          @KafkaListenersExtra.KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.PrefixUsage#onKafka").isEmpty(),
+        "a prefix of the container name is not the container: the"
+            + " contained values never apply; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R18-6 (qualified user container): `@other.KafkaListeners` — a
+   * user-defined lookalike under a REAL package qualifier. The
+   * selected container's type matches no canonical FQN and no
+   * simple+import identity: decline in every branch.
+   */
+  @Test
+  void qualifiedUserContainerDoesNotQualify() throws IOException {
+    Path root = springRoot("r18-qualified-user-container/src/main/java");
+    write(root, "other/KafkaListeners.java", """
+        package other;
+        import org.springframework.kafka.annotation.KafkaListener;
+        public @interface KafkaListeners { KafkaListener[] value(); }
+        """);
+    write(root, "demo/QualifiedUsage.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class QualifiedUsage {
+          @other.KafkaListeners({@KafkaListener(topics = "orders")})
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertTrue(entrypoints(facts, "demo.QualifiedUsage#onKafka").isEmpty(),
+        "the qualified user container is not the canonical container:"
+            + " its contained values do not apply; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * R18-3: the `non-sealed` modifier after the applied class
+   * annotations — the applied walk must recognize the complete token
+   * and still see the class (RED before: the identifier run consumed
+   * `non` and the hyphen broke the walk).
+   */
+  @Test
+  void nonSealedClassStillScans() throws IOException {
+    Path root = springRoot("r18-non-sealed/src/main/java");
+    write(root, "demo/Seal.java", """
+        package demo;
+        public sealed interface Seal permits NonSealedUsage { }
+        """);
+    write(root, "demo/NonSealedUsage.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public non-sealed class NonSealedUsage implements Seal {
+          @KafkaListener(topics = "orders")
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertFalse(entrypoints(facts, "demo.NonSealedUsage#onKafka").isEmpty(),
+        "the non-sealed modifier never breaks the applied scan: the"
+            + " listener fact emits; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * R18-4: whitespace around the dots of a SUBSEQUENT user annotation
+   * (`@demo . Label(1)` is legal Java) — the applied walk consumes the
+   * qualified name segment by segment and still applies the canonical
+   * listener that follows (RED before: the dot-scan without whitespace
+   * tolerance derailed the walk).
+   */
+  @Test
+  void whitespaceDottedAnnotationDoesNotDerailAppliedScan() throws IOException {
+    Path root = springRoot("r18-whitespace-dots/src/main/java");
+    write(root, "demo/Label.java", """
+        package demo;
+        public @interface Label { int value(); }
+        """);
+    write(root, "demo/WhitespaceUsage.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.kafka.annotation.*;
+        @Component
+        public class WhitespaceUsage {
+          @demo . Label(1)
+          @KafkaListener(topics = "orders")
+          public void onKafka(String message) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
+    assertFalse(entrypoints(facts, "demo.WhitespaceUsage#onKafka").isEmpty(),
+        "the whitespace-dotted annotation ends where it should: the"
+            + " canonical listener still applies; facts: "
+            + facts.frameworkFacts());
+  }
+
   @Test
   void r7UserContainerDoesNotQualify() throws IOException {
     Path root = springRoot("r7-user-container/src/main/java");
