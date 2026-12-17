@@ -40,6 +40,16 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   }
 
   /**
+   * The R7-16 fact-level binary-lookup failure slot: the relative
+   * classfile path whose rung-5 lookup FAILED (UNREADABLE) during the
+   * most recent adjudication — reset by every adjudicate() entry and
+   * set only by a rung-5 UNREADABLE consult, so the marker evidence of
+   * exactly the affected site carries the reason (the GROUP D
+   * fact-level ruling; never a scan-global diagnostic).
+   */
+  String lastBinaryLookupFailure;
+
+  /**
    * Issue #246 item A: the owner value reported for a position inside an
    * ANONYMOUS class body (replacing the bare {@code "unknown"} string,
    * which collided with any real default-package class named

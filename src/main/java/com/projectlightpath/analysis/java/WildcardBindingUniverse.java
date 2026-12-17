@@ -237,14 +237,15 @@ final class WildcardBindingUniverse {
   }
 
   private static int clauseEnd(String header, int extendsIndex) {
-    // R7-15: the slice ends at the first TOP-LEVEL `implements` or
-    // `permits` (depth-aware — an annotation-argument keyword cannot
-    // end it); `extends Base implements Flag` must slice to `Base`,
-    // never parse `Base implements Flag` as one name.
+    // R7-15/R9: the slice ends at the first TOP-LEVEL `implements` or
+    // `permits` (BOTH depth-aware — an annotation-argument keyword
+    // cannot end it, the round-9 `@Mark(permits = 1)` shape);
+    // `extends Base implements Flag` must slice to `Base`, never parse
+    // `Base implements Flag` as one name.
     int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
     int permitsIndex =
-        SourceMetadataScanner.keywordIndexAfter(header, "permits", extendsIndex);
+        SourceMetadataScanner.topLevelKeywordIndex(header, "permits");
     if (implementsIndex >= 0
         && (permitsIndex < 0 || implementsIndex < permitsIndex)) {
       return implementsIndex;
@@ -688,10 +689,12 @@ final class WildcardBindingUniverse {
     if (context.applicationClasses() != null
         && binaryEntryState(context.applicationClasses(), relative)
             == BinaryLookup.UNREADABLE) {
+      scanner.lastBinaryLookupFailure = relative;
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     for (java.nio.file.Path entry : context.dependencyClasspath()) {
       if (binaryEntryState(entry, relative) == BinaryLookup.UNREADABLE) {
+        scanner.lastBinaryLookupFailure = relative;
         return WildcardBindingResolution.Verdict.UNPROVABLE;
       }
     }
@@ -802,32 +805,11 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
     return binaryEntryState(entry, relative) == BinaryLookup.FOUND;
   }
 
-  /**
-   * True when one declared binary entry is READABLE and enumerable
-   * (the CR-…197 fix): an existing directory must be readable; a jar
-   * must open. An ABSENT entry is declared-absent (enumerable — §1a).
-   */
-  static boolean binaryEntryEnumerable(Path entry) {
-    if (!Files.exists(entry)) {
-      return true;
-    }
-    if (Files.isDirectory(entry)) {
-      // CR-…197: a readable root with an UNLOOKABLE child directory
-      // (access denied below the root) is not enumerable — probe a
-      // stat of the root itself; deeper unreadability is caught by
-      // the tri-state consults feeding the reason channel.
-      try {
-        return Files.isReadable(entry)
-            && entry.resolve("probe").getParent() != null;
-      } catch (java.security.AccessControlException
-          | UnsupportedOperationException error) {
-        return false;
-      }
-    }
-    return jarReadable(entry);
-  }
-
-  /** True when the jar opens (the health-gate counterpart of the contains check). */
+  /* R7-16: an UNREADABLE lookup never reads as a confirmed shadow —
+     * the caller degrades to UNPROVABLE and the failure rides the
+     * per-adjudication fact-level slot (unreadable_binary_lookup), not
+     * this root-level health enumeration.
+     */
   static boolean jarReadable(Path entry) {
     try (ZipFile archive = new ZipFile(entry.toFile())) {
       return archive.size() >= 0;
@@ -849,6 +831,12 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
    */
   static List<String> universeHealthReasons(SourceMetadataScanner scanner) {
     List<String> reasons = new ArrayList<>();
+    // R7-16 (round-9 fold): the DEEP lookup failure the root-level
+    // checks above cannot see rides the same fact-level channel — the
+    // per-adjudication slot set by the rung-5 tri-state.
+    if (scanner.lastBinaryLookupFailure != null) {
+      reasons.add("unreadable_binary_lookup:" + scanner.lastBinaryLookupFailure);
+    }
     AdvisoryDeclaredRootWalk walk = scanner.declaredRootWalk();
     for (String root : walk.missingDeclaredRoots()) {
       reasons.add("missing_declared_root:" + root);

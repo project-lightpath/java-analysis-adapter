@@ -114,6 +114,11 @@ final class WildcardBindingResolution {
     // line errored; the recovered binding is unverifiable, the P15a
     // receipt) degrades to UNPROVABLE. CR-…148's no-false-DEFINITE
     // protection stands; the route lane renders both identically.
+    // R7-16 (round-9 fold): the binary-lookup failure slot is
+    // per-adjudication — every entry resets it, only a rung-5
+    // UNREADABLE consult sets it, and the marker evidence of exactly
+    // the affected site reads it (the GROUP D fact-level ruling).
+    site.scanner().lastBinaryLookupFailure = null;
     boolean[] entryAbstained = {false};
     Verdict verdict = adjudicateRaw(site, simpleName, canonical, entryAbstained);
     if (entryAbstained[0]

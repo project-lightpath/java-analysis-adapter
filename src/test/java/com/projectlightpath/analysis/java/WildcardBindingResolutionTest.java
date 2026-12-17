@@ -868,9 +868,11 @@ final class WildcardBindingResolutionTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertRouteConsumes(facts, CALLEE, List.of());
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "in the body the inherited member binds (provably not canonical)");
+        "in the body the inherited member binds the Consumes (provably not"
+            + " canonical) — the route value survives");
   }
 
   /** GROUP A / CR-…108 (veto variant): a header @Vetoed with Base.Vetoed must FIRE the veto. RED. */
@@ -1890,6 +1892,14 @@ final class WildcardBindingResolutionTest {
         "an unreadable package-level lookup never reads as absent: rung 5"
             + " degrades to UNPROVABLE (never a PROVEN over an unreadable"
             + " shadow consult)");
+    String reasons = facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+    assertTrue(reasons.contains("unreadable_binary_lookup:demo/Path.class"),
+        "the deep lookup failure rides the marker evidence's fact-level"
+            + " diagnostics; got [" + reasons + "]");
   }
 
   /**
@@ -2153,12 +2163,13 @@ final class WildcardBindingResolutionTest {
         + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public <Path> String h ()"
-        + " { return null; }\n"
+        + " { return h(); }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "the declarator's own clause anchors first: NAMESAKE, never the body call");
+        "the declarator's own clause anchors first: NAMESAKE, never the"
+            + " same-name body call");
   }
 
   /** R2-3: a single-static import of an INHERITED static member type shadows (TYPE, not FIELD_OR_ERROR). */
