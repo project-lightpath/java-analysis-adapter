@@ -201,19 +201,27 @@ abstract class SourceMetadataScannerTextLayer09 extends SourceMetadataScannerTex
     return true;
   }
 
-  /** The paren and angle depths at one position, from the string's start. */
+  /**
+   * The paren and angle depths at one position, from the string's
+   * start. R21-1: measured on the LITERAL-MASKED source (a literal
+   * `")"` never closes a paren) and the angle brackets are counted
+   * ONLY outside parens (an annotation argument `@Flag(1 < 2)` never
+   * opens a generic depth); the paren depth is clamped so a stray
+   * closer cannot poison it negative.
+   */
   private static int[] blockDepthsAt(String source, int position) {
+    String masked = SourceMetadataScanner.maskStringLiterals(source);
     int parenDepth = 0;
     int angleDepth = 0;
-    for (int index = 0; index < position && index < source.length(); index++) {
-      char current = source.charAt(index);
+    for (int index = 0; index < position && index < masked.length(); index++) {
+      char current = masked.charAt(index);
       if (current == '(') {
         parenDepth++;
       } else if (current == ')') {
-        parenDepth--;
-      } else if (current == '<') {
+        parenDepth = Math.max(0, parenDepth - 1);
+      } else if (parenDepth == 0 && current == '<') {
         angleDepth++;
-      } else if (current == '>') {
+      } else if (parenDepth == 0 && current == '>') {
         angleDepth = Math.max(0, angleDepth - 1);
       }
     }

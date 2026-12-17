@@ -311,8 +311,13 @@ final class WildcardBindingSuppliers {
       String importerPackage) {
     String masked =
         SourceMetadataScannerFileExtracts.of(typeFile).literalMaskedSource();
+    // R21-3: the keyword with JAVA-IDENTIFIER boundaries — `\b`
+    // treats `$` as a non-word char, so `R$static` matched; the
+    // javaJavaIdentifierPart lookarounds keep `$` inside the
+    // identifier and the instance field never reads as static.
     java.util.regex.Matcher statements = java.util.regex.Pattern
-        .compile("\\bstatic\\b").matcher(masked);
+        .compile("(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(masked);
     while (statements.find()) {
       int staticAt = statements.start();
       int statementEnd = masked.indexOf(';', staticAt);
@@ -359,14 +364,32 @@ final class WildcardBindingSuppliers {
               Math.max(masked.lastIndexOf('{', staticAt) + 1,
                   masked.lastIndexOf('}', staticAt) + 1)),
           nameAt);
-      if (modifiers.contains("private")) {
+      // R21-4: the accessibility modifiers read as TOKENS — a field
+      // TYPE named `publicType` is not the `public` modifier (the
+      // identifier-part lookarounds), and the inverse holds for
+      // identifiers containing `private`.
+      if (hasModifierToken(modifiers, "private")) {
         continue;
       }
-      if (modifiers.contains("public") || typeFile.packageName().equals(importerPackage)) {
+      if (hasModifierToken(modifiers, "public")
+          || typeFile.packageName().equals(importerPackage)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * R21-4: one modifier keyword read as a TOKEN — the java-identifier
+   * lookarounds keep a longer identifier (`publicType`,
+   * `privateThing`) from matching the keyword inside it.
+   */
+  private static boolean hasModifierToken(String segment, String modifier) {
+    return java.util.regex.Pattern
+        .compile("(?<![\\p{javaJavaIdentifierPart}])" + modifier
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(segment)
+        .find();
   }
 
   /** True when the position sits at the declared type's own member level. */
