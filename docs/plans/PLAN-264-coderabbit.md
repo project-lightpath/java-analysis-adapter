@@ -1146,3 +1146,32 @@ RED evidence: nestedTypeDoesNotMatchDollarSpelling failed against
 guard green before and after; the literal-$ cells (round 19) stay
 green (the dotted form preserves literal identifiers). Lint: 2
 reviewed baseline entries at the shifted (249) metrics.
+
+## ROUND 21 (the full review pass on 7af57e91, 17:16Z)
+
+9 findings (3 Major, 6 Minor), all PR A. Triage — all VALID:
+
+| # | ID | Finding | Group |
+|---|----|---------|-------|
+| R21-1 | …25944 | blockDepthsAt counts `<`/`)` inside annotation arguments (@Flag(1<2), @Label(")")) when measuring parameter depth | V (grammar) |
+| R21-2 | …25968 | The bare container with an explicit canonical import: the (b) branch requires the FQN-prefix spelling — the bare spelling falls to wildcard adjudication and rejects | W (container) |
+| R21-3 | …25985 (MAJOR) | The `static` keyword regex matches inside `R$static` — an instance field reads as an accessible static field → FIELD_OR_ERROR over a live type import → false PROVEN | V (grammar) |
+| R21-4 | …25997 (MAJOR) | `modifiers.contains("public")` matches a field TYPE named `publicType` — a package-private field reads accessible cross-package (the private branch has the inverse) | V (grammar) |
+| R21-5 | …26008 (MAJOR) | Duplicate source prefixes: resolveQualified empty-on-duplicates read as MISSING in the static-on-demand binary fallback → false PROVEN_CANONICAL | W (ambiguity — the R19-1 class, sibling site) |
+| R21-6 | …26024 | The head qualification skips ON-DEMAND imports: `extends Outer.Base` with `import other.*` takes the package reading; a same-named package supplies the wrong Base (shadow missed) | X (head) |
+| R21-7 | …26038 | The three observer fixtures pass `quarkus-observer-annotations` — production reads `quarkus-cdi-observer-annotations`; the fixtures select nothing and never assert certainty | Z (test) |
+| R21-8 | …26135 | The explicit-container test's explicit KafkaListener import lets the strict path admit before the container check — remove only that import | Z (test) |
+| R21-9 | …26144 | The annotated-parameter cells cannot distinguish a parsed name from parser abstention — add TYPE_PARAMETER controls at method and owner scopes | Z (test) |
+
+Fix groups:
+- **GROUP V (R21-1/3/4)**: the grammar hardenings — the paren-shielded,
+  literal-masked depth measurement; the identifier-bounded `static`
+  keyword; the token-based modifier reading (both accessibility
+  branches).
+- **GROUP W (R21-2/5)**: the container (b)-branch accepts the BARE
+  spelling with an explicit canonical import; the duplicate-prefix
+  ambiguity abstains before the binary fallback.
+- **GROUP X (R21-6)**: the head consults the ON-DEMAND import packages
+  before the package reading (unique supply ⇒ the type; multiple ⇒
+  abstain; the package reading only for an unexported head).
+- **GROUP Z (R21-7/8/9)**: the three test hardenings.
