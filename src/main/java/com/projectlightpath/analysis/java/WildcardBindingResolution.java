@@ -483,27 +483,7 @@ final class WildcardBindingResolution {
     return false;
   }
 
-  /**
-   * R18-6/(b): the simple-spelled SELECTED container with an explicit
-   * import of the exact canonical FQN of that simple name.
-   */
-  private static boolean explicitlyImportedCanonicalContainer(
-      OccurrenceQuery query,
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.AnnotationOccurrence container) {
-    String containerSimple = query.containerNames().iterator().next();
-    if (!SourceMetadataScanner.annotationType(container.source())
-        .equals(containerSimple)) {
-      return false;
-    }
-    for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
-      if (query.containerCanonicalNames().contains(imported)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
+  
   /**
    * R18-6/(c): unused stub removed — the wildcard proof reads the
    * SELECTED container's type directly in the caller.

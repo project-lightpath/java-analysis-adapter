@@ -918,23 +918,32 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
-    if (binaryUniverseDeclares(scanner, file, simpleName)) {
-      return WildcardBindingResolution.Verdict.SHADOWED;
-    }
+    // R18-11: ONE pass reads every entry's state ONCE — any FOUND ⇒
+    // SHADOWED (definite beats abstention; a classfile appearing
+    // between two reads can no longer slip through), else any
+    // UNREADABLE ⇒ UNPROVABLE (the failure rides the fact-level
+    // slot), else PROVEN.
     String relative = (file.packageName().isBlank()
         ? "" : file.packageName().replace('.', '/') + "/") + simpleName + ".class";
     AnalysisContext context = scanner.context;
-    if (context.applicationClasses() != null
-        && binaryEntryState(context.applicationClasses(), relative)
-            == BinaryLookup.UNREADABLE) {
+    java.util.List<Path> media = new ArrayList<>();
+    if (context.applicationClasses() != null) {
+      media.add(context.applicationClasses());
+    }
+    media.addAll(context.dependencyClasspath());
+    boolean anyUnreadable = false;
+    for (Path entry : media) {
+      BinaryLookup state = binaryEntryState(entry, relative);
+      if (state == BinaryLookup.FOUND) {
+        return WildcardBindingResolution.Verdict.SHADOWED;
+      }
+      if (state == BinaryLookup.UNREADABLE) {
+        anyUnreadable = true;
+      }
+    }
+    if (anyUnreadable) {
       scanner.lastBinaryLookupFailure = relative;
       return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    for (java.nio.file.Path entry : context.dependencyClasspath()) {
-      if (binaryEntryState(entry, relative) == BinaryLookup.UNREADABLE) {
-        scanner.lastBinaryLookupFailure = relative;
-        return WildcardBindingResolution.Verdict.UNPROVABLE;
-      }
     }
     return WildcardBindingResolution.Verdict.PROVEN_CANONICAL;
   }
@@ -994,7 +1003,10 @@ final class WildcardBindingUniverse {
     // EXISTING children (their probe: exists() and notExists() both
     // false), which is a lookup FAILURE, never an absence.
     if (!Files.isReadable(entry) || !Files.isExecutable(entry)) {
-      return Files.exists(entry) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
+      if (!Files.exists(entry) && Files.notExists(entry)) {
+        return BinaryLookup.ABSENT;
+      }
+      return BinaryLookup.UNREADABLE;
     }
     for (Path level = child; level != null && !level.equals(entry);
         level = level.getParent()) {
@@ -1007,7 +1019,13 @@ final class WildcardBindingUniverse {
         // the level is unreachable THROUGH its parent — the parent decides
         continue;
       }
-      return Files.exists(level) ? BinaryLookup.UNREADABLE : BinaryLookup.ABSENT;
+      // R18-12: confirmed absence requires notExists — exists() false
+      // AND notExists() false means the probe was undeterminable: the
+      // lookup FAILED, never confirmed absent.
+      if (!Files.exists(level) && Files.notExists(level)) {
+        return BinaryLookup.ABSENT;
+      }
+      return BinaryLookup.UNREADABLE;
     }
     return null;
   }
@@ -1029,6 +1047,9 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
           return Files.isReadable(ancestor) && Files.isExecutable(ancestor)
               ? BinaryLookup.ABSENT : BinaryLookup.UNREADABLE;
         }
+        if (!Files.notExists(ancestor)) {
+          return BinaryLookup.UNREADABLE;
+        }
         ancestor = ancestor.getParent();
       }
       return BinaryLookup.ABSENT;
@@ -1040,8 +1061,10 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
         return walked;
       }
       try {
-        return Files.isRegularFile(child)
-            ? BinaryLookup.FOUND : BinaryLookup.ABSENT;
+        if (Files.isRegularFile(child)) {
+          return BinaryLookup.FOUND;
+        }
+        return Files.notExists(child) ? BinaryLookup.ABSENT : BinaryLookup.UNREADABLE;
       } catch (java.security.AccessControlException
           | UnsupportedOperationException error) {
         return BinaryLookup.UNREADABLE;
