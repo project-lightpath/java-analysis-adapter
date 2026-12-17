@@ -265,20 +265,30 @@ final class WildcardBindingUniverse {
    * Depth-aware through the shared top-level lookup's candidate set.
    */
   private static int positionalPermitsIndex(String header, int from) {
-    int index = SourceMetadataScanner.topLevelKeywordIndex(header, "permits");
-    if (index < 0) {
-      return -1;
+    // R11-5: EVERY top-level permits occurrence is tested positionally
+    // — the first may be the package name (`permits.Base`), the second
+    // the real clause (`permits Usage.Child`).
+    int searchFrom = from;
+    while (true) {
+      int index = SourceMetadataScanner
+          .keywordIndexAfter(header, "permits", searchFrom);
+      if (index < 0) {
+        return -1;
+      }
+      boolean boundaryBefore = index == 0
+          || !Character.isJavaIdentifierPart(header.charAt(index - 1));
+      int after = index + "permits".length();
+      while (after < header.length()
+          && Character.isWhitespace(header.charAt(after))) {
+        after++;
+      }
+      boolean identifierAfter = after < header.length()
+          && Character.isJavaIdentifierStart(header.charAt(after));
+      if (boundaryBefore && identifierAfter) {
+        return index;
+      }
+      searchFrom = index + "permits".length();
     }
-    boolean boundaryBefore = index == 0
-        || !Character.isJavaIdentifierPart(header.charAt(index - 1));
-    int after = index + "permits".length();
-    while (after < header.length()
-        && Character.isWhitespace(header.charAt(after))) {
-      after++;
-    }
-    boolean identifierAfter = after < header.length()
-        && Character.isJavaIdentifierStart(header.charAt(after));
-    return boundaryBefore && identifierAfter ? index : -1;
   }
 
   private static WildcardBindingResolution.Verdict firstNameVerdict(
@@ -458,6 +468,72 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * R11-6: the single-static TYPE import's member resolved to its
+   * ACTUAL declaring file and type — direct members in the prefix's
+   * own file, inherited members through the prefix's single-level
+   * superclass chain; a fabricated prefix-local name is never
+   * returned, and an unresolvable declaring position abstains.
+   */
+  private static TypeResolution staticImportMemberResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String spelling) {
+    Optional<SourceMetadataScannerState.SourceFile> prefixFile =
+        resolveQualified(scanner, prefix);
+    if (prefixFile.isEmpty()) {
+      return TypeResolution.abstainOf();
+    }
+    String declared = declaredNameOf(scanner, prefixFile.get(), prefix);
+    if (declared == null) {
+      return TypeResolution.abstainOf();
+    }
+    // the direct member: declared in the prefix's own file
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(prefixFile.get())) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScannerTextLayer16
+              .typeContaining(prefixFile.get(), member.start())
+              .equals(declared + "$" + spelling)) {
+        return TypeResolution.hitOf(new ResolvedType(prefixFile.get(),
+            declared + "$" + spelling));
+      }
+    }
+    // the INHERITED member: the prefix's single-level superclass's
+    // direct members (the declared position, never fabricated)
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(prefixFile.get(), declared));
+    int extendsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    if (extendsIndex < 0) {
+      return TypeResolution.noneOf();
+    }
+    int end = clauseEnd(header, extendsIndex);
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.size() != 1) {
+      return TypeResolution.abstainOf();
+    }
+    TypeResolution superResolution =
+        fullUniverseTypeFile(scanner, prefixFile.get(), declared, names.get(0));
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return TypeResolution.abstainOf();
+    }
+    ResolvedType resolved = superResolution.resolved();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScannerTextLayer16
+              .typeContaining(resolved.file(), member.start())
+              .equals(resolved.declaredName() + "$" + spelling)) {
+        return TypeResolution.hitOf(new ResolvedType(resolved.file(),
+            resolved.declaredName() + "$" + spelling));
+      }
+    }
+    return TypeResolution.noneOf();
+  }
+
+  /**
    * The R10-9 single-static TYPE import consult: resolves the import's
    * prefix through the kind gate; a TYPE answer yields the member's
    * ResolvedType (prefix file + `$`-joined name), FIELD_OR_ERROR falls
@@ -474,16 +550,12 @@ final class WildcardBindingUniverse {
           WildcardBindingSuppliers.singleStaticImportKindResolving(
               scanner, file, prefix, spelling, inProgress);
       if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
-        Optional<SourceMetadataScannerState.SourceFile> prefixFile =
-            resolveQualified(scanner, prefix);
-        if (prefixFile.isPresent()) {
-          String declared = declaredNameOf(scanner, prefixFile.get(), prefix);
-          if (declared != null) {
-            return TypeResolution.hitOf(new ResolvedType(prefixFile.get(),
-                declared + "$" + spelling));
-          }
-        }
-        return TypeResolution.abstainOf();
+        // R11-6: the member's ACTUAL declaring type — a direct member
+        // resolves in the prefix's file; an INHERITED member resolves
+        // through the prefix's superclass (never a fabricated
+        // `Holder$Base` when Base lives on Parent). Unresolvable ⇒ the
+        // abstention.
+        return staticImportMemberResolution(scanner, file, prefix, spelling);
       }
       if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
         return TypeResolution.abstainOf();

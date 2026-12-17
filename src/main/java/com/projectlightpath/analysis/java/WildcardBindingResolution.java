@@ -195,13 +195,15 @@ final class WildcardBindingResolution {
       String binaryFqn = (file.packageName().isBlank()
           ? "" : file.packageName() + ".") + simpleName;
       if (canonical.contains(binaryFqn)) {
-        // the canonical's OWN classfile — the binding is proven by
-        // the strict arm's own admission; not a shadow (P16).
-        return Verdict.PROVEN_CANONICAL;
+        // R11-2: the canonical's OWN classfile is not a shadow (P16) —
+        // but the ladder CONTINUES through the remaining rungs (the
+        // competing suppliers, the health gates, the 2b flag); only the
+        // shadow answer is suppressed, never the gates.
+        // fall through to rung 6.
+      } else {
+        return Verdict.SHADOWED;
       }
-      return Verdict.SHADOWED;
-    }
-    if (binary == Verdict.UNPROVABLE) {
+    } else if (binary == Verdict.UNPROVABLE) {
       return binary;
     }
     // Rung 6 — the competing on-demand suppliers.
@@ -408,10 +410,12 @@ final class WildcardBindingResolution {
    */
   private static boolean explicitlyImportedCanonicalContainer(
       OccurrenceQuery query,
-      SourceMetadataScannerState.SourceFile file) {
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.AnnotationOccurrence container) {
     String containerSimple = query.containerNames().iterator().next();
     for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
-      if (query.containerCanonicalNames().contains(imported)) {
+      if (query.containerCanonicalNames().contains(imported)
+          && container.source().startsWith("@" + imported)) {
         return true;
       }
     }
@@ -447,7 +451,7 @@ final class WildcardBindingResolution {
         return true;
       }
     }
-    if (explicitlyImportedCanonicalContainer(query, file)) {
+    if (explicitlyImportedCanonicalContainer(query, file, innermost)) {
       return true;
     }
     return adjudicate(
@@ -657,6 +661,12 @@ final class WildcardBindingResolution {
     // precedent); a different-FQN namesake stays a shadow.
     List<String> namesakes = WildcardBindingUniverse
         .samePackageTopLevelNamesakes(scanner, file, simpleName);
+    // R11-2: DUPLICATES are counted BEFORE the identity filter — two
+    // declarations of the canonical itself are still illegal Java and
+    // abstain, never a proven uniqueness over a filtered set.
+    if (namesakes.size() > 1) {
+      return Verdict.UNPROVABLE;
+    }
     List<String> nonCanonical = new ArrayList<>();
     for (String namesake : namesakes) {
       String dotted = namesake.replace('$', '.');
@@ -668,7 +678,7 @@ final class WildcardBindingResolution {
       return declaredUniverseHealthy(scanner)
           ? Verdict.SHADOWED : Verdict.UNPROVABLE;
     }
-    return nonCanonical.size() > 1 ? Verdict.UNPROVABLE : Verdict.PROVEN_CANONICAL;
+    return Verdict.PROVEN_CANONICAL;
   }
 
   // ------------------------------------------------------------------

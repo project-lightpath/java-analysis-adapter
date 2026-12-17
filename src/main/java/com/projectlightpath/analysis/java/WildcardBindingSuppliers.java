@@ -407,8 +407,52 @@ final class WildcardBindingSuppliers {
         segmentStart = index + 1;
       }
     }
+    // R11-3: BALANCED annotation groups in the segment prefix are
+    // skipped before the clean check — `@Tag(1) String Path;` is a
+    // valid annotated declarator, its `(` never an initializer
+    // assignment (the assignment shapes carry `=` before the name
+    // OUTSIDE any annotation group).
     String prefix = masked.substring(segmentStart, nameAt);
-    return !prefix.contains("=") && !prefix.contains("(");
+    StringBuilder cleaned = new StringBuilder();
+    int parenDepth = 0;
+    for (int index = 0; index < prefix.length(); index++) {
+      char current = prefix.charAt(index);
+      if (current == '@' && parenDepth == 0) {
+        // skip the annotation: its name and balanced argument list
+        int after = index + 1;
+        while (after < prefix.length()
+            && (Character.isJavaIdentifierPart(prefix.charAt(after))
+                || prefix.charAt(after) == '.')) {
+          after++;
+        }
+        while (after < prefix.length()
+            && Character.isWhitespace(prefix.charAt(after))) {
+          after++;
+        }
+        if (after < prefix.length() && prefix.charAt(after) == '(') {
+          int close = after;
+          int depth = 0;
+          while (close < prefix.length()) {
+            if (prefix.charAt(close) == '(') {
+              depth++;
+            } else if (prefix.charAt(close) == ')') {
+              depth--;
+              if (depth == 0) {
+                break;
+              }
+            }
+            close++;
+          }
+          index = close;
+        } else {
+          index = after - 1;
+        }
+        continue;
+      }
+      cleaned.append(current);
+    }
+    String clean = cleaned.toString();
+    return !clean.contains("=") && !clean.contains("(");
   }
 
   /**
@@ -578,19 +622,27 @@ final class WildcardBindingSuppliers {
     AnalysisContext context = scanner.context;
     Path classes = context.applicationClasses();
     for (String prefixClass : prefixClassSpellings(prefix)) {
+      // R11-4: the UNREADABLE failure rides the fact-level slot — both
+      // binary media, both the prefix and member spellings.
       if (classes != null) {
         WildcardBindingUniverse.BinaryLookup state =
             WildcardBindingUniverse.binaryEntryState(classes, prefixClass);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND
-            || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
+          return Branch.SUPPLIES;
+        }
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = prefixClass;
           return Branch.SUPPLIES;
         }
       }
       for (java.nio.file.Path entry : context.dependencyClasspath()) {
         WildcardBindingUniverse.BinaryLookup state =
             WildcardBindingUniverse.binaryEntryState(entry, prefixClass);
-        if (state == WildcardBindingUniverse.BinaryLookup.FOUND
-            || state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+        if (state == WildcardBindingUniverse.BinaryLookup.FOUND) {
+          return Branch.SUPPLIES;
+        }
+        if (state == WildcardBindingUniverse.BinaryLookup.UNREADABLE) {
+          scanner.lastBinaryLookupFailure = prefixClass;
           return Branch.SUPPLIES;
         }
       }

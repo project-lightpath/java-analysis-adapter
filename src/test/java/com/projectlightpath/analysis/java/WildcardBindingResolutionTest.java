@@ -519,7 +519,12 @@ final class WildcardBindingResolutionTest {
         "package demo;\npublic @interface KafkaListener { String[] topics() default {}; }\n");
     SemanticCallFacts facts = analyzeSpring(root, testRoot, null, null,
         List.of("spring-bean-annotations", "spring-listener-annotations"));
-    assertTrue(entrypoints(facts, "demo.Wildcard#onKafka").isEmpty(),
+    // R11-10: the guard filters on CALLEE — an incorrect admission
+    // produces caller `external Kafka listener` with callee
+    // `demo.Wildcard#onKafka`, which a caller-filtered helper misses.
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("framework_entrypoint"))
+            .noneMatch(item -> "demo.Wildcard#onKafka".equals(item.callee())),
         "the unselected lookalike provably wins the binding: no entrypoint; facts: "
             + facts.frameworkFacts());
   }

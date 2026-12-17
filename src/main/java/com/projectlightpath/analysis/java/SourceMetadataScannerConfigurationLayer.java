@@ -158,9 +158,9 @@ abstract class SourceMetadataScannerConfigurationLayer
     if (Files.isDirectory(entry)) {
       return Files.isRegularFile(entry.resolve(relative));
     }
-    if (!entry.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
-      return false;
-    }
+    // R11-8: the FORMAT-BASED archive contract (the round-10/11
+    // alignment — a readable .zip is consulted exactly like a .jar;
+    // binaryEntryState carries the tri-state for the ladder's consults).
     try (ZipFile archive = new ZipFile(entry.toFile())) {
       return archive.getEntry(relative) != null;
     } catch (IOException error) {
