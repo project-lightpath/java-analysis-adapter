@@ -183,9 +183,11 @@ No existing test was edited.
   after REVIEW_300_01 (2232 + large + 334).
 - `make java-lint`: PASS (0 new findings; 2 baseline findings
   resolved by the change).
-- `make adapter-coverage`: (receipt recorded on push — the merge-
-  blocking CI lane re-runs it; the local run after GREEN_300_01 met
-  the floor: "All coverage checks have been met", 479 classes).
+- `make adapter-coverage`: met the floor after the final folds — "All
+  coverage checks have been met" (479-class bundle under JDK 17, the
+  java25 execution appending to the same exec with the class-id
+  digest guards clean; run at HEAD `3449a830`). The merge-blocking CI
+  lane re-runs it on push.
 
 ## 7. Residuals
 
