@@ -3810,12 +3810,15 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
-        metadata("quarkus-observer-annotations"));
+        metadata("quarkus-cdi-observer-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
     assertEquals(1, entrypoints(facts, "demo.ObsFirst#listen").size(),
         "the observer in a non-final parameter position still applies"
             + " (the parameter boundary is the terminal); facts: "
             + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.ObsFirst#listen").certainty(),
+        "the OBSERVED path's certainty; facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -3839,12 +3842,15 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
-        metadata("quarkus-observer-annotations"));
+        metadata("quarkus-cdi-observer-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
     assertEquals(1, entrypoints(facts, "demo.ObsGeneric#listen").size(),
         "the observer applies after a generic parameter type (the angle"
             + " state is seeded from the block start); facts: "
             + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.ObsGeneric#listen").certainty(),
+        "the OBSERVED path's certainty; facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -3873,7 +3879,7 @@ final class FrameworkEntrypointFactsTest {
         """);
 
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
-        metadata("quarkus-observer-annotations"));
+        metadata("quarkus-cdi-observer-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
     assertTrue(entrypoints(facts, "demo.ObsGuards#masked").isEmpty(),
         "a parameter with no @Observes emits nothing; facts: "
@@ -3884,6 +3890,9 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.ObsGuards#literalMask").size(),
         "the masked literal cannot shift the anchor depths — the second"
             + " parameter's observer applies; facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.ObsGuards#literalMask").certainty(),
+        "the OBSERVED path's certainty; facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -4126,7 +4135,6 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/ImportedContainer.java", """
         package demo;
         import org.springframework.stereotype.Component;
-        import org.springframework.kafka.annotation.KafkaListener;
         import org.springframework.kafka.annotation.KafkaListeners;
         import org.springframework.kafka.annotation.*;
         @Component
@@ -4138,8 +4146,9 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root, SPRING_LISTENER);
     assertEquals(1, entrypoints(facts, "demo.ImportedContainer#onKafka").size(),
         "the explicitly imported canonical container qualifies its"
-            + " contained listener (the strict identity check precedes the"
-            + " wildcard proof); facts: " + facts.frameworkFacts());
+            + " contained WILDCARD-BOUND listener (no explicit KafkaListener"
+            + " import — the strict identity check precedes the wildcard"
+            + " proof); facts: " + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------

@@ -799,6 +799,62 @@ final class WildcardBindingResolutionTest {
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
   }
 
+  /**
+   * R21-9 (the method-scope CONTROL): a VALID TYPE_PARAMETER
+   * annotation on a benign `<T>` — the clause parses (annotation
+   * stripped, T read) and the wildcard @Path is PROVEN. A parser that
+   * abstains on every annotated clause fails this control (the
+   * abstention marker would appear).
+   */
+  @Test
+  void methodAnnotatedTypeParameterControlIsProven() throws IOException {
+    Path root = root("method-type-parameter-control");
+    write(root, "demo/Mark.java",
+        "package demo;\n"
+        + "import java.lang.annotation.*;\n"
+        + "@Target(ElementType.TYPE_PARAMETER)\n"
+        + "public @interface Mark { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @jakarta.ws.rs.GET @Path(\"/items\") <@Mark T> void h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the annotated clause PARSED (the control): T is not Path, the"
+            + " canonical is free — PROVEN, no marker");
+  }
+
+  /**
+   * R21-9 (the owner-scope CONTROL): the same valid annotation on the
+   * owner's `<T>` — the header clause parses and the wildcard @Path
+   * is PROVEN.
+   */
+  @Test
+  void ownerAnnotatedTypeParameterControlIsProven() throws IOException {
+    Path root = root("owner-type-parameter-control");
+    write(root, "demo/Mark.java",
+        "package demo;\n"
+        + "import java.lang.annotation.*;\n"
+        + "@Target(ElementType.TYPE_PARAMETER)\n"
+        + "public @interface Mark { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage<@Mark T> {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the annotated OWNER clause parsed (the control): PROVEN, no"
+            + " marker");
+  }
+
   // ------------------------------------------------------------------
   // RED_264_03 (the CodeRabbit round, PLAN-264-coderabbit): one cell
   // per probe shape. GROUP A: the enclosing-chain walk with
