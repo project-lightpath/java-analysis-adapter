@@ -515,14 +515,18 @@ sources compile afterwards (also `--release 8`, unchanged for them).
    `QualifierAnnotationAutowireCandidateResolver` with no
    meta-annotation link, which this surface cannot see (the CR6
    section's v6 residual names the same escape); documented.
-3. Factory-shaped beans as INJECTION OWNERS and edge-less plain-
-   FactoryBean products: abstained/unprovable (the safe direction — no
-   row is emitted). The false-active case is a caller that registers a
-   PLAIN-NAME dependency without creating the product (round-20
-   correction: a recorded `&widget` edge does NOT match the plain
-   `widget` check — `registerDependentBean` resolves aliases but does
-   not strip `&`, so the `&`-dereference is NOT in this bucket); the
-   row emits `active:true` although the product was never created. A
+3. Factory-shaped beans as INJECTION OWNERS and edge-less
+   non-eager factory products: abstained/unprovable (the safe
+   direction — no row is emitted). Two FALSE-ACTIVE outcomes: a
+   caller that registers a PLAIN-NAME dependency without creating the
+   product (round-20 correction: a recorded `&widget` edge does NOT
+   match the plain `widget` check — `registerDependentBean` resolves
+   aliases but does not strip `&`, so the `&`-dereference is NOT in
+   this bucket), and the late-registration eager-flag case (rounds
+   20-22: a non-lazy eager `SmartFactoryBean` registered after the
+   eager pass reports `active:true` before its product exists — see
+   the dedicated section below); in both, the row emits `active:true`
+   although the product was never created. A
    surface extension for `factoryBeanObjectCache` observation stays
    open for a follow-up (#287; #297 additionally delegates the
    resolution semantics). Spring Data repositories that ARE referenced
