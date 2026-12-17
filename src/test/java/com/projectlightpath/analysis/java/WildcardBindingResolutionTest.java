@@ -2563,9 +2563,22 @@ final class WildcardBindingResolutionTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the boundary ends the slice at the real permits clause:"
             + " Base<@Mark(1 < 2) String> resolves through the"
-            + " paren-shielded depth, the ladder PROVES the binding —"
-            + " a missed boundary would abstain with the marker (the"
-            + " direct differential)");
+            + " paren-shielded depth, the ladder PROVES the binding");
+    // R17: the DIRECT boundary assertion — the returned index is the
+    // clause's position in the raw header, immune to the generic-args
+    // strip (a missed boundary returns -1; the package-name shape
+    // returns the CLAUSE's index, never the package's).
+    String header = "sealed class Usage extends Base<@Mark(1 < 2) String>"
+        + " permits Usage.Child {";
+    int boundary = WildcardBindingUniverse.positionalPermitsIndexForKindGate(header, 0);
+    int expected = header.indexOf(" permits Usage.Child");
+    assertTrue(boundary == expected,
+        "the boundary is the CLAUSE's index [" + expected + "], got ["
+            + boundary + "]");
+    assertTrue(
+        WildcardBindingUniverse.positionalPermitsIndexForKindGate(
+            "class Usage extends Base<@Mark(permits = 1) String> {", 0) < 0,
+        "the annotation-argument permits is shielded by the paren depth");
   }
 
   /**
@@ -2578,10 +2591,15 @@ final class WildcardBindingResolutionTest {
   @Test
   void supplierPathWithPermitsClauseResolvesKind() throws IOException {
     Path root = root("supplier-permits-clause");
+    write(root, "other/Parent.java", """
+        package other;
+        public class Parent {
+          public static @interface Path { String value() default ""; }
+        }
+        """);
     write(root, "other/Holder.java", """
         package other;
-        public sealed class Holder extends Object permits Holder.Child {
-          public static @interface Path { String value() default ""; }
+        public sealed class Holder extends Parent permits Holder.Child {
           public static final class Child extends Holder { }
         }
         """);
@@ -2597,8 +2615,10 @@ final class WildcardBindingResolutionTest {
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the supplier path's kind gate slices the extends clause at"
-            + " the shared permits boundary: the direct member type"
-            + " resolves (TYPE) — NOT wildcard-bound, no marker");
+            + " the shared permits boundary and walks the HIERARCHY:"
+            + " Path lives on Parent (no direct member on Holder), the"
+            + " inherited consult resolves (TYPE) — NOT wildcard-bound,"
+            + " no marker");
   }
 
   /** R14: the comparison fixture is VALID (boolean value, TYPE_USE target) and asserts the boundary directly. */
