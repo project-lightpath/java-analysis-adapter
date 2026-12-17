@@ -2495,7 +2495,111 @@ final class WildcardBindingResolutionTest {
             + " FAILS — UNPROVABLE with the marker");
   }
 
-  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
+  /** R13: `extends permitsBase` — a plain identifier named permitsBase is never the clause keyword. */
+  @Test
+  void permitsNamedIdentifierIsNotTheClause() throws IOException {
+    Path root = root("permits-named-identifier");
+    write(root, "demo/permitsBase.java",
+        "package demo;\npublic class permitsBase {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends permitsBase {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "permitsBase is one identifier, never the clause keyword:"
+            + " permitsBase resolves, its member shadows — SHADOWED");
+  }
+
+  /** R13: the comparison inside an annotation argument never poisons the angle depth — the real permits clause is found. */
+  @Test
+  void comparisonInAnnotationArgumentDoesNotPoisonDepth() throws IOException {
+    Path root = root("comparison-annotation-depth");
+    write(root, "demo/Mark.java",
+        "package demo;\npublic @interface Mark { int value(); }\n");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base<T> {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "}\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api")
+        public sealed class Usage extends Base<@Mark(1 < 2) String>
+            permits Usage.Child {
+          @Path("/items") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          public static final class Child extends Usage { }
+        }
+        """);
+    SemanticCallFacts facts = quarkusRoutes(root, null, null, null);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the `1 < 2` inside the annotation argument never increments the"
+            + " generic depth: the real permits clause ends the slice,"
+            + " Base resolves, its member shadows — SHADOWED");
+  }
+
+  /** R13: an unsearchable ancestor ABOVE the immediate parent — the lookup fails, never reads absent (root-skip discipline). */
+  @Test
+  void unsearchableHigherAncestorIsLookupFailure() throws IOException {
+    Path root = root("unsearchable-higher-ancestor");
+    Path classes = temp.resolve("unsearchable-higher-ancestor/classes");
+    Path top = classes.resolve("top");
+    Path leaf = top.resolve("leaf");
+    java.nio.file.Files.createDirectories(leaf);
+    java.nio.file.Files.writeString(leaf.resolve("demo"), "stub");
+    top.toFile().setExecutable(false, false);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        java.nio.file.Files.isReadable(classes)
+            && !top.toFile().canExecute(),
+        "permission bits are ineffective (privileged user) — the root-skip"
+            + " discipline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("unsearchable-higher-ancestor")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-264")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(leaf)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "an unsearchable ancestor at any depth makes the missing entry"
+            + " unprovable: UNPROVABLE with the marker and the fact-level"
+            + " unreadable_binary_lookup reason");
+    String reasons = facts.frameworkFacts().stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+    assertTrue(reasons.contains("unreadable_binary_lookup:"),
+        "the ancestor failure rides the marker evidence; got [" + reasons + "]");
+  }
+
+  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */  /** GROUP D / CR-…197: an unreadable (corrupt-jar) declared binary input fails the health gate. */
   @Test
   void unreadableBinaryInputFailsHealth() throws IOException {
     Path root = root("unreadable-binary");

@@ -282,6 +282,11 @@ final class WildcardBindingUniverse {
         paren++;
       } else if (current == ')') {
         paren--;
+      } else if (paren > 0) {
+        // R13: an angle bracket inside an annotation argument
+        // (`@Mark(1 < 2)`) must not touch the generic depth — the
+        // comparison never closes with a matching `>`.
+        return;
       } else if (current == '<') {
         angle++;
       } else if (current == '>') {
@@ -315,9 +320,18 @@ final class WildcardBindingUniverse {
     return -1;
   }
 
-  /** True when a real clause follows: whitespace then an identifier start, never a `.` (the package form). */
+  /**
+   * True when a real clause follows: the character IMMEDIATELY past
+   * the keyword is NOT an identifier part (`permitsBase` is one
+   * identifier, never the clause — R13), then whitespace, then an
+   * identifier start, never a `.` (the package form).
+   */
   private static boolean permitsClauseFollows(String header, int index) {
     int after = index + "permits".length();
+    if (after < header.length()
+        && Character.isJavaIdentifierPart(header.charAt(after))) {
+      return false;
+    }
     while (after < header.length()
         && Character.isWhitespace(header.charAt(after))) {
       after++;
@@ -1001,10 +1015,17 @@ static BinaryLookup binaryEntryState(Path entry, String relative) {
     // false). A traversable parent plus a missing entry is ABSENT; an
     // unsearchable parent is the lookup FAILURE.
     if (!Files.exists(entry)) {
-      Path parent = entry.getParent();
-      if (parent != null && Files.exists(parent)
-          && !(Files.isReadable(parent) && Files.isExecutable(parent))) {
-        return BinaryLookup.UNREADABLE;
+      // R13: the NEAREST EXISTING ANCESTOR decides — an unsearchable
+      // ancestor at ANY depth makes the missing entry unprovable (its
+      // children cannot be stat'd); a fully traversable chain plus a
+      // missing entry is the confirmed ABSENCE.
+      Path ancestor = entry.getParent();
+      while (ancestor != null) {
+        if (Files.exists(ancestor)) {
+          return Files.isReadable(ancestor) && Files.isExecutable(ancestor)
+              ? BinaryLookup.ABSENT : BinaryLookup.UNREADABLE;
+        }
+        ancestor = ancestor.getParent();
       }
       return BinaryLookup.ABSENT;
     }
