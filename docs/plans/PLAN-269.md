@@ -515,15 +515,19 @@ sources compile afterwards (also `--release 8`, unchanged for them).
    `QualifierAnnotationAutowireCandidateResolver` with no
    meta-annotation link, which this surface cannot see (the CR6
    section's v6 residual names the same escape); documented.
-3. Factory-shaped beans as INJECTION OWNERS, edge-less plain-
-   FactoryBean products, and `&`-factory-dereference edges (the edge is
-   recorded under the plain name while only the factory was created —
-   the one interaction the inbound-edge inference cannot distinguish):
-   abstained/unprovable respectively; a surface extension for
-   `factoryBeanObjectCache` observation stays open for a follow-up.
-   Spring Data repositories that ARE referenced through product
-   dereference stay observable via the inbound-edge rule (H29b — the
-   demo acceptance carrier).
+3. Factory-shaped beans as INJECTION OWNERS and edge-less plain-
+   FactoryBean products: abstained/unprovable (the safe direction — no
+   row is emitted). The false-active case is a caller that registers a
+   PLAIN-NAME dependency without creating the product (round-20
+   correction: a recorded `&widget` edge does NOT match the plain
+   `widget` check — `registerDependentBean` resolves aliases but does
+   not strip `&`, so the `&`-dereference is NOT in this bucket); the
+   row emits `active:true` although the product was never created. A
+   surface extension for `factoryBeanObjectCache` observation stays
+   open for a follow-up (#287; #297 additionally delegates the
+   resolution semantics). Spring Data repositories that ARE referenced
+   through product dereference stay observable via the inbound-edge
+   rule (H29b — the demo acceptance carrier).
 
 ## Out of scope
 
@@ -615,9 +619,13 @@ registration TIME (before vs after the eager pass) is unobservable
 through the ConfigurableListableBeanFactory read surface. The
 eager-flag path is retained for pre-refresh registrations — the
 overwhelmingly common case (H29a/H29b pin it) — and the
-late-registration shape is delegated to #297 (the factoryBeanObjectCache
-surface the delegation refactor would expose enables a
-non-instantiating product observation).
+late-registration shape is a FALSE-ACTIVE residual (round-24
+distinction: the harness can emit `active:true` even when the product
+was not created — not a safe abstention), tracked in **#287** (the
+`factoryBeanObjectCache` product-observation follow-up); **#297**
+additionally delegates the resolution semantics — the delegation
+refactor would expose the cache surface and enable a non-instantiating
+product observation.
 
 ## Confidence
 

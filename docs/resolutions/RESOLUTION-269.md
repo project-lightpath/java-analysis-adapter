@@ -70,12 +70,15 @@ activeness, or attribution the observed surface does not prove.
    product (round-20 correction: a recorded `&widget` edge does NOT
    match the plain `widget` name — `registerDependentBean` resolves
    aliases but does not strip `&`, so the `&`-dereference is NOT in
-   this bucket); edge-less non-eager factory products; factory-shaped
-   beans as injection owners; the late-registration eager-flag case
-   (rounds 20-22): abstained / unprovable; a `factoryBeanObjectCache`
-   surface extension is the named follow-up (#287; #297
-   additionally delegates the resolution semantics). Referenced Spring Data repositories stay observable
-   (H29b — the demo acceptance carrier).
+   this bucket), and the late-registration eager-flag case (rounds
+   20-22): both FALSE-ACTIVE outcomes — an emitted `active:true` that
+   is not a product-creation observation — not abstentions (round-24
+   distinction). Edge-less non-eager factory products and
+   factory-shaped beans as injection owners remain the safe ABSTENTION
+   cases (no row). A `factoryBeanObjectCache` surface extension is
+   the named follow-up (#287; #297 additionally delegates the
+   resolution semantics). Referenced Spring Data repositories stay
+   observable (H29b — the demo acceptance carrier).
 4. The `.$Proxy` generated-name pattern over-matches a legal user class
    named `$ProxyN` in an app package (implementation-review INFO):
    safe-direction abstention, documented in the harness javadoc.
