@@ -456,16 +456,63 @@ final class WildcardBindingResolution {
       return false;
     }
     String source = innermost.source();
+    String selectedType = SourceMetadataScanner.annotationType(source);
+    // R18-6: the SELECTED container's EXACT identity decides in every
+    // branch — (a) the annotation type IS a canonical FQN; (b) the
+    // simple name with a single-type import of a canonical FQN of that
+    // simple name; (c) the simple name with a PROVEN wildcard binding.
+    // Prefix matching and simple-name FQN membership are GONE (a
+    // same-package user `@KafkaListeners` or an `@KafkaListenersExtra.
+    // KafkaListeners` prefix never qualifies).
     for (String canonicalContainer : query.containerCanonicalNames()) {
-      if (source.startsWith("@" + canonicalContainer)
-          || ("@" + canonicalContainer + " ").regionMatches(
-              0, source, 0, Math.min(source.length(), canonicalContainer.length() + 2))) {
+      if (selectedType.equals(canonicalContainer)) {
         return true;
       }
     }
-    if (explicitlyImportedCanonicalContainer(query, file, innermost)) {
-      return true;
+    String containerSimple = query.containerNames().iterator().next();
+    if (selectedType.equals(containerSimple)) {
+      if (explicitlyImportedCanonicalContainer(query, file, innermost)) {
+        return true;
+      }
+      return adjudicate(
+          new Site(scanner, file, query.owner(), query.block(),
+              query.headerScoped(), query.headerScoped(), query.method()),
+          containerSimple, query.containerCanonicalNames())
+          == Verdict.PROVEN_CANONICAL;
     }
+    return false;
+  }
+
+  /**
+   * R18-6/(b): the simple-spelled SELECTED container with an explicit
+   * import of the exact canonical FQN of that simple name.
+   */
+  private static boolean explicitlyImportedCanonicalContainer(
+      OccurrenceQuery query,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.AnnotationOccurrence container) {
+    String containerSimple = query.containerNames().iterator().next();
+    if (!SourceMetadataScanner.annotationType(container.source())
+        .equals(containerSimple)) {
+      return false;
+    }
+    for (String imported : SourceMetadataScanner.importedTypes(containerSimple, file)) {
+      if (query.containerCanonicalNames().contains(imported)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * R18-6/(c): unused stub removed — the wildcard proof reads the
+   * SELECTED container's type directly in the caller.
+   */
+  private static boolean unusedContainerStub() {
+    return false;
+  }
+
+  /** placeholder to keep the old code shape during the splice
     return adjudicate(
         new Site(scanner, file, query.owner(), query.block(),
             query.headerScoped(), query.headerScoped(), query.method()),

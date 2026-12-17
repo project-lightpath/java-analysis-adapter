@@ -143,6 +143,18 @@ final class WildcardBindingSuppliers {
     if (memberKind != StaticImportKind.FIELD_OR_ERROR) {
       return memberKind;
     }
+    // R18-7: a resolved superclass with its OWN extends/implements
+    // clause keeps the level-two-and-beyond inherited set
+    // UNENUMERABLE — a member type declared there (the Grand shape)
+    // still binds through the single-static import, so the kind gate
+    // ABSTAINS (UNKNOWN), never the FIELD_OR_ERROR fall-through that
+    // ignores a live type import. Mirrors firstNameVerdict's abstention.
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(resolved.file(), resolved.declaredName()));
+    if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends") >= 0
+        || SourceMetadataScanner.keywordIndexAfter(superHeader, "implements", 0) >= 0) {
+      return StaticImportKind.UNKNOWN;
+    }
     return StaticImportKind.FIELD_OR_ERROR;
   }
 

@@ -475,7 +475,7 @@ final class WildcardBindingUniverse {
       return declared == null
           ? TypeResolution.noneOf() : TypeResolution.hitOf(new ResolvedType(qualified.get(), declared));
     }
-    TypeResolution lexical = lexicalScopeType(scanner, file, level, spelling);
+    TypeResolution lexical = lexicalScopeType(scanner, file, level, spelling, inProgress);
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
     }
@@ -527,7 +527,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
-      String spelling) {
+      String spelling,
+      java.util.Set<String> inProgress) {
     Optional<SourceMetadataScannerState.SourceFile> prefixFile =
         resolveQualified(scanner, prefix);
     if (prefixFile.isEmpty()) {
@@ -564,7 +565,7 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     TypeResolution superResolution =
-        fullUniverseTypeFile(scanner, prefixFile.get(), declared, names.get(0));
+        fullUniverseTypeFile(scanner, prefixFile.get(), declared, names.get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return TypeResolution.abstainOf();
     }
@@ -604,7 +605,7 @@ final class WildcardBindingUniverse {
         // through the prefix's superclass (never a fabricated
         // `Holder$Base` when Base lives on Parent). Unresolvable ⇒ the
         // abstention.
-        return staticImportMemberResolution(scanner, file, prefix, spelling);
+        return staticImportMemberResolution(scanner, file, prefix, spelling, inProgress);
       }
       if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
         return TypeResolution.abstainOf();
@@ -625,7 +626,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      String spelling) {
+      String spelling,
+      java.util.Set<String> inProgress) {
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(scanner, file, level);
     if (chain == null) {
@@ -641,7 +643,8 @@ final class WildcardBindingUniverse {
         return TypeResolution.hitOf(direct.get());
       }
       TypeResolution inherited =
-          enclosingInheritedScopeType(scanner, file, enclosingDeclared, spelling);
+          enclosingInheritedScopeType(scanner, file, enclosingDeclared, spelling,
+              inProgress);
       if (inherited.abstain() || inherited.resolved() != null) {
         return inherited;
       }
@@ -686,7 +689,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
-      String spelling) {
+      String spelling,
+      java.util.Set<String> inProgress) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, enclosingDeclared));
     int extendsIndex =
@@ -706,7 +710,7 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     TypeResolution superResolution =
-        fullUniverseTypeFile(scanner, file, enclosingDeclared, names.get(0));
+        fullUniverseTypeFile(scanner, file, enclosingDeclared, names.get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return TypeResolution.abstainOf();
     }
