@@ -308,6 +308,20 @@ behind-commits from main (the #299/#296 merges). All three gates
 green on the merged tree; the five rate-limit-bounced replies
 re-sent.
 
+**Round 9 (the verification pass on the round-8 tree)**: four folds —
+the `permits` boundary is depth-aware (topLevelKeywordIndex, the
+`@Mark(permits = 1)` argument cannot end the extends slice); the deep
+binary-lookup failure rides the marker evidence's fact-level
+diagnostics (a per-adjudication scanner slot,
+`unreadable_binary_lookup:<relative>`, appended by
+universeHealthReasons — the GROUP D ruling, asserted by the
+root-skip-discipline cell); the stale tri-state comment corrected
+(a replacement that briefly swallowed binaryEntryEnumerable — caught
+by the compile gate and restored); and the two cell hardenings (the
+871-cell route assertion, the same-name body call in the anchor
+cell). All three gates green on the final tree; all five threads
+replied inline quoting the hash.
+
 **Round-4 residuals (owner-flagged alongside CR-…954 and §1a)**: (1)
 the STRICT scan's value-occurrence admission
 (`canonicalAnnotationOccurrences`, 12 call sites across the
