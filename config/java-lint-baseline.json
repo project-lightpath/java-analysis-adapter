@@ -143,8 +143,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "87366e95868943b8827ab63885e4845a82c93505c1fce50e15d9b8571e7a79fc",
-        "rationale": "#264 CodeRabbit rounds 4-8: the class-level cyclomatic complexity (181) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
+        "fingerprint": "266598001126d65ff3249561cd869c236ce6085b3cbd71240e69eb9ada8ae84a",
+        "rationale": "#264 CodeRabbit rounds 4-13: the class-level cyclomatic complexity (226) rides the same degenerate-TCC all-static shape as the GodClass entry above \u2014 the universe consults are one protocol over one walk; measured under the pinned Temurin 17."
       },
       {
         "classification": "config-noise",
