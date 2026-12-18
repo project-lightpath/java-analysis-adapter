@@ -17233,7 +17233,106 @@ final class FrameworkEntrypointFactsTest {
         "the kept extra fact is POSSIBLE, never a false DEFINITE; "
             + "facts: " + facts.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D6, thread 4923679865's observer-side sibling —
+  // the DEFAULT disposition): the inactive-child boundary. Probe
+  // receipt P4 (run on main, 2026-12-17): an inactive child still
+  // witnessed the base's observer keys.
+  // ------------------------------------------------------------------
+
+  /**
+   * C11 (#301 D6, RED on main — probe P4): a child whose candidate
+   * row is {@code active=false} contributes NO witness — the base's
+   * inherited observer does not emit through an inactive bean (the
+   * DROP choice, mirroring the injection channel's ruling 4925229439;
+   * fail-open on absent rows, null-active rows, and active rows).
+   * The kept-fact controls assert certainty where a fact survives.
+   */
+  @Test
+  void inactiveChildDoesNotWitnessObserverKeys() throws IOException {
+    Path root = quarkusRoot("quarkus-301n/src/main/java");
+    write(root, "demo/Base301n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301n {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301n extends Base301n { }
+        """);
+
+    assertTrue(entrypoints(analyzeWithCandidate(
+            root, "c-inactive", Boolean.FALSE), "demo.Base301n#onEvt").isEmpty(),
+        "an INACTIVE child contributes no witness — the base's observer "
+            + "does not emit through a bean the container will not "
+            + "create (DROP, never POSSIBLE-retention); facts: "
+            + analyzeWithCandidate(root, "c-inactive", Boolean.FALSE)
+                .frameworkFacts());
+
+    SemanticCallFacts active =
+        analyzeWithCandidate(root, "c-active", Boolean.TRUE);
+    assertEquals(1, entrypoints(active, "demo.Base301n#onEvt").size(),
+        "an ACTIVE child still witnesses; facts: " + active.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(active, "demo.Base301n#onEvt").certainty(),
+        "the kept fact's certainty is asserted; facts: "
+            + active.frameworkFacts());
+
+    assertEquals(1, entrypoints(
+            analyzeWithCandidate(root, "c-null", null),
+            "demo.Base301n#onEvt").size(),
+        "a NULL-active row fails OPEN — the witness stays; facts: "
+            + analyzeWithCandidate(root, "c-null", null).frameworkFacts());
+
+    assertEquals(1, entrypoints(
+            analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER),
+            "demo.Base301n#onEvt").size(),
+        "NO row fails OPEN — the witness stays (the standing no-row "
+            + "cells' semantics); facts: "
+            + analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER)
+                .frameworkFacts());
+  }
+
+  /**
+   * The #301 D6 harness form: one candidate row for the child type
+   * with a controllable {@code active} value (null omits the value).
+   */
+  private SemanticCallFacts analyzeWithCandidate(
+      Path sourceRoot, String candidateId, Boolean active) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0",
+            List.of(new AnalysisContext.BindingCandidateMetadata(
+                candidateId, "demo.Child301n", List.of(), List.of(), "class",
+                null, null, null, List.of(), List.of(), active, false, false,
+                "src/main/java/demo/Child301n.java", null)),
+            List.of(), List.of()));
+    builder.frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+        "quarkus-cdi-observer-annotations", "source_annotations",
+        AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
 }
+
 
 
 
