@@ -325,7 +325,7 @@ static boolean hasModifier(String block, String modifier) {
    * wildcard-import producer (the DDbGR inversion, K143's first half).
    */
   static boolean cdiProducerAnnotation(
-      SourceFile file, String ownerTypeName, String block) {
+      SourceMetadataScanner scanner, SourceFile file, String ownerTypeName, String block) {
     // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
     // importsCdiProducer tolerates whitespace before the ';' (its
     // own `\s*;` tail); the old substring check disarmed the guard on the spaced
@@ -357,8 +357,22 @@ static boolean hasModifier(String block, String modifier) {
         .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
             .noneMatch(outer -> outer.start() < type.start()
                 && type.start() < outer.end()));
+    // #302 D4 (k182b): an INHERITED member type named Produces shadows
+    // the import at the producer admit too (JLS 6.4.1: inherited member
+    // types sit ABOVE a single-type import — the #301 D5 discipline
+    // applied to the producer walk, BOTH import paths at once through
+    // this one conjunct; BODY-scoped IncludingSelf: the producer
+    // METHOD's declaring type is the owner, so the owner's own
+    // single-level inherited members are in scope, JLS 6.3). The
+    // scanner-armed consult follows the engine precedent; an
+    // unresolvable level contributes NO names (fail direction: the
+    // shadow cannot fire, the admit keeps its pre-#302 answer — never
+    // fabrication). Multi-level and implements-clause namesakes stay
+    // the receipted FLPATH-5124 residual.
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
-        || (wildcardCdiImporter && topLevelProduces);
+        || (wildcardCdiImporter && topLevelProduces)
+        || (scanner != null && InheritedMemberNames.inheritedMemberTypeNames(
+                scanner, file, ownerTypeName, true).contains("Produces"));
     return annotationOccurrences(block, "Produces").stream()
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
