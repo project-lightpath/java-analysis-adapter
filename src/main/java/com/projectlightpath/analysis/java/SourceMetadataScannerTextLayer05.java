@@ -21,20 +21,18 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 static boolean importsCdiProducer(SourceFile file) {
     // #300: ws-qualified imports are legal Java (JLS 6.5.2) and resolve
     // like the compact spelling; the capture is normalized (whitespace is
-    // always dot-adjacent) before the table lookups. REVIEW_300_01
-    // (finding 1): possessive throughout — the non-possessive copy HANGS
-    // on tight-dot failure input; the `*` rides in the tail class so the
-    // single pattern spans explicit and on-demand bodies (the pre-#300
-    // optional `.*` group, same capture semantics).
-    // #302 D5 (thread 4950954389, k197/k198): the segment classes carry
-    // \\p{javaIdentifierIgnorable} — identifier-ignorables are ignored
-    // WITHIN identifiers (JLS 3.3/3.8; \\u200C is both ignorable and
-    // identifier-part), so EVERY segment including the FINAL one
-    // tolerates them; normalizeAnnotationText strips them before the
-    // table lookups (normalize-before-precedence). NEVER
-    // \\p{javaJavaIdentifierPart}: a substantive suffix (U+0301) is a
-    // DIFFERENT type and must keep declining (the k198 negative
-    // control). The walk-local arms staying ASCII is the #246 receipt.
+    // always dot-adjacent) before the table lookups. The `*` rides in
+    // the segment classes so the single pattern spans explicit and
+    // on-demand bodies (the pre-#300 optional `.*` group, same capture
+    // semantics). #340 CR3 (thread 4981861849): the ONE parser joins
+    // the forward token scan (see CDI_PRODUCER_IMPORT below) — the
+    // k198 name-distinctness control is UNCHANGED by the class
+    // switch: a substantive mark (U+0301) is ACCEPTED in a capture
+    // (legal identifier part, as the former \p{M} already was) and
+    // normalizeAnnotationText still strips only IGNORABLES, so
+    // `cafe\u0301` and `café` stay DIFFERENT names at every
+    // comparison (normalize-before-precedence). The walk-local arms
+    // staying ASCII is the #246 receipt.
     CdiProducerImports imports = cdiProducerImports(file);
     if (imports.explicitOther()) {
       return false;
@@ -47,28 +45,28 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
   private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
-      // #340 CR1 (threads 4980952633 + 4980952571): the segment classes
-      // are the JLS 3.8 shapes (a conservative superset of
-      // Character.isJavaIdentifierStart/Part: \p{L}\p{N}_$\p{Sc}\p{M})
-      // so non-ASCII identifiers such as `café` are VISIBLE. `.` rides
-      // ONLY in the FIRST (possessive) class — a compact body parses
-      // whole (the REVIEW_300_01 2000-dot receipt) — and the
-      // repetition tails are DELIBERATELY dot-free: PROBE RECEIPT
-      // (REVIEW_340_CR1_2): with `.` in the tail classes beside the
-      // inter-segment alternation, a FAILING match saturates the
-      // {0,64} bound and backtracks super-linearly (~2^k beyond
-      // saturation; `import a` + " . "×130 exceeded 150s; the
-      // possessive tail alone does NOT cure it — the pre-existing
-      // extractImportedNames `*+` shape hangs identically). With the
-      // tails dot-free, every spaced dot is consumed by exactly ONE
-      // alternation branch — the failing match is LINEAR (0-1ms at
-      // " . "×2000, probe-receipted) — and a >64-SPACED-dot import is
-      // dropped by the parser and fail-closed by the arbiter's
-      // unparsedImportMentions guard (never proof of no shadow — the
-      // thread's own second sentence). The continuation tail stays
-      // POSSESSIVE throughout (thread 4980952633).
-      "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.*\\p{javaIdentifierIgnorable}]*+"
-          + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]++){0,64})\\s*;");
+      // #340 CR3 (thread 4981861849, both sub-findings): ONE FORWARD
+      // TOKEN SCAN, the extractOnDemandImportPackages twin — the
+      // segment classes ARE Java's own identifier classes
+      // (\p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart},
+      // Character.isJavaIdentifierStart/Part semantics: connector
+      // punctuation U+203F and letter numbers U+2163 included) with
+      // `*` riding the part positions (the on-demand body REQUIRES
+      // it). Dot rides in NO segment class: every dot is consumed by
+      // exactly ONE possessive `\s*\.\s*` alternation, UNBOUNDED —
+      // compact, spaced, and first-dot-spaced bodies of ANY dot
+      // count parse whole (the former dot-in-first-class +
+      // {0,64}-tail shape dropped a first-dot-spaced 65-dot line).
+      // No backtracking: segment classes disjoint from `\s`/`.`/
+      // `*`, a failing match is a single linear pass (the tightDot
+      // probes, spaced twins included, @Timeout-pinned; the former
+      // REVIEW_340_CR1_2 super-linear receipt was the dot-in-tail
+      // AMBIGUITY — both the class and the alternation could eat a
+      // dot — which the disjoint forward scan removes by
+      // construction).
+      "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
+          + "(?:\\s*+\\.\\s*+"
+          + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;");
 
   /** One parsed CDI-producer import decision (the shared parser's flags). */
   private record CdiProducerImports(

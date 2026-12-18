@@ -77,30 +77,36 @@ static Set<String> onDemandImportPackages(SourceFile sourceFile) {
 
   /** Parses explicit import names once per file. */
 static List<String> extractImportedNames(String source) {
-    Matcher matcher = Pattern.compile(// REVIEW_300_01 (impl-review finding 1): every quantifier POSSESSIVE — a
-    // non-possessive copy HANGS on tight-dot failure input (`import a` +
-    // `.a`×2000 with no `;`, probe-killed at 20s); the possessive failure
-    // is linear, and on-demand `.*` lines fail the required `;` at `*`
-    // exactly as the pre-#300 pattern did.
-    // #302 D5 (REVIEW_302_4 finding 5): the widened segment classes carry
-    // \p{javaIdentifierIgnorable} (every segment — the k198 shapes) but
-    // DELIBERATELY NOT `*` — the on-demand-`.*`-fails-the-`;`-at-`*`
-    // invariant is LOAD-BEARING prose (an on-demand line must never
+    Matcher matcher = Pattern.compile(// #340 CR3 (thread 4981861849, both
+    // sub-findings): ONE FORWARD TOKEN SCAN — possessive identifier
+    // segments, dot-free, joined by a possessive `\s*\.\s*`
+    // alternation, UNBOUNDED (the former {0,64} repetition bound is
+    // GONE: a qualified import is recognized regardless of dot count
+    // or where the whitespace sits — only the first dot spaced,
+    // compact, fully spaced; the former dot-in-first-class shape
+    // dropped a first-dot-spaced 65-dot line). No backtracking: the
+    // segment classes are disjoint from `\s` and `.`, so a failing
+    // match is a single linear pass (the tightDot probes, incl. the
+    // spaced 2000-segment twins, @Timeout-pinned).
+    // The identifier classes ARE Java's own —
+    // \p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart}
+    // (Character.isJavaIdentifierStart/Part semantics: connector
+    // punctuation U+203F and letter numbers U+2163 included; the
+    // PACKAGE pattern precedent). Ignorables ride INSIDE the part
+    // class (isJavaIdentifierPart admits them) and
+    // normalizeAnnotationText strips them post-capture. NARROWING vs
+    // the former \p{L}\p{N}_$\p{Sc}\p{M} superset: No (other numbers)
+    // and Me (enclosing marks) drop out — never legal identifier
+    // parts, so such a line is a compile error anyway and the
+    // unparsedImportMentions guard fails closed on the drop. `*`
+    // STAYS OUT of every segment class: the on-demand `.*` line fails
+    // the `\s*;` tail exactly as before (an on-demand line must never
     // become an explicit import name), and
     // AnnotationSurfaceWildcard:272 reads
     // importedTypes(...).isEmpty() as PROOF of "no explicit import".
-    // normalizeAnnotationText strips the ignorables post-capture.
-    // #340 CR1 (thread 4980952571): the identifier classes are the
-    // JLS 3.8 shapes (\p{L}\p{N}_$\p{Sc}\p{M} — non-ASCII identifiers
-    // such as `café` are VISIBLE to the veto arms). `.` rides ONLY in
-    // the FIRST (possessive) class — a compact body parses whole —
-    // and the repetition tails are DELIBERATELY dot-free (the
-    // CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
-    // dot-in-tail beside the alternation is the super-linear
-    // failing-match source); a >64-SPACED-dot import is dropped and
-    // the arbiter's unparsedImportMentions guard declines a relevant
-    // dropped line (fail-closed).
-    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})\\s*;")
+    "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
+        + "(?:\\s*+\\.\\s*+"
+        + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
@@ -111,27 +117,20 @@ static List<String> extractImportedNames(String source) {
 
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
-    Matcher matcher = Pattern.compile(// REVIEW_300_01 (finding 1): possessive throughout (see above). The `*`
-    // rides IN the tail class so the maximal match spans the whole
-    // `package.*` body — the required `;` anchors the line, and the
-    // `.*` suffix is validated post-match (an explicit import that does
-    // not end in `.*` is skipped here, preserving the on-demand-only
-    // semantics of the pre-#300 pattern).
-    // #302 D5: the segment classes carry \p{javaIdentifierIgnorable}
-    // (every segment; the `*` already rides in the tail class here —
-    // the on-demand body REQUIRES it).
-    // #340 CR1 (threads 4980952571 + 4980952633): the identifier
-    // classes are the JLS 3.8 shapes (non-ASCII packages such as
-    // `café.*` are VISIBLE; the `*` stays — the on-demand body
-    // REQUIRES it). `.` rides ONLY in the FIRST (possessive) class —
-    // a compact body parses whole (the REVIEW_300_01 2000-dot
-    // receipt) — and the repetition tails are DELIBERATELY dot-free
-    // (the CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
-    // dot-in-tail beside the alternation is the super-linear
-    // failing-match source; a >64-SPACED-dot import is dropped and
-    // the arbiter's unparsedImportMentions guard declines). The
-    // continuation tail stays POSSESSIVE (thread 4980952633).
-    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.*\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]++){0,64})\\s*;")
+    Matcher matcher = Pattern.compile(// #340 CR3 (thread 4981861849): the
+    // on-demand twin of the forward token scan (see
+    // extractImportedNames for the class receipts) — the segment
+    // classes carry `*` because the on-demand body REQUIRES it: the
+    // maximal capture spans the whole `package.*` body, validated by
+    // the required `;` and the endsWith(".*") check (an explicit
+    // import in the same capture is skipped, the pre-#300 semantics).
+    // Possessive segments + possessive inter-segment alternation, dot
+    // in NO segment class, unbounded repetitions — compact, spaced,
+    // and first-dot-spaced bodies of ANY dot count parse whole, and
+    // the failing match is linear (the tightDot spaced probes).
+    "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
+        + "(?:\\s*+\\.\\s*+"
+        + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {

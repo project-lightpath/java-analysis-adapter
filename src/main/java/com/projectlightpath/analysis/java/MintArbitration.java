@@ -72,28 +72,28 @@ final class MintArbitration {
    */
   private static final java.util.regex.Pattern SINGLE_STATIC_IMPORT =
       java.util.regex.Pattern.compile(
-          // #340 CR1 (threads 4980952571 + 4980952633): the identifier
-          // classes are the JLS 3.8 shapes (a conservative superset of
-          // Character.isJavaIdentifierStart/Part: \p{L}\p{N}_$\p{Sc}\p{M})
-          // so non-ASCII identifiers such as `café` are VISIBLE. `.`
-          // rides ONLY in the FIRST (possessive) class — a compact
-          // body parses whole, so compact dots never consume a
-          // {0,64} repetition (the bot's 65-dot ask) — and the
-          // repetition tails are DELIBERATELY dot- and star-free (the
-          // CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
-          // dot-in-tail beside the alternation is the super-linear
-          // failing-match source, and `*` keeps the static-on-demand
-          // form `import static x.Inject.*;` failing the `\s*;` tail
-          // — it ADMITS VACUOUSLY, JLS 6.4.1; k202/k202b pin the
-          // vacuity). A >64-SPACED-dot import is dropped by the
-          // parser and the unparsedImportMentions fail-closed guard
-          // declines the admit (never treated as proof the marker is
-          // unshadowed). NEVER widen extractImportedNames itself —
-          // every importedTypes consumer rides it.
+          // #340 CR3 (thread 4981861849, both sub-findings): the forward
+          // token scan, the extractImportedNames twin — the segment
+          // classes ARE Java's own identifier classes
+          // (\p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart}:
+          // connector punctuation U+203F and letter numbers U+2163
+          // included), dot- and star-free, joined by a possessive
+          // `\s*\.\s*` alternation, UNBOUNDED: compact, spaced, and
+          // first-dot-spaced holder names of ANY dot count parse
+          // whole (the bot's 65-dot compact AND first-dot-spaced
+          // asks), and the failing match is a single linear pass
+          // (disjoint classes, the tightDot probes). `*` stays OUT of
+          // the segments so the static-on-demand form
+          // `import static x.Inject.*;` fails the `\s*;` tail — it
+          // ADMITS VACUOUSLY, JLS 6.4.1; k202/k202b pin the vacuity,
+          // and the unparsedImportMentions fail-closed guard still
+          // declines a genuinely dropped relevant line. NEVER widen
+          // extractImportedNames itself — every importedTypes
+          // consumer rides it.
           "(?m)\\bimport\\s+static\\s+"
-              + "([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.\\p{javaIdentifierIgnorable}]*+"
-              + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)"
-              + "[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})"
+              + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
+              + "(?:\\s*+\\.\\s*+"
+              + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"
               + "\\s*;");
 
   /**
