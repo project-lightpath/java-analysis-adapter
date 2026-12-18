@@ -341,10 +341,13 @@ final class MintArbitration {
    * compilation unit can bind (#340 CR1, threads 4980952594/4980952609):
    * <ul>
    * <li>OWN declarations: the matched member type must be ACCESSIBLE
-   *     from the requesting unit (public, or package-private within
-   *     the same package) and STATIC (declared static, or a member of
-   *     an interface — implicitly static, JLS 9.5). A private or
-   *     non-static member annotation is INACCESSIBLE to the import —
+   *     from the requesting unit (public — explicit, or implicit when
+   *     immediately owned by an interface, JLS §9 — or
+   *     package-private/protected within the same package, JLS 6.6.1)
+   *     and STATIC (declared static, a nested interface — annotation
+   *     interfaces included — or interface-owned, all implicitly
+   *     static, JLS §9). A private or non-static class-owned member
+   *     annotation is INACCESSIBLE to the import —
    *     the import binds the accessible FIELD instead and never
    *     vetoes.
    * <li>INHERITED member types: the #301 D5 machinery
@@ -391,6 +394,25 @@ final class MintArbitration {
    * modifier text sits BEFORE the declaration keyword
    * ({@code TypeInfo.start()} anchors there), so the header is the
    * backward slice to the preceding statement boundary.
+   * <ul>
+   * <li>#340 CR3 (thread 4981861818): a member type IMMEDIATELY owned
+   *     by an interface is implicitly PUBLIC (JLS §9) — the access
+   *     decision applies it before the modifier arithmetic.
+   * <li>#340 CR3 (thread 4981861823): a PROTECTED member type is
+   *     accessible within the declaring package (JLS 6.6.1) — the
+   *     same-package branch excludes only PRIVATE; cross-package
+   *     package-private and protected stay inaccessible.
+   * <li>#340 CR3 (thread 4981861837): a nested interface — annotation
+   *     interfaces included, which render kind "interface" in the
+   *     TYPE_DECLARATION kind group — is implicitly STATIC (JLS §9)
+   *     with no static token; the matched type's own kind decides
+   *     first, then the IMMEDIATE owner's (an enclosing interface
+   *     makes its member types implicitly static too — the former
+   *     any-containing probe over-accepted staticness for deeper
+   *     nesting, an over-veto in the safe direction, now exact).
+   * <li>Class-owned private members stay inaccessible in every
+   *     package (the k350 negative control).
+   * </ul>
    */
   private static boolean staticImportableMemberType(
       SourceMetadataScannerState.SourceFile requestingFile,
@@ -409,32 +431,36 @@ final class MintArbitration {
     String header = source.substring(boundary, type.start());
     boolean samePackage = holderFile.packageName()
         .equals(requestingFile.packageName());
-    boolean accessible = SourceMetadataScanner.hasModifier(header, "public")
+    boolean accessible = enclosingTypeIsInterface(holderFile, type)
+        || SourceMetadataScanner.hasModifier(header, "public")
         || (samePackage
-            && !SourceMetadataScanner.hasModifier(header, "private")
-            && !SourceMetadataScanner.hasModifier(header, "protected"));
+            && !SourceMetadataScanner.hasModifier(header, "private"));
     if (!accessible) {
       return false;
     }
     if (SourceMetadataScanner.hasModifier(header, "static")) {
       return true;
     }
-    // A member type of an interface (or @interface) is implicitly
-    // static (JLS 9.5) — the enclosing declaration's kind decides.
-    return enclosingKindIsInterface(holderFile, type.start());
+    // A nested interface (annotation interfaces included — they render
+    // kind "interface") is implicitly static (JLS §9); an immediately
+    // interface-owned member type is too.
+    return "interface".equals(type.kind())
+        || enclosingTypeIsInterface(holderFile, type);
   }
 
-  /** Whether the type enclosing one offset is an interface kind. */
-  private static boolean enclosingKindIsInterface(
-      SourceMetadataScannerState.SourceFile file, int offset) {
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (type.start() < offset && offset < type.end()
-          && "interface".equals(type.kind())) {
-        return true;
-      }
-    }
-    return false;
+  /**
+   * Whether the member type's IMMEDIATE enclosing type is an
+   * interface kind (#340 CR3, thread 4981861818 — "immediate
+   * interface ownership"; annotation interfaces render kind
+   * "interface" in the TYPE_DECLARATION kind group, so one kind check
+   * covers both).
+   */
+  private static boolean enclosingTypeIsInterface(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    SourceMetadataScannerState.TypeInfo enclosing =
+        SourceMetadataScanner.enclosingType(file, type);
+    return enclosing != null && "interface".equals(enclosing.kind());
   }
 
   /** True when a scanned file's top-level type IS the holder. */
