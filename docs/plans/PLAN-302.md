@@ -7,8 +7,9 @@ the InheritedInjectionKeys hoist) are SUPERSEDED by the owner ruling
 (issuecomment on #302, 2026-12-17): rebuild fresh, never transplant from the
 closed PR #280 tree. The behavior inventory below is the indicative contract.
 
-Revision 3 — REVIEW_302_1 (11 findings, 4 rulings) + REVIEW_302_2 (7
-findings: 1 CRITICAL, 3 MAJOR, 3 MINOR) folded.
+Revision 4 — REVIEW_302_1 (11 findings, 4 rulings) + REVIEW_302_2 (7
+findings: 1 CRITICAL, 3 MAJOR, 3 MINOR) + REVIEW_302_3 (7 findings:
+1 CRITICAL, 2 MAJOR, 4 MINOR) folded.
 
 ## Preflight census (verified on main @ a0539686; line cites approximate ±1)
 
@@ -125,14 +126,22 @@ conjunct of the full six shadows it:
     `import static x.Outer.Inject;`). DETECTION IS A DEDICATED PROBE IN
     MintArbitration (REVIEW_302_2 finding 1, CRITICAL): `importedTypes`/
     `extractImportedNames` CANNOT see static imports — verified by run, all
-    three `import static ...` forms are invisible to it. The probe pattern
-    is `import\s+static\s+<qualified-name>\.Inject\s*;` (single-static,
-    TYPE form only): the member-static form (`import static
-    x.Inject.REGION;` — imports the name REGION, not the type) and the
-    static-on-demand form (`import static x.Inject.*;` — never shadows,
-    JLS 6.4.1) are EXCLUDED and ADMIT VACUOUSLY (invisible to every
-    matcher — the k202/k203 cells pin that vacuity explicitly so a future
-    extractImportedNames widening cannot silently flip them). NEVER widen
+    three `import static ...` forms are invisible to it. The probe
+    pattern is `import\s+static\s+<qualified-name>` ending in the simple
+    name `Inject` at the `\s*;` tail (single-static, TYPE form only) —
+    and it ADOPTS THE FAMILY'S inter-segment `\s*\.\s*` alternation
+    (REVIEW_302_3 finding 3: `import static x . Outer . Inject ;` is
+    legal Java; a bare `\.Inject` misses the spaced form → vacuous ADMIT
+    of a shadowed `@Inject`, the primary bug class). The member-static
+    form (`import static x.Inject.REGION;` — imports the name REGION, not
+    the type) and the static-on-demand form (`import static x.Inject.*;`
+    — never shadows, JLS 6.4.1) are EXCLUDED and ADMIT VACUOUSLY
+    (invisible to every matcher — the k202/k202b cells pin that vacuity
+    explicitly so a future extractImportedNames widening cannot silently
+    flip them). The single-static FIELD form (`import static
+    x.Fields.Inject;` where `Inject` is a static FIELD) is textually
+    indistinguishable from the TYPE form and declines — a receipted
+    decline-direction residual (Residuals). NEVER widen
     extractImportedNames itself — that ripples through every importedTypes
     consumer. The probe's tail joins the D5(i) sweep (a SIXTH tail) with
     the same ignorable-tolerant segment classes and the same
@@ -151,29 +160,43 @@ cells (REVIEW_302_1 finding 2):
   the COMPILE CONFLICT (JLS 7.5.1/6.4.1, the §11.2 record) — receipt only.
 Both cells pinned explicitly (k206 boundary tails).
 
-### D1 marker — the wildcard-admit mint carries a visibility-only abstention marker (REVIEW_302_2 finding 2)
+### D1 marker — the wildcard-admit mint carries a DEDICATED visibility-only wildcard channel (REVIEW_302_2 finding 2, corrected by REVIEW_302_3 finding 1)
 
-The wildcard-admit mint attaches a visibility-only
-`JavacAbstentionEvidence` marker (`injection_wildcard_ambiguous`), mirroring
-`AnnotationSurfaceWildcard.markerCode`'s per-kind trust-and-mark precedent
-(:215-233) — same unprovable shape (simple present, canonical on-demand
-present, no explicit import, no in-file namesake; the same-package/
-unscanned-CU and foreign-on-demand bindings unprovable), same "make the
-manifestation loud" principle (:244-247). Visibility-only: marked facts keep
-their textual values, certainty, status, limitation, and ID (the #209
-channel contract); the #202 caps fire exactly as before. The injection mint
-already carries the JavacAbstentionEvidence channel (qualifier declines
-ride InjectionPoint), so the marker rides the SAME slot — no new plumbing.
-The foreign on-demand ambiguity (`import jakarta.inject.*; import
-com.foo.*;` with a `com.foo.Inject` — REVIEW_302_2 finding 6) is covered by
-this marker (bounded under a compilable-input contract; receipted in
-Residuals), never a seventh conjunct.
+The wildcard-admit mint does NOT ride the `qualifierAbstention` slot —
+that slot is fail-closed: `BoundedFrameworkModel:446-448` caps ANY present
+evidence there to UNRESOLVED, and `:825` surfaces it under the
+`javacQualifierAbstention` attribute family (mislabeling a MINT as a
+qualifier decline); the #268 contract (JavacAbstentionEvidence:40-46)
+states wildcard markers NEVER enter the fail-closed fields. The marker
+follows the ESTABLISHED dedicated-field precedent:
+`BeanCandidate.profileWildcard`/`conditionWildcard` (wired at
+FrameworkBeanScanning:107-108). A new `InjectionPoint` component (e.g.
+`wildcardMint`) carries the marker, surfaced through its OWN
+visibility-only attribute family (`javacInjectionWildcard`), with a stated
+coexistence rule: a site with BOTH a qualifier decline and the marker
+carries BOTH (the old slot keeps the qualifier decline; the new component
+keeps the marker) — the collision the round-2 fold would have caused (one
+silently dropped) is closed by construction. Visibility-only: marked
+facts keep their textual values, certainty, status, limitation, and ID
+(the #209 channel contract); the #202 caps fire exactly as before BECAUSE
+the marker never enters the cap slot. Same unprovable shape as the route
+lanes' trust-and-mark (simple present, canonical on-demand present, no
+explicit import, no in-file namesake; same-package/unscanned-CU and
+foreign-on-demand bindings unprovable), same "make the manifestation
+loud" principle (AnnotationSurfaceWildcard:244-247). The foreign on-demand
+ambiguity (`import jakarta.inject.*; import com.foo.*;` with a
+`com.foo.Inject` — REVIEW_302_2 finding 6) is covered by this marker
+(bounded under a compilable-input contract; receipted in Residuals),
+never a seventh conjunct.
 
 ### D1 cells
 
-k222 (per-marker mint gate), k202/k203 (static conjuncts — the (e)
-VACUOUS-ADMIT cell for member-static and static-on-demand forms, the (e)
-TYPE-form DECLINE cell, and the (f) foreign-single-type decline),
+k222 (per-marker mint gate), k202 (member-static VACUOUS ADMIT —
+`import static x.Inject.REGION;`), k202b (static-on-demand VACUOUS ADMIT —
+`import static x.Inject.*;`), k203 (single-static TYPE-form DECLINE —
+`import static x.Outer.Inject;`, the dedicated probe), k203b
+(foreign-single-type DECLINE — conjunct (f); FOUR cells, four roots, per
+K191 — REVIEW_302_3 finding 6),
 k205/k205bSpacedCanonicalSingleTypeInjectAdmits (gap), k206 (boundary
 tails — both JLS readings above), k207InaccessibleMemberTypeDoesNotShadow
 (gap), k209ImplicitInterfaceMemberTypeIsPublic +
@@ -265,6 +288,15 @@ cdiProducerAnnotation):
   `InheritedMemberNames.inheritedMemberTypeNames` conjunct (BODY-scoped)
   at `cdiProducerAnnotation` for BOTH import paths; the FLPATH-5124
   multi-level/implements residual stays receipted. Pinned by k182b.
+  SIGNATURE/THREADING (REVIEW_302_3 finding 7): `cdiProducerAnnotation`
+  is static `(file, ownerTypeName, block)` — the conjunct needs the
+  `scanner` (InheritedMemberNames' per-scanner memo, WeakHashMap at
+  InheritedMemberNames:139-141), so the signature gains it; the ONE
+  caller (`isProducer` → FrameworkBeanScanning:196-203) already passes
+  the right owner (`scanner.ownerTypeFor(file, method)`, the method's
+  true declaring type; BODY/IncludingSelf correct per JLS 6.3, the #301
+  discipline). If PMD forces a helper placement change, behavior stays
+  identical and the placement is receipted per AGENTS.
 - the interface-kind accessibility conjunct reads the HOLDER's kind (JLS
   §9.5 implicitly-public members), never the member's own (thread 4950954419
   producer half — accepted HERE, receipt in the plan; #303 owns the
@@ -284,13 +316,37 @@ cdiProducerAnnotation):
     TextLayer12:341-342 `wildcardCdiImporter`; TextLayer06:157
     `hasOnDemandImport`) plus MintArbitration's NEW single-static probe
     (D1 conjunct (e)). The segment classes widen to
-    `[\w.*\p{javaIdentifierIgnorable}]*+` and the tail gains the same class
-    before `\s*;` — ALL POSSESSIVE (every matcher carries the REVIEW_300_01
-    non-possessive-HANGS receipt; the {0,64} iteration bound interacts
-    with the widened class — re-probe `a` + `.a`×2000 with no `;` against
-    EVERY augmented tail). NEVER `\p{javaJavaIdentifierPart}` — a
-    substantive suffix is a DIFFERENT type and must keep declining (U+0301
-    receipt). Interior shapes are probed by run: `import
+    `[\w.*\p{javaIdentifierIgnorable}]*+` — EXCEPT at
+    `extractImportedNames`, where `*` is EXCLUDED (segment class
+    `[\w.\p{javaIdentifierIgnorable}]*+` — REVIEW_302_3 finding 5: the
+    on-demand-`.*`-lines-fail-the-`;`-at-`*` invariant is documented
+    load-bearing prose at TextLayer06:80-92, and
+    AnnotationSurfaceWildcard:272 uses `importedTypes(...).isEmpty()` as
+    PROOF of "no explicit import"; a run probe verifies the :272
+    emptiness proof still holds post-widening) — and the tail gains the
+    ignorable class before `\s*;` — ALL POSSESSIVE (every matcher carries
+    the REVIEW_300_01 non-possessive-HANGS receipt; the {0,64} iteration
+    bound interacts with the widened class — re-probe `a` + `.a`×2000
+    with no `;` against EVERY augmented tail). NEVER
+    `\p{javaJavaIdentifierPart}` — a substantive suffix is a DIFFERENT
+    type and must keep declining (U+0301 receipt).
+    CONSISTENCY REQUIREMENT (REVIEW_302_3 finding 2): `wildcardCdiImporter`
+    has NO capture class to widen — it matches the literal keywords
+    `(?:jakarta|javax)\s*\.\s*enterprise…` (TextLayer12:341-344). After
+    `importsCdiProducer` is widened, `import
+    jakart\u200Ca.enterprise.inject.*;` (JLS 3.8: `jakart\u200Ca` is the
+    SAME identifier as `jakarta`) admits THERE while wildcardCdiImporter
+    still misses it → `shadowed` under-fires → a false producer admit →
+    false producerEvidenceOwners entry → false injection DEFINITE. The
+    pair is widened TOGETHER: wildcardCdiImporter gets its own
+    keyword-internal ignorable classes (or a normalized pre-scan), pinned
+    by the probe `import jakart\u200Ca.enterprise.inject.*;` + top-level
+    `Produces` + `@Produces` method → DECLINE. Sweep of the remaining
+    literal-keyword matchers in the family:
+    `hasOnDemandImport(sourceFile, "java.lang.reflect")`
+    (TextLayer09:111 — normalized-set path, safe) and
+    `hasOnDemandImport`'s `Pattern.quote` fallback (verbatim, safe).
+    Interior shapes are probed by run: `import
     jakarta.enterprise.inject.\u200CProduces;` (admits — canonical),
     `import jakarta.\u200Centerprise.inject.Produces;` (admits),
     `import other.Produces\u200C;` (declines — foreign).
@@ -320,7 +376,7 @@ receipt — cite it, never silently widen.
 ### D5 cells
 
 k197, k198, k201SpacedWildcardProducerAdmits (K201x/K201y are PROBE LABELS;
-the foreign-import arms' real pins are k202/k203 under D1).
+the foreign-import arms' real pins are k202/k202b/k203/k203b under D1).
 
 ## Ledger amendment
 
@@ -334,7 +390,8 @@ COMMIT as the D1 GREEN — the consistency-test prose must never go stale.
 ## Cell map (FactsTest cells this PR adds; one case per root — K191)
 
 k148b, k158(facts), k176, k182, k182b, k190, k197, k198, k201SpacedWildcard,
-k202, k203, k204(admit-control arm), k205, k205b, k206, k207, k209,
+k202, k202b, k203, k203b (REVIEW_302_3 finding 6: four cells, four
+roots), k204(admit-control arm), k205, k205b, k206, k207, k209,
 k209Unit, k210, k210Unit, k218, k222, k225 (compact units — JEP 512; probe
 the samePackageTypeCandidates compact-unit behavior by run and satisfy all
 three isCompactUnit gates with the fixture), k230. Existing cells are NEVER
@@ -368,10 +425,15 @@ explicitly: the `staticImportShadows` harness (D1 cells).
   `import jakarta.\u200Centerprise.inject.Produces;` (admit — interior
   segments, post-D5(i)), `import other.ProducesX;` (wildcard admits),
   `import café.Produces;` (walk-local arm),
+  `import jakart\u200Ca.enterprise.inject.*;` + top-level `Produces` +
+  `@Produces` method (DECLINE — the wildcardCdiImporter consistency pin,
+  REVIEW_302_3 finding 2),
   `import static x.Inject.REGION;` + wildcard + `@Inject` (ADMIT — vacuous,
   conjunct (e) cell), `import static x.Outer.Inject;` (DECLINE — the
-  dedicated probe), `import static x.Inject.*;` (ADMIT — vacuous, JLS
-  6.4.1).
+  dedicated probe), `import static x . Outer . Inject ;` (DECLINE — the
+  spaced form, REVIEW_302_3 finding 3), `import static x . Outer . Inject
+  . * ;` (ADMIT — vacuous, the spaced on-demand-static form),
+  `import static x.Inject.*;` (ADMIT — vacuous, JLS 6.4.1).
 - Rejected-shape timing for the regex changes (hostile 2000-`.a` chains
   with no `;`, against EVERY augmented tail — the WsQualified precedent;
   re-run against the {0,64} iteration bound with the widened classes).
@@ -401,7 +463,8 @@ Fix or explicitly receipt each.
   SCANNED compilation units; a same-package `Inject` declared in an
   unscanned CU binds above the wildcard import at runtime → the arbiter's
   admit is a false DEFINITE in that shape — VISIBILITY-MARKED
-  (`injection_wildcard_ambiguous`, the D1 marker), never silent. AGENTS:
+  (the D1 dedicated channel, `javacInjectionWildcard`), never silent.
+  AGENTS:
   incomplete scans must be visible. Follow-up candidate: an entry-surface
   diagnostic when the scan's package coverage is partial.
 - FOREIGN ON-DEMAND AMBIGUITY (REVIEW_302_2 finding 6): `import
@@ -409,6 +472,14 @@ Fix or explicitly receipt each.
   or non-canonical binding the six conjuncts cannot see; bounded under a
   compilable-input contract (two on-demand imports of the same simple name
   do not compile); covered by the same D1 marker on raw-text lanes.
+- SINGLE-STATIC FIELD IMPORT (REVIEW_302_3 finding 4): `import static
+  x.Fields.Inject;` where `Inject` is a static FIELD — textually
+  indistinguishable from the TYPE form, so the (e) probe declines it; a
+  field import does not bind in the type context of `@Inject` (JLS 6.5.2),
+  so the correct outcome would be ADMIT. Decline-direction (a lost fact,
+  never a fabrication); cross-file member-kind resolution is out of scope
+  (follow-up candidate via InheritedSuperclassResolution when the owner
+  file is in the scan).
 - The wrapper residual (ownerTypeName == null skips the shadow guard) is
   inherited from the engine and unchanged here.
 - Multi-level inheritance / implements-clause namesakes: the #301-documented
@@ -449,12 +520,34 @@ second surefire execution with EXIT=1 — known, not a test failure.
   static); F6 MINOR (foreign on-demand ambiguity → marker + residual);
   F7 MINOR (occurrenceHead, not annotationType, normalizes — prose). All
   folded.
+- REVIEW_302_3 (round 3): 7 findings — F1 CRITICAL (the round-2 marker
+  fold was mechanically wrong: the qualifierAbstention slot is
+  fail-closed — BoundedFrameworkModel:446-448 caps it to UNRESOLVED and
+  :825 mislabels it as a qualifier decline; the marker now follows the
+  BeanCandidate.profileWildcard dedicated-field precedent, own attribute
+  family javacInjectionWildcard, stated coexistence rule); F2 MAJOR
+  (wildcardCdiImporter/importsCdiProducer widening consistency — the
+  literal-keyword matcher misses `jakart\u200Ca` while the widened
+  capture admits it → under-firing shadowed → false producer DEFINITE;
+  the pair is widened together and pinned); F3 MAJOR (the (e) probe
+  adopts the family's `\s*\.\s*` inter-segment alternation — the spaced
+  static import missed it); F4 MINOR (single-static FIELD import
+  textually indistinguishable → receipted decline-direction residual);
+  F5 MINOR (extractImportedNames keeps `*` OUT of its widened segment
+  class — the on-demand-`.*` invariant and the
+  AnnotationSurfaceWildcard:272 emptiness proof stay load-bearing); F6
+  MINOR (k202/k202b/k203/k203b — four cells, four roots, per K191); F7
+  MINOR (cdiProducerAnnotation signature gains the scanner; PMD
+  placement receipt). All folded. Fold verification of rounds 1-2: F1-F7
+  landed (F2's mechanism corrected here); settled rulings re-checked, not
+  re-litigated.
 
 ## Confidence
 
-POST-ROUND-2 FOLD: 0.90 (round-2 reviewer's 88 pre-fold; the fold closes
-both false-DEFINITE fabrication paths and both specification gaps). Next
-round must verify the fold — especially the dedicated (e) probe's pattern
-shape, the marker's channel fit, and the widened segment classes' hang
-probes — and hunt the fixed bug CLASS across the tree. Escalate if the loop
-cannot hold >0.90.
+POST-ROUND-3 FOLD: 0.88 → fold closes the marker channel contradiction
+and both fresh false-DEFINITE paths; the remaining uncertainty is the
+usual residual hunt, not a known defect. Next round verifies THIS fold —
+especially the dedicated-channel wiring against every InjectionPoint
+consumer, the wildcardCdiImporter keyword-internal widening, and the
+spaced-static probe shape — and may close if no new addressable findings
+emerge. Escalate if the loop cannot hold >0.90.
