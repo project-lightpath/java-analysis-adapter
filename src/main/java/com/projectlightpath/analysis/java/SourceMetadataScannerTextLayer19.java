@@ -141,6 +141,7 @@ static String typeHeader(SourceFile file) {
 
   /** Adds explicit or implicit resource-name qualifiers for injection points. */
   static List<String> injectionQualifiers(
+      SourceFile file,
       String annotations,
       String defaultName,
       boolean cdi,
@@ -153,7 +154,17 @@ static String typeHeader(SourceFile file) {
         }
       }
     }
-    if (hasAnnotation(annotations, "Resource")
+    // CodeRabbit PR #325 (major) + round-5 (CR-18): a QUALIFIED foreign
+    // Resource no longer mints a `Resource:` family (the tier rule), so
+    // the suffix-matching `hasAnnotation` guard would ADD
+    // `ResourceDefault:` from a foreign annotation the base suppressed
+    // via its family. The default enrichment admits only canonical
+    // Resource occurrences — a SIMPLE spelling counts only when its
+    // single-type import binds it to jakarta/javax.annotation.Resource
+    // (unbound and lookalike-bound spellings decline, a declared compact
+    // delta; a wildcard-bound simple spelling also declines, the arm-2
+    // parity residual — see hasCanonicalResourceAnnotation).
+    if (hasCanonicalResourceAnnotation(file, annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
       if (setterMethod && name.startsWith("set") && name.length() > 3) {
@@ -179,7 +190,7 @@ static List<Parameter> parameters(SourceFile file, String source) {
     for (String raw : splitArguments(source)) {
       List<String> qualifiers = qualifierNames(file, raw);
       String cleaned = maskAnnotationArguments(stripComments(raw))
-          .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
+          .replaceAll(STRIP_ANNOTATION_NAME, " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
       // CR-5 boundary shape: whitespace inside/around array brackets
       // (`String args []`, `int grid[ ]`) collapses to the tight form

@@ -166,8 +166,21 @@ static int topLevelKeywordIndex(String source, String keyword) {
   }
 
 static ParsedAnnotation parseAnnotation(String source, Matcher matcher) {
-    String name = simpleName(matcher.group(1));
+    // #300: the capture is NORMALIZED before the simple-name keying — a
+    // ws-qualified capture's whitespace is always dot-adjacent, so the
+    // simple suffix would otherwise carry a leading space; compact
+    // captures are byte-identical.
+    String name = simpleName(SourceMetadataScannerState.normalizeAnnotationText(
+        matcher.group(1)));
+    // CodeRabbit PR-#325 round-2: the cursor also skips identifier-ignorable
+    // control characters (JLS identifiers are equal after removing them;
+    // the ASCII capture class does not consume them, so they sit between
+    // the name and the argument list).
     int end = skipWhitespace(source, matcher.end());
+    while (end < source.length()
+        && Character.isIdentifierIgnorable(source.charAt(end))) {
+      end++;
+    }
     String arguments = "";
     int annotationEnd = matcher.end();
     if (end < source.length() && source.charAt(end) == '(') {

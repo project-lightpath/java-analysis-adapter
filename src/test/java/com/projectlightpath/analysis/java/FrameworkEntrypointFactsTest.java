@@ -13071,8 +13071,9 @@ final class FrameworkEntrypointFactsTest {
    * K167 (#246 §CR5 V1 + R5-F2/R5-F5, CR 4902920333; pairs arm
    * stack-and-lane-sized per the GREEN re-shape): the repeated
    * argument-group arm must not overflow the matcher stack, and the
-   * argument alternation must be bounded ({0,63} args / {1,127}
-   * lead, R5-F1). Arms: (1) a string argument with 800 consecutive
+   * argument alternation must be bounded ({0,63} args / {1,31}
+   * lead, R5-F1; the lead tightened from {1,127} by the #300
+   * CodeRabbit PR-#325 fold — accumulated ws-join stack depth). Arms: (1) a string argument with 800 consecutive
    * "()" pairs — the analysis COMPLETES and the field MINTS through
    * the masked match. Sizing honesty (recorded, RESOLUTION-246
    * §CR5): the raw matcher's SOE boundary is ~800 pairs at CI's 1m
@@ -13088,11 +13089,11 @@ final class FrameworkEntrypointFactsTest {
    * filed sibling of this round's SOE class, pre-existing, out of
    * this issue's letter. (2) The above-cap arm (64 nested one-level
    * groups > the {0,63} bound) — the file yields ZERO facts (R5-F5:
-   * no fabricated names at all; ~1.4s by run). (3) The >127 LEAD-cap
+   * no fabricated names at all; ~1.4s by run). (3) The >31 LEAD-cap
    * ORDERING arm (impl-review round-1 F3): a field carrying 128
    * annotations with @Inject LAST still MINTS — the full-lead match
-   * fails at the {1,127} bound and a mid-pile restart re-anchors on
-   * the LAST 127-annotation window ending at @Inject; the real field
+   * fails at the {1,31} bound and a mid-pile restart re-anchors on
+   * the LAST 31-annotation window ending at @Inject; the real field
    * is found (with a truncated qualifier lead). The fail-closed
    * wording applies to inject-FIRST orderings only.
    */
@@ -13134,11 +13135,22 @@ final class FrameworkEntrypointFactsTest {
         @interface R167 { int value(); }
         """).formatted(String.join(", ", members),
         String.join(" ", declarations)));
+    // CodeRabbit PR-#325 round-6 (the resolved stack-depth thread's
+    // fixture note, sanctioned by its own instruction): the annotations
+    // were spelled `Ann1(1)` — no `@`, and the `@interface` declarations
+    // had no `value()` member — so the lead-cap arm did not verify the
+    // claimed 31-annotation restart over real annotation tokens. Real
+    // annotations now: `@Ann1(1)` with `int value() default 1;` — the
+    // DEFAULT spellings keep the member from matching the METHOD regex
+    // (the abstract `int value();` form is extracted as a spurious
+    // method and, 128-fold, crashed the proxy identity with duplicate
+    // fact IDs — the pre-existing over-approximation is receipted as a
+    // follow-up issue, not fixed here).
     StringBuilder leadPrefix = new StringBuilder();
     StringBuilder leadDecls = new StringBuilder();
     for (int i = 1; i <= 128; i++) {
-      leadPrefix.append("Ann").append(i).append("(1) ");
-      leadDecls.append("@interface Ann").append(i).append(" { }\n");
+      leadPrefix.append("@Ann").append(i).append("(1) ");
+      leadDecls.append("@interface Ann").append(i).append(" { int value() default 1; }\n");
     }
     write(root, "demo/L167.java", ("""
         package demo;
@@ -13180,10 +13192,12 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("L167#leadCapField"))
             .count(),
-        "the >127 LEAD-CAP ORDERING arm (128 annotations, @Inject "
-            + "LAST): the full-lead match fails at the {1,127} bound "
+        "the >31 LEAD-CAP ORDERING arm (128 annotations, @Inject "
+            + "LAST): the full-lead match fails at the {1,31} bound "
+            + "(#300 CodeRabbit PR-#325 fold: the lead tightened from "
+            + "{1,127} to keep accumulated ws-join stack depth bounded) "
             + "and the mid-pile restart re-anchors on the tail "
-            + "127-annotation window ending at @Inject — the real "
+            + "31-annotation window ending at @Inject — the real "
             + "field still MINTS (impl-review round-1 F3: the "
             + "fail-closed wording holds for inject-FIRST orderings "
             + "only); facts: " + injections);

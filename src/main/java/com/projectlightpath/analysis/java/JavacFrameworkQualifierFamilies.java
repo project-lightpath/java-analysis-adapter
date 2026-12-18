@@ -29,9 +29,14 @@ import java.util.regex.Pattern;
 final class JavacFrameworkQualifierFamilies {
   /**
    * The textual occurrence pattern of {@code qualifierNames}; used to walk
-   * occurrences in textual order, never for value extraction.
+   * occurrences in textual order, never for value extraction. #300: the
+   * shared CAPTURE pattern (ASCII lead/word class kept so `$`-truncated
+   * and Unicode-lead captures keep their pre-#300 shapes and the
+   * {@code asciiPrefix} mirror correction below keeps working); only the
+   * bounded ws-joins and possessive segments are gained.
    */
-  private static final Pattern TEXTUAL_ANNOTATION_NAME = Pattern.compile("@([A-Za-z_][\\w.]*)");
+  private static final Pattern TEXTUAL_ANNOTATION_NAME =
+      SourceMetadataScannerState.ANNOTATION_NAME_CAPTURE;
 
   private JavacFrameworkQualifierFamilies() {}
 
@@ -58,6 +63,31 @@ final class JavacFrameworkQualifierFamilies {
     List<JavacSourceSymbolIndex.AnnotationInfo> remaining = new ArrayList<>(mirrors);
     Matcher matcher = TEXTUAL_ANNOTATION_NAME.matcher(masked);
     while (matcher.find()) {
+      // #300: malformed, dangling-dot, and past-bound captures decline —
+      // CodeRabbit PR-#325 round-2 fold: the WHOLE SITE declines (fail
+      // closed, matching the sentinel/unreadable precedent at the top of
+      // this method), not just the occurrence — with no mirrors present
+      // a bare `continue` would have returned an empty family list and
+      // let the site's certainty continue without the qualifier.
+      if (SourceMetadataScannerState.normalizedAnnotationCapture(
+              matcher.group(1), masked, matcher.end())
+          == null) {
+        return Optional.empty();
+      }
+      // CodeRabbit PR-#325 round-3/round-4: a QUALIFIED capture truncated
+      // at an identifier-part character (`@jakarta . inject . Named$Other`
+      // captures `jakarta.inject.Named`) must not pair with the prefix's
+      // mirror — the complete source name differs, and the pairing would
+      // both fabricate the occurrence's identity and steal the mirror
+      // from any later genuine occurrence. The site declines; SIMPLE
+      // captures keep the designed $-truncation + asciiPrefix correction
+      // (delta (iii)). PMD-forced helper extraction (CognitiveComplexity
+      // on this method crossed the 20 threshold in the round-4 fold);
+      // behavior identical — see qualifiedCaptureContinues for the
+      // ignorable-skipping boundary rule.
+      if (qualifiedCaptureContinues(matcher.group(1), masked, matcher.end())) {
+        return Optional.empty();
+      }
       addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
     }
     for (JavacSourceSymbolIndex.AnnotationInfo mirror : remaining) {
@@ -74,6 +104,42 @@ final class JavacFrameworkQualifierFamilies {
       }
     }
     return Optional.of(List.copyOf(new LinkedHashSet<>(result)));
+  }
+
+
+  /**
+   * #300 CodeRabbit PR-#325 round-3/round-4: whether a QUALIFIED capture
+   * is truncated mid-identifier — a Java identifier-part character or a
+   * dot continuation follows the capture (identifier-IGNORABLE
+   * characters are skipped first: they normalize into the name per CR-6
+   * and are not a truncation — `Named\u0000(args)` pairs, while
+   * `Named\u0000Other` and `Named$Other` still decline).
+   */
+  private static boolean qualifiedCaptureContinues(
+      String capture, String masked, int matchEnd) {
+    if (!capture.contains(".")) {
+      return false;
+    }
+    int after = matchEnd;
+    // CodeRabbit PR-#325 round-6 (CR-19): code-point-aware reads — the
+    // `char` overloads read only the HIGH SURROGATE of a supplementary
+    // character, so a truncated qualified capture ending at one minted
+    // instead of declining (`@missing.Named\uD801\uDC00` returned a
+    // present `missing.Named` family). Skip and test whole code points.
+    while (after < masked.length()) {
+      int point = masked.codePointAt(after);
+      if (!Character.isIdentifierIgnorable(point)) {
+        break;
+      }
+      after += Character.charCount(point);
+    }
+    if (after < masked.length()
+        && Character.isJavaIdentifierPart(masked.codePointAt(after))) {
+      return true;
+    }
+    return SourceMetadataScannerState.DOT_JOIN_CONTINUATION.matcher(masked)
+        .region(after, masked.length())
+        .lookingAt();
   }
 
   /**
@@ -129,7 +195,8 @@ final class JavacFrameworkQualifierFamilies {
         }
       }
       boolean hasResource = block != null
-          && SourceMetadataScanner.hasAnnotation(block, "Resource");
+          && SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
+              file, block);
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
         result.add("ResourceDefault:" + setterDefaultName(defaultName, setterMethod));
@@ -180,19 +247,40 @@ final class JavacFrameworkQualifierFamilies {
       Matcher matcher,
       SourceMetadataScannerState.ParsedAnnotation occurrence) {
     String occurrenceArguments = occurrence.arguments();
+    // #300: the pairing key is the NORMALIZED capture (whitespace is
+    // always dot-adjacent); malformed/past-bound captures were declined
+    // by the walk before reaching here.
+    String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
-      String mirrorName = JavacFrameworkAnnotations.simpleName(remaining.get(index));
-      if (captureMatches(matcher.group(1), mirrorName, occurrenceArguments)) {
+      if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {
         return remaining.remove(index);
       }
     }
     return null;
   }
 
-  /** Reports whether one textual capture can denote one mirror name. */
+  /**
+   * Reports whether one textual capture can denote one mirror. #300
+   * (contract item 7): a QUALIFIED capture matches ONLY by full canonical
+   * name — the qualified spelling IS the identity; no {@code endsWith},
+   * no {@code asciiPrefix} fallback (a foreign qualified occurrence must
+   * never consume a same-simple-named mirror and fabricate its
+   * qualifier). The mismatch leaves the mirror in {@code remaining},
+   * which declines the site — abstention is the safe direction.
+   */
   private static boolean captureMatches(
-      String capture, String mirrorName, String occurrenceArguments) {
-    if (mirrorName.equals(capture) || capture.endsWith("." + mirrorName)) {
+      JavacSourceSymbolIndex.AnnotationInfo mirror,
+      String capture,
+      String occurrenceArguments) {
+    if (capture.contains(".")) {
+      return mirror.canonicalName().equals(capture);
+    }
+    String mirrorName = JavacFrameworkAnnotations.simpleName(mirror);
+    // REVIEW_300_01: the `endsWith("." + mirrorName)` arm of the pre-#300
+    // rule is unreachable for SIMPLE captures (they contain no dot) —
+    // the qualified captures it served are routed to the canonical arm
+    // above; removed as dead code, behavior identical.
+    if (mirrorName.equals(capture)) {
       return true;
     }
     String prefix = asciiPrefix(mirrorName);
