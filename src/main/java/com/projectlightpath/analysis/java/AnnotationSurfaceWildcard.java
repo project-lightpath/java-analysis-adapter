@@ -32,12 +32,19 @@ import java.util.List;
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
  *     pin the probe's behavior, and their ladder migration is a
- *     follow-up charter. RECEIVED RESIDUAL (#301 CR round 3): the
- *     legacy probe consults only IN-FILE shadows, so a cross-file
- *     superclass-inherited namesake can still admit a shadowed
- *     occurrence in the condition/profile lanes' trust arms — the
- *     same fabrication class the ladder drop closes; the #283 freeze
- *     forbids touching it here, and #264 owns the migration.</li>
+ *     follow-up charter. The cross-file SUPERCLASS-INHERITED
+ *     namesake miss is CLOSED FOR DIRECT SUPERCLASSES (the #283
+ *     freeze lifted by the owner, 2026-12-18):
+ *     canonicalAmbiguity's provably-wins ladder gained the inherited
+ *     member-type shadow arm, matching the canonical lookup and the
+ *     ladder trust loop. A namesake declared on a MORE DISTANT
+ *     superclass (a grandparent and beyond) remains OUTSIDE the
+ *     guard — InheritedMemberNames resolves ONE level (the AGENTS
+ *     site-filter precedent; the multi-level walk stays the
+ *     documented house residual, InheritedMemberNames' own javadoc).
+ *     The #264 charter still owns the lanes' ladder MIGRATION; the
+ *     generated matrices are untouched (no cell covered the
+ *     inherited shape).</li>
  * </ul>
  */
 final class AnnotationSurfaceWildcard {
@@ -296,6 +303,24 @@ final class AnnotationSurfaceWildcard {
             file, row.simpleName(), owner)
         : SourceMetadataScanner.memberTypeShadowsImportFor(
             file, row.simpleName(), owner)) {
+      return false;
+    }
+    // #283-freeze LIFT (owner ruling, 2026-12-18 — the PR-#335 round-3
+    // residual closed for DIRECT superclasses): a CROSS-FILE
+    // SUPERCLASS-INHERITED member namesake also provably wins the
+    // binding over the on-demand
+    // import (JLS 6.4.1: inherited members sit above on-demand
+    // imports), so the wildcard is not the binding force — the same
+    // arm the canonical lookup and the ladder trust loop already
+    // apply. Row-scope discipline: BODY for method rows (the owner's
+    // own inherited members), HEADER for class-header rows (the
+    // enclosing chain only). No generated matrix cell covers this
+    // shape (the check ran before the lift); the same-package
+    // cross-file namesake keeps its deliberate admit-with-marker
+    // re-baseline (axis 10b).
+    if (InheritedMemberNames.inheritedMemberTypeNames(scanner, file, owner,
+            row.scope() != AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+        .contains(row.simpleName())) {
       return false;
     }
     boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
