@@ -376,12 +376,40 @@ static boolean hasModifier(String block, String modifier) {
         || (wildcardCdiImporter && topLevelProduces)
         || (scanner != null && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
-    return annotationOccurrences(block, "Produces").stream()
+    // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
+    // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
+    // armed the admit (the K127h class). Mask the annotation arguments
+    // before the search (a direct `@Produces` keeps its name token after
+    // masking, so it still matches; the raw block stays unchanged for
+    // every other consumer).
+    String maskedBlock =
+        SourceMetadataScanner.maskAnnotationArguments(block);
+    return annotationOccurrences(maskedBlock, "Produces").stream()
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
         .anyMatch(annotation -> CDI_PRODUCER_ANNOTATIONS.contains(annotation)
             || annotation.equals("Produces") && importsCdiProducer(file)
-                && !shadowed);
+                && !shadowed
+                // CodeRabbit round 1 (thread 4980952616): the WILDCARD
+                // producer path now consults the SAME single-static
+                // TYPE-form check the injection arbiter publishes —
+                // `import static other.Holder.Produces;` binds a simple
+                // `@Produces` to the member annotation ABOVE the
+                // on-demand import (JLS 6.4.1) and must decline the
+                // CDI admit (a resolved static FIELD named Produces
+                // does not veto — JLS 6.5.2; a fully qualified
+                // @jakarta.enterprise.inject.Produces is the canonical
+                // contains arm and never reaches this conjunct).
+                && !(scanner != null
+                    && MintArbitration.staticImportShadowsSimpleName(
+                        scanner, file, "Produces"))
+                // #340 CR1 (thread 4980952571, the producer-path
+                // sibling of the arbiter's fail-closed conjunct): a
+                // potentially relevant import line the bounded parsers
+                // DROPPED (over the {0,64} spaced-dot bound, or a
+                // malformed body) is never proof the simple Produces
+                // is unshadowed — decline the admit.
+                && !MintArbitration.unparsedImportMentions(file, "Produces"));
   }
 
 static String selectedValue(String args, String attribute) {

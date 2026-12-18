@@ -515,6 +515,31 @@ K148b WIP assertion duplication is cleaned to the exact-name form).
 | G2 | make java-lint zero findings | gate | exit code 0 | _blank_ |
 | G3 | make adapter-coverage floor met | gate | exit code 0 | _blank_ |
 
+## REVIEW_340_CR1_2 — the R1 probe contradiction and its resolution
+
+**The probe contradicted the plan's predicted outcome (escalation-class
+fact, resolved in-plan and flagged for the owner):** the plan's R1
+predicted the bot's possessive restore (`]+` → `]++`) cures the
+~2^d failing-match blowup. The probe (scratch, temp dir, watchdog at
+10s) showed it does NOT: with `.` riding in the segment classes beside
+the inter-segment alternation, the FAILING shape (`import a` +
+`" . "`×N + `;`) saturates the {0,64} bound and explodes — d=130
+exceeded 150s — in the WIP `]++` shape AND in the PRE-EXISTING
+`]*+` extractImportedNames (the hang is pre-existing on this input
+class, not a PR regression; REVIEW_300_01's linear receipt only covered
+COMPACT `.a`×2000, which stays linear in both shapes).
+
+**Resolution (the bot's own second sentence sanctions it):** remove `.`
+from every segment class — with the dot consumed by exactly ONE
+alternation branch per repetition the failing match is LINEAR (probe:
+0-1ms at `" . "`×200, `" . "`×2000, and `.a`×2000, all four matchers,
+with and without `;`). The cost — a compact dot now spends one {0,64}
+repetition — is covered by the R7 fail-closed dropout guard
+(`unparsedImportMentions`): a relevant >64-SEGMENT import line is
+declined, never treated as proof the marker is unshadowed. k347 pins
+both arms (65-compact and 200-spaced) through the guard; k201/k202/k222
+pin the accepted spaced/compact/wildcard spellings stay green.
+
 ## Adversarial plan-review record (REVIEW_340_CR1_1)
 
 **Deviation (surfaced to the owner):** the harness refuses nested

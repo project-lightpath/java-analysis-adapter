@@ -47,8 +47,29 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
   private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
-      "(?m)\\bimport\\s+([A-Za-z_][\\w.*\\p{javaIdentifierIgnorable}]*+"
-          + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*\\p{javaIdentifierIgnorable}]+){0,64})\\s*;");
+      // #340 CR1 (threads 4980952633 + 4980952571): the segment classes
+      // are the JLS 3.8 shapes (a conservative superset of
+      // Character.isJavaIdentifierStart/Part: \p{L}\p{N}_$\p{Sc}\p{M})
+      // so non-ASCII identifiers such as `café` are VISIBLE, and they
+      // DELIBERATELY EXCLUDE `.` — PROBE RECEIPT (REVIEW_340_CR1_1):
+      // with `.` riding in the classes beside the inter-segment
+      // alternation, a FAILING match saturates the {0,64} bound and
+      // backtracks super-linearly (~2^k for k dots beyond saturation;
+      // `import a` + " . "×130 exceeded 150s while `.` sat in the
+      // class; the possessive tail alone does NOT cure it — the
+      // pre-existing extractImportedNames `*+` shape hangs
+      // identically). With `.` out of the classes every dot is
+      // consumed by exactly ONE alternation branch — the failing
+      // match is LINEAR (0ms at " . "×2000, probe-receipted). The
+      // cost: each compact dot spends one {0,64} repetition, so a
+      // >64-SEGMENT import is dropped by the parser — the arbiter's
+      // unparsedImportMentions fail-closed guard (MintArbitration)
+      // declines a relevant dropped line instead of treating it as
+      // proof of no shadow (the thread's own second sentence). The
+      // continuation tail stays POSSESSIVE throughout (thread
+      // 4980952633).
+      "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]*+"
+          + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]++){0,64})\\s*;");
 
   /** One parsed CDI-producer import decision (the shared parser's flags). */
   private record CdiProducerImports(

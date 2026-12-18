@@ -244,10 +244,23 @@ final class FrameworkBeanScanning {
                   != null) {
             continue;
           }
-          // INSTANCE producers only (the ArC receipt): a static
-          // producer never registers the declaring class.
-          if (SourceMetadataScanner.hasModifier(
-              method.annotationBlock(), "static")) {
+          // CodeRabbit round 1 (thread 4980952549): ArC 3.40.1's
+          // non-strict discovery adds the declaring class for a
+          // non-vetoed producer method WITHOUT testing staticness —
+          // the static-producer exclusion here dropped an otherwise
+          // eligible nested class's only admission evidence. The
+          // STATIC INJECTION MEMBER rejection stays (its own mint
+          // check, InjectionMemberScanning — untouched).
+          // CodeRabbit round 1 (thread 4980952557): a producer
+          // canonically vetoed at the METHOD level (@io.quarkus.arc
+          // .VetoedProducer) grants no bean evidence — ArC excludes
+          // the method before the findBeans add. The CLASS-level veto
+          // is already covered by the shape gate downstream; this is
+          // the method-level half, consulted on the annotation block.
+          if (ArcVetoScanning.isArcVetoedProducerMethod(
+                  scanner, file,
+                  scanner.ownerTypeFor(file, method),
+                  method.annotationBlock())) {
             continue;
           }
           if (isProducer(scanner, framework, file, method)

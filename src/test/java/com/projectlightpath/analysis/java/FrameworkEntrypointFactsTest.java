@@ -20235,11 +20235,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K347 (#340 CR1, thread 4980952571): compact dots do not consume
-   * the repetition bound (a 65-dot single-static import is recognized
-   * and vetoes), and a potentially relevant import that EXCEEDS the
-   * parser limit is never treated as proof the marker is unshadowed
-   * (200 spaced dots — the fail-closed dropout guard declines).
+   * K347 (#340 CR1, thread 4980952571): the parser-limit fail-closed —
+   * a potentially relevant import that EXCEEDS the parser bounds (65
+   * compact segments; 200 spaced dots) is never treated as proof the
+   * marker is unshadowed: the unparsedImportMentions guard declines
+   * the admit (the thread's own second sentence; the dot-out-of-class
+   * pattern shape is the probe-receipted cure for the super-linear
+   * failing match, TextLayer05's CDI_PRODUCER_IMPORT receipt).
    */
   @Test
   void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
@@ -20282,8 +20284,10 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Dots347#widget")).count(),
-        "a 65-dot COMPACT single-static import is recognized (dots ride "
-            + "one repetition) and vetoes the wildcard admit; facts: "
+        "a 65-dot COMPACT single-static import exceeds the parser's "
+            + "segment bound and the fail-closed dropout guard declines "
+            + "the admit (never treated as proof the marker is "
+            + "unshadowed — the thread's own rule); facts: "
             + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Spaced347#widget")).count(),

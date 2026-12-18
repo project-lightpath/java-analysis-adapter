@@ -72,10 +72,29 @@ final class MintArbitration {
    */
   private static final java.util.regex.Pattern SINGLE_STATIC_IMPORT =
       java.util.regex.Pattern.compile(
+          // #340 CR1 (threads 4980952571 + 4980952633): the identifier
+          // classes are the JLS 3.8 shapes (a conservative superset of
+          // Character.isJavaIdentifierStart/Part: \p{L}\p{N}_$\p{Sc}\p{M})
+          // so non-ASCII identifiers such as `café` are VISIBLE, and
+          // they DELIBERATELY EXCLUDE both `.` and `*` — the
+          // CDI_PRODUCER_IMPORT probe receipt (TextLayer05):
+          // dot-in-class beside the alternation is the super-linear
+          // failing-match source (the possessive tail alone does NOT
+          // cure it), and `*` keeps the static-on-demand form
+          // `import static x.Inject.*;` failing the `\s*;` tail — it
+          // ADMITS VACUOUSLY (JLS 6.4.1: an on-demand static import
+          // never shadows; k202/k202b pin the vacuity). A compact dot
+          // now spends one {0,64} repetition: a >64-SEGMENT static
+          // import is dropped by the parser and the
+          // unparsedImportMentions fail-closed guard declines the
+          // admit (the thread's own second sentence — never treated
+          // as proof the marker is unshadowed). NEVER widen
+          // extractImportedNames itself — every importedTypes
+          // consumer rides it.
           "(?m)\\bimport\\s+static\\s+"
-              + "([A-Za-z_][\\w\\p{javaIdentifierIgnorable}]*+"
+              + "([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+"
               + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)"
-              + "[\\w\\p{javaIdentifierIgnorable}]*+){0,64})"
+              + "[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})"
               + "\\s*;");
 
   /**
@@ -171,6 +190,15 @@ final class MintArbitration {
       if (staticImportShadowsSimpleName(scanner, file, marker)) {
         continue;
       }
+      // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
+      // potentially relevant import line that the bounded parsers
+      // DROPPED is never proof the marker is unshadowed (an unparsable
+      // import mentions the marker and ends in `;`). Decline, never
+      // admit (the receipted over-approximation: any relevant dropped
+      // line vetoes).
+      if (unparsedImportMentions(file, marker)) {
+        continue;
+      }
       return Optional.of(row);
     }
     return Optional.empty();
@@ -222,7 +250,7 @@ final class MintArbitration {
       }
       String holder =
           imported.substring(0, imported.length() - simpleName.length() - 1);
-      if (holderMemberTypeCanBind(scanner, holder, simpleName)) {
+      if (holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
         return true;
       }
       if (!typeResolvesInScan(scanner, holder)) {
@@ -234,20 +262,145 @@ final class MintArbitration {
     return unresolvedShadows;
   }
 
-  /** True when the holder's file declares a member TYPE of the simple name. */
+  /**
+   * #340 CR1 (thread 4980952571): the parser-limit fail-closed — true
+   * when a {@code ;}-terminated import line (static or ordinary) whose
+   * normalized body ends in {@code .<simpleName>} was DROPPED by the
+   * bounded parsers (over the literal-masked source both parse over).
+   * Post-widening the identifier classes cover the JLS 3.8 shapes, so
+   * a drop means the {0,64} spaced-dot bound refused the line (or the
+   * body is malformed) — never proof the marker is unshadowed. The
+   * captured-set comparison re-runs the SAME parsers (the drift rule);
+   * the loose body scan is newline-tolerant like the parsers
+   * themselves. Decline-direction residual: the guard vetoes on ANY
+   * relevant dropped line, however contrived.
+   */
+  static boolean unparsedImportMentions(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    String source = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    java.util.Set<String> explicit = new java.util.HashSet<>(
+        SourceMetadataScannerTextLayer06.extractImportedNames(source));
+    java.util.Set<String> statics = new java.util.HashSet<>();
+    java.util.regex.Matcher staticMatcher =
+        SINGLE_STATIC_IMPORT.matcher(source);
+    while (staticMatcher.find()) {
+      statics.add(SourceMetadataScannerState.normalizeAnnotationText(
+          staticMatcher.group(1)));
+    }
+    java.util.regex.Matcher lines = java.util.regex.Pattern
+        .compile("(?m)\\bimport\\s+(?:static\\s+)?([^;]*);")
+        .matcher(source);
+    while (lines.find()) {
+      String body = SourceMetadataScannerState.normalizeAnnotationText(
+          lines.group(1));
+      if (!body.endsWith("." + simpleName)
+          || explicit.contains(body)
+          || statics.contains(body)) {
+        continue;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * True when the holder's file declares — or INHERITS — a member TYPE
+   * of the simple name that a single-static import from the REQUESTING
+   * compilation unit can bind (#340 CR1, threads 4980952594/4980952609):
+   * <ul>
+   * <li>OWN declarations: the matched member type must be ACCESSIBLE
+   *     from the requesting unit (public, or package-private within
+   *     the same package) and STATIC (declared static, or a member of
+   *     an interface — implicitly static, JLS 9.5). A private or
+   *     non-static member annotation is INACCESSIBLE to the import —
+   *     the import binds the accessible FIELD instead and never
+   *     vetoes.
+   * <li>INHERITED member types: the #301 D5 machinery
+   *     ({@link InheritedMemberNames#inheritedMemberTypeNames}) — a
+   *     holder extending a parent that declares the type resolves the
+   *     importable type and vetoes; deeper chains are the documented
+   *     house residual. An accessible FIELD-only import (no type
+   *     member, own or inherited) stays non-shadowing (JLS 6.5.2).
+   * </ul>
+   */
   static boolean holderMemberTypeCanBind(
-      SourceMetadataScanner scanner, String holder, String simpleName) {
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      String holder, String simpleName) {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       if (!candidate.typeName().equals(holder)) {
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (simpleName.equals(type.name())
-            && (holder + "$" + simpleName)
+        if (!simpleName.equals(type.name())
+            || !(holder + "$" + simpleName)
                 .equals(scanner.typeContaining(candidate, type.start()))) {
-          return true;
+          continue;
         }
+        if (!staticImportableMemberType(
+                requestingFile, candidate, type)) {
+          continue;
+        }
+        return true;
+      }
+      // #340 CR1 (thread 4980952594): the inherited arm — a resolved
+      // holder inheriting the member type from its (single-level)
+      // superclass chain binds the import the same way.
+      return InheritedMemberNames.inheritedMemberTypeNames(
+              scanner, candidate, holder, true).contains(simpleName);
+    }
+    return false;
+  }
+
+  /**
+   * #340 CR1 (thread 4980952609): whether one matched member TYPE is
+   * accessible and static from the requesting compilation unit. The
+   * modifier text sits BEFORE the declaration keyword
+   * ({@code TypeInfo.start()} anchors there), so the header is the
+   * backward slice to the preceding statement boundary.
+   */
+  private static boolean staticImportableMemberType(
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      SourceMetadataScannerState.TypeInfo type) {
+    String source = holderFile.structuralSource();
+    int floor = Math.max(0, type.start() - 500);
+    int boundary = 0;
+    for (int index = type.start() - 1; index >= floor; index--) {
+      char character = source.charAt(index);
+      if (character == ';' || character == '{' || character == '}') {
+        boundary = index + 1;
+        break;
+      }
+    }
+    String header = source.substring(boundary, type.start());
+    boolean samePackage = holderFile.packageName()
+        .equals(requestingFile.packageName());
+    boolean accessible = SourceMetadataScanner.hasModifier(header, "public")
+        || (samePackage
+            && !SourceMetadataScanner.hasModifier(header, "private")
+            && !SourceMetadataScanner.hasModifier(header, "protected"));
+    if (!accessible) {
+      return false;
+    }
+    if (SourceMetadataScanner.hasModifier(header, "static")) {
+      return true;
+    }
+    // A member type of an interface (or @interface) is implicitly
+    // static (JLS 9.5) — the enclosing declaration's kind decides.
+    return enclosingKindIsInterface(holderFile, type.start());
+  }
+
+  /** Whether the type enclosing one offset is an interface kind. */
+  private static boolean enclosingKindIsInterface(
+      SourceMetadataScannerState.SourceFile file, int offset) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() < offset && offset < type.end()
+          && "interface".equals(type.kind())) {
+        return true;
       }
     }
     return false;

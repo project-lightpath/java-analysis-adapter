@@ -112,5 +112,33 @@ final class ArcVetoScanning {
     return VETOED_CANONICAL_NAMES.contains(capture);
   }
 
+  /**
+   * CodeRabbit round 1 on #340 (thread 4980952557): whether one
+   * METHOD's annotation block declares a canonical
+   * {@code @io.quarkus.arc.VetoedProducer} — the METHOD-level
+   * producer veto. ArC excludes a vetoed producer method before the
+   * findBeans add, so such a method grants its declaring class NO
+   * bean evidence (#302's producerEvidenceOwners consult). The
+   * canonical set is the single FQN (no javax spelling exists);
+   * simple spellings bind only through a canonical single-type
+   * import not shadowed in the declaring scope (the
+   * canonicalAnnotationOccurrences guards, BODY-scoped at the method
+   * block — the owner is the method's declaring type).
+   */
+  private static final java.util.Set<String> VETOED_PRODUCER_CANONICAL =
+      java.util.Set.of("io.quarkus.arc.VetoedProducer");
+
+  static boolean isArcVetoedProducerMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, block, "VetoedProducer",
+            VETOED_PRODUCER_CANONICAL, false)
+        .isEmpty();
+  }
+
   private ArcVetoScanning() {}
 }
