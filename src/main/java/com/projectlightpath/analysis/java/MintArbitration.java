@@ -48,9 +48,12 @@ final class MintArbitration {
   /**
    * The SINGLE-STATIC import probe (#302 D1 conjunct (e),
    * REVIEW_302_2 finding 1 — CRITICAL): {@code extractImportedNames} is
-   * INVISIBLE to every {@code import static ...} form (the capture must
-   * begin after {@code import\s+}; the literal {@code static} cannot
-   * match — verified by run), so the type-form shadow needs its OWN
+   * INVISIBLE to every {@code import static ...} form (the capture CAN
+   * begin at the literal {@code static} — it is a valid identifier —
+   * but the inter-word space between {@code static} and the package
+   * name matches neither a segment class nor the {@code \s*;} tail, so
+   * the line never completes a capture — verified by run against the
+   * exact widened pattern), so the type-form shadow needs its OWN
    * probe. The pattern adopts the family's inter-segment
    * {@code \s*\.\s*} alternation (REVIEW_302_3 finding 3: the spaced
    * {@code import static x . Outer . Inject ;} is legal Java and must

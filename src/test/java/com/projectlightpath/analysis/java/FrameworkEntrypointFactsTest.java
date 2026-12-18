@@ -18718,6 +18718,16 @@ final class FrameworkEntrypointFactsTest {
         "the wildcard-admit mint carries the DEDICATED visibility marker "
             + "under the javacInjectionWildcard family (never the "
             + "fail-closed qualifierAbstention slot); facts: " + injections);
+    // #302 REVIEW_302_6 F2-2: the METHOD-site marker arm (arity =
+    // parameters.size()) — the mint wiring is symmetric; this asserts
+    // the method-site fact carries the marker end-to-end too.
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#take"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "injection_wildcard_ambiguous"
+                .equals(evidence.attributes().get("javacInjectionWildcard"))),
+        "the METHOD-site wildcard-admit mint carries the marker too "
+            + "(the symmetric wiring); facts: " + injections);
     assertTrue(injections.stream()
             .filter(item -> item.caller().contains("InjectHost222#widget"))
             .flatMap(item -> item.evidence().stream())
