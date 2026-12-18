@@ -151,12 +151,20 @@ final class ArcVetoScanning {
    * constructor, ≥1 {@code @Inject} constructor, or a single
    * unannotated constructor. Constructors surface through
    * {@code methods(file)} with the declaring type's simple name (the
-   * K119 method-mint exemption's identification rule); the
-   * {@code @Inject} consult is the registry's canonical
-   * injection-annotation check (never a transcribed copy). PMD placed
-   * this gate HERE (behavior-identical move out of
-   * FrameworkBeanScanning, whose GodClass WMC crossed the metric's
-   * threshold when the round's gates landed — the InjectionMember
+   * K119 method-mint exemption's identification rule) and are counted
+   * as constructors ONLY when CONSTRUCTOR-SHAPED — a blank return
+   * type after a leading type-parameter strip, so an ordinary method
+   * that names the class ({@code void Factory(int)}) never perturbs
+   * the flags (#340 CR3, thread 4981861800). The {@code @Inject}
+   * consult is the registry's Inject-row canonical check, never a
+   * transcribed copy — ArC selects an injection constructor ONLY
+   * through {@code @Inject}; an {@code @Autowired}/{@code @Resource}
+   * constructor leaves the plain-constructor arithmetic in charge
+   * (#340 CR3, thread 4981861808; the three-marker consult stays at
+   * the field/method mint sites). PMD placed this gate HERE
+   * (behavior-identical move out of FrameworkBeanScanning, whose
+   * GodClass WMC crossed the metric's threshold when the round's
+   * gates landed — the InjectionMember
    * -Scanning placement precedent, receipted in the commit message).
    */
   static boolean arcConstructorEligible(
@@ -174,11 +182,19 @@ final class ArcVetoScanning {
           || !scanner.ownerTypeFor(file, method).equals(ownerType)) {
         continue;
       }
+      // #340 CR3 (thread 4981861800): constructor SHAPE before ANY
+      // flag — a namesake method that declares a return type is an
+      // ordinary method, never a constructor.
+      if (!memberIsConstructorShaped(method)) {
+        continue;
+      }
       anyConstructor = true;
       if (method.parameters() == null || method.parameters().isBlank()) {
         noArgConstructor = true;
-      } else if (AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          scanner, file, ownerType, method.annotationBlock())) {
+      } else if (AnnotationSurfaceRegistry.surfaceDeclared(scanner,
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, "Inject"),
+          file, ownerType, method.annotationBlock())) {
         injectConstructor = true;
       } else {
         plainConstructors++;
@@ -188,6 +204,48 @@ final class ArcVetoScanning {
     // constructor — eligible (the ArC hasNoArgsConstructor() arm).
     return !anyConstructor
         || noArgConstructor || injectConstructor || plainConstructors == 1;
+  }
+
+  /**
+   * #340 CR3 (thread 4981861800): whether one name-matching member is
+   * CONSTRUCTOR-SHAPED — its declaration before the name carries NO
+   * return type. A leading type-parameter list ({@code <T>},
+   * {@code <T extends X>}) is removed first so GENERIC constructors
+   * stay counted (JLS 8.8.4); a method that names the class but
+   * declares a return type ({@code void Factory(int)}) keeps it and is
+   * never counted. The strip chain mirrors the returnType derivation
+   * (mask -> comments -> annotation names -> modifiers).
+   */
+  private static boolean memberIsConstructorShaped(
+      SourceMetadataScannerState.MethodInfo method) {
+    String cleaned = SourceMetadataScanner.maskAnnotationArguments(
+            SourceMetadataScanner.stripComments(method.annotationBlock()))
+        .replaceAll(SourceMetadataScannerState.STRIP_ANNOTATION_NAME, " ")
+        .replaceAll(
+            "\\b(public|protected|private|static|final|synchronized"
+                + "|abstract|native|default|strictfp)\\b", " ")
+        // The METHOD pattern CONSUMES its leading boundary token
+        // (`;`, `{`, `}`, or newline) into the match start, so it rides
+        // at the head of the annotation block — statement structure,
+        // never return-type material.
+        .replaceAll("[;{}]", " ")
+        .trim();
+    if (cleaned.startsWith("<")) {
+      int depth = 0;
+      for (int index = 0; index < cleaned.length(); index++) {
+        char character = cleaned.charAt(index);
+        if (character == '<') {
+          depth++;
+        } else if (character == '>') {
+          depth--;
+          if (depth == 0) {
+            cleaned = cleaned.substring(index + 1).trim();
+            break;
+          }
+        }
+      }
+    }
+    return cleaned.isBlank();
   }
 
   private ArcVetoScanning() {}
