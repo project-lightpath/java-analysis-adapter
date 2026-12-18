@@ -77,7 +77,58 @@ final class JavacStrictMemberCorrelation {
     if ("multi_type_file".equals(abstentionCode)) {
       return strictRetry(file, ownerType, method);
     }
+    if ("comment_corrupted_parameters".equals(abstentionCode)) {
+      return identityRecovery(file, ownerType, method, standard);
+    }
     return standard;
+  }
+
+  /**
+   * Arm 2 (#301 D2 — the routed PR-#280 thread 4950954466's bounding
+   * decision, receipted in PLAN-301 §2): the comment-corrupted
+   * parameter split is untrustworthy, so the arity/group/bijection
+   * cannot run — but the member's IDENTITY can be proven WITHOUT it:
+   * the (same-file, owner, name, kind)-scoped index members filtered
+   * by the DECLARATION-WINDOW position. Exactly ONE window-passing
+   * survivor proves the declaration's own member (the R19-1 file
+   * identity + the D14-1 window discipline), and the caller renders
+   * its canonical shapes through the SAME \u0001-tagged branch as any
+   * correlated member (a recovered key can never equal a cross-file
+   * TEXT key — the K125 tag invariant). An ERROR-TYPED survivor
+   * abstains (the standard path refuses error members before
+   * uniqueness — rendering error types would be fail-open
+   * fabrication); zero or multiple survivors abstain (fail-closed,
+   * the residual bounded to shapes position cannot prove). Cross-file
+   * capable BY CONSTRUCTION: the identity checks are file, owner, and
+   * window — no text is compared across files anywhere (the thread's
+   * explicit requirement).
+   */
+  private JavacCorrelation identityRecovery(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerType,
+      SourceMetadataScannerState.MethodInfo method,
+      JavacCorrelation standard) {
+    Optional<JavacSourceSymbolIndex> index = JavacSourceSymbolIndex.of(context);
+    if (index.isEmpty()) {
+      return standard;
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> candidates =
+        JavacMemberCorrelation.sameFileOwnerMembers(file, ownerType, index.orElseThrow())
+            .stream()
+            .filter(member -> method.name().equals(member.name())
+                && "method".equals(member.kind()))
+            .toList();
+    if (candidates.stream().anyMatch(JavacSourceSymbolIndex.MemberInfo::errorType)) {
+      return standard;
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> inWindow = candidates.stream()
+        .filter(member ->
+            JavacMemberCorrelation.withinDeclarationWindow(member, method))
+        .toList();
+    if (inWindow.size() != 1) {
+      return standard;
+    }
+    return JavacCorrelation.correlated(inWindow.get(0));
   }
 
   /** Arm 1: the multi_type_file-tolerant re-run of the group-scoped rule. */

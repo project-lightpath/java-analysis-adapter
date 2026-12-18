@@ -208,8 +208,12 @@ final class JavacMemberCorrelation {
    * within the textual declaration's own window {@code [declaration
    * start, match end)}. An UNKNOWN position (null or a non-positive
    * start offset) is identity not proven — the correlation declines.
+   *
+   * <p>Package-private for {@link JavacStrictMemberCorrelation} (#301
+   * D2: the identity recovery filters the same-file owner members by
+   * the SAME window predicate — behavior-identical widening).
    */
-  private static boolean withinDeclarationWindow(
+  static boolean withinDeclarationWindow(
       JavacSourceSymbolIndex.MemberInfo member,
       SourceMetadataScannerState.MethodInfo declaration) {
     if (member.position() == null || member.position().startOffset() < 0) {
