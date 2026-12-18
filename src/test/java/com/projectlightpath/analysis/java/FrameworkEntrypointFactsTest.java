@@ -20287,6 +20287,17 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget347 widget;
         }
         """.formatted(" . c".repeat(200)));
+    // Pins-nothing control: a CLEAN import set must still admit — the
+    // guard fires only on a DROPPED relevant line, never on every file.
+    write(root, "demo/Control347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control347 {
+          \u0040Inject Widget347 widget;
+        }
+        """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -20304,6 +20315,11 @@ final class FrameworkEntrypointFactsTest {
         "a potentially relevant import that exceeds the parser limit is "
             + "never proof the marker is unshadowed — the dropout guard "
             + "declines; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control347#widget")).count(),
+        "pins-nothing control: a CLEAN import set admits — the guard "
+            + "fires only on a dropped relevant line; facts: "
+            + injections);
   }
 
   /**
