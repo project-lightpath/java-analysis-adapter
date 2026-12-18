@@ -239,7 +239,7 @@ final class WildcardBindingResolution {
           .add("single_type_import_namesake_conflict:" + simpleName);
       return Verdict.UNPROVABLE;
     }
-    Verdict definite = null;
+    Verdict definite;
     // Rung 2b — the type-parameter clause tri-state (T-4, #319): an
     // in-scope TYPE PARAMETER named like the annotation makes the
     // site javac-error-typed (a type variable is not an annotation
