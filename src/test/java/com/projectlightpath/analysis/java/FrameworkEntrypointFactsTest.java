@@ -17214,6 +17214,14 @@ final class FrameworkEntrypointFactsTest {
             + "while the base's type-parameter observer — genuinely not "
             + "declared by the child — stays witnessed (exactly ONE base "
             + "fact); facts: " + facts.frameworkFacts());
+    // #301 CR round 5 (thread 4973352827): BOTH base overloads share the
+    // callee — the retained fact's DECLARATION LINE proves it is the
+    // onEvt(T) overload (line 7), not the suppressed onEvt(String).
+    assertEquals(7,
+        entrypoint(facts, "demo.Base301l#onEvt").evidence().get(0).line(),
+        "the retained base fact is the type-parameter overload (line 7), "
+            + "not the suppressed String overload (line 6); facts: "
+            + facts.frameworkFacts());
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
         entrypoint(facts, "demo.Base301l#onEvt").certainty(),
         "the kept base fact's certainty is asserted; facts: "
@@ -17489,7 +17497,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Top301q.java", """
         package demo;
         public class Top301q {
-          public @interface Path { }
+          public @interface Path { String value(); }
         }
         """);
     write(root, "demo/Enclosing301q.java", """
@@ -17645,6 +17653,12 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(mixed, "a.BaseB301s#onEvt").size(),
         "(d) the B child stays witnessed too; facts: "
             + mixed.frameworkFacts());
+    assertTrue(mixed.frameworkFacts().stream()
+            .filter(item -> item.callee().equals("a.BaseA301s#onEvt")
+                || item.callee().equals("a.BaseB301s#onEvt"))
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "(d) the retained base facts' certainty is asserted; facts: "
+            + mixed.frameworkFacts());
 
     Path one = quarkusRoot("quarkus-301s1/src/main/java");
     write(one, "a/Base301s.java", """
@@ -17743,7 +17757,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "a/Top301u.java", """
         package a;
         public interface Top301u {
-          interface Observes { }
+          @interface Observes { }
         }
         """);
     write(root, "b/Mid301u.java", """
@@ -17769,7 +17783,7 @@ final class FrameworkEntrypointFactsTest {
     write(controlRoot, "a/Top301w.java", """
         package a;
         public class Top301w {
-          interface Observes { }
+          @interface Observes { }
         }
         """);
     write(controlRoot, "b/Mid301w.java", """
@@ -17889,6 +17903,11 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.Child301z#onEvt").size(),
         "the child's own override rides the direct arm; facts: "
             + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301z#onEvt").certainty(),
+        "the retained child fact's certainty is asserted (the direct "
+            + "arm's ladder value, POSSIBLE); facts: "
+            + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.Base301z#onEvt").size(),
         "the base stays witnessed — the signatures differ and the "
             + "recovery did not borrow a shape; facts: "
@@ -17897,11 +17916,49 @@ final class FrameworkEntrypointFactsTest {
         entrypoint(facts, "demo.Base301z#onEvt").certainty(),
         "the retained base fact's certainty is asserted; facts: "
             + facts.frameworkFacts());
-    // #301 CR round 4 (thread 4973205744): the abstention-evidence
-    // assertion is INDEX-DEPENDENT (flag-off carries no javacAbstention
-    // attribute — K122's class owns the opt-out partition); the
-    // text-only assertions above run under both flags.
+    // #301 CR round 5 (thread 4973352866): the proxy_dispatch evidence
+    // comes from the STANDARD correlation channel — the same
+    // comment_corrupted_parameters code the standard path produces — so
+    // the end-to-end assertion below cannot distinguish the recovery's
+    // error-survivor arm. The DIRECT seam check pins it: the strict
+    // correlation's own outcome for this declaration carries no member
+    // and the comment_corrupted_parameters abstention code.
+    AnalysisContext direct = AnalysisContext.builder()
+        .id("quarkus-production-direct")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-observer-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .build();
     Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SourceMetadataScanner strictScanner = new SourceMetadataScanner(direct);
+    SourceMetadataScannerState.SourceFile strictFile = strictScanner.files().stream()
+        .filter(file -> file.typeName().equals("demo.Child301z"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo strictMethod =
+        SourceMetadataScanner.methods(strictFile).stream()
+            .filter(method -> method.name().equals("onEvt"))
+            .findFirst().orElseThrow();
+    JavacCorrelation strict = JavacStrictMemberCorrelation.of(strictScanner)
+        .correlatedMethodStrict(strictFile,
+            strictScanner.ownerTypeFor(strictFile, strictMethod), strictMethod);
+    assertTrue(strict.memberOptional().isEmpty(),
+        "the strict correlation declines — the error-typed window "
+            + "survivor never lends its shape; outcome: " + strict);
+    assertEquals("comment_corrupted_parameters",
+        strict.abstentionOptional().map(JavacAbstentionEvidence::code).orElseThrow(),
+        "the recovery's error-survivor arm keeps the ORIGINAL "
+            + "comment_corrupted_parameters abstention; outcome: " + strict);
     assertTrue(facts.frameworkFacts().stream()
             .filter(item -> item.relationshipType().equals("proxy_dispatch"))
             .filter(item -> item.callee().equals("demo.Child301z#onEvt"))
