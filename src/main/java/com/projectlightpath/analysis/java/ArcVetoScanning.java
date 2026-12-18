@@ -201,29 +201,72 @@ final class ArcVetoScanning {
     // duplicate-render family) — fail CLOSED: an owner whose
     // constructors the scan cannot see is never admitted (the
     // decline-direction fail-closed the thread's prompt field names).
+    // (java-lint's NPath threshold forced the flag arithmetic into
+    // the {@link ConstructorGateFlags} holder — behavior-identical,
+    // receipted in the commit message.)
+    SourceMetadataScannerState.TypeInfo owner = ownerTypeInfo(file, ownerType);
+    if (owner == null) {
+      return false;
+    }
+    ConstructorGateFlags flags = new ConstructorGateFlags();
+    boolean record = "record".equals(owner.kind());
+    String components = record
+        ? SourceMetadataScannerTextLayer13.recordHeaderComponents(file, owner) : "";
+    for (SourceMetadataScannerState.MethodInfo constructor
+        : SourceMetadataScannerTextLayer13.ownerConstructorDeclarations(file, owner)) {
+      flags.count(constructor, components, record,
+          jakartaInjectConstructorDeclared(
+              scanner, file, ownerType, constructor.annotationBlock()));
+    }
+    if (record && !flags.canonicalDeclared) {
+      // #340 CR4 (thread 4983002754): the canonical is ALWAYS present
+      // for a record — the compact form when declared (its annotation
+      // block carries the @Inject consult), the implicit canonical
+      // otherwise; an explicit declaration whose normalized parameter
+      // text equals the header's components was counted in the loop.
+      String compactBlock =
+          SourceMetadataScannerTextLayer13.recordCompactConstructorBlock(file, owner);
+      flags.countCanonicalRecord(components, compactBlock != null
+          && jakartaInjectConstructorDeclared(scanner, file, ownerType, compactBlock));
+    }
+    // No constructor-shaped member at all (a non-record declaring
+    // none): the IMPLICIT no-arg constructor — eligible (the ArC
+    // hasNoArgsConstructor() arm).
+    return !flags.anyConstructor
+        || flags.noArgConstructor || flags.injectConstructor
+        || flags.plainConstructors == 1;
+  }
+
+  /**
+   * The unique type declaration rendering {@code ownerType} in
+   * {@code typeContaining} terms, or null for the unresolvable shapes
+   * (zero or multiple — the K147 duplicate-render family).
+   */
+  private static SourceMetadataScannerState.TypeInfo ownerTypeInfo(
+      SourceMetadataScannerState.SourceFile file, String ownerType) {
     java.util.List<SourceMetadataScannerState.TypeInfo> owners =
         SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
                 .equals(ownerType))
             .toList();
-    if (owners.size() != 1) {
-      return false;
-    }
-    SourceMetadataScannerState.TypeInfo owner = owners.get(0);
-    boolean noArgConstructor = false;
-    boolean injectConstructor = false;
-    boolean anyConstructor = false;
-    int plainConstructors = 0;
-    // #340 CR4 (thread 4983002754): a record owner's canonical
-    // constructor counts EXACTLY ONCE — implicit or compact when no
-    // explicit declaration's normalized parameter text equals the
-    // header's components.
-    boolean record = "record".equals(owner.kind());
-    String components = record
-        ? SourceMetadataScannerTextLayer13.recordHeaderComponents(file, owner) : "";
-    boolean canonicalDeclared = false;
-    for (SourceMetadataScannerState.MethodInfo constructor
-        : SourceMetadataScannerTextLayer13.ownerConstructorDeclarations(file, owner)) {
+    return owners.size() == 1 ? owners.get(0) : null;
+  }
+
+  /**
+   * The ArC constructor-eligibility flag set (#340 CR4, threads
+   * 4983002745/754/772 — the java-lint NPath-forced extraction of the
+   * per-constructor decisions, behavior-identical).
+   */
+  private static final class ConstructorGateFlags {
+    private boolean anyConstructor;
+    private boolean noArgConstructor;
+    private boolean injectConstructor;
+    private boolean canonicalDeclared;
+    private int plainConstructors;
+
+    void count(
+        SourceMetadataScannerState.MethodInfo constructor,
+        String components, boolean record, boolean injectAnnotated) {
       anyConstructor = true;
       String parameters = constructor.parameters();
       if (record && parametersMatchComponents(components, parameters)) {
@@ -235,34 +278,23 @@ final class ArcVetoScanning {
       if (parameters == null
           || SourceMetadataScanner.stripComments(parameters).isBlank()) {
         noArgConstructor = true;
-      } else if (jakartaInjectConstructorDeclared(
-          scanner, file, ownerType, constructor.annotationBlock())) {
+      } else if (injectAnnotated) {
         injectConstructor = true;
       } else {
         plainConstructors++;
       }
     }
-    if (record && !canonicalDeclared) {
-      // The canonical is ALWAYS present for a record — implicit when
-      // not declared; the compact form's annotation block carries the
-      // @Inject consult when it is the declared form.
-      String compactBlock =
-          SourceMetadataScannerTextLayer13.recordCompactConstructorBlock(file, owner);
+
+    void countCanonicalRecord(String components, boolean compactInject) {
       anyConstructor = true;
       if (SourceMetadataScanner.stripComments(components).isBlank()) {
         noArgConstructor = true;
-      } else if (compactBlock != null && jakartaInjectConstructorDeclared(
-          scanner, file, ownerType, compactBlock)) {
+      } else if (compactInject) {
         injectConstructor = true;
       } else {
         plainConstructors++;
       }
     }
-    // No constructor-shaped member at all (a non-record declaring
-    // none): the IMPLICIT no-arg constructor — eligible (the ArC
-    // hasNoArgsConstructor() arm).
-    return !anyConstructor
-        || noArgConstructor || injectConstructor || plainConstructors == 1;
   }
 
   /**
