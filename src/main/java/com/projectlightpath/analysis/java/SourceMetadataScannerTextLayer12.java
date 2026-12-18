@@ -47,6 +47,8 @@ static boolean hasAnnotation(String block, String name) {
   }
 
 static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
+      SourceMetadataScanner scanner,
+      InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped) {
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
@@ -66,13 +68,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // means the caller's wrapper has no owner in hand: the guard is
     // SKIPPED and the path keeps its pre-#246 behavior (the recorded
     // wrapper residual — manifestations enumerated in PLAN-246 §B).
+    //
+    // #301 (PLAN-301 D5): INHERITED member types shadow the import too
+    // (JLS 6.4.1 precedence: inherited member types sit ABOVE the
+    // single-type import; the on-demand import is already structurally
+    // weaker — a simple spelling admits only through a canonical
+    // single-type import). The arm is selected by the caller's BLOCK
+    // KIND, never the channel name: BODY (method parameter lists and
+    // method annotation blocks) consults the owner's own inherited
+    // members (IncludingSelf, JLS 6.3); HEADER (class-annotation
+    // blocks — the veto site's recorded #226-legacy boundary,
+    // class-level co-annotations, canonicalPathDeclared's two
+    // class-header sites) consults only the ENCLOSING CHAIN
+    // (JDK-4901280: the type's own superclass is being named or not
+    // yet in scope at its own header). A null scanner keeps the
+    // pre-#301 behavior (the wrapper residual, receipted in the
+    // commit). PER-OCCURRENCE by construction: the qualified-canonical
+    // pre-gate above admits a qualified spelling before this test can
+    // blank it (the K222 whole-window-veto lesson), and a method
+    // carrying both spellings keeps the qualified occurrence (K196).
     return occurrences.stream()
         .filter(occurrence -> canonical.contains(annotationType(occurrence.source()))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
                 // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
                 // the shadow scope for occurrences at a CLASS HEADER —
-                // a member namesake's scope (the class BODY) does not yet
-                // cover its own class header (JDK-4901280), so only proper
+                // a member namesake's scope (the class BODY) does not
+                // yet cover its own class header (JDK-4901280), so only proper
                 // ANCESTOR scopes shadow there; method-body, parameter-list
                 // and annotation-block occurrences keep the body scope
                 // (the original guard, K133).
@@ -81,8 +102,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                         ? memberTypeShadowsImportForHeader(
                             file, simpleName, ownerTypeName)
                         : memberTypeShadowsImportFor(
-                            file, simpleName, ownerTypeName))))
+                            file, simpleName, ownerTypeName))
+                    && !inheritedMemberShadows(
+                        scanner, inheritedShadowScope, file,
+                        simpleName, ownerTypeName)))
         .toList();
+  }
+
+  /**
+   * The #301 D5 inherited member-type shadow: BODY consults the owner's
+   * own single-level inherited members plus the enclosing chain; HEADER
+   * consults only the enclosing chain. A null scanner keeps the
+   * pre-#301 behavior (the recorded wrapper residual).
+   */
+  private static boolean inheritedMemberShadows(
+      SourceMetadataScanner scanner,
+      InheritedShadowScope inheritedShadowScope,
+      SourceFile file,
+      String simpleName,
+      String ownerTypeName) {
+    if (scanner == null) {
+      return false;
+    }
+    return InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, ownerTypeName,
+            inheritedShadowScope == InheritedShadowScope.BODY)
+        .contains(simpleName);
   }
 
   /**

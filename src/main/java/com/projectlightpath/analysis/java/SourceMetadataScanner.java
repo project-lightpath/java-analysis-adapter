@@ -133,8 +133,10 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
 
   /** Issue #84: message-listener entrypoint methods (per framework). */
   List<SourceMetadataScannerState.FrameworkEntrypointMethod> messageListenerMethods(
-      AnalysisContext.Framework framework) {
-    return FrameworkEntrypointScanning.messageListenerMethods(this, framework);
+      AnalysisContext.Framework framework,
+      Set<String> inactiveWitnessTypes) {
+    return FrameworkEntrypointScanning.messageListenerMethods(
+        this, framework, inactiveWitnessTypes);
   }
 
   /** Issue #84: scheduled-task entrypoint methods (per framework). */

@@ -30,7 +30,12 @@ import java.util.List;
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
  *     pin the probe's behavior, and their ladder migration is a
- *     follow-up charter.</li>
+ *     follow-up charter. RECEIVED RESIDUAL (#301 CR round 3): the
+ *     legacy probe consults only IN-FILE shadows, so a cross-file
+ *     superclass-inherited namesake can still admit a shadowed
+ *     occurrence in the condition/profile lanes' trust arms — the
+ *     same fabrication class the ladder drop closes; the #283 freeze
+ *     forbids touching it here, and #264 owns the migration.</li>
  * </ul>
  */
 final class AnnotationSurfaceWildcard {
@@ -48,12 +53,26 @@ final class AnnotationSurfaceWildcard {
    * adjudication seam does not PROVE the binding (#316/#317, the
    * T-1/T-2 tiers of #264, PLAN-316 §4): PROVEN_CANONICAL trusts the
    * wildcard-bound simple occurrences
-   * (arguments); every other verdict keeps the caller's canonical
-   * fallback. The seam abstains for every shape its not-yet-landed
-   * rungs own (the atomicity principle) — the single-type import arm
-   * is the only PROVEN path in the #316/#317 interim, and
-   * a shape the canonical policy already admitted yields the same
-   * values either way.
+   * (arguments) — EXCEPT the occurrences the INHERITED member-type
+   * shadow rejects (#301 CR round 3, thread 4973039330): a
+   * superclass-declared namesake makes the simple spelling bind the
+   * member type, and TRUSTING its value would surface a foreign value
+   * as a definite route fact (the canonical lookup already rejects it;
+   * the trust loop must agree). The drop is per-occurrence with the
+   * row's scope (BODY for method rows — the owner's own inherited
+   * members; HEADER for class-header rows — the enclosing chain
+   * only); every other occurrence is kept unchanged, and a literal
+   * with no inherited shadow is still returned. Every other verdict
+   * keeps the caller's canonical fallback. The seam abstains for
+   * every shape its not-yet-landed rungs own (the atomicity
+   * principle) — the single-type import arm is the only PROVEN path
+   * in the #316/#317 interim, and a shape the canonical policy
+   * already admitted yields the same values either way. NOTE: the
+   * seam's PROVEN_CANONICAL verdict itself remains over-broad at such
+   * sites (its namesake rung consults only the in-file shadow) — the
+   * loop-level drop is behaviorally equivalent for both current
+   * consumers and keeps the #316 seam untouched; receipted for the
+   * seam's own correction in the #264 charter.
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
@@ -68,6 +87,16 @@ final class AnnotationSurfaceWildcard {
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if (type.equals(row.simpleName())) {
+        // #301 CR round 3 (thread 4973039330): drop the shadowed simple
+        // occurrence — the row's scope picks the inherited-shadow arm
+        // (BODY for method rows, HEADER for class-header rows).
+        if (InheritedMemberNames.inheritedMemberTypeNames(scanner, file, owner,
+                row.scope() != AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+            .contains(row.simpleName())) {
+          continue;
+        }
+      }
       if (type.equals(row.simpleName())
           || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
         result.add(occurrence.arguments());
@@ -132,9 +161,10 @@ final class AnnotationSurfaceWildcard {
    * still flip the binding.
    */
   static List<String> trustedArguments(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, false);
+    return trustedOccurrences(scanner, row, file, owner, rawBlock, false);
   }
 
   /**
@@ -145,17 +175,19 @@ final class AnnotationSurfaceWildcard {
    * sources.
    */
   static List<String> trustedSources(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, true);
+    return trustedOccurrences(scanner, row, file, owner, rawBlock, true);
   }
 
   /** The shared collector: the probe, then the per-occurrence filter. */
   private static List<String> trustedOccurrences(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       boolean sources) {
-    if (!canonicalAmbiguity(row, file, owner, rawBlock)) {
+    if (!canonicalAmbiguity(scanner, row, file, owner, rawBlock)) {
       return null;
     }
     List<String> result = new ArrayList<>();
@@ -183,10 +215,11 @@ final class AnnotationSurfaceWildcard {
    * the #202 caps fire exactly as before.
    */
   static JavacAbstentionEvidence ambiguityEvidence(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberIdentity) {
-    return canonicalAmbiguity(row, file, owner, rawBlock)
+    return canonicalAmbiguity(scanner, row, file, owner, rawBlock)
         ? new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity, List.of())
         : JavacAbstentionEvidence.NONE;
@@ -216,9 +249,13 @@ final class AnnotationSurfaceWildcard {
    * WRONG path — the marker below makes that manifestation loud.
    */
   static boolean canonicalAmbiguity(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
     boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner,
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+                ? InheritedShadowScope.HEADER : InheritedShadowScope.BODY,
             file, owner, rawBlock, row.simpleName(),
             AnnotationSurfaceRegistry.canonicalSet(row),
             row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER)

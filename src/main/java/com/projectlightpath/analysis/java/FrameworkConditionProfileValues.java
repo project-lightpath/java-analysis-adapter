@@ -70,7 +70,7 @@ final class FrameworkConditionProfileValues {
       // and the trust-and-mark re-guess. The Spring arm below stays
       // on its merged-set delegation, BYTE-IDENTICAL (the JFCV:96
       // receipt).
-      return quarkusValues(mirrors.orElse(List.of()), kind, site);
+      return quarkusValues(scanner, mirrors.orElse(List.of()), kind, site);
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =
         kind.equals("profile")
@@ -99,6 +99,7 @@ final class FrameworkConditionProfileValues {
 
   /** The #268 Quarkus arm: both value families over their registry rows. */
   private static BlockValues quarkusValues(
+      SourceMetadataScanner scanner,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String kind,
       ValuesSite site) {
@@ -106,7 +107,7 @@ final class FrameworkConditionProfileValues {
     String block = site.block();
     String owner = site.owner();
     if (kind.equals("profile")) {
-      return profileValues(mirrors, site);
+      return profileValues(scanner, mirrors, site);
     }
     List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows = conditionRows(site.methodBlock());
     Map<String, List<String>> textualPerName = new LinkedHashMap<>();
@@ -114,13 +115,14 @@ final class FrameworkConditionProfileValues {
     Map<String, Boolean> mirrorAnsweredPerName = new LinkedHashMap<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       textualPerName.put(row.simpleName(),
-          AnnotationSurfaceRegistry.surfaceOccurrenceArguments(row, file, owner, block));
+          AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+              scanner, row, file, owner, block));
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
       // row — NULL when it declines. The probe's trusted SOURCES feed
       // the core's trusted arm; the mirror-answered flag feeds the
       // marker rule.
       trustedPerName.put(row.simpleName(),
-          AnnotationSurfaceWildcard.trustedSources(row, file, owner, block));
+          AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block));
       mirrorAnsweredPerName.put(row.simpleName(),
           JavacFrameworkAnnotationValues
               .uniqueMirror(mirrors, row.simpleName(),
@@ -143,15 +145,15 @@ final class FrameworkConditionProfileValues {
         .map(values -> !values.isEmpty()).orElse(false);
     List<String> values = mirrorAnswered
         ? outcome.value().orElseThrow()
-        : conditionReGuess(rows, file, owner, block);
+        : conditionReGuess(scanner, rows, file, owner, block);
     // #268-CR §1.3 marker rule: the marker fires when the outcome is
     // empty (the historical gate) OR when a row took the trusted arm
     // — probe fired AND that row's mirror did not answer (CodeRabbit
     // F4: a nonempty answer can be incomplete; the per-row rule
     // keeps the axis-10a mirror-answered shape marker-free).
     return new BlockValues(values, false,
-        conditionWildcardEvidence(mirrors, rows, trustedPerName, mirrorAnsweredPerName,
-            mirrorAnswered, site));
+        conditionWildcardEvidence(scanner, mirrors, rows, trustedPerName,
+            mirrorAnsweredPerName, mirrorAnswered, site));
   }
 
 
@@ -161,6 +163,7 @@ final class FrameworkConditionProfileValues {
    * visible-wildcard gate, and the trust-and-mark fallback.
    */
   private static BlockValues profileValues(
+      SourceMetadataScanner scanner,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors, ValuesSite site) {
     AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
         site.methodBlock()
@@ -168,13 +171,13 @@ final class FrameworkConditionProfileValues {
             : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
         "Profile");
     List<String> canonicalArguments = AnnotationSurfaceRegistry
-        .surfaceOccurrenceArguments(row, site.file(), site.owner(), site.block());
+        .surfaceOccurrenceArguments(scanner, row, site.file(), site.owner(), site.block());
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =
         JavacFrameworkAnnotationValues.valuesOutcome(
             mirrors, "Profile", null, canonicalArguments,
             AnnotationSurfaceRegistry.canonicalSet(row));
     List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
-        row, site.file(), site.owner(), site.block());
+        scanner, row, site.file(), site.owner(), site.block());
     // #268-CR §1.3b + §4.1 (CodeRabbit F3's analog, then pass-2 N1):
     // the gate demotes the mirrorUnattributed outcome to DECLINED ONLY
     // for the intended visible NO-ARGUMENT shape — ALL FOUR conjuncts
@@ -214,7 +217,8 @@ final class FrameworkConditionProfileValues {
     // directions decline-safe and visibility-only.
     return new BlockValues(values, false, outcome.value().isEmpty()
         ? AnnotationSurfaceWildcard.ambiguityEvidence(
-            row, site.file(), site.owner(), site.block(), site.wildcardIdentity())
+            scanner, row, site.file(), site.owner(), site.block(),
+            site.wildcardIdentity())
         : JavacAbstentionEvidence.NONE);
   }
 
@@ -241,6 +245,7 @@ final class FrameworkConditionProfileValues {
    * axis-10a mirror-answered shape marker-free).
    */
   private static JavacAbstentionEvidence conditionWildcardEvidence(
+      SourceMetadataScanner scanner,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
       Map<String, List<String>> trustedPerName,
@@ -254,7 +259,8 @@ final class FrameworkConditionProfileValues {
     }
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       wildcard = AnnotationSurfaceWildcard.ambiguityEvidence(
-          row, site.file(), site.owner(), site.block(), site.wildcardIdentity());
+          scanner, row, site.file(), site.owner(), site.block(),
+          site.wildcardIdentity());
       if (wildcard.present()) {
         break;
       }
@@ -270,14 +276,15 @@ final class FrameworkConditionProfileValues {
    * {@code conditionAnnotations(block)} shape (TextLayer11:112-122).
    */
   private static List<String> conditionReGuess(
+      SourceMetadataScanner scanner,
       List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
       SourceMetadataScannerState.SourceFile file, String owner, String block) {
     List<String> result = new ArrayList<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       List<String> trusted =
-          AnnotationSurfaceWildcard.trustedSources(row, file, owner, block);
+          AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block);
       result.addAll(trusted != null ? trusted
-          : AnnotationSurfaceRegistry.surfaceOccurrenceSources(row, file, owner, block));
+          : AnnotationSurfaceRegistry.surfaceOccurrenceSources(scanner, row, file, owner, block));
     }
     return List.copyOf(result);
   }

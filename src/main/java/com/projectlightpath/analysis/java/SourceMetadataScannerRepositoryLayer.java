@@ -129,6 +129,10 @@ abstract class SourceMetadataScannerRepositoryLayer
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
     if (!canonicalAnnotationOccurrences(
+        // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK — BODY scope.
+        // The runtime instance is always the concrete scanner (the
+        // layer chain has no other instantiation) — the cast is safe.
+        (SourceMetadataScanner) this, InheritedShadowScope.BODY,
         file, typeContaining(file, declarationStart(file, method.start())),
         method.annotationBlock(), "Query",
         SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {

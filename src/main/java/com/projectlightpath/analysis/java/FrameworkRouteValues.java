@@ -76,7 +76,8 @@ final class FrameworkRouteValues {
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
       List<String> classPathArguments = AnnotationSurfaceRegistry
-          .surfaceOccurrenceArguments(pathRow, file, file.typeName(), classBlock);
+          .surfaceOccurrenceArguments(
+              scanner, pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
               classMirrors, "Path", classPathArguments,
@@ -254,9 +255,9 @@ final class FrameworkRouteValues {
       methodRow = AnnotationSurfaceRegistry.row(
           AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD, classAnnotation);
       final List<String> classArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          classRow, question.file(), question.file().typeName(), classBlock);
+          scanner, classRow, question.file(), question.file().typeName(), classBlock);
       final List<String> methodArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          methodRow, question.file(),
+          scanner, methodRow, question.file(),
           scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), classAnnotation, null, classArgs,
