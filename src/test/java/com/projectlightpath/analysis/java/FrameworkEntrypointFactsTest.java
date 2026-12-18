@@ -16821,13 +16821,16 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * C2 (#301 D1, RED on main — the ownerScopedMethods pin): the bijection's
-   * textual sibling list must be OWNER-SCOPED on the strict path. An
-   * unrelated top-level type in the same file declaring a SAME-NAME
-   * SAME-ARITY method would break the sibling-count bijection and leave
-   * the child on its text key (the extra base fact). NOTE: at main this
-   * cell's failure is observationally identical to C1's (the sibling only
-   * matters inside the retry); mutation P11(b) — owner-scoping removed —
-   * is the differentiating receipt (reds exactly this cell).
+   * textual sibling list must be OWNER-SCOPED on the strict path. The
+   * child declares TWO same-arity overloads (a two-member name+arity
+   * group — the unique-group repair does NOT short-circuit, so the
+   * bijection RUNS), and an unrelated top-level type in the same file
+   * declares a third same-name same-arity method: unscoped, the sibling
+   * count (3) mismatches the group (2) and the bijection declines,
+   * leaving the child on its text keys (the extra base fact);
+   * owner-scoped, the count matches and the override canonicalizes.
+   * Mutation P11(b) — owner-scoping removed — is the differentiating
+   * receipt (reds exactly this cell).
    */
   @Test
   void strictRetryOwnerScopedSiblingUndisturbed() throws IOException {
@@ -16849,6 +16852,7 @@ final class FrameworkEntrypointFactsTest {
         public class Child301f extends Base301f {
           @Override
           void onEvt(@Observes String e) { }
+          void onEvt(@Observes Integer i) { }
         }
         class Helper301f {
           static void onEvt(String other) { }
@@ -16857,8 +16861,8 @@ final class FrameworkEntrypointFactsTest {
 
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         QUARKUS_OBSERVER);
-    assertEquals(1, entrypoints(facts, "demo.Child301f#onEvt").size(),
-        "the child's own override rides the direct arm; facts: "
+    assertEquals(2, entrypoints(facts, "demo.Child301f#onEvt").size(),
+        "the child's own two observers ride the direct arm; facts: "
             + facts.frameworkFacts());
     assertTrue(entrypoints(facts, "demo.Base301f#onEvt").isEmpty(),
         "the strict retry's bijection runs on the OWNER-SCOPED sibling "
