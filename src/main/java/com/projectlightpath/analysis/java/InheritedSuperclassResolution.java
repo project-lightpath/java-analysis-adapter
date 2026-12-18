@@ -197,22 +197,35 @@ final class InheritedSuperclassResolution {
     java.util.Map<MemoKey, java.util.Set<String>> byFile =
         INHERITED_MEMBER_NAMES.computeIfAbsent(
             scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    return byFile.computeIfAbsent(key, ignored -> {
-      java.util.Set<String> names = new java.util.HashSet<>();
-      if (includingSelf) {
-        addLevelMemberNames(scanner, file, typeName, names);
+    // NO computeIfAbsent on the inner map: the computation legitimately
+    // RE-ENTERS the memo for OTHER keys of the same map (resolving an
+    // enclosing prefix's superclass consults the chain computation for
+    // that prefix — SpiClauseResolution:152 → extendedSuperclass:53),
+    // and ConcurrentHashMap's bin locks turn that into
+    // "Recursive update". The get / compute / putIfAbsent flow allows
+    // benign duplicate computation instead (the LazySupplier precedent;
+    // SINGLE-THREADED per scan, JUnit parallelism only races across
+    // scanners, and a duplicate computation is verdict-identical).
+    java.util.Set<String> cached = byFile.get(key);
+    if (cached != null) {
+      return cached;
+    }
+    java.util.Set<String> names = new java.util.HashSet<>();
+    if (includingSelf) {
+      addLevelMemberNames(scanner, file, typeName, names);
+    }
+    int cursor = typeName.length();
+    while (true) {
+      int dollar = typeName.lastIndexOf('$', cursor - 1);
+      if (dollar < 0) {
+        break;
       }
-      int cursor = typeName.length();
-      while (true) {
-        int dollar = typeName.lastIndexOf('$', cursor - 1);
-        if (dollar < 0) {
-          break;
-        }
-        addLevelMemberNames(scanner, file, typeName.substring(0, dollar), names);
-        cursor = dollar;
-      }
-      return java.util.Set.copyOf(names);
-    });
+      addLevelMemberNames(scanner, file, typeName.substring(0, dollar), names);
+      cursor = dollar;
+    }
+    java.util.Set<String> frozen = java.util.Set.copyOf(names);
+    java.util.Set<String> winner = byFile.putIfAbsent(key, frozen);
+    return winner != null ? winner : frozen;
   }
 
   /** One level's inherited member-type names, fail-open on unresolvable. */

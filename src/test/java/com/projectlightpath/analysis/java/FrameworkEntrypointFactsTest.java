@@ -13957,19 +13957,22 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K125 (#238 record round 10, CR-D, RED): the package-name
-   * obscuring shape — a scoped abstract base whose override lives in
-   * a child with nested `static class java { static class lang {
-   * static class String {} } }` (compilation-legal, JLS 6.5.2). In
-   * the child's file, `java.lang.String` resolves to the NESTED type
-   * (not the JDK type), so the override is a GENUINE OVERLOAD — but
-   * the child's multi-type file forces JavacMemberCorrelation to
-   * abstain, so its key stays TEXT `java.lang.String` while the base
-   * canonicalizes to CANONICAL `java.lang.String`. Before the domain
-   * tag, `declaresSignature` treated these DIFFERENT types as equal
-   * and killed the base's witness (a REAL root lost). The fix:
-   * canonical keys carry a `\u0001` tag the text path cannot
-   * produce, so a canonical-to-text comparison is never equal.
+   * K125 (#238 record round 10, CR-D, RED; amended #301 D1): the
+   * package-name obscuring shape — a scoped abstract base whose override
+   * lives in a child with nested `static class java { static class lang {
+   * static class String {} } }` (compilation-legal, JLS 6.5.2). In the
+   * child's file, `java.lang.String` resolves to the NESTED type (not
+   * the JDK type), so the override is a GENUINE OVERLOAD. Since #301's
+   * strict retry the child's multi-type file no longer forces a text
+   * key: the retry canonicalizes the obscured parameter to the index's
+   * NESTED QUALIFIED name (`demo.Child125.java.lang.String`,
+   * TypeElement.getQualifiedName erasure-first) — a CANONICAL key that
+   * is genuinely different from the base's canonical
+   * `java.lang.String`, so the overload stays distinct and BOTH
+   * registrations survive (the pre-#301 truth — the text/canonical
+   * domain split — remains as the flag-off/opt-out arm, K122). The
+   * `\\u0001` tag still guarantees a canonical-to-text comparison is
+   * never equal in the mixed-domain arms.
    */
   @Test
   void k125ObscuredKeyDomainSplitPreservesOverload() throws IOException {
@@ -14006,10 +14009,10 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.Base125#onEvt").size(),
         "the base's observer STILL REGISTERS through the child bean — "
-            + "the obscured text key no longer collides with the "
-            + "canonical key across domains (the \\u0001 tag makes "
-            + "canonical-to-text never equal); facts: "
-            + facts.frameworkFacts());
+            + "the strict retry canonicalizes the obscured parameter to "
+            + "the NESTED qualified name (a genuinely different type "
+            + "from the base's java.lang.String), so the overload stays "
+            + "distinct; facts: " + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------

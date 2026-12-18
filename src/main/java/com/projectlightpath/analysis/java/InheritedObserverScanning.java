@@ -386,14 +386,18 @@ final class InheritedObserverScanning {
    * false-DECLINE direction, never a false DEFINITE), so there are no
    * cross-domain collisions in any archive the scanner accepts; the
    * earlier un-tagged claim in this javadoc predates the tag and is
-   * SUPERSEDED. The mixed-domain truth (per the #238 record:
-   * round 14, C-p1U): when only ONE side correlates, a GENUINE
-   * override compares across domains, falls OPEN, and the base
-   * keeps an EXTRA fact — emitted at POSSIBLE, never a false
-   * DEFINITE (the same one-side-correlated over-approximation K122
-   * pins for the un-correlated set; the decline-direction root loss
-   * was only half the truth; the tag still protects K125's obscured
-   * overload from the ArC-INCORRECT decline, a false collision).
+   * SUPERSEDED. #301 (PLAN-301 D1): this helper correlates through
+   * {@code correlatedMethodStrict} — the multi_type_file abstention
+   * retries with owner-scoped bijection siblings and the window guard,
+   * so a multi-type child CANONICALIZES (K125: the index renders the
+   * obscured parameter as the nested qualified name, so the genuine
+   * overload stays distinct and both facts survive). The remaining
+   * one-side-correlated shapes are the abstentions the retry does not
+   * fix — comment-corrupted parameters (the #301 D2 recovery's) and
+   * bijection abstentions (the #301 D3 same-CU twin guards'; the
+   * cross-file mixed-domain arm keeps the documented EXTRA fact,
+   * emitted at POSSIBLE, never a false DEFINITE — the K122
+   * one-side-correlated over-approximation pin).
    * The #62 abstention channel never enters `scan.diagnostics()`
    * (JavacMemberCorrelation), so there is no DEFINITE-promotion blast
    * radius. OPT-OUT (`flpath.java.symbolindex=false`) keeps the
@@ -408,8 +412,13 @@ final class InheritedObserverScanning {
       SourceMetadataScannerState.MethodInfo method) {
     if (JavacSourceSymbolIndex.enabled()) {
       Optional<JavacSourceSymbolIndex.MemberInfo> correlated =
-          JavacMemberCorrelation.of(scanner)
-              .correlatedMethod(file, scanner.ownerTypeFor(file, method), method)
+          JavacStrictMemberCorrelation.of(scanner)
+              // #301 (PLAN-301 D1): the STRICT variant — the observer
+              // key machinery is the only consumer; the retry tolerates
+              // ONLY the multi_type_file abstention from a non-build-
+              // failed index, with owner-scoped bijection siblings and
+              // the declaration-window guard preserved. Cells C1-C3.
+              .correlatedMethodStrict(file, scanner.ownerTypeFor(file, method), method)
               .memberOptional();
       if (correlated.isPresent()) {
         JavacSourceSymbolIndex.MemberInfo member = correlated.orElseThrow();
