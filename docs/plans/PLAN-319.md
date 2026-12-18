@@ -1063,11 +1063,22 @@ masked source when it has string literals). VALID, fixed.** The
 (`h(@QueryParam("q") String q)`) never matches, the header is null,
 the clause unparsed, and a clause-LESS method collects a spurious
 2b abstention (an unnecessary marker over a canonical-bound site).
-Fix: the anchor searches for the MASKED form of the parameter text
-(the same literal masker applied to the fragment); the method-name
-check is preserved; literal-free lists anchor exactly as before.
-Cell: a literal-bearing parameter list + no clause ⇒ the arm's
-PROVEN stands at the seam.
+Fix (the plan-review fold): the anchor searches for the
+COMMENT-STRIPPED, LITERAL-MASKED form of the parameter fragment —
+`maskStringLiterals(stripComments(parameters))`, the exact pipeline
+every sibling fragment site already uses (InheritedObserverScanning,
+FrameworkEntrypointScanning, FrameworkMainMethodScanning) — because a
+comment inside the parameter list (`h(/* q */ String x)`) breaks the
+anchor as badly as a literal and the literal masker alone does not
+remove it; the method-name check is preserved; literal-free,
+comment-free lists anchor exactly as before; the declarationHeader
+javadoc's raw-parameters sentence is updated in the same change (the
+plan-review's stale-prose fold). Cells: a literal-bearing parameter
+list + no clause ⇒ the arm's PROVEN stands at the seam (the literal
+at the fragment START edge — the bot's own `@QueryParam("q")`
+shape); the comment-in-fragment arm (`h(/* q */ String x)`) ⇒
+PROVEN stands likewise; the literal-at-END edge
+(`h(String q, @DefaultValue("x") String y)`) rides the same cell.
 
 **Finding 2 (WBU:1044, Minor — same-file top-level superclasses are
 missed by the rung-4 walk). REGISTERED RESIDUAL, cited — never
@@ -1089,11 +1100,15 @@ dotted form as the real member — so a legal
 `import other.Outer.Base;` found two matches and the lookup
 abstained without checking the real Base. Fix: `resolveDotted`
 skips declarations that ARE local (`isLocalType`) or whose
-containment chain passes through a local type (local classes are
-not importable — JLS 6.5.4/7.5); duplicate REAL declarations still
-abstain. Cell: a local-class namesake beside the real member
-import ⇒ the member's shadow is found (SHADOWED), never poisoned by
-the local twin.
+containment chain passes through a local type (local classes and
+their members have no canonical name — JLS 6.7 — so no dotted import
+can ever name one; a REAL importable declaration is never excluded);
+duplicate REAL declarations still abstain. Cells: a local-class
+namesake beside the real member import ⇒ the member's shadow is
+found (SHADOWED), never poisoned by the local twin; the
+chain-through-local arm (a member nested INSIDE a local class, with
+the same dotted form as a real member elsewhere) ⇒ skipped, never
+double-counted (the plan-review's probe fold).
 
 **Finding 4 (the cell-17 seam assert, Minor). VALID, fixed.** The
 private-hiding cell's route-level assertions cannot discriminate a

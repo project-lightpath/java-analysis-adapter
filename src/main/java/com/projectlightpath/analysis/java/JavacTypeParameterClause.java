@@ -261,17 +261,29 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   /**
    * The declaration header (previous declaration delimiter up to the
    * method name) from the masked source, or null when the parameter-list
-   * boundary cannot be established. The parameter text is searched from
-   * the extraction start and every occurrence is verified against the
-   * method's own name so an identical earlier parameter list cannot
-   * misanchor the header.
+   * boundary cannot be established. The parameter fragment is searched
+   * in its OWN comment-stripped, literal-masked form (the haystack's
+   * pipeline — a literal- or comment-bearing list would otherwise never
+   * anchor) from the extraction start, and every occurrence is verified
+   * against the method's own name so an identical earlier parameter list
+   * cannot misanchor the header.
    */
   private static String declarationHeader(
       String masked, SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
     int searchFrom = declaration.start();
     int parametersAt;
-    while ((parametersAt = masked.indexOf(declaration.parameters(), searchFrom)) >= 0) {
+    // The parameter fragment is RAW source text while the haystack is
+    // the comment-stripped, literal-masked source — a literal or a
+    // comment inside the parameter list would make the raw fragment
+    // unfindable, the header null, and the clause spuriously unparsed
+    // (a 2b abstention over a clause-less method). The fragment is
+    // therefore searched in its OWN masked form (the same pipeline
+    // every sibling fragment site uses; both steps 1:1, so a clean
+    // fragment is its own masked form and anchors exactly as before).
+    String parameters = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(declaration.parameters()));
+    while ((parametersAt = masked.indexOf(parameters, searchFrom)) >= 0) {
       int nameStart = methodNameStart(masked, parametersAt, indexName);
       if (nameStart >= 0) {
         return masked.substring(declarationBoundary(masked, nameStart), nameStart);

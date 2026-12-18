@@ -180,6 +180,31 @@ final class WildcardTypeParameterClauseTest {
         adjudication.verdict(),
         "the anchor skips the annotation's findAll() and binds the"
             + " declarator: the clause namesake abstains with the marker");
+    // The ADAPTER-level pins (the CodeRabbit round on #343): the
+    // ladder verdict alone cannot detect an annotation-anchor parser
+    // (its unparseable prefix abstains identically) — assert the
+    // parser bound the DECLARATOR's clause, and pin the R7-7
+    // whitespace-only parameter dispatch.
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "leading-annotation", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> candidate.name().equals("findAll"))
+            .findFirst().orElseThrow();
+    Assertions.assertTrue(method.parameters().isBlank(),
+        "the whitespace-only parameter text is the no-argument shape"
+            + " (the R7-7 dispatch)");
+    JavacTypeParameterClause clause = JavacTypeParameterClause
+        .parseNoArgument(
+            SourceMetadataScannerFileExtracts.of(file).literalMaskedSource(),
+            method, method.name());
+    Assertions.assertFalse(clause.abstain(),
+        "the anchor binds the declarator, never the annotation: the"
+            + " clause PARSES");
+    Assertions.assertTrue(clause.names().contains("Path"),
+        "the parsed clause is the declarator's own <Path>");
   }
 
   // ------------------------------------------------------------------
@@ -228,6 +253,9 @@ final class WildcardTypeParameterClauseTest {
         "  @java.lang.annotation.Target("
             + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
             + " @interface Mark { boolean value() default true; }\n";
+    // The NAMESAKE arm (the CodeRabbit round on #343's split): the
+    // matching <@Mark Path> hits the 2b NAMESAKE early return —
+    // asserted AS the namesake verdict, never as abstention evidence.
     Path parseRoot = root("annotated-tparam");
     write(parseRoot, "demo/Usage.java",
         usageWithImport(
@@ -243,14 +271,34 @@ final class WildcardTypeParameterClauseTest {
         "the annotated type parameter's clause parses (the strip):"
             + " NAMESAKE ⇒ marker");
 
-    // The abstention arm: the argument-carrying annotation survives
-    // the strip ⇒ unparsable ⇒ the flag ⇒ the marker (javac-legal
-    // shape, the parser's safe over-decline — the R22 family).
+    // The NONMATCHING T arms (the round's fix): the abstention is
+    // discriminated only when the namesake cannot mask it —
+    // <@Mark T> parses ⇒ CLEAR ⇒ the arm's PROVEN stands;
+    // <@Mark(1 < 2) T> survives the strip ⇒ unparsable ⇒ the flag
+    // degrades the otherwise-proven result (the R22 discipline's
+    // compilable shapes).
+    Path clearRoot = root("annotated-tparam-clear");
+    write(clearRoot, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public <@Mark T> String h(String r) { return r; }\n"
+                + markDeclaration));
+    WildcardBindingResolution.Adjudication clear =
+        seamWithMethod("annotated-tparam-clear", clearRoot,
+            "demo.Usage", "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        clear.verdict(),
+        "the bare annotated type parameter strips and parses: the"
+            + " clause is CLEAR (no namesake) and the arm's PROVEN"
+            + " stands — a parser that abstains on <@Mark T> fails"
+            + " this cell");
+
     Path abstainRoot = root("annotated-tparam-abstain");
     write(abstainRoot, "demo/Usage.java",
         usageWithImport(
             "@Path(\"/items\") @jakarta.ws.rs.GET"
-                + " public <@Mark(1 < 2) Path> String h(String r)"
+                + " public <@Mark(1 < 2) T> String h(String r)"
                 + " { return r; }\n"
                 + markDeclaration));
     WildcardBindingResolution.Adjudication abstained =
@@ -261,7 +309,72 @@ final class WildcardTypeParameterClauseTest {
         abstained.verdict(),
         "the argument-carrying annotation survives the strip ⇒ the"
             + " clause is unparsable ⇒ the abstention degrades the"
-            + " arm's PROVEN");
+            + " arm's PROVEN — a parser that accepts <@Mark(1 < 2) T>"
+            + " fails this cell");
+  }
+
+  /**
+   * Cell 6b (the CodeRabbit round on #343): a literal- or
+   * comment-bearing parameter list must still anchor the clause
+   * header against the MASKED source — the raw fragment never
+   * matches, the header is null, and a clause-LESS method collects a
+   * spurious 2b abstention (an unnecessary marker over a
+   * canonical-bound site). All three boundary shapes: the literal at
+   * the fragment START edge, a comment inside the fragment, and the
+   * literal at the END edge.
+   */
+  @Test
+  void literalBearingParameterListAnchorsTheClauseHeader()
+      throws IOException {
+    // The literal at the fragment START edge (the bot's own shape).
+    Path literalRoot = root("literal-parameters");
+    write(literalRoot, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public String h(@jakarta.ws.rs.QueryParam(\"q\") String q)"
+                + " { return q; }"));
+    WildcardBindingResolution.Adjudication literal =
+        seamWithMethod("literal-parameters", literalRoot, "demo.Usage",
+            "h", "String q", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        literal.verdict(),
+        "the literal-bearing parameter list anchors the header: the"
+            + " clause-less method is CLEAR and the arm's PROVEN"
+            + " stands — a raw-fragment anchor would abstain"
+            + " spuriously");
+
+    // A comment inside the fragment (the plan-review fold: the
+    // literal masker alone does not remove it).
+    Path commentRoot = root("comment-parameters");
+    write(commentRoot, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public String h(/* q */ String x) { return x; }"));
+    WildcardBindingResolution.Adjudication comment =
+        seamWithMethod("comment-parameters", commentRoot, "demo.Usage",
+            "h", "String x", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        comment.verdict(),
+        "the comment-bearing parameter list anchors the header (the"
+            + " fragment's own stripComments+literalMask pipeline)");
+
+    // The literal at the fragment END edge.
+    Path endLiteralRoot = root("end-literal-parameters");
+    write(endLiteralRoot, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public String h(String q,"
+                + " @jakarta.ws.rs.DefaultValue(\"x\") String y)"
+                + " { return q + y; }"));
+    WildcardBindingResolution.Adjudication endLiteral =
+        seamWithMethod("end-literal-parameters", endLiteralRoot,
+            "demo.Usage", "h", "String q", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        endLiteral.verdict(),
+        "the trailing literal-bearing parameter anchors the header");
   }
 
   // ------------------------------------------------------------------

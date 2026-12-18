@@ -338,6 +338,15 @@ final class WildcardInheritedMemberRungTest {
     write(root, "demo/Usage.java", usageWithImport(STANDARD_USAGE_BODY));
     SemanticCallFacts facts = scan("hiding", root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    // The SEAM assertion (the CodeRabbit round on #343): the route
+    // observable cannot discriminate a wrong UNPROVABLE here (the
+    // mirror lane supplies the value on the compilable fixture — the
+    // §6 mirror-dominance registration).
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("hiding", root, "demo.Usage", false, "Path").verdict(),
+        "the declared direct member (private) resolves the name at the seam:"
+            + " PROVEN_CANONICAL, not UNPROVABLE");
     Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the declared direct member (private) resolves the name:"
             + " no hit, no deeper-hierarchy abstention — the arm's"
@@ -458,6 +467,33 @@ final class WildcardInheritedMemberRungTest {
         "every top-level permits occurrence is tested positionally:"
             + " the second (the real clause) ends the slice — the"
             + " qualified permits.Base spelling abstains");
+
+    // (c2) the DISCRIMINATING arm (the CodeRabbit round on #343): a
+    // reader that cuts at the FIRST permits occurrence (the package
+    // form) yields the resolvable slice `Base` ⇒ PROVEN and fails;
+    // the correct reader skips the package form (followed by `.`)
+    // and cuts at the real clause ⇒ the multi-name slice
+    // `Base permits.Base` ⇒ UNPROVABLE.
+    Path doubleDiscriminatingRoot = root("permits-double-discriminating");
+    write(doubleDiscriminatingRoot, "demo/Base.java",
+        "package demo;\npublic class Base {\n}\n");
+    write(doubleDiscriminatingRoot, "demo/Usage.java",
+        usageWithImport(
+            "Usage extends Base permits.Base permits Usage.Child {\n"
+                + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public String h(String r) { return r; }\n"
+                + "  static class Child { }\n"
+                + "}"));
+    WildcardBindingResolution.Adjudication doubleDiscriminating =
+        seam("permits-double-discriminating", doubleDiscriminatingRoot,
+            "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        doubleDiscriminating.verdict(),
+        "the package-form permits (followed by `.`) is skipped and the"
+            + " real clause ends the slice: the multi-name slice"
+            + " abstains — a first-cut reader would resolve Base and"
+            + " PROVEN (failing this cell)");
 
     // (d) the annotation-argument keyword (the round-9 shape) never
     // ends the slice; `@Mark(permits = 1 < 2)` IN THE CLASS HEADER
@@ -584,10 +620,17 @@ final class WildcardInheritedMemberRungTest {
             + " walk abstains (never a crash, never a fabricated"
             + " clear)");
 
-    // (h) a `non-sealed` modifier never derails the extends reader.
+    // (h) a `non-sealed` modifier never derails the extends reader
+    // (the CodeRabbit round on #343's fix: the fixture is now LEGAL
+    // Java — `non-sealed` requires a sealed supertype — and the
+    // member-bearing Base makes the cell discriminate a
+    // modifier-blinded reader that drops the extends clause).
     Path sealedRoot = root("non-sealed-header");
     write(sealedRoot, "demo/Base.java",
-        "package demo;\npublic class Base {\n}\n");
+        "package demo;\n"
+            + "public sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
     write(sealedRoot, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
@@ -600,10 +643,10 @@ final class WildcardInheritedMemberRungTest {
     WildcardBindingResolution.Adjudication sealedHeader =
         seam("non-sealed-header", sealedRoot, "demo.Usage", false, "Path");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.Verdict.SHADOWED,
         sealedHeader.verdict(),
         "the non-sealed modifier never derails the extends reader:"
-            + " the member-free Base clears");
+            + " the inherited Path shadows");
 
     // (i) the bare trailing `permits` — a legal IDENTIFIER used as
     // the superclass spelling, never the clause keyword: the slice
@@ -1115,6 +1158,53 @@ final class WildcardInheritedMemberRungTest {
         "the definite rung-5 binary shadow stands over the collected"
             + " rung-4 abstention: unmarked SHADOWED (the"
             + " reference's early-return form would mark)");
+  }
+
+  /**
+   * Cell 27b (the CodeRabbit round on #343): a method-local class
+   * renders the SAME dotted form as a real member of that name, but
+   * has no canonical name (JLS 6.7) — no dotted import can ever name
+   * it. Counting it would double-match a legal
+   * {@code import other.Outer.Base;} into a spurious abstention,
+   * never checking the real Base for the shadow. The fixture also
+   * carries a member nested INSIDE the local class (the
+   * chain-through-local branch) — it is skipped likewise.
+   */
+  @Test
+  void localClassDottedFormDoesNotPoisonTheImportResolution()
+      throws IOException {
+    Path root = root("local-dotted-poison");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  public void m() {\n"
+            + "    class Base { }\n"
+            + "    class Holder { class Base { } }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("local-dotted-poison", root, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the local-class twins (a method-local Base and a Base nested"
+            + " inside a local class) are skipped by the dotted"
+            + " resolution: the legal import finds exactly the REAL"
+            + " member, whose Path shadows — never a spurious"
+            + " duplicate abstention");
   }
 
   // ------------------------------------------------------------------

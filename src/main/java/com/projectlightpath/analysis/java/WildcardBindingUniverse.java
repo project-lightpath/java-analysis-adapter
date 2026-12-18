@@ -1077,6 +1077,15 @@ final class WildcardBindingUniverse {
         : walkedSources(scanner)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
+        // The CodeRabbit round on #343: a method-local class (and any
+        // member nested inside one) renders the same dotted form as a
+        // REAL declaration of that name (the containment chain joins
+        // them identically) but has no canonical name — JLS 6.7 — so
+        // no dotted import can ever name it; counting it would
+        // double-match a legal import into a spurious abstention.
+        if (locallyEnclosed(walked, type)) {
+          continue;
+        }
         if (dottedFormOf(walked, type).equals(dotted)) {
           matches.add(new ResolvedType(walked,
               SourceMetadataScanner.typeContaining(walked, type.start())));
@@ -1087,6 +1096,38 @@ final class WildcardBindingUniverse {
       return null;
     }
     return matches.get(0);
+  }
+
+  /**
+   * True when the declaration IS a local type or its containment
+   * chain passes through one — the {@link #resolveDotted} exclusion
+   * (local classes have no canonical name, JLS 6.7).
+   */
+  private static boolean locallyEnclosed(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    if (SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
+      return true;
+    }
+    SourceMetadataScannerState.TypeInfo current = type;
+    while (true) {
+      SourceMetadataScannerState.TypeInfo innermost = null;
+      for (SourceMetadataScannerState.TypeInfo candidate
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (candidate.start() < current.start()
+            && current.start() < candidate.end()
+            && (innermost == null || candidate.start() > innermost.start())) {
+          innermost = candidate;
+        }
+      }
+      if (innermost == null) {
+        return false;
+      }
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, innermost)) {
+        return true;
+      }
+      current = innermost;
+    }
   }
 
   /**
