@@ -171,9 +171,15 @@ final class ArcVetoScanning {
    * type after a leading type-parameter strip, so an ordinary method
    * that names the class ({@code void Factory(int)}) never perturbs
    * the flags (#340 CR3, thread 4981861800). The {@code @Inject}
-   * consult is the registry's Inject-row canonical check, never a
-   * transcribed copy — ArC selects an injection constructor ONLY
-   * through {@code @Inject}; an {@code @Autowired}/{@code @Resource}
+   * consult is ARCT 3.40.1's IDENTITY (#340 CR4, thread 4983002778
+   * both findings): the JAKARTA {@code jakarta.inject.Inject} alone —
+   * qualified spelling, canonical single-type import, or the
+   * {@code jakarta.inject.*} on-demand binding through the shared
+   * wildcard arms; a {@code javax.inject.Inject} constructor leaves
+   * the plain-constructor arithmetic in charge, and the registry's
+   * INJECTION_MARKER row keeps its jakarta+javax identity for every
+   * MINT consumer. ArC selects ONLY through {@code @Inject}; an
+   * {@code @Autowired}/{@code @Resource}
    * constructor leaves the plain-constructor arithmetic in charge
    * (#340 CR3, thread 4981861808; the three-marker consult stays at
    * the field/method mint sites). PMD placed this gate HERE
@@ -206,10 +212,8 @@ final class ArcVetoScanning {
       anyConstructor = true;
       if (method.parameters() == null || method.parameters().isBlank()) {
         noArgConstructor = true;
-      } else if (AnnotationSurfaceRegistry.surfaceDeclared(scanner,
-          AnnotationSurfaceRegistry.row(
-              AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, "Inject"),
-          file, ownerType, method.annotationBlock())) {
+      } else if (jakartaInjectConstructorDeclared(
+          scanner, file, ownerType, method.annotationBlock())) {
         injectConstructor = true;
       } else {
         plainConstructors++;
@@ -219,6 +223,45 @@ final class ArcVetoScanning {
     // constructor — eligible (the ArC hasNoArgsConstructor() arm).
     return !anyConstructor
         || noArgConstructor || injectConstructor || plainConstructors == 1;
+  }
+
+  /**
+   * The jakarta-only {@code @Inject} identity of the ArC 3.40.1
+   * injection-constructor selection (thread 4983002778 first finding:
+   * ArC checks jakarta alone — the javax spelling is a PLAIN
+   * constructor for this gate). Deliberately NOT the registry's
+   * INJECTION_MARKER row, whose jakarta+javax identity stays
+   * untouched for every MINT consumer.
+   */
+  private static final java.util.Set<String> ARCT_INJECT_CANONICAL =
+      java.util.Set.of("jakarta.inject.Inject");
+
+  /**
+   * #340 CR4 (thread 4983002778, both findings): whether one
+   * constructor's annotation block declares an injection constructor
+   * in ArC 3.40.1's identity — the QUALIFIED jakarta spelling or the
+   * simple spelling bound to a canonical single-type import (the
+   * {@code canonicalAnnotationOccurrences} guards: namesake shadow
+   * scope-aware, inherited shadow, qualified-root shadow), OR the
+   * simple spelling bound through {@code import jakarta.inject.*;}
+   * (the SHARED wildcardSimpleNameAdmitted arms — the same shadow
+   * rules as every wildcard consumer; the javax single-type import
+   * leaves the explicit arm's canonical set empty, so it never
+   * admits). ELIGIBILITY-ONLY: the constructor MINT keeps its
+   * registry-only explicit-import consult (the K119 ruling).
+   */
+  private static boolean jakartaInjectConstructorDeclared(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String block) {
+    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
+    if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, masked, "Inject", ARCT_INJECT_CANONICAL, false)
+        .isEmpty()) {
+      return true;
+    }
+    return MintArbitration.wildcardSimpleNameAdmitted(
+        scanner, file, owner, masked, "Inject", ARCT_INJECT_CANONICAL);
   }
 
   /**
