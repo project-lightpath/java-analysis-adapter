@@ -115,7 +115,13 @@ final class FrameworkInjectionScanning {
               "constructor",
               families.orElse(List.of()),
               memberAbstention.present() ? memberAbstention
-                  : outcome.abstention()));
+                  : outcome.abstention(),
+              // #302 D1 (the K119 ruling): the CONSTRUCTOR mint stays
+              // REGISTRY-ONLY — its over-approximation is load-bearing
+              // in the e2e late-loading/cdi-injection expectation
+              // (this block's own head comment) — no wildcard admit,
+              // no marker.
+              JavacAbstentionEvidence.NONE));
         }
       }
       return result;

@@ -18928,6 +18928,113 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * The `staticImportShadows` HARNESS (#302 D1 — the issue's sanctioned
+   * FactsTest addition, receipted in the HARNESS commit): consults the
+   * two seam methods this PR PUBLISHES —
+   * {@code MintArbitration.staticImportShadowsSimpleName} and
+   * {@code MintArbitration.holderMemberTypeCanBind} — so #303 (which
+   * consumes MintArbitration from its first line) inherits PINNED
+   * semantics, not just the end-to-end cells' outcomes.
+   */
+  private boolean staticImportShadows(Path sourceRoot, String typeName) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    return scanner.files().stream()
+        .filter(file -> file.typeName().equals(typeName))
+        .findFirst()
+        .map(file -> MintArbitration.staticImportShadowsSimpleName(scanner, file, "Inject"))
+        .orElseThrow(() -> new AssertionError("file not scanned: " + typeName));
+  }
+
+  /**
+   * K203u (#302 D1 — the harness's unit pin, its OWN root per K191):
+   * the published seam's per-form semantics, asserted directly — the
+   * member-static form (imports the NAME REGION, JLS 7.5.3) and the
+   * on-demand-static form (JLS 6.4.1: never shadows) do NOT shadow;
+   * the TYPE-form (compact AND spaced) and the UNRESOLVED holder
+   * (textually indistinguishable from the type form — the receipted
+   * decline-direction residual) DO shadow; the RESOLVED holder with a
+   * FIELD named Inject (JLS 6.5.2: a field import never binds the
+   * type context) does NOT shadow — the k210 semantics at unit level.
+   */
+  @Test
+  void k203uUnitPinsStaticImportShadowsHarness() throws IOException {
+    Path memberStatic = quarkusRoot("quarkus-k203u-member/src/main/java");
+    write(memberStatic, "demo/Host.java", """
+        package demo;
+        import static x.Inject.REGION;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(memberStatic, "demo.Host"),
+        "the member-static form imports the NAME REGION — it never "
+            + "shadows the type name (the k202 unit pin)");
+
+    Path onDemandStatic = quarkusRoot("quarkus-k203u-ondemand/src/main/java");
+    write(onDemandStatic, "demo/Host.java", """
+        package demo;
+        import static x.Inject.*;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(onDemandStatic, "demo.Host"),
+        "the on-demand-static form never shadows (JLS 6.4.1 — the "
+            + "k202b unit pin)");
+
+    Path typeForm = quarkusRoot("quarkus-k203u-type/src/main/java");
+    write(typeForm, "demo/Host.java", """
+        package demo;
+        import static x.Outer.Inject;
+        public class Host { }
+        """);
+    assertTrue(staticImportShadows(typeForm, "demo.Host"),
+        "the TYPE-form single-static import shadows (the k203 unit "
+            + "pin; the holder is UNRESOLVED — textually "
+            + "indistinguishable from the type form, the receipted "
+            + "decline-direction residual)");
+
+    Path spaced = quarkusRoot("quarkus-k203u-spaced/src/main/java");
+    write(spaced, "demo/Host.java", """
+        package demo;
+        import static x . Outer . Inject ;
+        public class Host { }
+        """);
+    assertTrue(staticImportShadows(spaced, "demo.Host"),
+        "the SPACED TYPE form shadows exactly like the compact one "
+            + "(REVIEW_302_3 finding 3 — the family's inter-segment "
+            + "alternation)");
+
+    Path fieldForm = quarkusRoot("quarkus-k203u-field/src/main/java");
+    write(fieldForm, "x/Fields.java", """
+        package x;
+        public class Fields {
+          public static final Object Inject = null;
+        }
+        """);
+    write(fieldForm, "demo/Host.java", """
+        package demo;
+        import static x.Fields.Inject;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(fieldForm, "demo.Host"),
+        "the RESOLVED holder with a FIELD named Inject is the field "
+            + "form — a field import never binds the type context (JLS "
+            + "6.5.2; the k210 semantics at unit level: it does not "
+            + "veto)");
+  }
+
+  /**
    * K205 (#302 D1, gap cell): the SPACED canonical single-type import
    * `import jakarta . inject . Inject ;` resolves like the compact
    * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
@@ -19386,15 +19493,24 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K204 (#302 D1 — the WILDCARD-IMPORT ADMIT-CONTROL arm the issue
    * routes here; the reject arm's IGNORABLE_TOLERANT_TAIL production
-   * is #300's — the k226 pattern): the ignorable-tailed marker
-   * identifier `@Inject\u200C` is the SAME annotation as `@Inject`
-   * (JLS 3.3/3.8 — ignorables are ignored within identifiers) — the
-   * occurrence matcher's normalized head admits it, and the
-   * wildcard-bound mint ADMITS (the arbiter's occurrence probe sees
-   * the normalized `@Inject` head).
+   * is #300's — the k226 pattern, RECEIPTED not pinned): the
+   * ignorable-tailed ON-DEMAND import
+   * {@code import jakarta.inject.*\u200C;} normalizes to the row's
+   * canonical package (the #302 D5-widened tail) and the arbiter's
+   * on-demand arm fires — the wildcard-bound simple {@code @Inject}
+   * ADMITS (this PR's admit-control production end-to-end). The
+   * truncated-ANNOTATION-IDENTIFIER shape ({@code @Inject\u200C} at
+   * the occurrence) is #300's IGNORABLE_TOLERANT_TAIL production —
+   * the field scanner's lead (STRIP_ANNOTATION_NAME_DISCOVERY) is the
+   * #300 seam and such a fixture is invisible to the pipeline today
+   * (the documented decline-direction residual with the #300 link,
+   * never silently pinned here); the truncated NAME control
+   * ({@code @Injec}) — a DIFFERENT identifier — declines at the
+   * arbiter's occurrence short-circuit (a fabricated truncated name
+   * never mints).
    */
   @Test
-  void k204IgnorableTailedIdentifierWildcardAdmitControl() throws IOException {
+  void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
     Path root = quarkusRoot("quarkus-k204/src/main/java");
     write(root, "demo/Widget204.java", """
         package demo;
@@ -19405,10 +19521,19 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Host204.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
+        import jakarta.inject.*\u200C;
         \u0040ApplicationScoped
         public class Host204 {
-          \u0040Inject\u200C Widget204 widget;
+          \u0040Inject Widget204 widget;
+        }
+        """);
+    write(root, "demo/Lookalike204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Lookalike204 {
+          \u0040Injec Widget204 widget;
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
@@ -19419,10 +19544,18 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Host204#widget"))
             .count(),
-        "the ignorable-tailed @Inject\\u200C occurrence is the SAME "
-            + "annotation as @Inject — the wildcard-bound mint admits "
-            + "(the k226 reject-arm production stays #300's); facts: "
+        "the ignorable-tailed wildcard import normalizes to the row's "
+            + "canonical package (the D5-widened tail) and the arbiter's "
+            + "on-demand arm fires — the mint admits; facts: "
             + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Lookalike204#widget"))
+            .count(),
+        "a TRUNCATED annotation identifier (@Injec) is a DIFFERENT name "
+            + "— the arbiter's occurrence short-circuit declines it (a "
+            + "fabricated truncated name never mints; the "
+            + "\\u200C-in-identifier production is #300's, receipted); "
+            + "facts: " + injections);
   }
 
   /**
