@@ -55,9 +55,27 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   }
 
   /**
+   * True when the method carries real (comment-stripped) parameter
+   * text — the dispatch between the ordinary parser and the no-arg
+   * anchor. Whitespace-only AND comment-only fragments are the
+   * no-argument shape (the CodeRabbit round 2 on #343: a raw
+   * comment-only fragment is nonblank and would misdispatch).
+   */
+  private static boolean hasCommentStrippedParameters(
+      SourceMetadataScannerState.MethodInfo declaration) {
+    if (declaration.parameters() == null) {
+      return false;
+    }
+    return !SourceMetadataScanner
+        .stripComments(declaration.parameters()).isBlank();
+  }
+
+  /**
    * The NO-ARGUMENT anchor (#319, the round-1 fresh-eyes MAJOR-1
-   * fix): a method with no parameters carries blank parameter text,
-   * so the standard parameter-list anchor is unestablishable. The
+   * fix): a method with no parameters carries blank parameter text
+   * (blank after comment-stripping — see
+   * {@link #hasCommentStrippedParameters}), so the standard
+   * parameter-list anchor is unestablishable. The
    * declarator is located through the method's own name followed by
    * the {@code "()"} token — each occurrence whole-token verified (a
    * preceding identifier part means a longer name; the search
@@ -79,12 +97,14 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
-    // R7-7: whitespace-only parameter text (`findAll( )`) is the
-    // no-argument shape — the dedicated anchor, never the ordinary
-    // parser (whose parameter-list anchor would bind inside a
-    // leading annotation's qualified name).
-    if (declaration.parameters() != null
-        && !declaration.parameters().isBlank()) {
+    // R7-7 + the CodeRabbit round 2: whitespace-only OR comment-only
+    // parameter text is the no-argument shape — the dedicated anchor,
+    // never the ordinary parser (whose parameter-list anchor would
+    // bind inside a leading annotation's qualified name, and whose
+    // raw-fragment search cannot see a comment the extraction kept).
+    // Blankness is tested AFTER comment-stripping (a comment-only
+    // fragment keeps the raw comment text and is nonblank raw).
+    if (hasCommentStrippedParameters(declaration)) {
       return parse(file, declaration, indexName);
     }
     return parseNoArgument(
@@ -108,13 +128,16 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
             java.util.regex.Pattern.quote(key) + "\\s*\\(\\s*\\)"));
   }
 
-  /** The masked-source variant of {@link #parseNoArgument} (R2-7). */
+  /**
+   * The masked-source variant of {@link #parseNoArgument} (R2-7).
+   * The dispatch is the shared comment-stripped blankness (see the
+   * file-taking form).
+   */
   static JavacTypeParameterClause parseNoArgument(
       String masked,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
-    if (declaration.parameters() != null
-        && !declaration.parameters().isBlank()) {
+    if (hasCommentStrippedParameters(declaration)) {
       return parse(masked, declaration, indexName);
     }
     java.util.regex.Matcher token = noArgumentPattern(indexName)
@@ -147,9 +170,12 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
    * The index past an annotation SPAN covering the position
    * {@code matchAt} (its qualified name or balanced argument list),
    * or -1 when no annotation in the window [{@code from},
-   * {@code matchAt}] covers it — the R4-16 helper. A non-annotation
-   * character before the match means the match is NOT
-   * annotation-covered (the declarator's own tokens precede it).
+   * {@code matchAt}] covers it — the R4-16 helper. Method MODIFIERS
+   * between annotations are consumed ({@code @Path(...) public
+   * @meta.h() <T> String h()}: the interleaved shape — the
+   * CodeRabbit round 2 on #343); any other character before the
+   * match means the match is NOT annotation-covered (the
+   * declarator's own tokens precede it).
    */
   private static int coveringAnnotationEnd(
       String masked, int from, int matchAt) {
@@ -168,7 +194,11 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
         }
         index = annotationEnd;
       } else {
-        return -1;
+        int modifierEnd = modifierEnd(masked, index);
+        if (modifierEnd < 0) {
+          return -1;
+        }
+        index = modifierEnd;
       }
     }
     return -1;

@@ -38,7 +38,11 @@ final class WildcardInheritedMemberRungTest {
 
   private static final String CALLEE = "demo.Usage#h";
 
-  /** The standard wildcard-route fixture: /api class, /items method. */
+  /**
+   * The standard wildcard-route fixture: /api class, /items method.
+   * The argument is the declaration HEADER (`Usage extends Base`) —
+   * the helper appends the single class body.
+   */
   private String usage(String classDeclaration) {
     return "package demo;\n"
         + "import jakarta.ws.rs.*;\n"
@@ -49,7 +53,11 @@ final class WildcardInheritedMemberRungTest {
         + "}\n";
   }
 
-  /** The standard fixture with the canonical single-type import added. */
+  /**
+   * The standard fixture with the canonical single-type import
+   * added. The argument is the declaration HEADER — the helper
+   * appends the single class body.
+   */
   private String usageWithImport(String classDeclaration) {
     return "package demo;\n"
         + "import jakarta.ws.rs.Path;\n"
@@ -61,11 +69,13 @@ final class WildcardInheritedMemberRungTest {
         + "}\n";
   }
 
-  private static final String STANDARD_USAGE_BODY =
-      "Usage extends Base {\n"
-          + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-          + " public String h(String r) { return r; }\n"
-          + "}";
+  /**
+   * The standard fixture's declaration HEADER (the CodeRabbit round 2
+   * on #343: the body-carrying constant made both helpers emit a
+   * second class block — invalid Java; the helpers add the single
+   * body around a header).
+   */
+  private static final String STANDARD_USAGE_BODY = "Usage extends Base";
 
   private Path root(String name) {
     return temp.resolve(name + "/src/main/java");
@@ -290,10 +300,7 @@ final class WildcardInheritedMemberRungTest {
     write(root, "demo/Flag.java",
         "package demo;\npublic interface Flag {\n}\n");
     write(root, "demo/Usage.java",
-        usageWithImport("Usage extends Base implements Flag {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}"));
+        usageWithImport("Usage extends Base implements Flag"));
     WildcardBindingResolution.Adjudication abstention =
         seam("implements-clause", root, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -366,10 +373,7 @@ final class WildcardInheritedMemberRungTest {
   void simpleUnresolvableSuperclassAbstains() throws IOException {
     Path root = root("binary-superclass");
     write(root, "demo/Usage.java",
-        usageWithImport("Usage extends RuntimeException {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}"));
+        usageWithImport("Usage extends RuntimeException"));
     WildcardBindingResolution.Adjudication abstention =
         seam("binary-superclass", root, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -380,10 +384,7 @@ final class WildcardInheritedMemberRungTest {
 
     Path qualifiedRoot = root("qualified-superclass");
     write(qualifiedRoot, "demo/Usage.java",
-        usageWithImport("Usage extends some.binary.Only {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}"));
+        usageWithImport("Usage extends some.binary.Only"));
     WildcardBindingResolution.Adjudication qualified =
         seam("qualified-superclass", qualifiedRoot, "demo.Usage",
             false, "Path");
@@ -412,10 +413,7 @@ final class WildcardInheritedMemberRungTest {
     // never a fabricated clear on a false-empty slice.
     Path packageRoot = root("permits-package");
     write(packageRoot, "demo/Usage.java",
-        usageWithImport("Usage extends permits.Base {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}"));
+        usageWithImport("Usage extends permits.Base"));
     WildcardBindingResolution.Adjudication packageForm =
         seam("permits-package", packageRoot, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -425,18 +423,26 @@ final class WildcardInheritedMemberRungTest {
             + " compiles): the slice yields the qualified spelling —"
             + " abstain, never a fabricated 'no hierarchy' clear");
 
-    // (b) `extends permitsBase` — ONE identifier (R13): the real
-    // permits clause ends the slice and the superclass resolves
-    // normally — the boundary is positional, never lexical.
+    // (b) the REAL permits clause ends the slice (R13): the
+    // superclass resolves normally — the boundary is positional,
+    // never lexical. The sealed hierarchy is LEGAL Java (the
+    // CodeRabbit round 2: `permits` requires a sealed declarator and
+    // a permitted subtype; `sealed` precedes `class`, so this arm
+    // inlines the full source).
     Path keywordEndRoot = root("permits-keyword-end");
     write(keywordEndRoot, "demo/Base.java",
         "package demo;\npublic class Base {\n}\n");
     write(keywordEndRoot, "demo/Usage.java",
-        usageWithImport("Usage extends Base permits Usage.Child {\n"
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public sealed class Usage extends Base"
+            + " permits Usage.Child {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
-            + "  static class Child { }\n"
-            + "}"));
+            + "  static final class Child extends Usage { }\n"
+            + "}\n");
     WildcardBindingResolution.Adjudication keywordEnd =
         seam("permits-keyword-end", keywordEndRoot, "demo.Usage",
             false, "Path");
@@ -454,11 +460,7 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\npublic class Base {\n}\n");
     write(doubleRoot, "demo/Usage.java",
         usageWithImport(
-            "Usage extends permits.Base permits Usage.Child {\n"
-                + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-                + " public String h(String r) { return r; }\n"
-                + "  static class Child { }\n"
-                + "}"));
+            "Usage extends permits.Base permits Usage.Child"));
     WildcardBindingResolution.Adjudication doubled =
         seam("permits-double", doubleRoot, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -479,11 +481,7 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\npublic class Base {\n}\n");
     write(doubleDiscriminatingRoot, "demo/Usage.java",
         usageWithImport(
-            "Usage extends Base permits.Base permits Usage.Child {\n"
-                + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-                + " public String h(String r) { return r; }\n"
-                + "  static class Child { }\n"
-                + "}"));
+            "Usage extends Base permits.Base permits Usage.Child"));
     WildcardBindingResolution.Adjudication doubleDiscriminating =
         seam("permits-double-discriminating", doubleDiscriminatingRoot,
             "demo.Usage", false, "Path");
@@ -866,10 +864,18 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 23 (GUARD): the entry-gate poison wrapper degrades a
-   * rung-4 definite SHADOWED — the malformed static import collects
-   * the UNKNOWN and the definite flows through the wrapper (main
-   * already degrades the arm's PROVEN on the same fixture).
+   * Cell 23 (GUARD — the CodeRabbit round 2 rework): the entry-gate
+   * poison wrapper degrades a rung-4 definite SHADOWED. A
+   * WELL-FORMED single-static import of the ANNOTATION name
+   * (`import static other.Holder.Path;` — the declared Holder makes
+   * the fixture compilable while the kind stays unresolved until
+   * T-5's gate) poisons only the `Path` query; the extends `Base`
+   * lookup stays open, rung 4 reaches the member hit, and the
+   * wrapper degrades the definite. The round-1 malformed shape
+   * (`import static Path;`) fired the name-INDEPENDENT malformed
+   * reason for `Base` too — the cell passed on the abstention and
+   * never reached the wrapper (the bot's finding). The companion
+   * control without the import asserts the un-degraded SHADOWED.
    */
   @Test
   void poisonWrapperFlipsARungFourShadowed() throws IOException {
@@ -879,9 +885,14 @@ final class WildcardInheritedMemberRungTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  public static class Path { }\n"
+            + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
-            + "import static Path;\n"
+            + "import static other.Holder.Path;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "@jakarta.ws.rs.Path(\"/api\")"
@@ -894,12 +905,34 @@ final class WildcardInheritedMemberRungTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
-        "the malformed static import poisons every definite exit:"
-            + " the rung-4 SHADOWED degrades to UNPROVABLE");
+        "the kind-unresolved single-static import poisons every"
+            + " definite exit: the rung-4 SHADOWED degrades to"
+            + " UNPROVABLE through the wrapper");
     Assertions.assertTrue(adjudication.reasons().stream()
-            .anyMatch(reason -> reason.startsWith("malformed_static_import:")),
-        "the collected malformed reason rides the marker; got "
+            .anyMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved:")),
+        "the collected kind-unresolved reason rides the marker; got "
             + adjudication.reasons());
+
+    // The companion control: without the static import the rung-4
+    // definite SHADOWED flows through the (empty) wrapper untouched.
+    Path controlRoot = root("poison-wrapper-control");
+    write(controlRoot, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(controlRoot, "demo/Usage.java",
+        usageWithImport(STANDARD_USAGE_BODY));
+    WildcardBindingResolution.Adjudication control =
+        seam("poison-wrapper-control", controlRoot, "demo.Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        control.verdict(),
+        "without the static import the rung-4 member hit is a"
+            + " definite SHADOWED — the wrapper has nothing to"
+            + " degrade");
   }
 
   /**
@@ -1150,14 +1183,28 @@ final class WildcardInheritedMemberRungTest {
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "quarkus-rest-annotations", "source_annotations",
             AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
-    SemanticCallFacts facts =
-        new JavaAnalysisAdapter().analyze(builder.build(),
-            AnalysisGraph.empty());
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
+    // The SEAM-only form (the CodeRabbit round 2's R2-6
+    // disposition): the fixture became compilable under the
+    // header-only helpers, so the javac mirror would bind the
+    // jakarta canonical and supply /api/items at the route — the
+    // text-lane pin is the seam verdict (the §6 mirror-dominance
+    // registration).
+    SourceMetadataScanner seamScanner =
+        new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile seamFile =
+        seamScanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingResolution.Adjudication seamAdjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                seamScanner, seamFile, "demo.Usage", seamFile.source(),
+                false, false, null),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seamAdjudication.verdict(),
         "the definite rung-5 binary shadow stands over the collected"
-            + " rung-4 abstention: unmarked SHADOWED (the"
-            + " reference's early-return form would mark)");
+            + " rung-4 abstention: unmarked SHADOWED (the reference's"
+            + " early-return form would mark)");
   }
 
   /**

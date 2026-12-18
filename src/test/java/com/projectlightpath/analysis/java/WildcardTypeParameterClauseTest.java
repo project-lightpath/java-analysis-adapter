@@ -122,6 +122,25 @@ final class WildcardTypeParameterClauseTest {
         adjudication.verdict(),
         "the no-arg anchor binds the DECLARATOR's clause (the body"
             + " call never wins); the namesake abstains with the marker");
+    // The ADAPTER-level pins (the CodeRabbit round 2): the ladder
+    // verdict alone cannot detect an anchor-missing parser (its
+    // unparsed() abstains identically).
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "no-arg-anchor", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> candidate.name().equals("h"))
+            .findFirst().orElseThrow();
+    JavacTypeParameterClause clause = JavacTypeParameterClause
+        .parseNoArgument(
+            SourceMetadataScannerFileExtracts.of(file).literalMaskedSource(),
+            method, method.name());
+    Assertions.assertFalse(clause.abstain(),
+        "the no-arg anchor PARSES the declarator's clause");
+    Assertions.assertEquals(Set.of("Path"), clause.names(),
+        "the parsed clause is the declarator's own <Path>");
   }
 
   /**
@@ -375,6 +394,138 @@ final class WildcardTypeParameterClauseTest {
         WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         endLiteral.verdict(),
         "the trailing literal-bearing parameter anchors the header");
+  }
+
+  /**
+   * Cell 6c (the CodeRabbit round 2): a COMMENT-ONLY parameter list
+   * is the no-argument shape — the raw fragment keeps the comment
+   * (nonblank), so the dispatch must test blankness AFTER
+   * comment-stripping. The adapter-level pins discriminate both
+   * wrong directions (a misdispatch to the ordinary parser, and an
+   * abstaining no-arg anchor).
+   */
+  @Test
+  void commentOnlyParameterListIsTheNoArgumentShape()
+      throws IOException {
+    Path root = root("comment-only-parameters");
+    write(root, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public <Path> String h(/* no parameters */)"
+                + " { return \"x\"; }"));
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "comment-only-parameters", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> candidate.name().equals("h"))
+            .findFirst().orElseThrow();
+    Assertions.assertFalse(method.parameters().isBlank(),
+        "the raw fragment keeps the comment (nonblank — the dispatch"
+            + " split is the comment-stripped blankness, not the raw)");
+    JavacTypeParameterClause clause = JavacTypeParameterClause
+        .parseNoArgument(
+            SourceMetadataScannerFileExtracts.of(file).literalMaskedSource(),
+            method, method.name());
+    Assertions.assertFalse(clause.abstain(),
+        "the comment-only shape dispatches to the no-arg anchor and"
+            + " PARSES (an anchor-missing parser abstains and fails)");
+    Assertions.assertEquals(Set.of("Path"), clause.names(),
+        "the parsed clause is the declarator's own <Path>");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("comment-only-parameters", root, "demo.Usage",
+            "h", "", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the comment-only-parameter namesake abstains with the"
+            + " marker");
+  }
+
+  /**
+   * Cell 4b (the CodeRabbit round 2): the interleaved
+   * annotation/modifier shape — {@code @Path("/items") public
+   * @meta.h() <Path> String h()} — the annotation's {@code h()}
+   * must not win the anchor; the covering scan consumes the method
+   * MODIFIER between the annotations. The boundary probes: a
+   * modifier at the scan window's start, the merging identifier
+   * {@code publicX} (never consumed), a modifier inside a nested
+   * annotation argument (wholesale consumption).
+   */
+  @Test
+  void interleavedAnnotationAndModifierAnchorBoundaries()
+      throws IOException {
+    // The main shape: annotation, MODIFIER, annotation, clause.
+    Path root = root("interleaved-modifier");
+    write(root, "demo/meta.java",
+        "package demo;\ninterface meta { @interface h { } }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") public @meta.h() <Path>"
+            + " String h() { return \"x\"; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "interleaved-modifier", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> candidate.name().equals("h"))
+            .findFirst().orElseThrow();
+    JavacTypeParameterClause clause = JavacTypeParameterClause
+        .parseNoArgument(
+            SourceMetadataScannerFileExtracts.of(file).literalMaskedSource(),
+            method, method.name());
+    Assertions.assertFalse(clause.abstain(),
+        "the covering scan consumes the modifier between the"
+            + " annotations: the DECLARATOR's match is reached and the"
+            + " clause parses (an annotation-anchor parser abstains)");
+    Assertions.assertEquals(Set.of("Path"), clause.names(),
+        "the parsed clause is the declarator's own <Path>");
+
+    // Boundary: a modifier at the scan window's START.
+    Path startRoot = root("modifier-window-start");
+    write(startRoot, "demo/meta.java",
+        "package demo;\ninterface meta { @interface h { } }\n");
+    write(startRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public @meta.h() <Path> String h() { return \"x\"; }\n"
+            + "}\n");
+    SourceMetadataScanner startScanner = WildcardTestHarness.scanner(
+        "modifier-window-start", startRoot, temp);
+    SourceMetadataScannerState.MethodInfo startMethod =
+        SourceMetadataScannerTextLayer13.methods(
+                startScanner.sourceFile("demo.Usage").orElseThrow())
+            .stream()
+            .filter(candidate -> candidate.name().equals("h"))
+            .findFirst().orElseThrow();
+    JavacTypeParameterClause startClause = JavacTypeParameterClause
+        .parseNoArgument(
+            SourceMetadataScannerFileExtracts.of(
+                startScanner.sourceFile("demo.Usage").orElseThrow())
+                .literalMaskedSource(),
+            startMethod, startMethod.name());
+    Assertions.assertFalse(startClause.abstain(),
+        "a modifier at the scan window's start is consumed; the"
+            + " annotation's h() is skipped and the declarator parses");
+
+    // The FAIL-CLOSED boundary arms are structurally unreachable
+    // through the method extraction and are receipted in PLAN-319
+    // §9b as defense-in-depth: a non-modifier, non-annotation token
+    // in the covering window (`publicX`, or a type-parameter clause
+    // like `public <Q> @meta.h() ...`) produces NO MethodInfo at all
+    // (the extraction regex accepts only annotations and modifiers
+    // in the prefix), so the covering scan's fail-closed return and
+    // the whole-token modifierEnd rejection have no reachable
+    // observable — the same disposition as the header-START permits
+    // boundary.
   }
 
   // ------------------------------------------------------------------

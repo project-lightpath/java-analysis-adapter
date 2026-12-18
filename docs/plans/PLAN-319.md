@@ -1061,9 +1061,19 @@ it to the ordinary parser, and the anchor semantics differ from the
 dedicated no-arg shape. Fix: the dispatch tests blankness AFTER
 comment-stripping — `stripComments(parameters()).isBlank()` ⇒ the
 no-arg anchor (the R7-7 discipline completed: whitespace-only AND
-comment-only fragments are the no-argument shape). Cell: a
-clause-bearing comment-only-parameter method parses through the
-no-arg anchor (NAMESAKE at the seam).
+comment-only fragments are the no-argument shape). Classification
+(the plan-review fold): the round-1 fragment-masking fix already
+anchors the common comment-only shape through the ordinary parser —
+the defect is confined to the misanchor-then-fail-closed window (an
+earlier same-name whitespace run) and the dispatch-correctness
+itself; the reply states the fail-closed classification. Cell (the
+review's pins-nothing fold): the ADAPTER level — raw `parameters()`
+NONBLANK (the comment survives extraction), the clause PARSES,
+`names()` contains `Path`, `abstain()` false; the round-1
+`h(/* q */ String x)` arm is the dispatch-split control
+(comment-plus-parameter stays nonblank ⇒ the ordinary parser).
+Javadoc folds: parseNoArgument's "blank parameter text" sentence
+and the R7-7 inline comment gain the comment-stripped blankness.
 
 **R2-2 (JTPC:171, Minor — coveringAnnotationEnd stops at method
 modifiers). VALID, fixed.** In `@Path("/items") public @meta.h()
@@ -1074,15 +1084,39 @@ and the truncated prefix abstained. Fix: the covering scan consumes
 the modifier vocabulary (the shared MODIFIERS list) between
 annotations; the balanced annotation-argument scan and the
 annotation-then-annotation skip are unchanged; an unparseable
-prefix still abstains. Cell: the interleaved annotation/modifier
-shape anchors the DECLARATOR's clause.
+prefix still abstains. Cells (the review's probe fold): the
+interleaved annotation/modifier shape anchors the DECLARATOR's
+clause; the boundary probes — a modifier at the scan window's
+START (`public @meta.h() <T> h()`) are asserted by run. The
+FAIL-CLOSED boundary arms are structurally unreachable through the
+method extraction and are receipted here as defense-in-depth: a
+non-modifier, non-annotation token in the covering window
+(`publicX`, or a type-parameter clause like `public <Q> @meta.h()
+...`) produces NO MethodInfo at all (the extraction regex accepts
+only annotations and modifiers in the prefix), so the covering
+scan's fail-closed return, the whole-token modifierEnd rejection,
+and a modifier inside a nested annotation argument (wholesale
+balanced consumption) have no reachable observable — the same
+disposition as the header-START permits boundary. Javadoc fold: coveringAnnotationEnd's "a non-annotation
+character before the match" sentence gains the modifier exception.
 
 **R2-3 (WIMR:439, Minor — cell 19(b)'s permits fixture is invalid
-Java). VALID, fixed.** `permits` requires a sealed declarator and a
-permitted subtype. Fix: `Usage` is `sealed ... permits Usage.Child`
-and `Child` is `static final class Child extends Usage` (the bot's
-shape); the member-free `Base` keeps the cell's requirement that
-the reader resolve `Base` after cutting the clause.
+Java). VALID, fixed (the review's placement fold).** `permits`
+requires a sealed declarator and a permitted subtype, and `sealed`
+must PRECEDE `class` — the helper emits `public class ` + header,
+so the sealed shape is inlined as full source (the 19f-19i pattern)
+rather than routed through it. Fix: `public sealed class Usage
+extends Base permits Usage.Child` + `static final class Child
+extends Usage`; the member-free `Base` keeps the cell's requirement
+that the reader resolve `Base` after cutting the clause. Sibling
+dispositions (the review's finding 4): cells 19(c)/(c2) carry the
+same permits-without-sealed shape but stay DELIBERATELY malformed —
+the `permits.Base` package form is unresolvable by construction
+(the fixture declares no `permits` package; P17's premise), so no
+sealed spelling can make them compilable; receipted here. Cell
+19(b)'s stale inline comment (it says `extends permitsBase` while
+the fixture is `extends Base permits Usage.Child`) is corrected in
+the same change (the review's NIT).
 
 **R2-4 (WIMR:884, Minor — cell 23 never reaches the rung-4 SHADOWED
 path). VALID, fixed.** `import static Path;` is NAME-INDEPENDENT in
@@ -1095,7 +1129,15 @@ over a rung-4 definite. Fix: a WELL-FORMED
 (the kind-unresolved entry-gate UNKNOWN — T-5's consult), leaving
 the `Base` lookup open: rung 4 reaches the member hit ⇒ the wrapper
 degrades the definite SHADOWED ⇒ UNPROVABLE with the kind reason
-riding. A companion control without the import asserts SHADOWED.
+riding. The fixture DECLARES `other.Holder` with a
+`public static class Path` member (the review's finding 7: the
+compilable shape is still kind-unresolved to the T-4 scanner — the
+strongest interim-gate pin). SANCTIONED EDIT (the review's finding
+3, per AGENTS): the cell's reason assertion is rewritten from
+`malformed_static_import:` to `static_import_kind_unresolved:
+other.Holder`, and the cell's name/javadoc/assertion-message prose
+folds with it. A companion control without the import asserts
+SHADOWED.
 
 **R2-5 (WTPC:124, Minor — cell 2 asserts only the ladder verdict).
 VALID, fixed.** The no-arg-anchor cell gains the adapter-level pins
@@ -1103,14 +1145,28 @@ VALID, fixed.** The no-arg-anchor cell gains the adapter-level pins
 parser returns `unparsed()` and the ladder abstains identically.
 
 **R2-6 (WIMR:46 + :58, Minor — both fixture helpers append a second
-class body). VALID, fixed.** `STANDARD_USAGE_BODY` already closes
-the class, so `usage(header)` emitted a SECOND `{ ... }` block after
-it — invalid Java that only the text lane scanned. Fix:
-`STANDARD_USAGE_BODY` becomes the declaration HEADER only
-(`Usage extends Base`) and both helpers append the single class
-body; the two inline callers that passed full bodies (the
-RuntimeException and implements-Flag cells) pass headers now —
-every fixture they build is legal Java.
+class body). VALID, fixed (the review's inventory folds).**
+`STANDARD_USAGE_BODY` already closes the class, so `usage(header)`
+emitted a SECOND `{ ... }` block after it — invalid Java that only
+the text lane scanned. Fix: `STANDARD_USAGE_BODY` becomes the
+declaration HEADER only (`Usage extends Base`) and both helpers
+append the single class body; the COMPLETE caller inventory (the
+review's finding 1 — seven inline full-body callers, not two):
+cells 16 (`implements Flag`), 18 both arms (`RuntimeException`,
+the qualified shape), 19a/19b/19c/19c2 (the permits family — 19b
+inlines full source for the sealed placement, the others pass
+headers) — every caller now passes a header or an inline full
+source; the `STANDARD_USAGE_BODY` callers are unchanged
+references. Route-level flip dispositions (the review's finding
+2): cell 12's route asserts HOLD (javac binds the inherited member
+— the mirror is unattributable-to-canonical; receipted by the run);
+cell 17's HOLD (javac binds the canonical through the import);
+**cell 27 FLIPS** — its fixture becomes compilable with no
+single-type import, so the mirror binds the jakarta canonical and
+supplies `/api/items`, defeating the text-lane pin — the cell is
+CONVERTED TO SEAM-ONLY assertions (the rung-5 definite standing
+over the collected rung-4 flag), receipted under the §6
+mirror-dominance registration.
 
 **Sibling sweeps.** The dispatch blankness (R2-1) affects both
 `parseNoArgument` overloads; the covering-scan modifier skip
