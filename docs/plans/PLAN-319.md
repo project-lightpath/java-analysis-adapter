@@ -1052,6 +1052,105 @@ references #319 and #264; the PR links to issue #319.
   CodeRabbit probes that must be answered with the tier charter; the
   permits grammar remains the classic empirical-failure surface
   (mitigated: every boundary shape is a run-asserted cell).
+## 9. The CodeRabbit round on PR #343 — the resolution rows (the
+## coderabbit-review-loop discipline; every finding triaged against
+## the tree, the plan, and the parent-#264 residual register)
+
+**Finding 1 (JTPC:50, Minor — the parameter text cannot match the
+masked source when it has string literals). VALID, fixed.** The
+`declarationHeader` anchor searched the MASKED source for the RAW
+`MethodInfo.parameters()` text — a literal-bearing parameter list
+(`h(@QueryParam("q") String q)`) never matches, the header is null,
+the clause unparsed, and a clause-LESS method collects a spurious
+2b abstention (an unnecessary marker over a canonical-bound site).
+Fix: the anchor searches for the MASKED form of the parameter text
+(the same literal masker applied to the fragment); the method-name
+check is preserved; literal-free lists anchor exactly as before.
+Cell: a literal-bearing parameter list + no clause ⇒ the arm's
+PROVEN stands at the seam.
+
+**Finding 2 (WBU:1044, Minor — same-file top-level superclasses are
+missed by the rung-4 walk). REGISTERED RESIDUAL, cited — never
+re-fixed in-PR.** This is PLAN-319 §6's "A same-CU top-level
+superclass never resolves" entry (the post-implementation review's
+MINOR-6 registration on parent #264): the extends resolution's
+same-package consult excludes the occurrence's own file, so
+`Usage extends Base` with `Base` top-level in the same file abstains
+where javac binds the same-CU type above any import. The bot's own
+trace confirms the direction: "It does not produce a false PROVEN"
+— the safe direction per AGENTS; the fix belongs to its own change
+with its own matrix (the register's discipline). The PR reply cites
+the parent-#264 register.
+
+**Finding 3 (WBU:1080, Minor — resolveDotted counts method-local
+classes). VALID, fixed.** `dottedFormOf` renders a method-local
+class `Base` inside `other.Outer` as `other.Outer.Base` — the same
+dotted form as the real member — so a legal
+`import other.Outer.Base;` found two matches and the lookup
+abstained without checking the real Base. Fix: `resolveDotted`
+skips declarations that ARE local (`isLocalType`) or whose
+containment chain passes through a local type (local classes are
+not importable — JLS 6.5.4/7.5); duplicate REAL declarations still
+abstain. Cell: a local-class namesake beside the real member
+import ⇒ the member's shadow is found (SHADOWED), never poisoned by
+the local twin.
+
+**Finding 4 (the cell-17 seam assert, Minor). VALID, fixed.** The
+private-hiding cell's route-level assertions cannot discriminate a
+wrong UNPROVABLE (the mirror lane supplies the value on compilable
+fixtures — the §6 mirror-dominance registration). The seam
+assertion expecting PROVEN_CANONICAL is added (the bot's diff,
+verbatim); the route assertions stay as integration checks.
+
+**Finding 5 (the double-occurrence permits cell cannot detect a
+first-`permits` cut, Minor). VALID, fixed.** The original shape
+(`extends permits.Base permits Usage.Child`) abstains under BOTH
+the correct second-occurrence cut (the qualified spelling) and a
+first-cut reader (the empty slice) — the verdict cannot
+discriminate R11-5's positional-every-occurrence discipline. The
+cell gains the discriminating arm: `extends Base permits.Base
+permits Usage.Child` — the correct reader skips the package-form
+`permits` (followed by `.`) and cuts at the real clause, yielding
+the multi-name slice `Base permits.Base` ⇒ UNPROVABLE; a
+first-cut-always reader cuts at the package form, yielding the
+resolvable `Base` ⇒ PROVEN and failing the cell.
+
+**Finding 6 (the non-sealed fixture is invalid Java, Minor). VALID,
+fixed.** `non-sealed` is only legal under a sealed supertype — the
+fixture becomes compilable AND stronger: `Base` is
+`sealed ... permits Usage` and declares the member `Path`; the
+assertion flips to SHADOWED (a reader that drops the extends clause
+under the non-sealed modifier clears and fails). The bot's diff,
+verbatim.
+
+**Finding 7 (cell 4 cannot detect the annotation anchor, Minor).
+VALID, fixed.** The cell asserted only the ladder's UNPROVABLE —
+an annotation-anchor parser produces the same verdict through the
+unparseable prefix. The ADAPTER-level assertion is added:
+`parseNoArgument` over the fixture's MethodInfo returns the parsed
+clause (`names()` contains `Path`, `abstain()` false), and the
+whitespace-only parameter text is pinned (`parameters()` blank).
+
+**Finding 8 (the R22 abstention fixtures use a matching type
+parameter, Minor). VALID, fixed.** Both `<@Mark Path>` /
+`<@Mark(1 < 2) Path>` fixtures conflated the NAMESAKE early return
+with the abstention — a parser that abstains on `<@Mark T>` or
+accepts `<@Mark(1 < 2) T>` passed. The abstention fixtures now use
+the NONMATCHING `T`: `<@Mark T>` ⇒ parses, CLEAR ⇒ the arm's PROVEN
+stands; `<@Mark(1 < 2) T>` ⇒ the abstention degrades it ⇒ UNPROVABLE.
+The `<@Mark Path>` NAMESAKE stays as its own arm (asserted as the
+namesake verdict, never as abstention evidence).
+
+**Sibling sweeps.** The literal-mask anchor gap (finding 1) has
+exactly ONE site (`declarationHeader` — the no-arg anchor is
+pattern-based, and `typeParameterState` passes the cached mask);
+the local-class dotted-form collision (finding 3) has exactly ONE
+consumer of `dottedFormOf` (`resolveDotted`); the reworked cells'
+javadocs are updated in the same change (the cell-6 and cell-19(h)
+messages flip with their fixtures). No other cell asserts an
+observable the mirror lane makes non-discriminating (the finding-4
+fix is the last route-level-only abstention cell).
+
 - **Stale-prose note (round-1 review, finding 13)**: the §2.5 list is
   the enumerated CORE; at GREEN, ALSO audit the soft tier-framing
   sites (`FrameworkRouteValues.classValues`' inline "PROVEN trusts
