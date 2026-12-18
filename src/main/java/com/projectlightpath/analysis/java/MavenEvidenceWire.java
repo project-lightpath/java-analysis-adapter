@@ -16,7 +16,7 @@ final class MavenEvidenceWire {
   static final String HELPER_VERSION = "0.1.0";
 
   /** The offline Maven Resolver release the helper resolves with. */
-  static final String RESOLVER_VERSION = "1.9.25";
+  static final String RESOLVER_VERSION = "2.0.27";
 
   /** The owned XML canonicalizer used for effective-POM replay bytes. */
   static final String CANONICALIZER_VERSION = "project-lightpath/c14n11-v1";

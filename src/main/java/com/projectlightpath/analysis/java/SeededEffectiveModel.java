@@ -125,7 +125,14 @@ final class SeededEffectiveModel {
     // fallback and file activation are pre-scanned away; a jdk-activated
     // profile surfaces as a coded failure through the marker below.
     request.setSystemProperties(new Properties());
-    request.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
+    // #328: maven-model-builder 3.10.x hardening (#12948/#12953, sandboxed
+    // activation #13112/#13114, issue apache/maven#13347): a model built
+    // at VALIDATION_LEVEL_MINIMAL is treated as a REPOSITORY-resolved POM,
+    // which kills property-activated profiles (the request's userProperties
+    // no longer fire them). The 3.9.11 semantics return at
+    // VALIDATION_LEVEL_MAVEN_2_0 - the upstream-recommended embedder
+    // workaround until an explicit request flag is public API.
+    request.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MAVEN_2_0);
     request.setModelResolver(new SeededModelResolver(seededRepository));
     try {
       return builder.build(request).getEffectiveModel();
