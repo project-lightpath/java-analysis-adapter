@@ -113,7 +113,7 @@ final class AnnotationSurfaceWildcard {
               // #340 CR2 (thread 4981606934 — the value-arm sibling):
               // a root-shadowed qualified spelling never contributes
               // values; the header scope follows the row's own scope.
-              && !SourceMetadataScannerTextLayer12
+              && !QualifiedCanonicalResolution
                   .qualifiedCanonicalRootShadows(
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
@@ -217,7 +217,7 @@ final class AnnotationSurfaceWildcard {
           || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
               // #340 CR2 (thread 4981606934 — the trusted-sources
               // sibling of the value collector above).
-              && !SourceMetadataScannerTextLayer12
+              && !QualifiedCanonicalResolution
                   .qualifiedCanonicalRootShadows(
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,

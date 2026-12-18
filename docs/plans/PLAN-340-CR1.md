@@ -870,26 +870,26 @@ explicit-authoritative gate.
 
 | # | requirement | code location | probe/evidence | observed result |
 |---|---|---|---|---|
-| R15a | root member shadow declines qualified producer | TextLayer12.qualifiedCanonicalRootShadows + cdiProducerAnnotation contains arm | k351 RED→GREEN | _blank_ |
-| R15b | fixture admits absent the shadow | same | k351b PIN | _blank_ |
-| R15c | simple Produces shadow does not disable qualified | canonical arm untouched by root guard | k351c PIN | _blank_ |
-| R15d | registry lane: qualified @jakarta.inject.Inject declines under jakarta member | canonicalAnnotationOccurrences:91 | k351d RED→GREEN | _blank_ |
-| R15e | same-CU top-level root shadow | arm (i) | k351e RED | _blank_ |
-| R15f | same-package other-CU root shadow | arm (iv) | k351f RED | _blank_ |
-| R15g | inherited member root shadow | arm (iii) | k351g RED | _blank_ |
-| R15h | javax root parametric | same helper | javax cell RED | _blank_ |
-| R15j | value-arm collectors root-shadowed | AnnotationSurfaceWildcard:111/:208 + helper | covered by k351-family run + collector probe | _blank_ |
-| R15i | unqualified spelling → helper false | `indexOf('.')<=0` guard | k351 cells' simple arms + cut probe | _blank_ |
-| R16a | wildcard nested-constructor shape not minted | InjectionMemberScanning.methodInjectionPoints skip guard | k352 RED→GREEN | _blank_ |
-| R16b | genuine nested method still minted | arbiter unchanged for methods | k352b PIN | _blank_ |
-| R16c | registry constructor mint unchanged | declared path untouched | k352c PIN | _blank_ |
-| R17a | \u200C wildcard + cross-file namesake → no evidence | TextLayer05.explicitCdiProducerImport + cdiProducerAnnotation shadow conjunct | k353 RED→GREEN | _blank_ |
-| R17b | plain wildcard + namesake → no evidence | same | k353b RED | _blank_ |
-| R17c | wildcard, no namesake → admits | existing arms untouched | k353c PIN | _blank_ |
-| R17d | explicit import authoritative over namesake | `!explicit` gate | k353d PIN | _blank_ |
-| G4 | make adapter-test zero failures (round-2 tree) | gate | exit code 0 | _blank_ |
-| G5 | make java-lint zero findings (round-2 tree) | gate | exit code 0 | _blank_ |
-| G6 | make adapter-coverage floor met (round-2 tree) | gate | exit code 0 | _blank_ |
+| R15a | root member shadow declines qualified producer | TextLayer12.qualifiedCanonicalRootShadows + cdiProducerAnnotation contains arm | k351 RED→GREEN | GREEN: Factory351#dep 0 post-fix; 17/17 k34*/k35* run green on the f6858711 tree |
+| R15b | fixture admits absent the shadow | same | k351b PIN | GREEN: Factory351b#dep 1 pre- and post-fix (own-root isolation — a top-level jakarta anywhere in demo binds every demo CU's root, the entanglement receipted in the cell) |
+| R15c | simple Produces shadow does not disable qualified | canonical arm untouched by root guard | k351c PIN | GREEN: Factory351c#dep 1 post-fix (the bot's keep-behavior cell) |
+| R15d | registry lane: qualified @jakarta.inject.Inject declines under jakarta member | canonicalAnnotationOccurrences:91 | k351d RED→GREEN | GREEN: Shadowed351d mint gone (was ABSTAINED-1), Elsewhere351d control EMITTED |
+| R15e | same-CU top-level root shadow | arm (i) | k351e RED→GREEN (own root) | GREEN: Factory351e#dep 0 post-fix (minted pre-fix) |
+| R15f | same-package other-CU root shadow | arm (iv) | k351f RED→GREEN (own root) | GREEN: Factory351f#dep 0 post-fix (minted pre-fix) + helper assertFalse |
+| R15g | inherited member root shadow | arm (iii) | k351g RED→GREEN | GREEN: Factory351g#dep 0 post-fix + helper assertFalse |
+| R15h | javax root parametric | same helper | k351h RED→GREEN | GREEN: Factory351h#dep 0 post-fix + helper assertFalse |
+| R15j | value-arm collectors root-shadowed | AnnotationSurfaceWildcard:111/:208 + helper | the collectors share the helper; k351-family run | GREEN on the shared-helper wiring (both collectors' canonicalSet.contains arms carry the guard) |
+| R15i | unqualified spelling → helper false | `indexOf('.')<=0` guard | scratch cut probe (deleted): "Produces"→false, ".x"→false, "j.x"→true (member arm), nullOwner/nullScanner→false | observed run 2026-12-18, all as designed |
+| R16a | wildcard nested-constructor shape not minted | InjectionMemberScanning.methodInjectionPoints skip guard | k352 RED→GREEN | GREEN: Inner352#Inner352 0 (was 1, carrying injection_wildcard_ambiguous — the bot's exact mechanism) |
+| R16b | genuine nested method still minted | arbiter unchanged for methods | k352b PIN | GREEN: Inner352#setValue 1 pre- and post-fix |
+| R16c | registry constructor mint unchanged | declared path untouched | k352c PIN | GREEN: Inner352c#Inner352c ≥1 pre- and post-fix |
+| R17a | \u200C wildcard + cross-file namesake → no evidence | TextLayer05.explicitCdiProducerImport + cdiProducerAnnotation shadow conjunct | k353u helper-level RED→GREEN | GREEN: wildcardCdiImporter PIN true; cdiProducerAnnotation false post-fix (was true) |
+| R17b | plain wildcard + namesake → no evidence | same | k353 RED→GREEN | GREEN: Host353b#dep 0 post-fix (minted pre-fix) |
+| R17c | wildcard, no namesake → admits | existing arms untouched | k353c PIN | GREEN pre- and post-fix: Host353c#dep 1 |
+| R17d | explicit import authoritative over namesake | `!explicit` gate | k353d PIN | GREEN: Host353d#dep 1 pre- and post-fix |
+| G4 | make adapter-test zero failures (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
+| G5 | make java-lint zero findings (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
+| G6 | make adapter-coverage floor met (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
 
 ## Round-2 TDD sequencing
 

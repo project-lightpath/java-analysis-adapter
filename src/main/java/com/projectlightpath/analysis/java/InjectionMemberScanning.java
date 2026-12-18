@@ -37,6 +37,23 @@ final class InjectionMemberScanning {
         && "Resource".equals(wildcardRow.orElseThrow().simpleName());
   }
 
+  /**
+   * #340 CR2 (thread 4981606948): whether the WILDCARD-admission
+   * branch sees a CONSTRUCTOR-SHAPED member — its name equals the
+   * innermost owner's simple name (the K119 identification cut, the
+   * same expression ArcVetoScanning.arcConstructorEligible uses). A
+   * PMD-forced helper (behavior-identical inline extraction:
+   * methodInjectionPoints crossed the CognitiveComplexity threshold
+   * when the guard landed — receipted in the commit message).
+   */
+  private static boolean wildcardAdmitsConstructorShape(
+      boolean declared, String methodName, String owner) {
+    return !declared
+        && methodName.equals(
+            owner.substring(
+                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1));
+  }
+
   static List<InjectionPoint> fieldInjectionPoints(
       SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
       JavacFrameworkAnnotations javac) {
@@ -198,13 +215,11 @@ final class InjectionMemberScanning {
       // #302 D1: the registry ∨ arbiter disjunction (the field site's
       // twin — the K119 constructor exemption does NOT extend here).
       // #340 CR2 (thread 4981606948): the WILDCARD branch declines a
-      // CONSTRUCTOR-SHAPED member — its name equals the innermost
-      // owner's simple name (the K119 identification rule; the cut is
-      // the same expression ArcVetoScanning.arcConstructorEligible
-      // uses). The constructor mint stays REGISTRY-ONLY (the K119
-      // ruling); a genuine method that happens to share the owner's
-      // simple name is also declined on the wildcard path only — a
-      // decline-direction over-approximation receipted in the plan.
+      // CONSTRUCTOR-SHAPED member (wildcardAdmitsConstructorShape
+      // below — the K119 identification rule; the constructor mint
+      // stays REGISTRY-ONLY, and a genuine method sharing the owner's
+      // simple name declines on the wildcard path only — the
+      // decline-direction over-approximation receipted in the plan).
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           scanner, file, owner, method.annotationBlock());
       Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
@@ -213,10 +228,7 @@ final class InjectionMemberScanning {
                   scanner, file, owner, method.annotationBlock());
       if (method.name().equals(file.simpleTypeName())
           || (!declared && wildcardRow.isEmpty())
-          || (!declared
-              && method.name().equals(
-                  owner.substring(
-                      Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)))) {
+          || wildcardAdmitsConstructorShape(declared, method.name(), owner)) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
