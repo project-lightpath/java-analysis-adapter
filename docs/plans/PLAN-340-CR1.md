@@ -1037,3 +1037,207 @@ Findings (all folded):
    conjunct prose stays accurate (unchanged behavior).
 7. Verdict: all three round-2 threads' requirements hold rows with
    observed results; confidence 90+ per finding.
+
+---
+
+## ROUND 3 (#340 CR3 — 13 CodeRabbit threads, 2026-12-18; all Minor)
+
+Triage: both bot fields per thread fetched
+(`gh api pulls/340/comments --paginate`, ids 4981861800-4982254453).
+Thread 4981861849 carries TWO findings in one body (identifier classes +
+the first-dot-spaced forward-token-scan heavy lift) — both get rows.
+The 5 test threads (k343/k345/k347/k350n/k352c) are sanctioned edits to
+this-PR cells per the bot's own asks. Verbatim specs of record:
+
+- **R18 (4981861800, ArcVetoScanning:173):** "Count a member as a
+  constructor only when its return type is blank. Remove any leading
+  type-parameter list, such as `<T>`, before this check, so generic
+  constructors are still counted. Apply this check before any of the
+  flags in the loop are set." (Issue: "A method that declares a return
+  type and has the same name as the nested class is counted as a
+  constructor... `void Factory() {}` sets `noArgConstructor`.")
+- **R19 (4981861808, ArcVetoScanning:182):** "Restrict the constructor
+  check to the `Inject` marker. Keep the broader three-marker check for
+  the field and method callers that use it."
+- **R20 (4981861813, InjectionMemberScanning:185):** "Compute the
+  Resource wildcard binding for the `Resource` marker on its own. Do
+  not derive it from the admitting row." Both field and method sites;
+  `@Autowired @Resource` triggers it too; shadowed Resource adds no
+  default name.
+- **R21 (4981861818, MintArbitration:380):** "Include immediate
+  interface ownership in the access decision. Keep class-owned private
+  and package-access members subject to their existing access
+  restrictions." (JLS §9: interface member types are implicitly
+  public.)
+- **R22 (4981861823, MintArbitration:383):** "Do not exclude
+  `protected` in the same-package branch. Continue to reject private
+  members and inaccessible protected members from other packages."
+  (JLS 6.6.1.)
+- **R23 (4981861837, MintArbitration:387):** "Accept implicit static
+  membership from the matched type's kind. Keep the access check so
+  private annotation interfaces remain non-shadowing." (JLS §9: nested
+  annotation interfaces are implicitly static; `@interface` renders
+  kind "interface" in the TYPE_DECLARATION kind group.)
+- **R24 (4981861849, TextLayer06:103 + TextLayer05:70-71 + "also
+  applies to 134"):** (a) "Use Java identifier-start and identifier-part
+  checks here and in TextLayer05. Keep dots and `*` separate from
+  identifier characters. Continue to strip only identifier-ignorables,
+  not substantive marks such as U+0301." (b) "Use one forward token
+  scan for these extractors and the producer parser. Keep the
+  no-backtracking behavior, preserve compact and spaced spellings, and
+  classify `.*` only as on-demand." — regardless of dot count / where
+  whitespace sits.
+- **R25 (4982254440, QualifiedCanonicalResolution:88):** "Check whether
+  a single-type import binds the root to a type, including a
+  single-static import that resolves to a member type. Do not reject a
+  field-only static import. Keep the qualified spelling canonical when
+  the root resolves to the package. ... apply the shared fix so the
+  registry and both value collectors use it."
+- **R26 (test threads):** k343 (4981861865): "Use
+  `@VetoedCarrier343(@VetoedProducer)` beside a direct `@Produces`.
+  Expect one injection fact for `Carrier343#gadget`, and keep the
+  direct-veto negative." k345 (4981861882): "Add two unannotated
+  parameterized overloads to the direct helper fixture... Keep this
+  fixture out of the end-to-end scan if it would trigger the unrelated
+  constructor double-mint path." k347 (4981861896): "Assert the parser's
+  `staticImportShadowsSimpleName` decision... the check must fail when
+  the line is dropped." k350n (4981861904): "Add `public static int
+  Inject = 1;` to `Holder350n`... The import can then bind the field
+  while the wildcard supplies the annotation type." k352c (4982254453):
+  "Assert one `demo.Outer352c$Inner352c#<init>` injection fact... Keep
+  the wildcard constructor and method assertions separate."
+
+Sibling sweeps:
+- R18/R19: the constructor-ENUMERATION-for-eligibility class has ONE
+  site (arcConstructorEligible; FrameworkBeanScanning:282 is its only
+  caller). The constructor-IDENTIFICATION siblings are decline-direction
+  or load-bearing and stay: `wildcardAdmitsConstructorShape` (R16's
+  receipted decline-direction over-approximation), the K119
+  `file.simpleTypeName()` exemption (load-bearing ruling), the
+  constructor-mint `constructorInfos` (top-level keyed, the k345
+  double-mint receipt), RegistrationCallSiteTextualScanning:115 and
+  FrameworkBeanScanning:173 (`returnType().isBlank()` as producer
+  filters — different predicate, no name matching).
+- R20: both mint sites share `injectionQualifiers`'s
+  `wildcardResourceAdmit` param; the constructor mint calls plain
+  `qualifiers` (no flag) — untouched. `wildcardResourceAdmitsMarker`
+  (the row-derived helper) is DELETED once both sites switch.
+- R21/R22/R23: the accessibility/static machinery is one helper
+  (`staticImportableMemberType`) consulted from
+  `holderMemberTypeCanBind` — both its arms change together; the
+  inherited arm consults `InheritedMemberNames` (unchanged). The
+  any-containing `enclosingKindIsInterface` is replaced by IMMEDIATE
+  ownership (`enclosingType`) per the bot's "immediate interface
+  ownership" — this also corrects the implicitly-static check for
+  class-in-interface-nested members (the former any-containing probe
+  over-accepted staticness there; over-acceptance = over-veto = the
+  safe direction, now exact).
+- R24: the four widened matchers change together (TextLayer06 ×2,
+  TextLayer05 CDI_PRODUCER_IMPORT, MintArbitration SINGLE_STATIC_IMPORT)
+  — all share the same forward-token body. `hasOnDemandImport`'s
+  non-cacheable exact-scan fallback requires compact `. *` spelling for
+  non-ASCII packages — PRE-EXISTING residual (unchanged by this round,
+  receipted): the cacheable path reads the captured set (space-tolerant).
+- R25: the shared helper serves all four root-shadow consumers
+  (TextLayer12 registry lane + producer contains arm,
+  AnnotationSurfaceWildcard both value collectors) — one fix covers the
+  sweep. Self-shadow guard probed: a canonical explicit import
+  (`import jakarta.enterprise.inject.Vetoed;`) never ends `.root`, so
+  the arm cannot fire on the canonical spelling's own import.
+
+Probes promised (all by run):
+- R18: MethodsOnly (2 void namesake methods, 0 ctors) → eligible;
+  VoidMethod (void no-arg namesake method + 2 param ctors) → ineligible;
+  generic `<T>` and bounded `<T extends X>` ctors still counted.
+- R19: @Autowired-only and @Resource-only ctor + 2 plain ctors →
+  ineligible; @Inject + 2 plain → eligible; field/method 3-marker
+  consults unchanged (k344 family green).
+- R20: mixed @Inject @Resource field and @Autowired @Resource setter
+  under dual wildcards keep `Resource:inventory`; explicit-@Inject +
+  wildcard-@Resource keeps it too; same-package `Resource` namesake
+  suppresses the default (own root); InjectOnly control gains none.
+- R21/R22/R23: interface-owned `@interface Inject` (no modifiers) vetoes
+  cross-package; same-package protected static vetoes; cross-package
+  package-private control admits (k350n pin); class-holder public
+  `@interface` (no static token) vetoes.
+- R24: U+203F part / U+2163 start recognized; 65-dot compact and
+  65-dot first-dot-spaced recognized by extractImportedNames and
+  SINGLE_STATIC_IMPORT (unresolved holder → `staticImportShadowsSimpleName`
+  true); 200 spaced dots recognized (k347 message updated); `.*` never
+  explicit; `import static x.Y.*;` still dropped (k202/k202b green);
+  U+0301 accepted in captures but never collapsed (k198/k346 green);
+  rejected-shape timing: `import a`+`.a`×2000 (no `;`), `import a`+` . `×2000,
+  spaced-2000 variants — all linear under the @Timeout(20) cell;
+  malformed `import a..Inject;` still dropped → unparsedImportMentions
+  fires (new k347 arm).
+- R25: `import other.jakarta;` + qualified `@jakarta.enterprise.inject.Produces`
+  → no producer evidence; single-static member-type root → declines;
+  field-only static root → canonical kept; explicit canonical import
+  control → canonical kept; registry-lane twin declines.
+- R26: k343 1-fact pin; k345 helper assertion discriminating (2 plain
+  overloads make @Inject necessary); k347 direct recognition pin;
+  k350n field-import pin; k352c `<init>` assertion (RED probe FIRST —
+  the nested-constructor `<init>` mint may not exist; disposition
+  below).
+
+k352c disposition (pre-declared): the nested-constructor `<init>` mint
+is the k345-receipted latent defect (constructor mints key on
+`file.simpleTypeName()`; nested ctors surface only as the method-shaped
+double-mint). The RED probe decides: if the `<init>` fact is absent,
+this thread escalates to the owner (a production constructor-mint
+extension with e2e blast radius — the K119 load-bearing over-approximation
+— is NOT built unilaterally mid-round; the loop-shape rule governs).
+
+### Round-3 coverage map (results filled before push)
+
+| row | requirement | location | probe | result |
+|---|---|---|---|---|
+| R18a | namesake METHOD (return type) never a ctor | ArcVetoScanning.constructorShapedMember + gate | k354 MethodsOnly assertTrue | (fill) |
+| R18b | `void Factory()` sets no flag | same | k354 VoidMethod assertFalse | (fill) |
+| R18c | generic + bounded ctors still counted | same (type-param strip) | k354 Generic/Bounded assertFalse | (fill) |
+| R19a | @Autowired-only ctor ineligible | Inject-only surfaceDeclared consult | k354 Autowired assertFalse | (fill) |
+| R19b | @Resource-only ctor ineligible | same | k354 Resource assertFalse | (fill) |
+| R19c | @Inject ctor eligible; 3-marker field/method unchanged | same | k354 Inject assertTrue + k344 green | (fill) |
+| R20a | mixed field keeps ResourceDefault | MintArbitration.wildcardResourceAdmitted + InjectionMemberScanning field site | k355 | (fill) |
+| R20b | mixed setter (Autowired+Resource) keeps it | method site | k355 | (fill) |
+| R20c | explicit Inject + wildcard Resource keeps it | same (registry-path arm) | k355 | (fill) |
+| R20d | shadowed Resource: no default, point mints | same | k355 own-root control | (fill) |
+| R21a | interface-owned member implicitly public | MintArbitration.staticImportableMemberType immediate-owner arm | k356 | (fill) |
+| R21b | class-owned package-private cross-package still inaccessible | same | k350n (fixture-fixed) | (fill) |
+| R22a | same-package protected accessible | samePackage && !private | k356p | (fill) |
+| R22b | cross-package protected/package-private rejected | same | k356p control | (fill) |
+| R23a | nested @interface implicitly static | type.kind() arm | k356s | (fill) |
+| R24a | U+203F part / U+2163 start | javaJavaIdentifier* classes | S-cell | (fill) |
+| R24b | first-dot-spaced 65-dot recognized, all matchers | forward token scan (possessive, unbounded) | S-cell + k347 static pin | (fill) |
+| R24c | 200 spaced dots recognized (message updated) | same | k347 Spaced arm | (fill) |
+| R24d | no-backtracking rejected shapes | possessive token alternation | @Timeout(20) cell + spaced variants | (fill) |
+| R24e | `.*` on-demand only; static-on-demand dropped; malformed dropped→guard | star-free explicit/static segments | k202/k202b + new k347 arm | (fill) |
+| R24f | U+0301 accepted, never collapsed | capture+normalize | k198/k346 + S-cell | (fill) |
+| R25a | single-type imported root shadows | QualifiedCanonicalResolution imported-root arms | k357 | (fill) |
+| R25b | single-static member-type root shadows | same (staticImportShadowsSimpleName reuse) | k357c | (fill) |
+| R25c | field-only static root kept canonical | same (field form never binds) | k357b | (fill) |
+| R25d | package root stays canonical (incl. explicit canonical import) | same | k357d + k351 family green | (fill) |
+| R26a | k343 real producer to veto | FrameworkEntrypointFactsTest k343 | 1-fact assertion | (fill) |
+| R26b | k345 @Inject ctor necessary | k345 +2 overloads | helper assertTrue discriminates | (fill) |
+| R26c | k347 recognition pin (fails when dropped) | staticImportShadowsSimpleName direct | helper assertTrue | (fill) |
+| R26d | k350n accessible field | Holder350n +public static int Inject | 1-fact pin | (fill) |
+| R26e | k352c `<init>` constructor fact | k352c assertion | RED probe → (fill: fixed or ESCALATED) |
+
+Stale-prose audit list: ArcVetoScanning.arcConstructorEligible javadoc
+(Inject-only + constructor shape), MintArbitration
+SINGLE_STATIC_IMPORT + arbitratedSimpleInjectAdmit javadocs (loop
+restructure), InjectionMemberScanning wildcardResourceAdmitsMarker
+javadoc (helper deleted), TextLayer05 CDI_PRODUCER_IMPORT +
+importsCdiProducer comments ({0,64}/first-class/"NEVER
+\p{javaJavaIdentifierPart}" prose — now the Character classes ARE the
+matcher's classes, rewritten with the k198 distinctness receipt and the
+No/Me narrowing receipt), TextLayer06 both extractor comments, k347
+fixture comments + Spaced347 assertion message, the
+QualifiedCanonicalResolution residuals sentence (imported-root arm
+closed), JavacFrameworkQualifierFamilies.injectionQualifiers javadoc
+(flag now computed independently, both paths).
+
+**Deviation (same as rounds 1-2):** adversarial plan/implementation
+reviews and the fresh-eyes pass are self-performed at this session's
+depth (nested dispatch refused); every claim re-verified by run or
+grep; the parent session should re-run or waive.
