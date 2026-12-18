@@ -47,12 +47,20 @@ import java.util.regex.Pattern;
  *     member types rank above a single-type import): a same-CU
  *     top-level or scope-aware member namesake ⇒ SHADOWED (the
  *     binding is the namesake, provably not canonical);</li>
- * <li>rungs 3–8 STUB ABSTAIN at T-1 — the cross-file same-package
+ * <li>rungs 3–4 and 6–8 STUB ABSTAIN — the cross-file same-package
  *     namesake (T-3, over T-2's binary universe), the clause rungs
  *     (T-4), the single-static kind gate (T-5), qualified-name head
  *     resolution and the PROVEN no-competitor baseline (T-6). They
  *     are documented here, not materialized: the code falls through
- *     to the T-1 abstention guard.</li>
+ *     to the abstention guard. RUNG 5 (T-2, #317) is LANDED between
+ *     the arm and the guard: the same-package BINARY shadow — the
+ *     single-pass merged tri-state consult over the declared binary
+ *     inputs ({@link WildcardBindingUniverse}); any FOUND entry
+ *     ⇒ SHADOWED (definite beats abstention; a FOUND entry that IS
+ *     the canonical's own classfile is not a shadow — the ladder
+ *     continues, the P16 binary arm); no FOUND + any UNREADABLE ⇒
+ *     UNPROVABLE with the {@code unreadable_binary_lookup:<relative>}
+ *     reason; all ABSENT ⇒ continue to the guard;</li>
  * </ol>
  *
  * <p>The abstention guard: a wildcard-bound site that reaches the
@@ -66,13 +74,21 @@ import java.util.regex.Pattern;
  *
  * <p>The reason channel: {@link SourceMetadataScanner#wildcardEntryGateAbstentionReasons}
  * is the COLLECTION slot — reset at every {@link #adjudicate} entry,
- * appended to only by this class (T-2+ rungs append theirs), and
- * SNAPSHOTTED into the returned {@link Adjudication} at return.
+ * appended to by the entry gate's UNKNOWN consults and the landed
+ * rungs (T-2's rung 5 appends {@code unreadable_binary_lookup}), and
+ * SNAPSHOTTED into the returned {@link Adjudication} at return —
+ * AFTER the health-gate merge (the root-level health vocabulary
+ * {@code missing_declared_root} / {@code unparsed_declared_file} /
+ * {@code unreadable_binary_input} appends on every UNPROVABLE
+ * verdict, deduplicated, rung reasons first; EMPTY reasons ⇒ the
+ * {@code javacRouteAbstentionDiagnostics} attribute stays absent —
+ * a shape abstention under a HEALTHY universe is not a gap).
  * Callers consume the snapshot and never read the field: the media
- * lane interleaves its class/method arms' evidence construction after
- * both adjudications, and a live-field read would be clobbered
+ * lane interleaves its class/method arms' evidence construction
+ * after both adjudications, and a live-field read would be clobbered
  * (adjudicate is deterministic in the site inputs — the slot resets
- * per entry — so the snapshot is exact).
+ * per entry and the health reasons are a pure function of the
+ * scanner state — so the snapshot is exact).
  */
 final class WildcardBindingResolution {
 
@@ -112,6 +128,24 @@ final class WildcardBindingResolution {
     // class javadoc) — callers never read the field.
     site.scanner().wildcardEntryGateAbstentionReasons = new ArrayList<>();
     Verdict verdict = adjudicateRaw(site, simpleName, canonicalFqns);
+    if (verdict == Verdict.UNPROVABLE) {
+      // The health-gate REASON merge (T-2, GROUP D / CR-…954): the
+      // root-level health reasons ride the ABSTAINING marker's
+      // evidence — fact-level visibility, never a scan-global
+      // diagnostic (the #62 blast-radius rule; a missing TEST-scope
+      // root is common in production-only checkouts). A DELIBERATE
+      // WIDENING of the reference's evidence-level merge (PLAN-317
+      // §8): definite verdicts and NOT_WILDCARD_BOUND stay
+      // reason-free (they mint no evidence object). The merge runs
+      // BEFORE the snapshot below — a merge after it would be a
+      // silent no-op. Rung reasons (collection order) stay first;
+      // the health reasons append, deduplicated.
+      for (String reason
+          : WildcardBindingUniverse.universeHealthReasons(site.scanner())) {
+        addDeduplicated(site.scanner().wildcardEntryGateAbstentionReasons,
+            reason);
+      }
+    }
     return new Adjudication(
         verdict, site.scanner().wildcardEntryGateAbstentionReasons);
   }
@@ -155,10 +189,31 @@ final class WildcardBindingResolution {
     }
     Verdict definite = namesakeOrArmVerdict(site, view, simpleName, canonicalFqns);
     if (definite == null) {
-      // Rungs 3–8 stub ABSTAIN at T-1 (T-2..T-6 own them) — the
+      // Rung 5 — the same-package BINARY shadow (T-2, #317): the
+      // single-pass merged tri-state consult over the declared
+      // binary inputs. Any non-canonical FOUND ⇒ SHADOWED (definite
+      // beats abstention; the canonical's own classfile is not a
+      // shadow — the consult keeps probing past it, the P16 binary
+      // arm); no FOUND + any UNREADABLE ⇒ UNPROVABLE with the
+      // unreadable_binary_lookup:<relative> reason riding the slot
+      // (GROUP O — never a PROVEN over an unreadable shadow
+      // consult); all ABSENT ⇒ continue.
+      Verdict binary = WildcardBindingUniverse.binaryShadowVerdict(
+          scanner, file, simpleName, canonicalFqns,
+          scanner.wildcardEntryGateAbstentionReasons);
+      if (binary == Verdict.UNPROVABLE) {
+        return Verdict.UNPROVABLE;
+      }
+      if (binary == Verdict.SHADOWED) {
+        definite = Verdict.SHADOWED;
+      }
+    }
+    if (definite == null) {
+      // Rungs 3–4 and 6–8 stub ABSTAIN (T-3/T-4/T-6 own them) — the
       // abstention guard. The PROVEN no-competitor baseline is T-6's
-      // rung 8; until then every wildcard-bound shape with no
-      // single-type import abstains.
+      // rung 8; until then every wildcard-bound shape that the
+      // single-type arm, the in-file namesake rung, and rung 5
+      // cannot answer abstains.
       return Verdict.UNPROVABLE;
     }
     // The poison wrapper: an entry-gate UNKNOWN degrades EVERY
