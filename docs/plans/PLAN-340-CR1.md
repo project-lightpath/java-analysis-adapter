@@ -1635,20 +1635,79 @@ zero-count.
 
 | # | requirement | location | probe/evidence | observed result |
 |---|---|---|---|---|
-| R26 | wildcard @VetoedProducer veto honored, unshadowed only; same-named different type must not veto; dual-wildcard = honor (decline) | ArcVetoScanning.isArcVetoedProducerMethod wildcard arm → MintArbitration.wildcardSimpleNameAdmitted | k358 RED→GREEN + dual-wildcard probe | (filled pre-push) |
-| R27a | column-zero package-private ctors recognized; owner admitted only when ctors satisfy ArC rules; implicit no-arg kept | ArcVetoScanning.arcConstructorEligible → TextLayer11 ownerConstructorDeclarations | k359 RED→GREEN | (filled) |
-| R27b | `$`-containing declared ctor names | same (Pattern.quote(TypeInfo.name())) | k359 RED→GREEN | (filled) |
-| R27c | unresolvable owner fails closed | arcConstructorEligible owner resolution | K147-shape probe (duplicate containing-render) | (filled) |
-| R28 | record canonical counted once (implicit/compact/explicit); canonical-only record passes non-strict | arcConstructorEligible record arm | k360 RED→GREEN + compact probe | (filled) |
-| R29 | invocation statements never count; keep no-arg + generic positives | the `{`+member-depth requirements | k361 RED→GREEN + k354 generic arms | (filled) |
-| R30 | comment-only params = zero args; `Factory()` + two-parameterized controls kept | gate's stripComments before isBlank | k362 RED→GREEN | (filled) |
-| R31 | javax.Inject not an ArC injection ctor; shared row untouched; jakarta positive kept | jakarta-only canonical consult in the gate | k363 RED→GREEN; k354 Inject354 green | (filled) |
-| R32 | wildcard jakarta @Inject recognized for ELIGIBILITY only; mint stays registry-only; foreign namesake rejected | gate wildcard arm + K345 fixture edit | k345 InjectCtor345 RED→GREEN; namesake arm false | (filled) |
-| R33 | annotation-arg braces don't terminate the backward header scan; public AND private preserved | MintArbitration.staticImportableMemberType masked scan | k364 RED→GREEN (both arms) | (filled) |
-| R34 | importedTypes contains the full normalized 200-dot name | k347 pin | pin green; drops RED on a parser dropout | (filled) |
-| R35 | both Inner352 caller forms rejected | k352 pin | pin green | (filled) |
-| R36 | Holder356p gains `public static int Inject = 1;` | k356 fixture edit | Host356n admits via field-form | (filled) |
-| R37 | Holder357c.jakarta gets the nested chain; predicate + fact assertions | k357c fixture + helper assertion | predicate false, 0 facts | (filled) |
+| R26 | wildcard @VetoedProducer veto honored, unshadowed only; same-named different type must not veto; dual-wildcard = honor (decline) | ArcVetoScanning.isArcVetoedProducerMethod wildcard arm → MintArbitration.wildcardSimpleNameAdmitted (69b69f99) | k358 RED (85002c02: both wildcard arms 1 fact) → GREEN; Host358b member-namesake control 1 fact; DualWildcard358 arm | k358 green @ 69b69f99; k352/k355/k356 regression cells green (byte-identical delegates) |
+| R27a | column-zero package-private ctors recognized; owner admitted only when ctors satisfy ArC rules; implicit no-arg kept | ArcVetoScanning.arcConstructorEligible → TextLayer13.ownerConstructorDeclarations (7fe695b9) | k359 RED (eligible=true pre-fix) → assertFalse | k359 green @ 7fe695b9; k345 implicit/explicit/single-plain arms green |
+| R27b | `$`-containing declared ctor names | same (Pattern.quote(TypeInfo.name()), 7fe695b9) | k359 Factory$359 RED → assertFalse; Solo$359 single-plain assertTrue | green @ 7fe695b9 |
+| R27c | unresolvable owner fails closed | arcConstructorEligible owner resolution (7fe695b9) | SCRATCH PROBE (deleted pre-commit): top-level `Repo$X` + nested `Repo.X` both rendering `demo.Repo$X`, queried through both files | eligible=false from BOTH files (the K147 duplicate-render fail-closed), probe run 2026-12-18 |
+| R27d | newline-boundary guard: line-split return-type/keyword/alloc shapes rejected | TextLayer13.boundaryPrecedesRealDeclaration (7fe695b9) | SCRATCH PROBE: `void`⏎`Split(Widget w)` + `Split(int n)` — counted-as-ctor would give 2 plain (false), rejected gives 1 plain (true) | eligible=true (the split shape NOT counted — discriminating), probe run 2026-12-18 |
+| R28 | record canonical counted once (implicit/compact/explicit); canonical-only record passes non-strict | arcConstructorEligible record arm (7fe695b9) | k360 RED (Overload360 eligible=true pre-fix) → assertFalse; Solo360/Zero360/Compact360 assertTrue; SCRATCH PROBE: record implementing Comparable with the component list split across lines + overload → false | k360 green @ 7fe695b9; Imp360 probe false |
+| R29 | invocation statements never count; keep no-arg + generic positives | the `{`+member-depth requirements (7fe695b9) | k361 RED (phantom no-arg, probe-observed METHOD token=SPACE match) → assertFalse; NoArg361 assertTrue; k354 Generic/Bounded arms green | green @ 7fe695b9 |
+| R30 | comment-only params = zero args; `Factory()` + two-parameterized controls kept | gate's stripComments before isBlank (7fe695b9) | k362 RED (3 plain pre-fix) → assertTrue; Plain362 assertFalse | green @ 7fe695b9 |
+| R31 | javax.Inject not an ArC injection ctor; shared row untouched; jakarta positive kept | jakarta-only canonical consult (69e79d45) | k363 RED (row consult admitted javax) → assertFalse; k354 Inject354 green | green @ 69e79d45 |
+| R32 | wildcard jakarta @Inject recognized for ELIGIBILITY only; mint stays registry-only; foreign namesake rejected | gate wildcard arm + K345 fixture edit (69e79d45) | k345 InjectCtor345 RED under the wildcard fixture (3 plain) → assertTrue; Shadowed345c assertFalse; mint sites untouched (k352c registry-path control green) | green @ 69e79d45 |
+| R33 | annotation-arg braces don't terminate the backward header scan; public AND private preserved | MintArbitration.staticImportableMemberType masked scan (3c1fc296) | k364 RED: public arm 1 fact pre-fix → 0; private arm 0 pre-fix → 1 (both flipped) | green @ 3c1fc296; k349/k350/k356/k357 family green |
+| R34 | importedTypes contains the full normalized 200-dot name | k347 pin (85002c02) | pin green; a dropout would empty the list and fail it | green @ 85002c02 |
+| R35 | both Inner352 caller forms rejected | k352 pin (85002c02) | pin green | green @ 85002c02 |
+| R36 | Holder356p gains `public static int Inject = 1;` | k356 fixture edit (85002c02) | Host356n admits via the genuine field-form | green @ 85002c02 |
+| R37 | Holder357c.jakarta gets the nested chain; predicate + fact assertions | k357c fixture + helper assertion (85002c02) | cdiProducerAnnotation false at the make site; 0 facts | green @ 85002c02 |
+
+Additional probe receipts (the R27 throws-clause boundary): a
+`throws`-clause constructor beside a plain one → 2 plain, ineligible
+(scratch probe, deleted pre-commit). Residuals registered this round:
+nested-generic type-parameter bounds (`<T extends Comparable<? super
+T>>`) exceed the single-level `<[^>{}]+>` house bound METHOD itself
+carries (pre-existing, receipted); an invalid record canonical
+name-mismatch counts the implicit twin (over-decline, safe
+direction).
+
+### Round-4 review records (self-performed at full depth — the
+### subagent-depth-limit deviation, REVIEW_340_CR1_1 precedent)
+
+Plan review: verified the sibling sweeps (wildcard-binding decisions
+= cdiProducerAnnotation + wildcardMarkerAdmitted/wildcardResourceAdmitted
++ canonicalAmbiguity's three consumers + the ladder channel — all
+swept or parameterized; backward `;{}` scans = typeAnnotationBlock
+(already masked) + staticImportableMemberType (fixed) + memberHeader
+(RECEIPTED not-manifestable: its consumers classify initializer
+blocks and no legal initializer header puts load-bearing tokens
+before an annotation argument)); verified maskAnnotationArguments is
+1:1 length-preserving (R33 offsets); verified the member-depth check
+structurally rejects the record/class-header false matches.
+
+Post-implementation + fresh-eyes pass over the cumulative diff
+(37918cc4..094b8901, re-reading both bot fields per thread):
+
+1. Regex complexity: the three new patterns are single-pass linear
+   (bounded {0,31} annotation/modifier groups; single-class `[^)]*`
+   and `[^{;]+` captures; no nested quantifiers over one class);
+   rejected shapes exercised by the probe cells (0.07s).
+2. Data integrity: the K147 duplicate-render owner fails closed
+   (probed both files); the eager jakarta consult is pure-textual
+   waste on the no-arg arm, no behavior change (REFACTOR receipt);
+   offsets across declarationMaskedSource/structuralSource/source
+   are 1:1 by construction.
+3. Sibling patterns: METHOD untouched (~15 consumers unaffected);
+   extractConstructors untouched (K119 countsMatch preserved);
+   memberHeader receipted above.
+4. Stale prose: arcConstructorEligible + memberIsConstructorShaped
+   (superseded note) + wildcardMarkerAdmitted + canonicalAmbiguity
+   javadocs rewritten; the edited cells' javadocs updated in the RED
+   commit.
+5. Test hygiene: every new cell observed RED pre-fix or pins a
+   discriminating control (k358's Host358b in-root positive proves
+   the root emits — the 0-fact arms are veto-driven, not
+   javac-suppressed); no save/restore state, no leak pins.
+6. Loop-shape check: no new Major-class defect; the constructor-gate
+   fixes closed their class without spawning same-class edges (the
+   two registered residuals are pre-existing house shapes or
+   invalid-source over-declines). No split recommendation.
+
+Gates (exit codes, 2026-12-18): `make adapter-test` 0 under the
+pinned Temurin 17.0.21.1 (2407 tests, 0 failures; the machine-JDK-27
+run reproduced ONLY the documented WildcardBinaryUniverseTest
+artifact), `make java-lint` 0 (zero findings after the
+NPath-forced REFACTOR_340_CR4_1), `make adapter-coverage` 0 (floor
+met, "All coverage checks have been met").
 
 Stale-prose audit list (updated as the diff lands): the
 arcConstructorEligible javadoc (round-3 "registry Inject-row consult"
