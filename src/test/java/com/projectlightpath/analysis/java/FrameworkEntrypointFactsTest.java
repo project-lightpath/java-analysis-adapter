@@ -17310,6 +17310,22 @@ final class FrameworkEntrypointFactsTest {
    */
   private SemanticCallFacts analyzeWithCandidate(
       Path sourceRoot, String candidateId, Boolean active) {
+    return analyzeWithCandidates(
+        sourceRoot, List.of(candidate(candidateId, active)));
+  }
+
+  /** One candidate row for the #301 D6/CR-round-1 arms. */
+  private static AnalysisContext.BindingCandidateMetadata candidate(
+      String candidateType, Boolean active) {
+    return new AnalysisContext.BindingCandidateMetadata(
+        "c-" + candidateType + "-" + active, candidateType, List.of(),
+        List.of(), "class", null, null, null, List.of(), List.of(), active,
+        false, false, "src/main/java", null);
+  }
+
+  /** The #301 CR-round-1 harness form: an arbitrary candidate-row set. */
+  private SemanticCallFacts analyzeWithCandidates(
+      Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("quarkus-production")
         .framework(AnalysisContext.Framework.QUARKUS)
@@ -17324,12 +17340,7 @@ final class FrameworkEntrypointFactsTest {
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting())
         .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
-            "0.1.0",
-            List.of(new AnalysisContext.BindingCandidateMetadata(
-                candidateId, "demo.Child301n", List.of(), List.of(), "class",
-                null, null, null, List.of(), List.of(), active, false, false,
-                "src/main/java/demo/Child301n.java", null)),
-            List.of(), List.of()));
+            "0.1.0", rows, List.of(), List.of()));
     builder.frameworkMetadata(new AnalysisContext.FrameworkMetadata(
         "quarkus-cdi-observer-annotations", "source_annotations",
         AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
@@ -17487,5 +17498,136 @@ final class FrameworkEntrypointFactsTest {
             + "import at the nested body occurrence (the IncludingSelf "
             + "chain walk) — the simple spelling is a lookalike and the "
             + "observer declines; facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 1 (PLAN-301 §8): F1's ambiguity cells (P17)
+  // and F2's positional-enclosure cell (P18a).
+  // ------------------------------------------------------------------
+
+  /**
+   * P17 (#301 CR round 1, thread 4972623824 — F1): the inactive-row
+   * matcher's ambiguity policy. (a) An UNQUALIFIED {@code active=false}
+   * row matching TWO same-simple-name children in different packages
+   * deactivates NEITHER (abstain-on-ambiguity, the bot's requirement —
+   * RED pre-fix: the row deactivated both). (b) A QUALIFIED row drops
+   * exactly its child. (c) An unqualified row with ONE matching type
+   * keeps today's drop. (d) The mixed-row pin: an ACTIVE row vetoes
+   * regardless of its own ambiguity (the narrowed policy — active
+   * children unchanged).
+   */
+  @Test
+  void ambiguousInactiveRowMatchesNothing() throws IOException {
+    Path both = quarkusRoot("quarkus-301s/src/main/java");
+    write(both, "a/Base301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301s {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(both, "a/Child301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends Base301s { }
+        """);
+    write(both, "b/Child301s.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends a.Base301s { }
+        """);
+
+    SemanticCallFacts ambiguous =
+        analyzeWithCandidates(both, List.of(candidate("Child301s", Boolean.FALSE)));
+    assertEquals(1, entrypoints(ambiguous, "a.Base301s#onEvt").size(),
+        "(a) the unqualified FALSE row matches BOTH same-simple-name "
+            + "children — an ambiguous row deactivates NEITHER (abstain "
+            + "on ambiguity); facts: " + ambiguous.frameworkFacts());
+
+    Path one = quarkusRoot("quarkus-301s1/src/main/java");
+    write(one, "a/Base301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301s {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(one, "a/Child301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends Base301s { }
+        """);
+
+    SemanticCallFacts qualified =
+        analyzeWithCandidates(one, List.of(candidate("a.Child301s", Boolean.FALSE)));
+    assertTrue(entrypoints(qualified, "a.Base301s#onEvt").isEmpty(),
+        "(b) a QUALIFIED FALSE row drops exactly its child; facts: "
+            + qualified.frameworkFacts());
+    SemanticCallFacts unique =
+        analyzeWithCandidates(one, List.of(candidate("Child301s", Boolean.FALSE)));
+    assertTrue(entrypoints(unique, "a.Base301s#onEvt").isEmpty(),
+        "(c) an unqualified FALSE row with ONE matching type keeps "
+            + "today's drop; facts: " + unique.frameworkFacts());
+    SemanticCallFacts mixed = analyzeWithCandidates(one, List.of(
+        candidate("a.Child301s", Boolean.FALSE),
+        candidate("Child301s", Boolean.TRUE)));
+    assertEquals(1, entrypoints(mixed, "a.Base301s#onEvt").size(),
+        "(d) the ACTIVE row vetoes regardless of its own ambiguity — "
+            + "active children unchanged; facts: " + mixed.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(mixed, "a.Base301s#onEvt").certainty(),
+        "the retained fact's certainty is asserted; facts: "
+            + mixed.frameworkFacts());
+  }
+
+  /**
+   * P18a (#301 CR round 1, thread 4972623834 — F2, the K147 discipline
+   * for the inherited-names walk): a legal TOP-LEVEL name can contain a
+   * dollar (JLS 3.8). `Outer301t$Independent` is an UNRELATED top-level
+   * class, not a nested member of `Outer301t` — the `$`-prefix walk must
+   * consult only ACTUAL lexical enclosing declarations (positional
+   * containment), so the member `Scheduled` type `Outer301t` INHERITS
+   * from its base does not shadow the CANONICAL IMPORT at
+   * `Outer301t$Independent`'s own body occurrence: the auto-add-scope
+   * promotion and the scheduled-task fact survive. RED pre-fix (the
+   * borrowed shadow blanked the import and lost the promotion).
+   */
+  @Test
+  void dollarNamedTopLevelDoesNotBorrowEnclosingShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-301t/src/main/java");
+    write(root, "demo/Base301t.java", """
+        package demo;
+        public class Base301t {
+          public @interface Scheduled { }
+        }
+        """);
+    write(root, "demo/Outer301t.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class Outer301t extends Base301t {
+        }
+        class Outer301t$Independent {
+          @Scheduled void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.Outer301t$Independent#tick").size(),
+        "the $-named TOP-LEVEL class borrows no shadow from the "
+            + "same-named prefix type — the canonical imported @Scheduled "
+            + "admits, the auto-add-scope promotion stands, and the "
+            + "scheduled-task fact emits; facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Outer301t$Independent#tick").certainty(),
+        "the retained fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
   }
 }
