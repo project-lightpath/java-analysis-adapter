@@ -593,3 +593,318 @@ Self-review findings (all folded):
   enumerated: arbiter admit + producer wildcard fallback only.
 - `@Inject\u200C` truncated-annotation-identifier production remains
   #300's receipted residual (prose updated only where stale).
+
+---
+
+# CR round 2 — threads 4981606934, 4981606948, 4981606956 (2026-12-18)
+
+## Reconciliation receipt (task order 1): the #337 merge vs this branch
+
+**Mechanics:** local (11 commits, round-1 fix set + REFACTOR_340_CR1_4)
+REBASED onto `origin/243-c-fresh-build` (c2629ed3 = merge of main
+bringing a0663e41/#337). Rebase chosen over merge: linear reviewable
+history, every commit message intact, and the repo squash-merges so the
+branch shape is review-only anyway. The rebase was TEXTUALLY CLEAN
+(#337 touches `WildcardBindingUniverse`/`WildcardBindingResolution`/
+`AnnotationSurfaceWildcard`/`FrameworkRouteScanning`/
+`EntrySurfaceCoverageLedger` + `WildcardSamePackageNamesakeTest` — no
+file this branch's 11 commits touch).
+
+**Semantic decision — PARALLEL, not subsuming or conflicting:** #337
+implements JLS 6.4.1 same-package-source-namesake shadowing as
+`WildcardBindingUniverse.samePackageAdjudication` (rung 3 of the
+ENTRY-SURFACE wildcard-binding ladder: route/entry adjudication,
+SHADOWED/UNPROVABLE outcomes); this branch's GREEN_340_4 implements the
+same JLS rule as `SourceMetadataScannerTextLayer17
+.samePackageTypeCandidates` (the MINT-ARBITRATION and owner-resolution
+predicate). The two share NO code and NO decision lane; neither
+subsumes the other. Composition rule for round 2: every round-2
+same-package consult (R17 producer wildcard, R15 arm iv) rides THIS
+branch's predicate (`samePackageTypeCandidates`) — one predicate per
+lane, never a transcribed copy of #337's walk (the drift rule).
+#337's CR-1 fresh-eyes receipt REGISTERED the declared-type-candidate
+machinery's literal-$ one-sided conversion as pre-existing main
+behavior on parent #264's residual register, naming
+`qualifiedDeclaredTypeCandidates` (TextLayer00) as the remaining
+sibling; GREEN_340_4 already fixed `samePackageTypeCandidates` on this
+branch, and TextLayer00's site remains on #264's register (NOT fixed
+here — outside this PR's charter, same ruling as #337's).
+
+## R15 — thread 4981606934 (Min, FrameworkBeanScanning:253):
+qualified `@jakarta.enterprise.inject.Produces` vs a member type named
+`jakarta`
+
+**Spec (Issue, verbatim):** "A member type named `jakarta` can make a
+qualified `@Produces` non-CDI, and the new owner evidence still promotes
+its class. [...] `cdiProducerAnnotation` returns true for
+`@jakarta.enterprise.inject.Produces` because it compares only the
+spelling. [...] Expected — The producer predicate rejects the
+member-bound spelling, so `Factory` gets no owner evidence. [...] A
+qualified spelling whose root names a member type in scope should not
+count as producer evidence. A simple-name `Produces` shadow must not
+disable the qualified spelling. Keep that behavior."
+**Spec (Prompt, verbatim):** "Update the shared `cdiProducerAnnotation`
+predicate used by `isProducer` so qualified
+`@jakarta.enterprise.inject.Produces` counts as producer evidence only
+when its root `jakarta` resolves to the package, not a member type in
+scope. Preserve acceptance of the qualified spelling when a simple-name
+`Produces` is shadowed."
+
+**Fix:** new static helper `SourceMetadataScannerTextLayer12
+.qualifiedCanonicalRootShadows(scanner, file, ownerTypeName,
+headerScoped, qualifiedName)` — TRUE when the qualified spelling's
+ROOT (the segment before the first `.`; `indexOf('.') <= 0` → false,
+the simple-name guards own unqualified spellings) resolves to a TYPE in
+scope at the occurrence, JLS 6.5.2/6.5.5.1:
+- (i) same-CU TOP-LEVEL type named root — the `topLevelProduces` filter
+  shape (not local, not anonymous-contained, no enclosing declaration),
+  extracted to a shared `cuTopLevelTypeNamed(file, name)` helper and
+  reused by the existing `topLevelProduces` arm (behavior-identical);
+  top-level scope spans the whole CU, header included;
+- (ii) enclosing-chain MEMBER type named root —
+  `memberTypeShadowsImportFor[Header]` per the headerScoped flag
+  (ownerTypeName null → inert, the recorded wrapper residual);
+- (iii) INHERITED member type named root — `InheritedMemberNames
+  .inheritedMemberTypeNames(scanner, file, ownerTypeName, !headerScoped)`
+  (BODY→IncludingSelf per the existing precedent; scanner null → inert);
+- (iv) same-package TOP-LEVEL type in another scanned CU —
+  `scanner.samePackageTypeCandidates(root, file)` non-empty (the
+  GREEN_340_4 exact-package/declaration-nesting predicate; scanner
+  null → inert).
+Wired into (a) `cdiProducerAnnotation`'s `CDI_PRODUCER_ANNOTATIONS
+.contains` arm (headerScoped=false — method block), and (b)
+`canonicalAnnotationOccurrences`' `canonical.contains` arm
+(TextLayer12:91, headerScoped from the existing parameter).
+
+**Sibling sweep (every site accepting a qualified canonical by
+spelling):**
+- `canonicalAnnotationOccurrences:91` — FIXED (the registry lane:
+  `AnnotationSurfaceRegistry.surfaceDeclared` for every row — Inject,
+  Autowired, Resource, Path, verbs, Consumes/Produces media, Profile,
+  conditions; `ArcVetoScanning`'s two consults; the Spring stereotype
+  seam via the null-owner wrapper; `canonicalAnnotation`/
+  `canonicalSpringAnnotationOccurrences`). One site, all consumers.
+- `TextLayer16.canonicalQualifiedAnnotationName` (qualifier tier 2) —
+  RESIDUAL, receipted: the tier-2 admission misclassifies a
+  root-shadowed qualified capture into its simple-key qualifier FAMILY
+  (rendering/abstention surface only — a bean whose owner evidence was
+  correctly declined never reaches the producer arm's enrichment, and
+  the remaining manifestation requires the same contrived
+  member-named-`jakarta` shape on an injection member's annotation
+  block). Registering on this plan's residual list; plumbing
+  scanner/owner through the static qualifier stack is out of round
+  scope.
+- Single-type import of a type named `jakarta` (`import foo.jakarta;`)
+  and on-demand-import root supply — RESIDUAL (contrived; needs the
+  general import-parser consult per root; JLS 6.5.2 includes them, but
+  the bot's own scope is "member type in scope" and the machinery cost
+  is a separate lane).
+- A LOCAL class named `jakarta` — excluded per the K90 discipline
+  (locals never shadow at these class-level sites), same ruling as the
+  existing member-shadow guard.
+- `javax` root (`javax.enterprise.inject.Produces`), `io` root
+  (`@io.quarkus.arc.VetoedProducer`), `org` root (Spring FQNs) —
+  parametric in the helper (root extracted from the spelling); probed
+  once each by the k-cells' machinery reuse, no per-root code.
+
+**Stale prose:** `cdiProducerAnnotation` javadoc (the "shadow-proof"
+claim on the qualified arm — now root-scoped); the
+`canonicalAnnotationOccurrences` comment block (the "qualified-canonical
+pre-gate above admits a qualified spelling before this test can blank
+it" sentence — still true for the SIMPLE conjunct's guards, extended
+with the root-shadow); `topLevelProduces` extraction moves the comment
+with the code.
+
+**Probes (cells, FrameworkEntrypointFactsTest):**
+- k351 PRIMARY: the bot's own shape — nested
+  `jakarta.enterprise.inject.Produces` member chain; Factory's
+  `@jakarta.enterprise.inject.Produces` method + `@Inject` field → NO
+  owner evidence, NO dependency_injection fact. RED.
+- k351b control: same fixture with the member chain named `net` (or
+  removed) → the qualified spelling ADMITS (proves the fixture admits
+  absent the shadow — pins-nothing guard). PIN.
+- k351c (the bot's keep-behavior cell): member type named `Produces` in
+  scope + qualified `@jakarta.enterprise.inject.Produces` → STILL
+  admits. PIN (K142/K81 family).
+- k351d REGISTRY sibling: nested `jakarta` member + field
+  `@jakarta.inject.Inject Widget w;` (qualified injection spelling,
+  registry lane) → NOT minted; control without the jakarta member →
+  minted. RED + PIN.
+- k351e: same-CU TOP-LEVEL type named `jakarta` (root arm i) shadows
+  the qualified producer spelling → no evidence. RED.
+- k351f: same-package OTHER-CU top-level `jakarta` (root arm iv;
+  `demo/jakarta.java`) shadows → no evidence. RED.
+- k351g: INHERITED member named `jakarta` (root arm iii; superclass
+  declaring `public static class jakarta`) shadows → no evidence. RED.
+- javax-root probe: the k351 fixture's producer spelled
+  `@javax.enterprise.inject.Produces` with a nested `javax` member →
+  no evidence (parametric machinery, one cell). RED.
+
+## R16 — thread 4981606948 (Min, InjectionMemberScanning:188): wildcard
+admission mints a nested constructor
+
+**Spec (Issue, verbatim):** "Wildcard admission can mint a nested
+constructor as a method injection point. The method loop skips a
+candidate only when its name equals the outer file's simple type name
+(InjectionMemberScanning.java:187). A nested constructor is not excluded
+by that check. [...] Decline the wildcard branch when the matched method
+name equals the simple name of its innermost owner. Keep registry
+admission unchanged."
+**Spec (Prompt, verbatim):** "Update the wildcard-admission branch in
+InjectionMemberScanning to reject a matched method when its name equals
+the simple name of its innermost owner, preventing nested constructors
+from being minted as method injection points. Keep registry-based
+admission unchanged."
+
+**Fix:** third disjunct in `methodInjectionPoints`' skip guard:
+`(!declared && method.name().equals(owner.substring(Math.max(
+owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)))` — the
+innermost-owner simple-name cut, the same expression
+`ArcVetoScanning.arcConstructorEligible` uses (the K119 identification
+rule). Registry-path admission (declared) untouched.
+
+**Sibling sweep:** the FIELD mint site has no constructor shape (a
+field is never named by its owner — fact-cited NA); the CONSTRUCTOR
+mint stays registry-only (the K119 ruling, load-bearing in the e2e
+expectation — NA by ruling); parameter-level consults name parameters,
+not members — NA. The flagged site is the only wildcard-admit loop that
+can see a constructor-shaped `MethodInfo`.
+
+**Stale prose:** the `#302 D1` comment at the method-loop skip guard
+("the K119 constructor exemption does NOT extend here") gains the
+round-2 sentence (the wildcard branch now declines constructor shapes;
+registry admission unchanged).
+
+**Probes:**
+- k352 PRIMARY: wildcard `jakarta.inject.*` only; nested
+  `@Inject public Inner(Store v)` constructor-shaped declaration
+  (modifier-preceded shape per the bot) → NOT minted as a method
+  injection point. RED.
+- k352b control: the same nested class's `@Inject void setX(Store v)`
+  → minted (the wildcard arbiter still serves genuine methods). PIN.
+- k352c control: explicit `import jakarta.inject.Inject;` + the
+  constructor → minted THROUGH THE REGISTRY (unchanged; the K119
+  registry-only constructor mint). PIN.
+- Boundary: owner without `$`/`.` in the simple cut (top-level owner)
+  — covered by k352c's shape; no-arg constructor `@Inject public
+  Inner()` — parameters empty → the mint requires non-empty
+  parameters, no mint either way (fact-cited NA row).
+
+## R17 — thread 4981606956 (Min, TextLayer12:376): same-package other-CU
+namesake shadows the CDI wildcard
+
+**Spec (Issue, verbatim):** "Check other compilation units in the same
+package before accepting a CDI wildcard. With
+`import jakart\u200Ca.enterprise.inject.*;` and a separate, selected
+`demo/Produces.java`, simple `@Produces` in package `demo` binds to
+`demo.Produces`. The old parser missed this wildcard. The new parser
+recognizes it, but the wildcard shadow check stops at the current file.
+As a result, a non-CDI method can now form a producer candidate and
+supply owner evidence. [...] Check same-package declarations on the
+wildcard-only path. Keep `import jakarta.enterprise.inject.Produces;`
+authoritative over a namesake in another file, and keep the wildcard
+positive when there is no namesake."
+**Spec (Prompt, verbatim):** "Extend the CDI wildcard shadow check in
+SourceMetadataScannerTextLayer12 to inspect declarations in other
+selected compilation units in the same package when wildcardCdiImporter
+is the only import path. Treat a same-package Produces declaration as
+shadowing the wildcard, while keeping an explicit
+jakarta.enterprise.inject.Produces import authoritative and accepting
+the wildcard when no same-package namesake exists."
+
+**Fix:** `TextLayer05` exposes `explicitCdiProducerImport(file)` (the
+ONE parser's `explicitCdi` flag — never a second tolerance);
+`cdiProducerAnnotation`'s `shadowed` disjunction gains the conjunct
+`(wildcardCdiImporter && !explicitCdiProducerImport(file) && scanner
+!= null && !scanner.samePackageTypeCandidates("Produces", file)
+.isEmpty())` — JLS 6.4.1: a same-package top-level type in another CU
+beats the on-demand import (wildcard path shadowed) but LOSES to the
+single-type import (explicit stays authoritative — hence the
+`!explicit` gate). The existing same-CU `topLevelProduces` arm is
+untouched (same-CU top-level beats the single-type import too — a
+different JLS cell, unchanged).
+
+**Sibling sweep:** the INJECTION-marker wildcard path ALREADY consults
+same-package other-CU namesakes — `MintArbitration
+.arbitratedSimpleInjectAdmit` conjunct (d) (fact-cited: MintArbitration
+:182-187, added in #302 D1) — the producer wildcard path was the
+UNSYMMETRIC sibling; this fix restores symmetry through the same
+predicate (`samePackageTypeCandidates`), never a copy. `wildcardCdiImporter`
+has exactly one consumer (TextLayer12:347 — grep-verified). The
+entry-surface wildcard lane is #337's `samePackageAdjudication`
+(parallel lane, receipted above). Compact-unit namesakes are missed
+vacuously (the k225 receipt, shared residual).
+
+**Stale prose:** `cdiProducerAnnotation` javadoc's on-demand sentence
+("shadowed CU-WIDE by any same-CU TOP-LEVEL type named Produces")
+gains the cross-file arm; the wildcard-arm comment block names the
+explicit-authoritative gate.
+
+**Probes:**
+- k353 PRIMARY (the bot's own example): package demo; Host imports
+  `jakart\u200Ca.enterprise.inject.*;` (the tolerant-parse wildcard
+  spelling — the old-parser-miss/new-parser-hit delta the bot names);
+  a separate `demo/Produces.java` top-level `@interface Produces`;
+  Host's `@Produces Widget make()` + `@Inject Dep dep` → NO owner
+  evidence, no dependency_injection fact. RED.
+- k353b: plain `import jakarta.enterprise.inject.*;` + the namesake →
+  no evidence (the un-spaced twin; the mechanism is the normalized
+  parse, not the \u200C). RED.
+- k353c PIN: wildcard, NO namesake → admits (the K143/K222 positive
+  stays; the k225-style vacuous-miss control).
+- k353d PIN (the bot's authoritative cell): explicit
+  `import jakarta.enterprise.inject.Produces;` + the cross-file
+  namesake → ADMITS (single-type import beats the same-package type).
+
+## Round-2 coverage map (rows R15-R17, appended to the round-1 map; results filled before push)
+
+| # | requirement | code location | probe/evidence | observed result |
+|---|---|---|---|---|
+| R15a | root member shadow declines qualified producer | TextLayer12.qualifiedCanonicalRootShadows + cdiProducerAnnotation contains arm | k351 RED→GREEN | _blank_ |
+| R15b | fixture admits absent the shadow | same | k351b PIN | _blank_ |
+| R15c | simple Produces shadow does not disable qualified | canonical arm untouched by root guard | k351c PIN | _blank_ |
+| R15d | registry lane: qualified @jakarta.inject.Inject declines under jakarta member | canonicalAnnotationOccurrences:91 | k351d RED→GREEN | _blank_ |
+| R15e | same-CU top-level root shadow | arm (i) | k351e RED | _blank_ |
+| R15f | same-package other-CU root shadow | arm (iv) | k351f RED | _blank_ |
+| R15g | inherited member root shadow | arm (iii) | k351g RED | _blank_ |
+| R15h | javax root parametric | same helper | javax cell RED | _blank_ |
+| R15i | unqualified spelling → helper false | `indexOf('.')<=0` guard | k351 cells' simple arms + cut probe | _blank_ |
+| R16a | wildcard nested-constructor shape not minted | InjectionMemberScanning.methodInjectionPoints skip guard | k352 RED→GREEN | _blank_ |
+| R16b | genuine nested method still minted | arbiter unchanged for methods | k352b PIN | _blank_ |
+| R16c | registry constructor mint unchanged | declared path untouched | k352c PIN | _blank_ |
+| R17a | \u200C wildcard + cross-file namesake → no evidence | TextLayer05.explicitCdiProducerImport + cdiProducerAnnotation shadow conjunct | k353 RED→GREEN | _blank_ |
+| R17b | plain wildcard + namesake → no evidence | same | k353b RED | _blank_ |
+| R17c | wildcard, no namesake → admits | existing arms untouched | k353c PIN | _blank_ |
+| R17d | explicit import authoritative over namesake | `!explicit` gate | k353d PIN | _blank_ |
+| G4 | make adapter-test zero failures (round-2 tree) | gate | exit code 0 | _blank_ |
+| G5 | make java-lint zero findings (round-2 tree) | gate | exit code 0 | _blank_ |
+| G6 | make adapter-coverage floor met (round-2 tree) | gate | exit code 0 | _blank_ |
+
+## Round-2 TDD sequencing
+
+- `PLAN_340_CR2` — this section (plan + reconciliation receipt).
+- `RED_340_CR2` — k351/k351d/k351e/k351f/k351g/javax, k352, k353/k353b
+  cells (RED where they encode new expectations; k351b/k351c/k352b/
+  k352c/k353c/k353d are PIN cells verified green pre-fix — the
+  pins-nothing discipline).
+- `GREEN_340_CR2_1` — R16 (the mint-site guard; smallest, isolated).
+- `GREEN_340_CR2_2` — R15 (the root-shadow helper + the two wirings +
+  cuTopLevelTypeNamed extraction + stale prose).
+- `GREEN_340_CR2_3` — R17 (explicitCdiProducerImport + the wildcard
+  shadow conjunct + stale prose).
+- `REVIEW_340_CR2` — plan-review/implementation-review/fresh-eyes
+  folds.
+- `EVIDENCE_340_CR2` — gates G4-G6 + probe receipts in the map.
+
+## Round-2 residuals (registered, not fixed)
+
+- `TextLayer16.canonicalQualifiedAnnotationName` tier-2 root-shadow
+  (the qualifier-family misclassification; see R15 sibling sweep).
+- Single-type import (`import foo.jakarta;`) and on-demand root supply
+  for the qualified-canonical root (R15).
+- Local-class root namesake (K90 discipline, as ever).
+- Compact-unit same-package namesake missed vacuously on the producer
+  wildcard path (the k225 receipt, now shared by R17).
+- `TextLayer00.qualifiedDeclaredTypeCandidates` literal-$ one-sided
+  conversion — stays on parent #264's register (the #337 CR-1
+  fresh-eyes receipt; outside this PR's charter).
