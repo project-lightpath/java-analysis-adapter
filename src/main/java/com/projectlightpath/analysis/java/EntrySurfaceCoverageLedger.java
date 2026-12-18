@@ -194,7 +194,8 @@ final class EntrySurfaceCoverageLedger {
             "BOTH",
             "RESIDUAL_DECLINE",
             "#262",
-            "On-demand imports (the #316 T-1 interim of the #264 rebuild):"
+            "On-demand imports (the #316/#317 interim of the #264"
+                + " rebuild):"
                 + " the ADMISSION gates stay strict family-wide (a wildcard"
                 + " never arms a gate — importedTypes reads explicit imports"
                 + " only); the route VALUE arms route a wildcard-bound simple"
@@ -215,6 +216,16 @@ final class EntrySurfaceCoverageLedger {
                 + " vocabulary adds the same-CU top-level-namesake"
                 + " conflict reason (that rung early-returns UNPROVABLE"
                 + " itself, so it feeds the slot, never the poison)."
+                + " T-2 (#317) lands rung 5 — the same-package BINARY"
+                + " shadow: a FOUND classfile on the declared binary"
+                + " inputs is a definite SHADOWED (unmarked decline;"
+                + " the canonical's own classfile is never a shadow),"
+                + " an UNREADABLE lookup abstains with the"
+                + " unreadable_binary_lookup reason, and the universe"
+                + " health reasons (missing_declared_root,"
+                + " unparsed_declared_file, unreadable_binary_input)"
+                + " ride the abstaining marker's evidence — fact-level,"
+                + " never scan-global."
                 + " The gate decline"
                 + " remains false silence for class-level wildcard @Path."
                 + " Also: whitespace-qualified spellings/imports (PLAN-250"
