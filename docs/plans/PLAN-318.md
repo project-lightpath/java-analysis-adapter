@@ -355,6 +355,8 @@ halves — never the abstention itself):
    `files()`-based implementation misses it and abstains with the
    marker — the cell fails; the walk is the model of javac's
    universe, the reference shape).
+9b. `dollarPackageNamesakeShadows` (CodeRabbit round 1 on PR #337 —
+   the §8 coverage map's cell; the literal-`$` package boundary).
 9. `blankPackageSamePackageNamesakeShadows` — RED-by-run on the
    marker: the boundary family (AGENTS: probe by run): default-package
    site + default-package namesake (typeContaining renders the bare
@@ -430,7 +432,23 @@ PR links to issue #318.
   jakarta.ws.rs.*` as it must) — the registration's "unreachable"
   claim was wrong and the finding's coverage map lives in §8. The
   implicit-class `$`-join rendering below is the surviving arm of
-  this residual.
+  this residual (the round-1 review fold splits the sentence: the
+  compare's `$`, if any, is a literal package spelling or that
+  implicit-class rendering; neither is ever a canonical spelling).
+- The TextLayer00 one-sided `$`-to-dot conflation (the fresh-eyes
+  round-1 fold on the CR round, PR #337): `qualifiedDeclaredTypeCandidates`
+  (TextLayer00:90-105) converts a declared candidate one-sidedly
+  against a dotted source spelling, and its candidate set
+  (`allDeclaredTypeNames`) carries literal-`$` top-level FQNs —
+  RUN-PROBED: the dotted `jakarta.ws.rs.Path` resolves the declared
+  `jakarta$ws.rs.Path`. Consumers: `declaredOwnerCandidates`
+  (TextLayer20:34-39, javac-correlation owner resolution) and
+  `resolveParentType` (TextLayer21:116-135) — a wrong resolved-type
+  candidate, the primary-bug-class direction. PRE-EXISTING main
+  behavior in the declared-type-candidate machinery, NOT the wildcard
+  ladder, NOT this PR's diff; its fix shifts the javac-correlation and
+  parent-resolution lanes and belongs to its own tier. Registered on
+  the parent #264 residual register with the probe receipt.
 - Bodyless/unmatched-brace namesake declarations (plan-review
   round-1 MINOR): `extractTypeDeclarations` silently skips a
   declaration whose `{`/`}` cannot be matched while the read layer
@@ -509,7 +527,7 @@ is always wrong. The declaredNameOf precedent converts NESTING
 | A separate `jakarta$ws.rs.Path` shadows with no binary hit | same cell — the binary inputs stay declared-absent (on the RED trace rung 5 reads ABSENT and the guard abstains; on the GREEN side rung 3's definite verdict short-circuits rung 5) | route run | `/api` only, no marker, empty diagnostics — the verdict comes from rung 3 |
 | The true-canonical direction keeps working | cell 2 unchanged (`custom.Path` verbatim == `custom.Path` canonical ⇒ continue) | the existing 11 cells re-run green | 74/74 across the three wildcard suites (`Tests run: 74, Failures: 0`) |
 | Nested declarations stay excluded | `isNested` untouched | cells 10/11 | green by run (same 74/74 receipt) |
-| Sibling sweep: every `replace('$','.')` in main/ | InactiveWitnessTypes:120-121 (BOTH sides converted — symmetric); TextLayer18:187/202 (nested-name $-joins, Spring lane); QuartzJobRegistrationScanning:186-188 (its own javadoc at :170 states the careful prefix-strip discipline); AdvisoryFactMentions:105 / AttestationReverseChainComposition:222 (nested-name rendering); TextLayer00:91-105 (nested $-joins, both sides); rung 5's `binaryFqn` and the arm's `selfFqn` compare VERBATIM already | fact-cited | the flagged site is the only ONE-SIDED conversion of a literal top-level FQN against a dotted canonical set — no sibling shares the defect class |
+| Sibling sweep: every `replace('$','.')` in main/ | InactiveWitnessTypes:120-121 (BOTH sides converted — symmetric, with its own decline-safe boundary receipt at its javadoc :100-108); TextLayer18:187/202 (nested-name $-joins, both arms); QuartzJobRegistrationScanning:186-188 (its own javadoc at :170 states the careful prefix-strip discipline); AdvisoryFactMentions:105 / AttestationReverseChainComposition:222 (one-sided renderings of NESTED names — the legitimate declaredNameOf shape); TextLayer00:90-105 — WRONG in the round's first draft (the fresh-eyes round-1 fold): the compare at :90-91 is ONE-SIDED and its candidate set (`allDeclaredTypeNames`, `typeContaining` renderings) includes literal-`$` TOP-LEVEL FQNs, so the defect class IS shared — RUN-PROBED (the ephemeral scratch probe, deleted after the run): `qualifiedDeclaredTypeCandidates("jakarta.ws.rs.Path", site, declared)` returns `[jakarta$ws.rs.Path]` — the dotted spelling conflates with the literal-`$` declared rendering; consumers: `declaredOwnerCandidates` (TextLayer20:34-39, the javac-correlation owner resolution) and `resolveParentType` (TextLayer21:116-135) — a wrong resolved-type candidate, the primary-bug-class direction; rung 5's `binaryFqn` and the arm's `selfFqn` compare VERBATIM already | run probe (receipt above) | the flagged site is fixed by this round; the TextLayer00 sibling is PRE-EXISTING MAIN behavior in the declared-type-candidate machinery (NOT this PR's diff, NOT the wildcard ladder) — REGISTERED on parent #264's residual register with the probe receipt and the direction-of-error analysis; its fix shifts the javac-correlation and parent-resolution lanes and belongs to its own tier, never smuggled into this PR |
 | Stale prose (skill (d)) | the inline comment at the compare ("the $-to-dot tolerance is the declaredNameOf precedent"); PLAN-318 §2.1 item 2 (the tolerance clause); §6's residual bullet | prose folds | (folded) |
 
 **RED/GREEN**: the new cell is RED on 512218de (the tolerance
