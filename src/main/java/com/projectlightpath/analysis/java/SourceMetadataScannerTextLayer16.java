@@ -306,10 +306,13 @@ static List<String> annotationQualifiers(
    * compensate by adding {@code ResourceDefault:} — a fabricated family
    * the base never minted. With no file in hand the binding is unprovable:
    * the simple spelling declines (fail-closed, the finding's direction).
-   * Residual: a WILDCARD-bound simple spelling
-   * ({@code import jakarta.annotation.*;}) also declines — the
-   * single-type-import rule mirrors the Spring guard family's arm-2
-   * semantics (documented, same class).
+   * #340 CR1 (thread 4980952563): a WILDCARD-bound simple spelling
+   * ({@code import jakarta.annotation.*;}) still declines HERE — the
+   * mint site passes its per-marker Resource binding decision (the
+   * arbiter's row) to {@code JavacFrameworkQualifierFamilies
+   * .injectionQualifiers}, which ORs that decision into the
+   * default-name enrichment's Resource conjunct. The former arm-2-parity
+   * residual is retired by that flag.
    */
   static boolean hasCanonicalResourceAnnotation(SourceFile file, String block) {
     return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()

@@ -138,12 +138,18 @@ final class InjectionMemberScanning {
       }
       // Issue #197 slice 1: the decline is authoritative (fail closed,
       // no textual re-guess); the field arity is unknown (*).
+      // #340 CR1 (thread 4980952563): the per-marker Resource binding
+      // decision rides to the qualifier enrichment — a wildcard-admit
+      // through the Resource row keeps the default resource name
+      // (never inferred for Inject/Autowired admits).
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
               file, annotations,
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
-              memberName, framework == AnalysisContext.Framework.QUARKUS, false);
+              memberName, framework == AnalysisContext.Framework.QUARKUS, false,
+              wildcardRow.isPresent()
+                  && "Resource".equals(wildcardRow.orElseThrow().simpleName()));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -213,6 +219,8 @@ final class InjectionMemberScanning {
         // Issue #197 slice 1: the decline is authoritative (fail
         // closed, no textual re-guess); member- and parameter-level
         // declines both attach to the point, member-level first.
+        // #340 CR1 (thread 4980952563): the per-marker Resource
+        // binding decision (the field site's twin).
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
                 file, method.annotationBlock(),
@@ -220,7 +228,9 @@ final class InjectionMemberScanning {
                     owner, method.name(), "method",
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
-                method.name(), framework == AnalysisContext.Framework.QUARKUS, true);
+                method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
+                wildcardRow.isPresent()
+                    && "Resource".equals(wildcardRow.orElseThrow().simpleName()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));

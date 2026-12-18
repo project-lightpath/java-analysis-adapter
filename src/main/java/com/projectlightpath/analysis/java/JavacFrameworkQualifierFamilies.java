@@ -173,14 +173,26 @@ final class JavacFrameworkQualifierFamilies {
     }
   }
 
-  /** Qualifier table plus the injection enrichment derivations. */
+  /**
+   * Qualifier table plus the injection enrichment derivations. The
+   * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563)
+   * carries the mint site's per-marker Resource binding decision: the
+   * wildcard-path arbiter admitted the point through the Resource row,
+   * so the simple spelling IS canonically bound even though
+   * {@code hasCanonicalResourceAnnotation} alone cannot see a
+   * wildcard-bound spelling — the flag ORs into the default-name
+   * enrichment's Resource conjunct. It is computed from the arbiter's
+   * row (never inferred for Inject or Autowired admits) and defaults
+   * to {@code false} at every other caller.
+   */
   static Optional<List<String>> injectionQualifiers(
       SourceMetadataScannerState.SourceFile file,
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String defaultName,
       boolean cdi,
-      boolean setterMethod) {
+      boolean setterMethod,
+      boolean wildcardResourceAdmit) {
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -195,8 +207,9 @@ final class JavacFrameworkQualifierFamilies {
         }
       }
       boolean hasResource = block != null
-          && SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
-              file, block);
+          && (wildcardResourceAdmit
+              || SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
+                  file, block));
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
         result.add("ResourceDefault:" + setterDefaultName(defaultName, setterMethod));
