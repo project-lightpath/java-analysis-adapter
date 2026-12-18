@@ -17080,7 +17080,161 @@ final class FrameworkEntrypointFactsTest {
             + "position-proven and the override suppresses the base; "
             + "facts: " + facts.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D3): the same-CU mixed-domain text-twin guards.
+  // Cells C5/C6 (RED between D1/D2 and D3) + C7 (the cross-file
+  // boundary pin). The guards fire only when one side's correlation
+  // declines for a cause NEITHER the strict retry NOR the identity
+  // recovery fixes (a type-parameter overload bijection abstention)
+  // — same compilation unit only, both mirror directions; the
+  // accepted intra-CU namesake over-suppression residual is
+  // documented in the guards' javadoc (decline-direction, unpinned).
+  // ------------------------------------------------------------------
+
+  /**
+   * C5 (#301 D3, base-side guard): ONE multi-type compilation unit —
+   * the base strict-retries to a CANONICAL key while the child's
+   * correlation declines in the overload bijection (a class type
+   * parameter on the mirror overload, {@code onEvt(T)} — the
+   * bijection abstains and BOTH child methods keep TEXT keys). The
+   * BASE-SIDE twin guard suppresses: the base's canonical key's TEXT
+   * twin (rendered by the ONE shared {@code textSignatureKey}) is
+   * among the child's declared text keys, same CU.
+   */
+  @Test
+  void baseSideTextTwinSameFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301k/src/main/java");
+    write(root, "demo/Holder301k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301k {
+          void onEvt(@Observes String e) { }
+        }
+        @ApplicationScoped
+        class Child301k<T> extends Base301k {
+          @Override
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301k#onEvt").size(),
+        "the child's own two observers (the genuine override and the "
+            + "type-parameter overload) ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301k#onEvt").certainty(),
+        "the child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301k#onEvt").isEmpty(),
+        "same-CU mixed domain: the base's canonical key's TEXT twin is "
+            + "declared by the child (the bijection-abstaining override "
+            + "kept its text key) — the base-side twin guard suppresses; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C6 (#301 D3, child-side mirror): the SAME multi-type CU with the
+   * overload pair on the BASE — both base keys stay TEXT (the
+   * bijection abstains on the type parameter) while the child's clean
+   * override canonicalizes. The CHILD-SIDE twin guard suppresses the
+   * colliding base key (the child's canonical key's text twin equals
+   * it), and the base's OTHER key — the type-parameter observer the
+   * child does not declare — stays witnessed: exactly ONE base fact.
+   */
+  @Test
+  void childSideTextTwinSameFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301l/src/main/java");
+    write(root, "demo/Holder301l.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301l<T> {
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        @ApplicationScoped
+        class Child301l extends Base301l<String> {
+          @Override
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301l#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301l#onEvt").size(),
+        "same-CU mixed domain, child-side mirror: the colliding base key "
+            + "is suppressed via the child's canonical key's text twin, "
+            + "while the base's type-parameter observer — genuinely not "
+            + "declared by the child — stays witnessed (exactly ONE base "
+            + "fact); facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301l#onEvt").certainty(),
+        "the kept base fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C7 (#301 D3, the cross-file boundary pin — mutation P11(f) is the
+   * differentiating receipt): the C5 shape across FILES — base file
+   * single-type (canonical key), child's own file with the
+   * bijection-abstaining overload pair (text keys). The twin guards
+   * are SAME-CU-ONLY: a cross-file text twin NEVER suppresses (a
+   * same-spelled parameter can bind a different type in another
+   * compilation unit — the K163 hazard), so the base KEEPS its extra
+   * fact at POSSIBLE — the bounded residual, narrowed by D2 to
+   * non-comment abstentions. Never a false DEFINITE.
+   */
+  @Test
+  void textTwinCrossFileNeverSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301m/src/main/java");
+    write(root, "demo/Base301m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301m {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301m<T> extends Base301m {
+          @Override
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301m#onEvt").size(),
+        "the child's own two observers ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301m#onEvt").size(),
+        "CROSS-FILE mixed domain: the twin guards never fire across "
+            + "compilation units — the base keeps its extra fact (the "
+            + "bounded residual, decline-safe direction); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301m#onEvt").certainty(),
+        "the kept extra fact is POSSIBLE, never a false DEFINITE; "
+            + "facts: " + facts.frameworkFacts());
+  }
 }
+
 
 
 
