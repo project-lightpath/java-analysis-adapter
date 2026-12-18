@@ -57,10 +57,10 @@ final class MintArbitration {
    * probe. The pattern adopts the family's inter-segment
    * {@code \s*\.\s*} alternation (REVIEW_302_3 finding 3: the spaced
    * {@code import static x . Outer . Inject ;} is legal Java and must
-   * decline like the compact form) and the D5 ignorable-tolerant
-   * POSSESSIVE segment classes (the SIXTH tail of the D5(i) sweep; the
-   * {0,64} iteration bound and the rejected-shape timing probe both
-   * re-verified there). The segment classes DELIBERATELY exclude
+   * decline like the compact form) and, since #340 CR3, the ONE
+   * forward token scan — Java's own identifier classes, unbounded
+   * repetitions, the rejected-shape timing probes re-run there (the
+   * tightDot spaced twins). The segment classes DELIBERATELY exclude
    * {@code *}: the static-on-demand form {@code import static
    * x.Inject.*;} fails the {@code \s*;} tail exactly like the on-demand
    * single-type form and ADMITS VACUOUSLY (JLS 6.4.1: an on-demand
@@ -298,11 +298,12 @@ final class MintArbitration {
    * when a {@code ;}-terminated import line (static or ordinary) whose
    * normalized body ends in {@code .<simpleName>} was DROPPED by the
    * bounded parsers (over the literal-masked source both parse over).
-   * Post-widening the identifier classes cover the JLS 3.8 shapes, so
-   * a drop means the {0,64} spaced-dot bound refused the line (or the
-   * body is malformed) — never proof the marker is unshadowed. The
-   * captured-set comparison re-runs the SAME parsers (the drift rule);
-   * the loose body scan is newline-tolerant like the parsers
+   * #340 CR3 (thread 4981861849): the forward token scan recognizes
+   * every WELL-FORMED line regardless of dot count or whitespace
+   * placement, so a drop now means the body is MALFORMED (empty
+   * segment, dangling dot) — never proof the marker is unshadowed.
+   * The captured-set comparison re-runs the SAME parsers (the drift
+   * rule); the loose body scan is newline-tolerant like the parsers
    * themselves. Decline-direction residual: the guard vetoes on ANY
    * relevant dropped line, however contrived.
    */
