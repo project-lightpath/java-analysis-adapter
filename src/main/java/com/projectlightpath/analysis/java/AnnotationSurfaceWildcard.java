@@ -25,17 +25,26 @@ import java.util.List;
  *     entry-gate abstention reasons on the fact-level
  *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
  *     not-yet-landed rungs stub ABSTAIN (the atomicity principle);
- *     T-6's PROVEN baseline restores the wildcard trust.</li>
+ *     T-2/T-3 land definite SHADOWED rungs (the same-package
+ *     binary/source namesakes — declined, unmarked); T-6's PROVEN
+ *     baseline restores the wildcard trust.</li>
  * <li>the LEGACY channel (the #268 condition/profile lanes): the
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
  *     pin the probe's behavior, and their ladder migration is a
- *     follow-up charter. RECEIVED RESIDUAL (#301 CR round 3): the
- *     legacy probe consults only IN-FILE shadows, so a cross-file
- *     superclass-inherited namesake can still admit a shadowed
- *     occurrence in the condition/profile lanes' trust arms — the
- *     same fabrication class the ladder drop closes; the #283 freeze
- *     forbids touching it here, and #264 owns the migration.</li>
+ *     follow-up charter. The cross-file SUPERCLASS-INHERITED
+ *     namesake miss is CLOSED FOR DIRECT SUPERCLASSES (the #283
+ *     freeze lifted by the owner, 2026-12-18):
+ *     canonicalAmbiguity's provably-wins ladder gained the inherited
+ *     member-type shadow arm, matching the canonical lookup and the
+ *     ladder trust loop. A namesake declared on a MORE DISTANT
+ *     superclass (a grandparent and beyond) remains OUTSIDE the
+ *     guard — InheritedMemberNames resolves ONE level (the AGENTS
+ *     site-filter precedent; the multi-level walk stays the
+ *     documented house residual, InheritedMemberNames' own javadoc).
+ *     The #264 charter still owns the lanes' ladder MIGRATION; the
+ *     generated matrices are untouched (no cell covered the
+ *     inherited shape).</li>
  * </ul>
  */
 final class AnnotationSurfaceWildcard {
@@ -50,8 +59,9 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated trusted argument list, or NULL when the
-   * adjudication seam does not PROVE the binding (#316, PLAN-316 §4):
-   * PROVEN_CANONICAL trusts the wildcard-bound simple occurrences
+   * adjudication seam does not PROVE the binding (#316/#317, the
+   * T-1/T-2 tiers of #264, PLAN-316 §4): PROVEN_CANONICAL trusts the
+   * wildcard-bound simple occurrences
    * (arguments) — EXCEPT the occurrences the INHERITED member-type
    * shadow rejects (#301 CR round 3, thread 4973039330): a
    * superclass-declared namesake makes the simple spelling bind the
@@ -62,13 +72,15 @@ final class AnnotationSurfaceWildcard {
    * members; HEADER for class-header rows — the enclosing chain
    * only); every other occurrence is kept unchanged, and a literal
    * with no inherited shadow is still returned. Every other verdict
-   * keeps the caller's canonical fallback. The seam abstains at T-1
-   * for every shape its not-yet-landed rungs own (the atomicity
+   * keeps the caller's canonical fallback. The seam abstains for
+   * every shape its not-yet-landed rungs own (the atomicity
    * principle) — the single-type import arm is the only PROVEN path
-   * at this tier, and a shape the canonical policy already admitted
-   * yields the same values either way. NOTE: the seam's
-   * PROVEN_CANONICAL verdict itself remains over-broad at such sites
-   * (its namesake rung consults only the in-file shadow) — the
+   * in the #316/#317/#318 interim (rungs 3 and 5 answer definite
+   * SHADOWED — declined, never trusted), and a shape the canonical
+   * policy
+   * already admitted yields the same values either way. NOTE: the
+   * seam's PROVEN_CANONICAL verdict itself remains over-broad at such
+   * sites (its namesake rung consults only the in-file shadow) — the
    * loop-level drop is behaviorally equivalent for both current
    * consumers and keeps the #316 seam untouched; receipted for the
    * seam's own correction in the #264 charter.
@@ -106,13 +118,14 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated ambiguity evidence for one value-arm site
-   * (#316): the per-kind marker fires ONLY on the seam's UNPROVABLE
-   * verdict — PROVEN_CANONICAL and SHADOWED are definite,
+   * (#316/#317): the per-kind marker fires ONLY on the seam's
+   * UNPROVABLE verdict — PROVEN_CANONICAL and SHADOWED are definite,
    * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous. The
-   * collected entry-gate abstention reasons ride the evidence's
+   * collected reasons ride the evidence's
    * indexDiagnostics — fact-level visibility through the
    * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
-   * abstention is a shape rather than a gap. The mirror-first
+   * abstention is a shape under a healthy universe rather than a
+   * gap. The mirror-first
    * discipline is the caller's: an authoritative mirror answer
    * bypasses this fold entirely.
    */
@@ -290,6 +303,24 @@ final class AnnotationSurfaceWildcard {
             file, row.simpleName(), owner)
         : SourceMetadataScanner.memberTypeShadowsImportFor(
             file, row.simpleName(), owner)) {
+      return false;
+    }
+    // #283-freeze LIFT (owner ruling, 2026-12-18 — the PR-#335 round-3
+    // residual closed for DIRECT superclasses): a CROSS-FILE
+    // SUPERCLASS-INHERITED member namesake also provably wins the
+    // binding over the on-demand
+    // import (JLS 6.4.1: inherited members sit above on-demand
+    // imports), so the wildcard is not the binding force — the same
+    // arm the canonical lookup and the ladder trust loop already
+    // apply. Row-scope discipline: BODY for method rows (the owner's
+    // own inherited members), HEADER for class-header rows (the
+    // enclosing chain only). No generated matrix cell covers this
+    // shape (the check ran before the lift); the same-package
+    // cross-file namesake keeps its deliberate admit-with-marker
+    // re-baseline (axis 10b).
+    if (InheritedMemberNames.inheritedMemberTypeNames(scanner, file, owner,
+            row.scope() != AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+        .contains(row.simpleName())) {
       return false;
     }
     boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())

@@ -40,12 +40,15 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   }
 
   /**
-   * Issue #316 (T-1 of #264, PLAN-316 §2 — the slot contract): the
-   * entry gate's collected abstention reasons for the CURRENT
+   * Issue #316/#317 (T-1/T-2 of #264 — the slot contract): the
+   * collected abstention reasons for the CURRENT
    * {@link WildcardBindingResolution} adjudication. RESET at every
-   * {@code adjudicate} entry, APPENDED to only by the ladder's
-   * entry-gate UNKNOWN consults (the later tiers' rungs append
-   * theirs), and SNAPSHOTTED into the returned {@code Adjudication}
+   * {@code adjudicate} entry, APPENDED to by the ladder (the
+   * entry gate's UNKNOWN consults, rung 5's
+   * {@code unreadable_binary_lookup}, and the wrapper's health-gate
+   * merge on every UNPROVABLE verdict — see the
+   * {@link WildcardBindingResolution} javadoc for the vocabulary),
+   * and SNAPSHOTTED into the returned {@code Adjudication}
    * at adjudicate return — callers consume the snapshot and NEVER
    * read this field (the media lane interleaves its class/method
    * arms' evidence construction after both adjudications; a live
@@ -54,6 +57,34 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
    * scan-global diagnostic (the #62 blast-radius rule).
    */
   List<String> wildcardEntryGateAbstentionReasons = List.of();
+
+  /**
+   * Issue #317 (T-2 of #264, PLAN-317 §2.3): the memoized
+   * declared-root walk behind the universe health gate — the walk is
+   * advisory-local (per-file and per-root fail-contained) and
+   * expensive (a full walk of every declared root), so every consult
+   * shares ONE instance per scanner. Synchronized: route scanning is
+   * single-threaded per scanner, and the JUnit parallel lanes use
+   * per-test scanners.
+   */
+  private AdvisoryDeclaredRootWalk declaredRootWalk;
+
+  synchronized AdvisoryDeclaredRootWalk declaredRootWalk() {
+    if (declaredRootWalk == null) {
+      declaredRootWalk = new AdvisoryDeclaredRootWalk(context, this);
+    }
+    return declaredRootWalk;
+  }
+
+  /**
+   * Issue #317 (T-2, the fresh-eyes round-1 MINOR 4): the memoized
+   * health-reason list owned by {@link WildcardBindingUniverse} — a
+   * pure function of immutable per-scan state (the declared binary
+   * inputs plus the memoized declared-root walk), computed once per
+   * scanner. Consulted/populated only through
+   * {@code WildcardBindingUniverse.universeHealthReasons}.
+   */
+  List<String> wildcardUniverseHealthReasonsMemo;
 
   /**
    * Issue #246 item A: the owner value reported for a position inside an
