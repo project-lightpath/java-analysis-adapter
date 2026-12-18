@@ -17331,6 +17331,66 @@ final class FrameworkEntrypointFactsTest {
         AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
     return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D7): the scan-locality PIN (not RED — the property
+  // holds at main; a fresh RED cell is impossible for behavior main
+  // already has, the no-RED rationale receipted in the plan and PR
+  // body). Mutation P11's runs are the differentiating receipts.
+  // ------------------------------------------------------------------
+
+  /**
+   * C12 (#301 D7, PIN): two contexts in ONE JVM REUSING the same base
+   * type name — scan-1 has the witnessing child shape (emits); scan-2
+   * declares only the same-named base with NO child. A witness leaked
+   * across scans (stale static state) would emit a phantom base fact
+   * in scan-2 (disjoint type names would hide the leak — the names are
+   * deliberately reused). All persistent state in the channel is
+   * WeakHashMap-keyed by the index/scanner instance
+   * (JavacMemberGroupIndex; JavacSourceSymbolIndex.of) and the child
+   * index is a scan-local — no @Isolated needed.
+   */
+  @Test
+  void witnessScanIsScanLocal() throws IOException {
+    Path first = quarkusRoot("quarkus-301p1/src/main/java");
+    write(first, "demo/Base301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301p {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(first, "demo/Child301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301p extends Base301p { }
+        """);
+    Path second = quarkusRoot("quarkus-301p2/src/main/java");
+    write(second, "demo/Base301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301p {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts one = analyze(AnalysisContext.Framework.QUARKUS, first,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(one, "demo.Base301p#onEvt").size(),
+        "scan-1 STILL EMITS (a globally-broken state would pass the "
+            + "zero assertion trivially); facts: " + one.frameworkFacts());
+    SemanticCallFacts two = analyze(AnalysisContext.Framework.QUARKUS, second,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(two, "demo.Base301p#onEvt").isEmpty(),
+        "scan-2 declares only the same-named base with NO child — zero "
+            + "base facts; a leaked witness would emit here; facts: "
+            + two.frameworkFacts());
+  }
 }
 
 
