@@ -475,5 +475,19 @@ final class FrameworkBeanScanning {
           || scanner.canonicalSpringAnnotation(file, method.annotationBlock(), "Primary");
     }
 
+    /**
+     * RED_340_2 compile stub (#340 CR1, thread 4980952557 second
+     * finding): the ArC constructor-eligibility gate for the
+     * producer-only admission path. STUB — returns true (permissive)
+     * so the RED cells compile and fail on their assertions; the
+     * GREEN_340 implementation applies the ArC 3.40.1 findBeans rule
+     * (no-arg ctor OR @Inject ctor OR exactly one plain ctor,
+     * non-strict).
+     */
+    static boolean arcConstructorEligible(
+        SourceMetadataScanner scanner, SourceFile file, String ownerType) {
+      return true;
+    }
+
 
 }

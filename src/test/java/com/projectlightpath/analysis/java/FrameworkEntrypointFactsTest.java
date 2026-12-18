@@ -13219,6 +13219,35 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
+  /**
+   * A raw scanner over an analyze()-shaped context — the k158
+   * owner-set seam (CodeRabbit round 1 on #340, thread 4980952678:
+   * assert {@code FrameworkBeanScanning.producerEvidenceOwners}
+   * directly; both are package-private in this package).
+   */
+  private SourceMetadataScanner scannerFor(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
+        .javaRelease(framework == AnalysisContext.Framework.QUARKUS ? 21 : 17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    for (AnalysisContext.FrameworkMetadata item : metadata) {
+      builder.frameworkMetadata(item);
+    }
+    return new SourceMetadataScanner(builder.build());
+  }
+
   private SemanticCallFacts analyze(
       AnalysisContext.Framework framework,
       Path sourceRoot,
@@ -18281,22 +18310,34 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
+    // CodeRabbit round 1 on #340 (thread 4980952549): ArC 3.40.1 findBeans
+    // registers the declaring class for a producer WITHOUT testing
+    // staticness (verified first-hand against the cited BeanDeployment
+    // source) — the STATIC producer ADMITS its owner. EXACT owner names
+    // (the bot's ask): `Factory148b#gadget` is a SUFFIX of
+    // `StaticFactory148b#gadget`, so every assertion anchors on the full
+    // caller string, never contains().
     assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Factory148b#gadget"))
+            .filter(item -> item.caller().startsWith(
+                "quarkus:injection:demo.Outer148b$Factory148b#gadget"))
             .count(),
         "the producer-declaring nested bean is a real ArC @Dependent bean "
             + "(C7vvC) — its @Inject member is a real injection; facts: "
             + injections);
     assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Plain148b#gadget"))
+            .filter(item -> item.caller().startsWith(
+                "quarkus:injection:demo.Outer148b$Plain148b#gadget"))
             .count(),
         "the non-producer sibling nested class is never a bean (K115 "
             + "stands under the producer arm); facts: " + injections);
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("StaticFactory148b#gadget"))
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().startsWith(
+                "quarkus:injection:demo.Outer148b$StaticFactory148b#gadget"))
             .count(),
-        "a STATIC producer never enters the evidence set (instance "
-            + "producers only, the ArC receipt); facts: " + injections);
+        "a STATIC producer still registers its declaring class (ArC "
+            + "3.40.1 findBeans adds it without a staticness test — "
+            + "CodeRabbit round 1, thread 4980952549); facts: "
+            + injections);
   }
 
   /**
@@ -18422,8 +18463,13 @@ final class FrameworkEntrypointFactsTest {
             \u0040Inject Gadget158 gadget;
             \u0040Inject static Gadget158 staticGadget;
           }
-          java.util.function.Supplier<Widget158> anon() {
-            return new java.util.function.Supplier<>() {
+          // CodeRabbit round 1 on #340 (thread 4980952678): a VALID
+          // anonymous allocation — the former
+          // `new java.util.function.Supplier<>() {...}` shape left
+          // get() unimplemented and did not compile (the cell silently
+          // depended on javac recovery).
+          Object anon() {
+            return new Object() {
               \u0040Produces
               Widget158 anonMake() { return null; }
             };
@@ -18452,6 +18498,19 @@ final class FrameworkEntrypointFactsTest {
         "an ANONYMOUS producer never enters the evidence set (the K112 "
             + "anon gate — an anonymous class is never a bean); facts: "
             + injections);
+    // CodeRabbit round 1 on #340 (thread 4980952678): assert the
+    // producer-evidence OWNER SET directly (sanctioned test edit) —
+    // require demo.Outer158$Factory158 and reject any owner contributed
+    // by the anonymous declaration; anonMake() has no injection member,
+    // so only the set assertion pins the gate.
+    assertEquals(
+        java.util.Set.of("demo.Outer158$Factory158"),
+        FrameworkBeanScanning.producerEvidenceOwners(
+            scannerFor(AnalysisContext.Framework.QUARKUS, root,
+                List.of(metadata("quarkus-cdi-annotations"))),
+            AnalysisContext.Framework.QUARKUS),
+        "the producer-evidence owner set is EXACTLY the named factory — "
+            + "the anonymous declaration contributes no owner");
   }
 
   // ------------------------------------------------------------------
@@ -18493,9 +18552,19 @@ final class FrameworkEntrypointFactsTest {
           Widget197 make() { return null; }
         }
         """);
+    write(root, "other/Produces.java", """
+        package other;
+        public \u0040interface Produces { }
+        """);
+    // CodeRabbit round 1 on #340 (thread 4980952689): the foreign
+    // negative fixture now COMPETES with a real CDI wildcard — losing
+    // the foreign import would flip the outcome from rejection to
+    // admission (the cell pins the parser's visibility of
+    // `other.Produces\u200C`, not a vacuous decline).
     write(root, "demo/Lookalike197.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
         import other.Produces\u200C;
         \u0040ApplicationScoped
         public class Lookalike197 {
@@ -18534,10 +18603,18 @@ final class FrameworkEntrypointFactsTest {
         package demo;
         public class Widget198 { }
         """);
+    // CodeRabbit round 1 on #340 (thread 4980952702): U+200C INSIDE
+    // identifiers (JLS 3.3 strips ignorables before lexing —
+    // `Pro\u200Cduces` and `enter\u200Cprise` are legal spellings of the
+    // canonical names); the former `\u200CProduces` (after the dot) and
+    // `inject\u200C`-at-`.*` shapes were never inside identifiers. The
+    // substantive-suffix control uses a DECLARED `Produces\u0301` type
+    // (U+0301 is identifier-part but NOT ignorable — a DIFFERENT type
+    // that keeps declining).
     write(root, "demo/Host198.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.enterprise.inject.\u200CProduces;
+        import jakarta.enterprise.inject.Pro\u200Cduces;
         \u0040ApplicationScoped
         public class Host198 {
           \u0040Produces
@@ -18547,18 +18624,22 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Mid198.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.\u200Centerprise.inject.Produces;
+        import jakarta.enter\u200Cprise.inject.Produces;
         \u0040ApplicationScoped
         public class Mid198 {
           \u0040Produces
           Widget198 mid() { return null; }
         }
         """);
+    write(root, "other/Produces\u0301.java", """
+        package other;
+        public \u0040interface Produces\u0301 { }
+        """);
     write(root, "demo/NegControl198.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.inject.*;
-        import other.ProducesX;
+        import other.Produces\u0301;
         \u0040ApplicationScoped
         public class NegControl198 {
           \u0040Produces
@@ -18576,9 +18657,10 @@ final class FrameworkEntrypointFactsTest {
             + candidateIds);
     assertEquals(1, candidateIds.stream()
             .filter(id -> id.startsWith("demo.NegControl198#still")).count(),
-        "the NEGATIVE CONTROL: import other.ProducesX; still admits "
-            + "through the wildcard (a substantive suffix is a different "
-            + "type — over-tolerance never drops genuine producers); "
+        "the NEGATIVE CONTROL: import other.Produces\u0301 (a substantive "
+            + "suffix — U+0301 is identifier-part but NOT ignorable, a "
+            + "DIFFERENT type) still admits through the wildcard "
+            + "(over-tolerance never drops genuine producers); "
             + "candidates: " + candidateIds);
   }
 
@@ -19531,7 +19613,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Host204.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*\u200C;
+        import jakarta.inject\u200C.*;
         \u0040ApplicationScoped
         public class Host204 {
           \u0040Inject Widget204 widget;
@@ -19620,5 +19702,834 @@ final class FrameworkEntrypointFactsTest {
             + "package-level type for a sibling CU (the javac-probed "
             + "mirror precedent) — the wildcard-bound @Inject admits; "
             + "facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // CodeRabbit round 1 on #340 — the K34x cells (PLAN-340-CR1). Each
+  // cell is RED on the pre-fix tree: the assertion encodes the round's
+  // requirement, not the current behavior.
+  // ------------------------------------------------------------------
+
+  /**
+   * K341 (#340 CR1, thread 4980952536): a nested VALUE occurrence
+   * `@Carrier341(@Produces)` never marks the declaring class as a
+   * producer — the occurrence search masks annotation arguments before
+   * hunting {@code Produces}. Controls: a DIRECT `@Produces` on the
+   * sibling still admits (the mask keeps a direct annotation's name).
+   */
+  @Test
+  void k341CarrierScopedProducesValueIsNotProducerEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k341/src/main/java");
+    write(root, "demo/Widget341.java", """
+        package demo;
+        public class Widget341 { }
+        """);
+    write(root, "demo/Carrier341.java", """
+        package demo;
+        public \u0040interface Carrier341 {
+          jakarta.enterprise.inject.Produces value();
+        }
+        """);
+    write(root, "demo/Outer341.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.*;
+        public class Outer341 {
+          public static class Nested341 {
+            \u0040Carrier341(\u0040Produces)
+            Widget341 m() { return null; }
+            \u0040Inject Widget341 nestedWidget;
+          }
+          public static class Control341 {
+            \u0040Produces
+            Widget341 make() { return null; }
+            \u0040Inject Widget341 controlWidget;
+          }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    // Producer candidate IDs key on the FILE-level owner (factOwner) for
+    // explicit files — the method name disambiguates the two arms.
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Outer341#m(")).count(),
+        "a nested VALUE occurrence (@Carrier341(@Produces)) is never "
+            + "producer evidence — the carrier-scoped method forms no "
+            + "producer candidate; candidates: " + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Outer341#make(")).count(),
+        "the DIRECT @Produces control still forms the producer "
+            + "candidate (the mask keeps a direct annotation's name); "
+            + "candidates: " + candidateIds);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Nested341#nestedWidget")).count(),
+        "the nested class never enters the evidence set — its @Inject "
+            + "member does not mint; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control341#controlWidget")).count(),
+        "the direct-producer control's @Inject member mints; facts: "
+            + injections);
+  }
+
+  /**
+   * K342 (#340 CR1, thread 4980952616): the wildcard producer fallback
+   * consults the single-static type check — `import static
+   * other.Holder342.Produces;` (a public member annotation) binds the
+   * simple {@code @Produces} ABOVE the on-demand import (JLS 6.4.1) and
+   * the wildcard grants no producer evidence. Controls: a resolved
+   * static FIELD named Produces does not reject (the field form), and
+   * the QUALIFIED spelling stays independent of the simple-name check.
+   */
+  @Test
+  void k342SingleStaticProducesShadowDeclinesWildcardFallback() throws IOException {
+    Path root = quarkusRoot("quarkus-k342/src/main/java");
+    write(root, "demo/Widget342.java", """
+        package demo;
+        public class Widget342 { }
+        """);
+    write(root, "other/Holder342.java", """
+        package other;
+        public class Holder342 {
+          public static \u0040interface Produces { }
+        }
+        """);
+    write(root, "other/Holder342f.java", """
+        package other;
+        public class Holder342f {
+          public static String Produces = "field";
+        }
+        """);
+    write(root, "demo/Factory342.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import static other.Holder342.Produces;
+        public class Factory342 {
+          \u0040Produces
+          Widget342 make() { return null; }
+        }
+        """);
+    write(root, "demo/Factory342f.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import static other.Holder342f.Produces;
+        public class Factory342f {
+          \u0040Produces
+          Widget342 makeFromFieldImport() { return null; }
+        }
+        """);
+    write(root, "demo/Factory342q.java", """
+        package demo;
+        import static other.Holder342.Produces;
+        public class Factory342q {
+          \u0040jakarta.enterprise.inject.Produces
+          Widget342 makeQualified() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Factory342#make")).count(),
+        "the single-static TYPE import of Produces binds the simple "
+            + "spelling above the wildcard — no producer evidence; "
+            + "candidates: " + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Factory342f#makeFromFieldImport")).count(),
+        "a resolved static FIELD named Produces does not reject the "
+            + "wildcard evidence (the field form); candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Factory342q#makeQualified")).count(),
+        "the fully QUALIFIED @jakarta.enterprise.inject.Produces stays "
+            + "independent of the simple-name check; candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K343 (#340 CR1, thread 4980952557 first finding): a method
+   * canonically annotated {@code @io.quarkus.arc.VetoedProducer} grants
+   * its declaring class NO bean evidence (ArC 3.40.1 findBeans excludes
+   * the method before the add — verified first-hand). A sibling clean
+   * producer on the same owner PRESERVES the evidence.
+   */
+  @Test
+  void k343VetoedProducerMethodGrantsNoEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k343/src/main/java");
+    write(root, "demo/Widget343.java", """
+        package demo;
+        public class Widget343 { }
+        """);
+    write(root, "demo/Gadget343.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget343 { }
+        """);
+    write(root, "demo/Outer343.java", """
+        package demo;
+        import io.quarkus.arc.VetoedProducer;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer343 {
+          public static class VetoedOnly343 {
+            \u0040Produces \u0040VetoedProducer
+            Widget343 make() { return null; }
+            \u0040Inject Gadget343 gadget;
+          }
+          public static class VetoedPlusClean343 {
+            \u0040Produces \u0040VetoedProducer
+            Widget343 vetoed() { return null; }
+            \u0040Produces
+            Widget343 clean() { return null; }
+            \u0040Inject Gadget343 gadget;
+          }
+          public static class Carrier343 {
+            \u0040VetoedCarrier(\u0040VetoedProducer)
+            Widget343 m() { return null; }
+            \u0040Inject Gadget343 gadget;
+          }
+        }
+        """);
+    write(root, "demo/VetoedCarrier343.java", """
+        package demo;
+        public \u0040interface VetoedCarrier343 {
+          io.quarkus.arc.VetoedProducer value();
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("VetoedOnly343#gadget")).count(),
+        "a @VetoedProducer method grants its owner NO bean evidence — "
+            + "the @Inject member does not mint; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("VetoedPlusClean343#gadget")).count(),
+        "a sibling CLEAN producer on the same owner preserves the "
+            + "evidence; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Carrier343#gadget")).count(),
+        "a nested VALUE occurrence of VetoedProducer is not a veto (the "
+            + "masked occurrence search); facts: " + injections);
+  }
+
+  /**
+   * K344 (#340 CR1, thread 4980952563): a wildcard-admitted
+   * {@code @Resource} point KEEPS its default resource name —
+   * `import jakarta.annotation.*;` + `@Resource Store inventory` and
+   * the setter `@Resource void setInventory(Store v)` both carry
+   * {@code ResourceDefault:inventory}. Controls: the single-type import
+   * path is unchanged; a wildcard {@code @Inject} admit gains NO
+   * resource name; an explicit {@code @Resource(name="x")} keeps
+   * {@code Resource:x} and suppresses the default.
+   */
+  @Test
+  void k344WildcardResourceKeepsDefaultName() throws IOException {
+    Path root = temp.resolve("spring-k344/src/main/java");
+    write(root, "demo/Store344.java", """
+        package demo;
+        public class Store344 { }
+        """);
+    write(root, "demo/Component344.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Component344 { }
+        """);
+    write(root, "demo/Inventory344.java", """
+        package demo;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Inventory344 {
+          \u0040Resource Store344 inventory;
+          \u0040Resource
+          void setInventory(Store344 value) { }
+        }
+        """);
+    write(root, "demo/SingleImport344.java", """
+        package demo;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class SingleImport344 {
+          \u0040Resource Store344 inventory;
+        }
+        """);
+    write(root, "demo/ExplicitName344.java", """
+        package demo;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class ExplicitName344 {
+          \u0040Resource(name = "explicit") Store344 inventory;
+        }
+        """);
+    write(root, "demo/InjectOnly344.java", """
+        package demo;
+        import jakarta.inject.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class InjectOnly344 {
+          \u0040Inject Store344 inventory;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        SPRING_LISTENER);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    // displayQualifiers maps ResourceDefault:X to the displayed
+    // Resource:X family (BoundedFrameworkModelQualifierSupport) — the
+    // display marker for the implicit name.
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inventory344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the wildcard-admitted @Resource FIELD keeps its default "
+            + "resource name (displayed Resource:inventory, the "
+            + "ResourceDefault family); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inventory344#setInventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the wildcard-admitted @Resource SETTER keeps the decapitalized "
+            + "default name; facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("SingleImport344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the single-type-import control is unchanged; facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("ExplicitName344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:explicit"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "an explicit name keeps Resource:explicit; facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes().get("qualifiers") != null
+                && evidence.attributes().get("qualifiers")
+                    .startsWith("Resource:")),
+        "a wildcard @Inject admit gains NO resource name (the decision "
+            + "is per-marker); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly344#inventory")).count(),
+        "positive control: the wildcard @Inject point itself mints "
+            + "(the no-ResourceDefault assertion above is not vacuous); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K345 (#340 CR1, thread 4980952557 second finding): the
+   * producer-only admission path requires an eligible bean constructor
+   * (ArC 3.40.1 findBeans skips the class BEFORE producer discovery
+   * when it has no no-arg constructor, no @Inject constructor, and not
+   * exactly one plain constructor — non-strict mode).
+   */
+  @Test
+  void k345ConstructorEligibilityGatesProducerEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k345/src/main/java");
+    write(root, "demo/Widget345.java", """
+        package demo;
+        public class Widget345 { }
+        """);
+    write(root, "demo/Gadget345.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget345 { }
+        """);
+    write(root, "demo/Outer345.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer345 {
+          public static class TwoPlainCtors345 {
+            \u0040Produces
+            Widget345 make() { return null; }
+            \u0040Inject Gadget345 gadget;
+            TwoPlainCtors345(Widget345 w) { }
+            TwoPlainCtors345(Gadget345 g) { }
+          }
+          public static class ImplicitNoArg345 {
+            \u0040Produces
+            Widget345 make() { return null; }
+            \u0040Inject Gadget345 gadget;
+          }
+          public static class ExplicitNoArg345 {
+            \u0040Produces
+            Widget345 make() { return null; }
+            \u0040Inject Gadget345 gadget;
+            ExplicitNoArg345() { }
+          }
+          public static class SinglePlain345 {
+            \u0040Produces
+            Widget345 make() { return null; }
+            \u0040Inject Gadget345 gadget;
+            SinglePlain345(Widget345 w) { }
+          }
+          public static class InjectCtor345 { }
+        }
+        """);
+    // The @Inject-CONSTRUCTOR shape is pinned at the HELPER level: a
+    // nested @Inject constructor double-mints through the pipeline
+    // today (the K119 method-mint exemption keys on
+    // file.simpleTypeName(), so a NESTED class's constructor is not
+    // exempted — a latent pre-existing defect, receipted in
+    // PLAN-340-CR1 residuals, out of this round's scope), and the
+    // helper-level scan cannot hit it.
+    write(root, "demo/Outer345c.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public class Outer345c {
+          public static class InjectCtor345 {
+            \u0040Inject
+            InjectCtor345(demo.Widget345 w) { }
+          }
+        }
+        """);
+    write(root, "demo/Outer345d.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer345d {
+          public static class NoArgPlusPlain345 {
+            \u0040Produces
+            Widget345 make() { return null; }
+            \u0040Inject Gadget345 gadget;
+            NoArgPlusPlain345() { }
+            NoArgPlusPlain345(Widget345 w) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("TwoPlainCtors345#gadget")).count(),
+        "two plain parameterized constructors, neither @Inject — ArC "
+            + "skips the class before producer discovery; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("ImplicitNoArg345#gadget")).count(),
+        "an implicit no-arg constructor is eligible; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("ExplicitNoArg345#gadget")).count(),
+        "an explicit no-arg constructor is eligible; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("SinglePlain345#gadget")).count(),
+        "a single unannotated constructor is eligible in non-strict "
+            + "mode; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("NoArgPlusPlain345#gadget")).count(),
+        "a no-arg constructor wins even beside a second parameterized "
+            + "one; facts: " + injections);
+    // The @Inject-CONSTRUCTOR arm — asserted at the helper level (see
+    // the fixture comment above for the latent double-mint receipt).
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer345 = scanner.files().stream()
+        .filter(file -> file.path().getFileName().toString().equals("Outer345.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.SourceFile outer345c = scanner.files().stream()
+        .filter(file -> file.path().getFileName().toString().equals("Outer345c.java"))
+        .findFirst().orElseThrow();
+    assertFalse(FrameworkBeanScanning.arcConstructorEligible(
+            scanner, outer345, "demo.Outer345$TwoPlainCtors345"),
+        "two plain parameterized ctors, neither @Inject: ineligible");
+    assertTrue(FrameworkBeanScanning.arcConstructorEligible(
+            scanner, outer345, "demo.Outer345$ImplicitNoArg345"),
+        "implicit no-arg ctor: eligible");
+    assertTrue(FrameworkBeanScanning.arcConstructorEligible(
+            scanner, outer345c, "demo.Outer345c$InjectCtor345"),
+        "a valid @Inject constructor is eligible");
+  }
+
+  /**
+   * K346 (#340 CR1, thread 4980952571): non-ASCII identifiers are
+   * visible to BOTH import vetoes — `import café.Inject;` and
+   * `import static café.Outer346.Inject;` each bind the simple
+   * `@Inject` to a foreign annotation and the wildcard admit DECLINES
+   * (no false DEFINITE). Control: the same shape without the foreign
+   * import admits.
+   */
+  @Test
+  void k346NonAsciiImportsShadowTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k346/src/main/java");
+    write(root, "demo/Widget346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget346 { }
+        """);
+    write(root, "café/Inject.java", """
+        package café;
+        public \u0040interface Inject { }
+        """);
+    write(root, "café/Outer346.java", """
+        package café;
+        public class Outer346 {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/SingleImport346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import café.Inject;
+        \u0040ApplicationScoped
+        public class SingleImport346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    write(root, "demo/StaticImport346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static café.Outer346.Inject;
+        \u0040ApplicationScoped
+        public class StaticImport346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    write(root, "demo/Control346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("SingleImport346#widget")).count(),
+        "import café.Inject; binds @Inject to the foreign annotation "
+            + "— the wildcard admit declines; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("StaticImport346#widget")).count(),
+        "import static café.Outer346.Inject; binds @Inject to the "
+            + "foreign member annotation — the wildcard admit declines; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control346#widget")).count(),
+        "the control (no foreign import) still admits — the fixture "
+            + "shape mints absent the shadow; facts: " + injections);
+  }
+
+  /**
+   * K347 (#340 CR1, thread 4980952571): compact dots do not consume
+   * the repetition bound (a 65-dot single-static import is recognized
+   * and vetoes), and a potentially relevant import that EXCEEDS the
+   * parser limit is never treated as proof the marker is unshadowed
+   * (200 spaced dots — the fail-closed dropout guard declines).
+   */
+  @Test
+  void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
+    Path root = quarkusRoot("quarkus-k347/src/main/java");
+    write(root, "demo/Widget347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget347 { }
+        """);
+    // 65 compact dots: rides ONE class repetition once `.` is in the
+    // SINGLE_STATIC_IMPORT segment class; unrecognized pre-fix (one
+    // repetition per dot > the {0,64} bound).
+    write(root, "demo/Dots347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static a%s.Inject;
+        \u0040ApplicationScoped
+        public class Dots347 {
+          \u0040Inject Widget347 widget;
+        }
+        """.formatted(".b".repeat(65)));
+    // 200 SPACED dots: exceeds the {0,64} spaced-dot bound; the line is
+    // dropped by the parser and the dropout guard declines the admit.
+    write(root, "demo/Spaced347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import a%s.Inject;
+        \u0040ApplicationScoped
+        public class Spaced347 {
+          \u0040Inject Widget347 widget;
+        }
+        """.formatted(" . c".repeat(200)));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Dots347#widget")).count(),
+        "a 65-dot COMPACT single-static import is recognized (dots ride "
+            + "one repetition) and vetoes the wildcard admit; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Spaced347#widget")).count(),
+        "a potentially relevant import that exceeds the parser limit is "
+            + "never proof the marker is unshadowed — the dropout guard "
+            + "declines; facts: " + injections);
+  }
+
+  /**
+   * K348 (#340 CR1, thread 4980952582): the same-package veto consults
+   * an EXACT package match and derives nesting from the declaration —
+   * a top-level `Inject` in package {@code p$tools} vetoes a
+   * {@code p$tools} bean's wildcard admit; a SUBPACKAGE type
+   * ({@code p.tools.Inject}) and a NESTED namesake
+   * ({@code p.Outer348$Inject}) do not.
+   */
+  @Test
+  void k348SamePackageVetoPackageExactnessAndNesting() throws IOException {
+    Path root = quarkusRoot("quarkus-k348/src/main/java");
+    write(root, "p$tools/Inject.java", """
+        package p$tools;
+        public \u0040interface Inject { }
+        """);
+    write(root, "p$tools/Widget348.java", """
+        package p$tools;
+        public class Widget348 { }
+        """);
+    write(root, "p$tools/Bean348.java", """
+        package p$tools;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348 {
+          \u0040Inject Widget348 widget;
+        }
+        """);
+    write(root, "p/tools/Inject.java", """
+        package p.tools;
+        public \u0040interface Inject { }
+        """);
+    write(root, "p/Widget348b.java", """
+        package p;
+        public class Widget348b { }
+        """);
+    write(root, "p/Bean348b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348b {
+          \u0040Inject Widget348b widget;
+        }
+        """);
+    write(root, "p/Outer348.java", """
+        package p;
+        public class Outer348 {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "p/Widget348c.java", """
+        package p;
+        public class Widget348c { }
+        """);
+    write(root, "p/Bean348c.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348c {
+          \u0040Inject Widget348c widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Bean348#widget")).count(),
+        "a top-level namesake in the SAME package ($ in the package "
+            + "name included) vetoes the wildcard admit; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean348b#widget")).count(),
+        "a SUBPACKAGE type (p.tools.Inject) is not in scope through the "
+            + "on-demand import — the admit stands; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean348c#widget")).count(),
+        "a NESTED namesake (p.Outer348$Inject) is not in scope for the "
+            + "bean — the admit stands; facts: " + injections);
+  }
+
+  /**
+   * K349 (#340 CR1, thread 4980952594): a single-static import of an
+   * INHERITED member type resolves — {@code Holder349 extends
+   * Parent349} declaring `Inject` in the parent vetoes the wildcard
+   * admit (the resolved holder is NOT treated as field-form). Control:
+   * an accessible field-only holder stays non-shadowing.
+   */
+  @Test
+  void k349InheritedMemberTypeInSingleStaticImportShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k349/src/main/java");
+    write(root, "demo/Widget349.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget349 { }
+        """);
+    write(root, "x/Parent349.java", """
+        package x;
+        public class Parent349 {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder349.java", """
+        package x;
+        public class Holder349 extends Parent349 { }
+        """);
+    write(root, "x/Holder349f.java", """
+        package x;
+        public class Holder349f {
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "demo/Host349.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder349.Inject;
+        \u0040ApplicationScoped
+        public class Host349 {
+          \u0040Inject Widget349 widget;
+        }
+        """);
+    write(root, "demo/Host349f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder349f.Inject;
+        \u0040ApplicationScoped
+        public class Host349f {
+          \u0040Inject Widget349 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host349#widget")).count(),
+        "the single-static import of the INHERITED member type "
+            + "(Holder349 extends Parent349) shadows the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host349f#widget")).count(),
+        "an accessible FIELD-only import stays non-shadowing (the "
+            + "field form never binds the type context); facts: "
+            + injections);
+  }
+
+  /**
+   * K350 (#340 CR1, thread 4980952609): the matching member type must
+   * be ACCESSIBLE and STATIC from the importing compilation unit — a
+   * holder declaring BOTH an accessible static field {@code Inject} and
+   * a private {@code @interface Inject} does NOT veto the field import
+   * (the private type is inaccessible); a public static member
+   * annotation still vetoes; a package-private member annotation is
+   * inaccessible from another package and does not veto.
+   */
+  @Test
+  void k350MemberTypeAccessibilityGatesTheStaticVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k350/src/main/java");
+    write(root, "demo/Widget350.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget350 { }
+        """);
+    write(root, "x/Holder350.java", """
+        package x;
+        public class Holder350 {
+          public static int Inject = 1;
+          private \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder350p.java", """
+        package x;
+        public class Holder350p {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder350n.java", """
+        package x;
+        public class Holder350n {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Host350.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350.Inject;
+        \u0040ApplicationScoped
+        public class Host350 {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    write(root, "demo/Host350p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350p.Inject;
+        \u0040ApplicationScoped
+        public class Host350p {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    write(root, "demo/Host350n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350n.Inject;
+        \u0040ApplicationScoped
+        public class Host350n {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host350#widget")).count(),
+        "the field import binds the accessible FIELD — the PRIVATE "
+            + "member annotation is inaccessible from the importing "
+            + "unit and does not veto; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host350p#widget")).count(),
+        "an accessible (public static) member annotation still vetoes; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host350n#widget")).count(),
+        "a package-private member annotation is INACCESSIBLE from "
+            + "another package — the field-form reading stands and the "
+            + "admit survives; facts: " + injections);
   }
 }
