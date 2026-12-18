@@ -500,6 +500,40 @@ final class WildcardSamePackageNamesakeTest {
             + " wildcard: probed by run");
   }
 
+  /**
+   * Cell 9b (CodeRabbit round 1 on PR #337, the r4980264433 finding):
+   * a LITERAL-`$` package — a separate `jakarta$ws.rs.Path` must
+   * shadow `import jakarta.ws.rs.*;` when there is no binary hit. The
+   * verbatim identity compare never treats the namesake's
+   * `jakarta$ws.rs.Path` rendering as the dotted canonical
+   * `jakarta.ws.rs.Path` (the dropped `$`-to-dot tolerance converted
+   * it and the ladder wrongly continued). RED on the pre-fix head
+   * (the tolerance abstains WITH the marker).
+   */
+  @Test
+  void dollarPackageNamesakeShadows() throws IOException {
+    Path root = root("dollar-package-namesake");
+    write(root, "jakarta$ws/rs/Path.java",
+        "package jakarta$ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta$ws/rs/Usage.java",
+        "package jakarta$ws.rs;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = scan("dollar-package-namesake", root);
+    assertRoutePaths(facts, "jakarta$ws.rs.Usage#h", List.of("/api"));
+    Assertions.assertEquals("",
+        routeAbstentionCode(facts, "jakarta$ws.rs.Usage#h"),
+        "a literal-$ package's namesake shadows the wildcard: the"
+            + " verbatim FQN never equals the dotted canonical —"
+            + " SHADOWED, unmarked");
+    Assertions.assertEquals("",
+        routeDiagnostics(facts, "jakarta$ws.rs.Usage#h"));
+  }
+
   // ------------------------------------------------------------------
   // Cells 10-11: the nested-declaration boundary.
   // ------------------------------------------------------------------
