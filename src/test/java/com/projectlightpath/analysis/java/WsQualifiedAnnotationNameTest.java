@@ -880,26 +880,42 @@ final class WsQualifiedAnnotationNameTest {
   @Test
   void foreignQualifiedResourceDoesNotMintDefaultFamily() {
     List<String> foreign = SourceMetadataScannerTextLayer19.injectionQualifiers(
-        "@demo.Resource(\"x\")", "service", false, false);
+        null, "@demo.Resource(\"x\")", "service", false, false);
     assertTrue(foreign.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
         "a foreign qualified Resource never produces a default family: "
             + foreign);
     assertTrue(foreign.stream().noneMatch(value -> value.startsWith("Resource:")),
         "and never the value family either (the tier rule): " + foreign);
-    List<String> canonical = SourceMetadataScannerTextLayer19.injectionQualifiers(
-        "@Resource", "service", false, false);
-    assertTrue(canonical.contains("ResourceDefault:service"),
-        "the simple canonical spelling keeps the base default family: "
-            + canonical);
+    // CodeRabbit PR-#325 round-5 (CR-18): the SIMPLE spelling counts only
+    // when its single-type import binds it to a canonical Resource (the
+    // finding's own rule) — unbound and lookalike-bound spellings decline.
+    SourceFile canonicalImport = syntheticSource(
+        "import jakarta.annotation.Resource;\nclass C {}\n");
+    List<String> bound = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        canonicalImport, "@Resource", "service", false, false);
+    assertTrue(bound.contains("ResourceDefault:service"),
+        "the import-bound simple spelling keeps the base default family: "
+            + bound);
+    SourceFile lookalikeImport = syntheticSource(
+        "import demo.Resource;\nclass C {}\n");
+    List<String> lookalike = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        lookalikeImport, "@Resource", "service", false, false);
+    assertTrue(lookalike.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
+        "a lookalike-bound simple spelling never produces a default family: "
+            + lookalike);
+    List<String> unbound = SourceMetadataScannerTextLayer19.injectionQualifiers(
+        syntheticSource("class C {}\n"), "@Resource", "service", false, false);
+    assertTrue(unbound.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
+        "an unbound simple spelling is a lookalike and declines: " + unbound);
     List<String> canonicalQualified = SourceMetadataScannerTextLayer19.injectionQualifiers(
-        "@jakarta.annotation.Resource(name = \"x\")", "service", false, false);
+        null, "@jakarta.annotation.Resource(name = \"x\")", "service", false, false);
     assertTrue(canonicalQualified.contains("Resource:x")
             && canonicalQualified.stream().noneMatch(value -> value.startsWith("ResourceDefault")),
         "the canonical qualified spelling with an explicit name keeps the "
             + "base semantics: the value family, never the default: "
             + canonicalQualified);
     List<String> canonicalNoValue = SourceMetadataScannerTextLayer19.injectionQualifiers(
-        "@jakarta . annotation . Resource", "service", false, false);
+        null, "@jakarta . annotation . Resource", "service", false, false);
     assertTrue(canonicalNoValue.contains("ResourceDefault:service"),
         "the canonical qualified spelling with no value keeps the base "
             + "default family (tier-2 fall-through): " + canonicalNoValue);
@@ -1105,6 +1121,57 @@ final class WsQualifiedAnnotationNameTest {
         "the skipped suffix never mints: " + acceptedNames);
     assertTrue(acceptedNames.contains("Bar"),
         "the later comma-separated element stays discoverable: " + acceptedNames);
+  }
+
+  /**
+   * CodeRabbit PR #325 round-5 (CR-17): CLASS_LITERAL and the rejected-name
+   * skip consume COMPLETE Java identifiers — Unicode identifier parts
+   * included. `demo . FooéBar . class` resolves whole (the ASCII `\w`
+   * classes restarted INSIDE the identifier and emitted `Bar` — the bot's
+   * probed gap), and the OVER-BOUND variants of both `FooéBar.class` and
+   * `Foo$Bar.class` never emit their suffixes.
+   */
+  @Test
+  void classLiteralConsumesUnicodeIdentifiersWhole() {
+    // Under-bound: the Unicode identifier resolves complete.
+    String unicode = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ demo . Foo\u00e9Bar . class }, h);";
+    List<String> unicodeNames = SourceMetadataScanner.proxyInterfaceNames(
+        unicode, unicode.indexOf("newProxyInstance"));
+    assertTrue(unicodeNames.contains("demo.Foo\u00e9Bar"),
+        "the Unicode identifier resolves complete: " + unicodeNames);
+    assertTrue(unicodeNames.stream().noneMatch(name -> name.equals("Bar")),
+        "never a restart inside the identifier: " + unicodeNames);
+    // Over-bound Unicode: the suffix never mints (the bot's requested case).
+    StringBuilder overBoundUnicode = new StringBuilder("a");
+    for (int index = 0; index < 64; index++) {
+      overBoundUnicode.append(" . s");
+    }
+    overBoundUnicode.append(" . Foo\u00e9Bar.class");
+    String overUnicode = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ " + overBoundUnicode + " }, h);";
+    List<String> overUnicodeNames = SourceMetadataScanner.proxyInterfaceNames(
+        overUnicode, overUnicode.indexOf("newProxyInstance"));
+    assertTrue(overUnicodeNames.stream().noneMatch(name -> name.equals("Bar"))
+            && overUnicodeNames.stream().noneMatch(name -> name.equals("Foo\u00e9Bar"))
+            && overUnicodeNames.stream().noneMatch(name -> name.startsWith("a.s")),
+        "the over-bound Unicode name's suffix never mints independently: "
+            + overUnicodeNames);
+    // Over-bound $: the same guarantee for the dollar identifier.
+    StringBuilder overBoundDollar = new StringBuilder("a");
+    for (int index = 0; index < 64; index++) {
+      overBoundDollar.append(" . s");
+    }
+    overBoundDollar.append(" . Foo$Bar.class");
+    String overDollar = "Object p = java.lang.reflect.Proxy.newProxyInstance(l,\n"
+        + "    new Class<?>[]{ " + overBoundDollar + " }, h);";
+    List<String> overDollarNames = SourceMetadataScanner.proxyInterfaceNames(
+        overDollar, overDollar.indexOf("newProxyInstance"));
+    assertTrue(overDollarNames.stream().noneMatch(name -> name.equals("Bar"))
+            && overDollarNames.stream().noneMatch(name -> name.equals("Foo$Bar"))
+            && overDollarNames.stream().noneMatch(name -> name.startsWith("a.s")),
+        "the over-bound $ name's suffix never mints independently: "
+            + overDollarNames);
   }
 
   @Test

@@ -212,7 +212,8 @@ static final Pattern PROXY_INTERFACES = Pattern.compile(
 //    // Java identifier (`demo . Foo$Bar . class` emitted `Bar`);
 //    // complete identifiers are consumed whole.
     static final Pattern CLASS_LITERAL = Pattern.compile(
-    "[A-Za-z_$][\\w$.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w$.]*+){0,64}");
+    "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}.]*+"
+        + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{javaJavaIdentifierPart}.]*+){0,64}");
 
   /**
    * #300 REVIEW_300_01 (impl-review finding 1): CLASS_LITERAL is the

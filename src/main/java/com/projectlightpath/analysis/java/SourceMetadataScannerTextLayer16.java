@@ -290,23 +290,41 @@ static List<String> annotationQualifiers(
 
   /**
    * #300 CodeRabbit PR-#325 fold (major): whether a block carries a
-   * CANONICAL {@code @Resource} occurrence — {@code Resource} (the base's
-   * simple-spelling semantics, import binding unchanged),
-   * {@code jakarta.annotation.Resource}, or {@code javax.annotation.Resource}.
-   * The default-name enrichment must not fire for a QUALIFIED foreign
-   * annotation ({@code @demo.Resource}): the tier rule removed its
+   * CANONICAL {@code @Resource} occurrence — a QUALIFIED spelling must be
+   * {@code jakarta.annotation.Resource} or {@code javax.annotation.Resource};
+   * a SIMPLE {@code Resource} (round-5/CR-18, the finding's own rule) counts
+   * only when its single-type import binds it to one of those canonical
+   * names — an unbound or lookalike-bound simple spelling is a lookalike
+   * and declines. The default-name enrichment must never fire for a
+   * foreign annotation ({@code @demo.Resource}): the tier rule removed its
    * {@code Resource:} family, and the old suffix-matching guard would
    * compensate by adding {@code ResourceDefault:} — a fabricated family
-   * the base never minted.
+   * the base never minted. With no file in hand the binding is unprovable:
+   * the simple spelling declines (fail-closed, the finding's direction).
+   * Residual: a WILDCARD-bound simple spelling
+   * ({@code import jakarta.annotation.*;}) also declines — the
+   * single-type-import rule mirrors the Spring guard family's arm-2
+   * semantics (documented, same class).
    */
-  static boolean hasCanonicalResourceAnnotation(String block) {
+  static boolean hasCanonicalResourceAnnotation(SourceFile file, String block) {
     return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()
-        .anyMatch(occurrence -> {
-          String type = annotationType(occurrence.source());
-          return type.equals("Resource")
-              || type.equals("jakarta.annotation.Resource")
-              || type.equals("javax.annotation.Resource");
-        });
+        .anyMatch(occurrence -> canonicalResourceOccurrence(file, occurrence));
+  }
+
+  private static boolean canonicalResourceOccurrence(
+      SourceFile file, SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    String type = annotationType(occurrence.source());
+    if (type.equals("jakarta.annotation.Resource")
+        || type.equals("javax.annotation.Resource")) {
+      return true;
+    }
+    if (!type.equals("Resource")) {
+      return false;
+    }
+    return file != null
+        && SourceMetadataScannerTextLayer06.importedTypes("Resource", file).stream()
+            .anyMatch(imported -> imported.equals("jakarta.annotation.Resource")
+                || imported.equals("javax.annotation.Resource"));
   }
 
   /**

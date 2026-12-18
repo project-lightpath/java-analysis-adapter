@@ -141,6 +141,7 @@ static String typeHeader(SourceFile file) {
 
   /** Adds explicit or implicit resource-name qualifiers for injection points. */
   static List<String> injectionQualifiers(
+      SourceFile file,
       String annotations,
       String defaultName,
       boolean cdi,
@@ -160,7 +161,7 @@ static String typeHeader(SourceFile file) {
     // enrichment admits only canonical Resource occurrences; SIMPLE
     // spellings keep the base behavior exactly (import binding stays the
     // base's suffix semantics — the delta is qualified-spelling only).
-    if (hasCanonicalResourceAnnotation(annotations)
+    if (hasCanonicalResourceAnnotation(file, annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
       if (setterMethod && name.startsWith("set") && name.length() > 3) {

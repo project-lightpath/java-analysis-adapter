@@ -158,7 +158,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     // continuation dot eaten by a join tail) — the continuation probe
     // alone misses it and the find() restart mints the suffix.
     java.util.regex.Matcher nameTail =
-        Pattern.compile("[\\w$.\\s]*+").matcher(interfaceNames);
+        Pattern.compile("[\\p{javaJavaIdentifierPart}.\\s]*+").matcher(interfaceNames);
     java.util.regex.Matcher continuation = DOT_JOIN_CONTINUATION.matcher(interfaceNames);
     int search = 0;
     while (search < interfaceNames.length()) {

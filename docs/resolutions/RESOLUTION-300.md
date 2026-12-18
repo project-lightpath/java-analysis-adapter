@@ -90,6 +90,13 @@ Per PLAN-300 §4.2 as extended by §9/REVIEW_300_01:
   `Qual`); foreign-qualified `Resource`/`Bean` value arms decline
   (on main the simple-suffix key minted `Resource:x` / bean-name
   families — REVIEW_300_01 finding 2, pinned by its own cell).
+  Round-5 extension (CR-18, the bot's own rule): a SIMPLE `@Resource`
+  counts for the default-name enrichment only when its single-type
+  import binds it to `jakarta.annotation.Resource` /
+  `javax.annotation.Resource` — unbound and lookalike-bound simple
+  spellings decline (decline-direction; a wildcard-bound simple
+  spelling also declines — the single-type rule mirrors the Spring
+  guard family's arm-2 semantics, documented residual).
 - (iv) Trailing-dot/continuation shapes decline instead of
   inner-matching.
 - (v) ws-qualified and continuation shapes strip javac-correctly; the
