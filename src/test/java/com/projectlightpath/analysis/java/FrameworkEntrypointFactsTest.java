@@ -13308,6 +13308,33 @@ final class FrameworkEntrypointFactsTest {
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
   }
+
+  /**
+   * The producer-candidate ids of one root (the #302 D4 admit-surface
+   * probe — the k143b pattern lifted to a helper: the candidate MUST
+   * NOT FORM when the shadow declines the admit).
+   */
+  private List<String> candidateIds(Path root) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    return new SourceMetadataScanner(context)
+        .beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .map(candidate -> candidate.candidateId())
+        .toList();
+  }
     // ------------------------------------------------------------------
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ------------------------------------------------------------------
@@ -18020,5 +18047,178 @@ final class FrameworkEntrypointFactsTest {
         entrypoint(noRow, "demo.Base301y#onEvt").certainty(),
         "the retained no-row fact's certainty is asserted; facts: "
             + noRow.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // K182/K182b/K190 (#302 D4, the producer-admit shadow matrix): the
+  // member-scope and INHERITED member-type namesakes shadow a simple
+  // @Produces occurrence; the QUALIFIED spelling always names the real
+  // annotation (per-occurrence, the K196 lesson).
+  // ------------------------------------------------------------------
+
+  /**
+   * K182 (#302 D4, green pin of the existing arm): a member
+   * {@code @interface Produces} declared in the producer's OWN type
+   * shadows the canonical single-type import (JLS 6.4.1 — same-CU
+   * member types sit ABOVE a single-type import) — the simple
+   * {@code @Produces} binds the member lookalike and the candidate
+   * NEVER forms. Pins the pre-existing memberTypeShadowsImportFor arm
+   * at the producer walk (TextLayer12 {@code shadowed}).
+   */
+  @Test
+  void k182MemberScopeProducesNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k182/src/main/java");
+    write(root, "demo/Widget182.java", """
+        package demo;
+        public class Widget182 { }
+        """);
+    write(root, "demo/Host182.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host182 {
+          public \u0040interface Produces { }
+          \u0040Produces
+          Widget182 lookalike() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host182#lookalike")).count(),
+        "the member-scope namesake shadows the canonical import — the "
+            + "lookalike candidate never forms (JLS 6.4.1); candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K182b (#302 D4, RED on main): an INHERITED member
+   * {@code @interface Produces} shadows the canonical single-type
+   * import at the producer admit (JLS 6.4.1 — inherited member types
+   * sit ABOVE a single-type import; the #301 D5 discipline applied to
+   * the producer walk). Pre-fix the producer arm consults only the
+   * same-file member shadow — {@code Base182b.Produces} is inherited
+   * and the simple spelling false-admits a non-CDI producer (a false
+   * DEFINITE feeding producerEvidenceOwners under C7vvC). The
+   * CLEAN control (same package, no inheritance) keeps its candidate —
+   * the canonical single-type import beats same-package types, so the
+   * shadow is inheritance-scoped, not package-scoped (the K191
+   * pollution lesson probed the boundary).
+   */
+  @Test
+  void k182bInheritedProducesNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k182b/src/main/java");
+    write(root, "demo/Widget182b.java", """
+        package demo;
+        public class Widget182b { }
+        """);
+    write(root, "demo/Base182b.java", """
+        package demo;
+        public class Base182b {
+          public \u0040interface Produces { }
+        }
+        """);
+    write(root, "demo/Host182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host182b extends Base182b {
+          \u0040Produces
+          Widget182b lookalike() { return null; }
+        }
+        """);
+    write(root, "demo/Clean182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Clean182b {
+          \u0040Produces
+          Widget182b real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer182b {
+          \u0040Inject Widget182b widget;
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host182b#lookalike")).count(),
+        "the INHERITED member namesake shadows the canonical import — "
+            + "the lookalike candidate never forms (JLS 6.4.1: inherited "
+            + "member types sit above a single-type import; the producer "
+            + "walk consults only same-file shadows today); candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Clean182b#real")).count(),
+        "the CLEAN control keeps its candidate — the canonical "
+            + "single-type import beats same-package types (the shadow is "
+            + "inheritance-scoped); candidates: " + candidateIds);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer182b#widget"))
+            .filter(item -> item.callee().startsWith("demo.Clean182b#real"))
+            .count(),
+        "the real producer resolves — the lookalike never competes for "
+            + "the injection; facts: " + injections);
+  }
+
+  /**
+   * K190 (#302 D4, de-mis-routed from #301): the QUALIFIED spelling
+   * {@code @jakarta.enterprise.inject.Produces} always names the real
+   * annotation — a member-scope or INHERITED namesake shadows only the
+   * SIMPLE spelling (per-occurrence, the K196 both-spellings lesson;
+   * a single-type + single-static pair would be the compile conflict,
+   * never shadowing). Host190 extends ShadowBase190 so the
+   * inherited-Produces shadow is probed on the simple spelling only:
+   * the simple method declines, the qualified method emits. RED on
+   * main for the simple arm (the inherited conjunct is k182b's fix).
+   */
+  @Test
+  void k190QualifiedProducesBypassesInheritedShadow() throws IOException {
+    Path root = quarkusRoot("quarkus-k190/src/main/java");
+    write(root, "demo/Widget190.java", """
+        package demo;
+        public class Widget190 { }
+        """);
+    write(root, "demo/ShadowBase190.java", """
+        package demo;
+        public class ShadowBase190 {
+          public \u0040interface Produces { }
+        }
+        """);
+    write(root, "demo/Host190.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host190 extends ShadowBase190 {
+          \u0040Produces
+          Widget190 simple() { return null; }
+          \u0040jakarta.enterprise.inject.Produces
+          Widget190 qualified() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host190#simple")).count(),
+        "the INHERITED namesake shadows the SIMPLE spelling only — the "
+            + "lookalike candidate never forms; candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host190#qualified")).count(),
+        "the QUALIFIED spelling names the real annotation and emits "
+            + "(per-occurrence; the K196 lesson); candidates: "
+            + candidateIds);
   }
 }
