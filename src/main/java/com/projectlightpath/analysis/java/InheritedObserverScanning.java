@@ -1,7 +1,9 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -72,6 +74,25 @@ final class InheritedObserverScanning {
       Set<String> schedulerAutoAddScopeTypes,
       Set<String> inactiveWitnessTypes) {
     Map<String, Set<String>> result = new HashMap<>();
+    // #301 (PLAN-301 D7): the SCAN-LOCAL child index — ONE resolution
+    // pass over all files/types (each type's single-level superclass
+    // resolved ONCE), replacing the per-base full walk. Verdict-
+    // identical: resolution is deterministic and the per-base loop's
+    // name-keyed lookup sees exactly the children the per-base
+    // extendedSuperclass scan saw (same-named bases across files share
+    // one child list — the union-merge semantics are unchanged; the
+    // per-base typeName-equals skip is preserved at the lookup). NO
+    // unresolved-result cache: only RESOLVED names are keyed, so the
+    // (file, typeName) pair-poisoning hazard (a later-resolvable name
+    // cached as absent) does not arise — the receipt the issue body
+    // requires. The map dies with the scan (a local, never a static).
+    Map<String, List<ChildSite>> childIndex = childIndex(scanner);
+    // #301 D7 (PMD ExcessiveParameterList grouping — behavior-identical,
+    // the QuarkusGateEvidence precedent): the per-scan walk constants
+    // ride one record; only the per-base inputs vary.
+    WitnessWalkInputs walkInputs = new WitnessWalkInputs(
+        consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
+        inactiveWitnessTypes, childIndex);
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
@@ -87,10 +108,9 @@ final class InheritedObserverScanning {
             observesMethodSignatureKeys(scanner, file, typeName);
         if (!observesMethodSignatureKeys.isEmpty()) {
           Set<String> witnessed = witnessedObserverSignatureKeys(
-              scanner, file, typeName, observesMethodSignatureKeys.keySet(),
-              observesMethodSignatureKeys,
-              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
-              inactiveWitnessTypes);
+              scanner, walkInputs, file, typeName,
+              observesMethodSignatureKeys.keySet(),
+              observesMethodSignatureKeys);
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
               Set<String> union = new HashSet<>(a);
@@ -102,6 +122,51 @@ final class InheritedObserverScanning {
       }
     }
     return Map.copyOf(result);
+  }
+
+  /**
+   * One child site of the scan-local index (#301 D7): the declaring
+   * file plus the type name — everything the per-base walk needs
+   * beyond the already-resolved base name.
+   */
+  private record ChildSite(
+      SourceMetadataScannerState.SourceFile file, String typeName) {}
+
+  /**
+   * The per-scan witness-walk constants (#301 D7 — PMD
+   * ExcessiveParameterList grouping, behavior-identical): the two
+   * auto-add-scope promotion sets, the inactive-candidate set, and the
+   * scan-local child index.
+   */
+  private record WitnessWalkInputs(
+      Set<String> consumeEventAutoAddScopeTypes,
+      Set<String> schedulerAutoAddScopeTypes,
+      Set<String> inactiveWitnessTypes,
+      Map<String, List<ChildSite>> childIndex) {}
+
+  /**
+   * The scan-local child index (#301 D7): base type name → the child
+   * sites whose single-level extends clause resolves to it. ONE
+   * resolution pass per scan (each type's superclass resolved once —
+   * the former per-base walk re-resolved per (child, base) pair).
+   */
+  private static Map<String, List<ChildSite>> childIndex(
+      SourceMetadataScanner scanner) {
+    Map<String, List<ChildSite>> result = new HashMap<>();
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        String typeName = scanner.typeContaining(file, type.start());
+        String superTypeName = InheritedSuperclassResolution
+            .extendedSuperclass(scanner, file, typeName).orElse(null);
+        if (superTypeName == null) {
+          continue;
+        }
+        result.computeIfAbsent(superTypeName, key -> new ArrayList<>())
+            .add(new ChildSite(file, typeName));
+      }
+    }
+    return result;
   }
 
   /**
@@ -356,13 +421,11 @@ final class InheritedObserverScanning {
    */
   private static Set<String> witnessedObserverSignatureKeys(
       SourceMetadataScanner scanner,
+      WitnessWalkInputs walkInputs,
       SourceMetadataScannerState.SourceFile baseFile,
       String baseTypeName,
       Set<String> baseObserverSignatureKeys,
-      Map<String, String> baseTextTwins,
-      Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes,
-      Set<String> inactiveWitnessTypes) {
+      Map<String, String> baseTextTwins) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
     // every child walk (verdict-preserving — see baseKeyNames).
     Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
@@ -372,41 +435,44 @@ final class InheritedObserverScanning {
     java.nio.file.Path baseFileIdentity =
         baseFile.path().toAbsolutePath().normalize();
     Set<String> witnessed = new HashSet<>();
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        String typeName = scanner.typeContaining(file, type.start());
-        if (!childWitnessEligible(scanner, file, typeName, baseTypeName,
-                consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
-                inactiveWitnessTypes)) {
-          continue;
-        }
-        // #301 D3: the twin guards fire ONLY when the child is declared
-        // in the base's own compilation unit (path identity); computed
-        // lazily — the cross-file majority never pays the twin renders.
-        boolean sameCompilationUnit = file.path().toAbsolutePath().normalize()
-            .equals(baseFileIdentity);
-        // #238 item 1 (R2): a subclass's colliding declaration costs
-        // only ITS key — ArC dedupes per MethodSignatureKey, so every
-        // base key this subclass does not declare stays witnessed
-        // through THIS bean (and per-key through any other bean
-        // subclass that does not declare it). C7vvP: the child's
-        // declared-key set is precomputed per type (one
-        // observerSignatureKey pass), not re-probed per base key.
-        // #238 seed S2 (C-p1N): the child walk is pre-filtered by
-        // NAME — both key domains start method.name() + '\u0000', so
-        // key equality implies name equality; a child method whose
-        // name is not among the base keys' name prefixes can never
-        // contribute a colliding key and is skipped BEFORE the
-        // correlation walk (bounds the per-method walk C7vvP left).
-        ChildDeclaredKeys declared =
-            declaredSignatureKeys(scanner, file, typeName, baseNames,
-                sameCompilationUnit);
-        for (String key : baseObserverSignatureKeys) {
-          if (!childDeclaresKey(key, declared, baseTextTwins,
-              sameCompilationUnit)) {
-            witnessed.add(key);
-          }
+    // #301 (PLAN-301 D7): the per-base walk is a lookup in the
+    // scan-local child index — the extends resolution already ran once
+    // per type; the name-keyed list is exactly the children the former
+    // full-file scan found for this base (the per-base
+    // typeName-equals skip preserved for parity).
+    for (ChildSite site
+        : walkInputs.childIndex().getOrDefault(baseTypeName, List.of())) {
+      SourceMetadataScannerState.SourceFile file = site.file();
+      String typeName = site.typeName();
+      if (typeName.equals(baseTypeName)
+          || !childWitnessEvidence(scanner, file, typeName, walkInputs)) {
+        continue;
+      }
+      // #301 D3: the twin guards fire ONLY when the child is declared
+      // in the base's own compilation unit (path identity); computed
+      // lazily — the cross-file majority never pays the twin renders.
+      boolean sameCompilationUnit = file.path().toAbsolutePath().normalize()
+          .equals(baseFileIdentity);
+      // #238 item 1 (R2): a subclass's colliding declaration costs
+      // only ITS key — ArC dedupes per MethodSignatureKey, so every
+      // base key this subclass does not declare stays witnessed
+      // through THIS bean (and per-key through any other bean
+      // subclass that does not declare it). C7vvP: the child's
+      // declared-key set is precomputed per type (one
+      // observerSignatureKey pass), not re-probed per base key.
+      // #238 seed S2 (C-p1N): the child walk is pre-filtered by
+      // NAME — both key domains start method.name() + '\u0000', so
+      // key equality implies name equality; a child method whose
+      // name is not among the base keys' name prefixes can never
+      // contribute a colliding key and is skipped BEFORE the
+      // correlation walk (bounds the per-method walk C7vvP left).
+      ChildDeclaredKeys declared =
+          declaredSignatureKeys(scanner, file, typeName, baseNames,
+              sameCompilationUnit);
+      for (String key : baseObserverSignatureKeys) {
+        if (!childDeclaresKey(key, declared, baseTextTwins,
+            sameCompilationUnit)) {
+          witnessed.add(key);
         }
       }
     }
@@ -414,33 +480,25 @@ final class InheritedObserverScanning {
   }
 
   /**
-   * One child's witness eligibility (#301 D6 fold, extracted for the
-   * complexity gates — behavior-identical): extends the base
-   * (single-level, the AGENTS site filter), is NOT an inactive
-   * candidate type (the DROP choice; fail-open by construction — a
-   * type with no row never enters the set), and carries bean evidence
-   * (the auto-add-scope promotions or the unified bean-candidate
-   * predicate).
+   * One child's witness EVIDENCE eligibility (#301 D6/D7 fold,
+   * extracted for the complexity gates — behavior-identical): the
+   * child is NOT an inactive candidate type (the DROP choice;
+   * fail-open by construction — a type with no row never enters the
+   * set) and carries bean evidence (the auto-add-scope promotions or
+   * the unified bean-candidate predicate). The extends resolution is
+   * the child index's job (#301 D7) — the former full walk's
+   * extendedSuperclass per (child, base) pair.
    */
-  private static boolean childWitnessEligible(
+  private static boolean childWitnessEvidence(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
-      String baseTypeName,
-      Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes,
-      Set<String> inactiveWitnessTypes) {
-    if (typeName.equals(baseTypeName)
-        || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-            .map(baseTypeName::equals)
-            .orElse(false)) {
-      return false;
-    }
+      WitnessWalkInputs walkInputs) {
     // #301 (PLAN-301 D6, thread 4923679865's observer-side sibling):
     // an INACTIVE child contributes NO witness — the candidate-row
     // activity set is threaded from the model layer (DROP, never
     // POSSIBLE-retention).
-    if (inactiveWitnessTypes.contains(typeName)) {
+    if (walkInputs.inactiveWitnessTypes().contains(typeName)) {
       return false;
     }
     // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
@@ -448,8 +506,8 @@ final class InheritedObserverScanning {
     // ALSO the scanner's type-level observer evidence — no longer
     // witness-only, R3 closed); the raw-index static branch
     // promotes no bean (FV5, K93b's instance-only filter).
-    return consumeEventAutoAddScopeTypes.contains(typeName)
-        || schedulerAutoAddScopeTypes.contains(typeName)
+    return walkInputs.consumeEventAutoAddScopeTypes().contains(typeName)
+        || walkInputs.schedulerAutoAddScopeTypes().contains(typeName)
         || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
             scanner, file, typeName);
   }
