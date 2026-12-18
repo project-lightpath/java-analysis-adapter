@@ -109,7 +109,15 @@ final class AnnotationSurfaceWildcard {
         }
       }
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // #340 CR2 (thread 4981606934 — the value-arm sibling):
+              // a root-shadowed qualified spelling never contributes
+              // values; the header scope follows the row's own scope.
+              && !SourceMetadataScannerTextLayer12
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(occurrence.arguments());
       }
     }
@@ -206,7 +214,14 @@ final class AnnotationSurfaceWildcard {
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // #340 CR2 (thread 4981606934 — the trusted-sources
+              // sibling of the value collector above).
+              && !SourceMetadataScannerTextLayer12
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(sources ? occurrence.source() : occurrence.arguments());
       }
     }

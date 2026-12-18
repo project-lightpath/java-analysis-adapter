@@ -20649,7 +20649,24 @@ final class FrameworkEntrypointFactsTest {
           }
         }
         """);
-    write(root, "demo/Outer351e.java", """
+    // The SAME-CU TOP-LEVEL arm rides its own root too: a top-level
+    // jakarta in ANY demo CU binds the root for every same-package CU
+    // (arm (iv) fires cross-file as well), so sharing root1 would
+    // shadow the net/Produces controls' qualified spellings.
+    Path topLevelRoot = quarkusRoot("quarkus-k351e/src/main/java");
+    write(topLevelRoot, "demo/Widget351e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351e { }
+        """);
+    write(topLevelRoot, "demo/Gadget351e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351e { }
+        """);
+    write(topLevelRoot, "demo/Outer351e.java", """
         package demo;
         import jakarta.inject.Inject;
         class jakarta {
@@ -20661,29 +20678,8 @@ final class FrameworkEntrypointFactsTest {
         }
         class Factory351e {
           \u0040jakarta.enterprise.inject.Produces
-          Widget351 make() { return null; }
-          \u0040Inject Gadget351 dep;
-        }
-        """);
-    write(root, "demo/jakarta.java", """
-        package demo;
-        public class jakarta {
-          public static class enterprise {
-            public static class inject {
-              public \u0040interface Produces { }
-            }
-          }
-        }
-        """);
-    write(root, "demo/Outer351f.java", """
-        package demo;
-        import jakarta.inject.Inject;
-        public class Outer351f {
-          public static class Factory351f {
-            \u0040jakarta.enterprise.inject.Produces
-            Widget351 make() { return null; }
-            \u0040Inject Gadget351 dep;
-          }
+          Widget351e make() { return null; }
+          \u0040Inject Gadget351e dep;
         }
         """);
     write(root, "demo/Parent351g.java", """
@@ -20706,6 +20702,45 @@ final class FrameworkEntrypointFactsTest {
             \u0040jakarta.enterprise.inject.Produces
             Widget351 make() { return null; }
             \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    // The CROSS-FILE same-package arm rides its OWN root: a top-level
+    // demo/jakarta.java namesake binds the root for EVERY same-package
+    // CU (JLS 6.4.1/6.5.2), so sharing a root with the net/Produces
+    // controls would shadow those controls' qualified spellings too —
+    // the first RED run's entanglement, receipted.
+    Path crossFileRoot = quarkusRoot("quarkus-k351f/src/main/java");
+    write(crossFileRoot, "demo/Widget351f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351f { }
+        """);
+    write(crossFileRoot, "demo/Gadget351f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351f { }
+        """);
+    write(crossFileRoot, "demo/jakarta.java", """
+        package demo;
+        public class jakarta {
+          public static class enterprise {
+            public static class inject {
+              public \u0040interface Produces { }
+            }
+          }
+        }
+        """);
+    write(crossFileRoot, "demo/Outer351f.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public class Outer351f {
+          public static class Factory351f {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351f make() { return null; }
+            \u0040Inject Gadget351f dep;
           }
         }
         """);
@@ -20747,14 +20782,6 @@ final class FrameworkEntrypointFactsTest {
             + "the qualified spelling stays canonical (the bot's "
             + "keep-behavior cell); facts: " + injections);
     assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Factory351e#dep")).count(),
-        "a same-CU TOP-LEVEL type named jakarta shadows the ROOT "
-            + "CU-wide (header included); facts: " + injections);
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Factory351f#dep")).count(),
-        "a cross-FILE same-package top-level jakarta shadows the ROOT "
-            + "(JLS 6.4.1/6.5.2); facts: " + injections);
-    assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Factory351g#dep")).count(),
         "an INHERITED member type named jakarta shadows the ROOT "
             + "(JLS 6.4.1 precedence above the package reading); "
@@ -20763,6 +20790,35 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Factory351h#dep")).count(),
         "the javax root is parametric — the same machinery shadows "
             + "@javax.enterprise.inject.Produces; facts: " + injections);
+    // The SAME-CU TOP-LEVEL arm on its own root (see the fixture
+    // comment): the file name deliberately mismatches the factory's
+    // name so the member gate's producer-evidence arm (the NESTED
+    // route; a top-level producer-only owner is declined by the
+    // 4950954399 ruling, follow-up #338) still serves the factory.
+    SemanticCallFacts topLevelFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, topLevelRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> topLevelInjections = topLevelFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, topLevelInjections.stream()
+            .filter(item -> item.caller().contains("Factory351e#dep")).count(),
+        "a same-CU TOP-LEVEL type named jakarta shadows the ROOT "
+            + "CU-wide (header included); facts: " + topLevelInjections);
+    // The CROSS-FILE arm on its own root (see the fixture comment).
+    SemanticCallFacts crossFileFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, crossFileRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> crossFileInjections = crossFileFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, crossFileInjections.stream()
+            .filter(item -> item.caller().contains("Factory351f#dep")).count(),
+        "a cross-FILE same-package top-level jakarta shadows the ROOT "
+            + "(JLS 6.4.1/6.5.2 — the namesake binds the root for every "
+            + "same-package CU); facts: " + crossFileInjections);
     // The helper-level predicate receipts: every root-shadow arm flips
     // cdiProducerAnnotation TRUE -> FALSE with the fix (probe-receipted
     // TRUE today), and the net-named control keeps admitting. The
@@ -20774,16 +20830,25 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScanner scanner = scannerFor(
         AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScanner crossScanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, crossFileRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScanner topLevelScanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, topLevelRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
     for (String fileName : List.of("Outer351.java", "Outer351f.java",
-        "Outer351g.java", "Outer351h.java", "Outer351b.java")) {
-      SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        "Outer351g.java", "Outer351h.java", "Outer351b.java", "Outer351e.java")) {
+      SourceMetadataScanner active = fileName.equals("Outer351f.java")
+          ? crossScanner
+          : fileName.equals("Outer351e.java") ? topLevelScanner : scanner;
+      SourceMetadataScannerState.SourceFile file = active.files().stream()
           .filter(f -> f.path().getFileName().toString().equals(fileName))
           .findFirst().orElseThrow();
       SourceMetadataScannerState.MethodInfo make = SourceMetadataScanner.methods(file)
           .stream().filter(m -> m.name().equals("make")).findFirst().orElseThrow();
-      String owner = scanner.ownerTypeFor(file, make);
+      String owner = active.ownerTypeFor(file, make);
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-          scanner, file, owner, make.annotationBlock());
+          active, file, owner, make.annotationBlock());
       if (fileName.equals("Outer351b.java")) {
         assertTrue(producer,
             "the net-named chain control keeps the qualified producer "
