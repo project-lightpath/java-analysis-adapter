@@ -17127,8 +17127,8 @@ final class FrameworkEntrypointFactsTest {
         "the child's own two observers (the genuine override and the "
             + "type-parameter overload) ride the direct arm; facts: "
             + facts.frameworkFacts());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
-        entrypoint(facts, "demo.Child301k#onEvt").certainty(),
+    assertTrue(entrypoints(facts, "demo.Child301k#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
         "the child facts' certainty is asserted; facts: "
             + facts.frameworkFacts());
     assertTrue(entrypoints(facts, "demo.Base301k#onEvt").isEmpty(),

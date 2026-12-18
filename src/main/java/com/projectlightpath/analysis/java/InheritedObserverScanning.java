@@ -82,11 +82,12 @@ final class InheritedObserverScanning {
         if (!isAbstractObservesBeanBase(scanner, file, type, typeName)) {
           continue;
         }
-        Set<String> observesMethodSignatureKeys =
+        Map<String, String> observesMethodSignatureKeys =
             observesMethodSignatureKeys(scanner, file, typeName);
         if (!observesMethodSignatureKeys.isEmpty()) {
           Set<String> witnessed = witnessedObserverSignatureKeys(
-              scanner, typeName, observesMethodSignatureKeys,
+              scanner, file, typeName, observesMethodSignatureKeys.keySet(),
+              observesMethodSignatureKeys,
               consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
@@ -170,14 +171,19 @@ final class InheritedObserverScanning {
   /**
    * The SIGNATURE KEYS of the type's own methods carrying a canonical
    * {@code @Observes} parameter annotation (jakarta or javax — the
-   * CDI_OBSERVES_ANNOTATIONS canonical set); empty when the type
-   * declares none.
+   * CDI_OBSERVES_ANNOTATIONS canonical set), each mapped to its TEXT
+   * TWIN — the {@link #textSignatureKey} render of the same method
+   * (#301 D3: the base-side twin guard's comparison input; the twin
+   * EQUALS the key itself for a text-domain key, so the guard's
+   * canonical-only condition is a twin-inequality check). Empty when
+   * the type declares none. Two methods of one type never share a key
+   * (a duplicate signature does not compile), so the map is injective.
    */
-  private static Set<String> observesMethodSignatureKeys(
+  private static Map<String, String> observesMethodSignatureKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName) {
-    Set<String> result = new HashSet<>();
+    Map<String, String> result = new HashMap<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       if (!scanner.typeContaining(
@@ -210,10 +216,11 @@ final class InheritedObserverScanning {
                           method.parameters()))),
               "Observes", observesCanonicalNames(), false)
           .isEmpty()) {
-        result.add(observerSignatureKey(scanner, file, method));
+        String key = observerSignatureKey(scanner, file, method);
+        result.put(key, textSignatureKey(file, method));
       }
     }
-    return result;
+    return Map.copyOf(result);
   }
 
   /**
@@ -258,13 +265,20 @@ final class InheritedObserverScanning {
    * is not among the base keys' name prefixes (built once per base,
    * fail-open on a malformed key) is skipped BEFORE the correlation
    * walk.
+   *
+   * <p>#301 D3: when {@code sameCompilationUnit} is armed, the pass
+   * ALSO renders the TEXT TWIN of every CORRELATED key (the \u0001
+   * domain tag is the canonical marker) — the child-side mirror's
+   * comparison input.
    */
-  private static Set<String> declaredSignatureKeys(
+  private static ChildDeclaredKeys declaredSignatureKeys(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,
-      Set<String> baseNames) {
+      Set<String> baseNames,
+      boolean sameCompilationUnit) {
     Set<String> declared = new HashSet<>();
+    Set<String> canonicalTextTwins = new HashSet<>();
     for (SourceMetadataScannerState.MethodInfo method
         : SourceMetadataScanner.methods(file)) {
       // C-p1N: the cheap containment test runs FIRST; a method
@@ -279,9 +293,14 @@ final class InheritedObserverScanning {
           .equals(typeName)) {
         continue;
       }
-      declared.add(observerSignatureKey(scanner, file, method));
+      String key = observerSignatureKey(scanner, file, method);
+      declared.add(key);
+      if (sameCompilationUnit && key.indexOf('\u0001') >= 0) {
+        canonicalTextTwins.add(textSignatureKey(file, method));
+      }
     }
-    return declared;
+    return new ChildDeclaredKeys(Set.copyOf(declared),
+        Set.copyOf(canonicalTextTwins));
   }
 
   /**
@@ -311,16 +330,44 @@ final class InheritedObserverScanning {
    * PLAN-172-coderabbit-rounds), carried unchanged by this
    * per-signature channel, which closes R2 on both the abstract- and
    * the vetoed-base arms (cells K105/K106/K106b).
+   *
+   * <p>#301 (PLAN-301 D3): the SAME-CU mixed-domain TEXT-TWIN guards.
+   * When one side's key is canonical and the other side's correlation
+   * declined for a cause neither the strict retry (D1) nor the identity
+   * recovery (D2) fixes (a type-parameter overload bijection abstention,
+   * cells C5/C6), the plain \u0001-tagged containment cannot see the
+   * collision — the guards bridge the domains through the ONE shared
+   * {@link #textSignatureKey} render, SAME COMPILATION UNIT ONLY: a
+   * cross-file text twin NEVER suppresses (a same-spelled parameter can
+   * bind a different type in another compilation unit — the K163
+   * hazard; cell C7 pins the boundary). BASE-SIDE: a CANONICAL base key
+   * is suppressed when the child's declared keys contain the base's own
+   * TEXT twin. CHILD-SIDE mirror: a TEXT base key is suppressed when it
+   * equals the text twin of one of the child's CORRELATED keys. The
+   * existing plain same-domain containment (canonical==canonical and
+   * text==text, ANY file) is UNTOUCHED — the K122 opt-out world and
+   * K125 keep their documented semantics. Accepted residual (both
+   * directions, decline-safe): an intra-CU same-spelled parameter that
+   * binds a different type still suppresses — over-suppression loses a
+   * fact, never fabricates a DEFINITE; the mirrors of the resolved
+   * 4905615063/4906532066 dispositions, unpinned.
    */
   private static Set<String> witnessedObserverSignatureKeys(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile baseFile,
       String baseTypeName,
       Set<String> baseObserverSignatureKeys,
+      Map<String, String> baseTextTwins,
       Set<String> consumeEventAutoAddScopeTypes,
       Set<String> schedulerAutoAddScopeTypes) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
     // every child walk (verdict-preserving — see baseKeyNames).
     Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
+    // #301 D3: the base's declaring compilation unit, absolute-normalized
+    // (the sameFileOwnerMembers path-identity precedent) — the twin
+    // guards' same-CU gate.
+    java.nio.file.Path baseFileIdentity =
+        baseFile.path().toAbsolutePath().normalize();
     Set<String> witnessed = new HashSet<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -343,6 +390,11 @@ final class InheritedObserverScanning {
                 scanner, file, typeName))) {
           continue;
         }
+        // #301 D3: the twin guards fire ONLY when the child is declared
+        // in the base's own compilation unit (path identity); computed
+        // lazily — the cross-file majority never pays the twin renders.
+        boolean sameCompilationUnit = file.path().toAbsolutePath().normalize()
+            .equals(baseFileIdentity);
         // #238 item 1 (R2): a subclass's colliding declaration costs
         // only ITS key — ArC dedupes per MethodSignatureKey, so every
         // base key this subclass does not declare stays witnessed
@@ -356,16 +408,65 @@ final class InheritedObserverScanning {
         // name is not among the base keys' name prefixes can never
         // contribute a colliding key and is skipped BEFORE the
         // correlation walk (bounds the per-method walk C7vvP left).
-        Set<String> declared =
-            declaredSignatureKeys(scanner, file, typeName, baseNames);
+        ChildDeclaredKeys declared =
+            declaredSignatureKeys(scanner, file, typeName, baseNames,
+                sameCompilationUnit);
         for (String key : baseObserverSignatureKeys) {
-          if (!declared.contains(key)) {
+          if (!childDeclaresKey(key, declared, baseTextTwins,
+              sameCompilationUnit)) {
             witnessed.add(key);
           }
         }
       }
     }
     return Set.copyOf(witnessed);
+  }
+
+  /**
+   * One base key's suppression decision through one child (#301 D3,
+   * extracted for the complexity gates — behavior-identical): the
+   * plain same-domain containment first (any file), then the two
+   * SAME-CU mixed-domain twin guards.
+   */
+  private static boolean childDeclaresKey(
+      String key,
+      ChildDeclaredKeys declared,
+      Map<String, String> baseTextTwins,
+      boolean sameCompilationUnit) {
+    if (declared.declared().contains(key)) {
+      return true;
+    }
+    if (!sameCompilationUnit) {
+      return false;
+    }
+    // BASE-SIDE twin guard (#301 D3): a CANONICAL base key whose
+    // own TEXT twin (the single-sourced render) the child
+    // declares — the twin differs from the key exactly when the
+    // key is canonical (the domain tag), so a text base key
+    // never reaches here (its plain containment already ran).
+    String baseTwin = baseTextTwins.get(key);
+    if (baseTwin != null && !baseTwin.equals(key)
+        && declared.declared().contains(baseTwin)) {
+      return true;
+    }
+    // CHILD-SIDE twin guard (#301 D3, the mirror): a TEXT base
+    // key equal to the text twin of one of the child's
+    // CORRELATED keys.
+    return declared.canonicalTextTwins().contains(key);
+  }
+
+  /**
+   * One child's declared-key answer (#301 D3): the declared keys plus
+   * — only when the twin guards are armed (same CU) — the TEXT TWIN
+   * renders of the child's CORRELATED keys (the child-side mirror's
+   * comparison input; a text-domain key's twin equals itself and is
+   * already covered by plain containment).
+   */
+  private record ChildDeclaredKeys(
+      Set<String> declared, Set<String> canonicalTextTwins) {
+
+    static final ChildDeclaredKeys EMPTY =
+        new ChildDeclaredKeys(Set.of(), Set.of());
   }
 
   /**
