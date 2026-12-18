@@ -164,13 +164,16 @@ final class ArcVetoScanning {
    * annotated with {@code @Inject} or exactly one plain constructor
    * (non-strict mode). Eligible: implicit or explicit no-arg
    * constructor, ≥1 {@code @Inject} constructor, or a single
-   * unannotated constructor. Constructors surface through
-   * {@code methods(file)} with the declaring type's simple name (the
-   * K119 method-mint exemption's identification rule) and are counted
-   * as constructors ONLY when CONSTRUCTOR-SHAPED — a blank return
-   * type after a leading type-parameter strip, so an ordinary method
-   * that names the class ({@code void Factory(int)}) never perturbs
-   * the flags (#340 CR3, thread 4981861800). The {@code @Inject}
+   * unannotated constructor. #340 CR4 (threads 4983002745 + 4983002754
+   * + 4983002762 + 4983002772): constructors surface through the
+   * DEDICATED {@link SourceMetadataScannerTextLayer13
+   * #ownerConstructorDeclarations} scan — the owner's DECLARED type
+   * name is the key ({@code $}-containing names, column-zero
+   * package-private, and generic forms all recognized; an invocation
+   * statement or a namesake method never counts), a record's
+   * canonical constructor counts exactly once (implicit or compact
+   * when not explicitly declared), comments are stripped before the
+   * blank-parameter check, and an unresolvable owner fails closed. The {@code @Inject}
    * consult is ARCT 3.40.1's IDENTITY (#340 CR4, thread 4983002778
    * both findings): the JAKARTA {@code jakarta.inject.Inject} alone —
    * qualified spelling, canonical single-type import, or the
@@ -191,38 +194,99 @@ final class ArcVetoScanning {
   static boolean arcConstructorEligible(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String ownerType) {
-    int cut = Math.max(ownerType.lastIndexOf('$'), ownerType.lastIndexOf('.'));
-    String simple = ownerType.substring(cut + 1);
+    // #340 CR4 (thread 4983002745): the owner resolves to its TYPE
+    // DECLARATION and the DECLARED name is the scan key ($-containing
+    // names included). The unresolvable shapes — zero or multiple
+    // declarations rendering the owner string (the K147
+    // duplicate-render family) — fail CLOSED: an owner whose
+    // constructors the scan cannot see is never admitted (the
+    // decline-direction fail-closed the thread's prompt field names).
+    java.util.List<SourceMetadataScannerState.TypeInfo> owners =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
+                .equals(ownerType))
+            .toList();
+    if (owners.size() != 1) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo owner = owners.get(0);
     boolean noArgConstructor = false;
     boolean injectConstructor = false;
     boolean anyConstructor = false;
     int plainConstructors = 0;
-    for (SourceMetadataScannerState.MethodInfo method
-        : SourceMetadataScanner.methods(file)) {
-      if (!method.name().equals(simple)
-          || !scanner.ownerTypeFor(file, method).equals(ownerType)) {
-        continue;
-      }
-      // #340 CR3 (thread 4981861800): constructor SHAPE before ANY
-      // flag — a namesake method that declares a return type is an
-      // ordinary method, never a constructor.
-      if (!memberIsConstructorShaped(method)) {
-        continue;
-      }
+    // #340 CR4 (thread 4983002754): a record owner's canonical
+    // constructor counts EXACTLY ONCE — implicit or compact when no
+    // explicit declaration's normalized parameter text equals the
+    // header's components.
+    boolean record = "record".equals(owner.kind());
+    String components = record
+        ? SourceMetadataScannerTextLayer13.recordHeaderComponents(file, owner) : "";
+    boolean canonicalDeclared = false;
+    for (SourceMetadataScannerState.MethodInfo constructor
+        : SourceMetadataScannerTextLayer13.ownerConstructorDeclarations(file, owner)) {
       anyConstructor = true;
-      if (method.parameters() == null || method.parameters().isBlank()) {
+      String parameters = constructor.parameters();
+      if (record && parametersMatchComponents(components, parameters)) {
+        canonicalDeclared = true;
+      }
+      // #340 CR4 (thread 4983002772): comments are stripped before
+      // the blank check — a comment-only parameter list is ZERO
+      // arguments.
+      if (parameters == null
+          || SourceMetadataScanner.stripComments(parameters).isBlank()) {
         noArgConstructor = true;
       } else if (jakartaInjectConstructorDeclared(
-          scanner, file, ownerType, method.annotationBlock())) {
+          scanner, file, ownerType, constructor.annotationBlock())) {
         injectConstructor = true;
       } else {
         plainConstructors++;
       }
     }
-    // No constructor-shaped member at all: the IMPLICIT no-arg
-    // constructor — eligible (the ArC hasNoArgsConstructor() arm).
+    if (record && !canonicalDeclared) {
+      // The canonical is ALWAYS present for a record — implicit when
+      // not declared; the compact form's annotation block carries the
+      // @Inject consult when it is the declared form.
+      String compactBlock =
+          SourceMetadataScannerTextLayer13.recordCompactConstructorBlock(file, owner);
+      anyConstructor = true;
+      if (SourceMetadataScanner.stripComments(components).isBlank()) {
+        noArgConstructor = true;
+      } else if (compactBlock != null && jakartaInjectConstructorDeclared(
+          scanner, file, ownerType, compactBlock)) {
+        injectConstructor = true;
+      } else {
+        plainConstructors++;
+      }
+    }
+    // No constructor-shaped member at all (a non-record declaring
+    // none): the IMPLICIT no-arg constructor — eligible (the ArC
+    // hasNoArgsConstructor() arm).
     return !anyConstructor
         || noArgConstructor || injectConstructor || plainConstructors == 1;
+  }
+
+  /**
+   * #340 CR4 (thread 4983002754): whether one explicit constructor's
+   * parameter list IS the record's canonical signature — both sides
+   * normalized identically (comments and literal interiors blanked,
+   * annotation tokens stripped, whitespace collapsed). An invalid
+   * near-miss (a same-signature name mismatch javac rejects) counts
+   * as NOT canonical, adding the implicit twin — the over-decline
+   * (safe) direction, receipted in the plan (R28).
+   */
+  private static boolean parametersMatchComponents(String components, String parameters) {
+    return normalizeConstructorParameters(components)
+        .equals(normalizeConstructorParameters(parameters));
+  }
+
+  private static String normalizeConstructorParameters(String text) {
+    String cleaned = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(text == null ? "" : text));
+    cleaned = cleaned.replaceAll(
+        "@\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*"
+            + "(?:\\s*\\.\\s*[\\p{javaJavaIdentifierPart}.]*)*"
+            + "(?:\\([^)]*\\))?", " ");
+    return cleaned.replaceAll("\\s+", " ").trim();
   }
 
   /**
@@ -265,46 +329,16 @@ final class ArcVetoScanning {
   }
 
   /**
-   * #340 CR3 (thread 4981861800): whether one name-matching member is
-   * CONSTRUCTOR-SHAPED — its declaration before the name carries NO
-   * return type. A leading type-parameter list ({@code <T>},
-   * {@code <T extends X>}) is removed first so GENERIC constructors
-   * stay counted (JLS 8.8.4); a method that names the class but
-   * declares a return type ({@code void Factory(int)}) keeps it and is
-   * never counted. The strip chain mirrors the returnType derivation
-   * (mask -> comments -> annotation names -> modifiers).
+   * #340 CR3 (thread 4981861800) — superseded shape note: the
+   * constructor-SHAPE requirement (a namesake member that declares a
+   * return type is an ordinary method, never a constructor) is now
+   * structural in the dedicated
+   * {@link SourceMetadataScannerTextLayer13#ownerConstructorDeclarations}
+   * pattern (#340 CR4, thread 4983002745): the declared name must
+   * directly follow the boundary, annotations/modifiers, or the
+   * optional type-parameter list — a return-type token ({@code void
+   * Factory(int)}) breaks the match by construction.
    */
-  private static boolean memberIsConstructorShaped(
-      SourceMetadataScannerState.MethodInfo method) {
-    String cleaned = SourceMetadataScanner.maskAnnotationArguments(
-            SourceMetadataScanner.stripComments(method.annotationBlock()))
-        .replaceAll(SourceMetadataScannerState.STRIP_ANNOTATION_NAME, " ")
-        .replaceAll(
-            "\\b(public|protected|private|static|final|synchronized"
-                + "|abstract|native|default|strictfp)\\b", " ")
-        // The METHOD pattern CONSUMES its leading boundary token
-        // (`;`, `{`, `}`, or newline) into the match start, so it rides
-        // at the head of the annotation block — statement structure,
-        // never return-type material.
-        .replaceAll("[;{}]", " ")
-        .trim();
-    if (cleaned.startsWith("<")) {
-      int depth = 0;
-      for (int index = 0; index < cleaned.length(); index++) {
-        char character = cleaned.charAt(index);
-        if (character == '<') {
-          depth++;
-        } else if (character == '>') {
-          depth--;
-          if (depth == 0) {
-            cleaned = cleaned.substring(index + 1).trim();
-            break;
-          }
-        }
-      }
-    }
-    return cleaned.isBlank();
-  }
 
   private ArcVetoScanning() {}
 }

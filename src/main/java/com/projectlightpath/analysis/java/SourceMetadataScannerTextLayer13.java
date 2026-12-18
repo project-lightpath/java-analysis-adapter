@@ -46,6 +46,180 @@ abstract class SourceMetadataScannerTextLayer13 extends SourceMetadataScannerTex
     return List.copyOf(result);
   }
 
+  /**
+   * #340 CR4 (thread 4983002745): one owner's CONSTRUCTOR-SHAPED member
+   * declarations — the gate-dedicated scan the shared {@code METHOD}
+   * pattern cannot provide (it requires a type token before the name,
+   * so a COLUMN-ZERO package-private constructor and a {@code $}
+   * -containing declared name are invisible to it; the mint path's
+   * {@code extractConstructors} cannot be reused either — it lacks the
+   * type-parameter group the k354 generic arms pin, and widening it
+   * would perturb the K119 countsMatch arithmetic). The pattern is
+   * boundary + annotations/modifiers + optional leading
+   * type-parameter list + the owner's DECLARED name
+   * ({@link Pattern#quote}d — {@code $} names included) + parameter
+   * list + {@code throws}? + the {@code {@} BODY OPENER, guarded by:
+   * <ul>
+   * <li>the {@code {} opener sits at the owner's DIRECT-MEMBER brace
+   *     depth with the owner as the innermost type — an invocation
+   *     statement never matches (no {@code {}; it ends {@code ;}, the
+   *     probe-observed token=SPACE + {@code \s+} phantom of the METHOD
+   *     pattern), an anonymous {@code new Name() {}} allocation inside
+   *     a method body sits one level deeper, and the owner's own
+   *     type-body opening (a {@code record Name(...)} header) sits one
+   *     level ABOVE member depth — both structurally rejected (thread
+   *     4983002762).</li>
+   * <li>an empty prefix after a {@code \n} boundary is accepted only
+   *     when the preceding non-whitespace character is {@code ;},
+   *     {@code {} or {@code {}} (or file start) — the line-split
+   *     shapes (a return type, {@code record}, or {@code new} alone
+   *     on the line before the name) are rejected: their boundary is
+   *     a bare newline with an identifier before it (the
+   *     comment-blanked masked view keeps comment-only lines
+   *     acceptable).</li>
+   * </ul>
+   */
+  static List<MethodInfo> ownerConstructorDeclarations(SourceFile file, TypeInfo owner) {
+    String masked = SourceMetadataScannerFileExtracts.of(file).declarationMaskedSource();
+    Pattern constructor = Pattern.compile(
+        "(?m)(?:^|[;{}\n])\\s*"
+            + "(?:(?:@\\s*" + WS_QUALIFIED_NAME_DISCOVERY + "(?:\\([^)]*\\))?\\s*)"
+            + "|(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+)){0,31}"
+            + "(?:<[^>{}]+>\\s+)?"
+            + Pattern.quote(owner.name())
+            + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^{;]+)?\\{");
+    List<MethodInfo> result = new ArrayList<>();
+    Matcher matcher = constructor.matcher(masked);
+    while (matcher.find()) {
+      int start = matcher.start();
+      int opening = matcher.end() - 1;
+      int nameEnd = matcher.start(1) - 1;
+      while (nameEnd >= 0 && Character.isWhitespace(masked.charAt(nameEnd))) {
+        nameEnd--;
+      }
+      int nameStart = nameEnd - owner.name().length() + 1;
+      if (!boundaryPrecedesRealDeclaration(masked, start, nameStart)
+          || !ownerMemberBrace(file, owner, nameStart, opening)) {
+        continue;
+      }
+      result.add(new MethodInfo(
+          owner.name(),
+          file.source().substring(matcher.start(1), matcher.end(1)),
+          file.source().substring(start, nameStart),
+          start,
+          matcher.end(),
+          file.lineAt(nameStart),
+          ""));
+    }
+    return List.copyOf(result);
+  }
+
+  /**
+   * #340 CR4 (thread 4983002754): the COMPACT canonical constructor of
+   * one record owner — {@code Name {}}, {@code public Name {}} at the
+   * owner's member depth — returning its RAW annotation block, or
+   * null when absent (the same guards as
+   * {@link #ownerConstructorDeclarations}; the member-depth check
+   * structurally rejects the record's own header
+   * {@code record Name {}} whose brace is the type-body opening).
+   */
+  static String recordCompactConstructorBlock(SourceFile file, TypeInfo owner) {
+    if (!"record".equals(owner.kind())) {
+      return null;
+    }
+    String masked = SourceMetadataScannerFileExtracts.of(file).declarationMaskedSource();
+    Pattern compact = Pattern.compile(
+        "(?m)(?:^|[;{}\n])\\s*"
+            + "(?:(?:@\\s*" + WS_QUALIFIED_NAME_DISCOVERY + "(?:\\([^)]*\\))?\\s*)"
+            + "|(?:(?:public|protected|private|static|final|synchronized|strictfp)\\s+)){0,31}"
+            + Pattern.quote(owner.name())
+            + "\\s*\\{");
+    Matcher matcher = compact.matcher(masked);
+    while (matcher.find()) {
+      int start = matcher.start();
+      int opening = matcher.end() - 1;
+      int nameEnd = opening - 1;
+      while (nameEnd >= 0 && Character.isWhitespace(masked.charAt(nameEnd))) {
+        nameEnd--;
+      }
+      int nameStart = nameEnd - owner.name().length() + 1;
+      if (nameStart <= start
+          || !masked.substring(nameStart, nameEnd + 1).equals(owner.name())) {
+        continue;
+      }
+      if (boundaryPrecedesRealDeclaration(masked, start, nameStart)
+          && ownerMemberBrace(file, owner, nameStart, opening)) {
+        return file.source().substring(start, nameStart);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * #340 CR4 (thread 4983002754): the RAW component list of one
+   * record owner's header — {@code record Name(components)}, anchored
+   * at the declaration keyword ({@code TypeInfo.start()}) so only the
+   * owner's own header matches; empty for a non-record or an
+   * unrecognized header.
+   */
+  static String recordHeaderComponents(SourceFile file, TypeInfo owner) {
+    if (!"record".equals(owner.kind())) {
+      return "";
+    }
+    String masked = SourceMetadataScannerFileExtracts.of(file).declarationMaskedSource();
+    Matcher header = Pattern.compile(
+        "record\\s+" + Pattern.quote(owner.name()) + "\\s*\\(([^)]*)\\)")
+        .matcher(masked);
+    if (!header.find(owner.start()) || header.start() != owner.start()) {
+      return "";
+    }
+    return file.source().substring(header.start(1), header.end(1));
+  }
+
+  /**
+   * #340 CR4 (thread 4983002762): a match whose boundary is a bare
+   * newline is a real declaration only when its prefix to the name is
+   * MORE than whitespace, or the preceding non-whitespace character is
+   * a statement/structure delimiter ({@code ;{}), or the file starts
+   * — the line-split return-type/keyword/alloc shapes are rejected.
+   * Runs over the comment- and literal-masked view, so a comment-only
+   * line never trips the preceding-character test.
+   */
+  private static boolean boundaryPrecedesRealDeclaration(
+      String masked, int start, int nameStart) {
+    if (masked.charAt(start) != '\n') {
+      return true;
+    }
+    for (int index = start; index > nameStart; index--) {
+      if (!Character.isWhitespace(masked.charAt(index))) {
+        return true;  // annotations/modifiers/type parameters in the prefix
+      }
+    }
+    for (int index = start - 1; index >= 0; index--) {
+      char character = masked.charAt(index);
+      if (Character.isWhitespace(character)) {
+        continue;
+      }
+      return character == ';' || character == '{' || character == '}';
+    }
+    return true;
+  }
+
+  /**
+   * #340 CR4 (threads 4983002745 + 4983002762): the match's body
+   * opener sits at the owner's DIRECT-MEMBER brace depth (never inside
+   * a method/initializer body) and the owner is the innermost declared
+   * type at the name (never a sibling or local namesake's member).
+   */
+  private static boolean ownerMemberBrace(
+      SourceFile file, TypeInfo owner, int nameStart, int opening) {
+    if (!isTypeMemberScope(file, file.structuralSource(), opening)) {
+      return false;
+    }
+    TypeInfo innermost = innermostType(file, nameStart);
+    return innermost != null && innermost.start() == owner.start();
+  }
+
   /** Finds a dynamic site inside a type-level instance or static initializer block. */
 static Optional<MethodInfo> initializerBlockContaining(
       SourceFile file, String source, int index) {
