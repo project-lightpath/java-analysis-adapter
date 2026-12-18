@@ -17889,6 +17889,19 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.Child301z#onEvt").size(),
         "the child's own override rides the direct arm; facts: "
             + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301z#onEvt").size(),
+        "the base stays witnessed — the signatures differ and the "
+            + "recovery did not borrow a shape; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301z#onEvt").certainty(),
+        "the retained base fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    // #301 CR round 4 (thread 4973205744): the abstention-evidence
+    // assertion is INDEX-DEPENDENT (flag-off carries no javacAbstention
+    // attribute — K122's class owns the opt-out partition); the
+    // text-only assertions above run under both flags.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     assertTrue(facts.frameworkFacts().stream()
             .filter(item -> item.relationshipType().equals("proxy_dispatch"))
             .filter(item -> item.callee().equals("demo.Child301z#onEvt"))
@@ -17899,14 +17912,6 @@ final class FrameworkEntrypointFactsTest {
             + "comment_corrupted_parameters abstention (never a "
             + "fabricated canonical key, and distinct from the standard "
             + "correlation's error_type_member); facts: "
-            + facts.frameworkFacts());
-    assertEquals(1, entrypoints(facts, "demo.Base301z#onEvt").size(),
-        "the base stays witnessed — the signatures differ and the "
-            + "recovery did not borrow a shape; facts: "
-            + facts.frameworkFacts());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
-        entrypoint(facts, "demo.Base301z#onEvt").certainty(),
-        "the retained base fact's certainty is asserted; facts: "
             + facts.frameworkFacts());
   }
 

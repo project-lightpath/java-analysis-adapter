@@ -1081,6 +1081,7 @@ class JavacValuesMirrorAnswerTest {
         import jakarta.ws.rs.Consumes;
         import jakarta.ws.rs.GET;
         import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
         @Path("/res")
         public class Resource301z extends Top301z {
           @GET
@@ -1106,6 +1107,7 @@ class JavacValuesMirrorAnswerTest {
         import jakarta.ws.rs.Consumes;
         import jakarta.ws.rs.GET;
         import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
         @Path("/res")
         public class Resource301z {
           @GET
