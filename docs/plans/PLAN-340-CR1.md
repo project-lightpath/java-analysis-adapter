@@ -677,23 +677,34 @@ Wired into (a) `cdiProducerAnnotation`'s `CDI_PRODUCER_ANNOTATIONS
 (TextLayer12:91, headerScoped from the existing parameter).
 
 **Sibling sweep (every site accepting a qualified canonical by
-spelling):**
+spelling — grep family `canonical.contains` /
+`canonicalSet(row).contains` / `CDI_PRODUCER_ANNOTATIONS.contains` /
+`SPRING_BEAN_ANNOTATION_TYPES` value contains / FQN `equals`):**
 - `canonicalAnnotationOccurrences:91` — FIXED (the registry lane:
   `AnnotationSurfaceRegistry.surfaceDeclared` for every row — Inject,
   Autowired, Resource, Path, verbs, Consumes/Produces media, Profile,
-  conditions; `ArcVetoScanning`'s two consults; the Spring stereotype
+  conditions; `ArcVetoScanning`'s two consults (its :89 contains reads
+  the FILTERED list, fixed by construction); the Spring stereotype
   seam via the null-owner wrapper; `canonicalAnnotation`/
   `canonicalSpringAnnotationOccurrences`). One site, all consumers.
-- `TextLayer16.canonicalQualifiedAnnotationName` (qualifier tier 2) —
-  RESIDUAL, receipted: the tier-2 admission misclassifies a
-  root-shadowed qualified capture into its simple-key qualifier FAMILY
-  (rendering/abstention surface only — a bean whose owner evidence was
-  correctly declined never reaches the producer arm's enrichment, and
-  the remaining manifestation requires the same contrived
-  member-named-`jakarta` shape on an injection member's annotation
-  block). Registering on this plan's residual list; plumbing
-  scanner/owner through the static qualifier stack is out of round
-  scope.
+- `AnnotationSurfaceWildcard.ladderTrustedArguments:111-114` and
+  `trustedOccurrences:208-211` — FIXED (the VALUE-arm collectors: a
+  root-shadowed qualified spelling must not contribute route/profile/
+  condition VALUES; both have scanner/file/owner in hand — the same
+  helper with `row.scope() == CLASS_HEADER` as headerScoped).
+- `TextLayer16.canonicalQualifiedAnnotationName` (qualifier tier 2),
+  `JavacFrameworkQualifierTable.occurrenceCanonicalFqn:85`, and
+  `TextLayer16.canonicalResourceOccurrence:325` — RESIDUAL FAMILY,
+  receipted as one lane: the qualifier/table classification surface
+  (family rendering and Resource default-name enrichment — never a
+  producer/bean/owner DEFINITE; the manifestation requires the same
+  contrived member-named-`jakarta` shape on an injection member's
+  annotation block, and a bean whose owner evidence was correctly
+  declined never reaches the producer arm's enrichment).
+  `ArcVetoScanning.isCanonicalVetoedName`'s only caller is the tier-2
+  site — covered by this receipt. Registering on the round-2 residual
+  list; plumbing scanner/owner through the static qualifier stacks is
+  out of round scope.
 - Single-type import of a type named `jakarta` (`import foo.jakarta;`)
   and on-demand-import root supply — RESIDUAL (contrived; needs the
   general import-parser consult per root; JLS 6.5.2 includes them, but
@@ -898,8 +909,10 @@ explicit-authoritative gate.
 
 ## Round-2 residuals (registered, not fixed)
 
-- `TextLayer16.canonicalQualifiedAnnotationName` tier-2 root-shadow
-  (the qualifier-family misclassification; see R15 sibling sweep).
+- The qualifier-lane root-shadow family:
+  `TextLayer16.canonicalQualifiedAnnotationName`,
+  `JavacFrameworkQualifierTable.occurrenceCanonicalFqn`, and
+  `TextLayer16.canonicalResourceOccurrence` (see R15 sibling sweep).
 - Single-type import (`import foo.jakarta;`) and on-demand root supply
   for the qualified-canonical root (R15).
 - Local-class root namesake (K90 discipline, as ever).
@@ -908,3 +921,57 @@ explicit-authoritative gate.
 - `TextLayer00.qualifiedDeclaredTypeCandidates` literal-$ one-sided
   conversion — stays on parent #264's register (the #337 CR-1
   fresh-eyes receipt; outside this PR's charter).
+
+## Adversarial plan-review record (REVIEW_340_CR2_1)
+
+**Deviation (same as round 1, surfaced to the owner):** nested
+subagent dispatch is refused at this session's depth ("Subagent depth
+limit reached (1)") — the skill's adversarial-plan-review,
+implementation-review, and fresh-eyes subagent steps are performed as
+rigorous self-review passes with fresh fact-checks against the code;
+the owner should re-run them from the parent session (or waive).
+
+Self-review findings (all folded):
+1. **Sweep gap (MAJOR, folded):** the first draft's sweep missed
+   `AnnotationSurfaceWildcard.ladderTrustedArguments:111-114` and
+   `trustedOccurrences:208-211` (the VALUE-arm collectors accept
+   `canonicalSet(row).contains(type)` with scanner/owner in hand) and
+   the qualifier-lane family
+   (`JavacFrameworkQualifierTable.occurrenceCanonicalFqn:85`,
+   `TextLayer16.canonicalResourceOccurrence:325`). Folded into the R15
+   sweep above: the two value-arm collectors are FIXED (route/profile
+   values are real facts), the qualifier trio receipted as one
+   residual family.
+2. **Null-owner guards (MAJOR, folded):** the root-shadow helper's
+   arms (ii)/(iii) must be inert when `ownerTypeName`/`scanner` is
+   null — the existing `canonicalAnnotationOccurrences` filter guards
+   `ownerTypeName == null` BEFORE its shadow consults (line 100), and
+   `inheritedMemberShadows` guards `scanner == null`; the helper
+   follows both precedents. Arm (iv) (same-package consult) keeps
+   firing with a null owner (it needs no owner) but is scanner-gated.
+3. **R17 direction check (CONFIRMED):** `shadowed` gates only the
+   simple-name conjunct (`importsCdiProducer && !shadowed`,
+   TextLayer12:391); with an explicit import only, `wildcardCdiImporter`
+   is false and the new conjunct is inert — the explicit path can
+   never be shadowed by it; with BOTH imports present the
+   `!explicitCdiProducerImport` gate keeps the explicit path
+   authoritative (JLS 6.4.1: same-package types lose to single-type
+   imports). `explicitOther` making `importsCdiProducer` false moots
+   the conjunct (no admit either way).
+4. **R16 over-approximation (CONFIRMED, receipted):** a legit
+   non-constructor method whose name equals the owner's simple name
+   (e.g. `void Inner(...)` in `Outer$Inner`) is also declined on the
+   WILDCARD path (name-based decline per the bot's directive); the
+   registry path keeps it. Decline-direction, receipted in the
+   implementation comment.
+5. **Flip audit (CONFIRMED):** every behavior flip of the shared-filter
+   fix is a site where the qualified spelling was never the canonical
+   annotation (javac binds it to the member type): ArcVetoScanning's
+   qualified arm, the registry's surface rows, the Spring stereotype
+   wrapper, the value collectors. All flips are decline-direction.
+   Existing PIN cells are unaffected unless a fixture declares a
+   top-level/member type named `jakarta`/`javax`/`org`/`io` (none does
+   — the K-cell fixtures are name-suffixed; the gates watch).
+6. Verdict: the map holds a row for every discrete requirement in both
+   fields of all three threads; implementable as written. Confidence
+   90+.
