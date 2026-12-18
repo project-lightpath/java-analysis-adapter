@@ -455,7 +455,7 @@ explicitly: the `staticImportShadows` harness (D1 cells).
   naming follows the thread's rename from day one; receipt in the cell's
   commit.
 - 4950954399 (producer evidence for the file's first type): RULED — follow-up
-  filed + disposition posted on the thread; the top-level arm is untouched
+  filed as #338 + disposition posted on the thread; the top-level arm is untouched
   (D2).
 - 4950954419 (sibling obligation): the producer half accepted HERE (D4);
   the witness-gate half is #303's — receipt the split in both dispositions.
