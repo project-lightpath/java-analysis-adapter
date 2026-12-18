@@ -26,8 +26,11 @@ import java.util.List;
  *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
  *     not-yet-landed rungs stub ABSTAIN (the atomicity principle);
  *     T-2/T-3 land definite SHADOWED rungs (the same-package
- *     binary/source namesakes — declined, unmarked); T-6's PROVEN
- *     baseline restores the wildcard trust.</li>
+ *     binary/source namesakes — declined, unmarked); T-4 (#319)
+ *     lands rungs 2b (the type-parameter clause tri-state) and 4
+ *     (the enclosing-chain inherited-member walk — the seam now
+ *     answers the inherited shadow itself); T-6's PROVEN baseline
+ *     restores the wildcard trust.</li>
  * <li>the LEGACY channel (the #268 condition/profile lanes): the
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
@@ -75,22 +78,22 @@ final class AnnotationSurfaceWildcard {
    * keeps the caller's canonical fallback. The seam abstains for
    * every shape its not-yet-landed rungs own (the atomicity
    * principle) — the single-type import arm is the only PROVEN path
-   * in the #316/#317/#318 interim (rungs 3 and 5 answer definite
+   * in the #316–#319 interim (rungs 3, 4, and 5 answer definite
    * SHADOWED — declined, never trusted), and a shape the canonical
-   * policy
-   * already admitted yields the same values either way. NOTE: the
-   * seam's PROVEN_CANONICAL verdict itself remains over-broad at such
-   * sites (its namesake rung consults only the in-file shadow) — the
-   * loop-level drop is behaviorally equivalent for both current
-   * consumers and keeps the #316 seam untouched; receipted for the
-   * seam's own correction in the #264 charter.
+   * policy already admitted yields the same values either way. Since
+   * T-4 (#319) the SEAM consults the inherited member-type shadow
+   * itself (rung 4) — a shadowed site answers SHADOWED and this
+   * loop-level drop is DEFENSE-IN-DEPTH (behaviorally equivalent;
+   * the ISR walk's fail-open prefix divergence is the registered
+   * disposition, PLAN-319 §6).
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
+      SourceMetadataScannerState.MethodInfo method) {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
-        row, scanner, file, owner, rawBlock);
+        row, scanner, file, owner, rawBlock, method);
     if (adjudication.verdict() != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return null;
     }
@@ -133,9 +136,10 @@ final class AnnotationSurfaceWildcard {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock, String memberIdentity) {
+      String owner, String rawBlock, String memberIdentity,
+      SourceMetadataScannerState.MethodInfo method) {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
-        row, scanner, file, owner, rawBlock);
+        row, scanner, file, owner, rawBlock, method);
     if (adjudication.verdict() != WildcardBindingResolution.Verdict.UNPROVABLE) {
       return JavacAbstentionEvidence.NONE;
     }
@@ -152,16 +156,17 @@ final class AnnotationSurfaceWildcard {
   private static WildcardBindingResolution.Adjudication ladderVerdict(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+      SourceMetadataScannerState.SourceFile file, String owner,
+      String rawBlock, SourceMetadataScannerState.MethodInfo method) {
     return WildcardBindingResolution.adjudicate(
         new WildcardBindingResolution.Site(
             scanner, file, owner, rawBlock,
             row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-            // RED_319 stub (behavior-neutral compile stub per
-            // PLAN-319 §5): the rung-2b method arm and the rung-4
-            // occurrence key are GREEN_319's threading.
+            // Rung 4's occurrence-site key (T-4, #319): for these
+            // arms the occurrence site coincides with the row scope
+            // (the T-8 lane arms will pass divergent keys).
             row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-            null),
+            method),
         row.simpleName(), AnnotationSurfaceRegistry.canonicalSet(row));
   }
 

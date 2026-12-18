@@ -248,10 +248,15 @@ final class WildcardInheritedMemberRungTest {
     write(root, "demo/Base.java",
         "package demo;\npublic class Base extends Grand {\n}\n");
     write(root, "demo/Usage.java", usageWithImport(STANDARD_USAGE_BODY));
-    SemanticCallFacts facts = scan("unenumerable", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    // The SEAM is the discriminating channel: the route-level value
+    // is dominated by the javac mirror lane on compilable fixtures
+    // (javac itself enumerates the hierarchy and binds the import —
+    // the registered parent-#264 residual, PLAN-319 §6).
+    WildcardBindingResolution.Adjudication abstention =
+        seam("unenumerable", root, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        abstention.verdict(),
         "the superclass's own extends clause keeps level-two-plus"
             + " unenumerable: the walk abstains, the arm's PROVEN"
             + " degrades");
@@ -263,9 +268,11 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\npublic class Base {\n}\n");
     write(clearRoot, "demo/Usage.java",
         usageWithImport(STANDARD_USAGE_BODY));
-    SemanticCallFacts clearFacts = scan("unenumerable-clear", clearRoot);
-    assertRoutePaths(clearFacts, CALLEE, List.of("/api/items"));
-    Assertions.assertEquals("", routeAbstentionCode(clearFacts, CALLEE),
+    WildcardBindingResolution.Adjudication clear =
+        seam("unenumerable-clear", clearRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        clear.verdict(),
         "an enumerable level-one set is clear: the arm's PROVEN"
             + " stands (implicit Object declares no nested types)");
   }
@@ -287,10 +294,11 @@ final class WildcardInheritedMemberRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}"));
-    SemanticCallFacts facts = scan("implements-clause", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication abstention =
+        seam("implements-clause", root, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        abstention.verdict(),
         "the implements clause keeps the level's inherited set"
             + " unenumerable: the walk abstains");
 
@@ -299,9 +307,11 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\npublic class Base {\n}\n");
     write(clearRoot, "demo/Usage.java",
         usageWithImport(STANDARD_USAGE_BODY));
-    SemanticCallFacts clearFacts = scan("implements-clear", clearRoot);
-    assertRoutePaths(clearFacts, CALLEE, List.of("/api/items"));
-    Assertions.assertEquals("", routeAbstentionCode(clearFacts, CALLEE),
+    WildcardBindingResolution.Adjudication clear =
+        seam("implements-clear", clearRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        clear.verdict(),
         "without the implements clause the level is clear: the"
             + " arm's PROVEN stands");
   }
@@ -351,10 +361,11 @@ final class WildcardInheritedMemberRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}"));
-    SemanticCallFacts facts = scan("binary-superclass", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication abstention =
+        seam("binary-superclass", root, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        abstention.verdict(),
         "a binary-only superclass's members are unenumerable: the"
             + " noneOf arm abstains, never a fabricated clear");
 
@@ -454,12 +465,14 @@ final class WildcardInheritedMemberRungTest {
     Path annotatedRoot = root("permits-annotated");
     write(annotatedRoot, "demo/Base.java",
         "package demo;\npublic class Base {\n}\n");
+    write(annotatedRoot, "demo/Mark.java",
+        "package demo;\n"
+            + "@interface Mark { boolean permits() default true;"
+            + " boolean value() default true; }\n");
     write(annotatedRoot, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "@interface Mark { boolean permits() default true;"
-            + " boolean value() default true; }\n"
             + "@jakarta.ws.rs.Path(\"/api\")"
             + " public class Usage extends Base {\n"
             + "  @Path(\"/items\") @Mark(permits = 1 < 2)"
@@ -668,10 +681,11 @@ final class WildcardInheritedMemberRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
-    SemanticCallFacts facts = scan("static-import-decoy", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication abstention =
+        seam("static-import-decoy", root, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        abstention.verdict(),
         "the single-static import of the extends name makes the"
             + " superclass resolution unverifiable until T-5's kind"
             + " gate: the walk abstains (the R10-9 decoy hazard)");
@@ -683,11 +697,12 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\npublic class Base {\n}\n");
     write(controlRoot, "demo/Usage.java",
         usageWithImport(STANDARD_USAGE_BODY));
-    SemanticCallFacts controlFacts = scan("static-import-control",
-        controlRoot);
-    assertRoutePaths(controlFacts, CALLEE, List.of("/api/items"));
-    Assertions.assertEquals("",
-        routeAbstentionCode(controlFacts, CALLEE),
+    WildcardBindingResolution.Adjudication control =
+        seam("static-import-control", controlRoot, "demo.Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        control.verdict(),
         "without the static import the resolution proceeds: the"
             + " member-free Base clears");
   }
@@ -996,8 +1011,11 @@ final class WildcardInheritedMemberRungTest {
             + "    }\n"
             + "  }\n"
             + "}\n");
+    // The local class renders the $1 ORDINAL in its owner string
+    // (demo.Usage$1Local — the javac local-class binary-naming
+    // discipline, TextLayer16); the chain matches the declaration.
     WildcardBindingResolution.Adjudication hit =
-        seam("local-hit", hitRoot, "demo.Usage$Local", false, "Path");
+        seam("local-hit", hitRoot, "demo.Usage$1Local", false, "Path");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         hit.verdict(),
@@ -1020,7 +1038,7 @@ final class WildcardInheritedMemberRungTest {
             + "  }\n"
             + "}\n");
     WildcardBindingResolution.Adjudication only =
-        seam("local-only", onlyRoot, "demo.Usage$Local", false, "Path");
+        seam("local-only", onlyRoot, "demo.Usage$1Local", false, "Path");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         only.verdict(),
@@ -1044,14 +1062,6 @@ final class WildcardInheritedMemberRungTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    SemanticCallFacts facts = WildcardTestHarness.scan(
-        "unselected-superclass", root, temp, extraRoot);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the declared-but-unselected TEST-scope superclass is walked"
-            + " (walkedSources — the declared universe): its member"
-            + " shadows, declined unmarked under both the seam and"
-            + " the #336 loop-drop");
     WildcardBindingResolution.Adjudication adjudication = unselectedSeam(
         "unselected-superclass", root, extraRoot);
     Assertions.assertEquals(

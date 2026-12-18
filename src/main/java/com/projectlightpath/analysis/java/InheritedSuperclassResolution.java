@@ -263,8 +263,13 @@ final class InheritedSuperclassResolution {
    * enclosed by an INTERFACE is implicitly {@code public} — JLS 9.5 —
    * so it is inherited across packages even without an explicit
    * modifier, #301 CR round 2 thread 4972713149).
+   *
+   * <p>#319 (T-4): widened {@code private} → package-private — a
+   * visibility-only change so {@link WildcardBindingUniverse}'s
+   * rung-4 walk REUSES this lane-tested discipline (behavior
+   * identical; the placement documented per AGENTS).
    */
-  private static boolean isInheritedIntoPackage(
+  static boolean isInheritedIntoPackage(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile superFile,
       SourceMetadataScannerState.TypeInfo member,

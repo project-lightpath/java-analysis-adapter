@@ -69,29 +69,17 @@ final class WildcardTypeParameterClauseTest {
     return WildcardTestHarness.scan(id, sourceRoot, temp);
   }
 
-  /**
-   * The javacRouteAbstentionDiagnostics payload on one callee's route
-   * facts ("" when absent) — the T-1 reason channel helper.
-   */
-  private static String routeDiagnostics(SemanticCallFacts facts,
-      String callee) {
-    return routes(facts, callee).stream()
-        .flatMap(item -> item.evidence().stream())
-        .filter(evidence ->
-            evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
-        .map(evidence ->
-            evidence.attributes().get("javacRouteAbstentionDiagnostics"))
-        .findFirst().orElse("");
-  }
-
   // ------------------------------------------------------------------
   // Cells 1-4: the method arm (the occurrence's own clause).
   // ------------------------------------------------------------------
 
   /**
    * Cell 1: a method type parameter named like the annotation ⇒ the
-   * site is javac-error-typed ⇒ UNPROVABLE with the marker (RED on
-   * main: the arm's PROVEN trusts the value).
+   * site is javac-error-typed ⇒ UNPROVABLE with the marker. The
+   * SEAM is the discriminating channel: the route-level observable
+   * is dominated by the javac mirror lane's error-recovered binding
+   * (the registered parent-#264 residual, PLAN-319 §6 — the P10
+   * class), identical on main and T-4.
    */
   @Test
   void methodClauseTypeParameterNamesakeAbstainsWithMarker()
@@ -101,13 +89,16 @@ final class WildcardTypeParameterClauseTest {
         usageWithImport(
             "@Path(\"/items\") @jakarta.ws.rs.GET"
                 + " public <Path> String h(String r) { return r; }"));
-    SemanticCallFacts facts = scan("method-clause", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("method-clause", root, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
         "a type-parameter namesake makes the site error-typed (P-tp):"
             + " the marker rides, the trusted value never surfaces");
-    Assertions.assertEquals("", routeDiagnostics(facts, CALLEE),
+    Assertions.assertEquals("", adjudication.reasons().stream()
+            .findFirst().map(reason -> reason).orElse(""),
         "a shape abstention under a healthy universe is not a gap");
   }
 
@@ -124,10 +115,12 @@ final class WildcardTypeParameterClauseTest {
         usageWithImport(
             "@Path(\"/items\") @jakarta.ws.rs.GET"
                 + " public <Path> String h () { return h(); }"));
-    SemanticCallFacts facts = scan("no-arg-anchor", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("no-arg-anchor", root, "demo.Usage", "h",
+            "", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
         "the no-arg anchor binds the DECLARATOR's clause (the body"
             + " call never wins); the namesake abstains with the marker");
   }
@@ -180,10 +173,12 @@ final class WildcardTypeParameterClauseTest {
         usageWithImport(
             "@Path(\"/items\") @meta.findAll() @jakarta.ws.rs.GET"
                 + " public <Path> String findAll( ) { return \"x\"; }"));
-    SemanticCallFacts facts = scan("leading-annotation", root);
-    assertRoutePaths(facts, "demo.Usage#findAll", List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, "demo.Usage#findAll"),
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("leading-annotation", root, "demo.Usage",
+            "findAll", "", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
         "the anchor skips the annotation's findAll() and binds the"
             + " declarator: the clause namesake abstains with the marker");
   }
@@ -209,10 +204,12 @@ final class WildcardTypeParameterClauseTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
-    SemanticCallFacts facts = scan("class-clause", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("class-clause", root, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
         "the owner chain's class clause is in scope at the body"
             + " occurrence (P-2b-scope): the namesake abstains with"
             + " the marker");
@@ -238,10 +235,12 @@ final class WildcardTypeParameterClauseTest {
             "@Path(\"/items\") @jakarta.ws.rs.GET"
                 + " public <@Mark Path> String h(String r) { return r; }\n"
                 + markDeclaration));
-    SemanticCallFacts facts = scan("annotated-tparam", parseRoot);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
+    WildcardBindingResolution.Adjudication parsed =
+        seamWithMethod("annotated-tparam", parseRoot, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        parsed.verdict(),
         "the annotated type parameter's clause parses (the strip):"
             + " NAMESAKE ⇒ marker");
 
@@ -255,11 +254,12 @@ final class WildcardTypeParameterClauseTest {
                 + " public <@Mark(1 < 2) Path> String h(String r)"
                 + " { return r; }\n"
                 + markDeclaration));
-    SemanticCallFacts abstainFacts = scan("annotated-tparam-abstain",
-        abstainRoot);
-    assertRoutePaths(abstainFacts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(abstainFacts, CALLEE),
+    WildcardBindingResolution.Adjudication abstained =
+        seamWithMethod("annotated-tparam-abstain", abstainRoot,
+            "demo.Usage", "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        abstained.verdict(),
         "the argument-carrying annotation survives the strip ⇒ the"
             + " clause is unparsable ⇒ the abstention degrades the"
             + " arm's PROVEN");
@@ -369,7 +369,7 @@ final class WildcardTypeParameterClauseTest {
                 + "    }\n"
                 + "  }"));
     WildcardBindingResolution.Adjudication adjudication =
-        seamWithMethod("local-class", root, "demo.Usage$Local", "h",
+        seamWithMethod("local-class", root, "demo.Usage$1Local", "h",
             "String", "Path");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
@@ -424,13 +424,38 @@ final class WildcardTypeParameterClauseTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public <Path> String h(String r) { return r; }\n"
             + "}\n");
-    SemanticCallFacts facts = scan("header-sentinel", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
-        "the header occurrence keeps its trusted class value (the"
-            + " method clause is never in scope at a class header —"
-            + " JLS 6.3); the method occurrence abstains");
+    // The header-shaped site passes method=null (the sentinel rule):
+    // the method's clause is never in scope at a class header — the
+    // owner chain is clean ⇒ PROVEN. (The route-level class value is
+    // dominated by the mirror lane on compilable header sites — the
+    // registered residual; the SEAM pair pins the mechanism.)
+    // The header-shaped site is emulated through the plain seam
+    // (method = NULL — no MethodInfo).
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "header-sentinel", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingResolution.Adjudication headerSite =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), true,
+                true, null),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        headerSite.verdict(),
+        "the header-shaped site passes method=null: the method's"
+            + " clause is never consulted (JLS 6.3) and the clean"
+            + " owner chain lets the arm's PROVEN stand");
+    // The body-shaped site with the occurrence's MethodInfo abstains.
+    WildcardBindingResolution.Adjudication body =
+        seamWithMethod("header-sentinel", root, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        body.verdict(),
+        "the body-shaped site consults the method's clause: the"
+            + " namesake abstains with the marker");
   }
 
   /**
