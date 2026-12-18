@@ -775,6 +775,20 @@ Sanctioned edits to EXISTING cells: NONE (the §1 sweep; re-verified
 by the full local suite at RED — a flip is a finding, escalated, not
 an edit).
 
+**§3 errata (the GREEN re-derivation, receipted in §6)**: the
+mirror-lane dominance converted the cells named in §6's registration
+from route-level to SEAM-level assertions; cell 19's `@Mark(permits
+= 1 < 2)` arm re-sited into the CLASS HEADER (the method annotation
+never reached the header readers — the fresh-eyes round's
+pins-nothing catch), and the family gained the bound-annotation
+(19f), malformed-order (19g), non-sealed (19h), and trailing-permits
+(19i) arms — the exact-boundary "permits at the header START" arm is
+structurally unreachable (the header starts at the kind keyword) and
+is dropped with this receipt. The GREEN receipt's "five wildcard
+suites 86/86" is corrected by this errata: the five wildcard suites
+carry 106 test methods, all green; the FULL local suite is 2387
+default-lane + 336 lane tests, zero failures.
+
 ## 4. Probes (empirical, never by inspection) — RUN, receipts below
 
 Scratch javac probes (pinned Temurin 17.0.21.1+2,
@@ -918,6 +932,36 @@ references #319 and #264; the PR links to issue #319.
   (the T-1 shape) and the reference shares the exact behavior;
   registered here per the weakness-disposition law, never re-fixed
   in-tier.
+- **The mirror-lane route-observable dominance (the GREEN re-derivation
+  — the post-implementation rounds' registration, the reference's own
+  P10 residual class)**: the javac MIRROR lane supplies the route
+  value for compilable fixtures (javac itself enumerates the
+  hierarchy and binds the import — the mirror's answer is javac
+  ground truth) and for error-recovered fixtures (javac's recovery
+  binds the single-type import on non-compilable sites — the
+  reference's registered "error-recovery binding is unverifiable"
+  residual). The T-4 abstention cells therefore assert the SEAM
+  verdict — the text lane's answer for mirror-absent sites — and
+  the route-level observable on those shapes is registered as
+  non-discriminating (identical on main and T-4). The converted
+  cells: 1, 2, 4, 5, 6, 10, 11b (the 2b family) and 15, 16, 18,
+  22, 29 (the rung-4 abstention family) — §3's cell text predates
+  this re-derivation; the implementations' seam assertions are the
+  §3 errata of record. The local-class owner strings render the $1
+  ordinal (TextLayer16's local-class binary naming).
+- **The enclosing level's own simple name never resolves at a nested
+  extends clause** (`class Outer { class Usage extends Outer {} }` —
+  javac binds the enclosing type per JLS 6.4.1; the lexical rung
+  consults member types and inherited members only): safe-direction
+  over-marker; registered on parent #264.
+- **A same-CU top-level superclass never resolves** (the extends
+  resolution's same-package consult excludes the occurrence's own
+  file): safe-direction; registered on parent #264.
+- **Rung 4's uniqueness-dependent SHADOWED does not consult the M-2
+  health gate** (rung 3 applies it to the same uniqueness class —
+  the observable difference is marker-only on unhealthy walks;
+  a health consult would newly degrade positive-hit-adjacent
+  shapes): registered on parent #264.
 - The R7-2 memoization follow-up, now covering the rung-4
   per-occurrence walk and the extends-spelling resolution.
 - The javac-delegation follow-up (#297) and the standing T-1/T-2/T-3

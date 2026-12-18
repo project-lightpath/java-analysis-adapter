@@ -460,8 +460,10 @@ final class WildcardInheritedMemberRungTest {
             + " qualified permits.Base spelling abstains");
 
     // (d) the annotation-argument keyword (the round-9 shape) never
-    // ends the slice; `@Mark(1 < 2)` never poisons the angle depth
-    // (R13).
+    // ends the slice; `@Mark(permits = 1 < 2)` IN THE CLASS HEADER
+    // never poisons the angle depth (R13 — the paren-shielded
+    // extends/permits lookups; the fresh-eyes round's re-site: the
+    // annotation on the METHOD never reached the header readers).
     Path annotatedRoot = root("permits-annotated");
     write(annotatedRoot, "demo/Base.java",
         "package demo;\npublic class Base {\n}\n");
@@ -473,10 +475,9 @@ final class WildcardInheritedMemberRungTest {
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "@jakarta.ws.rs.Path(\"/api\")"
+            + "@Mark(permits = 1 < 2) @jakarta.ws.rs.Path(\"/api\")"
             + " public class Usage extends Base {\n"
-            + "  @Path(\"/items\") @Mark(permits = 1 < 2)"
-            + " @jakarta.ws.rs.GET public String h(String r)"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
             + " { return r; }\n"
             + "}\n");
     WildcardBindingResolution.Adjudication annotated =
@@ -511,6 +512,121 @@ final class WildcardInheritedMemberRungTest {
         empty.verdict(),
         "an extends clause that slices to no name is UNPARSEABLE"
             + " (R10-8): never a fabricated 'no hierarchy' clear");
+  }
+
+  /**
+   * Cell 19f-19i — the fresh-eyes round's boundary arms: the
+   * type-parameter bound annotation with a relational expression
+   * (the paren-shielded extends lookup), the malformed
+   * implements-before-extends order (never a negative-width
+   * substring), the sealed/non-sealed modifier through the reader,
+   * and the bare trailing `permits` (an identifier, never the
+   * clause).
+   */
+  @Test
+  void boundAnnotationAndMalformedOrderBoundaries() throws IOException {
+    // (f) `class Usage<@Mark(value = 1 < 2) T> extends Base` — the
+    // legal bound annotation's `<` must not poison the extends
+    // lookup: the walk still finds Base and its member SHADOWS (an
+    // unshielded implementation misses the extends ⇒ a fabricated
+    // clear ⇒ the arm PROVENs — the false-DEFINITE direction).
+    Path boundRoot = root("bound-annotation");
+    write(boundRoot, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(boundRoot, "demo/Mark.java",
+        "package demo;\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
+            + " @interface Mark { boolean value() default true; }\n");
+    write(boundRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public class Usage<@Mark(value = 1 < 2) T> extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication bound =
+        seam("bound-annotation", boundRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        bound.verdict(),
+        "the bound annotation's `1 < 2` never poisons the extends"
+            + " lookup (the paren-shielded tracker): Base's member"
+            + " shadows");
+
+    // (g) `implements` BEFORE `extends` — the malformed order
+    // abstains, never a negative-width substring crash.
+    Path orderRoot = root("malformed-order");
+    write(orderRoot, "demo/Base.java",
+        "package demo;\npublic class Base {\n}\n");
+    write(orderRoot, "demo/Flag.java",
+        "package demo;\npublic interface Flag {\n}\n");
+    write(orderRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public class Usage implements Flag extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication ordered =
+        seam("malformed-order", orderRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        ordered.verdict(),
+        "the implements-before-extends order is UNPARSEABLE: the"
+            + " walk abstains (never a crash, never a fabricated"
+            + " clear)");
+
+    // (h) a `non-sealed` modifier never derails the extends reader.
+    Path sealedRoot = root("non-sealed-header");
+    write(sealedRoot, "demo/Base.java",
+        "package demo;\npublic class Base {\n}\n");
+    write(sealedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication sealedHeader =
+        seam("non-sealed-header", sealedRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        sealedHeader.verdict(),
+        "the non-sealed modifier never derails the extends reader:"
+            + " the member-free Base clears");
+
+    // (i) the bare trailing `permits` — a legal IDENTIFIER used as
+    // the superclass spelling, never the clause keyword: the slice
+    // yields the unresolvable simple name ⇒ noneOf ⇒ abstain.
+    Path trailingRoot = root("trailing-permits");
+    write(trailingRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public class Usage extends permits {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication trailing =
+        seam("trailing-permits", trailingRoot, "demo.Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        trailing.verdict(),
+        "the trailing bare `permits` is one identifier (R13): the"
+            + " slice yields the unresolvable spelling ⇒ the"
+            + " binary-only superclass abstains");
   }
 
   // ------------------------------------------------------------------
@@ -606,8 +722,7 @@ final class WildcardInheritedMemberRungTest {
         WildcardBindingResolution.Verdict.UNPROVABLE,
         own.verdict(),
         "the level's own body members are NOT in scope at its own"
-            + " extends clause (P6): the unresolvable Base abstains,"
-            + " never a package-namesake fallback");
+            + " extends clause (P6): the cyclic shape abstains");
   }
 
   /**
@@ -927,6 +1042,32 @@ final class WildcardInheritedMemberRungTest {
         interfaceClear.verdict(),
         "an interface owner with a member-free superinterface is"
             + " clear: the arm's PROVEN stands");
+
+    // The CROSS-PACKAGE clear control (the plan's cell-26 arm, the
+    // implementation-review round's finding 8): the superinterface
+    // resolved through a single-type import — a SIMPLE extends
+    // spelling — clears likewise.
+    Path crossRoot = root("interface-owner-cross");
+    write(crossRoot, "other/Face.java",
+        "package other;\npublic interface Face {\n}\n");
+    write(crossRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Face;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public interface Usage extends Face {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication interfaceCross =
+        seam("interface-owner-cross", crossRoot, "demo.Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        interfaceCross.verdict(),
+        "a member-free superinterface resolved through a"
+            + " single-type import clears: the arm's PROVEN stands");
   }
 
   /**

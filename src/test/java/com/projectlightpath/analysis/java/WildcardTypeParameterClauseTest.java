@@ -97,8 +97,7 @@ final class WildcardTypeParameterClauseTest {
         adjudication.verdict(),
         "a type-parameter namesake makes the site error-typed (P-tp):"
             + " the marker rides, the trusted value never surfaces");
-    Assertions.assertEquals("", adjudication.reasons().stream()
-            .findFirst().map(reason -> reason).orElse(""),
+    Assertions.assertTrue(adjudication.reasons().isEmpty(),
         "a shape abstention under a healthy universe is not a gap");
   }
 

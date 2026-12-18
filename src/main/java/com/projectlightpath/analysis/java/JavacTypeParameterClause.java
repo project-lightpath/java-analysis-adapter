@@ -43,7 +43,8 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       String masked,
       SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
-    if (declaration.parameters().isEmpty()) {
+    if (declaration.parameters() == null
+        || declaration.parameters().isEmpty()) {
       return none();
     }
     String header = declarationHeader(masked, declaration, indexName);
@@ -92,6 +93,21 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
         declaration, indexName);
   }
 
+  /**
+   * The compiled {@code name\s*\(\s*\)} anchor patterns, cached per
+   * method name (the fresh-eyes round's perf fold — the compilation
+   * ran per wildcard-bound occurrence site).
+   */
+  private static final java.util.Map<String, java.util.regex.Pattern>
+      NO_ARGUMENT_ANCHORS = java.util.Collections.synchronizedMap(
+          new java.util.HashMap<>());
+
+  private static java.util.regex.Pattern noArgumentPattern(String name) {
+    return NO_ARGUMENT_ANCHORS.computeIfAbsent(name,
+        key -> java.util.regex.Pattern.compile(
+            java.util.regex.Pattern.quote(key) + "\\s*\\(\\s*\\)"));
+  }
+
   /** The masked-source variant of {@link #parseNoArgument} (R2-7). */
   static JavacTypeParameterClause parseNoArgument(
       String masked,
@@ -101,9 +117,7 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
         && !declaration.parameters().isBlank()) {
       return parse(masked, declaration, indexName);
     }
-    java.util.regex.Matcher token = java.util.regex.Pattern
-        .compile(java.util.regex.Pattern.quote(indexName)
-            + "\\s*\\(\\s*\\)")
+    java.util.regex.Matcher token = noArgumentPattern(indexName)
         .matcher(masked);
     int searchFrom = Math.max(0, declaration.start());
     while (token.find(searchFrom)) {
@@ -118,14 +132,13 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       // findAll() first. A match covered by an annotation's span
       // (qualified name or balanced arguments) is skipped and the
       // search resumes past it; the declarator always follows.
-      int covering = coveringAnnotationEnd(masked,
-          declarationBoundary(masked, at), at);
+      int boundary = declarationBoundary(masked, at);
+      int covering = coveringAnnotationEnd(masked, boundary, at);
       if (covering >= 0) {
         searchFrom = covering;
         continue;
       }
-      return clauseFromHeader(
-          masked.substring(declarationBoundary(masked, at), at));
+      return clauseFromHeader(masked.substring(boundary, at));
     }
     return unparsed();
   }

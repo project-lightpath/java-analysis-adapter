@@ -1,7 +1,10 @@
 package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Issue #317/#318 — the T-2/T-3 tiers of the #264 from-scratch
@@ -92,7 +95,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
-      java.util.Set<String> canonicalFqns) {
+      Set<String> canonicalFqns) {
     List<String> namesakes =
         samePackageTopLevelNamesakes(scanner, file, simpleName);
     // R11-2: the count FIRST, canonical duplicates included.
@@ -233,7 +236,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
-      java.util.Set<String> canonicalFqns,
+      Set<String> canonicalFqns,
       List<String> reasons) {
     String relative = relativeClassfilePath(file, simpleName);
     String binaryFqn = (file.packageName().isBlank()
@@ -498,16 +501,22 @@ final class WildcardBindingUniverse {
       String simpleName) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, level));
-    int extendsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
-    boolean implementsClause =
-        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
+        >= 0;
     if (extendsIndex < 0) {
       return implementsClause
           ? WildcardBindingResolution.Verdict.UNPROVABLE
           : null;
     }
     int end = clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      // The malformed order (clauseEnd's -1) or an empty slice: the
+      // clause is UNPARSEABLE — never a fabricated "no hierarchy"
+      // clear (R10-8) and never a negative-width substring (the
+      // fresh-eyes round's crash probe).
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty()) {
@@ -562,10 +571,8 @@ final class WildcardBindingUniverse {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           SourceMetadataScanner.typeHeader(
               resolved.file(), resolved.declaredName()));
-      if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends")
-              >= 0
-          || SourceMetadataScanner.keywordIndexAfter(
-              superHeader, "implements", 0) >= 0) {
+      if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
+          || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return WildcardBindingResolution.Verdict.UNPROVABLE;
       }
     }
@@ -583,14 +590,75 @@ final class WildcardBindingUniverse {
    * never a {@code .}).
    */
   private static int clauseEnd(String header, int extendsIndex) {
-    int implementsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int permitsIndex = positionalPermitsIndex(header, extendsIndex);
+    if (implementsIndex >= 0 && implementsIndex <= extendsIndex) {
+      // The malformed order (`implements` before `extends` —
+      // javac-illegal but textually scanned): the slice is
+      // UNPARSEABLE, never a negative-width substring (the
+      // fresh-eyes round's crash probe).
+      return -1;
+    }
+    int end;
     if (implementsIndex >= 0
         && (permitsIndex < 0 || implementsIndex < permitsIndex)) {
-      return implementsIndex;
+      end = implementsIndex;
+    } else {
+      end = permitsIndex >= 0 ? permitsIndex : header.length();
     }
-    return permitsIndex >= 0 ? permitsIndex : header.length();
+    // The body-opening brace caps the slice: a header whose
+    // type-parameter clause breaks typeHeader's window computation
+    // can INCLUDE the `{` (the DBG4 probe: `class Usage<@Mark(value
+    // = 1 < 2) T> extends Base {`), and typeNames would otherwise
+    // yield `Base {` as one token — the resolution then abstains
+    // over a resolvable superclass. The brace is tracked at the
+    // top-level depths only.
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = extendsIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        return Math.min(end, index);
+      }
+    }
+    return end;
+  }
+
+  /**
+   * The PAREN-SHIELDED top-level keyword index for the rung-4 header
+   * readers (the fresh-eyes round's MAJOR fix): the shared
+   * {@code SourceMetadataScanner.topLevelKeywordIndex} tracks the
+   * angle depth WITHOUT a paren shield, so a legal type-parameter
+   * bound annotation ({@code class Usage<@Mark(value = 1 < 2) T>
+   * extends Base}) poisons the depth and the extends lookup misses
+   * — a fabricated "no hierarchy" clear over a shadowing superclass
+   * (the false-DEFINITE class). This variant reuses the
+   * {@link HeaderDepths} discipline (an angle bracket inside an
+   * annotation argument never touches the generic depth; a bound's
+   * own {@code extends} sits at angle depth ≥ 1 and is skipped) and
+   * requires identifier boundaries at both ends. The shared helper
+   * and its legacy callers are UNTOUCHED (the #283 byte-identity
+   * pins; the divergence is the rung-4 readers' own).
+   */
+  private static int topLevelKeywordIndex(String header, String keyword,
+      int from) {
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = 0; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren != 0 || depths.angle != 0 || index < from
+          || !header.startsWith(keyword, index)) {
+        continue;
+      }
+      boolean leftBounded = index == 0
+          || !Character.isJavaIdentifierPart(header.charAt(index - 1));
+      int after = index + keyword.length();
+      boolean rightBounded = after >= header.length()
+          || !Character.isJavaIdentifierPart(header.charAt(after));
+      if (leftBounded && rightBounded) {
+        return index;
+      }
+    }
+    return -1;
   }
 
   /**
@@ -718,7 +786,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling) {
-    java.util.Set<String> guard = new java.util.HashSet<>();
+    Set<String> guard = new HashSet<>();
     return fullUniverseTypeFile(scanner, file, level, spelling, guard);
   }
 
@@ -727,8 +795,12 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
-      java.util.Set<String> inProgress) {
-    String key = file.path() + "::" + spelling;
+      Set<String> inProgress) {
+    // NIT-1 fold: the declaring LEVEL joins the key — the same
+    // spelling at two levels of one file is a legal non-cyclic shape
+    // (Outer extends Q; Inner extends Q) and must not collide into a
+    // spurious abstention.
+    String key = file.path() + "::" + level + "::" + spelling;
     if (!inProgress.add(key)) {
       return TypeResolution.abstainOf();
     }
@@ -745,7 +817,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
-      java.util.Set<String> inProgress) {
+      Set<String> inProgress) {
     if (spelling.indexOf('.') >= 0) {
       // The T-4 interim boundary: the QUALIFIED head qualification
       // is T-6's (PLAN-319 §2.3(i)); fail closed.
@@ -798,7 +870,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
-      java.util.Set<String> inProgress) {
+      Set<String> inProgress) {
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(scanner, file, level);
     if (chain == null) {
@@ -809,12 +881,11 @@ final class WildcardBindingUniverse {
       String enclosingDeclared =
           SourceMetadataScanner.typeContaining(file, enclosingType.start());
       ResolvedType direct =
-          declaredMemberType(scanner, file, enclosingDeclared, spelling);
+          declaredMemberType(file, enclosingDeclared, spelling);
       if (direct != null) {
         return TypeResolution.hitOf(direct);
       }
-      if (declaredMemberAmbiguous(scanner, file, enclosingDeclared,
-          spelling)) {
+      if (declaredMemberAmbiguous(file, enclosingDeclared, spelling)) {
         return TypeResolution.abstainOf();
       }
       TypeResolution inherited = enclosingInheritedScopeType(scanner, file,
@@ -833,7 +904,6 @@ final class WildcardBindingUniverse {
    * {@link #declaredMemberAmbiguous}).
    */
   private static ResolvedType declaredMemberType(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
       String spelling) {
@@ -854,7 +924,6 @@ final class WildcardBindingUniverse {
 
   /** True when the enclosing level declares DUPLICATE members of the name. */
   private static boolean declaredMemberAmbiguous(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
       String spelling) {
@@ -885,18 +954,22 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
       String spelling,
-      java.util.Set<String> inProgress) {
+      Set<String> inProgress) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, enclosingDeclared));
-    int extendsIndex =
-        SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
-    boolean implementsClause =
-        SourceMetadataScanner.keywordIndexAfter(header, "implements", 0) >= 0;
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
+        >= 0;
     if (extendsIndex < 0) {
       return implementsClause
           ? TypeResolution.abstainOf() : TypeResolution.noneOf();
     }
     int end = clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      // The malformed order (clauseEnd's -1) or an empty slice: the
+      // UNIFORM empty-slice rule abstains (PLAN-319 §2.3).
+      return TypeResolution.abstainOf();
+    }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty()) {
@@ -928,10 +1001,8 @@ final class WildcardBindingUniverse {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           SourceMetadataScanner.typeHeader(
               resolved.file(), resolved.declaredName()));
-      if (SourceMetadataScanner.topLevelKeywordIndex(superHeader, "extends")
-              >= 0
-          || SourceMetadataScanner.keywordIndexAfter(
-              superHeader, "implements", 0) >= 0) {
+      if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
+          || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return TypeResolution.abstainOf();
       }
       return TypeResolution.noneOf();
@@ -1049,7 +1120,7 @@ final class WildcardBindingUniverse {
       chain.add(innermost.name());
       current = innermost;
     }
-    java.util.Collections.reverse(chain);
+    Collections.reverse(chain);
     String pkg = file.packageName();
     return (pkg.isBlank() ? "" : pkg + ".") + String.join(".", chain);
   }
