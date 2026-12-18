@@ -18453,4 +18453,180 @@ final class FrameworkEntrypointFactsTest {
             + "anon gate — an anonymous class is never a bean); facts: "
             + injections);
   }
+
+  // ------------------------------------------------------------------
+  // K197/K198/K201 (#302 D5, thread 4950954389): identifier-ignorable
+  // tolerance on the import matchers — EVERY segment including the
+  // FINAL one. Ignorables are ignored within identifiers (JLS 3.3/3.8;
+  // \u200C is identifier-ignorable AND identifier-part, while U+0301 is
+  // identifier-part but NOT ignorable — a substantive suffix is a
+  // DIFFERENT type and keeps declining).
+  // ------------------------------------------------------------------
+
+  /**
+   * K197 (#302 D5, RED on main — thread 4950954389 ask (i)/(ii)): the
+   * canonical import with an IGNORABLE TAIL
+   * {@code import jakarta.enterprise.inject.Produces\u200C;} is legal
+   * Java and MUST classify canonical — on main the ASCII capture class
+   * stops at \u200C, the whole line is INVISIBLE to the matcher, and
+   * every producer admit dies (the decline-direction lost fact the
+   * bot's ask named). The foreign tail
+   * {@code import other.Produces\u200C;} is a DIFFERENT type's import —
+   * visible post-fix, it declines the simple spelling (normalize-before-
+   * precedence: the identity comparison goes through
+   * normalizeAnnotationText, which strips ignorables).
+   */
+  @Test
+  void k197IgnorableTailImportsResolveCanonically() throws IOException {
+    Path root = quarkusRoot("quarkus-k197/src/main/java");
+    write(root, "demo/Widget197.java", """
+        package demo;
+        public class Widget197 { }
+        """);
+    write(root, "demo/Host197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Host197 {
+          \u0040Produces
+          Widget197 make() { return null; }
+        }
+        """);
+    write(root, "demo/Lookalike197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import other.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Lookalike197 {
+          \u0040Produces
+          Widget197 also() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host197#make")).count(),
+        "the canonical import with an ignorable tail classifies "
+            + "CANONICAL — the producer forms; candidates: "
+            + candidateIds);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Lookalike197#also")).count(),
+        "the FOREIGN import with an ignorable tail is VISIBLE post-fix "
+            + "and declines the simple spelling (a different type's "
+            + "Produces — normalize-before-precedence); candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K198 (#302 D5, RED on main — the issue's EVERY-segment pitfall):
+   * ignorable INTERIOR segments are legal Java
+   * ({@code import jakarta.enterprise.inject.\u200CProduces;} — the
+   * final segment's HEAD; {@code import jakarta.\u200Centerprise...} —
+   * a mid-segment) and MUST classify canonical. The negative control
+   * (thread ask (iii)): {@code import other.ProducesX;} still admits
+   * through the wildcard — over-tolerance must not silently drop
+   * genuine producers.
+   */
+  @Test
+  void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
+    Path root = quarkusRoot("quarkus-k198/src/main/java");
+    write(root, "demo/Widget198.java", """
+        package demo;
+        public class Widget198 { }
+        """);
+    write(root, "demo/Host198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.\u200CProduces;
+        \u0040ApplicationScoped
+        public class Host198 {
+          \u0040Produces
+          Widget198 make() { return null; }
+        }
+        """);
+    write(root, "demo/Mid198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.\u200Centerprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Mid198 {
+          \u0040Produces
+          Widget198 mid() { return null; }
+        }
+        """);
+    write(root, "demo/NegControl198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import other.ProducesX;
+        \u0040ApplicationScoped
+        public class NegControl198 {
+          \u0040Produces
+          Widget198 still() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host198#make")).count(),
+        "the ignorable-headed FINAL segment classifies canonical; "
+            + "candidates: " + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Mid198#mid")).count(),
+        "the ignorable MID segment classifies canonical; candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.NegControl198#still")).count(),
+        "the NEGATIVE CONTROL: import other.ProducesX; still admits "
+            + "through the wildcard (a substantive suffix is a different "
+            + "type — over-tolerance never drops genuine producers); "
+            + "candidates: " + candidateIds);
+  }
+
+  /**
+   * K201 (#302 D5, green pin at the FACT level): the SPACED wildcard
+   * producer import {@code import jakarta . enterprise . inject . * ;}
+   * arms the producer admit exactly like the compact spelling (the
+   * #300 round-2 fold; k143b pins the candidate surface — this cell
+   * pins the full-pipeline FACT: the producer candidate forms AND the
+   * consumer's injection resolves to it).
+   */
+  @Test
+  void k201SpacedWildcardProducerAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k201/src/main/java");
+    write(root, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(root, "demo/SpacedProd201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . enterprise . inject . * ;
+        \u0040ApplicationScoped
+        public class SpacedProd201 {
+          \u0040Produces
+          Widget201 real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer201 {
+          \u0040Inject Widget201 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer201#widget"))
+            .filter(item -> item.callee().startsWith("demo.SpacedProd201#real"))
+            .count(),
+        "the spaced wildcard import binds the canonical annotation at "
+            + "the FACT level — the real producer resolves; facts: "
+            + injections);
+  }
 }
