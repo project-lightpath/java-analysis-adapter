@@ -113,13 +113,24 @@ final class WildcardBindingResolution {
    */
   enum Verdict { PROVEN_CANONICAL, SHADOWED, UNPROVABLE, NOT_WILDCARD_BOUND }
 
-  /** One occurrence site's inputs (the plan's minimal T-1 shape). */
+  /**
+   * One occurrence site's inputs. {@code headerScoped} is rung 2's
+   * legacy scope key (the #246-B guard); {@code inheritedHeaderScoped}
+   * is rung 4's OCCURRENCE-SITE key (the JDK-4901280 rule: at a
+   * class-header occurrence the owner's own inherited members are
+   * NOT in scope — the T-8 lane arms pass divergent keys);
+   * {@code method} is the occurrence's MethodInfo — NULL at every
+   * CLASS-HEADER site (a method's type parameters span the method
+   * body only, JLS 6.3): the rung-2b method arm's sentinel.
+   */
   record Site(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String rawBlock,
-      boolean headerScoped) {}
+      boolean headerScoped,
+      boolean inheritedHeaderScoped,
+      SourceMetadataScannerState.MethodInfo method) {}
 
   /**
    * The per-adjudication answer plus its REASON SNAPSHOT — the

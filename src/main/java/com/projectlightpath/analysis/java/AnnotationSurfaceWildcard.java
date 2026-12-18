@@ -156,7 +156,12 @@ final class AnnotationSurfaceWildcard {
     return WildcardBindingResolution.adjudicate(
         new WildcardBindingResolution.Site(
             scanner, file, owner, rawBlock,
-            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER),
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+            // RED_319 stub (behavior-neutral compile stub per
+            // PLAN-319 §5): the rung-2b method arm and the rung-4
+            // occurrence key are GREEN_319's threading.
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+            null),
         row.simpleName(), AnnotationSurfaceRegistry.canonicalSet(row));
   }
 
