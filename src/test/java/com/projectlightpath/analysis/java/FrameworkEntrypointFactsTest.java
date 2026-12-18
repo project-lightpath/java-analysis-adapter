@@ -13135,11 +13135,22 @@ final class FrameworkEntrypointFactsTest {
         @interface R167 { int value(); }
         """).formatted(String.join(", ", members),
         String.join(" ", declarations)));
+    // CodeRabbit PR-#325 round-6 (the resolved stack-depth thread's
+    // fixture note, sanctioned by its own instruction): the annotations
+    // were spelled `Ann1(1)` — no `@`, and the `@interface` declarations
+    // had no `value()` member — so the lead-cap arm did not verify the
+    // claimed 31-annotation restart over real annotation tokens. Real
+    // annotations now: `@Ann1(1)` with `int value() default 1;` — the
+    // DEFAULT spellings keep the member from matching the METHOD regex
+    // (the abstract `int value();` form is extracted as a spurious
+    // method and, 128-fold, crashed the proxy identity with duplicate
+    // fact IDs — the pre-existing over-approximation is receipted as a
+    // follow-up issue, not fixed here).
     StringBuilder leadPrefix = new StringBuilder();
     StringBuilder leadDecls = new StringBuilder();
     for (int i = 1; i <= 128; i++) {
-      leadPrefix.append("Ann").append(i).append("(1) ");
-      leadDecls.append("@interface Ann").append(i).append(" { }\n");
+      leadPrefix.append("@Ann").append(i).append("(1) ");
+      leadDecls.append("@interface Ann").append(i).append(" { int value() default 1; }\n");
     }
     write(root, "demo/L167.java", ("""
         package demo;

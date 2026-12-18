@@ -121,12 +121,20 @@ final class JavacFrameworkQualifierFamilies {
       return false;
     }
     int after = matchEnd;
-    while (after < masked.length()
-        && Character.isIdentifierIgnorable(masked.charAt(after))) {
-      after++;
+    // CodeRabbit PR-#325 round-6 (CR-19): code-point-aware reads — the
+    // `char` overloads read only the HIGH SURROGATE of a supplementary
+    // character, so a truncated qualified capture ending at one minted
+    // instead of declining (`@missing.Named\uD801\uDC00` returned a
+    // present `missing.Named` family). Skip and test whole code points.
+    while (after < masked.length()) {
+      int point = masked.codePointAt(after);
+      if (!Character.isIdentifierIgnorable(point)) {
+        break;
+      }
+      after += Character.charCount(point);
     }
     if (after < masked.length()
-        && Character.isJavaIdentifierPart(masked.charAt(after))) {
+        && Character.isJavaIdentifierPart(masked.codePointAt(after))) {
       return true;
     }
     return SourceMetadataScannerState.DOT_JOIN_CONTINUATION.matcher(masked)

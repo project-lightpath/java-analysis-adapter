@@ -26,8 +26,12 @@ abstract class SourceMetadataScannerState {
   // compact names of any legal length parse. Above-bound shapes stop
   // mid-name; every NAME-CONSUMING site carries the post-match
   // truncation-decline (TextLayer09, JavacFrameworkQualifierFamilies).
+  // CodeRabbit PR-#325 round-6 (CR-20): the lead tail includes `.` —
+  // a COMPACT dot collapses into it for free (the ASCII and class-literal
+  // variants already do this), so the {0,64} budget counts ws-joins only,
+  // exactly as the invariant below states (`@a.b` + 64 ws-joins parses).
   static final String WS_QUALIFIED_NAME =
-      "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}]*+"
+      "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}.]*+"
           + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{javaJavaIdentifierPart}.]*+){0,64}";
   // The STRIP/DISCOVERY variant keeps the pre-#300 ASCII identifier
   // classes (lead `[A-Za-z_]`, word `\\w` — NO `$`, NO Unicode): the

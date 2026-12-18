@@ -250,6 +250,16 @@ No existing test was edited.
   `Na` — under-mint, safe direction); trailing placement is handled
   everywhere (normalize + cursor skip), and the occurrence matcher's
   JLS classes consume mid-name ignorables whole.
+- **The `$`-truncated strips residual (CR-22, owner ruling 2026-12-18
+  on the CodeRabbit pre-merge Linked-Issues check): WAIVED WITH
+  DEFERRAL** — the owner's rule turns on real-world frequency;
+  source-level `$`-named annotations are vanishingly rare in Spring
+  Boot/Quarkus application code (`$` marks binary names; source
+  spellings use `Outer.Inner`), so full identifier-boundary support in
+  the strips/discovery arms is deferred to #332. The boundary is
+  carried by the occurrence matcher; the two suite-pinned cells
+  (`String@$Ann[]` retention, `@Named$k("y")` undiscoverability) stay
+  green unchanged.
 - **The >31 same-line annotation prefix residual (CR-7, owner ruling
   2026-12-17 on PR #325 thread 4969695889): WAIVED** — the
   {0,31}/{1,31} caps keep the accumulated ws-join stack bounded (the

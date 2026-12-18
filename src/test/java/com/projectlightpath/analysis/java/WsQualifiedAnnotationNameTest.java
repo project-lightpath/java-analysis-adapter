@@ -1176,6 +1176,67 @@ final class WsQualifiedAnnotationNameTest {
             + overDollarNames);
   }
 
+  /**
+   * CodeRabbit PR #325 round-6 (CR-19): the qualified-capture boundary
+   * check reads whole CODE POINTS — a supplementary character (surrogate
+   * pair) at the truncation boundary is an identifier part, so the
+   * truncated qualified capture declines the whole site (the `char`
+   * overloads read only the high surrogate and let
+   * `@missing.Named\uD801\uDC00` mint a present `missing.Named` family).
+   */
+  @Test
+  void supplementaryCharacterAtTheCaptureBoundaryDeclines() {
+    AnnotationInfo namedMirror =
+        new AnnotationInfo("jakarta.inject.Named", Map.of("value", "\"a\""));
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@missing.Named\uD801\uDC00", List.of(), false)
+        .isEmpty(),
+        "a supplementary identifier part continues the qualified name: "
+            + "the truncated capture declines the site (never a present "
+            + "missing.Named family)");
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named\uD801\uDC00(\"a\")",
+            List.of(namedMirror), false)
+        .isEmpty(),
+        "the mirror-present variant declines too (the mirror is never "
+            + "stolen from a later genuine occurrence)");
+    assertTrue(JavacFrameworkQualifierFamilies.qualifiers(
+            null, "@jakarta . inject . Named(\"a\")", List.of(namedMirror), false)
+        .orElseThrow()
+        .contains("Named:a"),
+        "the complete-spelling control still pairs");
+  }
+
+  /**
+   * CodeRabbit PR #325 round-6 (CR-20): a compact dot does not count
+   * against the ws-join limit — the occurrence matcher's lead tail
+   * collapses it (the ASCII and class-literal variants already did), so
+   * `@a.b` + 64 ws-joins parses exactly like the all-ws spelling and the
+   * CAPTURE variant's answer for the same name.
+   */
+  @Test
+  void compactDotDoesNotCountAgainstTheWsJoinLimit() {
+    StringBuilder shape = new StringBuilder("@a.b");
+    for (int index = 0; index < 63; index++) {
+      shape.append(" . s");
+    }
+    shape.append(" . Named");
+    assertEquals(1, SourceMetadataScannerTextLayer09.annotationOccurrences(
+            shape.toString(), "Named").size(),
+        "the compact `.b` collapses into the lead tail: all 64 ws-joins "
+            + "stay inside the bound (the capture variant accepts the "
+            + "same name)");
+    StringBuilder oneTooMany = new StringBuilder("@a.b");
+    for (int index = 0; index < 64; index++) {
+      oneTooMany.append(" . s");
+    }
+    oneTooMany.append(" . Named");
+    assertEquals(List.of(), SourceMetadataScannerTextLayer09.annotationOccurrences(
+            oneTooMany.toString(), "Named"),
+        "65 ws-joins still decline: the budget counts ws-joins only, "
+            + "compact dots are free");
+  }
+
   @Test
   void malformedAtTokenNeverDisturbsTheWalk() {
     AnnotationInfo namedMirror =
