@@ -154,53 +154,85 @@ final class MintArbitration {
           String owner, String rawBlock) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     for (String marker : INJECTION_MARKERS) {
-      // The occurrence short-circuit (k230): FIRST conjunct, before any
-      // import machinery — no simple occurrence of THIS marker, no
-      // admit for it.
-      boolean simplePresent =
-          SourceMetadataScanner.annotationOccurrences(masked, marker).stream()
-              .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
-                      occurrence.source()).equals(marker));
-      if (!simplePresent) {
-        continue;
+      if (wildcardMarkerAdmitted(scanner, file, owner, masked, marker)) {
+        return Optional.of(AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker));
       }
-      AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
-          AnnotationSurfaceRegistry.row(
-              AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker);
-      // The base probe's arms: on-demand membership, (f) explicit
-      // import, (b) same-CU top-level, (a) enclosing-chain member
-      // shadow — consulted directly, never transcribed.
-      if (!AnnotationSurfaceWildcard.canonicalAmbiguity(
-              scanner, row, file, owner, masked)) {
-        continue;
-      }
-      // (c) the inherited member namesake, BODY/IncludingSelf.
-      if (InheritedMemberNames.inheritedMemberTypeNames(
-              scanner, file, owner, true).contains(marker)) {
-        continue;
-      }
-      // (d) the same-package namesake in another SCANNED CU (the walk
-      // includes the requesting CU's own top-level type — already
-      // declined by (b); compact units are missed vacuously, k225).
-      if (!scanner.samePackageTypeCandidates(marker, file).isEmpty()) {
-        continue;
-      }
-      // (e) the single-static TYPE-form import.
-      if (staticImportShadowsSimpleName(scanner, file, marker)) {
-        continue;
-      }
-      // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
-      // potentially relevant import line that the bounded parsers
-      // DROPPED is never proof the marker is unshadowed (an unparsable
-      // import mentions the marker and ends in `;`). Decline, never
-      // admit (the receipted over-approximation: any relevant dropped
-      // line vetoes).
-      if (unparsedImportMentions(file, marker)) {
-        continue;
-      }
-      return Optional.of(row);
     }
     return Optional.empty();
+  }
+
+  /**
+   * One marker's wildcard-admit arms, evaluated INDEPENDENTLY of the
+   * other markers (#340 CR3, thread 4981861813 — extracted from the
+   * arbiter loop, behavior-identical for the admit order). The
+   * occurrence short-circuit (k230) stays FIRST — before any import
+   * machinery; the conjunct order and receipts are the loop's own
+   * (see {@link #arbitratedSimpleInjectAdmit}'s javadoc above).
+   */
+  private static boolean wildcardMarkerAdmitted(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String masked, String marker) {
+    // The occurrence short-circuit (k230): FIRST conjunct, before any
+    // import machinery — no simple occurrence of THIS marker, no
+    // admit for it.
+    boolean simplePresent =
+        SourceMetadataScanner.annotationOccurrences(masked, marker).stream()
+            .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
+                    occurrence.source()).equals(marker));
+    if (!simplePresent) {
+      return false;
+    }
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker);
+    // The base probe's arms: on-demand membership, (f) explicit
+    // import, (b) same-CU top-level, (a) enclosing-chain member
+    // shadow — consulted directly, never transcribed.
+    if (!AnnotationSurfaceWildcard.canonicalAmbiguity(
+            scanner, row, file, owner, masked)) {
+      return false;
+    }
+    // (c) the inherited member namesake, BODY/IncludingSelf.
+    if (InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, owner, true).contains(marker)) {
+      return false;
+    }
+    // (d) the same-package namesake in another SCANNED CU (the walk
+    // includes the requesting CU's own top-level type — already
+    // declined by (b); compact units are missed vacuously, k225).
+    if (!scanner.samePackageTypeCandidates(marker, file).isEmpty()) {
+      return false;
+    }
+    // (e) the single-static TYPE-form import.
+    if (staticImportShadowsSimpleName(scanner, file, marker)) {
+      return false;
+    }
+    // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
+    // potentially relevant import line that the bounded parsers
+    // DROPPED is never proof the marker is unshadowed (an unparsable
+    // import mentions the marker and ends in `;`). Decline, never
+    // admit (the receipted over-approximation: any relevant dropped
+    // line vetoes).
+    return !unparsedImportMentions(file, marker);
+  }
+
+  /**
+   * #340 CR3 (thread 4981861813): the per-marker Resource binding
+   * decision computed FOR the Resource marker itself — never derived
+   * from the admitting row (a mixed {@code @Inject @Resource} or
+   * {@code @Autowired @Resource} site admits through the EARLIER
+   * marker, but the wildcard-bound {@code @Resource} still binds
+   * canonically and keeps its default resource name). Shares the
+   * arbiter's exact arms (the drift rule) over the SAME masked view.
+   */
+  static boolean wildcardResourceAdmitted(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    return wildcardMarkerAdmitted(scanner, file, owner,
+        SourceMetadataScanner.maskAnnotationArguments(rawBlock), "Resource");
   }
 
   /**

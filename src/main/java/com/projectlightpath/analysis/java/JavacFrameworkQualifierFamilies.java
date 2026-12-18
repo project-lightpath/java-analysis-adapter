@@ -175,15 +175,18 @@ final class JavacFrameworkQualifierFamilies {
 
   /**
    * Qualifier table plus the injection enrichment derivations. The
-   * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563)
-   * carries the mint site's per-marker Resource binding decision: the
-   * wildcard-path arbiter admitted the point through the Resource row,
-   * so the simple spelling IS canonically bound even though
+   * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563;
+   * recomputed independently #340 CR3, thread 4981861813) carries the
+   * mint site's per-marker Resource binding decision: the WILDCARD
+   * binding is canonically bound even though
    * {@code hasCanonicalResourceAnnotation} alone cannot see a
    * wildcard-bound spelling — the flag ORs into the default-name
-   * enrichment's Resource conjunct. It is computed from the arbiter's
-   * row (never inferred for Inject or Autowired admits) and defaults
-   * to {@code false} at every other caller.
+   * enrichment's Resource conjunct. It is computed FOR the Resource
+   * marker itself ({@link MintArbitration#wildcardResourceAdmitted}),
+   * at BOTH mint sites, independent of which marker admitted the
+   * point (a mixed {@code @Inject @Resource} declaration keeps the
+   * default name), and defaults to {@code false} at every other
+   * caller.
    */
   static Optional<List<String>> injectionQualifiers(
       SourceMetadataScannerState.SourceFile file,

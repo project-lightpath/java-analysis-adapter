@@ -24,18 +24,13 @@ final class InjectionMemberScanning {
   private InjectionMemberScanning() {}
 
   /**
-   * #340 CR1 (thread 4980952563): the mint site's per-marker Resource
-   * binding decision — TRUE when the wildcard-path arbiter admitted the
-   * point through the RESOURCE row (never inferred for Inject or
-   * Autowired admits). A PMD-forced helper (behavior-identical inline
-   * extraction: methodInjectionPoints crossed the CognitiveComplexity
-   * threshold when the flag landed — receipted in the commit message).
+   * #340 CR3 (thread 4981861813): the mint sites' per-marker Resource
+   * binding decision moved to MintArbitration
+   * ({@link MintArbitration#wildcardResourceAdmitted}) — computed FOR
+   * the Resource marker itself, independent of which marker admitted
+   * the point (the former row-derived helper lived here and dropped
+   * the default name whenever Inject or Autowired admitted first).
    */
-  private static boolean wildcardResourceAdmitsMarker(
-      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow) {
-    return wildcardRow.isPresent()
-        && "Resource".equals(wildcardRow.orElseThrow().simpleName());
-  }
 
   /**
    * #340 CR2 (thread 4981606948): whether the WILDCARD-admission
@@ -170,16 +165,19 @@ final class InjectionMemberScanning {
       // Issue #197 slice 1: the decline is authoritative (fail closed,
       // no textual re-guess); the field arity is unknown (*).
       // #340 CR1 (thread 4980952563): the per-marker Resource binding
-      // decision rides to the qualifier enrichment — a wildcard-admit
-      // through the Resource row keeps the default resource name
-      // (never inferred for Inject/Autowired admits).
+      // decision rides to the qualifier enrichment. #340 CR3 (thread
+      // 4981861813): computed FOR the Resource marker itself
+      // (wildcardResourceAdmitted) — never derived from the admitting
+      // row, so a mixed @Inject @Resource field keeps the default
+      // resource name under dual wildcards.
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
               file, annotations,
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
-              wildcardResourceAdmitsMarker(wildcardRow));
+              MintArbitration.wildcardResourceAdmitted(
+                  scanner, file, owner, annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -257,7 +255,9 @@ final class InjectionMemberScanning {
         // closed, no textual re-guess); member- and parameter-level
         // declines both attach to the point, member-level first.
         // #340 CR1 (thread 4980952563): the per-marker Resource
-        // binding decision (the field site's twin).
+        // binding decision (the field site's twin). #340 CR3 (thread
+        // 4981861813): computed FOR the Resource marker itself —
+        // never derived from the admitting row.
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
                 file, method.annotationBlock(),
@@ -266,7 +266,8 @@ final class InjectionMemberScanning {
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
                 method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
-                wildcardResourceAdmitsMarker(wildcardRow));
+                MintArbitration.wildcardResourceAdmitted(
+                    scanner, file, owner, method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));
