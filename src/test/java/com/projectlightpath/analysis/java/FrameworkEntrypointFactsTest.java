@@ -16545,4 +16545,184 @@ final class FrameworkEntrypointFactsTest {
             + "the whitespace-qualified carrier's arguments; facts: "
             + injections);
   }
+
+  // ------------------------------------------------------------------
+  // #301 (243-B, PLAN-301 D5): the inherited member-type shadow at the
+  // shared admit decision. Cells C8-C10 (RED on main) + C13 (boundary
+  // pin). Probe receipts P2/P3 (run on main, 2026-12-17): the direct
+  // mint path admitted shadowed simple spellings pre-fix.
+  // ------------------------------------------------------------------
+
+  /**
+   * C8 (#301 D5, RED on main — probe P2): a member annotation type named
+   * {@code Observes} INHERITED from a superclass shadows the single-type
+   * import at the child's parameter-list occurrence (JLS 6.4.1: inherited
+   * member types sit above single-type imports in the 6.5 precedence
+   * order). The simple spelling binds to {@code demo.Top301a.Observes} —
+   * a lookalike — so the child bean's observer declines. The direct mint
+   * path (addMatchingMechanisms) admitted it on the occurrence scan alone
+   * at main; the inherited arm of the shared admit decision blanks it.
+   */
+  @Test
+  void inheritedObservesNamesakeDirectMintDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301a/src/main/java");
+    write(root, "demo/Top301a.java", """
+        package demo;
+        public class Top301a {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Child301a.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301a extends Top301a {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Child301a#onEvt").isEmpty(),
+        "the INHERITED member namesake shadows the import at the body "
+            + "occurrence — the simple spelling is a lookalike and the "
+            + "observer declines (JLS 6.4.1); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C9 (#301 D5, RED on main — probe P3, the K196 per-occurrence rule):
+   * one method carries BOTH a qualified {@code @jakarta...Observes} and a
+   * shadowed simple {@code @Observes}. Blanking is PER-OCCURRENCE, never
+   * per-method: the qualified occurrence keeps the fact (certainty
+   * asserted), while a simple-only sibling method declines.
+   */
+  @Test
+  void qualifiedObservesSurvivesShadowedSimpleOccurrence() throws IOException {
+    Path root = quarkusRoot("quarkus-301b/src/main/java");
+    write(root, "demo/Top301b.java", """
+        package demo;
+        public class Top301b {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Child301b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301b extends Top301b {
+          void onEvt(@jakarta.enterprise.event.Observes String e,
+              @Observes Integer f) { }
+          void onSimpleOnly(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301b#onEvt").size(),
+        "the QUALIFIED occurrence survives the blanking — the method keeps "
+            + "its observer fact (per-occurrence, K196); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301b#onEvt").certainty(),
+        "the kept fact's certainty is asserted, never prose; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301b#onSimpleOnly").isEmpty(),
+        "the simple-only method's occurrence is blanked by the inherited "
+            + "namesake — a lookalike, no fact; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C10 (#301 D5, RED on main — the witness-channel arm): an abstract
+   * bean-annotated base whose simple {@code @Observes} is shadowed by a
+   * member type inherited from ITS OWN superclass contributes NO observer
+   * key — the witness declines and no inherited fact emits through the
+   * child bean — while the qualified-spelling control on the same base
+   * still witnesses.
+   */
+  @Test
+  void inheritedObservesNamesakeWitnessDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301c/src/main/java");
+    write(root, "demo/Top301c.java", """
+        package demo;
+        public class Top301c {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Mid301c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Mid301c extends Top301c {
+          void onEvt(@Observes String e) { }
+          void onQual(@jakarta.enterprise.event.Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301c extends Mid301c { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Mid301c#onEvt").isEmpty(),
+        "the base's simple @Observes is shadowed by the member type "
+            + "inherited from Top301c — no observer key, no witness, no "
+            + "inherited fact through the child bean; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Mid301c#onQual").size(),
+        "the QUALIFIED-spelling control still witnesses through the "
+            + "child bean; facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Mid301c#onQual").certainty(),
+        "the control's certainty is asserted; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C13 (#301 D5 boundary, PIN — passes at main and post-GREEN): the
+   * veto site's class-HEADER block keeps the HEADER scope — the
+   * ENCLOSING-CHAIN-ONLY inherited arm, inert for a top-level subclass —
+   * per the recorded #226-legacy ruling (InheritedSuperclassResolution:
+   * "the type's own superclass is ... not yet in scope" at
+   * class-annotation sites, JDK-4901280). A subclass whose header carries
+   * a simple {@code @Vetoed} while a member type named {@code Vetoed} is
+   * inherited from its superclass STAYS VETOED: its own observer never
+   * mints. Reddens only if the veto site's scope is flipped to BODY
+   * (mutation P11(j)) — which would blank the veto and fabricate a bean.
+   */
+  @Test
+  void inheritedNamesakeVetoedHeaderStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-301d/src/main/java");
+    write(root, "demo/Top301d.java", """
+        package demo;
+        public class Top301d {
+          public @interface Vetoed { }
+        }
+        """);
+    write(root, "demo/Child301d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        @Vetoed
+        public class Child301d extends Top301d {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Child301d#onEvt").isEmpty(),
+        "the header spelling binds to the import (the inherited namesake "
+            + "is not in scope at the class-annotation site, the recorded "
+            + "#226-legacy boundary) — the veto stands and the observer "
+            + "declines; facts: " + facts.frameworkFacts());
+  }
 }
+
