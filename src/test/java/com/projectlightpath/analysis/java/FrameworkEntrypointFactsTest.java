@@ -18629,4 +18629,848 @@ final class FrameworkEntrypointFactsTest {
             + "the FACT level — the real producer resolves; facts: "
             + injections);
   }
+
+  // ------------------------------------------------------------------
+  // #302 D1 — the WILDCARD-PATH SIMPLE-ADMIT ARBITER at the field/method
+  // mint (registry consult ∨ arbiter). JLS 6.4.1 precedence: on-demand
+  // import < same-package type in another CU < single-type import <
+  // same-CU type and inherited member types. A wildcard-bound simple
+  // @Inject admits ONLY when no conjunct of the six shadows it; the
+  // constructor mint stays REGISTRY-ONLY (the K119 ruling).
+  // ------------------------------------------------------------------
+
+  /**
+   * K222 (#302 D1, RED on main — the arbiter's head cell): a
+   * wildcard-bound simple marker occurrence ADMITS at the field/method
+   * mint — `import jakarta.inject.*;` + a simple `@Inject` field on an
+   * Arc bean candidate. On main the registry consult admits ONLY through
+   * a canonical SINGLE-TYPE import — the wildcard-bound shape never
+   * mints (the decline-direction lost fact this PR recovers). The
+   * per-marker gate: Inject, Resource, and Autowired each admit through
+   * their row's canonical on-demand package, and the wildcard-admit mint
+   * carries the DEDICATED visibility marker under the
+   * javacInjectionWildcard attribute family (never the fail-closed
+   * qualifierAbstention slot — the #202 caps fire exactly as before).
+   */
+  @Test
+  void k222WildcardBoundSimpleMarkerAdmitsPerMarker() throws IOException {
+    Path root = quarkusRoot("quarkus-k222/src/main/java");
+    write(root, "demo/Widget222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget222 { }
+        """);
+    write(root, "demo/InjectHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class InjectHost222 {
+          \u0040Inject Widget222 widget;
+          \u0040Inject void take(Widget222 w) { }
+        }
+        """);
+    write(root, "demo/ResourceHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.annotation.*;
+        \u0040ApplicationScoped
+        public class ResourceHost222 {
+          \u0040Resource Widget222 widget;
+        }
+        """);
+    write(root, "demo/AutowiredHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import org.springframework.beans.factory.annotation.*;
+        \u0040ApplicationScoped
+        public class AutowiredHost222 {
+          \u0040Autowired Widget222 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#"))
+            .count(),
+        "the wildcard-bound simple @Inject admits at BOTH the field and "
+            + "the method mint (jakarta.inject.* is the row's canonical "
+            + "on-demand package); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("ResourceHost222#widget"))
+            .count(),
+        "the wildcard-bound simple @Resource admits (jakarta.annotation.*);"
+            + " facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("AutowiredHost222#widget"))
+            .count(),
+        "the wildcard-bound simple @Autowired admits (its row's canonical "
+            + "on-demand package); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "injection_wildcard_ambiguous"
+                .equals(evidence.attributes().get("javacInjectionWildcard"))),
+        "the wildcard-admit mint carries the DEDICATED visibility marker "
+            + "under the javacInjectionWildcard family (never the "
+            + "fail-closed qualifierAbstention slot); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacQualifierAbstention")),
+        "the marker never masquerades as a qualifier decline (the "
+            + "coexistence rule: the qualifierAbstention slot stays "
+            + "absent when no qualifier declined); facts: " + injections);
+  }
+
+  /**
+   * K202 (#302 D1, RED on main — the staticImportShadows harness, the
+   * member-static arm): `import static x.Inject.REGION;` imports the
+   * NAME REGION, never the type Inject (JLS 7.5.3) — it neither shadows
+   * nor conflicts on the simple name, and the wildcard-bound `@Inject`
+   * ADMITS VACUOUSLY (invisible to every import matcher today — the
+   * cell pins that vacuity so a future extractImportedNames widening
+   * cannot silently flip it).
+   */
+  @Test
+  void k202MemberStaticImportAdmitsVacuously() throws IOException {
+    Path root = quarkusRoot("quarkus-k202/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202 { }
+        """);
+    write(root, "demo/Host202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.REGION;
+        \u0040ApplicationScoped
+        public class Host202 {
+          \u0040Inject Widget202 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202#widget"))
+            .count(),
+        "the member-static import (import static x.Inject.REGION;) "
+            + "imports the NAME REGION, never the type — the wildcard-"
+            + "bound @Inject admits vacuously; facts: " + injections);
+  }
+
+  /**
+   * K202b (#302 D1, RED on main — the staticImportShadows harness, the
+   * on-demand-static arm): `import static x.Inject.*;` NEVER shadows
+   * (JLS 6.4.1: an on-demand static import is below every declared
+   * type) — the wildcard-bound `@Inject` ADMITS VACUOUSLY.
+   */
+  @Test
+  void k202bStaticOnDemandImportAdmitsVacuously() throws IOException {
+    Path root = quarkusRoot("quarkus-k202b/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget202b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202b { }
+        """);
+    write(root, "demo/Host202b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.*;
+        \u0040ApplicationScoped
+        public class Host202b {
+          \u0040Inject Widget202b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202b#widget"))
+            .count(),
+        "the static-on-demand import NEVER shadows (JLS 6.4.1) — the "
+            + "wildcard-bound @Inject admits vacuously; facts: "
+            + injections);
+  }
+
+  /**
+   * K203 (#302 D1 — the staticImportShadows harness, the TYPE-form
+   * arm): `import static x.Outer203.Inject;` imports the TYPE Inject
+   * (a single-static import of a member type, JLS 7.5.3/6.4.1) — it
+   * shadows the on-demand import, and the simple `@Inject` DECLINES.
+   * The dedicated probe in MintArbitration (extractImportedNames is
+   * INVISIBLE to every `import static` form — the REVIEW_302_2
+   * finding-1 run receipt) carries the family's inter-segment
+   * `\s*\.\s*` alternation, so the SPACED spelling declines too.
+   */
+  @Test
+  void k203SingleStaticTypeFormImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k203/src/main/java");
+    write(root, "x/Outer203.java", """
+        package x;
+        public class Outer203 {
+          public static class Inject { }
+        }
+        """);
+    write(root, "demo/Widget203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget203 { }
+        """);
+    write(root, "demo/Host203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer203.Inject;
+        \u0040ApplicationScoped
+        public class Host203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
+    write(root, "demo/SpacedHost203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x . Outer203 . Inject ;
+        \u0040ApplicationScoped
+        public class SpacedHost203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host203#widget"))
+            .count(),
+        "the single-static TYPE-form import shadows the on-demand import "
+            + "(JLS 6.4.1) — the simple @Inject declines; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("SpacedHost203#widget"))
+            .count(),
+        "the SPACED single-static TYPE-form spelling (import static x . "
+            + "Outer203 . Inject ;) is legal Java and declines exactly "
+            + "like the compact form (the family's inter-segment "
+            + "alternation — REVIEW_302_3 finding 3); facts: "
+            + injections);
+  }
+
+  /**
+   * K203b (#302 D1 — conjunct (f)): a FOREIGN single-type import of the
+   * simple name (`import other.Inject;`) provably wins the binding over
+   * the on-demand import (JLS 6.4.1) — the wildcard-bound simple
+   * `@Inject` DECLINES, no admit, no marker.
+   */
+  @Test
+  void k203bForeignSingleTypeImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k203b/src/main/java");
+    write(root, "other/Inject.java", """
+        package other;
+        public class Inject { }
+        """);
+    write(root, "demo/Widget203b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget203b { }
+        """);
+    write(root, "demo/Host203b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import other.Inject;
+        \u0040ApplicationScoped
+        public class Host203b {
+          \u0040Inject Widget203b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host203b#widget"))
+            .count(),
+        "the foreign single-type import provably wins the binding (JLS "
+            + "6.4.1: single-type beats on-demand) — the wildcard-bound "
+            + "simple @Inject declines; facts: " + injections);
+  }
+
+  /**
+   * K205 (#302 D1, gap cell): the SPACED canonical single-type import
+   * `import jakarta . inject . Inject ;` resolves like the compact
+   * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
+   * through the REGISTRY path (no arbiter, no marker).
+   */
+  @Test
+  void k205SpacedCanonicalSingleTypeInjectAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205/src/main/java");
+    write(root, "demo/Widget205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205 { }
+        """);
+    write(root, "demo/Host205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject ;
+        \u0040ApplicationScoped
+        public class Host205 {
+          \u0040Inject Widget205 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .count(),
+        "the spaced canonical single-type import admits through the "
+            + "REGISTRY path (canonical ⇒ trusted, unmarked); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacInjectionWildcard")),
+        "the canonical-path admit carries NO wildcard marker; facts: "
+            + injections);
+  }
+
+  /**
+   * K205b (#302 D1, gap cell): the spaced canonical single-type import
+   * with an IGNORABLE TAIL `import jakarta . inject . Inject\u200C;`
+   * classifies canonical (the #302 D5 ignorable-tolerant segment
+   * classes + normalize-before-precedence) and admits through the
+   * REGISTRY path unmarked.
+   */
+  @Test
+  void k205bSpacedCanonicalInjectIgnorableTailAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205b/src/main/java");
+    write(root, "demo/Widget205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205b { }
+        """);
+    write(root, "demo/Host205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject\u200C;
+        \u0040ApplicationScoped
+        public class Host205b {
+          \u0040Inject Widget205b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205b#widget"))
+            .count(),
+        "the ignorable-tailed canonical single-type import classifies "
+            + "CANONICAL (D5) and admits unmarked; facts: " + injections);
+  }
+
+  /**
+   * K206 (#302 D1, boundary tails — the two JLS readings the plan's
+   * round-1 finding 2 corrected): (1) a same-package type named Inject
+   * in ANOTHER scanned CU + a canonical SINGLE-TYPE import of the same
+   * simple name — the import SHADOWS the same-package type (JLS 6.4.1,
+   * legal Java, the import wins) → the canonical path ADMITS; no
+   * same-package conjunct belongs on the canonical path. (2) a
+   * canonical single-type import beside a single-static import of the
+   * same simple TYPE name is the COMPILE CONFLICT (JLS 7.5.1/6.4.1, the
+   * §11.2 record) — outside the compilable-input contract; the pin
+   * records that the canonical path's admit stands (the conflict shape
+   * is declined by javac itself long before any binding question).
+   */
+  @Test
+  void k206BoundaryTailsSamePackageAndConflictShapes() throws IOException {
+    Path root = quarkusRoot("quarkus-k206/src/main/java");
+    write(root, "demo/Inject.java", """
+        package demo;
+        public class Inject { }
+        """);
+    write(root, "demo/Widget206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget206 { }
+        """);
+    write(root, "demo/Host206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Host206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "demo/Conflict206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import static x.Outer206.Inject;
+        \u0040ApplicationScoped
+        public class Conflict206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "x/Outer206.java", """
+        package x;
+        public class Outer206 {
+          public static class Inject { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host206#widget"))
+            .count(),
+        "the canonical single-type import SHADOWS the same-package type "
+            + "(JLS 6.4.1 — the import wins, legal Java) → the canonical "
+            + "path admits; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Conflict206#widget"))
+            .count(),
+        "the §11.2 compile-conflict shape (single-type + single-static "
+            + "import of the same simple TYPE name — javac rejects the "
+            + "CU) is outside the compilable contract; the canonical "
+            + "path's admit stands, RECEIPTED here, never silently "
+            + "declined; facts: " + injections);
+  }
+
+  /**
+   * K207 (#302 D1, gap cell — conjunct (c)'s accessibility read): a
+   * PRIVATE member type named Inject in the superclass is NOT inherited
+   * (JLS 8.2) — it cannot shadow the on-demand import, and the
+   * wildcard-bound simple `@Inject` ADMITS. The holder-kind read
+   * (thread 4950954419 producer half): accessibility reads the HOLDER's
+   * kind and the member's modifiers, never the member's own kind.
+   */
+  @Test
+  void k207InaccessibleMemberTypeDoesNotShadow() throws IOException {
+    Path root = quarkusRoot("quarkus-k207/src/main/java");
+    write(root, "base/Base207.java", """
+        package base;
+        public class Base207 {
+          private \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget207 { }
+        """);
+    write(root, "demo/Host207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host207 extends base.Base207 {
+          \u0040Inject Widget207 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host207#widget"))
+            .count(),
+        "a PRIVATE member type is not inherited (JLS 8.2) — it cannot "
+            + "shadow the on-demand import; the wildcard-bound @Inject "
+            + "admits; facts: " + injections);
+  }
+
+  /**
+   * K209 (#302 D1 — the implicitly-public interface-member arm): a
+   * member type named Inject declared in an enclosing INTERFACE is
+   * implicitly public (JLS 9.5) — it is a REAL namesake in the owner's
+   * enclosing chain and SHADOWS the on-demand import: the
+   * wildcard-bound simple `@Inject` DECLINES (the holder's kind makes
+   * the member bindable — the holder-vs-member read the 4950954419
+   * producer half carries).
+   */
+  @Test
+  void k209ImplicitInterfaceMemberTypeShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k209/src/main/java");
+    write(root, "demo/Widget209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget209 { }
+        """);
+    write(root, "demo/Holder209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public interface Holder209 {
+          \u0040interface Inject { }
+          \u0040ApplicationScoped
+          class Host209 {
+            \u0040Inject Widget209 widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host209#widget"))
+            .count(),
+        "the interface-held member type (implicitly public, JLS 9.5) is "
+            + "a REAL namesake in the enclosing chain — it shadows the "
+            + "on-demand import; facts: " + injections);
+  }
+
+  /**
+   * K209u (#302 D1 — the unit half of the implicitly-public read): a
+   * PUBLIC member type named Inject in a CROSS-PACKAGE superclass IS
+   * inherited (JLS 8.2 — public members inherit across packages) and
+   * SHADOWS the on-demand import: the wildcard-bound simple `@Inject`
+   * DECLINES. The private twin (k207) admits — the accessibility
+   * conjunct reads the member's modifiers through the inherited walk,
+   * the holder-vs-member discipline.
+   */
+  @Test
+  void k209UnitPinsImplicitPublicInterfaceMembers() throws IOException {
+    Path root = quarkusRoot("quarkus-k209u/src/main/java");
+    write(root, "base/Base209u.java", """
+        package base;
+        public class Base209u {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget209u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget209u { }
+        """);
+    write(root, "demo/Host209u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host209u extends base.Base209u {
+          \u0040Inject Widget209u widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host209u#widget"))
+            .count(),
+        "the PUBLIC cross-package member type IS inherited (JLS 8.2) and "
+            + "shadows the on-demand import — the wildcard admit must "
+            + "NOT fire; facts: " + injections);
+  }
+
+  /**
+   * K210 (#302 D1, gap cell — conjunct (e)'s member-kind resolution):
+   * `import static demo.Fields210.Inject;` where Fields210 is IN THE
+   * SCAN and its Inject is a static FIELD — the single-static import
+   * names a FIELD, never a type (JLS 6.5.2: a field import does not
+   * bind in the type context of `@Inject`) — the veto does NOT fire and
+   * the wildcard-bound `@Inject` ADMITS.
+   */
+  @Test
+  void k210FieldOnlySelfImportDoesNotVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k210/src/main/java");
+    write(root, "demo/Fields210.java", """
+        package demo;
+        public class Fields210 {
+          public static final String Inject = "x";
+        }
+        """);
+    write(root, "demo/Widget210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget210 { }
+        """);
+    write(root, "demo/Host210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Fields210.Inject;
+        \u0040ApplicationScoped
+        public class Host210 {
+          \u0040Inject Widget210 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host210#widget"))
+            .count(),
+        "the in-scan FIELD-form single-static import does not veto — a "
+            + "field import never binds the type context (JLS 6.5.2); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K210u (#302 D1 — the unit half of the member-kind resolution
+   * order): the in-scan TYPE-form single-static import
+   * (`import static demo.Types210u.Inject;` where the holder declares a
+   * member TYPE named Inject) VETOES — the kind resolution finds the
+   * type member and the wildcard admit declines; the UNRESOLVED holder
+   * (`import static notscanned.Outer.Inject;`) is textually
+   * indistinguishable from the type form and declines too — the
+   * RECEIPTED decline-direction residual (a lost fact, never a
+   * fabrication).
+   */
+  @Test
+  void k210UnitPinsSameFileOrder() throws IOException {
+    Path root = quarkusRoot("quarkus-k210u/src/main/java");
+    write(root, "demo/Types210u.java", """
+        package demo;
+        public class Types210u {
+          public static class Inject { }
+        }
+        """);
+    write(root, "demo/Widget210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget210u { }
+        """);
+    write(root, "demo/TypeHost210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Types210u.Inject;
+        \u0040ApplicationScoped
+        public class TypeHost210u {
+          \u0040Inject Widget210u widget;
+        }
+        """);
+    write(root, "demo/ForeignHost210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static notscanned.Outer.Inject;
+        \u0040ApplicationScoped
+        public class ForeignHost210u {
+          \u0040Inject Widget210u widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("TypeHost210u#widget"))
+            .count(),
+        "the in-scan TYPE-form single-static import vetoes the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("ForeignHost210u#widget"))
+            .count(),
+        "the UNRESOLVED holder declines too — textually "
+            + "indistinguishable from the type form, the RECEIPTED "
+            + "decline-direction residual; facts: " + injections);
+  }
+
+  /**
+   * K230 (#302 D1 — the occurrence short-circuit probe): the arbiter's
+   * FIRST conjunct is the simple-occurrence probe over the masked
+   * block — a block with NO marker occurrence (qualified-only, or none
+   * at all) short-circuits before any import machinery runs: no admit,
+   * no marker, no crash. The QUALIFIED spelling is the registry's
+   * business (canonical qualified admits unmarked).
+   */
+  @Test
+  void k230OccurrenceShortCircuitProbe() throws IOException {
+    Path root = quarkusRoot("quarkus-k230/src/main/java");
+    write(root, "demo/Widget230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget230 { }
+        """);
+    write(root, "demo/QualifiedHost230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class QualifiedHost230 {
+          \u0040jakarta.inject.Inject Widget230 widget;
+        }
+        """);
+    write(root, "demo/BareHost230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class BareHost230 {
+          Widget230 plain;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("QualifiedHost230#widget"))
+            .count(),
+        "the QUALIFIED spelling admits through the registry path (the "
+            + "arbiter's simple-occurrence probe short-circuits — no "
+            + "conjunct work); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("QualifiedHost230#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacInjectionWildcard")),
+        "the qualified admit carries NO wildcard marker; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("BareHost230#"))
+            .count(),
+        "no marker occurrence, no mint; facts: " + injections);
+  }
+
+  /**
+   * K204 (#302 D1 — the WILDCARD-IMPORT ADMIT-CONTROL arm the issue
+   * routes here; the reject arm's IGNORABLE_TOLERANT_TAIL production
+   * is #300's — the k226 pattern): the ignorable-tailed marker
+   * identifier `@Inject\u200C` is the SAME annotation as `@Inject`
+   * (JLS 3.3/3.8 — ignorables are ignored within identifiers) — the
+   * occurrence matcher's normalized head admits it, and the
+   * wildcard-bound mint ADMITS (the arbiter's occurrence probe sees
+   * the normalized `@Inject` head).
+   */
+  @Test
+  void k204IgnorableTailedIdentifierWildcardAdmitControl() throws IOException {
+    Path root = quarkusRoot("quarkus-k204/src/main/java");
+    write(root, "demo/Widget204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget204 { }
+        """);
+    write(root, "demo/Host204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host204 {
+          \u0040Inject\u200C Widget204 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host204#widget"))
+            .count(),
+        "the ignorable-tailed @Inject\\u200C occurrence is the SAME "
+            + "annotation as @Inject — the wildcard-bound mint admits "
+            + "(the k226 reject-arm production stays #300's); facts: "
+            + injections);
+  }
+
+  /**
+   * K225 (#302 D1 — the compact-sibling probe of conjunct (d), JEP
+   * 512): a compact sibling unit named Inject.java in the unnamed
+   * package satisfies all three isCompactUnit gates (implicit-class
+   * name from the file base name, release 25, unenclosed member
+   * content) — its implicitly declared class is NEVER a package-level
+   * type for a sibling compilation unit (the javac-probed compact
+   * mirror precedent, #266 CR2-4): the wildcard-bound `@Inject` ADMITS.
+   * Run-probed; if a compact unit ever leaks into the same-package
+   * walk, the arbiter's conjunct (d) gates it (the isCompactUnit
+   * filter).
+   */
+  @Test
+  void k225CompactSiblingUnitDoesNotBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k225/src/main/java");
+    // Compact (implicit-class) files carry NO package declaration —
+    // the whole k225 fixture rides the DEFAULT package (the k154
+    // precedent), and the analysis runs at release 25 (the second
+    // isCompactUnit gate).
+    write(root, "Widget225.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget225 { }
+        """);
+    write(root, "Inject.java", """
+        void main() { }
+        """);
+    write(root, "Host225.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host225 {
+          \u0040Inject Widget225 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host225#widget"))
+            .count(),
+        "the compact sibling unit's implicit class is NEVER a "
+            + "package-level type for a sibling CU (the javac-probed "
+            + "mirror precedent) — the wildcard-bound @Inject admits; "
+            + "facts: " + injections);
+  }
 }
