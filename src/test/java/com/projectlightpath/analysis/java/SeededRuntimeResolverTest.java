@@ -44,6 +44,66 @@ class SeededRuntimeResolverTest {
     assertEquals(3, keys.size(), keys.toString());
   }
 
+  // RED_328_00 (characterization, PLAN-328 F5a): an OPTIONAL transitive of
+  // a seeded dependency is pruned from the resolved set — the open cell
+  // next to s1 (scope) and the exclusion cells; must stay true across the
+  // Resolver 1.9.25 → 2.0.27 migration (the selector chain's
+  // OptionalDependencySelector member is load-bearing).
+  @Test
+  void s1bOptionalTransitivePruned() throws IOException {
+    MavenEvidenceTestEnvironment isolated = MavenEvidenceTestEnvironment.freshWithPom("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <dependencies>
+            <dependency><groupId>com.example</groupId><artifactId>direct-opt</artifactId><version>1.0.0</version><scope>runtime</scope></dependency>
+          </dependencies>
+        </project>
+        """);
+    MavenEvidenceTestEnvironment.seedArtifact(
+        isolated.seededRepository(), "com.example", "direct-opt", "1.0.0", "",
+        "<dependencies><dependency><groupId>com.example</groupId>"
+            + "<artifactId>transitive</artifactId><version>1.0.0</version>"
+            + "<optional>true</optional></dependency></dependencies>");
+    List<String> keys = SeededRuntimeResolver.resolveRuntimeArtifacts(
+        List.of(new MavenProjectPoms.MavenDependency(
+            "com.example", "direct-opt", "1.0.0", "", "jar", "runtime", List.of())),
+        Path.of(MavenEvidenceTestEnvironment.canonical(isolated.seededRepository())))
+        .stream().map(artifact -> key(artifact.coordinate())).toList();
+    assertEquals(List.of("com.example:direct-opt:1.0.0:"), keys, keys.toString());
+  }
+
+  // RED_328_00 (characterization, PLAN-328 F5b): a DEPENDENCY-DESCRIPTOR
+  // repository (a seeded artifact's POM declaring a remote <repositories>
+  // entry) is ignored — resolution stays purely offline/local and still
+  // succeeds; pins session.setIgnoreArtifactDescriptorRepositories across
+  // the migration. The bogus URL would fail loudly if ever consulted.
+  @Test
+  void s1cDescriptorRepositoryIgnored() throws IOException {
+    MavenEvidenceTestEnvironment isolated = MavenEvidenceTestEnvironment.freshWithPom("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <dependencies>
+            <dependency><groupId>com.example</groupId><artifactId>direct-remote</artifactId><version>1.0.0</version><scope>runtime</scope></dependency>
+          </dependencies>
+        </project>
+        """);
+    MavenEvidenceTestEnvironment.seedArtifact(
+        isolated.seededRepository(), "com.example", "direct-remote", "1.0.0", "",
+        "<repositories><repository><id>bogus</id>"
+            + "<url>https://198.51.100.7:9/unreachable</url></repository></repositories>"
+            + "<dependencies><dependency><groupId>com.example</groupId>"
+            + "<artifactId>transitive</artifactId><version>1.0.0</version>"
+            + "</dependency></dependencies>");
+    List<String> keys = SeededRuntimeResolver.resolveRuntimeArtifacts(
+        List.of(new MavenProjectPoms.MavenDependency(
+            "com.example", "direct-remote", "1.0.0", "", "jar", "runtime", List.of())),
+        Path.of(MavenEvidenceTestEnvironment.canonical(isolated.seededRepository())))
+        .stream().map(artifact -> key(artifact.coordinate())).sorted().toList();
+    assertEquals(
+        List.of("com.example:direct-remote:1.0.0:", "com.example:transitive:1.0.0:"),
+        keys, keys.toString());
+  }
+
   // S2: a POM-declared https repository is rejected before any resolver
   // machinery is constructed (its position in the chain is pinned by the
   // X-cell ordering test).
