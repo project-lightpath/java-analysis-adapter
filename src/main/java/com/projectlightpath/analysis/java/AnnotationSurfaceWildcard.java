@@ -31,12 +31,18 @@ import java.util.List;
  *     the #283 rebase-fold ruling — those lanes' generated matrices
  *     pin the probe's behavior, and their ladder migration is a
  *     follow-up charter. The cross-file SUPERCLASS-INHERITED
- *     namesake miss is CLOSED (the #283 freeze lifted by the owner,
- *     2026-12-18): canonicalAmbiguity's provably-wins ladder gained
- *     the inherited member-type shadow arm, matching the canonical
- *     lookup and the ladder trust loop. The #264 charter still owns
- *     the lanes' ladder MIGRATION; the generated matrices are
- *     untouched (no cell covered the inherited shape).</li>
+ *     namesake miss is CLOSED FOR DIRECT SUPERCLASSES (the #283
+ *     freeze lifted by the owner, 2026-12-18):
+ *     canonicalAmbiguity's provably-wins ladder gained the inherited
+ *     member-type shadow arm, matching the canonical lookup and the
+ *     ladder trust loop. A namesake declared on a MORE DISTANT
+ *     superclass (a grandparent and beyond) remains OUTSIDE the
+ *     guard — InheritedMemberNames resolves ONE level (the AGENTS
+ *     site-filter precedent; the multi-level walk stays the
+ *     documented house residual, InheritedMemberNames' own javadoc).
+ *     The #264 charter still owns the lanes' ladder MIGRATION; the
+ *     generated matrices are untouched (no cell covered the
+ *     inherited shape).</li>
  * </ul>
  */
 final class AnnotationSurfaceWildcard {
@@ -294,8 +300,9 @@ final class AnnotationSurfaceWildcard {
       return false;
     }
     // #283-freeze LIFT (owner ruling, 2026-12-18 — the PR-#335 round-3
-    // residual closed): a CROSS-FILE SUPERCLASS-INHERITED member
-    // namesake also provably wins the binding over the on-demand
+    // residual closed for DIRECT superclasses): a CROSS-FILE
+    // SUPERCLASS-INHERITED member namesake also provably wins the
+    // binding over the on-demand
     // import (JLS 6.4.1: inherited members sit above on-demand
     // imports), so the wildcard is not the binding force — the same
     // arm the canonical lookup and the ladder trust loop already
