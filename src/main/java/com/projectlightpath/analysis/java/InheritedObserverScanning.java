@@ -446,6 +446,21 @@ final class InheritedObserverScanning {
             .toString();
       }
     }
+    return textSignatureKey(file, method);
+  }
+
+  /**
+   * The TEXT-domain signature key of one textual declaration (#301 D4,
+   * single-sourced): byte-identical to the former inline fallback arm
+   * of {@link #observerSignatureKey} — the fallback arm, both D3 twin
+   * guards, and NOTHING else flow through this helper. A hand-rolled
+   * variant anywhere is the "silently never matches" defect (the
+   * twin comparisons silently stop firing); a divergent render must
+   * redden exactly the twin cells (mutation P11(i)).
+   */
+  static String textSignatureKey(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method) {
     StringBuilder key = new StringBuilder(method.name()).append('\u0000');
     for (SourceMetadataScannerState.Parameter parameter
         : SourceMetadataScanner.parameters(file, method.parameters())) {
