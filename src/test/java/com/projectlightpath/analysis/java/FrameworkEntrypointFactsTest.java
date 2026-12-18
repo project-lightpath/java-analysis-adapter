@@ -17669,4 +17669,132 @@ final class FrameworkEntrypointFactsTest {
         "the retained fact's certainty is asserted; facts: "
             + facts.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 2 (PLAN-301 §9): F5's implicitly-public
+  // interface members and F6's window-first error-type check.
+  // ------------------------------------------------------------------
+
+  /**
+   * P21 (#301 CR round 2, thread 4972713149 — F5, JLS 9.5): a member
+   * type of an INTERFACE is implicitly {@code public}, so it IS
+   * inherited across packages even without an explicit modifier — the
+   * shadow applies and the simple spelling declines. The chain enters
+   * through {@code b.Mid301u extends a.Top301u} (a class cannot extend
+   * an interface, and implements clauses stay the documented residual —
+   * so the owner is nested in the extending interface). (a) is RED
+   * pre-fix: the unmodified member was rejected cross-package and the
+   * lookalike minted. The control pins the K39/K40 semantics against
+   * over-reach: a CLASS-owned package-private namesake cross-package
+   * still misses (the mint fires).
+   */
+  @Test
+  void interfaceOwnedMemberNamesakeIsImplicitlyPublic() throws IOException {
+    Path root = quarkusRoot("quarkus-301u/src/main/java");
+    write(root, "a/Top301u.java", """
+        package a;
+        public interface Top301u {
+          interface Observes { }
+        }
+        """);
+    write(root, "b/Mid301u.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public interface Mid301u extends a.Top301u {
+          @ApplicationScoped
+          class Child301u {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "b.Mid301u$Child301u#onEvt").isEmpty(),
+        "(a) the interface-owned member type is implicitly public (JLS "
+            + "9.5) — inherited across packages, the shadow applies, and "
+            + "the simple spelling declines; facts: "
+            + facts.frameworkFacts());
+
+    Path controlRoot = quarkusRoot("quarkus-301w/src/main/java");
+    write(controlRoot, "a/Top301w.java", """
+        package a;
+        public class Top301w {
+          interface Observes { }
+        }
+        """);
+    write(controlRoot, "b/Mid301w.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public class Mid301w extends a.Top301w {
+          @ApplicationScoped
+          class Child301w {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+    SemanticCallFacts control = analyze(AnalysisContext.Framework.QUARKUS,
+        controlRoot, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(control, "b.Mid301w$Child301w#onEvt").size(),
+        "(c) CONTROL — a CLASS-owned package-private namesake is NOT "
+            + "inherited across packages (K39/K40): no shadow, the "
+            + "observer still mints; facts: " + control.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(control, "b.Mid301w$Child301w#onEvt").certainty(),
+        "the retained control fact's certainty is asserted; facts: "
+            + control.frameworkFacts());
+  }
+
+  /**
+   * P22a (#301 CR round 2, thread 4972713154 — F6): an UNRELATED
+   * error-typed same-name overload OUTSIDE the override's declaration
+   * window must not block the identity recovery — the window filter
+   * runs FIRST, the single survivor is checked for its own error type.
+   * The shape is C4's (a multi-type base file + a comment-corrupted
+   * cross-file override) plus the error-typed sibling overload: RED
+   * pre-fix (the all-candidates check abstained, the override kept its
+   * text key, and the base gained a spurious POSSIBLE extra fact);
+   * GREEN post-fix (the recovery fires, the override suppresses).
+   */
+  @Test
+  void unrelatedErrorTypedOverloadDoesNotBlockRecovery() throws IOException {
+    Path root = quarkusRoot("quarkus-301x/src/main/java");
+    write(root, "demo/Base301x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301x {
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301x { }
+        """);
+    write(root, "demo/Child301x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301x extends Base301x {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+          void onEvt(@Observes MissingType301x m) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301x#onEvt").size(),
+        "the child's own override rides the direct arm (the error-typed "
+            + "overload abstains on its own evidence); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301x#onEvt").certainty(),
+        "the retained child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301x#onEvt").isEmpty(),
+        "the window filter runs FIRST — the unrelated error-typed "
+            + "overload outside the override's window does not block the "
+            + "recovery, and the genuine override suppresses the base; "
+            + "facts: " + facts.frameworkFacts());
+  }
 }

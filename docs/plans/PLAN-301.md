@@ -635,12 +635,80 @@ The already-asserted cells (C1, C2b, C4, C5, C6, C7, C9, C10) are
 unchanged; C8/C13/C14/C15 retain no facts. Probe: P20 — the suite green
 with the new assertions.
 
-### Order and gates
+## 9. Post-push CodeRabbit round 2 (PR #335) — the resolution plan
 
-RED/GREEN per finding (P17a and P18a are the RED cells), one commit per
-finding, gates after each, then push + inline replies quoting the
-pushed hash (≥65s apart). The P11(i) structural note and this round's
-receipts ride the PR body's review-loop table.
+Round 1's four threads: three resolved by the bot on the 0e6de86d push;
+F2 (posit-ional enclosure) fixed in the same push, reply pending. Two
+new Minor findings:
+
+### F5 — thread 4972713149 (interface-owned member types are implicitly public)
+
+> "JLS 9.5 makes every member class and interface of an interface
+> implicitly `public`. `isInheritedIntoPackage` checks only explicit
+> modifiers and package equality, so an interface member type without a
+> modifier is rejected across packages. The name is then missing from
+> the inherited-name set. An imported annotation with the same simple
+> name is no longer shadowed and can be treated as a CDI injection
+> point. Accept interface-owned member types as public. Keep the
+> existing `private` and package-private class-member exclusions."
+
+Valid — the miss is the FABRICATION direction. Fix in
+`InheritedSuperclassResolution.isInheritedIntoPackage`: a member whose
+immediate enclosing type (the walk already proves it is
+`superTypeName`) is kind `interface` — including a source-level
+`@interface`, which JLS 9.6 defines as a special interface declaration —
+is implicitly `public` and accessible across packages. The `private`
+exclusion stays (JLS 9.5 members can be explicitly private); class-owned
+package-private members keep the same-package-only rule (the K39/K40
+receipts unchanged for every non-interface shape). Sibling sweep: every
+`isInheritedIntoPackage` consumer (the veto site, the quartz receiver
+sites, the admit decision) gets the JLS correction together — the old
+miss was the fabrication direction at each. The pre-existing
+`isImmediatelyEnclosedByInterface` in FrameworkEntrypointScanning is
+private and FILE-scoped (its own enclosure discipline) — not reusable
+here; the walk's own owner check already proves the immediate
+enclosure, so a `typeDeclaration` kind lookup suffices.
+Probes: P21 — (a) an interface-owned unqualified member `Observes`
+namesake in package `a`, a bean child in package `b`: the shadow
+applies, the observer DECLINES (RED pre-fix); (b) an INTERFACE-owned
+`private` member namesake stays excluded; (c) a CLASS-owned
+package-private namesake cross-package stays excluded (the K39/K40
+semantics — the suite's existing pins).
+
+### F6 — thread 4972713154 (window-first, then the error-type survivor)
+
+> "The error-type guard at lines 125-126 runs on every same-name method
+> before the declaration-window filter. An unrelated error-typed
+> overload outside the override's window therefore makes
+> `identityRecovery` return the standard abstention... Apply the window
+> filter first. Keep the single-survivor requirement, then reject the
+> survivor if it is error-typed... Update the `identityRecovery`
+> javadoc, which describes the all-candidates check as the safe
+> direction."
+
+Valid — the review-round-1 fold's "more abstention is the safe
+direction" receipt was WRONG here: abstaining the recovery leaves a
+text key, the mixed-domain pair fails to collide, and the base gains a
+spurious POSSIBLE extra fact — the fabrication direction. The plan's
+ORIGINAL wording ("an ERROR-TYPED SURVIVOR abstains") was right; the
+implementation review's broader-check fold is reverted to it. Fix:
+window filter → single-survivor → reject the error-typed SURVIVOR (the
+bot's diff verbatim); javadoc updated back to the survivor wording
+(the standard path's pre-uniqueness error check is NOT the mirror —
+there the group selection itself needs the error pre-count; here the
+window already proves identity).
+Probes: P22 — (a) a multi-type base file + a comment-corrupted
+override + an UNRELATED error-typed same-name overload outside the
+override's window (e.g. `onEvt(@Observes MissingType m)`): the
+recovery still fires, the override suppresses the base (RED pre-fix);
+(b) an error-typed WINDOW SURVIVOR still abstains (fail-closed);
+(c) C4/C4b stay green.
+
+### Order
+
+RED cells P21a/P22a first, one GREEN commit, gates by exit code, push,
+then the F2/F5/F6 inline replies quoting the new hash (≥65s apart).
+The F2 reply quotes 0e6de86d.
 
 ## 7. Plan-review log
 
