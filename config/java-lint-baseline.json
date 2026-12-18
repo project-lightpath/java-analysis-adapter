@@ -133,7 +133,7 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "381f57bc147287de5dcbf81e7c61b843637127e32bfb9cc97536487be9ae9cdd",
+        "fingerprint": "100d81b2e18a7008cee214e41837626f2b883c1b2fba0f27bc4fa4276b53ca79",
         "rationale": "#319 (T-4 of the #264 decomposition): the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). The class-level complexity is the tier's machinery cost; every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest cells; reviewed at the T-4 metrics."
       },
       {
@@ -158,7 +158,7 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ce5fdb4a2ec4e66cfce3f603fdcf10e018edc4258fa2eefe97de6c910ba4aa86",
+        "fingerprint": "71cffb2b84cc875c749d76f097ce4d259f47b9ea3d5e80d89962f6614d697bb0",
         "rationale": "#319 (T-4): the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, one seam, three rungs; the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
       },
       {
