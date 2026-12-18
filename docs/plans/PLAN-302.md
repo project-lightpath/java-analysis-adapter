@@ -386,7 +386,7 @@ cdiProducerAnnotation):
     (TextLayer09:111 — normalized-set path, safe) and
     `hasOnDemandImport`'s `Pattern.quote` fallback — RECEIPTED, not
     "safe" (REVIEW_302_4 finding 4: it has NO capture class; the
-    tight-dot quote form MISSES a spaced or non-ASCII package name — a
+  tight-dot quote form MISSES a spaced or non-ASCII package name — a
     decline-direction miss receipted here, never silently widened).
     Interior shapes are probed by run: `import
     jakarta.enterprise.inject.\u200CProduces;` (admits — canonical),
@@ -605,11 +605,16 @@ second surefire execution with EXIT=1 — known, not a test failure.
   TextLayer16:330-331 receipted safe-by-construction; hasOnDemandImport's
   Pattern.quote fallback receipted, not "safe"). All folded. Verdict:
   architecture READY; confidence 91.
+- REVIEW_302_5 (round 5, closing): all four round-4 folds verified landed;
+  every code cite spot-checked holds (one non-blocking nit: quarkusContext
+  is defined at WsQualifiedAnnotationNameTest:1345-1367, :671 is a call
+  site — a named-method anchor, re-derive at cut time); build order
+  internally consistent; five-file wiring list exhaustive; all 29 findings
+  accounted; no dangling superseded text; no structural regressions.
+  VERDICT: **LOOP CLOSED — READY-FOR-RED, confidence 93.**
 
 ## Confidence
 
-POST-ROUND-4 FOLD: 0.93 (round-4 verdict 91 with all four folds applied;
-the round-4 reviewer's own assessment: "the plan is otherwise
-READY-FOR-RED"). One closing verification round confirms the four folds
-and the build-order dependency chain; escalate if it surfaces anything
-structural.
+FINAL: **0.93 — LOOP CLOSED (round-5 verdict), READY-FOR-RED.** Build
+order for implementation: D4 → D3 → D2 → D5 → D1 (D5 before D1's arbiter
+GREEN; D2 after both its dependencies).
