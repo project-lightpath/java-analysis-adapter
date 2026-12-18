@@ -116,18 +116,28 @@ class ConditionProfileInheritedShadowLiftTest {
    * declines the on-demand-only header spelling upstream of the trust
    * fold, so both shapes render empty with no marker).
    *
+   * <p>DETECTION SCOPE (CodeRabbit round 2 on PR #336): this control
+   * does NOT exercise the inherited-shadow arm — the class-row
+   * pipeline declines the on-demand-only header spelling upstream of
+   * the trust fold, so both shapes' empty/no-marker outcomes are
+   * independent of the arm, and a zeroth-level scope regression is
+   * INVISIBLE here. The control documents the boundary only. The
+   * DISCRIMINATING pins for the arm live on the OTHER lanes through
+   * the SHARED InheritedMemberNames consult: the veto lane's C13 (a
+   * bean child extending a namesake-bearing base keeps its veto at
+   * its OWN header — the HEADER zeroth-level EXCLUSION reddens if
+   * the arm wrongly includes the owner's direct superclass), the
+   * injection lane's nested-header cell from #335 (the HEADER chain
+   * FIRE), and the observer lane's C15 (a real dollar-chain BODY
+   * fire).
+   *
    * <p>The bot's requested ENCLOSING-chain sub-cell (a nested owner
    * inside an OUTER that extends the namesake-bearing base) is
    * UNCONSTRUCTIBLE in this lane's fixture harness — three probe runs
    * (the nested-header injection selection, the single-type-import
    * consumer form, and the nested-owner producer form all yield ZERO
    * bean candidates; this lane's candidate registration handles
-   * top-level shapes only). The chain-fire pins live on the OTHER
-   * lanes through the SHARED InheritedMemberNames consult: the
-   * observer lane's C15 (a real dollar-chain BODY fire), the
-   * injection lane's nested-header cell (#335: the HEADER chain
-   * fire), and the veto lane's C13 (the HEADER zeroth-level
-   * exclusion).
+   * top-level shapes only).
    */
   @Test
   void headerScopeControls() throws IOException {
@@ -161,9 +171,12 @@ class ConditionProfileInheritedShadowLiftTest {
     assertWildcardMarker(ownFact, "javacConditionWildcard", "");
 
     // The no-namesake baseline control: the identical shape WITHOUT the
-    // superclass namesake — the two outcomes must render EQUAL (a
-    // zeroth-level scope regression surfaces as a divergence here, the
-    // canonical lookup and this probe both consulting the arm).
+    // superclass namesake — the two outcomes render EQUAL. NOTE: this
+    // pair does NOT detect a zeroth-level scope regression (neither
+    // outcome depends on the inherited-shadow arm — the class-row
+    // pipeline declines upstream of the trust fold; see the javadoc's
+    // DETECTION SCOPE paragraph for the discriminating cross-lane
+    // pins).
     Path baseRoot = temp.resolve("lift-header-baseline/src/main/java");
     write(baseRoot, "demo/Helper.java", "package demo;\n"
         + "import org.springframework.boot.autoconfigure.condition.*;\n"
