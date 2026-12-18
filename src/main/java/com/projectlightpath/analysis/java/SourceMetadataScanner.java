@@ -40,6 +40,22 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   }
 
   /**
+   * Issue #316 (T-1 of #264, PLAN-316 §2 — the slot contract): the
+   * entry gate's collected abstention reasons for the CURRENT
+   * {@link WildcardBindingResolution} adjudication. RESET at every
+   * {@code adjudicate} entry, APPENDED to only by the ladder's
+   * entry-gate UNKNOWN consults (the later tiers' rungs append
+   * theirs), and SNAPSHOTTED into the returned {@code Adjudication}
+   * at adjudicate return — callers consume the snapshot and NEVER
+   * read this field (the media lane interleaves its class/method
+   * arms' evidence construction after both adjudications; a live
+   * field would read a clobbered value). The reasons ride the route
+   * marker evidence's diagnostics — fact-level visibility, never a
+   * scan-global diagnostic (the #62 blast-radius rule).
+   */
+  List<String> wildcardEntryGateAbstentionReasons = List.of();
+
+  /**
    * Issue #246 item A: the owner value reported for a position inside an
    * ANONYMOUS class body (replacing the bare {@code "unknown"} string,
    * which collided with any real default-package class named
