@@ -97,7 +97,15 @@ final class InactiveWitnessTypes {
    * One row's match against one type site: candidateType only, resolved
    * through {@code canonicalType} against the type's own file,
    * generics-gated; an unresolvable spelling matches NOTHING
-   * (fail-open).
+   * (fail-open). The comparison is {@code $}-NORMALIZED on both sides
+   * (#301 CR round 3, thread 4973039323): the loader accepts DOTTED
+   * nested spellings ({@code demo.Outer.Child}) while the witness
+   * walk's site names are BINARY forms ({@code demo.Outer$Child}) —
+   * either spelling now matches. Boundary receipt: a package literally
+   * containing {@code $} (legal, pathological) can collide with a
+   * nested spelling — the over-match drops a witness, the
+   * decline/lost-fact direction, never a false DEFINITE; the mirror
+   * ACTIVE-row case wrongly keeps a witness, the admit-safe direction.
    */
   private static boolean matches(
       AnalysisContext.BindingCandidateMetadata row,
@@ -108,7 +116,9 @@ final class InactiveWitnessTypes {
     }
     Optional<String> canonical = BoundedFrameworkModelTypeParsing.canonicalType(
         row.candidateType(), site.file(), scanner);
-    return canonical.isPresent() && canonical.get().equals(site.typeName());
+    return canonical.isPresent()
+        && canonical.orElseThrow().replace('$', '.')
+            .equals(site.typeName().replace('$', '.'));
   }
 
   /**

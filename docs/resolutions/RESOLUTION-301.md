@@ -53,10 +53,16 @@ suppression with Certainty ASSERTIONS, never prose.
 - **P7** spaced-qualified annotation residue: NONE — the C5 shape with
   `@ jakarta . enterprise . event . Observes` still suppresses (base=0);
   no cleaner fix needed.
-- **P8** recovery boundaries: the error-typed survivor run-verified —
-  the clean comment-corrupted member recovers (base=0) while the
-  genuinely error-typed sibling abstains with `error_type_member`
-  evidence and diagnostics; no crash, no fabricated canonical key. The
+- **P8** recovery boundaries: the ERROR-TYPE arms are distinct and both
+  run-verified. (1) An unrelated error-typed SAME-NAME overload outside
+  the override's window does not block the recovery (P22a — the window
+  filter runs first; the error sibling abstains on its OWN
+  `error_type_member` evidence from the standard group correlation).
+  (2) The recovery's own arm — a comment-corrupted override whose SOLE
+  WINDOW SURVIVOR is error-typed — keeps the ORIGINAL
+  `comment_corrupted_parameters` abstention (F7's pin cell asserts the
+  evidence attribute; never a fabricated canonical key, and distinct
+  from the standard correlation's `error_type_member`). The
   zero/multi-survivor arms are `!= 1 → keep standard` branches,
   fail-closed by construction (no index arithmetic anywhere in the
   recovery).

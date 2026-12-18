@@ -16671,6 +16671,13 @@ final class FrameworkEntrypointFactsTest {
         "the simple-only method's occurrence is blanked by the inherited "
             + "namesake — a lookalike, no fact; facts: "
             + facts.frameworkFacts());
+    assertTrue(entrypoint(facts, "demo.Child301b#onEvt").evidence().stream()
+            .filter(evidence -> evidence.kind().equals("observer_parameter_annotation"))
+            .allMatch(evidence -> evidence.symbols()
+                .equals(List.of("@jakarta.enterprise.event.Observes"))),
+        "the mixed method's evidence carries ONLY the qualified spelling "
+            + "— the shadowed simple occurrence never reaches the fact; "
+            + "facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -16977,6 +16984,10 @@ final class FrameworkEntrypointFactsTest {
         "the child's own override still rides the direct arm under the "
             + "build-failed partial index; facts: "
             + buildFailed.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(buildFailed, "demo.Child301h#onEvt").certainty(),
+        "the retained build-failed child fact's certainty is asserted; "
+            + "facts: " + buildFailed.frameworkFacts());
     assertEquals(1, entrypoints(buildFailed, "demo.Base301h#onEvt").size(),
         "BUILD-FAILED: withSilencedEvidence strips the multi_type_file "
             + "abstention — the retry trigger structurally cannot fire, "
@@ -17127,7 +17138,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void baseSideTextTwinSameFileSuppresses() throws IOException {
     Path root = quarkusRoot("quarkus-301k/src/main/java");
-    write(root, "demo/Holder301k.java", """
+    write(root, "demo/Base301k.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.event.Observes;
@@ -17172,7 +17183,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void childSideTextTwinSameFileSuppresses() throws IOException {
     Path root = quarkusRoot("quarkus-301l/src/main/java");
-    write(root, "demo/Holder301l.java", """
+    write(root, "demo/Base301l.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.event.Observes;
@@ -17192,6 +17203,10 @@ final class FrameworkEntrypointFactsTest {
         QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(facts, "demo.Child301l#onEvt").size(),
         "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301l#onEvt").certainty(),
+        "the retained child fact's certainty is asserted; facts: "
             + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.Base301l#onEvt").size(),
         "same-CU mixed domain, child-side mirror: the colliding base key "
@@ -17249,6 +17264,10 @@ final class FrameworkEntrypointFactsTest {
         QUARKUS_OBSERVER);
     assertEquals(2, entrypoints(facts, "demo.Child301m#onEvt").size(),
         "the child's own two observers ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301m#onEvt").stream()
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
             + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.Base301m#onEvt").size(),
         "CROSS-FILE mixed domain: the twin guards never fire across "
@@ -17558,34 +17577,74 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void ambiguousInactiveRowMatchesNothing() throws IOException {
     Path both = quarkusRoot("quarkus-301s/src/main/java");
-    write(both, "a/Base301s.java", """
+    write(both, "a/BaseA301s.java", """
         package a;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.event.Observes;
         @ApplicationScoped
-        public abstract class Base301s {
+        public abstract class BaseA301s {
           void onEvt(@Observes String e) { }
+        }
+        """);
+    write(both, "a/BaseB301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class BaseB301s {
+          void onEvt(@Observes Integer i) { }
         }
         """);
     write(both, "a/Child301s.java", """
         package a;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
-        public class Child301s extends Base301s { }
+        public class Child301s extends BaseA301s { }
         """);
     write(both, "b/Child301s.java", """
         package b;
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
-        public class Child301s extends a.Base301s { }
+        public class Child301s extends a.BaseB301s { }
         """);
 
+    // (a) TWO SEPARATELY OBSERVABLE base keys — the assertion proves
+    // BOTH children stay witnessed, not "at least one". A policy that
+    // ignored every ambiguous row would drop both and redden here.
     SemanticCallFacts ambiguous =
         analyzeWithCandidates(both, List.of(candidate("Child301s", Boolean.FALSE)));
-    assertEquals(1, entrypoints(ambiguous, "a.Base301s#onEvt").size(),
+    assertEquals(1, entrypoints(ambiguous, "a.BaseA301s#onEvt").size(),
         "(a) the unqualified FALSE row matches BOTH same-simple-name "
             + "children — an ambiguous row deactivates NEITHER (abstain "
-            + "on ambiguity); facts: " + ambiguous.frameworkFacts());
+            + "on ambiguity): the A witness survives; facts: "
+            + ambiguous.frameworkFacts());
+    assertEquals(1, entrypoints(ambiguous, "a.BaseB301s#onEvt").size(),
+        "(a) ...and the B witness survives too — BOTH, not 'at least "
+            + "one'; facts: " + ambiguous.frameworkFacts());
+    assertTrue(ambiguous.frameworkFacts().stream()
+            .filter(item -> item.callee().equals("a.BaseA301s#onEvt")
+                || item.callee().equals("a.BaseB301s#onEvt"))
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained facts' certainty is asserted; facts: "
+            + ambiguous.frameworkFacts());
+
+    // (d) THE MIXED ARM on the SAME two-child scan: the qualified FALSE
+    // row targets a.Child301s; the unqualified TRUE row is AMBIGUOUS
+    // (matches both). The narrowed policy keeps the ACTIVE veto
+    // ambiguity-blind, so a.Child301s STAYS witnessed — a blanket
+    // ignore-all-ambiguous-rows policy would drop it to 0 and redden
+    // exactly this assertion.
+    SemanticCallFacts mixed = analyzeWithCandidates(both, List.of(
+        candidate("a.Child301s", Boolean.FALSE),
+        candidate("Child301s", Boolean.TRUE)));
+    assertEquals(1, entrypoints(mixed, "a.BaseA301s#onEvt").size(),
+        "(d) the AMBIGUOUS ACTIVE row still vetoes — the qualified "
+            + "FALSE row's target keeps its witness (active children "
+            + "unchanged, the narrowed rule); facts: "
+            + mixed.frameworkFacts());
+    assertEquals(1, entrypoints(mixed, "a.BaseB301s#onEvt").size(),
+        "(d) the B child stays witnessed too; facts: "
+            + mixed.frameworkFacts());
 
     Path one = quarkusRoot("quarkus-301s1/src/main/java");
     write(one, "a/Base301s.java", """
@@ -17614,16 +17673,6 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(entrypoints(unique, "a.Base301s#onEvt").isEmpty(),
         "(c) an unqualified FALSE row with ONE matching type keeps "
             + "today's drop; facts: " + unique.frameworkFacts());
-    SemanticCallFacts mixed = analyzeWithCandidates(one, List.of(
-        candidate("a.Child301s", Boolean.FALSE),
-        candidate("Child301s", Boolean.TRUE)));
-    assertEquals(1, entrypoints(mixed, "a.Base301s#onEvt").size(),
-        "(d) the ACTIVE row vetoes regardless of its own ambiguity — "
-            + "active children unchanged; facts: " + mixed.frameworkFacts());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
-        entrypoint(mixed, "a.Base301s#onEvt").certainty(),
-        "the retained fact's certainty is asserted; facts: "
-            + mixed.frameworkFacts());
   }
 
   /**
@@ -17796,5 +17845,118 @@ final class FrameworkEntrypointFactsTest {
             + "overload outside the override's window does not block the "
             + "recovery, and the genuine override suppresses the base; "
             + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 3 (PLAN-301 §10): F7's error-survivor
+  // receipt pin, F8's dotted nested rows, F13's P17 redesign.
+  // ------------------------------------------------------------------
+
+  /**
+   * F7 pin (#301 CR round 3, thread 4973039316): a comment-corrupted
+   * override whose SOLE WINDOW SURVIVOR is error-typed keeps the
+   * original {@code comment_corrupted_parameters} abstention — the
+   * recovery abstains (no fabricated canonical key from error types),
+   * and the evidence attribute distinguishes the recovery's arm from
+   * the standard group correlation's {@code error_type_member}. The
+   * base stays witnessed (the signatures differ — the recovery did not
+   * borrow a shape).
+   */
+  @Test
+  void errorTypedWindowSurvivorKeepsTextAbstention() throws IOException {
+    Path root = quarkusRoot("quarkus-301z/src/main/java");
+    write(root, "demo/Base301z.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301z {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301z.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301z extends Base301z {
+          @Override
+          void onEvt(@Observes /* note */ MissingType301z m) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301z#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("proxy_dispatch"))
+            .filter(item -> item.callee().equals("demo.Child301z#onEvt"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "comment_corrupted_parameters"
+                .equals(evidence.attributes().get("javacAbstention"))),
+        "the recovery's error-typed SURVIVOR arm keeps the original "
+            + "comment_corrupted_parameters abstention (never a "
+            + "fabricated canonical key, and distinct from the standard "
+            + "correlation's error_type_member); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301z#onEvt").size(),
+        "the base stays witnessed — the signatures differ and the "
+            + "recovery did not borrow a shape; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301z#onEvt").certainty(),
+        "the retained base fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * F8 (#301 CR round 3, thread 4973039323): a binding row for a
+   * NESTED child can spell the candidateType DOTTED
+   * ({@code demo.Outer301y.Child301y}); the witness walk's site name is
+   * the BINARY form ({@code demo.Outer301y$Child301y}). Both spellings
+   * must deactivate the witness. RED pre-fix: the dotted form never
+   * matched.
+   */
+  @Test
+  void dottedNestedCandidateRowDeactivatesWitness() throws IOException {
+    Path root = quarkusRoot("quarkus-301y/src/main/java");
+    write(root, "demo/Base301y.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301y {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Outer301y.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Outer301y {
+          @ApplicationScoped
+          public static class Child301y extends Base301y { }
+        }
+        """);
+    SemanticCallFacts dotted = analyzeWithCandidates(root,
+        List.of(candidate("demo.Outer301y.Child301y", Boolean.FALSE)));
+    assertTrue(entrypoints(dotted, "demo.Base301y#onEvt").isEmpty(),
+        "the DOTTED row spelling deactivates the nested child's witness "
+            + "(the $-normalized comparison); facts: "
+            + dotted.frameworkFacts());
+    SemanticCallFacts binary = analyzeWithCandidates(root,
+        List.of(candidate("demo.Outer301y$Child301y", Boolean.FALSE)));
+    assertTrue(entrypoints(binary, "demo.Base301y#onEvt").isEmpty(),
+        "the BINARY $-form still deactivates (both spellings match); "
+            + "facts: " + binary.frameworkFacts());
+    SemanticCallFacts noRow = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(noRow, "demo.Base301y#onEvt").size(),
+        "the no-row fail-open control; facts: " + noRow.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(noRow, "demo.Base301y#onEvt").certainty(),
+        "the retained no-row fact's certainty is asserted; facts: "
+            + noRow.frameworkFacts());
   }
 }

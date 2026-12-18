@@ -30,7 +30,12 @@ import java.util.List;
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
  *     pin the probe's behavior, and their ladder migration is a
- *     follow-up charter.</li>
+ *     follow-up charter. RECEIVED RESIDUAL (#301 CR round 3): the
+ *     legacy probe consults only IN-FILE shadows, so a cross-file
+ *     superclass-inherited namesake can still admit a shadowed
+ *     occurrence in the condition/profile lanes' trust arms — the
+ *     same fabrication class the ladder drop closes; the #283 freeze
+ *     forbids touching it here, and #264 owns the migration.</li>
  * </ul>
  */
 final class AnnotationSurfaceWildcard {
@@ -47,12 +52,26 @@ final class AnnotationSurfaceWildcard {
    * The ladder-gated trusted argument list, or NULL when the
    * adjudication seam does not PROVE the binding (#316, PLAN-316 §4):
    * PROVEN_CANONICAL trusts the wildcard-bound simple occurrences
-   * (arguments); every other verdict keeps the caller's canonical
-   * fallback. The seam abstains at T-1 for every shape its
-   * not-yet-landed rungs own (the atomicity principle) — the
-   * single-type import arm is the only PROVEN path at this tier, and
-   * a shape the canonical policy already admitted yields the same
-   * values either way.
+   * (arguments) — EXCEPT the occurrences the INHERITED member-type
+   * shadow rejects (#301 CR round 3, thread 4973039330): a
+   * superclass-declared namesake makes the simple spelling bind the
+   * member type, and TRUSTING its value would surface a foreign value
+   * as a definite route fact (the canonical lookup already rejects it;
+   * the trust loop must agree). The drop is per-occurrence with the
+   * row's scope (BODY for method rows — the owner's own inherited
+   * members; HEADER for class-header rows — the enclosing chain
+   * only); every other occurrence is kept unchanged, and a literal
+   * with no inherited shadow is still returned. Every other verdict
+   * keeps the caller's canonical fallback. The seam abstains at T-1
+   * for every shape its not-yet-landed rungs own (the atomicity
+   * principle) — the single-type import arm is the only PROVEN path
+   * at this tier, and a shape the canonical policy already admitted
+   * yields the same values either way. NOTE: the seam's
+   * PROVEN_CANONICAL verdict itself remains over-broad at such sites
+   * (its namesake rung consults only the in-file shadow) — the
+   * loop-level drop is behaviorally equivalent for both current
+   * consumers and keeps the #316 seam untouched; receipted for the
+   * seam's own correction in the #264 charter.
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
@@ -67,6 +86,16 @@ final class AnnotationSurfaceWildcard {
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if (type.equals(row.simpleName())) {
+        // #301 CR round 3 (thread 4973039330): drop the shadowed simple
+        // occurrence — the row's scope picks the inherited-shadow arm
+        // (BODY for method rows, HEADER for class-header rows).
+        if (InheritedMemberNames.inheritedMemberTypeNames(scanner, file, owner,
+                row.scope() != AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+            .contains(row.simpleName())) {
+          continue;
+        }
+      }
       if (type.equals(row.simpleName())
           || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
         result.add(occurrence.arguments());

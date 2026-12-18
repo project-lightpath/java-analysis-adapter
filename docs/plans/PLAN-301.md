@@ -704,11 +704,122 @@ recovery still fires, the override suppresses the base (RED pre-fix);
 (b) an error-typed WINDOW SURVIVOR still abstains (fail-closed);
 (c) C4/C4b stay green.
 
+## 10. Post-push CodeRabbit round 3 (PR #335) — the resolution plan
+
+Seven new Minor findings + the still-open F2 thread (fixed and replied;
+a follow-up reply points the bot at the post-extraction location).
+
+### F7 — thread 4973039316 (the P8 receipt conflates two error arms)
+
+> "The receipt calls the error-typed window survivor run-verified, but
+> describes an unrelated sibling returning `error_type_member`. That
+> code comes from standard group correlation. `identityRecovery` returns
+> the original `comment_corrupted_parameters` abstention when its sole
+> window survivor is error-typed. Record a distinct probe with a
+> comment on the error-typed declaration itself, or label that branch
+> as checked by inspection."
+
+Valid — the receipt conflated the arms. Fix BOTH: a run probe (the
+comment-corrupted AND error-typed override itself — the sole window
+survivor — keeps its `comment_corrupted_parameters` abstention, no
+fabricated canonical key; an evidence-attribute assertion in the P22
+cell) AND the receipt text corrected.
+
+### F8 — thread 4973039323 (dotted nested candidateType never matches)
+
+> "An inactive row for a static nested child can use the dotted
+> spelling, such as `demo.Outer.Child`. `matches` compares that name
+> with the binary site name `demo.Outer$Child`, so the row does not
+> match... Compare both names in one form."
+
+Valid — the loader accepts dotted spellings; the site names are
+$-forms. Fix per the bot's diff: compare both sides with `$`
+normalized to `.`. Boundary receipt: a package literally containing
+`$` (legal, pathological) can collide with a nested spelling — the
+over-match drops a witness, the decline direction; receipted in the
+javadoc. Cell: a nested child + a dotted FALSE row → inactive (RED
+pre-fix).
+
+### F9 — thread 4973039330 (the ladder trust loop skips the inherited shadow)
+
+> "When a route method's mirrors supply no media value, the fallback
+> reads the method's arguments through
+> `AnnotationSurfaceWildcard.ladderTrustedArguments`... It does not
+> apply the inherited member-type shadow check that the canonical
+> lookup applies. If a superclass declares its own `@interface
+> Consumes`, the canonical lookup rejects a method's
+> `@Consumes("shadow")`, but the ladder returns it... Apply the same
+> inherited member-type shadow check inside `ladderTrustedArguments`,
+> with the scope taken from the row: BODY for method rows and HEADER
+> for class rows. Drop each occurrence that this check rejects, and
+> keep every other occurrence unchanged."
+
+Valid — the trust loop's PROVEN_CANONICAL verdict admits shadowed
+simple occurrences the canonical lookup rejects; a foreign value
+becomes a definite route fact (the fabrication direction). Fix inside
+the ladder's occurrence loop: drop occurrences whose type equals the
+row's simple name AND the inherited shadow fires (the row's scope:
+METHOD_BLOCK rows → BODY, CLASS_HEADER rows → HEADER — the
+inheritedScope discipline). Cells: (a) an inherited `@interface
+Consumes` namesake + a method `@Consumes("shadow")` → the route keeps
+its class/default media, never `"shadow"` (RED pre-fix); (b) the
+no-shadow control `@Consumes("application/json")` still produces
+`application/json` (the bot's explicit control); (c) the method-@Path
+twin (the same loop) — the foreign path value does not surface.
+Sibling sweep: BOTH ladder consumers (route media + method Path) feed
+from the one loop — one fix covers both; the class-header arm rides
+HEADER scope (inert for superclass-inherited namesakes by design).
+
+### F10 — thread 4973039334 (C9's symbol assertion)
+
+> "Assert that the mixed method's `observer_parameter_annotation`
+> evidence contains only the qualified `@Observes` spelling."
+
+Valid — the count/certainty pair passes even if both spellings leak
+in. Add the evidence-symbols assertion.
+
+### F11 — thread 4973039344 (the remaining retained-fact certainty gaps)
+
+> "C3's build-failed child, C6's child, C7's two children, and P17(a)'s
+> retained base... add assertions that each retained fact has POSSIBLE
+> certainty."
+
+Valid — the sweep list is verified complete by the bot's
+also-applies-to ranges; add exactly those.
+
+### F12 — thread 4973039349 (C5/C6 filename mismatch)
+
+> "`Holder301k.java` and `Holder301l.java` declare `public Base301k`
+> and `public Base301l`. Javac diagnoses the filename mismatches...
+> Name the files `Base301k.java` and `Base301l.java`."
+
+Valid — JLS 7.6: the fixtures must compile cleanly (the multi-type
+property is preserved — Base + its package-private child stay in one
+file). Rename the fixture files.
+
+### F13 — thread 4973039357 (P17's mixed arm pins nothing)
+
+> "The mixed arm scans `one`, where `Child301s` matches only
+> `a.Child301s`. A matcher that ignores *all* ambiguous rows therefore
+> passes this arm... give them separate observable base keys... assert
+> both witnesses in the ambiguous-FALSE arm and assert that the
+> ambiguous TRUE row preserves the witness of the child targeted by
+> the qualified FALSE row."
+
+Valid — the arm's fixture makes the TRUE row unambiguous, so the
+narrowed policy is not actually pinned. Redesign P17: two bases
+(a.BaseA301s / a.BaseB301s, one observed per child) so each witness is
+separately observable; the ambiguous-FALSE arm asserts BOTH base
+facts; the mixed arm asserts the qualified-targeted child's witness
+survives (BaseA=1 — a blanket-ambiguity-ignore policy would drop it
+to 0, reddening exactly this arm).
+
 ### Order
 
-RED cells P21a/P22a first, one GREEN commit, gates by exit code, push,
-then the F2/F5/F6 inline replies quoting the new hash (≥65s apart).
-The F2 reply quotes 0e6de86d.
+RED cells first (F8's nested-dotted drop, F9's shadow leak, F13's
+redesigned mixed arm, F7's error-survivor evidence), one GREEN commit
+covering F7-F13, gates by exit code, push, then the eight inline
+replies (F2 follow-up + F7-F13) quoting the new hash, ≥65s apart.
 
 ## 7. Plan-review log
 
