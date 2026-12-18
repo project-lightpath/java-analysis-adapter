@@ -218,10 +218,18 @@ final class FrameworkBeanScanning {
      * {@code ownerTypeFor} normalization {@code injection.ownerType()}
      * uses — never the outer file type (producers are non-inherited;
      * the set is keyed by the declaring class, never candidateId).
-     * INSTANCE producers only (the receipt's findBeans arm — a STATIC
-     * producer never registers the class) and ANONYMOUS positions never
+     * #340 CR1 (thread 4980952549): ArC 3.40.1's findBeans registers
+     * the declaring class for a non-vetoed producer method WITHOUT
+     * testing staticness — a STATIC producer ADMITS its owner (the
+     * STATIC INJECTION MEMBER rejection stays at its own mint check,
+     * InjectionMemberScanning — untouched). ANONYMOUS positions never
      * enter (the K112 gate pair from {@link #addProducerCandidates},
-     * consulted directly). The producer predicate is the SAME
+     * consulted directly). #340 CR1 (thread 4980952557): a method
+     * canonically vetoed with {@code @io.quarkus.arc.VetoedProducer}
+     * grants no evidence, and the owner must carry an ELIGIBLE bean
+     * constructor (ArC skips NO_BEAN_CONSTRUCTOR classes BEFORE
+     * producer discovery — {@link #arcConstructorEligible}).
+     * The producer predicate is the SAME
      * {@link #isProducer} the candidate pass uses — never a transcribed
      * copy (the drift rule).
      */
@@ -264,7 +272,12 @@ final class FrameworkBeanScanning {
             continue;
           }
           if (isProducer(scanner, framework, file, method)
-              && !method.returnType().isBlank()) {
+              && !method.returnType().isBlank()
+              // #340 CR1 (thread 4980952557, the constructor half):
+              // ArC skips a NO_BEAN_CONSTRUCTOR class BEFORE producer
+              // discovery — such an owner grants no evidence.
+              && arcConstructorEligible(
+                  scanner, file, scanner.ownerTypeFor(file, method))) {
             owners.add(scanner.ownerTypeFor(file, method));
           }
         }
@@ -489,17 +502,46 @@ final class FrameworkBeanScanning {
     }
 
     /**
-     * RED_340_2 compile stub (#340 CR1, thread 4980952557 second
-     * finding): the ArC constructor-eligibility gate for the
-     * producer-only admission path. STUB — returns true (permissive)
-     * so the RED cells compile and fail on their assertions; the
-     * GREEN_340 implementation applies the ArC 3.40.1 findBeans rule
-     * (no-arg ctor OR @Inject ctor OR exactly one plain ctor,
-     * non-strict).
+     * The ArC 3.40.1 constructor-eligibility gate for the producer-only
+     * admission path (#340 CR1, thread 4980952557 — verified first-hand
+     * against BeanDeployment.findBeans): a class with NO no-arg
+     * constructor is skipped BEFORE producer discovery unless it has a
+     * constructor annotated with {@code @Inject} or exactly one plain
+     * constructor (non-strict mode). Eligible: implicit or explicit
+     * no-arg constructor, ≥1 {@code @Inject} constructor, or a single
+     * unannotated constructor. Constructors surface through
+     * {@code methods(file)} with the declaring type's simple name (the
+     * K119 method-mint exemption's identification rule); the
+     * {@code @Inject} consult is the registry's canonical
+     * injection-annotation check (never a transcribed copy).
      */
     static boolean arcConstructorEligible(
         SourceMetadataScanner scanner, SourceFile file, String ownerType) {
-      return true;
+      int cut = Math.max(ownerType.lastIndexOf('$'), ownerType.lastIndexOf('.'));
+      String simple = ownerType.substring(cut + 1);
+      boolean noArgConstructor = false;
+      boolean injectConstructor = false;
+      boolean anyConstructor = false;
+      int plainConstructors = 0;
+      for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+        if (!method.name().equals(simple)
+            || !scanner.ownerTypeFor(file, method).equals(ownerType)) {
+          continue;
+        }
+        anyConstructor = true;
+        if (method.parameters() == null || method.parameters().isBlank()) {
+          noArgConstructor = true;
+        } else if (AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+            scanner, file, ownerType, method.annotationBlock())) {
+          injectConstructor = true;
+        } else {
+          plainConstructors++;
+        }
+      }
+      // No constructor-shaped member at all: the IMPLICIT no-arg
+      // constructor — eligible (the ArC hasNoArgsConstructor() arm).
+      return !anyConstructor
+          || noArgConstructor || injectConstructor || plainConstructors == 1;
     }
 
 
