@@ -786,8 +786,10 @@ pins-nothing catch), and the family gained the bound-annotation
 structurally unreachable (the header starts at the kind keyword) and
 is dropped with this receipt. The GREEN receipt's "five wildcard
 suites 86/86" is corrected by this errata: the five wildcard suites
-carry 106 test methods, all green; the FULL local suite is 2387
-default-lane + 336 lane tests, zero failures.
+carry 107 test methods, all green; the FULL local suite at the fold
+head is 2385 default-lane + 1 large-archive + 335 lane tests, zero
+failures (the pre-fold run's 2387 included the four scratch-debug
+methods; the helios08 gate run is the receipt of record).
 
 ## 4. Probes (empirical, never by inspection) — RUN, receipts below
 
