@@ -19576,9 +19576,14 @@ final class FrameworkEntrypointFactsTest {
    * content) — its implicitly declared class is NEVER a package-level
    * type for a sibling compilation unit (the javac-probed compact
    * mirror precedent, #266 CR2-4): the wildcard-bound `@Inject` ADMITS.
-   * Run-probed; if a compact unit ever leaks into the same-package
-   * walk, the arbiter's conjunct (d) gates it (the isCompactUnit
-   * filter).
+   * Run-probed; a compact unit CANNOT leak into the same-package walk:
+   * the walk is vacuous-safe by CONSTRUCTION (the implicit class name is
+   * not textually declared, so it never enters typeDeclarations, and any
+   * TEXTUAL member type of a compact file renders `Outer$Name` —
+   * filtered by the walk's top-level-only `$` exclusion, #191) — there
+   * is NO isCompactUnit filter in the (d) path, by design (the plan's
+   * conditional directive: gate only if it leaks; the k225 probe pins
+   * that it does not).
    */
   @Test
   void k225CompactSiblingUnitDoesNotBind() throws IOException {
