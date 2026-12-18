@@ -1,0 +1,439 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Issue #316 — the T-1 tier of the #264 from-scratch decomposition
+ * (PLAN-316): the JLS 6.4.1 adjudication seam for a wildcard-bound
+ * simple annotation spelling. ONE seam, one definite entry-gate arm,
+ * and the abstention marker discipline; every not-yet-landed rung
+ * ABSTAINS (the atomicity principle: over-decline is the safe
+ * direction — the wildcard stays untrusted, the
+ * {@code route_values_wildcard_ambiguous} marker rides the fact,
+ * nothing definite is fabricated).
+ *
+ * <p>The ladder (the T-1 shape; later tiers fill the stubbed rungs in
+ * merge order — each one only NARROWS the abstention):
+ * <ol>
+ * <li>the entry gate: the site's import state. A single-type import
+ *     of the name binds it at the site (JLS 6.4.1's strongest import
+ *     rung) — canonical FQN ⇒ PROVEN_CANONICAL, non-canonical ⇒
+ *     SHADOWED, a distinct duplicate (illegal JLS 7.5.1, including the
+ *     all-canonical jakarta+javax parity pair) ⇒ UNPROVABLE with the
+ *     {@code duplicate_single_type_import} reason. A single-static
+ *     import naming the simpleName is an entry-gate UNKNOWN at this
+ *     tier (the kind gate is T-5's consult): COLLECTED with a reason,
+ *     never a definite verdict over the possibly-error-typed site (the
+ *     CR-…148 no-false-DEFINITE rule — the P-receipts: a
+ *     name-matching single-static-TYPE import beside a single-type
+ *     import is a compile error, so the abstention is durable; a
+ *     single-static-FIELD import beside one is legal and binds the
+ *     type import — the deliberate T-1 interim cost until T-5's FIELD
+ *     refinement). A one-segment {@code import static Path;} (the
+ *     R18-5 malformed shape, durably unknown — no rung can ever
+ *     resolve it) collects {@code malformed_static_import}. A
+ *     same-CU TOP-LEVEL namesake beside a single-type import of the
+ *     name is a compile error (JLS 7.5.1) ⇒ UNPROVABLE with the
+ *     {@code single_type_import_namesake_conflict} reason — UNLESS the
+ *     import names the SAME type as the namesake declaration, in
+ *     which case JLS 7.5.1 IGNORES the import (redundant, not
+ *     erroneous) and the namesake rung answers SHADOWED;</li>
+ * <li>the in-file namesake rung (already implemented on main, hoisted
+ *     above the single-type arm per JLS 6.4.1: same-CU types and
+ *     member types rank above a single-type import): a same-CU
+ *     top-level or scope-aware member namesake ⇒ SHADOWED (the
+ *     binding is the namesake, provably not canonical);</li>
+ * <li>rungs 3–8 STUB ABSTAIN at T-1 — the cross-file same-package
+ *     namesake (T-3, over T-2's binary universe), the clause rungs
+ *     (T-4), the single-static kind gate (T-5), qualified-name head
+ *     resolution and the PROVEN no-competitor baseline (T-6). They
+ *     are documented here, not materialized: the code falls through
+ *     to the T-1 abstention guard.</li>
+ * </ol>
+ *
+ * <p>The abstention guard: a wildcard-bound site that reaches the
+ * fall-through abstains — UNPROVABLE. The {@link Verdict}→behavior
+ * mapping is the caller's: PROVEN_CANONICAL trusts the wildcard-bound
+ * occurrences with NO marker; SHADOWED and NOT_WILDCARD_BOUND keep the
+ * canonical-only fallback with NO marker; UNPROVABLE keeps the fallback
+ * and fires the per-kind visibility marker, the collected reasons
+ * riding the fact-level {@code javacRouteAbstentionDiagnostics} slot
+ * (never a scan-global diagnostic — the #62 blast-radius rule).
+ *
+ * <p>The reason channel: {@link SourceMetadataScanner#wildcardEntryGateAbstentionReasons}
+ * is the COLLECTION slot — reset at every {@link #adjudicate} entry,
+ * appended to only by this class (T-2+ rungs append theirs), and
+ * SNAPSHOTTED into the returned {@link Adjudication} at return.
+ * Callers consume the snapshot and never read the field: the media
+ * lane interleaves its class/method arms' evidence construction after
+ * both adjudications, and a live-field read would be clobbered
+ * (adjudicate is deterministic in the site inputs — the slot resets
+ * per entry — so the snapshot is exact).
+ */
+final class WildcardBindingResolution {
+
+  /**
+   * The adjudication of one wildcard-bound simple spelling. The
+   * trichotomy (PROVEN_CANONICAL / SHADOWED / UNPROVABLE) is the
+   * answer set for a wildcard-bound site; NOT_WILDCARD_BOUND is the
+   * entry gate's fourth state — the site is provably not bound by the
+   * wildcard (no simple occurrence, or no canonical on-demand import)
+   * and the ladder declines without a marker.
+   */
+  enum Verdict { PROVEN_CANONICAL, SHADOWED, UNPROVABLE, NOT_WILDCARD_BOUND }
+
+  /** One occurrence site's inputs (the plan's minimal T-1 shape). */
+  record Site(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String rawBlock,
+      boolean headerScoped) {}
+
+  /**
+   * The per-adjudication answer plus its REASON SNAPSHOT — the
+   * entry-gate abstention reasons in collection order (empty for the
+   * shape abstentions: a shape is not a gap).
+   */
+  record Adjudication(Verdict verdict, List<String> reasons) {
+    Adjudication {
+      reasons = List.copyOf(reasons == null ? List.of() : reasons);
+    }
+  }
+
+  /** Adjudicates the wildcard binding of {@code simpleName} at one site. */
+  static Adjudication adjudicate(
+      Site site, String simpleName, Set<String> canonicalFqns) {
+    // The slot contract: reset at entry, snapshot at return (the
+    // class javadoc) — callers never read the field.
+    site.scanner().wildcardEntryGateAbstentionReasons = new ArrayList<>();
+    Verdict verdict = adjudicateRaw(site, simpleName, canonicalFqns);
+    return new Adjudication(
+        verdict, site.scanner().wildcardEntryGateAbstentionReasons);
+  }
+
+  private static Verdict adjudicateRaw(
+      Site site, String simpleName, Set<String> canonicalFqns) {
+    SourceMetadataScanner scanner = site.scanner();
+    SourceMetadataScannerState.SourceFile file = site.file();
+    String rawBlock = site.rawBlock();
+    // The gate's two decline checks run FIRST — by construction no
+    // collected UNKNOWN can coexist with a NOT_WILDCARD_BOUND exit.
+    Verdict decline = entryDecline(rawBlock, file, simpleName, canonicalFqns);
+    if (decline != null) {
+      return decline;
+    }
+    // The single-static-import scan — COLLECTED, never an exit (the
+    // rungs continue for the abstention's precision; the poison
+    // wrapper below degrades every definite verdict over the
+    // collected UNKNOWNs). Runs BEFORE the definite exits so the
+    // poison can reach them all.
+    scanner.wildcardEntryGateAbstentionReasons
+        .addAll(singleStaticImportReasons(file, simpleName));
+    scanner.wildcardEntryGateAbstentionReasons
+        .addAll(malformedSingleTypeImportReasons(file));
+    TypeImportView view = TypeImportView.of(file, simpleName);
+    // The duplicate reason is collected BEFORE the namesake rung (a
+    // namesake site never hides the duplicate): an illegal JLS 7.5.1
+    // distinct duplicate makes the whole site error-typed. The
+    // distinct-list collapse matches JLS 7.5.1 (identical re-imports
+    // are legal Java — do not "fix" importedTypes' distinct()).
+    if (view.importedTypes().size() > 1) {
+      scanner.wildcardEntryGateAbstentionReasons
+          .add("duplicate_single_type_import:" + simpleName);
+    }
+    if (view.topLevelNamesake() && !view.importedTypes().isEmpty()) {
+      // JLS 7.5.1: the import line itself is a compile error — the
+      // site is error-typed, the binding unverifiable.
+      scanner.wildcardEntryGateAbstentionReasons
+          .add("single_type_import_namesake_conflict:" + simpleName);
+      return Verdict.UNPROVABLE;
+    }
+    Verdict definite = namesakeOrArmVerdict(site, view, simpleName, canonicalFqns);
+    if (definite == null) {
+      // Rungs 3–8 stub ABSTAIN at T-1 (T-2..T-6 own them) — the
+      // abstention guard. The PROVEN no-competitor baseline is T-6's
+      // rung 8; until then every wildcard-bound shape with no
+      // single-type import abstains.
+      return Verdict.UNPROVABLE;
+    }
+    // The poison wrapper: an entry-gate UNKNOWN degrades EVERY
+    // definite exit — the arm's PROVEN/SHADOWED and the namesake
+    // rung's SHADOWED alike; never a definite verdict over a
+    // possibly-error-typed site (the collected reasons ride along).
+    if (!scanner.wildcardEntryGateAbstentionReasons.isEmpty()) {
+      return Verdict.UNPROVABLE;
+    }
+    return definite;
+  }
+
+  /**
+   * The entry gate's two decline checks: NOT_WILDCARD_BOUND when the
+   * site is provably not bound by the wildcard (no simple occurrence,
+   * or no canonical on-demand import), NULL to continue the ladder.
+   */
+  private static Verdict entryDecline(
+      String rawBlock, SourceMetadataScannerState.SourceFile file,
+      String simpleName, Set<String> canonicalFqns) {
+    boolean simplePresent = SourceMetadataScanner
+        .annotationOccurrences(rawBlock, simpleName).stream()
+        .anyMatch(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(simpleName));
+    if (!simplePresent) {
+      return Verdict.NOT_WILDCARD_BOUND;
+    }
+    boolean canonicalOnDemand = canonicalFqns.stream()
+        // Every registry FQN is dotted (the AnnotationSurfaceRegistry
+        // invariant) — the substring idiom cannot throw.
+        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
+        .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
+    if (!canonicalOnDemand) {
+      return Verdict.NOT_WILDCARD_BOUND;
+    }
+    return null;
+  }
+
+  /**
+   * The in-file namesake rung's and the single-type arm's tentative
+   * verdict (NULL when neither fires — the wildcard-bound fall-through
+   * to the abstention guard). The namesake rung runs first (JLS 6.4.1:
+   * same-CU types and member types rank above a single-type import —
+   * the arm must never mint PROVEN over a namesake site).
+   */
+  private static Verdict namesakeOrArmVerdict(
+      Site site, TypeImportView view, String simpleName, Set<String> canonicalFqns) {
+    if (view.topLevelNamesake()
+        || (site.headerScoped()
+            ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
+                site.file(), simpleName, site.owner())
+            : SourceMetadataScanner.memberTypeShadowsImportFor(
+                site.file(), simpleName, site.owner()))) {
+      return Verdict.SHADOWED;
+    }
+    if (view.importedTypes().size() == 1) {
+      // The single-type-import arm (a namesake-free site).
+      return canonicalFqns.contains(view.importedTypes().get(0))
+          ? Verdict.PROVEN_CANONICAL
+          : Verdict.SHADOWED;
+    }
+    return null;
+  }
+
+  /**
+   * The ladder's single-type-import view and the same-CU top-level
+   * namesake flag — the PMD-forced extraction from
+   * {@code adjudicateRaw} (behavior identical, the placement documented
+   * per AGENTS). The view is the ladder's OWN whitespace-tolerant scan
+   * of the masked source (CodeRabbit round 2 on PR #329: the shared
+   * legacy extractor's regex cannot span spaces around dots, so
+   * {@code import other . Path;} is invisible to it and a distinct
+   * duplicate beside a canonical import escaped the duplicate
+   * abstention). The scan is anchored on the single-type-import
+   * grammar: the SPACED static form ({@code import static
+   * other.Path;}) never matches (the name group cannot cross the
+   * space after the keyword — the static scan is that form's only
+   * sensor); the KEYWORD-DOT form ({@code import static.other.X;})
+   * captures a {@code static.}-prefixed pseudo-FQN and is excluded
+   * ({@code static} is a keyword, never a package — the static scan
+   * classifies the shape as malformed); a ONE-SEGMENT name
+   * ({@code import Path;}, an illegal type import) is excluded and
+   * falls to the abstention guard. The legacy condition/profile probe
+   * keeps its own view byte-identical.
+   */
+  private record TypeImportView(List<String> importedTypes, boolean topLevelNamesake) {
+
+    static TypeImportView of(
+        SourceMetadataScannerState.SourceFile file, String simpleName) {
+      List<String> importedTypes = singleTypeImportFqns(file, simpleName);
+      boolean topLevelNamesake =
+          RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
+      if (topLevelNamesake) {
+        // JLS 7.5.1 (CodeRabbit round 3 on PR #329): a single-type
+        // import naming the SAME type as a top-level declaration of
+        // the same simple name in this compilation unit is IGNORED
+        // (redundant, not erroneous) — it leaves the view, and the
+        // namesake rung answers SHADOWED. An import of a DIFFERENT
+        // type with the same simple name stays in the view and the
+        // conflict check fires.
+        String selfFqn = file.packageName().isBlank()
+            ? simpleName : file.packageName() + "." + simpleName;
+        List<String> withoutSelf = importedTypes.stream()
+            .filter(fqn -> !fqn.equals(selfFqn)).toList();
+        if (withoutSelf.size() != importedTypes.size()) {
+          importedTypes = withoutSelf;
+        }
+      }
+      return new TypeImportView(importedTypes, topLevelNamesake);
+    }
+  }
+
+  /**
+   * The entry gate's single-static-import reasons for one simple
+   * name, read from the COMMENT-STRIPPED, LITERAL-MASKED source, in
+   * two disjoint branches (CodeRabbit round 2 on PR #329: the branches
+   * must stay distinguishable — the KEYWORD-DOT error shape is
+   * malformed regardless of its final name):
+   * <ul>
+   * <li>the WELL-FORMED branch ({@code import static P.N;}): every
+   *     match with N == simpleName collects
+   *     {@code static_import_kind_unresolved:<P>} (the kind gate is
+   *     T-5's consult — the interim abstention); a ONE-SEGMENT name
+   *     ({@code import static Path;} — the R18-5 malformed shape,
+   *     non-compilable, durably unknown; ALSO when the one-segment
+   *     name differs — the grammar error types the WHOLE compilation
+   *     unit, whatever the imported name) collects
+   *     {@code malformed_static_import:<imported-name>};</li>
+   * <li>the KEYWORD-DOT branch ({@code import static.other.X;} —
+   *     {@code static} is a keyword, never a package, so the whole
+   *     statement is a compile error): ALWAYS malformed, BEFORE the
+   *     final name is considered — the reason detail carries the
+   *     captured dot-joined remainder.</li>
+   * </ul>
+   * The whitespace-tolerant scans capture prefixes
+   * whitespace-stripped, never throw (the malformed shapes carry no
+   * prefix by construction), and never match {@code import static
+   * P.*;} (the identifier classes cannot match the on-demand form —
+   * out of T-1 scope, T-5's consult) nor {@code import
+   * staticx.y.Path;} (the keyword boundary keeps the non-statement
+   * out of the scans; the site answers through the single-type arm
+   * instead). Two invisibility shapes are REGISTERED on the parent
+   * #264 residual register (the PLAN-250 §10.3 whitespace family):
+   * non-ASCII whitespace (Java's {@code \s} is ASCII-only — such
+   * sites fall to the plain abstention with the marker but no
+   * reason) and the UNICODE-ESCAPE dot ({@code import
+   * static\u002EPath;} — javac's escape preprocessing happens before
+   * lexing, so javac sees the keyword-dot error shape while the
+   * raw-text scanners see a backslash; the exposed exit is the
+   * single-type arm's PROVEN).
+   */
+  static List<String> singleStaticImportReasons(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> reasons = new ArrayList<>();
+    // The WELL-FORMED branch: a whitespace run separates the keyword
+    // from the imported name.
+    collectWellFormedStatic(reasons, masked, simpleName);
+    // The KEYWORD-DOT branch: a dot follows the keyword — malformed
+    // whatever the captured remainder names.
+    Matcher keywordDot = Pattern
+        .compile("(?m)\\bimport\\s+static\\s*\\.\\s*"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+        .matcher(masked);
+    while (keywordDot.find()) {
+      String imported = keywordDot.group(1).replaceAll("\\s+", "");
+      addDeduplicated(reasons, "malformed_static_import:" + imported);
+    }
+    return reasons;
+  }
+
+  /** The well-formed static branch of the entry-gate scan. */
+  private static void collectWellFormedStatic(
+      List<String> reasons, String masked, String simpleName) {
+    Matcher matcher = Pattern
+        .compile("(?m)\\bimport\\s+static\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+        .matcher(masked);
+    while (matcher.find()) {
+      String imported = matcher.group(1).replaceAll("\\s+", "");
+      int dot = imported.lastIndexOf('.');
+      if (dot < 0) {
+        addDeduplicated(reasons, "malformed_static_import:" + imported);
+        continue;
+      }
+      if (imported.substring(dot + 1).equals(simpleName)) {
+        addDeduplicated(reasons,
+            "static_import_kind_unresolved:" + imported.substring(0, dot));
+      }
+    }
+  }
+
+  /** Adds one reason unless an identical one is already collected. */
+  private static void addDeduplicated(List<String> reasons, String reason) {
+    if (!reasons.contains(reason)) {
+      reasons.add(reason);
+    }
+  }
+
+  /**
+   * The malformed single-TYPE-import reasons (CodeRabbit round 4 on
+   * PR #329): a ONE-SEGMENT {@code import X;} cannot name an
+   * accessible type (the grammar requires a qualified name) — the
+   * whole compilation unit is error-typed, whatever the name, so the
+   * reasons are collected NAME-INDEPENDENTLY like the one-segment
+   * static twin and DEDUPLICATED (identical lines repeat no
+   * information). The degenerate {@code import static;} lands HERE
+   * (the detail carries the keyword token) — neither static branch
+   * can see a bare keyword, and the shape poisons either way. The
+   * multi-segment captures are the ladder's type-import view's
+   * business ({@link #singleTypeImportFqns}); the keyword-dot static
+   * form carries a dot and never lands here (the static scan
+   * classifies it).
+   */
+  static List<String> malformedSingleTypeImportReasons(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> reasons = new ArrayList<>();
+    Matcher matcher = Pattern
+        .compile("(?m)\\bimport\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)\\s*;")
+        .matcher(masked);
+    while (matcher.find()) {
+      String reason = "malformed_single_type_import:" + matcher.group(1);
+      // Deduplicated: identical malformed lines repeat no information
+      // (the fresh-eyes round-4 receipt — the reason set is kind:detail).
+      if (!reasons.contains(reason)) {
+        reasons.add(reason);
+      }
+    }
+    return reasons;
+  }
+
+  /**
+   * The ladder's single-type-import view of one simple name, read from
+   * the COMMENT-STRIPPED, LITERAL-MASKED source: every
+   * {@code import P.N;} with N == simpleName, whitespace-tolerant
+   * around every dot (the shared legacy extractor cannot span those
+   * spaces — a distinct duplicate escaped the abstention through the
+   * gap, CodeRabbit round 2 on PR #329). IDENTICAL re-imports collapse
+   * (legal Java, JLS 7.5.1). The SPACED static form never matches (the
+   * name group cannot cross the keyword's trailing space); the
+   * KEYWORD-DOT form yields a {@code static.}-prefixed pseudo-FQN that
+   * is excluded ({@code static} is a keyword, never a package — the
+   * static scan classifies the shape); a ONE-SEGMENT name (an illegal
+   * type import) is excluded and the site falls to the abstention
+   * guard. The unicode-escape dot is invisible here (the registered
+   * PLAN-250 §10.3 residual family).
+   */
+  static List<String> singleTypeImportFqns(
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> result = new ArrayList<>();
+    Matcher matcher = Pattern
+        .compile("(?m)\\bimport\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+        .matcher(masked);
+    while (matcher.find()) {
+      String imported = matcher.group(1).replaceAll("\\s+", "");
+      int dot = imported.lastIndexOf('.');
+      if (dot <= 0 || imported.startsWith("static.")) {
+        // dot == -1: a one-segment (illegal) type import; dot == 0
+        // cannot occur (the name group starts with an identifier).
+        // static.-prefixed: the keyword-dot static form.
+        continue;
+      }
+      if (imported.substring(dot + 1).equals(simpleName)) {
+        result.add(imported);
+      }
+    }
+    return result.stream().distinct().toList();
+  }
+
+  private WildcardBindingResolution() {}
+}

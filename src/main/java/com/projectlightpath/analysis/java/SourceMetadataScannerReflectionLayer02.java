@@ -18,7 +18,7 @@ abstract class SourceMetadataScannerReflectionLayer02 extends SourceMetadataScan
 
 
   static final Pattern FIELD_START = Pattern.compile(
-      "(?m)(?:^|[;{}])\\s*(?:@[A-Za-z_][\\w.]*(?:\\s*\\([^;]*\\))?\\s*)*"
+      "(?m)(?:^|[;{}])\\s*(?:@\\s*" + WS_QUALIFIED_NAME_ASCII + "(?:\\s*\\([^;]*\\))?\\s*)*"
           + "(?:(?:public|protected|private|static|final|transient|volatile|strictfp)\\s+)*"
           + "([A-Za-z_$][\\w$.]*(?:\\s*<[^;=(){}]+>)?(?:\\s*\\[\\])*)\\s+");
 

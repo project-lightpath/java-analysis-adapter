@@ -40,6 +40,22 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   }
 
   /**
+   * Issue #316 (T-1 of #264, PLAN-316 §2 — the slot contract): the
+   * entry gate's collected abstention reasons for the CURRENT
+   * {@link WildcardBindingResolution} adjudication. RESET at every
+   * {@code adjudicate} entry, APPENDED to only by the ladder's
+   * entry-gate UNKNOWN consults (the later tiers' rungs append
+   * theirs), and SNAPSHOTTED into the returned {@code Adjudication}
+   * at adjudicate return — callers consume the snapshot and NEVER
+   * read this field (the media lane interleaves its class/method
+   * arms' evidence construction after both adjudications; a live
+   * field would read a clobbered value). The reasons ride the route
+   * marker evidence's diagnostics — fact-level visibility, never a
+   * scan-global diagnostic (the #62 blast-radius rule).
+   */
+  List<String> wildcardEntryGateAbstentionReasons = List.of();
+
+  /**
    * Issue #246 item A: the owner value reported for a position inside an
    * ANONYMOUS class body (replacing the bare {@code "unknown"} string,
    * which collided with any real default-package class named
@@ -144,9 +160,49 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       return List.of();
     }
     List<String> result = new ArrayList<>();
-    Matcher literal = CLASS_LITERAL.matcher(interfaces.group(1));
-    while (literal.find()) {
-      result.add(literal.group(1));
+    // #300 REVIEW_300_01: the maximal possessive match carries the
+    // whole `name.class` text; the post-check keeps the collection
+    // selective (plain identifiers decline). CodeRabbit PR-#325 round-2
+    // fold: a DECLINED match that continues dot-joined is an over-bound
+    // name — the remainder of that name is skipped whole so a suffix can
+    // never mint as an independent class literal (the region-controlled
+    // loop replaces the find() restart that re-anchored inside the name).
+    String interfaceNames = interfaces.group(1);
+    Matcher literal = CLASS_LITERAL.matcher(interfaceNames);
+    // Round-3: `$` included (complete identifiers), and the skip also
+    // fires when the rejected match ENDED with a consumed dot (a tight
+    // continuation dot eaten by a join tail) — the continuation probe
+    // alone misses it and the find() restart mints the suffix.
+    java.util.regex.Matcher nameTail =
+        Pattern.compile("[\\p{javaJavaIdentifierPart}.\\s]*+").matcher(interfaceNames);
+    java.util.regex.Matcher continuation = DOT_JOIN_CONTINUATION.matcher(interfaceNames);
+    int search = 0;
+    while (search < interfaceNames.length()) {
+      literal.region(search, interfaceNames.length());
+      if (!literal.find()) {
+        break;
+      }
+      String name = classLiteralName(literal.group());
+      int matchEnd = literal.end();
+      boolean consumedDot = literal.group().endsWith(".");
+      // CodeRabbit PR-#325 round-4: the continuation check is NOT gated on
+      // the name being null — an ACCEPTED literal followed by a
+      // continuation is a truncated fabrication (the over-bound match
+      // happened to end in `.class` mid-name) and skips its suffix whole
+      // too; complete literals without a continuation still resolve, and
+      // the skip's class stops at a comma so later array elements stay
+      // discoverable.
+      if (consumedDot
+          || continuation.region(matchEnd, interfaceNames.length()).lookingAt()) {
+        nameTail.region(matchEnd, interfaceNames.length());
+        nameTail.find();
+        search = nameTail.end();
+        continue;
+      }
+      if (name != null) {
+        result.add(name);
+      }
+      search = matchEnd;
     }
     return List.copyOf(result);
   }

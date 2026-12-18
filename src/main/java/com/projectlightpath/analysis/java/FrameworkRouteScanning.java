@@ -299,14 +299,16 @@ final class FrameworkRouteScanning {
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
-        // The trust-and-mark fold (#263 owner direction; follow-up #264):
-        // when the probe's in-file checks pass, the wildcard-bound
-        // method @Path's value is TRUSTED — the route carries the
-        // CORRECT path — and the marker below stays for the cross-file
-        // shadow residual.
+        // The ladder channel (#316, the T-1 tier of #264): the
+        // wildcard-bound method @Path routes through the adjudication
+        // seam — PROVEN trusts (the single-type-import arm at this
+        // tier; the not-yet-landed rungs stub ABSTAIN until T-6's
+        // PROVEN baseline), every other verdict keeps the canonical
+        // fallback, and the marker below fires only on UNPROVABLE.
         List<String> trustedMethodPathArguments =
-            AnnotationSurfaceWildcard.trustedArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+            AnnotationSurfaceWildcard.ladderTrustedArguments(
+                methodPathRow, scanner, file, request.methodOwner(),
+                method.annotationBlock());
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -321,8 +323,8 @@ final class FrameworkRouteScanning {
         // binding correctly and needs no abstention.
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
-              AnnotationSurfaceWildcard.ambiguityEvidence(
-                  methodPathRow, file, request.methodOwner(),
+              AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+                  methodPathRow, scanner, file, request.methodOwner(),
                   method.annotationBlock(), methodIdentity));
         }
       } else {
@@ -350,20 +352,23 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "consumes");
       FrameworkRouteValues.MediaValues produces =
           FrameworkRouteValues.mediaValues(question, "produces");
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, consumes.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, consumes.methodAbstention());
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, produces.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, produces.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, consumes.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, produces.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, produces.methodAbstention());
       FrameworkRouteValues.ValuesArm headers =
           FrameworkRouteValues.springClassMethodValues(question, "headers");
       FrameworkRouteValues.ValuesArm params =
           FrameworkRouteValues.springClassMethodValues(question, "params");
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, headers.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, headers.methodAbstention());
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, params.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, params.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, headers.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, headers.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, params.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, params.methodAbstention());
+      // The class-first selection keeps the class identity but unions
+      // the method slot's same-code reason snapshot (CodeRabbit round
+      // 4 on PR #329 — the wildcard-aware merge).
       JavacAbstentionEvidence abstention =
-          classSlot.present() ? classSlot : methodSlot;
+          FrameworkRouteValues.firstPresentMerged(classSlot, methodSlot);
       return routeVariants(new RouteVariantsRequest(
           scanner,
           framework,

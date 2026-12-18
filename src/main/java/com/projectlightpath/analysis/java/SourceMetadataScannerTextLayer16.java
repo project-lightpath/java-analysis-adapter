@@ -235,10 +235,41 @@ static List<String> conditionAnnotations(SourceFile file, String block) {
 static List<String> annotationQualifiers(
       SourceFile file, String source, Matcher matcher) {
     ParsedAnnotation annotation = parseAnnotation(source, matcher);
+    // #300 (PLAN-300 §4.1): the capture — normalized (whitespace is always
+    // dot-adjacent) and validated — keys the QUALIFIED arms. Malformed
+    // and past-bound captures never reach here (the capture sites decline
+    // them first); this null guard is the seam's own fail-closed backstop.
+    String capture = normalizedAnnotationCapture(
+        matcher.group(1), source, matcher.end());
+    if (capture == null) {
+      return List.of();
+    }
+    boolean qualified = capture.contains(".");
+    // Round-4 plan-review MAJOR-1: the guarded Spring-bean check runs on
+    // the recovered SIMPLE key BEFORE tier dispatch — for EVERY capture,
+    // exactly today's position (a simple-name lookalike import suppresses
+    // the family; a canonical qualified spelling passes the guard through
+    // arm 1 of canonicalSpringAnnotationOccurrences).
     if (file != null && SPRING_BEAN_ANNOTATION_TYPES.containsKey(annotation.name())
         && !canonicalSpringAnnotation(
             file, annotation.source(), annotation.name())) {
       return List.of();
+    }
+    if (qualified
+        && !canonicalQualifiedAnnotationName(capture, annotation.name())) {
+      // #300 (PLAN-300 §4.1) — a FOREIGN/unknown qualified capture takes
+      // the identity-preserving abstention: tier 1, a NON_QUALIFIER simple
+      // suffix mints nothing (scope/route/verb parity with today's
+      // compact qualified behavior, where name() hits the set); otherwise
+      // tier 3, mint ONLY the full normalized name — the simple-suffix
+      // family fabrication (`@missing.Named("a")` → `Named:a`) is
+      // forbidden by contract item 7, and the :value arms never fire for
+      // unknown qualifiers. A canonical-known qualified spelling (tier 2)
+      // falls through to the simple-key arms below, EXACTLY today's
+      // compact behavior for canonical spellings.
+      return NON_QUALIFIER_ANNOTATIONS.contains(annotation.name())
+          ? List.of()
+          : List.of(capture);
     }
     if (annotation.name().equals("Resource")) {
       return resourceQualifier(annotation.arguments());
@@ -255,5 +286,72 @@ static List<String> annotationQualifiers(
       return List.of(annotation.name() + ":" + value);
     }
     return List.of(annotation.name());
+  }
+
+  /**
+   * #300 CodeRabbit PR-#325 fold (major): whether a block carries a
+   * CANONICAL {@code @Resource} occurrence — a QUALIFIED spelling must be
+   * {@code jakarta.annotation.Resource} or {@code javax.annotation.Resource};
+   * a SIMPLE {@code Resource} (round-5/CR-18, the finding's own rule) counts
+   * only when its single-type import binds it to one of those canonical
+   * names — an unbound or lookalike-bound simple spelling is a lookalike
+   * and declines. The default-name enrichment must never fire for a
+   * foreign annotation ({@code @demo.Resource}): the tier rule removed its
+   * {@code Resource:} family, and the old suffix-matching guard would
+   * compensate by adding {@code ResourceDefault:} — a fabricated family
+   * the base never minted. With no file in hand the binding is unprovable:
+   * the simple spelling declines (fail-closed, the finding's direction).
+   * Residual: a WILDCARD-bound simple spelling
+   * ({@code import jakarta.annotation.*;}) also declines — the
+   * single-type-import rule mirrors the Spring guard family's arm-2
+   * semantics (documented, same class).
+   */
+  static boolean hasCanonicalResourceAnnotation(SourceFile file, String block) {
+    return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()
+        .anyMatch(occurrence -> canonicalResourceOccurrence(file, occurrence));
+  }
+
+  private static boolean canonicalResourceOccurrence(
+      SourceFile file, SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    String type = annotationType(occurrence.source());
+    if (type.equals("jakarta.annotation.Resource")
+        || type.equals("javax.annotation.Resource")) {
+      return true;
+    }
+    if (!type.equals("Resource")) {
+      return false;
+    }
+    return file != null
+        && SourceMetadataScannerTextLayer06.importedTypes("Resource", file).stream()
+            .anyMatch(imported -> imported.equals("jakarta.annotation.Resource")
+                || imported.equals("javax.annotation.Resource"));
+  }
+
+  /**
+   * #300 tier 2 (PLAN-300 §4.1): whether one normalized QUALIFIED capture
+   * is a canonical-known spelling of its simple name — decided by TABLE
+   * MEMBERSHIP over the FQN families the repo already carries:
+   * {@code ArcVetoScanning}'s jakarta {@code @Vetoed} FQN,
+   * {@code CDI_PRODUCER_ANNOTATIONS}, and the
+   * {@code SPRING_BEAN_ANNOTATION_TYPES} values (REVIEW_300_01, finding 5:
+   * the earlier "arm-1 canonical predicate reuse" phrasing described the
+   * round-4 plan sketch, not this body — the arm-1 semantics coincide for
+   * every table-listed name, and a qualified spelling of a simple name
+   * OUTSIDE these tables falls to tier 3: the outcome-equivalence holds
+   * because every such table-free name whose simple key would arm a
+   * table-driven mint sits in {@code NON_QUALIFIER_ANNOTATIONS} (tier 1
+   * preempts) — SPRING_PROXY/SPRING_ROUTE values included). Unknown
+   * qualified annotations keep their qualifier family under tier 3's
+   * full-name identity.
+   */
+  private static boolean canonicalQualifiedAnnotationName(String capture, String simpleKey) {
+    if (ArcVetoScanning.isCanonicalVetoedName(capture)) {
+      return true;
+    }
+    if (CDI_PRODUCER_ANNOTATIONS.contains(capture)) {
+      return true;
+    }
+    List<String> canonical = SPRING_BEAN_ANNOTATION_TYPES.get(simpleKey);
+    return canonical != null && canonical.contains(capture);
   }
 }
