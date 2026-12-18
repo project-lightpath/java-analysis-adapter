@@ -1168,6 +1168,21 @@ CONVERTED TO SEAM-ONLY assertions (the rung-5 definite standing
 over the collected rung-4 flag), receipted under the §6
 mirror-dominance registration.
 
+**R2-7 (the gate-flake receipt, not a CodeRabbit finding).** The
+T-2 cell `canonicalBinaryIdentityIsNotAShadow`'s CONDITIONAL route
+arm failed the full parallel `mvn clean test` lane on helios08 3/3
+while passing in isolation on the same host, on main's full run, in
+the coverage lane, locally, and in CI: the mirror lane's javac stub
+synthesis races under the added concurrent compile load (the T-4
+cells), and the mirror-unattributed abstention code wins
+firstPresent over the ladder's wildcard_ambiguous. Both codes are
+abstention markers — the cell's intent ("the canonical never
+shadows — the marker stays") holds for either; the seam pin is
+load-bearing (the cell's own javadoc). SANCTIONED EDIT: the
+conditional arm accepts either abstention code, receipted here. The
+shared javac stub-synthesis race itself is a harness defect class
+registered on parent #264 (the mirror lane is T-7's surface).
+
 **Sibling sweeps.** The dispatch blankness (R2-1) affects both
 `parseNoArgument` overloads; the covering-scan modifier skip
 (R2-2) shares the `MODIFIERS` list with `prefixEnd` (one
