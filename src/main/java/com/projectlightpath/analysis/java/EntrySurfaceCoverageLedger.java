@@ -194,7 +194,7 @@ final class EntrySurfaceCoverageLedger {
             "BOTH",
             "RESIDUAL_DECLINE",
             "#262",
-            "On-demand imports (the #316/#317 interim of the #264"
+            "On-demand imports (the #316–#318 interim of the #264"
                 + " rebuild):"
                 + " the ADMISSION gates stay strict family-wide (a wildcard"
                 + " never arms a gate — importedTypes reads explicit imports"
@@ -226,6 +226,16 @@ final class EntrySurfaceCoverageLedger {
                 + " unparsed_declared_file, unreadable_binary_input)"
                 + " ride the abstaining marker's evidence — fact-level,"
                 + " never scan-global."
+                + " T-3 (#318) lands rung 3 — the cross-file"
+                + " same-package SOURCE namesake over the"
+                + " declared-universe walk: a unique non-canonical"
+                + " namesake is a definite unmarked SHADOWED (M-2: it"
+                + " consults the health gate and degrades to"
+                + " UNPROVABLE on an unhealthy walk — the gate's first"
+                + " production consumer), duplicates abstain (R11-2:"
+                + " uniqueness is a count, never a first-match), and"
+                + " the canonical's own declaration is never a shadow"
+                + " (P16)."
                 + " The gate decline"
                 + " remains false silence for class-level wildcard @Path."
                 + " Also: whitespace-qualified spellings/imports (PLAN-250"

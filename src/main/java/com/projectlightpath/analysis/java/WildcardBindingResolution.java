@@ -8,8 +8,9 @@ import java.util.regex.Pattern;
 
 /**
  * Issue #316 — the T-1 tier of the #264 from-scratch decomposition
- * (PLAN-316): the JLS 6.4.1 adjudication seam for a wildcard-bound
- * simple annotation spelling. ONE seam, one definite entry-gate arm,
+ * (PLAN-316), since T-2/T-3 hosting the landed rungs 3 and 5: the JLS 6.4.1
+ * adjudication seam for a wildcard-bound simple annotation spelling. ONE seam,
+ * one definite entry-gate arm,
  * and the abstention marker discipline; every not-yet-landed rung
  * ABSTAINS (the atomicity principle: over-decline is the safe
  * direction — the wildcard stays untrusted, the
@@ -47,14 +48,24 @@ import java.util.regex.Pattern;
  *     member types rank above a single-type import): a same-CU
  *     top-level or scope-aware member namesake ⇒ SHADOWED (the
  *     binding is the namesake, provably not canonical);</li>
- * <li>rungs 3–4 and 6–8 STUB ABSTAIN — the cross-file same-package
- *     namesake (T-3, over T-2's binary universe), the clause rungs
+ * <li>rungs 4 and 6–8 STUB ABSTAIN — the clause rungs
  *     (T-4), the single-static kind gate (T-5), qualified-name head
  *     resolution and the PROVEN no-competitor baseline (T-6). They
  *     are documented here, not materialized: the code falls through
- *     to the abstention guard. RUNG 5 (T-2, #317) is LANDED between
- *     the arm and the guard: the same-package BINARY shadow — the
- *     single-pass merged tri-state consult over the declared binary
+ *     to the abstention guard. RUNG 3 (T-3, #318) is LANDED between
+ *     the arm and rung 5: the cross-file same-package SOURCE
+ *     namesake over the declared-universe walk — duplicates abstain
+ *     (R11-2: uniqueness is a COUNT, never a first-match, collected
+ *     before the identity filter and before any binary consult); the
+ *     canonical same-package declaration is not a shadow (P16: the
+ *     ladder continues, only the shadow answer suppressed); a unique
+ *     non-canonical namesake ⇒ SHADOWED (definite, unmarked) that
+ *     consults the universe health gate first (M-2: an unhealthy
+ *     walk cannot prove uniqueness — the verdict degrades to
+ *     UNPROVABLE, the health reasons riding the abstaining marker).
+ *     RUNG 5 (T-2, #317) is LANDED between rung 3 and the guard:
+ *     the same-package BINARY shadow — the single-pass merged
+ *     tri-state consult over the declared binary
  *     inputs ({@link WildcardBindingUniverse}); any FOUND entry
  *     ⇒ SHADOWED (definite beats abstention; a FOUND entry that IS
  *     the canonical's own classfile is not a shadow — the ladder
@@ -189,6 +200,28 @@ final class WildcardBindingResolution {
     }
     Verdict definite = namesakeOrArmVerdict(site, view, simpleName, canonicalFqns);
     if (definite == null) {
+      // Rung 3 — the cross-file same-package SOURCE namesake (T-3,
+      // #318): the declared-universe walk consult. Duplicates ABSTAIN
+      // before anything else (R11-2 — uniqueness is a COUNT, never a
+      // first-match, and the abstention returns before rung 5: no
+      // binary consult runs on the error-typed site); the CANONICAL
+      // same-package declaration is not a shadow (P16 — the ladder
+      // continues, keeping rung 5's positive-hit arm reachable); a
+      // unique NON-canonical namesake is a definite SHADOWED that
+      // consults the universe health gate first (M-2 — on an
+      // unhealthy walk the count is not provably unique and the
+      // verdict degrades to UNPROVABLE, the health reasons riding
+      // the abstaining marker through the wrapper merge).
+      Verdict samePackage = WildcardBindingUniverse.samePackageAdjudication(
+          scanner, file, simpleName, canonicalFqns);
+      if (samePackage == Verdict.UNPROVABLE) {
+        return Verdict.UNPROVABLE;
+      }
+      if (samePackage == Verdict.SHADOWED) {
+        definite = Verdict.SHADOWED;
+      }
+    }
+    if (definite == null) {
       // Rung 5 — the same-package BINARY shadow (T-2, #317): the
       // single-pass merged tri-state consult over the declared
       // binary inputs. Any non-canonical FOUND ⇒ SHADOWED (definite
@@ -209,17 +242,18 @@ final class WildcardBindingResolution {
       }
     }
     if (definite == null) {
-      // Rungs 3–4 and 6–8 stub ABSTAIN (T-3/T-4/T-6 own them) — the
+      // Rungs 4 and 6–8 stub ABSTAIN (T-4/T-6 own them) — the
       // abstention guard. The PROVEN no-competitor baseline is T-6's
       // rung 8; until then every wildcard-bound shape that the
-      // single-type arm, the in-file namesake rung, and rung 5
+      // single-type arm, the in-file namesake rung, rung 3, and rung 5
       // cannot answer abstains.
       return Verdict.UNPROVABLE;
     }
     // The poison wrapper: an entry-gate UNKNOWN degrades EVERY
-    // definite exit — the arm's PROVEN/SHADOWED and the namesake
-    // rung's SHADOWED alike; never a definite verdict over a
-    // possibly-error-typed site (the collected reasons ride along).
+    // definite exit — the arm's PROVEN/SHADOWED, the namesake rung's
+    // SHADOWED, and rung 3's SHADOWED alike; never a definite verdict
+    // over a possibly-error-typed site (the collected reasons ride
+    // along).
     if (!scanner.wildcardEntryGateAbstentionReasons.isEmpty()) {
       return Verdict.UNPROVABLE;
     }
