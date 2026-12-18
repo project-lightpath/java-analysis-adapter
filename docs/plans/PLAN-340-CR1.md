@@ -1286,3 +1286,376 @@ the adversarial sweep over the round's own changes:
    ESCALATED rather than built.
 7. Verdict: 12 of 13 threads closed with >90 confidence; thread
    4982254453 (k352c) ESCALATED with the probe evidence.
+
+---
+
+## ROUND 4 (#340 CR4 — 11 CodeRabbit threads / 12 findings, 2026-12-18; all Minor)
+
+Posted 20:38Z, ids 4983002729-4983002823. Thread 4983002778 carries
+TWO findings in one body (the javax-identity gate + the wildcard-bound
+jakarta @Inject eligibility) — 12 requirements total. Pre-fix
+mechanics PROBED empirically (scratch probe, deleted before commit;
+see each row): the METHOD pattern admits an indented invocation
+`Factory();` through a token=SPACE + `\s+` backtracking match with a
+whitespace-only prefix and `;` terminator, and misses column-zero
+package-private / `$`-named constructor declarations entirely (no
+type token before the name) — the probe observed both directly over
+`methods(file)` output.
+
+### R26 — thread 4983002729 (Min, ArcVetoScanning:140): wildcard-imported @VetoedProducer
+
+**Spec (Issue, verbatim):** "The veto must recognize a simple
+`@VetoedProducer` that binds to `io.quarkus.arc.VetoedProducer`
+through an on-demand import. It must apply the same shadowing rules as
+the explicit import. A different type with the same simple name must
+not veto the producer. Choosing how to handle an on-demand name that
+another wildcard package could also supply is a design decision for
+the author." **Prompt field:** "Update the method-level veto check in
+ArcVetoScanning to recognize simple @VetoedProducer when it resolves
+to io.quarkus.arc.VetoedProducer through an on-demand import, applying
+the same shadowing rules as the explicit import and ensuring a
+different type with the same simple name does not veto. Decide how to
+handle ambiguity when another wildcard package could supply the name,
+and preserve the outcome that a vetoed method grants no producer
+evidence."
+
+**Design decision (the thread's author question, decline-direction
+per the owner's standing instruction):** when
+`import io.quarkus.arc.*;` is present and the simple name is
+unshadowed by every textual guard, the veto is HONORED even if
+another on-demand import could also supply the name — JLS 6.4.1 makes
+a dual-wildcard supply ambiguous (the simple use would not compile),
+and honoring the veto is the fact-decline direction (no fabricated
+bean evidence). Receipted here and in the helper javadoc.
+
+**Fix:** `isArcVetoedProducerMethod` adds a wildcard arm beside the
+existing single-type-import arm, delegating to the parameterized
+`MintArbitration.wildcardSimpleNameAdmitted(scanner, file, owner,
+masked, "VetoedProducer", Set.of("io.quarkus.arc.VetoedProducer"))`
+(the SAME arm set the injection arbiter uses: on-demand membership,
+explicit-import precedence, same-CU top-level namesake, member
+namesake scope-aware, inherited namesake, same-package cross-file
+candidates, single-static shadow, unparsed-import fail-closed — the
+drift rule: one shared implementation, refactored from
+`wildcardMarkerAdmitted` which keeps its row-based delegate).
+
+**Sibling sweep:** the wildcard-binding decision family —
+`cdiProducerAnnotation` (Produces, its own arm chain, unchanged),
+`wildcardMarkerAdmitted`/`wildcardResourceAdmitted` (Inject/Resource
+mints, now delegating to the shared parameterized helper,
+byte-identical), `AnnotationSurfaceWildcard.canonicalAmbiguity` (the
+probe core, now set-parameterized with the row form delegating),
+ladder channel (route values, row-driven, unchanged). No other
+simple-name-wildcard consumers exist (Engram sweep: on-demand
+binding decisions are exactly these sites).
+
+**Probes:** k358 RED cell — nested owner, simple `@VetoedProducer`
+producer under `import io.quarkus.arc.*;` → 0 injection facts for the
+owner's nested `@Inject` member (pre-fix 1); control: a member
+`@interface VetoedProducer` namesake in scope (same-CU shadow) → NOT
+a veto → 1 fact (the "different type must not veto" requirement);
+control: explicit single-type import veto (k341/k342 family, green
+pre/post). Rejected-shape probe: dual-wildcard supply
+(`import io.quarkus.arc.*; import com.foo.*;`) honors the veto
+(decline direction).
+
+### R27 — thread 4983002745 (Min, ArcVetoScanning:180): constructors missed by the method scan
+
+**Spec (verbatim):** "A package-private constructor with no modifier
+and no leading space or tab before its name, such as `Foo(int x) {`
+at column zero. The `METHOD` pattern needs a type token before the
+name, so it does not match. Two such constructors leave
+`anyConstructor` false. The gate then admits the owner, although ArC
+skips it." + "A constructor whose declared name contains `$`, such as
+`Factory$Impl`. The `METHOD` name group does not match `$`... Use
+constructor declarations that the scanner recognizes at any
+indentation and for any declared name. The owner must be admitted
+only when the scanner finds no constructor, or when its constructors
+satisfy ArC's rules. Keep implicit no-arg admission for a type that
+declares no constructors." **Prompt field:** same, plus fail-closed
+direction (executor instruction): "or otherwise fail-closed
+(decline-direction) when the scan can't see the owner's constructors."
+
+**Fix:** the gate stops enumerating constructors through
+`methods(file)` (whose pattern needs a type token) and consults a
+DEDICATED constructor-declaration scan keyed by the owner's TYPE
+DECLARATION (the `TypeInfo` resolved through `typeContaining` — the
+declared name, so `$`-names match by `Pattern.quote(type.name())`):
+boundary + annotations/modifiers + optional type-parameter list +
+declared name + `(params)` + `throws`? + `{`, at the owner's
+direct-member brace depth, with a newline-boundary guard (an empty
+prefix after a `\n` boundary is accepted only when the preceding
+non-whitespace character is `;`, `{`, `}` or start-of-file — killing
+`void\nFactory() {` / `record\nFactory(...) {` / `new\nFactory() {`
+line-split false positives). Unresolvable owner (zero or multiple
+`TypeInfo` matches, the K147 shape) → fail-closed: ineligible. The
+existing `memberIsConstructorShaped` methods-based shape gate is
+subsumed (the new pattern requires no return type by construction)
+and is deleted with its javadoc.
+
+**Sibling sweep:** `extractConstructors` (TextLayer11 — mint path)
+has the same boundary shape but CANNOT be reused: it lacks the
+type-parameter group (generic constructors, k354 pins) and adding it
+would change mint-path counts (the K119 countsMatch arithmetic);
+receipted as the reason for the gate-dedicated scan. Other METHOD
+consumers (~15 sites) are unaffected — the pattern is untouched.
+
+**Probes:** k359 RED cells — column-zero two-plain-ctors → ineligible
+(pre-fix eligible); `$`-named two-plain-ctors → ineligible (pre-fix
+eligible); probed boundary conditions: single-`$`-name ctor
+(non-strict eligible), indented package-private ctor (recognized,
+k345 arms stay green).
+
+### R28 — thread 4983002754 (Min, ArcVetoScanning:180): record canonical constructor
+
+**Spec (verbatim):** "For `record Factory(String name)` with an extra
+`Factory(int n) { this(""); }`, ArC sees two plain parameterized
+constructors. `methods(file)` does not supply the implicit
+`Factory(String)` constructor, so the gate counts only the explicit
+overload and admits the owner... Include the canonical constructor
+once, whether implicit, compact, or explicit. A record with only its
+canonical constructor must still pass in non-strict mode."
+**Prompt:** "include each record's canonical constructor exactly
+once, whether implicit, compact, or explicit. Ensure an overloaded
+record counts both its canonical constructor and the overload, while
+a record with only its canonical constructor still passes in
+non-strict mode."
+
+**Fix:** for a `record`-kind owner the gate reads the record header's
+component list (`record Name(components)` at `TypeInfo.start()`),
+detects the compact form (`Name {` at member depth), and counts the
+canonical ONCE when neither an explicit constructor with
+normalized-equal parameter text nor a compact form is found
+(implicit). Normalization: stripComments + string-literal mask +
+annotation-token strip + whitespace collapse, applied identically to
+both sides; empty components → no-arg.
+
+**Probes:** k360 RED cell — `record RecP(String name)` + `RecP(int
+n)` overload → ineligible (pre-fix eligible); `SoloP(String name)`
+alone → eligible (non-strict single-plain; pre-fix eligible by the
+WRONG arm — implicit no-arg — post-fix by plain==1; the probe
+observed the pre-fix reason); zero-component record → eligible
+(no-arg canonical). Compact-form probe: `record CompactP(int x) {
+CompactP { } }` → one constructor counted once (eligible, non-strict
+1 plain).
+
+### R29 — thread 4983002762 (Min, ArcVetoScanning:188): invocation statements
+
+**Spec (verbatim):** "The method matcher accepts the indented call
+because it allows a whitespace prefix and a `;` terminator. The call
+has the same owner and a blank prefix after cleanup, so it sets
+`noArgConstructor`... Require a constructor declaration in the
+owner's body, not just a matching name and blank prefix. Keep the
+positive cases for actual no-arg and generic constructors."
+
+**Fix:** subsumed by R27's dedicated scan — the constructor
+declaration pattern REQUIRES the `{` body opener (an invocation ends
+`;`) and the direct-member depth check; the probe observed the
+phantom `\n      Factory();` METHOD match (token=SPACE + `\s+`
+backtracking) that dies with the `methods(file)` consultation.
+
+**Probes:** k361 RED cell — nested Factory: two parameterized ctors +
+`void Factory()` method + `Factory();` invocation in another method →
+ineligible (pre-fix eligible via the phantom no-arg); keep-behavior
+positives: explicit no-arg + one parameterized → eligible; generic
+ctor → counted (k354 arms).
+
+### R30 — thread 4983002772 (Min, ArcVetoScanning:192): comment-only parameter list
+
+**Spec (verbatim):** "With `Factory(/* no args */)` beside two
+parameterized overloads, the method extractor returns the original
+comment as the parameter text. `isBlank()` is false, so the gate
+counts three plain constructors and rejects a valid producer owner.
+Strip comments before checking whether the parameter list is empty.
+Keep both `Factory()` and the two-parameterized-constructor negative
+as controls."
+
+**Fix:** the gate's blank-parameters check runs
+`stripComments(params)` before `isBlank()` (raw parameter text kept
+for the fact layer; the bot's fix direction).
+
+**Probes:** k362 RED cell — indented `Factory(/* no args */)` + two
+parameterized → eligible (pre-fix ineligible: 3 plain); controls:
+`Factory()` + two parameterized → eligible (no-arg; pre/post);
+two parameterized alone → ineligible (pre/post).
+
+### R31 — thread 4983002778 finding A (Min, ArcVetoScanning:197): javax.inject.Inject is not an ArC injection constructor
+
+**Spec (verbatim):** "With three parameterized constructors and only
+one marked `@javax.inject.Inject`, the registry row sets
+`injectConstructor` and the gate admits the producer owner. ArC
+3.40.1 checks `jakarta.inject.Inject`... Use the Jakarta identity for
+THIS gate without narrowing the shared injection-marker row. Keep the
+existing Jakarta positive control."
+
+**Fix:** the gate's injection-constructor consult replaces the
+registry-row consult with a jakarta-only canonical consult —
+`canonicalAnnotationOccurrences(scanner, BODY, file, owner, masked,
+"Inject", Set.of("jakarta.inject.Inject"), false)` (qualified
+jakarta + simple bound to a jakarta single-type import; the javax
+import leaves the simple arm's `canonicalImport` false → plain
+arithmetic). The shared INJECTION_MARKER row (jakarta+javax) is
+untouched for the field/method/constructor MINT sites. Javadoc
+rewritten (stale-prose: the round-3 "registry Inject-row consult"
+sentence).
+
+**Probes:** k363 RED cell — file with `import javax.inject.Inject;`,
+three ctors, one `@javax.inject.Inject` → ineligible (pre-fix
+eligible via the row consult); jakarta positive control = k354
+Inject354 (explicit import, green pre/post).
+
+### R32 — thread 4983002778 finding B (Min, ArcVetoScanning:197): wildcard-bound jakarta @Inject eligibility
+
+**Spec (verbatim):** "Change the import in K345's three-constructor
+fixture to `import jakarta.inject.*;`. ArC still sees an injection
+constructor, but the registry requires an explicit import for the
+simple spelling. The gate counts three plain constructors and
+excludes the owner... Resolve the wildcard binding for eligibility
+only; do not change the registry-only constructor mint. Keep a
+foreign `Inject` namesake as a rejection control."
+
+**Fix:** the gate's injection-constructor consult adds the wildcard
+arm — `wildcardSimpleNameAdmitted(scanner, file, owner, masked,
+"Inject", Set.of("jakarta.inject.Inject"))` (R26's shared helper) —
+for ELIGIBILITY ONLY; the constructor MINT stays registry-only
+(the K119 ruling, untouched). K345's Outer345c fixture import
+changes to `import jakarta.inject.*;` (the bot's own fixture edit).
+Foreign-namesake control: a member `@interface Inject` in scope →
+shadow → ineligible (3 plain).
+
+**Probes:** k345's `InjectCtor345` assertion stays assertTrue and
+goes RED under the fixture change pre-fix (three plain ctors make
+the @Inject recognition necessary, thread 4981861882 discipline);
+the namesake arm stays assertFalse pre and post (becomes
+load-bearing post-fix).
+
+### R33 — thread 4983002782 (Min, MintArbitration:427): annotation argument braces as boundaries
+
+**Spec (verbatim):** "If `x.Holder` declares `public
+@SuppressWarnings({"unused"}) @interface Inject {}`, the backward
+scan stops at the annotation argument's `}`. The extracted header
+loses `public`, so a requester in another package fails the access
+check... Recover the complete modifier prefix with balanced
+annotation handling. Preserve both `public` and `private`; losing
+`private` can cause the opposite error within the same package."
+**Prompt:** "balance annotation argument braces so they do not
+terminate the modifier prefix."
+
+**Fix:** the backward boundary scan in
+`staticImportableMemberType` runs over
+`maskAnnotationArguments(structuralSource())` (1:1
+length-preserving: comments, string literals, and annotation
+argument interiors are blanked, annotation NAME tokens survive) —
+the same composition `TextLayer11.typeAnnotationBlock` (the sibling
+backward scan) already uses; the header substring keeps the ORIGINAL
+source text at the same offsets.
+
+**Sibling sweep:** backward boundary scans —
+`TextLayer11.typeAnnotationBlock` (already masked ✓),
+`MintArbitration.staticImportableMemberType` (the flagged site,
+fixed); no other backward `;{}`-stop scans exist (Engram sweep).
+
+**Probes:** k364 RED cell — holder `public
+@SuppressWarnings({"unused"}) @interface Inject {}` + single-static
+import from another package → the import BINDS the member type →
+vetoes the wildcard admit → 0 facts (pre-fix: header loses `public` →
+import unbound → 1 fact); the same-package private twin: `private
+@SuppressWarnings({"unused"}) @interface Inject {}` in the same
+package → header keeps `private` → inaccessible → 1 fact.
+
+### R34 — thread 4983002794 (Min, k347): assert the 200-dot import recognition
+
+**Spec (verbatim):** "If the parser drops the import, the
+unparsed-import guard still suppresses `Spaced347#widget`, and the
+static-import probe still returns `false`. Both assertions pass.
+Assert that `importedTypes("Inject", spaced)` contains the full
+normalized name. Keep the fact-count assertion to check the
+downstream veto."
+
+**Fix (test pin):** k347 adds
+`assertEquals(List.of("a" + ".c".repeat(200) + ".Inject"),
+importedTypes("Inject", spacedFile))` — the parser-recognition pin at
+the same layer as the round-3 static-import pin.
+
+### R35 — thread 4983002809 (Min, k352): reject both caller forms
+
+**Spec (verbatim):** "The zero-count assertion rejects
+`Inner352#Inner352`, but it accepts an `Inner352#<init>` fact. If the
+constructor mint starts accepting wildcard imports directly, K352
+still passes. Reject both caller forms for `Inner352`, and keep the
+`setValue` and explicit-import controls."
+
+**Fix (test pin):** k352 adds a zero-count assertion for
+`Inner352#<init>` beside the existing `Inner352#Inner352` one.
+
+### R36 — thread 4983002817 (Min, k356n): accessible member for the cross-package control
+
+**Spec (verbatim):** "`Host356n` imports `p.Holder356p.Inject`, but
+`Holder356p` declares only a protected annotation. The import names
+no accessible member from `demo`, so the fixture does not exercise
+the field-only case claimed by the assertion. Add `public static int
+Inject = 1;` to `Holder356p`."
+
+**Fix (test pin):** k356's `Holder356p` gains `public static int
+Inject = 1;` beside the protected annotation — the cross-package
+import binds the accessible FIELD (field-form, non-shadowing), the
+assertion's claim becomes genuine.
+
+### R37 — thread 4983002823 (Min, k357c): resolvable lookalike for the single-static root
+
+**Spec (verbatim):** "Once the import binds `jakarta` to
+`Holder357c.jakarta`, `@jakarta.enterprise.inject.Produces` cannot
+resolve: the imported type has no `enterprise` member. A zero-fact
+assertion on invalid source does not establish that the adapter
+rejects a valid non-CDI annotation. Give the imported `jakarta` type
+the same nested `enterprise.inject.Produces` chain as the
+ordinary-import fixture. Assert the rejection at the producer
+predicate as well as at the fact layer."
+
+**Fix (test pin):** k357's `Holder357c.jakarta` becomes the nested
+chain (`public static class enterprise { public static class inject
+{ public @interface Produces { } } }`, mirroring `other/jakarta.java`);
+k357c adds the helper-level producer-predicate assertion
+(`assertFalse(cdiProducerAnnotation(...))`) beside the fact-layer
+zero-count.
+
+### Round-4 TDD sequencing
+
+- RED_340_CR4_1: cells k358-k363 + k364 arms (all observed RED
+  pre-fix at the probe-documented lines) + the sanctioned test pins
+  R34-R37 + the K345 fixture edit (R32) — one commit, test-only.
+- GREEN_340_CR4_1..n: R26/R32 (the shared wildcardSimpleNameAdmitted
+  parameterization + veto/eligibility arms), R27/R28/R29/R30 (the
+  dedicated constructor scan + record canonical), R31 (jakarta-only
+  consult), R33 (the masked backward scan) — minimal per-finding
+  commits.
+- REFACTOR/EVIDENCE per the house gates; PMD placements receipted.
+
+### Round-4 coverage map (results filled before push)
+
+| # | requirement | location | probe/evidence | observed result |
+|---|---|---|---|---|
+| R26 | wildcard @VetoedProducer veto honored, unshadowed only; same-named different type must not veto; dual-wildcard = honor (decline) | ArcVetoScanning.isArcVetoedProducerMethod wildcard arm → MintArbitration.wildcardSimpleNameAdmitted | k358 RED→GREEN + dual-wildcard probe | (filled pre-push) |
+| R27a | column-zero package-private ctors recognized; owner admitted only when ctors satisfy ArC rules; implicit no-arg kept | ArcVetoScanning.arcConstructorEligible → TextLayer11 ownerConstructorDeclarations | k359 RED→GREEN | (filled) |
+| R27b | `$`-containing declared ctor names | same (Pattern.quote(TypeInfo.name())) | k359 RED→GREEN | (filled) |
+| R27c | unresolvable owner fails closed | arcConstructorEligible owner resolution | K147-shape probe (duplicate containing-render) | (filled) |
+| R28 | record canonical counted once (implicit/compact/explicit); canonical-only record passes non-strict | arcConstructorEligible record arm | k360 RED→GREEN + compact probe | (filled) |
+| R29 | invocation statements never count; keep no-arg + generic positives | the `{`+member-depth requirements | k361 RED→GREEN + k354 generic arms | (filled) |
+| R30 | comment-only params = zero args; `Factory()` + two-parameterized controls kept | gate's stripComments before isBlank | k362 RED→GREEN | (filled) |
+| R31 | javax.Inject not an ArC injection ctor; shared row untouched; jakarta positive kept | jakarta-only canonical consult in the gate | k363 RED→GREEN; k354 Inject354 green | (filled) |
+| R32 | wildcard jakarta @Inject recognized for ELIGIBILITY only; mint stays registry-only; foreign namesake rejected | gate wildcard arm + K345 fixture edit | k345 InjectCtor345 RED→GREEN; namesake arm false | (filled) |
+| R33 | annotation-arg braces don't terminate the backward header scan; public AND private preserved | MintArbitration.staticImportableMemberType masked scan | k364 RED→GREEN (both arms) | (filled) |
+| R34 | importedTypes contains the full normalized 200-dot name | k347 pin | pin green; drops RED on a parser dropout | (filled) |
+| R35 | both Inner352 caller forms rejected | k352 pin | pin green | (filled) |
+| R36 | Holder356p gains `public static int Inject = 1;` | k356 fixture edit | Host356n admits via field-form | (filled) |
+| R37 | Holder357c.jakarta gets the nested chain; predicate + fact assertions | k357c fixture + helper assertion | predicate false, 0 facts | (filled) |
+
+Stale-prose audit list (updated as the diff lands): the
+arcConstructorEligible javadoc (round-3 "registry Inject-row consult"
+sentence → jakarta-only + wildcard arms; the "methods(file)" sentence
+→ the dedicated scan), memberIsConstructorShaped javadoc (deleted with
+the helper), wildcardMarkerAdmitted javadoc (parameterization note),
+the k345/k352/k356/k357 cell javadocs (fixture edits), the
+AnnotationSurfaceWildcard.canonicalAmbiguity javadoc (set-parameterized
+core note).
+
