@@ -408,7 +408,12 @@ static boolean hasModifier(String block, String modifier) {
    * z23c10 rule; K142). The ON-DEMAND import form is shadowed CU-WIDE
    * by any same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the
    * weakest declaration form; file-level scope is CORRECT for
-   * top-level, K143). The top-level arm uses anyMatch, NOT noneMatch:
+   * top-level, K143) and, #340 CR2 (thread 4981606956), by a
+   * same-package TOP-LEVEL namesake in ANOTHER selected compilation
+   * unit (JLS 6.4.1: a same-package type beats the on-demand import)
+   * on the WILDCARD-ONLY path — an explicit canonical import stays
+   * authoritative over the cross-file namesake. The top-level arm
+   * uses anyMatch, NOT noneMatch:
    * a file with NO Produces declaration has an EMPTY stream and
    * noneMatch returns true vacuously, rejecting every valid
    * wildcard-import producer (the DDbGR inversion, K143's first half).
@@ -454,6 +459,26 @@ static boolean hasModifier(String block, String modifier) {
     // the receipted FLPATH-5124 residual.
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces)
+        // #340 CR2 (thread 4981606956): the CROSS-FILE same-package
+        // arm — a same-package TOP-LEVEL type named Produces in
+        // ANOTHER selected compilation unit shadows the on-demand
+        // import (JLS 6.4.1/6.5: a same-package type beats the
+        // wildcard), on the WILDCARD-ONLY path: an explicit
+        // canonical import stays AUTHORITATIVE over the namesake
+        // (single-type import wins, JLS 6.4.1), hence the
+        // !explicitCdiProducerImport gate. Scanner-gated (a null
+        // scanner keeps the pre-round answer, the wrapper-residual
+        // precedent); the consult is the GREEN_340_4 exact-package /
+        // declaration-nesting predicate (the MintArbitration
+        // conjunct-(d) symmetry — the injection wildcard path already
+        // consulted it; compact units are missed vacuously, the k225
+        // receipt). The same-CU arm above is UNCHANGED (a same-CU
+        // top-level beats the single-type import too — a different
+        // JLS cell).
+        || (wildcardCdiImporter
+            && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file)
+            && scanner != null
+            && !scanner.samePackageTypeCandidates("Produces", file).isEmpty())
         || (scanner != null && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
     // CodeRabbit round 1 (thread 4980952536): the occurrence search reads

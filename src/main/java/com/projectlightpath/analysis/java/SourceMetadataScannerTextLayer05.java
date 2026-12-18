@@ -120,6 +120,18 @@ static boolean importsCdiProducer(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
   }
 
+  /**
+   * #340 CR2 (thread 4981606956): whether the file carries an EXPLICIT
+   * canonical single-type CDI-producer import (the ONE parser's
+   * {@code explicitCdi} arm — never a second tolerance). The producer
+   * wildcard shadow's cross-file arm gates on it: JLS 6.4.1 keeps a
+   * single-type import AUTHORITATIVE over a same-package namesake, so
+   * the shadow fires only on the wildcard-only path.
+   */
+  static boolean explicitCdiProducerImport(SourceFile file) {
+    return cdiProducerImports(file).explicitCdi();
+  }
+
   /** Extracts the annotation type name from its source spelling. */
 static String annotationType(String source) {
     String normalized = source == null ? "" : source.trim();
