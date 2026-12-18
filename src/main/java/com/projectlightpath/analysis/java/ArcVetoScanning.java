@@ -80,10 +80,11 @@ final class ArcVetoScanning {
             // P11(j), cell C13).
             InheritedShadowScope.HEADER,
             file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES,
-            // #246 §CR1 F1: this CLASS-HEADER site keeps the BODY scope
-            // (the self-member over-decline is the #226-legacy defect,
-            // boundary-ruled to #243 with the JDK-4901280 receipts —
-            // PLAN-246 §CR1 P1's manifest; never fixed in-PR).
+            // #246 §CR1 F1: the same-file member-namesake guard keeps its
+            // class-HEADER variant semantics (headerScoped=false below is
+            // the frozen #226-legacy defect boundary — the SELF-member
+            // over-decline — never fixed in-PR; the same-file guard
+            // itself is the recorded wrapper shape).
             false)) {
       if (VETOED_CANONICAL_NAMES.contains(
           SourceMetadataScanner.annotationType(occurrence.source()))) {

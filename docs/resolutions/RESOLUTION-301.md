@@ -19,7 +19,7 @@ requirement sources only.
 | D6 inactive-child observer pin (thread 4923679865 sibling, DEFAULT disposition) | `0ff60b72` (RED) / `27ffc213` (GREEN) | C11 + active/null/no-row fail-open controls; `InactiveWitnessTypes` PMD extraction; divergence receipts |
 | D7 scan-local child index | `d2492dac` (REFACTOR) | verdict-identical; no unresolved-result cache (the pair-poisoning receipt) |
 | C12 scan-locality pin | `1df92bad` | the no-RED rationale + the still-emits assertion |
-| C2 fixture sharpening | `FIXUP` | a single-member group short-circuits before the bijection — the mutation run caught the pins-nothing shape |
+| C2 fixture sharpening | `e76ccbba` (FIXUP) | a single-member group short-circuits before the bijection — the mutation run caught the pins-nothing shape |
 
 ## The 4950954466 bounding decision (receipted)
 
@@ -79,6 +79,43 @@ suppression with Certainty ASSERTIONS, never prose.
   `childDeclaresKey`/`childWitnessEvidence` complexity extractions).
 - `make adapter-coverage` EXIT=0 — "All coverage checks have been met"
   (the 85% line floor, the mixed-JVM union).
+
+## Pre-push review receipts
+
+- **Implementation-alignment review** (fresh subagent, 2026-12-17):
+  confidence 91/100, READY. Every D1–D7 item, cell, TDD commit, and
+  receipt verified aligned; 5 MINOR + 2 NIT findings, all folded:
+  the veto site's adjacent-comment scope-word collision reworded
+  (ArcVetoScanning); the D2 error-type guard's broader-than-plan scope
+  receipted in the javadoc (candidates-before-window, the safe
+  direction, the standard path's mirror); the D6 signature-replacement
+  deviation receipted in PLAN-301 (the old form had one caller — a
+  delegating overload would be dead code); PLAN-301 §7's round-5
+  closure entry added (92/100); the FIXUP hash added to this table.
+  The P11(i) structural disposition is queued for the PR body.
+- **Fresh-eyes full-diff review** (fresh subagent, 2026-12-17):
+  confidence 91/100, READY. No BLOCKER/MAJOR. Verified-sound by run
+  and by code: no new regex/name-arithmetic surfaces, the build-failed
+  chain structurally dead, the identity recovery cannot fabricate
+  (owner-scoped direct members + window singleton + error-type
+  fail-closed), the twin guards' domain logic, the memo
+  concurrency fix (both re-entry sites consult strictly different
+  shrinking keys), the complete 13-consumer sibling sweep, D7
+  verdict-identity, and no scan-global diagnostics. 6 findings, all
+  folded: (1) the duplicated abstention-code literals now share ONE
+  constant each (JavacMemberCorrelation.ABSTENTION_*, minted and
+  consumed through it — a rename can no longer silently disable the
+  strict arms); (2) the two open equivalence-class cells closed
+  (C14: the nested canonicalPathDeclared HEADER arm's chain-only
+  decline — the PLAN-246 §B admit-direction residual the D5 arm
+  closes; C15: the BODY arm through a real $-enclosing chain — every
+  prior BODY cell used a top-level owner); (3) C11's assertion-message
+  double-analyses hoisted to locals (the lane's OOM/budget history);
+  (4) the recovery javadoc's survivor wording (folded with the
+  implementation-review pass); (5) the layer casts receipted safe
+  (single concrete subclass, commented at both sites); (6) the test
+  file's trailing blank lines removed. Gates re-run green by exit
+  code after the folds.
 
 ## Documented residuals (decline-direction, unpinned)
 

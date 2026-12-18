@@ -28,6 +28,17 @@ import java.util.regex.Pattern;
  * is empty and no evidence is constructed, whatever the caller.
  */
 final class JavacMemberCorrelation {
+  /**
+   * The abstention codes this seam mints and its strict consumer reads
+   * (#301 D1/D2 — the fresh-eyes coupling receipt): ONE shared constant
+   * per code, so a rename at the mint site can never silently disable
+   * the strict trigger or the identity recovery (both fail closed to
+   * the standard decline on a mismatch, but silently).
+   */
+  static final String ABSTENTION_MULTI_TYPE_FILE = "multi_type_file";
+  static final String ABSTENTION_COMMENT_CORRUPTED_PARAMETERS =
+      "comment_corrupted_parameters";
+
   private final AnalysisContext context;
   private final SourceMetadataScanner scanner;
 
@@ -295,11 +306,11 @@ final class JavacMemberCorrelation {
         JavacAbstentionEvidence.memberIdentity(ownerType, indexName, arity);
     if (hasCommentText(declaration.parameters())) {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
-          "comment_corrupted_parameters", identity, List.of()));
+          ABSTENTION_COMMENT_CORRUPTED_PARAMETERS, identity, List.of()));
     }
     if (!strictRetry && !singleTypeFile(file)) {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
-          "multi_type_file", identity, List.of()));
+          ABSTENTION_MULTI_TYPE_FILE, identity, List.of()));
     }
     // #246 item D (DFTIz): the group comes from the once-per-scan
     // name/kind/arity index — the pre-refactor form copied the same-file

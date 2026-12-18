@@ -17272,13 +17272,16 @@ final class FrameworkEntrypointFactsTest {
         public class Child301n extends Base301n { }
         """);
 
-    assertTrue(entrypoints(analyzeWithCandidate(
-            root, "c-inactive", Boolean.FALSE), "demo.Base301n#onEvt").isEmpty(),
+    // Each arm analyzes ONCE (the messages reuse the local — the
+    // fresh-eyes cost finding: an eager message re-ran the whole
+    // javac-compiling analysis per assertion).
+    SemanticCallFacts inactive =
+        analyzeWithCandidate(root, "c-inactive", Boolean.FALSE);
+    assertTrue(entrypoints(inactive, "demo.Base301n#onEvt").isEmpty(),
         "an INACTIVE child contributes no witness — the base's observer "
             + "does not emit through a bean the container will not "
             + "create (DROP, never POSSIBLE-retention); facts: "
-            + analyzeWithCandidate(root, "c-inactive", Boolean.FALSE)
-                .frameworkFacts());
+            + inactive.frameworkFacts());
 
     SemanticCallFacts active =
         analyzeWithCandidate(root, "c-active", Boolean.TRUE);
@@ -17289,19 +17292,16 @@ final class FrameworkEntrypointFactsTest {
         "the kept fact's certainty is asserted; facts: "
             + active.frameworkFacts());
 
-    assertEquals(1, entrypoints(
-            analyzeWithCandidate(root, "c-null", null),
-            "demo.Base301n#onEvt").size(),
+    SemanticCallFacts nullActive = analyzeWithCandidate(root, "c-null", null);
+    assertEquals(1, entrypoints(nullActive, "demo.Base301n#onEvt").size(),
         "a NULL-active row fails OPEN — the witness stays; facts: "
-            + analyzeWithCandidate(root, "c-null", null).frameworkFacts());
+            + nullActive.frameworkFacts());
 
-    assertEquals(1, entrypoints(
-            analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER),
-            "demo.Base301n#onEvt").size(),
+    SemanticCallFacts noRow = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(noRow, "demo.Base301n#onEvt").size(),
         "NO row fails OPEN — the witness stays (the standing no-row "
-            + "cells' semantics); facts: "
-            + analyze(AnalysisContext.Framework.QUARKUS, root, QUARKUS_OBSERVER)
-                .frameworkFacts());
+            + "cells' semantics); facts: " + noRow.frameworkFacts());
   }
 
   /**
@@ -17395,9 +17395,97 @@ final class FrameworkEntrypointFactsTest {
             + "base facts; a leaked witness would emit here; facts: "
             + two.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (fresh-eyes review finding 2, the AGENTS "close the remaining
+  // cells in the same change" rule): the two D5 equivalence-class
+  // cells the new classifications opened.
+  // ------------------------------------------------------------------
+
+  /**
+   * C14 (#301 D5, the nested canonicalPathDeclared HEADER arm): a
+   * NESTED type's class-header simple {@code @Path} is shadowed by a
+   * member type its ENCLOSING type INHERITS (JLS 6.3/6.4.1: the
+   * enclosing type's inherited members are in scope at the nested
+   * header; the nested type's own superclass is not — JDK-4901280).
+   * The HEADER scope's chain-only arm blanks the spelling, the nested
+   * type is not a REST resource, and its {@code @Inject} member never
+   * injects. At main the cross-file inherited namesake was invisible
+   * (the recorded PLAN-246 §B admit-direction residual) and the
+   * injection minted — this cell pins the closing decline.
+   */
+  @Test
+  void nestedHeaderInheritedPathNamesakeDeclinesInjection() throws IOException {
+    Path root = quarkusRoot("quarkus-301q/src/main/java");
+    write(root, "demo/Top301q.java", """
+        package demo;
+        public class Top301q {
+          public @interface Path { }
+        }
+        """);
+    write(root, "demo/Enclosing301q.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        public class Enclosing301q extends Top301q {
+          @Path("/nested")
+          public static class Nested301q {
+            @Inject String field;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertTrue(injections.stream()
+            .noneMatch(item -> item.caller().contains("Nested301q")),
+        "the nested header's simple @Path binds to the member type the "
+            + "ENCLOSING type inherits (the chain-only HEADER arm) — the "
+            + "nested class is not a REST resource and its @Inject "
+            + "member never injects; injections: " + injections);
+  }
+
+  /**
+   * C15 (#301 D5, the BODY arm through a REAL $-enclosing chain): a
+   * method inside a NESTED bean whose ENCLOSING type inherits a member
+   * {@code Observes} namesake — the BODY arm's IncludingSelf walk
+   * consults the enclosing chain (JLS 6.3: the enclosing type's
+   * inherited members are in scope throughout the nested body), so the
+   * simple spelling is a lookalike and the observer declines. Every
+   * other BODY cell uses a top-level owner; this one exercises the
+   * chain loop.
+   */
+  @Test
+  void enclosingChainInheritedObservesNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301r/src/main/java");
+    write(root, "demo/Top301r.java", """
+        package demo;
+        public class Top301r {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Holder301r.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Holder301r extends Top301r {
+          @ApplicationScoped
+          static class Inner301r {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Holder301r$Inner301r#onEvt").isEmpty(),
+        "the enclosing type's INHERITED member namesake shadows the "
+            + "import at the nested body occurrence (the IncludingSelf "
+            + "chain walk) — the simple spelling is a lookalike and the "
+            + "observer declines; facts: " + facts.frameworkFacts());
+  }
 }
-
-
-
-
-

@@ -74,10 +74,11 @@ final class JavacStrictMemberCorrelation {
     String abstentionCode = standard.abstentionOptional()
         .map(JavacAbstentionEvidence::code)
         .orElse("");
-    if ("multi_type_file".equals(abstentionCode)) {
+    if (JavacMemberCorrelation.ABSTENTION_MULTI_TYPE_FILE.equals(abstentionCode)) {
       return strictRetry(file, ownerType, method);
     }
-    if ("comment_corrupted_parameters".equals(abstentionCode)) {
+    if (JavacMemberCorrelation.ABSTENTION_COMMENT_CORRUPTED_PARAMETERS
+        .equals(abstentionCode)) {
       return identityRecovery(file, ownerType, method, standard);
     }
     return standard;
@@ -94,11 +95,14 @@ final class JavacStrictMemberCorrelation {
    * identity + the D14-1 window discipline), and the caller renders
    * its canonical shapes through the SAME \u0001-tagged branch as any
    * correlated member (a recovered key can never equal a cross-file
-   * TEXT key — the K125 tag invariant). An ERROR-TYPED survivor
-   * abstains (the standard path refuses error members before
-   * uniqueness — rendering error types would be fail-open
-   * fabrication); zero or multiple survivors abstain (fail-closed,
-   * the residual bounded to shapes position cannot prove). Cross-file
+   * TEXT key — the K125 tag invariant). The ERROR-TYPE check runs on
+   * every name+kind candidate BEFORE the window filter — broader than
+   * a window-survivor-only check (any error-typed same-name method
+   * abstains the recovery), the safe direction (more abstention, text
+   * fallback) and the mirror of the standard path's pre-uniqueness
+   * error check; zero or multiple window-passing survivors abstain
+   * (fail-closed, the residual bounded to shapes position cannot
+   * prove). Cross-file
    * capable BY CONSTRUCTION: the identity checks are file, owner, and
    * window — no text is compared across files anywhere (the thread's
    * explicit requirement).

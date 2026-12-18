@@ -322,7 +322,10 @@ the model layer (which owns `AnalysisContext`):
   combination exactly; the re-derivation is receipted here.
 - Threaded: `BoundedFrameworkModelEntrypointFacts` →
   `SourceMetadataScanner.messageListenerMethods(framework, inactiveTypes)`
-  (new overload; the old signature delegates with the empty set) →
+  (the old single-arg signature was REPLACED, not overloaded — the
+  scanner method has exactly one caller, and a delegating overload
+  would be dead code; receipted here as a deviation from the plan's
+  "new overload" wording, zero behavior impact) →
   `FrameworkEntrypointScanning` → `InheritedObserverScanning.
   inheritedObserverSignatures(..., inactiveTypes)` → the child walk skips
   inactive children (an inactive child contributes NO witness — DROP, not
@@ -542,4 +545,11 @@ AGENTS (inline replies ≥65s apart, never resolve bot threads manually).
   site and correct at the nested site); (2) §6 commit order fixed — the
   D4 extraction lands between GREEN_301_3 and RED_301_4, and C13 joins
   the RED_301_1/GREEN_301_1 batch as a passing pin. Both folded.
-  Verdict: conditional implement → folds applied; proceeding.
+  Verdict: conditional implement → folds applied.
+- **Round 5** (fresh subagent, 2026-12-17, the closure check): both
+  round-4 folds verified line-accurate against the code
+  (ArcVetoScanning's chain-only consult, canonicalPathDeclared's two
+  declaringTypeAnnotationBlock reads, IncludingSelf's self-level split);
+  cross-consistency of the P11 mutation list, the C13 batch assignment,
+  and the D5 ripple list all coherent. No actionable findings.
+  **Confidence 92/100. Ruling: IMPLEMENT — the plan loop is closed.**
