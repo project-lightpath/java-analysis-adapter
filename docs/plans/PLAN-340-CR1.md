@@ -469,51 +469,50 @@ RED commits and re-applied as the corresponding GREEN commits (it is
 subsumed by R1, R3, R4, R5, R11 — validated against this plan; the
 K148b WIP assertion duplication is cleaned to the exact-name form).
 
-## Coverage map (requirement | location | probe/evidence | observed result — filled before push)
+## Coverage map (requirement | location | probe/evidence | observed result — FILLED, pre-push)
 
 | # | requirement | code location | probe/evidence | observed result |
 |---|---|---|---|---|
-| R1a | TextLayer05 continuation possessive | TextLayer05 CDI_PRODUCER_IMPORT | scratch timing probe (200 spaced dots, 2000 compact dots, ±`;`) | _blank until push_ |
-| R1b | TextLayer06 on-demand continuation possessive | extractOnDemandImportPackages | same probe family | _blank_ |
-| R1c | extractImportedNames sibling | TextLayer06:93 | receipt: already possessive + probe re-run | _blank_ |
-| R1d | SINGLE_STATIC_IMPORT sibling | MintArbitration:78 | receipt: already possessive + probe re-run | _blank_ |
-| R1e | spaced import still matched to `;` | both patterns | K201 cell + `import a . b . c . d ;` acceptance probe | _blank_ |
-| R2a | wildcard @Resource field keeps ResourceDefault | JavacFrameworkQualifierFamilies.injectionQualifiers + field mint | RED cell k— (Spring component, `jakarta.annotation.*`) | _blank_ |
-| R2b | wildcard @Resource setter keeps ResourceDefault | method mint | same cell's setter arm | _blank_ |
-| R2c | single-type import control unchanged | existing WsQualifiedAnnotationNameTest cells | gate run | _blank_ |
-| R2d | Inject/Autowired wildcard admits gain no ResourceDefault | mint flag is per-marker | k222 cell extension | _blank_ |
-| R2e | explicit name + abstention preserved | `Resource:` guard untouched | existing cells + new control | _blank_ |
-| R3 | @Carrier(@Produces) not producer evidence | TextLayer12.cdiProducerAnnotation | RED cell + K158/K148b green | _blank_ |
-| R4a | static producer admits owner | FrameworkBeanScanning.producerEvidenceOwners | K148b RED→GREEN (exact names) | _blank_ |
-| R4b | static INJECTION member still rejected | InjectionMemberScanning untouched | K158 cell | _blank_ |
-| R5a | @VetoedProducer method grants no evidence | ArcVetoScanning.isArcVetoedProducerMethod | RED cell | _blank_ |
-| R5b | sibling clean producer preserves evidence | same loop | RED cell second arm | _blank_ |
-| R6a | two plain param ctors → no admission | new ctor-eligibility helper | RED cell | _blank_ |
-| R6b | no-arg / single plain / @Inject ctor → admission | same | RED cell arms | _blank_ |
-| R7a | `import café.Inject;` vetoes | widened classes | RED cell | _blank_ |
-| R7b | `import static café.Outer.Inject;` vetoes | SINGLE_STATIC_IMPORT widening | RED cell | _blank_ |
-| R7c | 65-dot compact recognized | `.` in static segment class | RED cell | _blank_ |
-| R7d | over-limit import → fail-closed decline | ImportParseSafety dropout guard | RED cell (200 spaced dots) | _blank_ |
-| R7e | `.*` distinction preserved | `*` stays out of single classes | k202/k202b/K222 cells | _blank_ |
-| R7f | Produces\u0301 substantive suffix declines | normalize keeps \p{M} chars | R14 control cell | _blank_ |
-| R8a | `p$tools` top-level namesake vetoes | TextLayer17.samePackageTypeCandidates | RED cell | _blank_ |
-| R8b | `p.tools.Inject` not vetoed (subpackage) | exact package equality | RED cell | _blank_ |
-| R8c | nested namesake not vetoed | nesting-from-declaration | RED cell | _blank_ |
-| R9 | inherited member type in static import vetoes | holderMemberTypeCanBind + InheritedMemberNames | RED cell | _blank_ |
-| R9b | field-only import stays non-shadowing | field-form arm | RED cell control | _blank_ |
-| R10a | private member annotation does not veto | accessibility check in can-bind | RED cell | _blank_ |
-| R10b | public static member annotation vetoes | same | RED cell control | _blank_ |
-| R11 | single-static Produces shadow declines wildcard producer | TextLayer12 wildcard arm consult | RED cell | _blank_ |
-| R11b | resolved static Produces field still admits | field-form arm | RED cell control | _blank_ |
-| R11c | qualified Produces independent | canonical arm | RED cell control | _blank_ |
-| R12 | K158 owner set asserted directly | FrameworkEntrypointFactsTest k158 | owner-set equals + valid anon allocation | _blank_ |
-| R13 | K197 fixture competes with wildcard | k197 cell | 0-count with competing wildcard + mutation probe | _blank_ |
-| R14a | K198 U+200C inside identifiers | k198 cell | new spellings green | _blank_ |
-| R14b | K198 control Produces\u0301 | k198 NegControl | control admits through wildcard | _blank_ |
-| R14c | K204 `jakarta.inject\u200C.*` | k204 cell | admit-control green | _blank_ |
-| G1 | make adapter-test zero failures | gate | exit code 0 | _blank_ |
-| G2 | make java-lint zero findings | gate | exit code 0 | _blank_ |
-| G3 | make adapter-coverage floor met | gate | exit code 0 | _blank_ |
+| R1a | TextLayer05 continuation possessive | TextLayer05 CDI_PRODUCER_IMPORT (dots in FIRST class only) | scratch timing probe: `" . "`x200 ±`;` | 0-1ms, linear (a733998d; pre-fix shape >150s at x130) |
+| R1b | TextLayer06 on-demand continuation possessive | extractOnDemandImportPackages | same probe + `" . "`x2000 | 0ms / 0ms, linear (a733998d) |
+| R1c | extractImportedNames sibling | TextLayer06 | receipt: already possessive + probe re-run | 0ms linear; 2000-dot compact receipt cell green (a733998d) |
+| R1d | SINGLE_STATIC_IMPORT sibling | MintArbitration | receipt + probe re-run | 0ms linear (a733998d) |
+| R1e | spaced import still matched to `;` | all four patterns | K201 cell + accept probes | K201 green; accepts 0ms with matches (a733998d) |
+| R2a | wildcard @Resource field keeps default name | JavacFrameworkQualifierFamilies.injectionQualifiers + field mint | k344 (Spring, `jakarta.annotation.*`) | Resource:inventory on the field; green (008a044b) |
+| R2b | wildcard @Resource setter keeps default name | method mint | k344 setter arm | Resource:inventory decapitalized; green (008a044b) |
+| R2c | single-type import control unchanged | hasCanonicalResourceAnnotation untouched | k344 + WsQualifiedAnnotationNameTest | green; suite green (adapter-test exit 0) |
+| R2d | Inject/Autowired admits gain no ResourceDefault | per-marker flag | k344 InjectOnly344 + positive mint control | green (008a044b) |
+| R2e | explicit name + abstention preserved | `Resource:` guard untouched | k344 ExplicitName344 (Resource:explicit) | green (008a044b) |
+| R3 | @Carrier(@Produces) not producer evidence | TextLayer12.cdiProducerAnnotation (masked search) | k341 candidateIds + facts | no candidate/fact; direct control admits (d8f59fe7) |
+| R4a | static producer admits owner | producerEvidenceOwners (exclusion removed) | k148b exact names | Factory=1, StaticFactory=1, Plain=0 (9eb45827) |
+| R4b | static INJECTION member still rejected | InjectionMemberScanning untouched | k158 static-field arm | 0 staticGadget facts |
+| R5a | @VetoedProducer method grants no evidence | ArcVetoScanning.isArcVetoedProducerMethod | k343 | VetoedOnly=0 facts (9eb45827) |
+| R5b | sibling clean producer preserves evidence | same loop | k343 VetoedPlusClean | 1 fact; green |
+| R5c | value occurrence not a veto | masked block | k343 Carrier343 | 0 facts; green |
+| R6a | two plain param ctors → no admission | ArcVetoScanning.arcConstructorEligible (PMD placement) | k345 + helper assertions | 0 facts; helper false (ce92846f) |
+| R6b | no-arg / single plain / @Inject ctor → admission | same | k345 arms + helper | 1/1/1 facts; helper true (ce92846f) |
+| R7a | `import café.Inject;` vetoes | widened classes, all four parsers | k346 | 0 facts SingleImport346 (d8f59fe7) |
+| R7b | `import static café.Outer346.Inject;` vetoes | SINGLE_STATIC_IMPORT widening | k346 | 0 facts StaticImport346 (d8f59fe7) |
+| R7c | 65-dot compact recognized | `.` in possessive FIRST class | k347 Dots347 | 0 facts (unresolved-holder veto); probe 0ms (a733998d) |
+| R7d | over-limit spaced import → fail-closed decline | MintArbitration.unparsedImportMentions | k347 Spaced347 + clean-import control | 0 facts; Control347 admits 1 (d1bd4cca, a733998d) |
+| R7e | `.*` distinction preserved | `*` stays out of single/static classes | k202/k202b/k222 cells | all green (adapter-test exit 0) |
+| R7f | Produces\u0301 substantive suffix declines | `\p{M}` captured, normalize keeps it | k198 NegControl (declared Produces\u0301) | admits through the wildcard — the different type never vetoes |
+| R8a | `p$tools` top-level namesake vetoes | TextLayer17.samePackageTypeCandidates | k348 Bean348 | 0 facts (658cc0e0) |
+| R8b | `p.tools.Inject` not vetoed | exact package equality | k348 Bean348b | 1 fact (658cc0e0) |
+| R8c | nested namesake not vetoed | nesting-from-declaration | k348 Bean348c | 1 fact (658cc0e0) |
+| R9 | inherited member type in static import vetoes | holderMemberTypeCanBind inherited consult | k349 Host349 | 0 facts; field-only Host349f admits 1 (d8f59fe7) |
+| R10a | private member annotation does not veto | staticImportableMemberType | k350 Host350 | 1 fact (d8f59fe7) |
+| R10b | public static member annotation vetoes | same | k350 Host350p | 0 facts (d8f59fe7) |
+| R10c | package-private cross-package does not veto | same | k350 Host350n | 1 fact (d8f59fe7) |
+| R11 | single-static Produces shadow declines wildcard producer | TextLayer12 wildcard-arm consult | k342 Factory342 | no candidate; field-import and qualified controls admit (d8f59fe7) |
+| R12 | K158 owner set asserted directly | k158 + scannerFor seam | owner-set equals {demo.Outer158$Factory158}; valid `new Object(){...}` allocation | green (87d5eb87 test edit; suite green) |
+| R13 | K197 fixture competes with wildcard | k197 cell | real `other.Produces` + `jakarta.enterprise.inject.*`; Lookalike=0, Host=1 | green (87d5eb87 test edit) |
+| R14a | K198 U+200C inside identifiers | k198 cell (Pro\u200Cduces, enter\u200Cprise) | both hosts classify canonical | green |
+| R14b | K198 control Produces\u0301 | k198 NegControl | control admits through the wildcard | green |
+| R14c | K204 `jakarta.inject\u200C.*` | k204 cell | admit-control green; @Injec control declines | green |
+| G1 | make adapter-test zero failures | gate | exit code | 0 (two consecutive full runs; one transient fork SIGKILL re-run clean) |
+| G2 | make java-lint zero findings | gate | exit code | 0 (PMD new findings 0; 2 baseline findings resolved by the REFACTOR placement) |
+| G3 | make adapter-coverage floor met | gate | exit code | 0 ("All coverage checks have been met") |
 
 ## REVIEW_340_CR1_2 — the R1 probe contradiction and its resolution
 
