@@ -879,6 +879,7 @@ explicit-authoritative gate.
 | R15f | same-package other-CU root shadow | arm (iv) | k351f RED | _blank_ |
 | R15g | inherited member root shadow | arm (iii) | k351g RED | _blank_ |
 | R15h | javax root parametric | same helper | javax cell RED | _blank_ |
+| R15j | value-arm collectors root-shadowed | AnnotationSurfaceWildcard:111/:208 + helper | covered by k351-family run + collector probe | _blank_ |
 | R15i | unqualified spelling → helper false | `indexOf('.')<=0` guard | k351 cells' simple arms + cut probe | _blank_ |
 | R16a | wildcard nested-constructor shape not minted | InjectionMemberScanning.methodInjectionPoints skip guard | k352 RED→GREEN | _blank_ |
 | R16b | genuine nested method still minted | arbiter unchanged for methods | k352b PIN | _blank_ |
