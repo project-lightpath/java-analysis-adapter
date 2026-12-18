@@ -447,10 +447,24 @@ final class MintArbitration {
       SourceMetadataScannerState.SourceFile holderFile,
       SourceMetadataScannerState.TypeInfo type) {
     String source = holderFile.structuralSource();
+    // #340 CR4 (thread 4983002782): the boundary scan runs over the
+    // ANNOTATION-ARGUMENT-MASKED view — the mask is 1:1
+    // length-preserving (comments, string-literal interiors, and
+    // annotation argument interiors blanked; annotation NAME tokens
+    // survive), so an annotation argument's braces ({@code
+    // @SuppressWarnings({"unused"}) @interface ...}) never terminate
+    // the modifier prefix, and the header keeps its access modifiers
+    // for BOTH directions (losing {@code public} false-declines a
+    // cross-package import; losing {@code private} false-vetoes a
+    // same-package one). The same composition the
+    // TextLayer11.typeAnnotationBlock sibling scan already uses; the
+    // header text itself stays the ORIGINAL source at the same
+    // offsets.
+    String masked = SourceMetadataScanner.maskAnnotationArguments(source);
     int floor = Math.max(0, type.start() - 500);
     int boundary = 0;
     for (int index = type.start() - 1; index >= floor; index--) {
-      char character = source.charAt(index);
+      char character = masked.charAt(index);
       if (character == ';' || character == '{' || character == '}') {
         boundary = index + 1;
         break;
