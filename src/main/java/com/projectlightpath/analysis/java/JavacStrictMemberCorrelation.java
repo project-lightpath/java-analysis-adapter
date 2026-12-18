@@ -95,14 +95,18 @@ final class JavacStrictMemberCorrelation {
    * identity + the D14-1 window discipline), and the caller renders
    * its canonical shapes through the SAME \u0001-tagged branch as any
    * correlated member (a recovered key can never equal a cross-file
-   * TEXT key — the K125 tag invariant). The ERROR-TYPE check runs on
-   * every name+kind candidate BEFORE the window filter — broader than
-   * a window-survivor-only check (any error-typed same-name method
-   * abstains the recovery), the safe direction (more abstention, text
-   * fallback) and the mirror of the standard path's pre-uniqueness
-   * error check; zero or multiple window-passing survivors abstain
+   * TEXT key — the K125 tag invariant). The WINDOW filter runs FIRST
+   * (#301 CR round 2, thread 4972713154): an unrelated error-typed
+   * same-name overload OUTSIDE the declaration's window cannot block a
+   * PROVEN identity — abstaining the recovery there leaves a text key
+   * and mints a spurious mixed-domain extra fact, the fabrication
+   * direction. Only the SINGLE WINDOW SURVIVOR is error-checked: an
+   * error-typed survivor abstains (rendering error types would be
+   * fail-open fabrication); zero or multiple survivors abstain
    * (fail-closed, the residual bounded to shapes position cannot
-   * prove). Cross-file
+   * prove). This is NOT the standard path's pre-uniqueness error
+   * pre-count — there the group selection itself needs it; here the
+   * window already proves identity. Cross-file
    * capable BY CONSTRUCTION: the identity checks are file, owner, and
    * window — no text is compared across files anywhere (the thread's
    * explicit requirement).
@@ -122,14 +126,14 @@ final class JavacStrictMemberCorrelation {
             .filter(member -> method.name().equals(member.name())
                 && "method".equals(member.kind()))
             .toList();
-    if (candidates.stream().anyMatch(JavacSourceSymbolIndex.MemberInfo::errorType)) {
-      return standard;
-    }
     List<JavacSourceSymbolIndex.MemberInfo> inWindow = candidates.stream()
         .filter(member ->
             JavacMemberCorrelation.withinDeclarationWindow(member, method))
         .toList();
     if (inWindow.size() != 1) {
+      return standard;
+    }
+    if (inWindow.get(0).errorType()) {
       return standard;
     }
     return JavacCorrelation.correlated(inWindow.get(0));

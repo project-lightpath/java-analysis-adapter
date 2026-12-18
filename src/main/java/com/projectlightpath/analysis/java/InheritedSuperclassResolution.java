@@ -259,7 +259,10 @@ final class InheritedSuperclassResolution {
    * True when the superclass's member type is inherited into a subclass
    * declared in the given package: private members never are, and
    * package-private members only within the superclass's own package
-   * (public and protected members always are).
+   * (public and protected members always are; a member type immediately
+   * enclosed by an INTERFACE is implicitly {@code public} — JLS 9.5 —
+   * so it is inherited across packages even without an explicit
+   * modifier, #301 CR round 2 thread 4972713149).
    */
   private static boolean isInheritedIntoPackage(
       SourceMetadataScanner scanner,
@@ -272,7 +275,13 @@ final class InheritedSuperclassResolution {
       return false;
     }
     boolean accessible = SourceMetadataScanner.hasModifier(annotations, "public")
-        || SourceMetadataScanner.hasModifier(annotations, "protected");
+        || SourceMetadataScanner.hasModifier(annotations, "protected")
+        // #301 CR round 2 (thread 4972713149): a member type of an
+        // interface is implicitly public (JLS 9.5) — inherited across
+        // packages without an explicit modifier; the private exclusion
+        // above already ran, and class-owned package-private members
+        // keep the same-package-only rule (K39/K40).
+        || isImmediatelyEnclosedByInterface(superFile, member);
     return accessible || superFile.packageName().equals(subclassPackage);
   }
 

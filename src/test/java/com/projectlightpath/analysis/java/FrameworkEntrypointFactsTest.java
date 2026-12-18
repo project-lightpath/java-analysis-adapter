@@ -17729,7 +17729,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.event.Observes;
         public class Mid301w extends a.Top301w {
           @ApplicationScoped
-          class Child301w {
+          static class Child301w {
             void onEvt(@Observes String e) { }
           }
         }
@@ -17783,13 +17783,13 @@ final class FrameworkEntrypointFactsTest {
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         QUARKUS_OBSERVER);
-    assertEquals(1, entrypoints(facts, "demo.Child301x#onEvt").size(),
-        "the child's own override rides the direct arm (the error-typed "
-            + "overload abstains on its own evidence); facts: "
-            + facts.frameworkFacts());
-    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
-        entrypoint(facts, "demo.Child301x#onEvt").certainty(),
-        "the retained child fact's certainty is asserted; facts: "
+    assertEquals(2, entrypoints(facts, "demo.Child301x#onEvt").size(),
+        "the child's own two observers ride the direct arm (the "
+            + "error-typed overload abstains on its own error_type_member "
+            + "evidence); facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301x#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
             + facts.frameworkFacts());
     assertTrue(entrypoints(facts, "demo.Base301x#onEvt").isEmpty(),
         "the window filter runs FIRST — the unrelated error-typed "
