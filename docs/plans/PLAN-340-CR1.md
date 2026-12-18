@@ -887,9 +887,9 @@ explicit-authoritative gate.
 | R17b | plain wildcard + namesake → no evidence | same | k353 RED→GREEN | GREEN: Host353b#dep 0 post-fix (minted pre-fix) |
 | R17c | wildcard, no namesake → admits | existing arms untouched | k353c PIN | GREEN pre- and post-fix: Host353c#dep 1 |
 | R17d | explicit import authoritative over namesake | `!explicit` gate | k353d PIN | GREEN: Host353d#dep 1 pre- and post-fix |
-| G4 | make adapter-test zero failures (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
-| G5 | make java-lint zero findings (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
-| G6 | make adapter-coverage floor met (round-2 tree) | gate | exit code 0 | _filled at EVIDENCE_ |
+| G4 | make adapter-test zero failures (round-2 tree) | gate | exit code 0 | PASS: BUILD SUCCESS, zero failures across the default/large-archive/sootup lanes, run under the pinned Temurin 17.0.21.1 (the local default JDK 27 flips one PRE-EXISTING conditional arm of WildcardBinaryUniverseTest.canonicalBinaryIdentityIsNotAShadow — the T-3 recorded harness limitation the test's own comment names; green on origin under JDK 27 identically; not a regression, receipted in REVIEW_340_CR2_2) |
+| G5 | make java-lint zero findings (round-2 tree) | gate | exit code 0 | PASS: java lint gate PASS, PMD new findings 0, CPD 0 — after the REFACTOR_340_CR2_1 PMD-forced placements (wildcardAdmitsConstructorShape extraction; QualifiedCanonicalResolution class holding the root-shadow machinery; WMC 71→under-threshold) |
+| G6 | make adapter-coverage floor met (round-2 tree) | gate | exit code 0 | PASS: "All coverage checks have been met"; the JDK-17 suite zero-failure, the java25 phase ran 14 cells (7+7, failures 0, errors 0), the digest guards held |
 
 ## Round-2 TDD sequencing
 
@@ -975,3 +975,65 @@ Self-review findings (all folded):
 6. Verdict: the map holds a row for every discrete requirement in both
    fields of all three threads; implementable as written. Confidence
    90+.
+
+## REVIEW_340_CR2_2 — the implementation/fresh-eyes self-review record
+
+**Deviation (same as round 1):** the implementation-review and
+fresh-eyes subagent passes are self-performed (nested dispatch is
+refused at this session's depth); every fact below was re-verified
+against the code by run or grep, and the owner should re-run the
+subagent passes from the parent session (or waive).
+
+Findings (all folded):
+1. **Fixture entanglement (found by the GREEN run):** a TOP-LEVEL type
+   named `jakarta` in ANY same-package CU binds the qualified root for
+   EVERY same-package CU (arm (iv) is package-wide by JLS 6.4.1) —
+   the first k351 draft's shared root shadowed its own net/Produces
+   controls. Fold: k351e and k351f ride their OWN roots (the cell
+   javadoc receipts it). Same class of finding in k353: the
+   `jakart\u200Ca` illegal-character source suppresses root-wide
+   end-to-end emission (probed: producerEvidenceOwners contains the
+   owner while the pipeline emits nothing) — k353u probes that
+   spelling at the helper level.
+2. **k352 fixture missing owner evidence (found by the RED run):** the
+   member gate's producer-evidence arm serves NESTED owners only — a
+   TOP-LEVEL producer-only owner is declined by the 4950954399 ruling
+   (componentOrPath; follow-up #338). The k352/k353 factories are
+   nested in Outers / carry @ApplicationScoped accordingly.
+3. **Gate-environment artifact (found by the G4 run):**
+   `make adapter-test` does not pin a JDK; under the machine default
+   (JDK 27) the PRE-EXISTING conditional route-observable arm of
+   `WildcardBinaryUniverseTest.canonicalBinaryIdentityIsNotAShadow`
+   fires and its marker expectation fails — verified IDENTICALLY on
+   the untouched origin/243-c-fresh-build (c2629ed3) and green under
+   the pinned Temurin 17.0.21.1. NOT a regression; gates are judged
+   under the pinned JDK, matching CI.
+4. **PMD placements (G5 run):** the round's additions crossed
+   CognitiveComplexity (methodInjectionPoints) and GodClass WMC
+   (TextLayer12, 71). Folded REFACTOR_340_CR2_1:
+   wildcardAdmitsConstructorShape extraction; the new
+   QualifiedCanonicalResolution class (cuTopLevelTypeNamed,
+   qualifiedCanonicalRootShadows,
+   crossFileSamePackageNamesakeShadowsWildcard). Behavior-identical;
+   placements receipted in the commit message; k-cells re-run green
+   post-move; lint gate PASS.
+5. **Sibling re-hunt post-fix:** the qualified-canonical-by-contains
+   class is now fully guarded at the four fact-bearing seams; the
+   qualifier-lane trio stays the receipted residual (TextLayer16
+   tier-2, JavacFrameworkQualifierTable.occurrenceCanonicalFqn,
+   TextLayer16.canonicalResourceOccurrence). The constructor-mint
+   class has no other wildcard consumer (the arbiter is consulted
+   only from the two mint sites; the field loop sees no constructor
+   shapes). The wildcard-import class has exactly one consumer
+   (TextLayer12, grep-verified) beside the arbiter's own (d) conjunct.
+6. **Stale-prose audit:** cdiProducerAnnotation javadoc (qualified-arm
+   root scope + the cross-file wildcard arm + explicit-authoritative
+   gate), canonicalAnnotationOccurrences comment block (the
+   root-scope guard on the qualified arm, K196 intact),
+   InjectionMemberScanning skip-guard comment, TextLayer05
+   explicitCdiProducerImport javadoc, the moved-helper javadocs
+   (placement receipts), and the moved-link fix
+   ({@link QualifiedCanonicalResolution#...}). MintArbitration's
+   conjunct prose stays accurate (unchanged behavior).
+7. Verdict: all three round-2 threads' requirements hold rows with
+   observed results; confidence 90+ per finding.
