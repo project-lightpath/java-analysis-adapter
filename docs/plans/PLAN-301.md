@@ -508,6 +508,140 @@ receipt + the thread disposition; merge order B before C (#302); owner
 approval required before merge; `@coderabbitai full review` loop per
 AGENTS (inline replies ≥65s apart, never resolve bot threads manually).
 
+## 8. Post-push CodeRabbit round 1 (PR #335) — the resolution plan
+
+Four Minor findings, each restated verbatim as the spec of record, with
+sibling sweeps, probes, and stale-prose audits.
+
+### F1 — thread 4972623824 (InactiveWitnessTypes: unqualified-row ambiguity)
+
+> "An unqualified `candidateType` such as `Child` resolves against each
+> child's own file. With `a.Child` and `b.Child` in different packages,
+> one `active = FALSE` row can match both children. An active `b.Child`
+> then loses its inherited-observer witness. Ambiguous simple names must
+> not mark any child inactive. Either abstain when the name resolves to
+> more than one candidate type, or require qualified metadata for
+> inactive rows."
+
+**Policy chosen: ABSTAIN ON AMBIGUITY, NARROWED TO FALSE-ROWS ONLY** (the
+review round's finding-1 fold): an AMBIGUOUS row (a candidateType
+matching more than one type in the scan) abstains ONLY when it would
+vote FALSE — an ambiguous ACTIVE row keeps its veto exactly as today.
+This is a strictly-shrinking change vs. today (only ambiguous FALSE
+rows lose their deactivation), pure decline-direction, and honors the
+bot's "active children unchanged" in the mixed-row cell too. A type is
+inactive iff ≥1 participating FALSE row and every participating row is
+FALSE, where a matching row participates unless it is an ambiguous
+FALSE row. Implementation: pass 1 collects each row's global match
+count; pass 2 applies the rule per type. Sibling sweep: the matcher
+lives in `InactiveWitnessTypes` only (single consumer); the advisory
+channel's own `$`-splitting (`AdvisoryTypeLookup`, `AdvisoryJavacNameAnswers`)
+is a javac-backed lookup, not a source-position enclosure walk —
+excluded, receipted. Javadoc: the EXISTING ambiguity sentence is
+amended to cover cross-file ambiguity (no second sentence — the
+stale-prose probe would flag the pair).
+Probes: P17 — (a) two same-simple-name children in different packages +
+one unqualified FALSE row → BOTH stay witnessed (RED pre-fix); (b) a
+qualified FALSE row → only that child drops; (c) an unqualified FALSE
+row with only ONE matching type → drops (today's behavior preserved);
+(d) the MIXED-ROW cell: a qualified FALSE row on one child + an
+ambiguous unqualified TRUE row → that child STAYS witnessed (the active
+veto is ambiguity-blind — pins the narrow policy).
+
+### F2 — thread 4972623834 (the $-chain walk is not positional)
+
+> "A legal top-level name can contain `$`. In one compilation unit,
+> declare `Outer extends Base` and an unrelated top-level
+> `Outer$Independent`. If `Base` declares a public member annotation
+> named `Scheduled`, this loop adds that name for `Outer$Independent`.
+> The new BODY check then rejects a valid imported `@Scheduled` on
+> `Outer$Independent.tick()`. Visit only actual lexical enclosing
+> declarations."
+
+Valid — the K147 discipline (positional containment, never a `$`-name
+prefix: "a real top-level type named `Repo$X` is not nested inside
+`Repo`") applies to the inherited-names walk. Fix in
+`inheritedMemberTypeNames`: each `$`-prefix is consulted ONLY when it
+names a type DECLARED in the same file (the `typeDeclaration(file,
+prefix)` name lookup — a top-level `Outer$Independent` is NOT returned
+for `"Outer"`, verified) whose `[start, end)` POSITIONALLY contains the
+OWNER type's start (`typeDeclaration(file, typeName).start()` — the
+lookup the review round's finding 4 spelled out; the
+`isImmediatelyEnclosedByInterface` strict-containment arithmetic). The
+INCLUDINGSELF zeroth level needs NO treatment (the review round's
+finding 3): it resolves the level name by FULL name through
+`typeHeader`/`typeDeclaration`, so a top-level `Outer$Independent`
+reads its own header, never `Outer`'s — only the prefix loop borrows
+non-enclosing prefixes. `typeDeclaration`'s `findFirst` ambiguity (a
+top-level `A$B` coexisting with nested `A→B`) is PRE-EXISTING in
+`typeHeader`; the fix neither worsens nor inherits it — receipted.
+Real nested classes are unaffected (a `$`-prefix of a genuinely nested
+name always has a positionally enclosing declaration); the pathological
+`$`-named top-level class stops borrowing shadows. **Blast radius**: the
+fix lands in the ONE shared walk, so the veto site, the quartz receiver
+sites, and the admit decision all lose the WRONG shadow together — the
+old behavior was the FABRICATION direction there too (a wrongly-blanked
+veto admits a bean). **Coverage truth (the review round's finding 5)**:
+no existing cell exercises this bug shape (K147's `Farm` has no
+superclass, so the inherited walk adds nothing for `Farm$X`) — P18a is
+GENUINELY NEW coverage; the veto/quartz pins cover real-nesting
+non-regression only (the suite + C15 are the equivalence net for real
+nesting). The walk's recursive re-entry stays correct: levels are
+prefixes resolved in-file, so containment holds at every depth.
+Javadoc + the memo comment updated.
+Probes: P18 — (a) the `Outer$Independent` shape: the canonical imported
+`@Scheduled` on the `$`-named top-level class still promotes and emits
+(RED pre-fix); (b) C15 (a REAL `$`-chain) stays green; (c) the full
+suite (the real-nesting veto/quartz pins).
+
+### F3 — thread 4972623838 (index-dependent cells need Assumptions guards)
+
+> "Three tests assert index-enabled results but have no guard... Add the
+> same guard to these three tests. The opt-out arm stays in K122's
+> partition."
+
+Sibling sweep BY RUN (the flag-off analysis): of the 15 new cells,
+exactly THREE fail under `flpath.java.symbolindex=false` — C2b and C3's
+healthy control (respelled spellings keep distinct text keys) and C7
+(identical text keys suppress, contradicting the retained-fact
+expectation); every other new cell passes flag-off (its text keys
+collide or the cell is index-independent — C4/C4b's flag-off pass
+depends on the comment being stripped from the child's rendered text
+key, which is exactly why the P19 RUN is load-bearing, never
+dispositioned by inspection). The pre-existing suite is flag-off-green
+by construction (K122/K122b's dedicated partition). Add
+`Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled())` to exactly
+those three (the K116 precedent). Coverage receipt: guarding C3 at the
+top also skips its build-failed arm (which passes flag-off) — the
+bot's own suggested diff does the same; the build-failed arm's
+flag-off coverage is sacrificed to the guard, receipted here.
+Probe: P19 — run all 15 cells under the flag: the three skip, the rest
+pass.
+
+### F4 — thread 4972623845 (retained-fact certainty assertions)
+
+> "C4b checks the retained child's count but not its certainty... Add a
+> `POSSIBLE` assertion here. Apply the same check to C2's retained child
+> facts and C12's positive control. Also check C11's null-active and
+> absent-row controls."
+
+Sibling sweep: every new cell that retains a fact now asserts
+`Certainty.POSSIBLE` — C4b (child), C2 (both child facts), C12 (scan-1's
+base fact), C11's null-active and no-row controls (the ACTIVE arm
+already asserts — do not double-add). The F4 fix also repairs C11's
+javadoc promise ("kept-fact controls assert certainty where a fact
+survives"), which is currently false prose for the two control arms.
+The already-asserted cells (C1, C2b, C4, C5, C6, C7, C9, C10) are
+unchanged; C8/C13/C14/C15 retain no facts. Probe: P20 — the suite green
+with the new assertions.
+
+### Order and gates
+
+RED/GREEN per finding (P17a and P18a are the RED cells), one commit per
+finding, gates after each, then push + inline replies quoting the
+pushed hash (≥65s apart). The P11(i) structural note and this round's
+receipts ride the PR body's review-loop table.
+
 ## 7. Plan-review log
 
 - **Round 1** (fresh subagent, 2026-12-17): confidence 72/100. 12 findings

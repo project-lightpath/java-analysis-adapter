@@ -24,7 +24,12 @@ import java.util.Set;
  * contracts), resolved through {@code canonicalType} against the
  * type's own file, generics-gated; an unresolvable or ambiguous
  * spelling matches NOTHING (fail-open — a DROP path must over-match
- * nothing, the decline-direction rule).
+ * nothing, the decline-direction rule). A CROSS-FILE-AMBIGUOUS
+ * spelling — an unqualified name that resolves against more than one
+ * same-simple-named type in the scan — abstains when the row would
+ * vote FALSE (an ambiguous FALSE row deactivates NOTHING; an ACTIVE
+ * row keeps its veto regardless of ambiguity, so active children are
+ * unchanged — the #301 CR-round-1 narrowed rule, PLAN-301 §8 F1).
  *
  * <p>Divergence receipts (PLAN-301 D6): the injection channel's
  * {@code inactiveOwner} ALSO treats profile mismatch as inactive; this
@@ -55,43 +60,84 @@ final class InactiveWitnessTypes {
     if (rows.isEmpty()) {
       return Set.of();
     }
-    Set<String> result = new HashSet<>();
+    List<TypeSite> sites = new java.util.ArrayList<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
-        String typeName = scanner.typeContaining(file, type.start());
-        if (!result.contains(typeName)
-            && typeInactive(rows, file, typeName, scanner)) {
-          result.add(typeName);
+        sites.add(new TypeSite(file, scanner.typeContaining(file, type.start())));
+      }
+    }
+    // Pass 1: each row's GLOBAL match count — an unqualified spelling
+    // ("Child") resolves against every site's own file, so the same
+    // row can match same-simple-named children across packages
+    // (#301 CR round 1, thread 4972623824).
+    int[] matchCounts = new int[rows.size()];
+    for (TypeSite site : sites) {
+      for (int i = 0; i < rows.size(); i++) {
+        if (matches(rows.get(i), site, scanner)) {
+          matchCounts[i]++;
         }
+      }
+    }
+    // Pass 2: the narrowed abstain-on-ambiguity rule.
+    Set<String> result = new HashSet<>();
+    for (TypeSite site : sites) {
+      if (typeInactive(rows, site, matchCounts, scanner)) {
+        result.add(site.typeName());
       }
     }
     return Set.copyOf(result);
   }
 
+  /** One type site of the matcher's two passes. */
+  private record TypeSite(
+      SourceMetadataScannerState.SourceFile file, String typeName) {}
+
   /**
-   * One type's inactivity: at least one matching row, every matching
-   * row {@code active == FALSE}, matching on candidateType only
-   * (canonicalType against the type's own file, generics-gated,
-   * fail-open on unresolvable spellings).
+   * One row's match against one type site: candidateType only, resolved
+   * through {@code canonicalType} against the type's own file,
+   * generics-gated; an unresolvable spelling matches NOTHING
+   * (fail-open).
+   */
+  private static boolean matches(
+      AnalysisContext.BindingCandidateMetadata row,
+      TypeSite site,
+      SourceMetadataScanner scanner) {
+    if (BoundedFrameworkModelTypeParsing.hasGenericArguments(row.candidateType())) {
+      return false;
+    }
+    Optional<String> canonical = BoundedFrameworkModelTypeParsing.canonicalType(
+        row.candidateType(), site.file(), scanner);
+    return canonical.isPresent() && canonical.get().equals(site.typeName());
+  }
+
+  /**
+   * One type's inactivity under the NARROWED abstain-on-ambiguity rule
+   * (#301 CR round 1, thread 4972623824 — the review round's finding-1
+   * fold): an ACTIVE row vetoes regardless of its own ambiguity
+   * (exactly today's behavior — active children unchanged); an
+   * AMBIGUOUS FALSE row (globally matching more than one type)
+   * abstains entirely (the bot's requirement — a DROP path must
+   * over-match nothing); an UNAMBIGUOUS FALSE row participates. A type
+   * is inactive iff ≥1 participating FALSE row and every participating
+   * row is FALSE.
    */
   private static boolean typeInactive(
       List<AnalysisContext.BindingCandidateMetadata> rows,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
+      TypeSite site,
+      int[] matchCounts,
       SourceMetadataScanner scanner) {
     boolean anyRow = false;
-    for (AnalysisContext.BindingCandidateMetadata row : rows) {
-      if (BoundedFrameworkModelTypeParsing.hasGenericArguments(row.candidateType())) {
-        continue;
-      }
-      Optional<String> canonical = BoundedFrameworkModelTypeParsing.canonicalType(
-          row.candidateType(), file, scanner);
-      if (canonical.isEmpty() || !canonical.get().equals(typeName)) {
+    for (int i = 0; i < rows.size(); i++) {
+      AnalysisContext.BindingCandidateMetadata row = rows.get(i);
+      if (!matches(row, site, scanner)) {
         continue;
       }
       if (row.active() != Boolean.FALSE) {
         return false;
+      }
+      if (matchCounts[i] > 1) {
+        continue;
       }
       anyRow = true;
     }

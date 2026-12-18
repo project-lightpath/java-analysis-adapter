@@ -16864,6 +16864,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(2, entrypoints(facts, "demo.Child301f#onEvt").size(),
         "the child's own two observers ride the direct arm; facts: "
             + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301f#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
     assertTrue(entrypoints(facts, "demo.Base301f#onEvt").isEmpty(),
         "the strict retry's bijection runs on the OWNER-SCOPED sibling "
             + "list — the unrelated Helper301f.onEvt(String) does not "
@@ -16882,6 +16886,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void strictRetryRespelledOverrideCollides() throws IOException {
+    // #301 CR round 1 (thread 4972623838): the respelled spellings keep
+    // distinct TEXT keys under the flag-off opt-out, so this cell pins
+    // the INDEX-ARMED partition only — K122's dedicated class owns the
+    // opt-out arm (the K116 precedent guard).
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-301g/src/main/java");
     write(root, "demo/Base301g.java", """
         package demo;
@@ -16935,6 +16944,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void strictRetryBuildFailedNeverFires() throws IOException {
+    // #301 CR round 1 (thread 4972623838): the healthy control is
+    // index-armed (K122's class owns the opt-out arm); the build-failed
+    // arm passes flag-off but shares the guard — coverage receipted in
+    // PLAN-301 §8 F3.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-301h/src/main/java");
     write(root, "demo/Base301h.java", """
         package demo;
@@ -17079,6 +17093,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(facts, "demo.Child301j#onEvt").size(),
         "the child's own override rides the direct arm; facts: "
             + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301j#onEvt").certainty(),
+        "the retained child fact's certainty is asserted (never a false "
+            + "DEFINITE); facts: " + facts.frameworkFacts());
     assertTrue(entrypoints(facts, "demo.Base301j#onEvt").isEmpty(),
         "the comment-corrupted child's member identity is recovered "
             + "position-proven and the override suppresses the base; "
@@ -17200,6 +17218,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void textTwinCrossFileNeverSuppresses() throws IOException {
+    // #301 CR round 1 (thread 4972623838): under the flag-off opt-out
+    // the identical spellings' text keys suppress — the retained-fact
+    // expectation is the INDEX-ARMED partition (the K116 guard; K122's
+    // class owns the opt-out arm).
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-301m/src/main/java");
     write(root, "demo/Base301m.java", """
         package demo;
@@ -17296,12 +17319,21 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(nullActive, "demo.Base301n#onEvt").size(),
         "a NULL-active row fails OPEN — the witness stays; facts: "
             + nullActive.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(nullActive, "demo.Base301n#onEvt").certainty(),
+        "the retained null-active fact's certainty is asserted; facts: "
+            + nullActive.frameworkFacts());
 
     SemanticCallFacts noRow = analyze(AnalysisContext.Framework.QUARKUS,
         root, QUARKUS_OBSERVER);
     assertEquals(1, entrypoints(noRow, "demo.Base301n#onEvt").size(),
         "NO row fails OPEN — the witness stays (the standing no-row "
             + "cells' semantics); facts: " + noRow.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(noRow, "demo.Base301n#onEvt").certainty(),
+        "the retained no-row fact's certainty is asserted — repairing "
+            + "the javadoc's kept-fact-controls promise; facts: "
+            + noRow.frameworkFacts());
   }
 
   /**
@@ -17310,8 +17342,11 @@ final class FrameworkEntrypointFactsTest {
    */
   private SemanticCallFacts analyzeWithCandidate(
       Path sourceRoot, String candidateId, Boolean active) {
-    return analyzeWithCandidates(
-        sourceRoot, List.of(candidate(candidateId, active)));
+    return analyzeWithCandidates(sourceRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            candidateId, "demo.Child301n", List.of(), List.of(), "class",
+            null, null, null, List.of(), List.of(), active, false, false,
+            "src/main/java/demo/Child301n.java", null)));
   }
 
   /** One candidate row for the #301 D6/CR-round-1 arms. */
@@ -17399,6 +17434,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, entrypoints(one, "demo.Base301p#onEvt").size(),
         "scan-1 STILL EMITS (a globally-broken state would pass the "
             + "zero assertion trivially); facts: " + one.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(one, "demo.Base301p#onEvt").certainty(),
+        "the retained scan-1 fact's certainty is asserted; facts: "
+            + one.frameworkFacts());
     SemanticCallFacts two = analyze(AnalysisContext.Framework.QUARKUS, second,
         QUARKUS_OBSERVER);
     assertTrue(entrypoints(two, "demo.Base301p#onEvt").isEmpty(),

@@ -145,6 +145,32 @@ final class InheritedSuperclassResolution {
   }
 
   /**
+   * One level's inherited member-type names, fail-open on unresolvable
+   * (#301: package-private for {@link InheritedMemberNames} — the PMD
+   * GodClass placement extraction, behavior-identical widening; the
+   * body is the former private addLevelMemberNames, moved verbatim).
+   */
+  static void levelInheritedMemberNames(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      java.util.Set<String> names) {
+    extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
+        selectedTypeFile(scanner, superTypeName).ifPresent(superFile -> {
+          for (SourceMetadataScannerState.TypeInfo member
+              : SourceMetadataScanner.typeDeclarations(superFile)) {
+            String memberOwner =
+                scanner.typeContaining(superFile, member.start());
+            if (memberOwner.equals(superTypeName + "$" + member.name())
+                && isInheritedIntoPackage(
+                    scanner, superFile, member, file.packageName())) {
+              names.add(member.name());
+            }
+          }
+        }));
+  }
+
+  /**
    * True when an INHERITED member type namesakes the spelling and
    * therefore shadows a same-named single-type import. #159 P2.15 F3:
    * the walk covers EVERY lexical enclosing scope (each `$`-segment
@@ -165,98 +191,11 @@ final class InheritedSuperclassResolution {
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    return inheritedMemberTypeNames(scanner, file, typeName, false)
+    return InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, typeName, false)
         .contains(simpleName);
   }
 
-  /**
-   * The MEMBER TYPE NAMES inherited into the chain of {@code typeName}'s
-   * lexical enclosing scopes from EACH level's single-level superclass
-   * (#301, PLAN-301 D5 — the shared admit decision's memoized inherited
-   * arm). One memoized computation per (scanner, file, typeName,
-   * includingSelf) serves every annotation name: the per-name match is a
-   * live set-membership test, so one annotation's answer can never
-   * contaminate another's (the round-3 memo-key ruling). With
-   * {@code includingSelf} the ZEROTH level (the type itself) is consulted
-   * — the JLS 6.3 body-scope rule (inherited member types are in scope
-   * throughout the class body, including method headers); without it only
-   * the {@code $}-enclosing chain is consulted (the header-scope rule,
-   * JDK-4901280). Fail direction: an unresolvable level contributes NO
-   * names — decline, never fabrication (the {@code .orElse(false)}
-   * discipline preserved). The memo is keyed by the scanner instance and
-   * dies with it (the {@code JavacMemberGroupIndex} WeakHashMap pattern;
-   * JUnit parallel scheduling).
-   */
-  static java.util.Set<String> inheritedMemberTypeNames(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String typeName,
-      boolean includingSelf) {
-    MemoKey key = new MemoKey(
-        file.path().toAbsolutePath().normalize(), typeName, includingSelf);
-    java.util.Map<MemoKey, java.util.Set<String>> byFile =
-        INHERITED_MEMBER_NAMES.computeIfAbsent(
-            scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    // NO computeIfAbsent on the inner map: the computation legitimately
-    // RE-ENTERS the memo for OTHER keys of the same map (resolving an
-    // enclosing prefix's superclass consults the chain computation for
-    // that prefix — SpiClauseResolution:152 → extendedSuperclass:53),
-    // and ConcurrentHashMap's bin locks turn that into
-    // "Recursive update". The get / compute / putIfAbsent flow allows
-    // benign duplicate computation instead (the LazySupplier precedent;
-    // SINGLE-THREADED per scan, JUnit parallelism only races across
-    // scanners, and a duplicate computation is verdict-identical).
-    java.util.Set<String> cached = byFile.get(key);
-    if (cached != null) {
-      return cached;
-    }
-    java.util.Set<String> names = new java.util.HashSet<>();
-    if (includingSelf) {
-      addLevelMemberNames(scanner, file, typeName, names);
-    }
-    int cursor = typeName.length();
-    while (true) {
-      int dollar = typeName.lastIndexOf('$', cursor - 1);
-      if (dollar < 0) {
-        break;
-      }
-      addLevelMemberNames(scanner, file, typeName.substring(0, dollar), names);
-      cursor = dollar;
-    }
-    java.util.Set<String> frozen = java.util.Set.copyOf(names);
-    java.util.Set<String> winner = byFile.putIfAbsent(key, frozen);
-    return winner != null ? winner : frozen;
-  }
-
-  /** One level's inherited member-type names, fail-open on unresolvable. */
-  private static void addLevelMemberNames(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String level,
-      java.util.Set<String> names) {
-    extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
-        selectedTypeFile(scanner, superTypeName).ifPresent(superFile -> {
-          for (SourceMetadataScannerState.TypeInfo member
-              : SourceMetadataScanner.typeDeclarations(superFile)) {
-            String memberOwner =
-                scanner.typeContaining(superFile, member.start());
-            if (memberOwner.equals(superTypeName + "$" + member.name())
-                && isInheritedIntoPackage(
-                    scanner, superFile, member, file.packageName())) {
-              names.add(member.name());
-            }
-          }
-        }));
-  }
-
-  /** The memo key: the file identity, the chain type, and the scope arm. */
-  private record MemoKey(
-      java.nio.file.Path fileIdentity, String typeName, boolean includingSelf) {}
-
-  /** The per-scanner inherited-member-names memo (dies with the scanner). */
-  private static final java.util.Map<SourceMetadataScanner,
-      java.util.Map<MemoKey, java.util.Set<String>>> INHERITED_MEMBER_NAMES =
-      java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
   /**
    * The receiver-arm variant (#159 P2.15 post-implementation round 2,
@@ -279,7 +218,8 @@ final class InheritedSuperclassResolution {
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    return inheritedMemberTypeNames(scanner, file, typeName, true)
+    return InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, typeName, true)
         .contains(simpleName);
   }
 

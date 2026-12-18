@@ -124,7 +124,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     if (scanner == null) {
       return false;
     }
-    return InheritedSuperclassResolution.inheritedMemberTypeNames(
+    return InheritedMemberNames.inheritedMemberTypeNames(
             scanner, file, ownerTypeName,
             inheritedShadowScope == InheritedShadowScope.BODY)
         .contains(simpleName);
