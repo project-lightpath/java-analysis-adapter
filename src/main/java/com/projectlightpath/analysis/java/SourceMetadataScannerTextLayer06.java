@@ -82,7 +82,15 @@ static List<String> extractImportedNames(String source) {
     // `.a`×2000 with no `;`, probe-killed at 20s); the possessive failure
     // is linear, and on-demand `.*` lines fail the required `;` at `*`
     // exactly as the pre-#300 pattern did.
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64})\\s*;")
+    // #302 D5 (REVIEW_302_4 finding 5): the widened segment classes carry
+    // \p{javaIdentifierIgnorable} (every segment — the k198 shapes) but
+    // DELIBERATELY NOT `*` — the on-demand-`.*`-fails-the-`;`-at-`*`
+    // invariant is LOAD-BEARING prose (an on-demand line must never
+    // become an explicit import name), and
+    // AnnotationSurfaceWildcard:272 reads
+    // importedTypes(...).isEmpty() as PROOF of "no explicit import".
+    // normalizeAnnotationText strips the ignorables post-capture.
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.\\p{javaIdentifierIgnorable}]*+){0,64})\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
@@ -99,7 +107,10 @@ static Set<String> extractOnDemandImportPackages(String source) {
     // `.*` suffix is validated post-match (an explicit import that does
     // not end in `.*` is skipped here, preserving the on-demand-only
     // semantics of the pre-#300 pattern).
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
+    // #302 D5: the segment classes carry \p{javaIdentifierIgnorable}
+    // (every segment; the `*` already rides in the tail class here —
+    // the on-demand body REQUIRES it).
+    "(?m)\\bimport\\s+([A-Za-z_][\\w.*\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*\\p{javaIdentifierIgnorable}]+){0,64})\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {

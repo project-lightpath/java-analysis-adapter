@@ -26,9 +26,45 @@ static boolean importsCdiProducer(SourceFile file) {
     // on tight-dot failure input; the `*` rides in the tail class so the
     // single pattern spans explicit and on-demand bodies (the pre-#300
     // optional `.*` group, same capture semantics).
-    Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
-        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    // #302 D5 (thread 4950954389, k197/k198): the segment classes carry
+    // \\p{javaIdentifierIgnorable} — identifier-ignorables are ignored
+    // WITHIN identifiers (JLS 3.3/3.8; \\u200C is both ignorable and
+    // identifier-part), so EVERY segment including the FINAL one
+    // tolerates them; normalizeAnnotationText strips them before the
+    // table lookups (normalize-before-precedence). NEVER
+    // \\p{javaJavaIdentifierPart}: a substantive suffix (U+0301) is a
+    // DIFFERENT type and must keep declining (the k198 negative
+    // control). The walk-local arms staying ASCII is the #246 receipt.
+    CdiProducerImports imports = cdiProducerImports(file);
+    if (imports.explicitOther()) {
+      return false;
+    }
+    if (imports.explicitCdi()) {
+      return true;
+    }
+    return imports.cdiWildcard();
+  }
+
+  /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
+  private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
+      "(?m)\\bimport\\s+([A-Za-z_][\\w.*\\p{javaIdentifierIgnorable}]*+"
+          + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*\\p{javaIdentifierIgnorable}]+){0,64})\\s*;");
+
+  /** One parsed CDI-producer import decision (the shared parser's flags). */
+  private record CdiProducerImports(
+      boolean explicitCdi, boolean explicitOther, boolean cdiWildcard) {}
+
+  /**
+   * The ONE tolerant parse of the file's import lines for both CDI
+   * producer decisions (#302 D5 — the #246 §CR1 P4 "one import parser
+   * for both decisions" discipline completed): explicit-canonical,
+   * explicit-foreign, and the on-demand/wildcard arm, over the
+   * ignorable-tolerant segment classes (see {@link #importsCdiProducer}
+   * for the tolerance receipts).
+   */
+  private static CdiProducerImports cdiProducerImports(SourceFile file) {
+    Matcher matcher = CDI_PRODUCER_IMPORT.matcher(
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean explicitCdi = false;
     boolean explicitOther = false;
     boolean cdiWildcard = false;
@@ -45,13 +81,23 @@ static boolean importsCdiProducer(SourceFile file) {
         cdiWildcard = true;
       }
     }
-    if (explicitOther) {
-      return false;
-    }
-    if (explicitCdi) {
-      return true;
-    }
-    return cdiWildcard;
+    return new CdiProducerImports(explicitCdi, explicitOther, cdiWildcard);
+  }
+
+  /**
+   * Whether the file carries an on-demand CDI-producer import (the ONE
+   * parser's {@code cdiWildcard} arm, #302 D5): the #246 §CR1 P4 "one
+   * import parser for both decisions" discipline completed — the
+   * producer walk's former LITERAL-KEYWORD regex
+   * ({@code (?:jakarta|javax)...inject.*;}) is DELETED in favor of this
+   * delegate. The keyword-internal/ignorable-inconsistency class
+   * (REVIEW_302_3 finding 2: {@code jakart\u200Ca} would admit through
+   * the widened capture while the literal matcher missed it,
+   * under-firing the shadow and false-admitting a producer) dies BY
+   * CONSTRUCTION — one parse, one tolerance, both consumers.
+   */
+  static boolean wildcardCdiImporter(SourceFile file) {
+    return cdiProducerImports(file).cdiWildcard();
   }
 
   /** Extracts the annotation type name from its source spelling. */
