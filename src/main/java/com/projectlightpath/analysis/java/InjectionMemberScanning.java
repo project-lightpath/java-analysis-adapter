@@ -197,6 +197,14 @@ final class InjectionMemberScanning {
       String owner = scanner.ownerTypeFor(file, method);
       // #302 D1: the registry ∨ arbiter disjunction (the field site's
       // twin — the K119 constructor exemption does NOT extend here).
+      // #340 CR2 (thread 4981606948): the WILDCARD branch declines a
+      // CONSTRUCTOR-SHAPED member — its name equals the innermost
+      // owner's simple name (the K119 identification rule; the cut is
+      // the same expression ArcVetoScanning.arcConstructorEligible
+      // uses). The constructor mint stays REGISTRY-ONLY (the K119
+      // ruling); a genuine method that happens to share the owner's
+      // simple name is also declined on the wildcard path only — a
+      // decline-direction over-approximation receipted in the plan.
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           scanner, file, owner, method.annotationBlock());
       Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
@@ -204,7 +212,11 @@ final class InjectionMemberScanning {
               : MintArbitration.arbitratedSimpleInjectAdmit(
                   scanner, file, owner, method.annotationBlock());
       if (method.name().equals(file.simpleTypeName())
-          || (!declared && wildcardRow.isEmpty())) {
+          || (!declared && wildcardRow.isEmpty())
+          || (!declared
+              && method.name().equals(
+                  owner.substring(
+                      Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)))) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
