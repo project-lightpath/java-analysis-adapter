@@ -183,6 +183,24 @@ session, EMPTY remote list, file transport only, checksums FAIL, coded
 - Coverage-lane (Q5): no interaction; mixed-JVM union instruments only
   our classes (JDK-25 invocation skips main compile).
 
+## 2b. Amendment round 2 (GREEN execution, 2026-12-17)
+
+- F9 (discovered at GREEN, not predicted by review): the full suite
+  failed on the profile-activation cells — maven-model-builder 3.10.x
+  hardening (#12948/#12953, sandboxed activation #13112/#13114, issue
+  apache/maven#13347) treats a model built at VALIDATION_LEVEL_MINIMAL
+  as a repository-resolved POM and silently disables property-activated
+  profiles (probe: identical POM + userProperties yields deps=0 at
+  MINIMAL, deps=1 at MAVEN_2_0 under 3.10.3; the 3.9.11 behavior was
+  deps=1 at MINIMAL). No public request flag exists on the 3.10.3 API
+  to opt out (javap receipt), so the upstream-recommended embedder
+  workaround applies: SeededEffectiveModel pins
+  VALIDATION_LEVEL_MAVEN_2_0. Blast radius of the raised level: full
+  adapter suite zero failures (the coded-failure cells kept their
+  taxonomy; fixture corpus unaffected). R1 gains a sibling: the
+  model-builder line is now the OTHER semantic-delta surface of this
+  migration, and its cells are the guard.
+
 ## 3. TDD sequence
 
 - RED_328_00 (characterization, lands GREEN under the old dependency
