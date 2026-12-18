@@ -75,7 +75,8 @@ final class FrameworkRouteValues {
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
       List<String> classPathArguments = AnnotationSurfaceRegistry
-          .surfaceOccurrenceArguments(pathRow, file, file.typeName(), classBlock);
+          .surfaceOccurrenceArguments(
+              scanner, pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
               classMirrors, "Path", classPathArguments,
@@ -85,15 +86,16 @@ final class FrameworkRouteValues {
           // wildcard arguments when the probe passes, the marker below.
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
-                  trustedOrDefault(pathRow, file, file.typeName(), classBlock,
-                      classPathArguments))),
+                  trustedOrDefault(scanner, pathRow, file, file.typeName(),
+                      classBlock, classPathArguments))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
               : FrameworkRouteValues.firstPresent(
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
                   AnnotationSurfaceWildcard.ambiguityEvidence(
-                      pathRow, file, file.typeName(), classBlock, file.typeName())));
+                      scanner, pathRow, file, file.typeName(), classBlock,
+                      file.typeName())));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -136,11 +138,12 @@ final class FrameworkRouteValues {
    * canonical occurrence arguments.
    */
   private static List<String> trustedOrDefault(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       List<String> canonicalArguments) {
     List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
-        row, file, owner, rawBlock);
+        scanner, row, file, owner, rawBlock);
     return trusted != null ? trusted : canonicalArguments;
   }
 
@@ -213,9 +216,9 @@ final class FrameworkRouteValues {
       methodRow = AnnotationSurfaceRegistry.row(
           AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD, classAnnotation);
       final List<String> classArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          classRow, question.file(), question.file().typeName(), classBlock);
+          scanner, classRow, question.file(), question.file().typeName(), classBlock);
       final List<String> methodArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          methodRow, question.file(),
+          scanner, methodRow, question.file(),
           scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), classAnnotation, null, classArgs,
@@ -229,11 +232,11 @@ final class FrameworkRouteValues {
       classValues = classOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               // The trust-and-mark fold (#263; follow-up #264).
-              trustedOrDefault(cRow, question.file(), question.file().typeName(),
-                  classBlock, classArgs)));
+              trustedOrDefault(scanner, cRow, question.file(),
+                  question.file().typeName(), classBlock, classArgs)));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
-              trustedOrDefault(mRow, question.file(), methodOwner,
+              trustedOrDefault(scanner, mRow, question.file(), methodOwner,
                   methodBlock, methodArgs)));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
@@ -266,14 +269,14 @@ final class FrameworkRouteValues {
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
             : AnnotationSurfaceWildcard.ambiguityEvidence(
-                classRow, question.file(), question.file().typeName(),
+                scanner, classRow, question.file(), question.file().typeName(),
                 classBlock, question.file().typeName());
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()
             ? JavacAbstentionEvidence.NONE
             : AnnotationSurfaceWildcard.ambiguityEvidence(
-                methodRow, question.file(),
+                scanner, methodRow, question.file(),
                 scanner.ownerTypeFor(question.file(), question.method()),
                 methodBlock, methodIdentity);
     return new MediaValues(

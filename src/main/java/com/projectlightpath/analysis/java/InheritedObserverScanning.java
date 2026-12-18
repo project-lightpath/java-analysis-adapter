@@ -186,6 +186,11 @@ final class InheritedObserverScanning {
         continue;
       }
       if (!SourceMetadataScanner.canonicalAnnotationOccurrences(
+              scanner,
+              // #301 (PLAN-301 D5): a METHOD PARAMETER LIST — BODY scope
+              // (the base's own inherited member namesakes shadow the
+              // import here, JLS 6.3/6.4.1; cell C10).
+              InheritedShadowScope.BODY,
               file,
               // #246 item B: typeName is the occurrence's owner (the
               // loop pre-filters on it — in-scope by construction).

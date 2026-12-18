@@ -145,61 +145,105 @@ final class InheritedSuperclassResolution {
   }
 
   /**
-   * True when a member type with the simple name is inherited into the
-   * subclass's immediately enclosing type from THAT type's selected
-   * superclass (single level, the AGENTS site-filter rule): inherited
-   * member types shadow single-type imports (JLS 6.4.1), so the extends
-   * clause does not reach the imported base and the helper abstains
-   * (CodeRabbit round on #172, K36). Top-level subclasses have no
-   * enclosing type and never match.
-   *
-   * <p>Only DIRECT member types of the superclass count (JLS 8.5 — a
-   * type nested inside a member type is not inherited), and only members
-   * that are actually inherited (JLS 8.2: private members never;
-   * package-private members only within the same package) — a private
-   * or cross-package-inaccessible namesake does not shadow the import
-   * and must not cost the root (CodeRabbit round on #214, K39/K40).
-   */
-  /**
    * True when an INHERITED member type namesakes the spelling and
    * therefore shadows a same-named single-type import. #159 P2.15 F3:
    * the walk covers EVERY lexical enclosing scope (each `$`-segment
-   * prefix of {@code typeName} from the FULL name inward, the
-   * immediate enclosing prefix first — an EXTEND of the pre-F3
-   * single-enclosing walk, so the #172/#226 single-level behavior is
-   * unchanged), consulting each enclosing type's SINGLE-LEVEL
-   * superclass (the AGENTS site-filter precedent; a multi-level
-   * superclass walk stays the documented house residual). Fail
-   * direction: an unresolvable prefix contributes no shadow
-   * ({@code .orElse(false)} discipline) ⇒ the veto applies ⇒
-   * root-loss, never fabrication — the safe direction per AGENTS.
-   * Package-private for the veto spelling-shadow guard (CodeRabbit
-   * round on #226, CR-2); behavior-identical widening.
+   * prefix of {@code typeName}, the immediate enclosing prefix first —
+   * an EXTEND of the pre-F3 single-enclosing walk, so the #172/#226
+   * single-level behavior is unchanged), consulting each enclosing
+   * type's SINGLE-LEVEL superclass (the AGENTS site-filter precedent; a
+   * multi-level superclass walk stays the documented house residual).
+   * #301 (PLAN-301 D5): both variants delegate to the MEMOIZED
+   * {@link #inheritedMemberTypeNames} — one computation per
+   * (file, chain type, scope arm) shared by the quartz receiver sites,
+   * the veto site, and the annotation-admit decision. Fail direction:
+   * an unresolvable level contributes no shadow ⇒ root-loss, never
+   * fabrication — the safe direction per AGENTS.
    */
   static boolean inheritedMemberTypeShadowsImport(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    // Walk each lexical enclosing scope of the chain name, IMMEDIATE
-    // enclosure first: demo.A$B$C consults demo.A$B (the pre-F3
-    // single-enclosing scope — extend-not-replace), then demo.A. The
-    // order is immaterial to the disjunction (any hit returns), but
-    // the immediate prefix coming FIRST means the pre-F3 behavior is
-    // the first iteration, K80 by construction.
-    int cursor = typeName.length();
-    while (true) {
-      int dollar = typeName.lastIndexOf('$', cursor - 1);
-      if (dollar < 0) {
-        return false;
-      }
-      String enclosing = typeName.substring(0, dollar);
-      if (levelShadows(scanner, file, simpleName, enclosing)) {
-        return true;
-      }
-      cursor = dollar;
-    }
+    return inheritedMemberTypeNames(scanner, file, typeName, false)
+        .contains(simpleName);
   }
+
+  /**
+   * The MEMBER TYPE NAMES inherited into the chain of {@code typeName}'s
+   * lexical enclosing scopes from EACH level's single-level superclass
+   * (#301, PLAN-301 D5 — the shared admit decision's memoized inherited
+   * arm). One memoized computation per (scanner, file, typeName,
+   * includingSelf) serves every annotation name: the per-name match is a
+   * live set-membership test, so one annotation's answer can never
+   * contaminate another's (the round-3 memo-key ruling). With
+   * {@code includingSelf} the ZEROTH level (the type itself) is consulted
+   * — the JLS 6.3 body-scope rule (inherited member types are in scope
+   * throughout the class body, including method headers); without it only
+   * the {@code $}-enclosing chain is consulted (the header-scope rule,
+   * JDK-4901280). Fail direction: an unresolvable level contributes NO
+   * names — decline, never fabrication (the {@code .orElse(false)}
+   * discipline preserved). The memo is keyed by the scanner instance and
+   * dies with it (the {@code JavacMemberGroupIndex} WeakHashMap pattern;
+   * JUnit parallel scheduling).
+   */
+  static java.util.Set<String> inheritedMemberTypeNames(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      boolean includingSelf) {
+    MemoKey key = new MemoKey(
+        file.path().toAbsolutePath().normalize(), typeName, includingSelf);
+    java.util.Map<MemoKey, java.util.Set<String>> byFile =
+        INHERITED_MEMBER_NAMES.computeIfAbsent(
+            scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
+    return byFile.computeIfAbsent(key, ignored -> {
+      java.util.Set<String> names = new java.util.HashSet<>();
+      if (includingSelf) {
+        addLevelMemberNames(scanner, file, typeName, names);
+      }
+      int cursor = typeName.length();
+      while (true) {
+        int dollar = typeName.lastIndexOf('$', cursor - 1);
+        if (dollar < 0) {
+          break;
+        }
+        addLevelMemberNames(scanner, file, typeName.substring(0, dollar), names);
+        cursor = dollar;
+      }
+      return java.util.Set.copyOf(names);
+    });
+  }
+
+  /** One level's inherited member-type names, fail-open on unresolvable. */
+  private static void addLevelMemberNames(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      java.util.Set<String> names) {
+    extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
+        selectedTypeFile(scanner, superTypeName).ifPresent(superFile -> {
+          for (SourceMetadataScannerState.TypeInfo member
+              : SourceMetadataScanner.typeDeclarations(superFile)) {
+            String memberOwner =
+                scanner.typeContaining(superFile, member.start());
+            if (memberOwner.equals(superTypeName + "$" + member.name())
+                && isInheritedIntoPackage(
+                    scanner, superFile, member, file.packageName())) {
+              names.add(member.name());
+            }
+          }
+        }));
+  }
+
+  /** The memo key: the file identity, the chain type, and the scope arm. */
+  private record MemoKey(
+      java.nio.file.Path fileIdentity, String typeName, boolean includingSelf) {}
+
+  /** The per-scanner inherited-member-names memo (dies with the scanner). */
+  private static final java.util.Map<SourceMetadataScanner,
+      java.util.Map<MemoKey, java.util.Set<String>>> INHERITED_MEMBER_NAMES =
+      java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
   /**
    * The receiver-arm variant (#159 P2.15 post-implementation round 2,
@@ -208,40 +252,22 @@ final class InheritedSuperclassResolution {
    * extends-clause and class-annotation sites, where the type's own
    * superclass is being named or not yet in scope), so a
    * method-body use site must consult the zeroth level (the type
-   * itself) IN ADDITION to the enclosing chain:
-   * {@code inheritedMemberTypeShadowsImportIncludingSelf} for the
-   * quartz receiver call sites. Fail direction: unresolvable levels
-   * contribute no shadow — decline, never fabrication (safe).
+   * itself) IN ADDITION to the enclosing chain. #301 (PLAN-301 D5):
+   * the quartz receiver call sites AND the annotation-admit
+   * decision's BODY-scope occurrences (method parameter lists and
+   * method annotation blocks — JLS 6.3: inherited member types are in
+   * scope throughout the entire class body, including method headers)
+   * consult this variant through the memoized
+   * {@link #inheritedMemberTypeNames}. Fail direction: unresolvable
+   * levels contribute no shadow — decline, never fabrication (safe).
    */
   static boolean inheritedMemberTypeShadowsImportIncludingSelf(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
       String typeName) {
-    return levelShadows(scanner, file, simpleName, typeName)
-        || inheritedMemberTypeShadowsImport(scanner, file, simpleName, typeName);
-  }
-
-  /**
-   * True when a member named {@code simpleName} is inherited into
-   * {@code level} from its SINGLE-LEVEL superclass (the AGENTS
-   * site-filter precedent) and is visible in {@code file}'s package.
-   */
-  private static boolean levelShadows(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String simpleName,
-      String level) {
-    return extendedSuperclass(scanner, file, level)
-        .map(superTypeName -> selectedTypeFile(scanner, superTypeName)
-            .map(superFile -> SourceMetadataScanner.typeDeclarations(superFile).stream()
-                .anyMatch(member -> simpleName.equals(member.name())
-                    && scanner.typeContaining(superFile, member.start())
-                        .equals(superTypeName + "$" + simpleName)
-                    && isInheritedIntoPackage(
-                        scanner, superFile, member, file.packageName())))
-            .orElse(false))
-        .orElse(false);
+    return inheritedMemberTypeNames(scanner, file, typeName, true)
+        .contains(simpleName);
   }
 
   /**

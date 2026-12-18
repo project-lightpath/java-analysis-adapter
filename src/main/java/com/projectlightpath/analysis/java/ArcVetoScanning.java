@@ -69,6 +69,16 @@ final class ArcVetoScanning {
     boolean simple = false;
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner,
+            // #301 (PLAN-301 D5): this CLASS-HEADER site keeps the HEADER
+            // scope — the ENCLOSING-CHAIN-ONLY inherited arm, idempotent
+            // with the :91 consult below — preserving the #246 §CR1 F1
+            // boundary (the self-member over-decline is the #226-legacy
+            // defect, boundary-ruled to #243 with the JDK-4901280
+            // receipts; a BODY scope here would blank a veto javac
+            // binds to the import and FABRICATE a bean — mutation
+            // P11(j), cell C13).
+            InheritedShadowScope.HEADER,
             file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES,
             // #246 §CR1 F1: this CLASS-HEADER site keeps the BODY scope
             // (the self-member over-decline is the #226-legacy defect,

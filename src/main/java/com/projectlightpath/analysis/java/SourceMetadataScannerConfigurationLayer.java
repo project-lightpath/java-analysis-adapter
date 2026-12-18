@@ -38,6 +38,9 @@ abstract class SourceMetadataScannerConfigurationLayer
     for (SourceFile file : files()) {
       String block = file.classAnnotationBlock();
       for (AnnotationOccurrence occurrence : canonicalAnnotationOccurrences(
+          // #301 (PLAN-301 D5): a CLASS-HEADER block — HEADER scope
+          // (enclosing-chain-only; inert for the top-level owner).
+          (SourceMetadataScanner) this, InheritedShadowScope.HEADER,
           file, file.typeName(), block, "EnableJpaRepositories",
           SourceMetadataScannerState.SPRING_DATA_REPOSITORY_CONFIGURATION_ANNOTATIONS,
           true)) {

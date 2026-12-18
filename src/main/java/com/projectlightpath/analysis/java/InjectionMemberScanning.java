@@ -67,7 +67,7 @@ final class InjectionMemberScanning {
       // innermost check below).
       String owner = scanner.typeContaining(file, matcher.start());
       if (!AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          file, owner, annotations)) {
+          scanner, file, owner, annotations)) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
@@ -158,7 +158,7 @@ final class InjectionMemberScanning {
       String owner = scanner.ownerTypeFor(file, method);
       if (method.name().equals(file.simpleTypeName())
           || !AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              file, owner, method.annotationBlock())) {
+              scanner, file, owner, method.annotationBlock())) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an

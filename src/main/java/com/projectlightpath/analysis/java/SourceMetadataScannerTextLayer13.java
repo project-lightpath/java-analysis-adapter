@@ -231,14 +231,22 @@ static boolean hasInjectionAnnotation(String block) {
   /** Recognizes an annotation only when its source spelling resolves canonically. */
 static boolean canonicalAnnotation(
       SourceFile file, String block, String simpleName, String... canonicalNames) {
+    // #301 (PLAN-301 D5): this WRAPPER passes ownerTypeName == null, so
+    // the shadow guard (and the inherited arm) is structurally inert
+    // here — the recorded wrapper residual (PLAN-246 §B) keeps its
+    // pre-#301 behavior; scanner=null + BODY are inert placeholders.
     return !canonicalAnnotationOccurrences(
+        null, InheritedShadowScope.BODY,
         file, null, block, simpleName, Set.of(canonicalNames), false).isEmpty();
   }
 
   /** Returns only annotation occurrences whose source spelling resolves canonically. */
 static List<AnnotationOccurrence> canonicalSpringAnnotationOccurrences(
       SourceFile file, String block, String simpleName) {
+    // #301: the null-owner wrapper residual — see canonicalAnnotation above.
     return canonicalAnnotationOccurrences(
+        null,
+        InheritedShadowScope.BODY,
         file,
         null,
         block,

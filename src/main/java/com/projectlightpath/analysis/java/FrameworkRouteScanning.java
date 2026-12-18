@@ -78,6 +78,7 @@ final class FrameworkRouteScanning {
       // — a demo.Path lookalike never arms the lane, and the adapter's
       // always-mask invariant keeps @Wrap(@Path) VALUEs out of the gate.
       boolean quarkusClassPath = AnnotationSurfaceRegistry.surfaceDeclared(
+          scanner,
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE, "Path"),
           file, file.typeName(), classBlock);
@@ -192,7 +193,7 @@ final class FrameworkRouteScanning {
           .orElse(List.of());
       List<Route> collected = new ArrayList<>();
       for (String annotationName : scanner.routeAnnotations(
-          file, methodOwner, method.annotationBlock(), framework)) {
+          scanner, file, methodOwner, method.annotationBlock(), framework)) {
         collected.addAll(routesForAnnotation(new RouteAnnotationRequest(
             scanner,
             framework,
@@ -294,7 +295,8 @@ final class FrameworkRouteScanning {
                 AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
         List<String> methodPathArguments = AnnotationSurfaceRegistry
             .surfaceOccurrenceArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+                scanner, methodPathRow, file, request.methodOwner(),
+                method.annotationBlock());
         JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
@@ -306,7 +308,8 @@ final class FrameworkRouteScanning {
         // shadow residual.
         List<String> trustedMethodPathArguments =
             AnnotationSurfaceWildcard.trustedArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+                scanner, methodPathRow, file, request.methodOwner(),
+                method.annotationBlock());
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -322,7 +325,7 @@ final class FrameworkRouteScanning {
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
               AnnotationSurfaceWildcard.ambiguityEvidence(
-                  methodPathRow, file, request.methodOwner(),
+                  scanner, methodPathRow, file, request.methodOwner(),
                   method.annotationBlock(), methodIdentity));
         }
       } else {
@@ -392,6 +395,7 @@ final class FrameworkRouteScanning {
       // never marks an explicit method path).
       boolean quarkusExplicitPath = framework == AnalysisContext.Framework.QUARKUS
           && AnnotationSurfaceRegistry.surfaceDeclared(
+              scanner,
               AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
               request.file(), request.methodOwner(), method.annotationBlock());
@@ -439,7 +443,7 @@ final class FrameworkRouteScanning {
                 headers,
                 parameters,
                 scanner.routeSymbols(
-                    file, file.typeName(), methodOwner,
+                    scanner, file, file.typeName(), methodOwner,
                     classBlock, method.annotationBlock(), framework, annotationName),
                 request.valuesAbstention()));
           }

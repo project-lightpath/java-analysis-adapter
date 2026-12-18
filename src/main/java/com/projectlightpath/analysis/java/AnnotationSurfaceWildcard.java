@@ -36,9 +36,10 @@ final class AnnotationSurfaceWildcard {
    * still flip the binding.
    */
   static List<String> trustedArguments(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, false);
+    return trustedOccurrences(scanner, row, file, owner, rawBlock, false);
   }
 
   /**
@@ -49,17 +50,19 @@ final class AnnotationSurfaceWildcard {
    * sources.
    */
   static List<String> trustedSources(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
-    return trustedOccurrences(row, file, owner, rawBlock, true);
+    return trustedOccurrences(scanner, row, file, owner, rawBlock, true);
   }
 
   /** The shared collector: the probe, then the per-occurrence filter. */
   private static List<String> trustedOccurrences(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       boolean sources) {
-    if (!canonicalAmbiguity(row, file, owner, rawBlock)) {
+    if (!canonicalAmbiguity(scanner, row, file, owner, rawBlock)) {
       return null;
     }
     List<String> result = new ArrayList<>();
@@ -87,10 +90,11 @@ final class AnnotationSurfaceWildcard {
    * the #202 caps fire exactly as before.
    */
   static JavacAbstentionEvidence ambiguityEvidence(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberIdentity) {
-    return canonicalAmbiguity(row, file, owner, rawBlock)
+    return canonicalAmbiguity(scanner, row, file, owner, rawBlock)
         ? new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity, List.of())
         : JavacAbstentionEvidence.NONE;
@@ -120,9 +124,13 @@ final class AnnotationSurfaceWildcard {
    * WRONG path — the marker below makes that manifestation loud.
    */
   static boolean canonicalAmbiguity(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
     boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner,
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+                ? InheritedShadowScope.HEADER : InheritedShadowScope.BODY,
             file, owner, rawBlock, row.simpleName(),
             AnnotationSurfaceRegistry.canonicalSet(row),
             row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
