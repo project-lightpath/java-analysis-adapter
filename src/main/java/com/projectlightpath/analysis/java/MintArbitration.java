@@ -169,44 +169,71 @@ final class MintArbitration {
    * occurrence short-circuit (k230) stays FIRST — before any import
    * machinery; the conjunct order and receipts are the loop's own
    * (see {@link #arbitratedSimpleInjectAdmit}'s javadoc above).
+   * #340 CR4 (threads 4983002729 + 4983002778): the row lookup folds
+   * into the SHARED set-parameterized
+   * {@link #wildcardSimpleNameAdmitted} (the drift rule: the
+   * {@code @VetoedProducer} veto and the gate's jakarta-only
+   * {@code @Inject} eligibility consult ride the same arms) —
+   * byte-identical for both existing callers.
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner, String masked, String marker) {
+    return wildcardSimpleNameAdmitted(scanner, file, owner, masked, marker,
+        AnnotationSurfaceRegistry.canonicalSet(
+            AnnotationSurfaceRegistry.row(
+                AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker)));
+  }
+
+  /**
+   * #340 CR4 (threads 4983002729 + 4983002778): whether one simple
+   * annotation occurrence binds its CANONICAL name through an
+   * on-demand import — the wildcard-binding decision for a bare
+   * (simpleName, canonical FQNs) pair, sharing the arbiter's exact
+   * arms with every row consumer: the occurrence short-circuit (k230),
+   * the ambiguity probe's on-demand-membership / explicit-import /
+   * same-CU-top-level / member-shadow / inherited-shadow conjuncts
+   * (BODY-scoped — method-block sites), the same-package cross-file
+   * candidates, the single-static TYPE-form shadow, and the
+   * parser-limit fail-closed. Consumers: the injection arbiter (row
+   * form), the {@code @VetoedProducer} producer veto, and the
+   * eligibility gate's jakarta {@code @Inject} consult.
+   */
+  static boolean wildcardSimpleNameAdmitted(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String masked,
+      String simpleName, java.util.Set<String> canonicalFqns) {
     // The occurrence short-circuit (k230): FIRST conjunct, before any
-    // import machinery — no simple occurrence of THIS marker, no
-    // admit for it.
+    // import machinery — no simple occurrence of THIS name, no admit.
     boolean simplePresent =
-        SourceMetadataScanner.annotationOccurrences(masked, marker).stream()
+        SourceMetadataScanner.annotationOccurrences(masked, simpleName).stream()
             .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
-                    occurrence.source()).equals(marker));
+                    occurrence.source()).equals(simpleName));
     if (!simplePresent) {
       return false;
     }
-    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
-        AnnotationSurfaceRegistry.row(
-            AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker);
     // The base probe's arms: on-demand membership, (f) explicit
     // import, (b) same-CU top-level, (a) enclosing-chain member
     // shadow — consulted directly, never transcribed.
     if (!AnnotationSurfaceWildcard.canonicalAmbiguity(
-            scanner, row, file, owner, masked)) {
+            scanner, simpleName, canonicalFqns, false, file, owner, masked)) {
       return false;
     }
     // (c) the inherited member namesake, BODY/IncludingSelf.
     if (InheritedMemberNames.inheritedMemberTypeNames(
-            scanner, file, owner, true).contains(marker)) {
+            scanner, file, owner, true).contains(simpleName)) {
       return false;
     }
     // (d) the same-package namesake in another SCANNED CU (the walk
     // includes the requesting CU's own top-level type — already
     // declined by (b); compact units are missed vacuously, k225).
-    if (!scanner.samePackageTypeCandidates(marker, file).isEmpty()) {
+    if (!scanner.samePackageTypeCandidates(simpleName, file).isEmpty()) {
       return false;
     }
     // (e) the single-static TYPE-form import.
-    if (staticImportShadowsSimpleName(scanner, file, marker)) {
+    if (staticImportShadowsSimpleName(scanner, file, simpleName)) {
       return false;
     }
     // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
@@ -215,7 +242,7 @@ final class MintArbitration {
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
     // line vetoes).
-    return !unparsedImportMentions(file, marker);
+    return !unparsedImportMentions(file, simpleName);
   }
 
   /**

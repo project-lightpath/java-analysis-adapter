@@ -133,11 +133,26 @@ final class ArcVetoScanning {
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
     String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    // #340 CR4 (thread 4983002729): the ON-DEMAND arm — a simple
+    // @VetoedProducer bound through `import io.quarkus.arc.*;` vetoes
+    // with the SAME shadow rules as the explicit import (the shared
+    // wildcardSimpleNameAdmitted arms: explicit-import precedence,
+    // same-CU top-level namesake, member namesake scope-aware,
+    // inherited namesake, same-package cross-file candidates,
+    // single-static shadow, unparsed-import fail-closed). The
+    // dual-wildcard design decision (the thread's author question)
+    // is DECLINE-DIRECTION: an on-demand name another wildcard
+    // package could also supply is ambiguous (JLS 6.4.1 — the simple
+    // use would not compile), and HONORING the veto fabricates no
+    // bean evidence; the k358 dual-wildcard arm pins it.
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, InheritedShadowScope.BODY,
             file, owner, block, "VetoedProducer",
             VETOED_PRODUCER_CANONICAL, false)
-        .isEmpty();
+            .isEmpty()
+        || MintArbitration.wildcardSimpleNameAdmitted(
+            scanner, file, owner, block,
+            "VetoedProducer", VETOED_PRODUCER_CANONICAL);
   }
 
   /**
