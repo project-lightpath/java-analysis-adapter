@@ -8,8 +8,9 @@ import java.util.regex.Pattern;
 
 /**
  * Issue #316 — the T-1 tier of the #264 from-scratch decomposition
- * (PLAN-316): the JLS 6.4.1 adjudication seam for a wildcard-bound
- * simple annotation spelling. ONE seam, one definite entry-gate arm,
+ * (PLAN-316), since T-2/T-3 hosting the landed rungs 3 and 5: the JLS 6.4.1
+ * adjudication seam for a wildcard-bound simple annotation spelling. ONE seam,
+ * one definite entry-gate arm,
  * and the abstention marker discipline; every not-yet-landed rung
  * ABSTAINS (the atomicity principle: over-decline is the safe
  * direction — the wildcard stays untrusted, the

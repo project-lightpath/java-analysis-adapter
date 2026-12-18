@@ -238,7 +238,7 @@ final class WildcardSamePackageNamesakeTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         registry.verdict(),
-        "a DIFFERENT-FQN namesake stays a shadow (demo.Path of"
+        "a DIFFERENT-FQN namesake stays a shadow (custom.Path of"
             + " round-10; the identity compare is load-bearing both"
             + " ways)");
   }

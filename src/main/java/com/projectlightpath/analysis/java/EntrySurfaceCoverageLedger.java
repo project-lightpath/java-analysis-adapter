@@ -194,7 +194,7 @@ final class EntrySurfaceCoverageLedger {
             "BOTH",
             "RESIDUAL_DECLINE",
             "#262",
-            "On-demand imports (the #316/#317 interim of the #264"
+            "On-demand imports (the #316–#318 interim of the #264"
                 + " rebuild):"
                 + " the ADMISSION gates stay strict family-wide (a wildcard"
                 + " never arms a gate — importedTypes reads explicit imports"
