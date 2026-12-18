@@ -50,8 +50,9 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated trusted argument list, or NULL when the
-   * adjudication seam does not PROVE the binding (#316, PLAN-316 §4):
-   * PROVEN_CANONICAL trusts the wildcard-bound simple occurrences
+   * adjudication seam does not PROVE the binding (#316/#317, the
+   * T-1/T-2 tiers of #264, PLAN-316 §4): PROVEN_CANONICAL trusts the
+   * wildcard-bound simple occurrences
    * (arguments) — EXCEPT the occurrences the INHERITED member-type
    * shadow rejects (#301 CR round 3, thread 4973039330): a
    * superclass-declared namesake makes the simple spelling bind the
@@ -62,13 +63,13 @@ final class AnnotationSurfaceWildcard {
    * members; HEADER for class-header rows — the enclosing chain
    * only); every other occurrence is kept unchanged, and a literal
    * with no inherited shadow is still returned. Every other verdict
-   * keeps the caller's canonical fallback. The seam abstains at T-1
-   * for every shape its not-yet-landed rungs own (the atomicity
+   * keeps the caller's canonical fallback. The seam abstains for
+   * every shape its not-yet-landed rungs own (the atomicity
    * principle) — the single-type import arm is the only PROVEN path
-   * at this tier, and a shape the canonical policy already admitted
-   * yields the same values either way. NOTE: the seam's
-   * PROVEN_CANONICAL verdict itself remains over-broad at such sites
-   * (its namesake rung consults only the in-file shadow) — the
+   * in the #316/#317 interim, and a shape the canonical policy
+   * already admitted yields the same values either way. NOTE: the
+   * seam's PROVEN_CANONICAL verdict itself remains over-broad at such
+   * sites (its namesake rung consults only the in-file shadow) — the
    * loop-level drop is behaviorally equivalent for both current
    * consumers and keeps the #316 seam untouched; receipted for the
    * seam's own correction in the #264 charter.
@@ -106,13 +107,14 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated ambiguity evidence for one value-arm site
-   * (#316): the per-kind marker fires ONLY on the seam's UNPROVABLE
-   * verdict — PROVEN_CANONICAL and SHADOWED are definite,
+   * (#316/#317): the per-kind marker fires ONLY on the seam's
+   * UNPROVABLE verdict — PROVEN_CANONICAL and SHADOWED are definite,
    * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous. The
-   * collected entry-gate abstention reasons ride the evidence's
+   * collected reasons ride the evidence's
    * indexDiagnostics — fact-level visibility through the
    * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
-   * abstention is a shape rather than a gap. The mirror-first
+   * abstention is a shape under a healthy universe rather than a
+   * gap. The mirror-first
    * discipline is the caller's: an authoritative mirror answer
    * bypasses this fold entirely.
    */
