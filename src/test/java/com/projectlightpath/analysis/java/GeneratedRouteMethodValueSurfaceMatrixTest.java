@@ -144,14 +144,13 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
             + " { return r; }\n"
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // The trust-and-mark fold (owner direction; the follow-up charter
-        // is #264): when the probe's in-file shadowing checks pass, the
-        // wildcard-bound method @Path is TRUSTED — the route carries the
-        // CORRECT /api/items (not the wrong class-only path) — and the
-        // route_values_wildcard_ambiguous marker stays, because the
-        // cross-file same-package/inherited shadow (the fragment
-        // boundary, #264) can still flip the binding.
-        assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+        // The T-1 interim of the #264 rebuild (#316, PLAN-316 §5): the
+        // wildcard-bound method @Path routes through the adjudication
+        // seam, whose remaining rungs stub ABSTAIN until T-6's PROVEN
+        // baseline — the value is NEVER trusted at this tier, the route
+        // keeps the class-only path, and the
+        // route_values_wildcard_ambiguous marker stays.
+        assertRoutePaths(facts, CALLEE, List.of("/api"));
         assertEquals("route_values_wildcard_ambiguous",
             routeAbstentionCode(facts, CALLEE));
         // Control 1 (CodeRabbit round 3, the mirror-answer refinement):
@@ -225,6 +224,11 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
                 .filter(item -> item.callee().equals("demo.Named#h"))
                 .map(item -> item.selectionCriteria().pathTemplate())
                 .distinct().toList());
+        // CodeRabbit round 2 on PR #329: the namesake's decline is
+        // DEFINITE (SHADOWED) — a wrong ladder returning UNPROVABLE
+        // would keep the path but fire the marker unnoticed. Pin the
+        // marker absent, like the sibling member-namesake control.
+        assertEquals("", routeAbstentionCode(topLevelFacts, "demo.Named#h"));
         // Control 3: the explicit-import shape extracts the real method
         // path and carries NO marker.
         Path control = root("wildcard-control");

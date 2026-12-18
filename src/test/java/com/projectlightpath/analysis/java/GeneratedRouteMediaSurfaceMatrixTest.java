@@ -196,11 +196,13 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
                     + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // The trust-and-mark fold (owner direction; follow-up #264): the
-        // wildcard-bound media value is TRUSTED when the probe's in-file
-        // shadowing checks pass — the route carries the real value — and
-        // the marker stays for the cross-file-shadow residual (#264).
-        assertValues.accept(facts, CALLEE, List.of("text/csv"));
+        // The T-1 interim of the #264 rebuild (#316, PLAN-316 §5): the
+        // wildcard-bound media value routes through the adjudication
+        // seam, whose remaining rungs stub ABSTAIN until T-6's PROVEN
+        // baseline — the value is NEVER trusted at this tier, the route
+        // carries no media value, and the
+        // route_values_wildcard_ambiguous marker stays.
+        assertValues.accept(facts, CALLEE, List.of());
         assertEquals("route_values_wildcard_ambiguous",
             AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
         // Control (CodeRabbit round 3, the explicit-import refinement):

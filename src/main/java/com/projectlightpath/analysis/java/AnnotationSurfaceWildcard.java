@@ -14,15 +14,109 @@ import java.util.List;
  * beside the route argument collector; placement documented per
  * AGENTS).
  *
- * <p>The trust mechanism (the owner direction, PR #263; the follow-up
- * charter is #264): when the wildcard probe's in-file shadowing checks
- * pass, the simple occurrences bind the ONE canonical package — their
- * arguments (or sources) are TRUSTED for value extraction instead of
- * dropped. The caller keeps the visibility marker: the cross-file
- * same-package/inherited shadow (the fragment boundary, #264) can
- * still flip the binding.
+ * <p>TWO channels after #316 (the T-1 tier of the #264 rebuild):
+ * <ul>
+ * <li>the LADDER channel (the route value arms): a wildcard-bound
+ *     simple spelling is adjudicated by
+ *     {@link WildcardBindingResolution} — PROVEN_CANONICAL trusts
+ *     with NO marker; SHADOWED and NOT_WILDCARD_BOUND keep the
+ *     canonical-only fallback with NO marker; UNPROVABLE keeps the
+ *     fallback, fires the per-kind marker, and carries the
+ *     entry-gate abstention reasons on the fact-level
+ *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
+ *     not-yet-landed rungs stub ABSTAIN (the atomicity principle);
+ *     T-6's PROVEN baseline restores the wildcard trust.</li>
+ * <li>the LEGACY channel (the #268 condition/profile lanes): the
+ *     fragment-scoped probe of PR #263, preserved byte-identical by
+ *     the #283 rebase-fold ruling — those lanes' generated matrices
+ *     pin the probe's behavior, and their ladder migration is a
+ *     follow-up charter.</li>
+ * </ul>
  */
 final class AnnotationSurfaceWildcard {
+
+  // ------------------------------------------------------------------
+  // The LADDER channel (the route value arms, #316 — the T-1 tier of
+  // the #264 rebuild). The LEGACY channel below stays byte-identical
+  // for the condition/profile lanes (the #283 rebase-fold ruling:
+  // their generated matrices pin the legacy probe; ladder migration
+  // is a follow-up charter).
+  // ------------------------------------------------------------------
+
+  /**
+   * The ladder-gated trusted argument list, or NULL when the
+   * adjudication seam does not PROVE the binding (#316, PLAN-316 §4):
+   * PROVEN_CANONICAL trusts the wildcard-bound simple occurrences
+   * (arguments); every other verdict keeps the caller's canonical
+   * fallback. The seam abstains at T-1 for every shape its
+   * not-yet-landed rungs own (the atomicity principle) — the
+   * single-type import arm is the only PROVEN path at this tier, and
+   * a shape the canonical policy already admitted yields the same
+   * values either way.
+   */
+  static List<String> ladderTrustedArguments(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
+        row, scanner, file, owner, rawBlock);
+    if (adjudication.verdict() != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
+      return null;
+    }
+    List<String> result = new ArrayList<>();
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
+      String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if (type.equals(row.simpleName())
+          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+        result.add(occurrence.arguments());
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The ladder-gated ambiguity evidence for one value-arm site
+   * (#316): the per-kind marker fires ONLY on the seam's UNPROVABLE
+   * verdict — PROVEN_CANONICAL and SHADOWED are definite,
+   * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous. The
+   * collected entry-gate abstention reasons ride the evidence's
+   * indexDiagnostics — fact-level visibility through the
+   * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
+   * abstention is a shape rather than a gap. The mirror-first
+   * discipline is the caller's: an authoritative mirror answer
+   * bypasses this fold entirely.
+   */
+  static JavacAbstentionEvidence ladderAmbiguityEvidence(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberIdentity) {
+    WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
+        row, scanner, file, owner, rawBlock);
+    if (adjudication.verdict() != WildcardBindingResolution.Verdict.UNPROVABLE) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    return new JavacAbstentionEvidence(
+        markerCode(row.kind()), memberIdentity, adjudication.reasons());
+  }
+
+  /**
+   * One ladder adjudication for a row's simple spelling. Deterministic
+   * in the site inputs (the scanner slot resets per entry), so
+   * separate trust/marker consults are safe; only the returned
+   * snapshot is consumed — never the live field.
+   */
+  private static WildcardBindingResolution.Adjudication ladderVerdict(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, owner, rawBlock,
+            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER),
+        row.simpleName(), AnnotationSurfaceRegistry.canonicalSet(row));
+  }
 
   /**
    * The trust-and-mark value fallback's argument list (the owner

@@ -203,6 +203,20 @@ record JavacAbstentionEvidence(
    * certainty, status, limitation, and ID — the flag records that the
    * occurrence set was disproven and the true value is unreadable, it
    * never changes the fact.
+   *
+   * <p>#316 (the T-1 tier of #264): the family's
+   * {@code javacRouteAbstentionDiagnostics} key also carries the
+   * wildcard-adjudication seam's entry-gate abstention reasons (the
+   * {@code malformed_static_import} / {@code static_import_kind_unresolved}
+   * / {@code malformed_single_type_import} /
+   * {@code duplicate_single_type_import} /
+   * {@code single_type_import_namesake_conflict} vocabulary). TWO
+   * load-bearing facts keep the vocabularies from ever meeting on one
+   * evidence object: the mirror evidence always carries an EMPTY
+   * diagnostics list, and every route arm keeps the mirror-first
+   * {@code firstPresent(mirror, wildcard)} ordering — so the mirror
+   * (javac/index error codes) and the ladder (entry-gate reasons)
+   * never join one list.
    */
   Map<String, String> routeAttributes() {
     return keyedAttributes("javacRouteAbstention");
