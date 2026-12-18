@@ -101,9 +101,14 @@ final class WildcardBindingUniverse {
     }
     if (namesakes.size() == 1) {
       // P16: the canonical's own declaration is not a shadow — the
-      // $-to-dot tolerance is the declaredNameOf precedent.
-      String dotted = namesakes.get(0).replace('$', '.');
-      if (canonicalFqns.stream().noneMatch(fqn -> fqn.equals(dotted))) {
+      // compare is VERBATIM (CodeRabbit round 1 on PR #337: a literal
+      // `$` in the namesake's package or the implicit-class `$`-join
+      // residual is never equal to a dotted canonical, and converting
+      // it would treat a separate jakarta$ws.rs.Path as the canonical
+      // jakarta.ws.rs.Path; the declaredNameOf precedent converts
+      // NESTING $-joins, a shape rung 3's isNested filter excludes).
+      String resolved = namesakes.get(0);
+      if (canonicalFqns.stream().noneMatch(fqn -> fqn.equals(resolved))) {
         // M-2: the uniqueness-dependent shadow consults the gate.
         return declaredUniverseHealthy(scanner)
             ? WildcardBindingResolution.Verdict.SHADOWED
