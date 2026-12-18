@@ -515,6 +515,43 @@ K148b WIP assertion duplication is cleaned to the exact-name form).
 | G2 | make java-lint zero findings | gate | exit code 0 | _blank_ |
 | G3 | make adapter-coverage floor met | gate | exit code 0 | _blank_ |
 
+## Adversarial plan-review record (REVIEW_340_CR1_1)
+
+**Deviation (surfaced to the owner):** the harness refuses nested
+subagent dispatch ("Subagent depth limit reached (1)") — this session is
+itself a subagent. The skill's adversarial-plan-review, implementation-
+review, and fresh-eyes SUBAGENT steps are impossible here; they were
+performed as rigorous self-review passes with fresh fact-checks against
+the code, and the owner should re-run them from the parent session (or
+waive) before the bot's next round.
+
+Self-review findings (all folded):
+1. **R8 sibling missed by the first draft** (MAJOR): `samePackageTypeCandidates`
+   has a SECOND consumer — `SourceMetadataScannerTextLayer20.
+   declaredOwnerCandidates` → `TextLayer21.resolveOwnerType` (the
+   anonymous/owner-naming resolution). The R8 rewrite (exact package
+   equality, nesting-from-declaration) applies to BOTH consumers; for
+   resolveOwnerType the new semantics are strictly more correct (a
+   simple spelling resolves only to a same-package top-level type), but
+   the change is receipted here and the owner-resolution cells are
+   gate-watched.
+2. R12 feasibility CONFIRMED: the test suite constructs
+   `new SourceMetadataScanner(context)` directly (lines 1832, 17971,
+   11968) — the scanner seam exists; no production seam change needed.
+3. R2 feasibility CONFIRMED: `AnnotationSurfaceRow` is a record exposing
+   `simpleName()`.
+4. R6 shape CONFIRMED: constructors surface through `methods(file)` with
+   `name == file.simpleTypeName()` (the K119 method-mint exemption is
+   the precedent); the blank-returnType assumption is probed by the
+   first RED cell run before the GREEN lands.
+5. R7 risk checked: `\p{M}` in the part class makes
+   `import other.Produces\u0301;` CAPTURED and normalized to a
+   substantive (different) name — this is what R14's control needs; the
+   K222/K204/K225/K201 accept-paths are unaffected (their characters
+   are in the widened classes).
+6. Verdict: the map holds a row for every discrete requirement in both
+   fields of all 13 threads (14 requirements); implementable as written.
+
 ## Residuals (documented, not fixed this round)
 
 - Multi-level inheritance chains beyond the single-level #301 machinery
