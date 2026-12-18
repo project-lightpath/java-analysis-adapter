@@ -18253,13 +18253,16 @@ final class FrameworkEntrypointFactsTest {
 
   // ------------------------------------------------------------------
   // K148b/K176/K218/K158 (#302 D2/D3, the producer-evidence channel —
-  // C7vvC): an ArC non-strict-mode bean is a class declaring an INSTANCE
-  // @Produces with no bean-defining annotation (registered @Dependent —
-  // the first-hand arc-processor 3.40.1 receipt, BeanDeployment.findBeans
-  // "Producer method found but %s has no bean defining annotation - using
-  // @Dependent"). Its @Inject members are real injections; the evidence
-  // set is DECLARATION-SIDE (the ownerTypeFor-keyed declaring class,
-  // never the outer), INSTANCE-producer-only, and anonymous-gated.
+  // C7vvC): an ArC non-strict-mode bean is a class declaring a
+  // canonical @Produces with no bean-defining annotation (registered
+  // @Dependent — the first-hand arc-processor 3.40.1 receipt,
+  // BeanDeployment.findBeans "Producer method found but %s has no
+  // bean defining annotation - using @Dependent"). Its @Inject members
+  // are real injections; the evidence set is DECLARATION-SIDE (the
+  // ownerTypeFor-keyed declaring class, never the outer) and
+  // anonymous-gated. #340 CR1 (thread 4980952549): STATIC producers
+  // admit their owner too (ArC tests no staticness); the static
+  // INJECTION MEMBER mint check is the separate, untouched defense.
   // ------------------------------------------------------------------
 
   /**
@@ -18269,9 +18272,12 @@ final class FrameworkEntrypointFactsTest {
    * produced and injected types are DISTINCT (the K148 first-draft
    * lesson: one type doubling as produced+injected materialized two
    * candidate-paired facts at one point). Controls: a non-producer
-   * sibling nested class declines (K115 stands), and a STATIC producer
-   * never enters the evidence set (producers are instance members; the
-   * ArC receipt's findBeans arm) — both keep declining.
+   * sibling nested class declines (K115 stands), and — #340 CR1
+   * (thread 4980952549, ArC 3.40.1 verified first-hand) — a STATIC
+   * producer still registers its declaring class (findBeans adds it
+   * without a staticness test; the assertions anchor on EXACT owner
+   * names — `Factory148b#gadget` is a suffix of
+   * `StaticFactory148b#gadget`).
    */
   @Test
   void k148bProducerDeclaringNestedBeanAdmits() throws IOException {
@@ -18587,14 +18593,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K198 (#302 D5, RED on main — the issue's EVERY-segment pitfall):
-   * ignorable INTERIOR segments are legal Java
-   * ({@code import jakarta.enterprise.inject.\u200CProduces;} — the
-   * final segment's HEAD; {@code import jakarta.\u200Centerprise...} —
-   * a mid-segment) and MUST classify canonical. The negative control
-   * (thread ask (iii)): {@code import other.ProducesX;} still admits
-   * through the wildcard — over-tolerance must not silently drop
-   * genuine producers.
+   * K198 (#302 D5, RED on main — the issue's EVERY-segment pitfall; the
+   * #340 CR1 spellings per thread 4980952702): ignorable INTERIOR
+   * spellings are legal Java ({@code import
+   * jakarta.enterprise.inject.Pro\u200Cduces;} — inside the final
+   * segment; {@code import jakarta.enter\u200Cprise.inject.Produces;} —
+   * inside a mid-segment) and MUST classify canonical. The negative
+   * control (the thread's ask): a DECLARED {@code other.Produces\u0301}
+   * type — U+0301 is identifier-part but NOT ignorable, a DIFFERENT
+   * type — still admits through the wildcard (over-tolerance never
+   * drops genuine producers).
    */
   @Test
   void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
@@ -19586,11 +19594,13 @@ final class FrameworkEntrypointFactsTest {
    * K204 (#302 D1 — the WILDCARD-IMPORT ADMIT-CONTROL arm the issue
    * routes here; the reject arm's IGNORABLE_TOLERANT_TAIL production
    * is #300's — the k226 pattern, RECEIPTED not pinned): the
-   * ignorable-tailed ON-DEMAND import
-   * {@code import jakarta.inject.*\u200C;} normalizes to the row's
-   * canonical package (the #302 D5-widened tail) and the arbiter's
-   * on-demand arm fires — the wildcard-bound simple {@code @Inject}
-   * ADMITS (this PR's admit-control production end-to-end). The
+   * ignorable-INTERIOR on-demand import {@code import
+   * jakarta.inject\u200C.*;} (the #340 CR1 spelling per thread
+   * 4980952702 — U+200C INSIDE the identifier, stripped by JLS 3.3
+   * before lexing) normalizes to the row's canonical package (the
+   * #302 D5-widened classes) and the arbiter's on-demand arm fires —
+   * the wildcard-bound simple {@code @Inject} ADMITS (this PR's
+   * admit-control production end-to-end). The
    * truncated-ANNOTATION-IDENTIFIER shape ({@code @Inject\u200C} at
    * the occurrence) is #300's IGNORABLE_TOLERANT_TAIL production —
    * the field scanner's lead (STRIP_ANNOTATION_NAME_DISCOVERY) is the
