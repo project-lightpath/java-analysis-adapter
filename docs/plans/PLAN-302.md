@@ -535,7 +535,7 @@ Fix or explicitly receipt each.
 - Multi-level inheritance / implements-clause namesakes: the #301-documented
   false-attribution residual stays (FLPATH-5124); D4's inherited conjunct
   is SINGLE-LEVEL, matching the #301 arm.
-- 4950954399 top-level producer evidence: follow-up filed (D2 ruling).
+- 4950954399 top-level producer evidence: follow-up filed — #338 (D2 ruling).
 - Wildcard trust at the mint admits with DEFINITE mint but the FACT
   certainty path is unchanged (exactBinding/exactCandidate ceilings) and
   the marker is visibility-only (the #209 contract).
@@ -625,7 +625,7 @@ item, gates by EXIT CODE after every item:
 - D2/D3: RED_302_2 93ab7f40 / GREEN_302_2 a1975d50 — k148b/k176/k218/
   k158; producerEvidenceOwners beside promotionsFor; the producer arm
   gated by isArcBeanClassShape; witnessPointDefensesDecline; the
-  4950954399 ruling (top-level arm untouched — follow-up to file).
+  4950954399 ruling (top-level arm untouched — follow-up filed: #338).
 - D5: RED_302_3 bbfbb680 / GREEN_302_3 d5aa4906 — k197/k198/k201; the
   ONE parser (cdiProducerImports) serving both producer-import
   decisions; the wildcardCdiImporter literal-keyword regex deleted
