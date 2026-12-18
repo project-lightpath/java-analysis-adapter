@@ -275,8 +275,11 @@ final class FrameworkBeanScanning {
               && !method.returnType().isBlank()
               // #340 CR1 (thread 4980952557, the constructor half):
               // ArC skips a NO_BEAN_CONSTRUCTOR class BEFORE producer
-              // discovery — such an owner grants no evidence.
-              && arcConstructorEligible(
+              // discovery — such an owner grants no evidence. The gate
+              // lives in ArcVetoScanning (a PMD-forced,
+              // behavior-identical placement — FrameworkBeanScanning's
+              // GodClass WMC crossed the metric's threshold).
+              && ArcVetoScanning.arcConstructorEligible(
                   scanner, file, scanner.ownerTypeFor(file, method))) {
             owners.add(scanner.ownerTypeFor(file, method));
           }
@@ -499,49 +502,6 @@ final class FrameworkBeanScanning {
       }
       return scanner.canonicalSpringAnnotation(file, block, "Primary")
           || scanner.canonicalSpringAnnotation(file, method.annotationBlock(), "Primary");
-    }
-
-    /**
-     * The ArC 3.40.1 constructor-eligibility gate for the producer-only
-     * admission path (#340 CR1, thread 4980952557 — verified first-hand
-     * against BeanDeployment.findBeans): a class with NO no-arg
-     * constructor is skipped BEFORE producer discovery unless it has a
-     * constructor annotated with {@code @Inject} or exactly one plain
-     * constructor (non-strict mode). Eligible: implicit or explicit
-     * no-arg constructor, ≥1 {@code @Inject} constructor, or a single
-     * unannotated constructor. Constructors surface through
-     * {@code methods(file)} with the declaring type's simple name (the
-     * K119 method-mint exemption's identification rule); the
-     * {@code @Inject} consult is the registry's canonical
-     * injection-annotation check (never a transcribed copy).
-     */
-    static boolean arcConstructorEligible(
-        SourceMetadataScanner scanner, SourceFile file, String ownerType) {
-      int cut = Math.max(ownerType.lastIndexOf('$'), ownerType.lastIndexOf('.'));
-      String simple = ownerType.substring(cut + 1);
-      boolean noArgConstructor = false;
-      boolean injectConstructor = false;
-      boolean anyConstructor = false;
-      int plainConstructors = 0;
-      for (MethodInfo method : SourceMetadataScanner.methods(file)) {
-        if (!method.name().equals(simple)
-            || !scanner.ownerTypeFor(file, method).equals(ownerType)) {
-          continue;
-        }
-        anyConstructor = true;
-        if (method.parameters() == null || method.parameters().isBlank()) {
-          noArgConstructor = true;
-        } else if (AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-            scanner, file, ownerType, method.annotationBlock())) {
-          injectConstructor = true;
-        } else {
-          plainConstructors++;
-        }
-      }
-      // No constructor-shaped member at all: the IMPLICIT no-arg
-      // constructor — eligible (the ArC hasNoArgsConstructor() arm).
-      return !anyConstructor
-          || noArgConstructor || injectConstructor || plainConstructors == 1;
     }
 
 

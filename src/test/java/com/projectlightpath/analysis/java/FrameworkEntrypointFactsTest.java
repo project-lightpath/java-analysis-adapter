@@ -20157,13 +20157,13 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.SourceFile outer345c = scanner.files().stream()
         .filter(file -> file.path().getFileName().toString().equals("Outer345c.java"))
         .findFirst().orElseThrow();
-    assertFalse(FrameworkBeanScanning.arcConstructorEligible(
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
             scanner, outer345, "demo.Outer345$TwoPlainCtors345"),
         "two plain parameterized ctors, neither @Inject: ineligible");
-    assertTrue(FrameworkBeanScanning.arcConstructorEligible(
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
             scanner, outer345, "demo.Outer345$ImplicitNoArg345"),
         "implicit no-arg ctor: eligible");
-    assertTrue(FrameworkBeanScanning.arcConstructorEligible(
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
             scanner, outer345c, "demo.Outer345c$InjectCtor345"),
         "a valid @Inject constructor is eligible");
   }

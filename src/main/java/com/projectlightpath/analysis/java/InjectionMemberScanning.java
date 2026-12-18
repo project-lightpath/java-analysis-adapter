@@ -23,6 +23,20 @@ final class InjectionMemberScanning {
 
   private InjectionMemberScanning() {}
 
+  /**
+   * #340 CR1 (thread 4980952563): the mint site's per-marker Resource
+   * binding decision — TRUE when the wildcard-path arbiter admitted the
+   * point through the RESOURCE row (never inferred for Inject or
+   * Autowired admits). A PMD-forced helper (behavior-identical inline
+   * extraction: methodInjectionPoints crossed the CognitiveComplexity
+   * threshold when the flag landed — receipted in the commit message).
+   */
+  private static boolean wildcardResourceAdmitsMarker(
+      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow) {
+    return wildcardRow.isPresent()
+        && "Resource".equals(wildcardRow.orElseThrow().simpleName());
+  }
+
   static List<InjectionPoint> fieldInjectionPoints(
       SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
       JavacFrameworkAnnotations javac) {
@@ -148,8 +162,7 @@ final class InjectionMemberScanning {
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
-              wildcardRow.isPresent()
-                  && "Resource".equals(wildcardRow.orElseThrow().simpleName()));
+              wildcardResourceAdmitsMarker(wildcardRow));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -229,8 +242,7 @@ final class InjectionMemberScanning {
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
                 method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
-                wildcardRow.isPresent()
-                    && "Resource".equals(wildcardRow.orElseThrow().simpleName()));
+                wildcardResourceAdmitsMarker(wildcardRow));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));
