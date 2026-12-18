@@ -75,24 +75,23 @@ final class MintArbitration {
           // #340 CR1 (threads 4980952571 + 4980952633): the identifier
           // classes are the JLS 3.8 shapes (a conservative superset of
           // Character.isJavaIdentifierStart/Part: \p{L}\p{N}_$\p{Sc}\p{M})
-          // so non-ASCII identifiers such as `café` are VISIBLE, and
-          // they DELIBERATELY EXCLUDE both `.` and `*` — the
-          // CDI_PRODUCER_IMPORT probe receipt (TextLayer05):
-          // dot-in-class beside the alternation is the super-linear
-          // failing-match source (the possessive tail alone does NOT
-          // cure it), and `*` keeps the static-on-demand form
-          // `import static x.Inject.*;` failing the `\s*;` tail — it
-          // ADMITS VACUOUSLY (JLS 6.4.1: an on-demand static import
-          // never shadows; k202/k202b pin the vacuity). A compact dot
-          // now spends one {0,64} repetition: a >64-SEGMENT static
-          // import is dropped by the parser and the
-          // unparsedImportMentions fail-closed guard declines the
-          // admit (the thread's own second sentence — never treated
-          // as proof the marker is unshadowed). NEVER widen
-          // extractImportedNames itself — every importedTypes
-          // consumer rides it.
+          // so non-ASCII identifiers such as `café` are VISIBLE. `.`
+          // rides ONLY in the FIRST (possessive) class — a compact
+          // body parses whole, so compact dots never consume a
+          // {0,64} repetition (the bot's 65-dot ask) — and the
+          // repetition tails are DELIBERATELY dot- and star-free (the
+          // CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
+          // dot-in-tail beside the alternation is the super-linear
+          // failing-match source, and `*` keeps the static-on-demand
+          // form `import static x.Inject.*;` failing the `\s*;` tail
+          // — it ADMITS VACUOUSLY, JLS 6.4.1; k202/k202b pin the
+          // vacuity). A >64-SPACED-dot import is dropped by the
+          // parser and the unparsedImportMentions fail-closed guard
+          // declines the admit (never treated as proof the marker is
+          // unshadowed). NEVER widen extractImportedNames itself —
+          // every importedTypes consumer rides it.
           "(?m)\\bimport\\s+static\\s+"
-              + "([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+"
+              + "([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.\\p{javaIdentifierIgnorable}]*+"
               + "(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)"
               + "[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})"
               + "\\s*;");

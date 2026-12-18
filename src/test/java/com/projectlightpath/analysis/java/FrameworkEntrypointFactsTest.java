@@ -20246,12 +20246,14 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K347 (#340 CR1, thread 4980952571): the parser-limit fail-closed —
-   * a potentially relevant import that EXCEEDS the parser bounds (65
-   * compact segments; 200 spaced dots) is never treated as proof the
-   * marker is unshadowed: the unparsedImportMentions guard declines
-   * the admit (the thread's own second sentence; the dot-out-of-class
-   * pattern shape is the probe-receipted cure for the super-linear
-   * failing match, TextLayer05's CDI_PRODUCER_IMPORT receipt).
+   * compact dots ride the possessive FIRST class (a 65-dot compact
+   * static import is RECOGNIZED and its unresolved holder vetoes), and
+   * a >64-SPACED-dot relevant import is dropped by the parser and
+   * never treated as proof the marker is unshadowed: the
+   * unparsedImportMentions guard declines the admit (the thread's own
+   * second sentence; the dot-out-of-TAIL pattern shape is the
+   * probe-receipted cure for the super-linear failing match,
+   * TextLayer05's CDI_PRODUCER_IMPORT receipt).
    */
   @Test
   void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
@@ -20305,11 +20307,10 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Dots347#widget")).count(),
-        "a 65-dot COMPACT single-static import exceeds the parser's "
-            + "segment bound and the fail-closed dropout guard declines "
-            + "the admit (never treated as proof the marker is "
-            + "unshadowed — the thread's own rule); facts: "
-            + injections);
+        "a 65-dot COMPACT single-static import is recognized (compact "
+            + "dots ride the possessive first class, never a "
+            + "{0,64} repetition) and its unresolved holder vetoes the "
+            + "wildcard admit; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Spaced347#widget")).count(),
         "a potentially relevant import that exceeds the parser limit is "

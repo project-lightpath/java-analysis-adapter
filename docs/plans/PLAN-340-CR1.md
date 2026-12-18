@@ -529,16 +529,21 @@ exceeded 150s — in the WIP `]++` shape AND in the PRE-EXISTING
 class, not a PR regression; REVIEW_300_01's linear receipt only covered
 COMPACT `.a`×2000, which stays linear in both shapes).
 
-**Resolution (the bot's own second sentence sanctions it):** remove `.`
-from every segment class — with the dot consumed by exactly ONE
-alternation branch per repetition the failing match is LINEAR (probe:
-0-1ms at `" . "`×200, `" . "`×2000, and `.a`×2000, all four matchers,
-with and without `;`). The cost — a compact dot now spends one {0,64}
-repetition — is covered by the R7 fail-closed dropout guard
-(`unparsedImportMentions`): a relevant >64-SEGMENT import line is
-declined, never treated as proof the marker is unshadowed. k347 pins
-both arms (65-compact and 200-spaced) through the guard; k201/k202/k222
-pin the accepted spaced/compact/wildcard spellings stay green.
+**Resolution (the bot's own second sentence sanctions it):** `.` rides
+ONLY in the FIRST (possessive) class of each pattern — a compact body
+still parses whole (the REVIEW_300_01 2000-dot on-demand receipt cell
+stays green; a 65-dot compact single-static import is RECOGNIZED and
+vetoes through the unresolved-holder arm) — and the REPETITION tails
+are dot-free: every spaced dot is then consumed by exactly ONE
+alternation branch, and the failing match is LINEAR (probe: 0-1ms at
+`" . "`×200, `" . "`×2000, and `.a`×2000, all four matchers, with and
+without `;`). A >64-SPACED-dot import line is dropped by the parser —
+the R7 fail-closed dropout guard (`unparsedImportMentions`) declines a
+relevant dropped line instead of treating it as proof of no shadow
+(the thread's own second sentence). k347 pins both arms (65-compact
+recognized; 200-spaced fail-closed) plus a clean-import admit control;
+k201/k202/k222 and the WsQualifiedAnnotationNameTest receipts pin the
+accepted spaced/compact/wildcard spellings stay green.
 
 ## Adversarial plan-review record (REVIEW_340_CR1_1)
 

@@ -92,13 +92,15 @@ static List<String> extractImportedNames(String source) {
     // normalizeAnnotationText strips the ignorables post-capture.
     // #340 CR1 (thread 4980952571): the identifier classes are the
     // JLS 3.8 shapes (\p{L}\p{N}_$\p{Sc}\p{M} — non-ASCII identifiers
-    // such as `café` are VISIBLE to the veto arms), and they
-    // DELIBERATELY EXCLUDE `.` — see the CDI_PRODUCER_IMPORT probe
-    // receipt (TextLayer05): dot-in-class beside the alternation is
-    // the super-linear failing-match source; a >64-SEGMENT compact
-    // import is dropped and the arbiter's unparsedImportMentions
-    // guard declines a relevant dropped line (fail-closed).
-    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})\\s*;")
+    // such as `café` are VISIBLE to the veto arms). `.` rides ONLY in
+    // the FIRST (possessive) class — a compact body parses whole —
+    // and the repetition tails are DELIBERATELY dot-free (the
+    // CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
+    // dot-in-tail beside the alternation is the super-linear
+    // failing-match source); a >64-SPACED-dot import is dropped and
+    // the arbiter's unparsedImportMentions guard declines a relevant
+    // dropped line (fail-closed).
+    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}\\p{javaIdentifierIgnorable}]*+){0,64})\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
@@ -121,12 +123,15 @@ static Set<String> extractOnDemandImportPackages(String source) {
     // #340 CR1 (threads 4980952571 + 4980952633): the identifier
     // classes are the JLS 3.8 shapes (non-ASCII packages such as
     // `café.*` are VISIBLE; the `*` stays — the on-demand body
-    // REQUIRES it) and DELIBERATELY EXCLUDE `.` — the
-    // CDI_PRODUCER_IMPORT probe receipt (TextLayer05):
-    // dot-in-class beside the alternation is the super-linear
-    // failing-match source; the continuation tail stays POSSESSIVE
-    // (thread 4980952633).
-    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]++){0,64})\\s*;")
+    // REQUIRES it). `.` rides ONLY in the FIRST (possessive) class —
+    // a compact body parses whole (the REVIEW_300_01 2000-dot
+    // receipt) — and the repetition tails are DELIBERATELY dot-free
+    // (the CDI_PRODUCER_IMPORT probe receipt, TextLayer05:
+    // dot-in-tail beside the alternation is the super-linear
+    // failing-match source; a >64-SPACED-dot import is dropped and
+    // the arbiter's unparsedImportMentions guard declines). The
+    // continuation tail stays POSSESSIVE (thread 4980952633).
+    "(?m)\\bimport\\s+([\\p{L}_$\\p{Sc}][\\p{L}\\p{N}_$\\p{Sc}\\p{M}.*\\p{javaIdentifierIgnorable}]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\p{L}\\p{N}_$\\p{Sc}\\p{M}*\\p{javaIdentifierIgnorable}]++){0,64})\\s*;")
         .matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
