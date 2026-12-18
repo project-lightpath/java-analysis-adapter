@@ -425,6 +425,20 @@ GREEN regression pins (main already green; guard the new wiring):
     harness scans the site the marker-present assertion fires; an
     empty route set is the T-3 recorded limitation, registered on
     the parent #264 alongside T-3's entry).
+    17b/17c. `canonicalClassfileDoesNotStopTheScanClassesFirst` /
+    `canonicalClassfileDoesNotStopTheScanLoopFirst` (CodeRabbit
+    round 1 on PR #334): a canonical-only classfile is treated as
+    ABSENT for the scan — the pass CONTINUES past it, so a
+    canonical FOUND never terminates the scan and never suppresses
+    a later (or earlier) entry's `unreadable_binary_lookup` reason
+    (the incomplete-scan visibility law; the verdict fails closed
+    either way, but the reason identifying the unreadable input
+    must ride the marker). Both media orders pinned at the seam:
+    canonical classes entry probed FIRST with a corrupt-jar
+    dependency after (17b), and a symlink-loop applicationClasses
+    probed FIRST with the canonical classfile in a .zip dependency
+    after (17c) — the reason asserted with the exact relative path
+    `jakarta/ws/rs/Path.class`.
 18. `definiteExitsStayUnmarkedUnderUnhealthyUniverse` (GROUP D) — a
     rung-5 SHADOWED site beside a missing declared root ⇒ NO marker
     (a positive hit is a hit).

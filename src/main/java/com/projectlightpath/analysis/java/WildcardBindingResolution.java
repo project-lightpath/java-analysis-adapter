@@ -191,29 +191,21 @@ final class WildcardBindingResolution {
     if (definite == null) {
       // Rung 5 — the same-package BINARY shadow (T-2, #317): the
       // single-pass merged tri-state consult over the declared
-      // binary inputs. Any FOUND ⇒ SHADOWED (definite beats
-      // abstention); no FOUND + any UNREADABLE ⇒ UNPROVABLE with the
+      // binary inputs. Any non-canonical FOUND ⇒ SHADOWED (definite
+      // beats abstention; the canonical's own classfile is not a
+      // shadow — the consult keeps probing past it, the P16 binary
+      // arm); no FOUND + any UNREADABLE ⇒ UNPROVABLE with the
       // unreadable_binary_lookup:<relative> reason riding the slot
       // (GROUP O — never a PROVEN over an unreadable shadow
       // consult); all ABSENT ⇒ continue.
       Verdict binary = WildcardBindingUniverse.binaryShadowVerdict(
-          scanner, file, simpleName,
+          scanner, file, simpleName, canonicalFqns,
           scanner.wildcardEntryGateAbstentionReasons);
       if (binary == Verdict.UNPROVABLE) {
         return Verdict.UNPROVABLE;
       }
       if (binary == Verdict.SHADOWED) {
-        // R10-3 / the P16 binary arm: the canonical's OWN classfile
-        // is not a shadow (a resource declared in the canonical
-        // package binds the canonical — the canonical FQN is the
-        // only name that can occupy the same-package slot, so
-        // nothing can hide behind it either). Only the shadow answer
-        // is suppressed, never the gates: the ladder CONTINUES past
-        // a canonical FOUND exactly as past an ABSENT.
-        String binaryFqn = (file.packageName().isBlank()
-            ? "" : file.packageName() + ".") + simpleName;
-        definite = canonicalFqns.contains(binaryFqn) ? null
-            : Verdict.SHADOWED;
+        definite = Verdict.SHADOWED;
       }
     }
     if (definite == null) {

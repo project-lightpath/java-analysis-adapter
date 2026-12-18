@@ -830,6 +830,85 @@ final class WildcardBinaryUniverseTest {
   }
 
   /**
+   * Cell 17b (CodeRabbit round 1 on PR #334): a canonical-only
+   * classfile must not stop the scan — the pass continues past the
+   * canonical FOUND and a later UNREADABLE entry still contributes
+   * its unreadable_binary_lookup reason (the incomplete-scan
+   * visibility law; the verdict fails closed either way, but the
+   * reason identifies the unreadable input). ORDER A: the canonical
+   * classfile in applicationClasses (probed FIRST), the corrupt jar
+   * dependency after.
+   */
+  @Test
+  void canonicalClassfileDoesNotStopTheScanClassesFirst() throws IOException {
+    Path root = root("canonical-scan-a");
+    Path classes = temp.resolve("canonical-scan-a/classes");
+    Files.createDirectories(temp.resolve("canonical-scan-a"));
+    Files.createDirectories(classes.resolve("jakarta/ws/rs"));
+    Files.writeString(classes.resolve("jakarta/ws/rs/Path.class"),
+        "stub");
+    Path broken = temp.resolve("canonical-scan-a/broken.jar");
+    Files.writeString(broken, "not a jar");
+    write(root, "jakarta/ws/rs/Usage.java",
+        "package jakarta.ws.rs;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    WildcardBindingResolution.Adjudication adjudication = seam(
+        "canonical-scan-a", root, classes, List.of(broken),
+        "jakarta.ws.rs");
+    Assertions.assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the canonical's own classfile is not a shadow; the abstention"
+            + " guard answers");
+    Assertions.assertTrue(adjudication.reasons().stream().anyMatch(reason ->
+            reason.equals("unreadable_binary_lookup:jakarta/ws/rs/Path.class")),
+        "the scan continues past the canonical FOUND: the unreadable"
+            + " entry's reason rides the marker with the EXACT relative"
+            + " path; got " + adjudication.reasons());
+  }
+
+  /**
+   * Cell 17c (CodeRabbit round 1 on PR #334, ORDER B): the symlink
+   * LOOP applicationClasses probed FIRST (UNREADABLE), the canonical
+   * classfile in a .zip dependency after — the reason survives the
+   * canonical FOUND in either media order.
+   */
+  @Test
+  void canonicalClassfileDoesNotStopTheScanLoopFirst() throws IOException {
+    Path root = root("canonical-scan-b");
+    Files.createDirectories(temp.resolve("canonical-scan-b"));
+    Path loop = temp.resolve("canonical-scan-b/loop");
+    Files.createSymbolicLink(loop, temp.resolve("canonical-scan-b/self"));
+    Files.createSymbolicLink(temp.resolve("canonical-scan-b/self"), loop);
+    Path zip = temp.resolve("canonical-scan-b/deps.zip");
+    URI uri = URI.create("jar:" + zip.toUri());
+    try (FileSystem zipfs = FileSystems.newFileSystem(
+            uri, Map.of("create", "true"))) {
+      Files.createDirectories(zipfs.getPath("jakarta/ws/rs"));
+      Files.writeString(zipfs.getPath("jakarta/ws/rs/Path.class"),
+          "stub");
+    }
+    write(root, "jakarta/ws/rs/Usage.java",
+        "package jakarta.ws.rs;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    WildcardBindingResolution.Adjudication adjudication = seam(
+        "canonical-scan-b", root, loop, List.of(zip), "jakarta.ws.rs");
+    Assertions.assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(adjudication.reasons().stream().anyMatch(reason ->
+            reason.equals("unreadable_binary_lookup:jakarta/ws/rs/Path.class")),
+        "the canonical FOUND after the UNREADABLE entry does not"
+            + " suppress the reason; got " + adjudication.reasons());
+  }
+
+  /**
    * Cell 18 (GROUP D, "a hit is a hit"): a rung-5 SHADOWED site under
    * an unhealthy universe stays DEFINITE — no marker, no reasons.
    */

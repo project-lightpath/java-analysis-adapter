@@ -59,15 +59,30 @@ final class WildcardBindingUniverse {
    * FAILED; NULL when every lookup is a confirmed ABSENCE (the
    * ladder continues — at T-2, to the abstention guard).
    *
-   * <p>The reason is NOT appended on a FOUND answer — a positive hit
-   * is definite and mints no marker (GROUP D: a hit is a hit).
+   * <p>R10-3 / the P16 binary arm: a FOUND entry that IS the
+   * canonical's own classfile (the canonical FQN is the only name
+   * that can occupy the same-package slot) is NOT a shadow — it is
+   * treated as ABSENT for the scan and the pass CONTINUES, so a
+   * canonical classfile never terminates the scan and never
+   * suppresses a later entry's {@code unreadable_binary_lookup}
+   * reason (CodeRabbit round 1 on PR #334: the incomplete-scan
+   * visibility law — the verdict fails closed either way, but the
+   * reason identifying the unreadable input must ride the marker).
+   *
+   * <p>The reason is NOT appended on a non-canonical FOUND answer —
+   * a positive hit is definite and mints no marker (GROUP D: a hit
+   * is a hit).
    */
   static WildcardBindingResolution.Verdict binaryShadowVerdict(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName,
+      java.util.Set<String> canonicalFqns,
       List<String> reasons) {
     String relative = relativeClassfilePath(file, simpleName);
+    String binaryFqn = (file.packageName().isBlank()
+        ? "" : file.packageName() + ".") + simpleName;
+    boolean canonicalBinary = canonicalFqns.contains(binaryFqn);
     AnalysisContext context = scanner.context;
     List<java.nio.file.Path> media = new ArrayList<>();
     media.add(context.applicationClasses());
@@ -77,6 +92,11 @@ final class WildcardBindingUniverse {
       WildcardBinaryLookup.BinaryLookup state =
           WildcardBinaryLookup.binaryEntryState(entry, relative);
       if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
+        if (canonicalBinary) {
+          // The canonical's OWN classfile: not a shadow — keep
+          // probing the remaining entries (the reason channel).
+          continue;
+        }
         // Definite beats abstention — return IMMEDIATELY, before any
         // later entry's UNREADABLE is even probed (R18-11).
         return WildcardBindingResolution.Verdict.SHADOWED;
