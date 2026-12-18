@@ -133,42 +133,42 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a943151146e0fec06df9e9ba36f43618cc3ddc1602d5797a17ea60271fbbbe11",
+        "fingerprint": "ec382a290eb465ee36421de3a6629e1cbdb4e66d7d9832bb0aaf2195725cb31d",
         "rationale": "#319 (T-4 of the #264 decomposition): the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). The class-level complexity is the tier's machinery cost; every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest cells; reviewed at the T-4 metrics."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9ae642067501dcdcc3d6931f2b9ea858cf5e035382aedfc1c7d4c0bcc11e1eba",
+        "fingerprint": "564290d4c8178859bc8aa7d315e5ad11d19c1a5a6c2ec25a252972ee38f9f3ab",
         "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 §6). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4089fd12822734910ed4a3fec850a2aa098a0ea46512b08f3011b044e5b97388",
+        "fingerprint": "524ca57792868418c7f10ac6c60f0b9b9521a51dcd269bb75a6a90dd3b8f8a47",
         "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "552edec51c0e387195cc8e5b803b17bf429260f28d63cc696da228c790912e59",
+        "fingerprint": "044af9eb28907216df8d8e1309c8d72bdda50279f9510631075b69874a72ab1c",
         "rationale": "#319 (T-4): adjudicateRaw gained the 2b tri-state and the rung-4 definite channel ahead of the single-type arm (JLS 6.4.1 - the load-bearing restructure of PLAN-319 §2.4); the cognitive complexity is the ladder's own rung-order visibility, deliberately kept in ONE method so the precedence is reviewable as a straight line; every exit is pinned (cells 1-30)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "68636ca4a5edeade3733acde2cda9bfde898eb1b36408e0d62c43070aa8b0e5b",
+        "fingerprint": "2d22c8fef6a722dc467330be4ba1c109d8688f46842dd3ac1a55acfa55400f1a",
         "rationale": "#319 (T-4): adjudicateRaw's cyclomatic complexity - same shape as the cognitive entry: the ladder's rung sequence (2b, 4, arm, 3, 5, guard, poison wrapper) in one reviewable method; the T-1 extraction precedent keeps the sub-steps in named helpers (entryDecline, namesakeOrArmVerdict, typeParameterState)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0ce1ac0a7aaaeb10e6c959911cdbae26003fb98b303fdc2e4471aa1f40bc05e8",
+        "fingerprint": "f33f870dd7305ff6efb65cb81b747a9a7c4dadc260b5989c61e2cda2e37fa392",
         "rationale": "#319 (T-4): the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, one seam, three rungs; the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "63f1b8f7c448bad2a90a3f801be406d373683e65b9377e6485e04e773cabde86",
+        "fingerprint": "e9681ba322d655133cde03237bb6ed3661254df2b770c0eb65dc013368cc56e5",
         "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f3b12b4d01534715cb68650d45061773c477f409cb9219bfa638cfc2633ac975",
+        "fingerprint": "8b6d4282d68acecc1e574a584334f0fc41e79010b6df9497c0733508af7860da",
         "rationale": "#319 (T-4): adjudicateRaw's NPath - the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the arm x rungs 3/5 x the poison wrapper) is exactly the interaction surface the acceptance cells enumerate (cells 23/27 pin the wrapper and flag compositions); the T-1 PMD-forced extraction precedent keeps each sub-step a named helper."
       }
     ],
