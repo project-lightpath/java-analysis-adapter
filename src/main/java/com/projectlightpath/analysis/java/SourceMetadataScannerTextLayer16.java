@@ -108,6 +108,7 @@ static String computeTypeContaining(SourceFile file, int index) {
   }
 
 static List<String> routeAnnotations(
+      SourceMetadataScanner scanner,
       SourceFile file, String owner, String block, AnalysisContext.Framework framework) {
     List<String> candidates = framework == AnalysisContext.Framework.QUARKUS
         ? List.of("POST", "GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
@@ -119,6 +120,7 @@ static List<String> routeAnnotations(
           // rows (the adapter masks internally — the RAW block flows in;
           // a lookalike @GET or a @Wrap(@GET) VALUE never admits).
           ? AnnotationSurfaceRegistry.surfaceDeclared(
+              scanner,
               AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_VERB, name),
               file, owner, block)
@@ -157,6 +159,7 @@ static boolean hasExplicitMappingPath(SourceFile file, String block, String anno
   }
 
 static List<String> routeSymbols(
+      SourceMetadataScanner scanner,
       SourceFile file,
       String classOwner,
       String methodOwner,
@@ -170,15 +173,15 @@ static List<String> routeSymbols(
       // occurrences' sources over the RAW blocks (rendering deliberately
       // NOT masked — the zero-edit symbol-contract boundary note; a
       // lookalike spelling never renders as route evidence).
-      addSurfaceSymbols(symbols, file, classOwner, classBlock,
+      addSurfaceSymbols(scanner, symbols, file, classOwner, classBlock,
           AnnotationSurfaceRegistry.Scope.CLASS_HEADER, "Path", "Consumes", "Produces");
-      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+      addSurfaceSymbols(scanner, symbols, file, methodOwner, methodBlock,
           AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, "Path", "Consumes", "Produces");
     } else {
       addCanonicalSymbols(symbols, file, classBlock, "RequestMapping", "RestController");
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
-      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+      addSurfaceSymbols(scanner, symbols, file, methodOwner, methodBlock,
           AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, annotationName);
     } else {
       addCanonicalSymbols(symbols, file, methodBlock, annotationName);
@@ -188,6 +191,7 @@ static List<String> routeSymbols(
 
   /** Adds one registry row's canonical occurrence sources (the QUARKUS symbol arm). */
   private static void addSurfaceSymbols(
+      SourceMetadataScanner scanner,
       List<String> symbols,
       SourceFile file,
       String owner,
@@ -196,6 +200,7 @@ static List<String> routeSymbols(
       String... names) {
     for (String name : names) {
       for (String source : AnnotationSurfaceRegistry.surfaceOccurrenceSources(
+          scanner,
           AnnotationSurfaceRegistry.row(symbolKind(name, scope), name),
           file, owner, block)) {
         symbols.add(source);

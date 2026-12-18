@@ -251,23 +251,39 @@ final class AnnotationSurfaceRegistry {
 
   /** True when the (masked) block declares a REAL canonical occurrence binding at {@code owner}'s scope. */
   static boolean surfaceDeclared(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+        scanner, inheritedScope(row),
         file, owner, masked, row.simpleName(), canonicalSet(row),
         row.scope() == Scope.CLASS_HEADER).isEmpty();
   }
 
   /** The injection-marker consult: any of the three marker rows declaring canonically. */
   static boolean injectionAnnotationDeclared(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
     for (String marker : List.of("Inject", "Autowired", "Resource")) {
-      if (surfaceDeclared(row(Kind.INJECTION_MARKER, marker), file, owner, rawBlock)) {
+      if (surfaceDeclared(scanner,
+          row(Kind.INJECTION_MARKER, marker), file, owner, rawBlock)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The #301 D5 site scope of one row: CLASS_HEADER rows keep the
+   * ENCLOSING-CHAIN-ONLY inherited arm (JDK-4901280); every other scope
+   * is a BODY site (the owner's own inherited members are in scope,
+   * JLS 6.3). Row-driven by construction — never a per-channel constant.
+   */
+  private static InheritedShadowScope inheritedScope(AnnotationSurfaceRow row) {
+    return row.scope() == Scope.CLASS_HEADER
+        ? InheritedShadowScope.HEADER
+        : InheritedShadowScope.BODY;
   }
 
   // ------------------------------------------------------------------
@@ -280,9 +296,11 @@ final class AnnotationSurfaceRegistry {
 
   /** The canonical occurrences' argument texts, in order (the value channel's per-occurrence input). */
   static List<String> surfaceOccurrenceArguments(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, inheritedScope(row),
             file, owner, rawBlock, row.simpleName(), canonicalSet(row),
             row.scope() == Scope.CLASS_HEADER)
         .stream()
@@ -292,9 +310,11 @@ final class AnnotationSurfaceRegistry {
 
   /** The canonical occurrences' source spellings (the symbol-evidence channel; rendering NOT masked). */
   static List<String> surfaceOccurrenceSources(
+      SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, inheritedScope(row),
             file, owner, rawBlock, row.simpleName(), canonicalSet(row),
             row.scope() == Scope.CLASS_HEADER)
         .stream()

@@ -28,6 +28,17 @@ import java.util.regex.Pattern;
  * is empty and no evidence is constructed, whatever the caller.
  */
 final class JavacMemberCorrelation {
+  /**
+   * The abstention codes this seam mints and its strict consumer reads
+   * (#301 D1/D2 — the fresh-eyes coupling receipt): ONE shared constant
+   * per code, so a rename at the mint site can never silently disable
+   * the strict trigger or the identity recovery (both fail closed to
+   * the standard decline on a mismatch, but silently).
+   */
+  static final String ABSTENTION_MULTI_TYPE_FILE = "multi_type_file";
+  static final String ABSTENTION_COMMENT_CORRUPTED_PARAMETERS =
+      "comment_corrupted_parameters";
+
   private final AnalysisContext context;
   private final SourceMetadataScanner scanner;
 
@@ -169,7 +180,7 @@ final class JavacMemberCorrelation {
     return withSilencedEvidence(index.orElseThrow(),
         windowed(declaration, identity,
             correlatedWithIndex(file, ownerType, declaration, declarations, kind, indexName,
-                index.orElseThrow())));
+                index.orElseThrow(), false)));
   }
 
   /**
@@ -186,8 +197,12 @@ final class JavacMemberCorrelation {
    * evidence code (the #62 blast-radius-safe channel, never
    * {@code scan.diagnostics()}), handing the declaration to each
    * consumer's own decline path.
+   *
+   * <p>Package-private for {@link JavacStrictMemberCorrelation} (#301
+   * D1: the strict retry re-runs the windowed group rule — the PMD
+   * GodClass placement extraction; behavior-identical widening).
    */
-  private static JavacCorrelation windowed(
+  static JavacCorrelation windowed(
       SourceMetadataScannerState.MethodInfo declaration,
       String identity,
       JavacCorrelation outcome) {
@@ -204,8 +219,12 @@ final class JavacMemberCorrelation {
    * within the textual declaration's own window {@code [declaration
    * start, match end)}. An UNKNOWN position (null or a non-positive
    * start offset) is identity not proven — the correlation declines.
+   *
+   * <p>Package-private for {@link JavacStrictMemberCorrelation} (#301
+   * D2: the identity recovery filters the same-file owner members by
+   * the SAME window predicate — behavior-identical widening).
    */
-  private static boolean withinDeclarationWindow(
+  static boolean withinDeclarationWindow(
       JavacSourceSymbolIndex.MemberInfo member,
       SourceMetadataScannerState.MethodInfo declaration) {
     if (member.position() == null || member.position().startOffset() < 0) {
@@ -223,8 +242,11 @@ final class JavacMemberCorrelation {
    * 4709913078) — a scan-global build failure is not a per-member
    * abstention, so the channel stays silent, but the value path is the
    * pre-#62 one either way.
+   * <p>Package-private for {@link JavacStrictMemberCorrelation} (#301
+   * D1: the strict retry's evidence stays on the SAME silenced channel
+   * as the standard path's — behavior-identical widening).
    */
-  private static JavacCorrelation withSilencedEvidence(
+  static JavacCorrelation withSilencedEvidence(
       JavacSourceSymbolIndex index, JavacCorrelation outcome) {
     if (outcome.memberOptional().isPresent() || !index.buildFailed()) {
       return outcome;
@@ -259,24 +281,36 @@ final class JavacMemberCorrelation {
         .toList();
   }
 
-  private JavacCorrelation correlatedWithIndex(
+  /**
+   * The group-scoped correlation rule (#23, shared by every wired
+   * consumer; the comment guard, the multi_type_file guard, the
+   * error-type pre-count, the unique-group repair path, and the
+   * overload bijection).
+   *
+   * <p>Package-private for {@link JavacStrictMemberCorrelation} (#301
+   * D1: the strict retry re-runs this rule with the singleTypeFile
+   * guard skipped under the strictRetry flag — behavior-identical for
+   * the standard callers, strict=false).
+   */
+  JavacCorrelation correlatedWithIndex(
       SourceMetadataScannerState.SourceFile file,
       String ownerType,
       SourceMetadataScannerState.MethodInfo declaration,
       List<SourceMetadataScannerState.MethodInfo> declarations,
       String kind,
       String indexName,
-      JavacSourceSymbolIndex index) {
+      JavacSourceSymbolIndex index,
+      boolean strictRetry) {
     int arity = SourceMetadataScanner.parameters(declaration.parameters()).size();
     String identity =
         JavacAbstentionEvidence.memberIdentity(ownerType, indexName, arity);
     if (hasCommentText(declaration.parameters())) {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
-          "comment_corrupted_parameters", identity, List.of()));
+          ABSTENTION_COMMENT_CORRUPTED_PARAMETERS, identity, List.of()));
     }
-    if (!singleTypeFile(file)) {
+    if (!strictRetry && !singleTypeFile(file)) {
       return JavacCorrelation.abstained(new JavacAbstentionEvidence(
-          "multi_type_file", identity, List.of()));
+          ABSTENTION_MULTI_TYPE_FILE, identity, List.of()));
     }
     // #246 item D (DFTIz): the group comes from the once-per-scan
     // name/kind/arity index — the pre-refactor form copied the same-file
