@@ -2,10 +2,12 @@ package com.projectlightpath.analysis.java;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Issue #84: emits framework_entrypoint facts for message listeners,
@@ -152,8 +154,14 @@ abstract class BoundedFrameworkModelEntrypointFacts extends BoundedFrameworkMode
   private List<SemanticCallFacts.Fact> listenerFacts(
       AnalysisContext context, SourceMetadataScanner scanner) {
     List<SemanticCallFacts.Fact> facts = new ArrayList<>();
+    // #301 (PLAN-301 D6): the inactive-candidate-type set — an inactive
+    // child contributes NO inherited-observer witness (DROP, never
+    // POSSIBLE-retention). Computed ONCE per build, Quarkus arm only
+    // (the observer channel is Quarkus-only).
+    Set<String> inactiveWitnessTypes =
+        InactiveWitnessTypes.inactiveWitnessTypes(context, scanner, framework);
     for (SourceMetadataScannerState.FrameworkEntrypointMethod listener
-        : scanner.messageListenerMethods(framework)) {
+        : scanner.messageListenerMethods(framework, inactiveWitnessTypes)) {
       boolean quarkus = framework == AnalysisContext.Framework.QUARKUS;
       boolean observer = quarkus && listener.mechanism().equals("Observes");
       String metadataId = quarkus

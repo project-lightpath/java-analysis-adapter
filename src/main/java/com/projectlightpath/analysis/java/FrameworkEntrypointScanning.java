@@ -149,7 +149,8 @@ final class FrameworkEntrypointScanning {
 
   /** Extracts Spring and Quarkus message-listener entrypoint methods. */
   static List<SourceMetadataScannerState.FrameworkEntrypointMethod> messageListenerMethods(
-      SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
+      SourceMetadataScanner scanner, AnalysisContext.Framework framework,
+      Set<String> inactiveWitnessTypes) {
     if (framework == AnalysisContext.Framework.SPRING_BOOT) {
       return entrypointMethods(scanner, framework, SPRING_LISTENER_ANNOTATIONS,
           false, "message_listener", Gate.BEAN, Set.of(), Map.of());
@@ -192,7 +193,8 @@ final class FrameworkEntrypointScanning {
     // granularity would fabricate its overridden methods as base facts.
     Map<String, Set<String>> inheritedObserverWitnesses =
         InheritedObserverScanning.inheritedObserverSignatures(
-            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes);
+            scanner, autoAddScopeTypes, schedulerAutoAddScopeTypes,
+            inactiveWitnessTypes);
     result.addAll(entrypointMethods(scanner, framework, CDI_OBSERVES_ANNOTATIONS,
         true, "message_listener", Gate.BEAN, observerBeanEvidence,
         inheritedObserverWitnesses));

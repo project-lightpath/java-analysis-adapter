@@ -69,7 +69,8 @@ final class InheritedObserverScanning {
   static Map<String, Set<String>> inheritedObserverSignatures(
       SourceMetadataScanner scanner,
       Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes) {
+      Set<String> schedulerAutoAddScopeTypes,
+      Set<String> inactiveWitnessTypes) {
     Map<String, Set<String>> result = new HashMap<>();
     for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -88,7 +89,8 @@ final class InheritedObserverScanning {
           Set<String> witnessed = witnessedObserverSignatureKeys(
               scanner, file, typeName, observesMethodSignatureKeys.keySet(),
               observesMethodSignatureKeys,
-              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes);
+              consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
+              inactiveWitnessTypes);
           if (!witnessed.isEmpty()) {
             result.merge(typeName, witnessed, (a, b) -> {
               Set<String> union = new HashSet<>(a);
@@ -359,7 +361,8 @@ final class InheritedObserverScanning {
       Set<String> baseObserverSignatureKeys,
       Map<String, String> baseTextTwins,
       Set<String> consumeEventAutoAddScopeTypes,
-      Set<String> schedulerAutoAddScopeTypes) {
+      Set<String> schedulerAutoAddScopeTypes,
+      Set<String> inactiveWitnessTypes) {
     // #238 seed S2 (C-p1N): one name-prefix set per BASE, shared by
     // every child walk (verdict-preserving — see baseKeyNames).
     Set<String> baseNames = baseKeyNames(baseObserverSignatureKeys);
@@ -373,21 +376,9 @@ final class InheritedObserverScanning {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         String typeName = scanner.typeContaining(file, type.start());
-        if (typeName.equals(baseTypeName)
-            || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
-                .map(baseTypeName::equals)
-                .orElse(false)) {
-          continue;
-        }
-        // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
-        // third witness evidence kind here (#238 item 2: they are
-        // ALSO the scanner's type-level observer evidence — no longer
-        // witness-only, R3 closed); the raw-index static branch
-        // promotes no bean (FV5, K93b's instance-only filter).
-        if (!(consumeEventAutoAddScopeTypes.contains(typeName)
-            || schedulerAutoAddScopeTypes.contains(typeName)
-            || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
-                scanner, file, typeName))) {
+        if (!childWitnessEligible(scanner, file, typeName, baseTypeName,
+                consumeEventAutoAddScopeTypes, schedulerAutoAddScopeTypes,
+                inactiveWitnessTypes)) {
           continue;
         }
         // #301 D3: the twin guards fire ONLY when the child is declared
@@ -420,6 +411,47 @@ final class InheritedObserverScanning {
       }
     }
     return Set.copyOf(witnessed);
+  }
+
+  /**
+   * One child's witness eligibility (#301 D6 fold, extracted for the
+   * complexity gates — behavior-identical): extends the base
+   * (single-level, the AGENTS site filter), is NOT an inactive
+   * candidate type (the DROP choice; fail-open by construction — a
+   * type with no row never enters the set), and carries bean evidence
+   * (the auto-add-scope promotions or the unified bean-candidate
+   * predicate).
+   */
+  private static boolean childWitnessEligible(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String typeName,
+      String baseTypeName,
+      Set<String> consumeEventAutoAddScopeTypes,
+      Set<String> schedulerAutoAddScopeTypes,
+      Set<String> inactiveWitnessTypes) {
+    if (typeName.equals(baseTypeName)
+        || !InheritedSuperclassResolution.extendedSuperclass(scanner, file, typeName)
+            .map(baseTypeName::equals)
+            .orElse(false)) {
+      return false;
+    }
+    // #301 (PLAN-301 D6, thread 4923679865's observer-side sibling):
+    // an INACTIVE child contributes NO witness — the candidate-row
+    // activity set is threaded from the model layer (DROP, never
+    // POSSIBLE-retention).
+    if (inactiveWitnessTypes.contains(typeName)) {
+      return false;
+    }
+    // P2.15 F5: the SCHEDULER auto-add-scope promotions are a
+    // third witness evidence kind here (#238 item 2: they are
+    // ALSO the scanner's type-level observer evidence — no longer
+    // witness-only, R3 closed); the raw-index static branch
+    // promotes no bean (FV5, K93b's instance-only filter).
+    return consumeEventAutoAddScopeTypes.contains(typeName)
+        || schedulerAutoAddScopeTypes.contains(typeName)
+        || FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
+            scanner, file, typeName);
   }
 
   /**
