@@ -613,6 +613,47 @@ second surefire execution with EXIT=1 — known, not a test failure.
   accounted; no dangling superseded text; no structural regressions.
   VERDICT: **LOOP CLOSED — READY-FOR-RED, confidence 93.**
 
+## Implementation record (2026-12-18)
+
+Built in the plan's order D4 → D3/D2 → D5 → D1, one RED/GREEN pair per
+item, gates by EXIT CODE after every item:
+
+- D4: RED_302_1 4705d7bf / GREEN_302_1 c2bf5209 — k182/k182b/k190; the
+  inherited member-namesake conjunct at cdiProducerAnnotation (scanner
+  param; the two WsQualifiedAnnotationNameTest sites reworked through
+  quarkusContext per REVIEW_302_4 F1).
+- D2/D3: RED_302_2 93ab7f40 / GREEN_302_2 a1975d50 — k148b/k176/k218/
+  k158; producerEvidenceOwners beside promotionsFor; the producer arm
+  gated by isArcBeanClassShape; witnessPointDefensesDecline; the
+  4950954399 ruling (top-level arm untouched — follow-up to file).
+- D5: RED_302_3 bbfbb680 / GREEN_302_3 d5aa4906 — k197/k198/k201; the
+  ONE parser (cdiProducerImports) serving both producer-import
+  decisions; the wildcardCdiImporter literal-keyword regex deleted
+  (the REVIEW_302_3 F2 consistency class dies by construction);
+  extractImportedNames keeps `*` out (REVIEW_302_4 F5); rejected-shape
+  timing + emptiness-proof probes run.
+- D1: RED_302_4 68ab3c67 / GREEN_302_4 c7544bbc — 16 cells + the
+  staticImportShadows harness + k203u unit pin; arbitratedSimpleInject
+  Admit (canonicalAmbiguity's arms consulted directly + conjuncts (c)
+  (d) (e)); the DEDICATED wildcardMint channel (InjectionPoint
+  component + javacInjectionWildcard family; the constructor mint
+  stays registry-only per K119); ledger entry 9 amended in the same
+  commit; published seam names staticImportShadowsSimpleName /
+  holderMemberTypeCanBind (#303's import-back); k204 REDEFINED to the
+  wildcard-import admit-control arm — the reject arm's
+  IGNORABLE_TOLERANT_TAIL production is #300's (the k226 pattern),
+  receipted in the cell javadoc.
+
+Final gates on c7544bbc: make adapter-test zero failures (default
+2334 + sootup 335 + large 1); make java-lint PASS (baseline 7);
+make adapter-coverage floor met (jacoco check exit 0; the java25 lane
+joins the denominator, 14 tests). One interrupted adapter-test run
+showed two e2e sootup failures (quartz-registrar/router-dsl) — a
+CONCURRENT-BUILD artifact (two maven invocations raced on target/);
+the clean full-lane rerun is zero-failures across all four report
+directories. NEXT: the post-implementation adversarial review loop
+(implementation-alignment + fresh-eyes) to >90%, then the PR.
+
 ## Confidence
 
 FINAL: **0.93 — LOOP CLOSED (round-5 verdict), READY-FOR-RED.** Build
