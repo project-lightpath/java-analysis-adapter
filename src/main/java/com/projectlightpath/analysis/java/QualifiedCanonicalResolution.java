@@ -51,9 +51,12 @@ final class QualifiedCanonicalResolution {
    * per the existing precedent, scanner-gated); (i) a same-CU
    * TOP-LEVEL type (shadows CU-wide, header included). Unqualified
    * spellings ({@code indexOf('.') <= 0}) are the simple-name
-   * guards' business — FALSE here. Residuals (the round-2 plan):
-   * a single-type import of a type named like the root, an on-demand
-   * root supply, and local-class roots (the K90 discipline).
+   * guards' business — FALSE here. Residuals: an on-demand root
+   * supply and local-class roots (the K90 discipline). The
+   * single-type-imported root arm (#340 CR3, thread 4982254440)
+   * closed the former first residual; the shared-helper consumers
+   * (the registry lane, the producer contains arm, and both
+   * AnnotationSurfaceWildcard value collectors) inherit it.
    */
   static boolean qualifiedCanonicalRootShadows(
       SourceMetadataScanner scanner,
@@ -64,6 +67,29 @@ final class QualifiedCanonicalResolution {
       return false;
     }
     String root = qualifiedName.substring(0, dot);
+    // #340 CR3 (thread 4982254440): the IMPORTED-root arms — JLS
+    // 6.5.2/7.5.1: a single-type import of a type named like the root
+    // binds the root to the TYPE in this compilation unit (never the
+    // package), so the qualified spelling is not the canonical
+    // annotation; a single-STATIC import binds it when the import
+    // resolves to a MEMBER TYPE (the field form never binds the type
+    // context, JLS 6.5.2; an UNRESOLVED holder is textually
+    // indistinguishable from the type form and vetoes — the
+    // receipted decline-direction residual, the
+    // staticImportShadowsSimpleName semantics). The single-type arm is
+    // file-local (no scanner consult); the static arm is
+    // scanner-gated (a null scanner keeps the pre-round answer, the
+    // wrapper residual). An explicit CANONICAL import never ends
+    // `.root`, so the arm cannot self-shadow the canonical spelling's
+    // own import (k357d control).
+    if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
+      return true;
+    }
+    if (scanner != null
+        && MintArbitration.staticImportShadowsSimpleName(
+            scanner, file, root)) {
+      return true;
+    }
     if (cuTopLevelTypeNamed(file, root)) {
       return true;
     }
