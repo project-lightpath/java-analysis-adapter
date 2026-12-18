@@ -7,9 +7,10 @@ the InheritedInjectionKeys hoist) are SUPERSEDED by the owner ruling
 (issuecomment on #302, 2026-12-17): rebuild fresh, never transplant from the
 closed PR #280 tree. The behavior inventory below is the indicative contract.
 
-Revision 4 — REVIEW_302_1 (11 findings, 4 rulings) + REVIEW_302_2 (7
+Revision 5 — REVIEW_302_1 (11 findings, 4 rulings) + REVIEW_302_2 (7
 findings: 1 CRITICAL, 3 MAJOR, 3 MINOR) + REVIEW_302_3 (7 findings:
-1 CRITICAL, 2 MAJOR, 4 MINOR) folded.
+1 CRITICAL, 2 MAJOR, 4 MINOR) + REVIEW_302_4 (2 MAJOR, 2 MINOR —
+architecture verified sound, documentation folds) folded.
 
 ## Preflight census (verified on main @ a0539686; line cites approximate ±1)
 
@@ -75,6 +76,20 @@ Missing on main (the fresh-build delta):
 6. ~24 named test cells (see cell map).
 
 ## Design items (TDD: RED → GREEN → REFACTOR per item; gates after every item)
+
+BUILD ORDER (REVIEW_302_4 finding 2 — the items are NOT independently
+GREEN-able as numbered): **D4 → D3 → D2**, and **D5 lands before (or with)
+D1's arbiter GREEN**. Rationale: D2's producerEvidenceOwners measures over
+the producer predicate D4 fixes (a D2-first build admits the
+`Base.Produces` inherited-namesake false producer into the evidence set
+for the whole D2→D4 window — a known false-DEFINITE the repo's discipline
+forbids); D2's gateway wiring consumes D3's supplier (definitionally
+incomplete before D3); and D1's conjunct (f) is only sound post-D5
+(pre-D5, `import other.\u200CInject;` is invisible → the arbiter
+vacuously ADMITS with marker — receipt the intermediate window only if
+the order is forced, never silently). The probe `import
+other.\u200CInject;` + `import jakarta.inject.*;` + `@Inject` → DECLINE
+(post-D5) joins the probe list.
 
 ### D1 — MintArbitration seam + the wildcard-path simple-admit arbiter (the mint disjunction)
 
@@ -189,6 +204,23 @@ ambiguity (`import jakarta.inject.*; import com.foo.*;` with a
 (bounded under a compilable-input contract; receipted in Residuals),
 never a seventh conjunct.
 
+MARKER WIRING FILE LIST (REVIEW_302_4 finding 3 — the hunk-ownership
+discipline): the change touches exactly FIVE files —
+`SourceMetadataScannerState` (InjectionPoint record :798-819: new
+component + null-default in the compact constructor, mirroring
+qualifierAbstention at :816-817), `JavacAbstentionEvidence` (a new
+family method beside profileWildcardAttributes:233 — keyedAttributes is
+private, so a new method is required), `InjectionMemberScanning:134`
+and `:199` plus `FrameworkInjectionScanning:107` (canonical-constructor
+arity; the constructor site passes NONE — registry-only per the K119
+ruling), and `BoundedFrameworkModel.injectionSiteAttributes:814-838`
+(the render point beside the :826 qualifier family). Verified safe by
+round 4: no test constructs InjectionPoint directly (all three
+`new InjectionPoint(` sites are in main); no consumer compares points
+for equality; all consumers use accessors; caps and
+MavenEvidence/SemanticCallFacts assembly read qualifierAbstention only,
+so a marker-absent site renders byte-identically.
+
 ### D1 cells
 
 k222 (per-marker mint gate), k202 (member-static VACUOUS ADMIT —
@@ -288,15 +320,22 @@ cdiProducerAnnotation):
   `InheritedMemberNames.inheritedMemberTypeNames` conjunct (BODY-scoped)
   at `cdiProducerAnnotation` for BOTH import paths; the FLPATH-5124
   multi-level/implements residual stays receipted. Pinned by k182b.
-  SIGNATURE/THREADING (REVIEW_302_3 finding 7): `cdiProducerAnnotation`
-  is static `(file, ownerTypeName, block)` — the conjunct needs the
-  `scanner` (InheritedMemberNames' per-scanner memo, WeakHashMap at
-  InheritedMemberNames:139-141), so the signature gains it; the ONE
-  caller (`isProducer` → FrameworkBeanScanning:196-203) already passes
-  the right owner (`scanner.ownerTypeFor(file, method)`, the method's
-  true declaring type; BODY/IncludingSelf correct per JLS 6.3, the #301
-  discipline). If PMD forces a helper placement change, behavior stays
-  identical and the placement is receipted per AGENTS.
+  SIGNATURE/THREADING (REVIEW_302_3 finding 7, corrected by REVIEW_302_4
+  finding 1): `cdiProducerAnnotation` is static `(file, ownerTypeName,
+  block)` — the conjunct needs the `scanner` (InheritedMemberNames'
+  per-scanner memo, WeakHashMap at InheritedMemberNames:139-141), so the
+  signature gains it. The caller set is THREE sites, not one:
+  FrameworkBeanScanning:199 (production, scanner in scope) and the two
+  direct static calls in `WsQualifiedAnnotationNameTest:989/:998`
+  (`syntheticSource` builds a bare SourceFile with no context; the file's
+  `quarkusContext` helper at :671 builds a scanner over the fixture — the
+  edit reworks both call sites through it). Both test-site edits are
+  SANCTIONED by this plan and receipted beside the `staticImportShadows`
+  harness receipt. The production caller already passes the right owner
+  (`scanner.ownerTypeFor(file, method)`, the method's true declaring
+  type; BODY/IncludingSelf correct per JLS 6.3, the #301 discipline). If
+  PMD forces a helper placement change, behavior stays identical and the
+  placement is receipted per AGENTS.
 - the interface-kind accessibility conjunct reads the HOLDER's kind (JLS
   §9.5 implicitly-public members), never the member's own (thread 4950954419
   producer half — accepted HERE, receipt in the plan; #303 owns the
@@ -345,7 +384,10 @@ cdiProducerAnnotation):
     literal-keyword matchers in the family:
     `hasOnDemandImport(sourceFile, "java.lang.reflect")`
     (TextLayer09:111 — normalized-set path, safe) and
-    `hasOnDemandImport`'s `Pattern.quote` fallback (verbatim, safe).
+    `hasOnDemandImport`'s `Pattern.quote` fallback — RECEIPTED, not
+    "safe" (REVIEW_302_4 finding 4: it has NO capture class; the
+    tight-dot quote form MISSES a spaced or non-ASCII package name — a
+    decline-direction miss receipted here, never silently widened).
     Interior shapes are probed by run: `import
     jakarta.enterprise.inject.\u200CProduces;` (admits — canonical),
     `import jakarta.\u200Centerprise.inject.Produces;` (admits),
@@ -366,7 +408,13 @@ cdiProducerAnnotation):
     receipt, not a code change; if it fails, the fix goes here and
     (i)/(ii) are probed together. Siblings named in the sweep:
     canonicalQualifiedAnnotationName, classLiteralName (State:235),
-    importsCdiProducer.
+    importsCdiProducer, the Resource import site TextLayer16:330-331
+    (compares importedTypes output against the compact literals
+    "jakarta.annotation.Resource"/"javax.annotation.Resource" with .equals,
+    no normalize AT the comparison — SAFE BY CONSTRUCTION post-widening
+    because extractImportedNames normalizes captures at TextLayer06:89;
+    the by-construction argument goes on record, REVIEW_302_4 finding 4),
+    and canonicalImport's importedTypes consumers generally.
 (iii) negative control: `import other.ProducesX;` still ADMITS through the
     wildcard (over-tolerance silently drops genuine producers).
 Walk-local arms use `javaJavaIdentifierStart/Part` (JLS 3.8 — `import
@@ -433,7 +481,9 @@ explicitly: the `staticImportShadows` harness (D1 cells).
   dedicated probe), `import static x . Outer . Inject ;` (DECLINE — the
   spaced form, REVIEW_302_3 finding 3), `import static x . Outer . Inject
   . * ;` (ADMIT — vacuous, the spaced on-demand-static form),
-  `import static x.Inject.*;` (ADMIT — vacuous, JLS 6.4.1).
+  `import static x.Inject.*;` (ADMIT — vacuous, JLS 6.4.1),
+  `import other.\u200CInject;` + `import jakarta.inject.*;` + `@Inject`
+  (DECLINE — post-D5, conjunct (f) soundness, REVIEW_302_4 finding 2).
 - Rejected-shape timing for the regex changes (hostile 2000-`.a` chains
   with no `;`, against EVERY augmented tail — the WsQualified precedent;
   re-run against the {0,64} iteration bound with the widened classes).
@@ -541,13 +591,25 @@ second surefire execution with EXIT=1 — known, not a test failure.
   placement receipt). All folded. Fold verification of rounds 1-2: F1-F7
   landed (F2's mechanism corrected here); settled rulings re-checked, not
   re-litigated.
+- REVIEW_302_4 (round 4): 4 findings, architecture verified SOUND (the
+  marker channel, the conjunct set, the cell map, all load-bearing cites
+  accurate; every InjectionPoint consumer traced; wildcardCdiImporter
+  confirmed the only literal-keyword matcher) — F1 MAJOR (cdiProducerAnnotation
+  has THREE callers: the two direct static calls in
+  WsQualifiedAnnotationNameTest:989/:998 break at compile under the
+  signature change; both edits sanctioned and receipted, reworked through
+  the file's quarkusContext helper at :671); F2 MAJOR (build order stated:
+  D4 → D3 → D2, D5 before/with D1's arbiter GREEN — conjunct (f) is only
+  sound post-D5; the other.\u200CInject probe added); F3 MINOR (the
+  five-file marker wiring list named); F4 MINOR (the Resource site
+  TextLayer16:330-331 receipted safe-by-construction; hasOnDemandImport's
+  Pattern.quote fallback receipted, not "safe"). All folded. Verdict:
+  architecture READY; confidence 91.
 
 ## Confidence
 
-POST-ROUND-3 FOLD: 0.88 → fold closes the marker channel contradiction
-and both fresh false-DEFINITE paths; the remaining uncertainty is the
-usual residual hunt, not a known defect. Next round verifies THIS fold —
-especially the dedicated-channel wiring against every InjectionPoint
-consumer, the wildcardCdiImporter keyword-internal widening, and the
-spaced-static probe shape — and may close if no new addressable findings
-emerge. Escalate if the loop cannot hold >0.90.
+POST-ROUND-4 FOLD: 0.93 (round-4 verdict 91 with all four folds applied;
+the round-4 reviewer's own assessment: "the plan is otherwise
+READY-FOR-RED"). One closing verification round confirms the four folds
+and the build-order dependency chain; escalate if it surfaces anything
+structural.
