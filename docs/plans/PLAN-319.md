@@ -1052,6 +1052,76 @@ references #319 and #264; the PR links to issue #319.
   CodeRabbit probes that must be answered with the tier charter; the
   permits grammar remains the classic empirical-failure surface
   (mitigated: every boundary shape is a run-asserted cell).
+## 9b. The CodeRabbit ROUND 2 on PR #343 — the resolution rows
+
+**R2-1 (JTPC:88, Minor — comment-only parameter lists skip the
+no-argument anchor). VALID, fixed.** `h(/* no parameters */)` keeps
+the raw comment as `parameters()` — nonblank, so the dispatch sends
+it to the ordinary parser, and the anchor semantics differ from the
+dedicated no-arg shape. Fix: the dispatch tests blankness AFTER
+comment-stripping — `stripComments(parameters()).isBlank()` ⇒ the
+no-arg anchor (the R7-7 discipline completed: whitespace-only AND
+comment-only fragments are the no-argument shape). Cell: a
+clause-bearing comment-only-parameter method parses through the
+no-arg anchor (NAMESAKE at the seam).
+
+**R2-2 (JTPC:171, Minor — coveringAnnotationEnd stops at method
+modifiers). VALID, fixed.** In `@Path("/items") public @meta.h()
+<T> String h()`, the first `h()` belongs to the annotation, but the
+covering scan hit `public` (not whitespace, not `@`) and returned
+not-covered — the annotation's match was accepted as the declarator
+and the truncated prefix abstained. Fix: the covering scan consumes
+the modifier vocabulary (the shared MODIFIERS list) between
+annotations; the balanced annotation-argument scan and the
+annotation-then-annotation skip are unchanged; an unparseable
+prefix still abstains. Cell: the interleaved annotation/modifier
+shape anchors the DECLARATOR's clause.
+
+**R2-3 (WIMR:439, Minor — cell 19(b)'s permits fixture is invalid
+Java). VALID, fixed.** `permits` requires a sealed declarator and a
+permitted subtype. Fix: `Usage` is `sealed ... permits Usage.Child`
+and `Child` is `static final class Child extends Usage` (the bot's
+shape); the member-free `Base` keeps the cell's requirement that
+the reader resolve `Base` after cutting the clause.
+
+**R2-4 (WIMR:884, Minor — cell 23 never reaches the rung-4 SHADOWED
+path). VALID, fixed.** `import static Path;` is NAME-INDEPENDENT in
+the malformed scan (the R18-5 discipline: the grammar error types
+the whole CU) — the reason fired for the `Base` query too, the
+extends resolution abstained at the R10-9 interim check, and the
+cell passed on the abstention, never testing the poison wrapper
+over a rung-4 definite. Fix: a WELL-FORMED
+`import static other.Holder.Path;` poisons only the `Path` query
+(the kind-unresolved entry-gate UNKNOWN — T-5's consult), leaving
+the `Base` lookup open: rung 4 reaches the member hit ⇒ the wrapper
+degrades the definite SHADOWED ⇒ UNPROVABLE with the kind reason
+riding. A companion control without the import asserts SHADOWED.
+
+**R2-5 (WTPC:124, Minor — cell 2 asserts only the ladder verdict).
+VALID, fixed.** The no-arg-anchor cell gains the adapter-level pins
+(`names()` contains `Path`, `abstain()` false) — an anchor-missing
+parser returns `unparsed()` and the ladder abstains identically.
+
+**R2-6 (WIMR:46 + :58, Minor — both fixture helpers append a second
+class body). VALID, fixed.** `STANDARD_USAGE_BODY` already closes
+the class, so `usage(header)` emitted a SECOND `{ ... }` block after
+it — invalid Java that only the text lane scanned. Fix:
+`STANDARD_USAGE_BODY` becomes the declaration HEADER only
+(`Usage extends Base`) and both helpers append the single class
+body; the two inline callers that passed full bodies (the
+RuntimeException and implements-Flag cells) pass headers now —
+every fixture they build is legal Java.
+
+**Sibling sweeps.** The dispatch blankness (R2-1) affects both
+`parseNoArgument` overloads; the covering-scan modifier skip
+(R2-2) shares the `MODIFIERS` list with `prefixEnd` (one
+vocabulary); the helper rework (R2-6) touches every
+`usage(...)`/`usageWithImport(...)` caller — the fixtures become
+compilable, so the mirror lane now SUPPLIES values for them: every
+affected cell asserts at the seam (the §6 mirror-dominance
+registration) or expects the mirror-supplied route value, verified
+by the local run.
+
 ## 9. The CodeRabbit round on PR #343 — the resolution rows (the
 ## coderabbit-review-loop discipline; every finding triaged against
 ## the tree, the plan, and the parent-#264 residual register)
