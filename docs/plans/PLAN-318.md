@@ -467,3 +467,43 @@ PR links to issue #318.
   test-comment deviation receipted). Both rounds verified the design
   sound against the reference and the live tree; the remaining risk
   is the empirical RED run and the helios08 gates.
+
+## 8. The CodeRabbit round-1 resolution (the coderabbit-review-loop
+## coverage map — the $-tolerance finding, PR #337 comment
+## r4980264433)
+
+**Both fields verbatim (they AGREE):** Issue field — "For an
+occurrence in `jakarta$ws.rs`, a separate `jakarta$ws.rs.Path` must
+shadow `import jakarta.ws.rs.*`. This replacement changes the
+namesake to `jakarta.ws.rs.Path` and incorrectly treats it as
+canonical. With no binary hit, the ladder returns `UNPROVABLE`
+instead of `SHADOWED`." Prompt field — "Update the namesake
+comparison in `WildcardBindingUniverse` to preserve literal dollar
+signs in top-level FQNs; do not replace `$` with `.`. Keep nested
+declarations excluded and ensure a separate `jakarta$ws.rs.Path` can
+shadow `import jakarta.ws.rs.*` when there is no binary hit."
+
+**Validity:** VALID — this is the §6 literal-`$` residual, and the
+registration's "unreachable against the registry's framework
+canonicals" was WRONG: `jakarta$ws.rs.Path`.replace('$','.') IS a
+registry canonical. The tolerance has NO defensible role at rung 3:
+the compared FQN is a TOP-LEVEL declaration's rendering (nested
+declarations are excluded upstream by `isNested`), so its `$`, if
+any, is always LITERAL (a package or type spelling) — converting it
+is always wrong. The declaredNameOf precedent converts NESTING
+`$`-joins, a shape rung 3 cannot see.
+
+| requirement | code location | probe or evidence | observed result |
+|---|---|---|---|
+| Preserve literal `$` in the top-level FQN compare (both fields) | `samePackageAdjudication` — drop the `replace('$','.')`, compare verbatim | new cell `dollarPackageNamesakeShadows` (the bot's own example: site `jakarta$ws.rs` + namesake `jakarta$ws.rs/Path.java` + `import jakarta.ws.rs.*;` ⇒ SHADOWED, `/api` only, no marker) | (after push) |
+| A separate `jakarta$ws.rs.Path` shadows with no binary hit | same cell — the binary inputs stay declared-absent (rung 5 reads ABSENT; the verdict comes from rung 3) | route run | (after push) |
+| The true-canonical direction keeps working | cell 2 unchanged (`custom.Path` verbatim == `custom.Path` canonical ⇒ continue) | the existing 11 cells re-run green | (after push) |
+| Nested declarations stay excluded | `isNested` untouched | cells 10/11 | (after push) |
+| Sibling sweep: every `replace('$','.')` in main/ | InactiveWitnessTypes:120-121 (BOTH sides converted — symmetric); TextLayer18:187/202 (nested-name $-joins, Spring lane); QuartzJobRegistrationScanning:186-188 (its own javadoc at :170 states the careful prefix-strip discipline); AdvisoryFactMentions:105 / AttestationReverseChainComposition:222 (nested-name rendering); TextLayer00:91-105 (nested $-joins, both sides); rung 5's `binaryFqn` and the arm's `selfFqn` compare VERBATIM already | fact-cited | the flagged site is the only ONE-SIDED conversion of a literal top-level FQN against a dotted canonical set — no sibling shares the defect class |
+| Stale prose (skill (d)) | the inline comment at the compare ("the $-to-dot tolerance is the declaredNameOf precedent"); PLAN-318 §2.1 item 2 (the tolerance clause); §6's residual bullet | prose folds | (folded) |
+
+**RED/GREEN**: the new cell is RED on 512218de (the tolerance
+converts ⇒ identity continue ⇒ rung 5 ABSENT ⇒ the guard abstains
+WITH the marker); GREEN after the one-line fix. The §6 residual is
+REWRITTEN (the rung-3 arm of the literal-`$` edge is FIXED by this
+round; the implicit-class rendering residual stays).
