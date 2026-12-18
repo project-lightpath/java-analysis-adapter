@@ -25,7 +25,9 @@ import java.util.List;
  *     entry-gate abstention reasons on the fact-level
  *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
  *     not-yet-landed rungs stub ABSTAIN (the atomicity principle);
- *     T-6's PROVEN baseline restores the wildcard trust.</li>
+ *     T-2/T-3 land definite SHADOWED rungs (the same-package
+ *     binary/source namesakes — declined, unmarked); T-6's PROVEN
+ *     baseline restores the wildcard trust.</li>
  * <li>the LEGACY channel (the #268 condition/profile lanes): the
  *     fragment-scoped probe of PR #263, preserved byte-identical by
  *     the #283 rebase-fold ruling — those lanes' generated matrices
@@ -66,7 +68,9 @@ final class AnnotationSurfaceWildcard {
    * keeps the caller's canonical fallback. The seam abstains for
    * every shape its not-yet-landed rungs own (the atomicity
    * principle) — the single-type import arm is the only PROVEN path
-   * in the #316/#317 interim, and a shape the canonical policy
+   * in the #316/#317/#318 interim (rungs 3 and 5 answer definite
+   * SHADOWED — declined, never trusted), and a shape the canonical
+   * policy
    * already admitted yields the same values either way. NOTE: the
    * seam's PROVEN_CANONICAL verdict itself remains over-broad at such
    * sites (its namesake rung consults only the in-file shadow) — the

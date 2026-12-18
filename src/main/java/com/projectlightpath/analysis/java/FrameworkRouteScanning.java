@@ -307,6 +307,9 @@ final class FrameworkRouteScanning {
         // tier; the not-yet-landed rungs stub ABSTAIN until T-6's
         // PROVEN baseline), every other verdict keeps the canonical
         // fallback, and the marker below fires only on UNPROVABLE.
+        // Since T-3 (#318) the landed rungs also answer definite
+        // SHADOWED (the same-package source/binary namesakes) —
+        // declined, unmarked, like every non-PROVEN verdict.
         List<String> trustedMethodPathArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
