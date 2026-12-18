@@ -16976,6 +16976,111 @@ final class FrameworkEntrypointFactsTest {
             + "suppresses via the strict retry (C2b's shape); facts: "
             + healthy.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D2, thread 4950954466): the comment-corrupted
+  // identity recovery. Cells C4/C4b — both RED between D1 and D2
+  // (the strict retry canonicalizes one side; the comment blocks the
+  // other's correlation BEFORE the retry, leaving a mixed-domain
+  // pair whose suppression the recovery restores position-proven).
+  // ------------------------------------------------------------------
+
+  /**
+   * C4 (#301 D2, the routed thread 4950954466's NEW fixture arm): the
+   * BASE file is multi-type (an unrelated top-level class — the
+   * retry-on-BASE path is pinned by this arm), so post-D1 the base
+   * canonicalizes through the strict retry while the cross-file
+   * child's {@code /* note *\/} comment still blocks its correlation
+   * BEFORE the retry (the comment guard fires first). The IDENTITY
+   * RECOVERY closes it: the child's member is proven by (file, owner,
+   * name, kind, declaration-window position) — independent of the
+   * comment-sensitive parameter split, never a bare cross-file text
+   * comparison — so its canonical key collides with the base's and
+   * the override suppresses. The certainty clause is an ASSERTION.
+   */
+  @Test
+  void commentCorruptedOverrideSuppressesCrossFile() throws IOException {
+    Path root = quarkusRoot("quarkus-301i/src/main/java");
+    write(root, "demo/Base301i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301i {
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301i { }
+        """);
+    write(root, "demo/Child301i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301i extends Base301i {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301i#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301i#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301i#onEvt").isEmpty(),
+        "the base strict-retries to a canonical key and the child's "
+            + "member identity is recovered position-proven (file, owner, "
+            + "name, kind, window — never cross-file text) — the genuine "
+            + "override suppresses the base's inherited observer; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C4b (#301 D2, the thread's ORIGINAL arm): the helper sits in the
+   * CHILD file alongside the comment-corrupted override — the child
+   * abstains {@code comment_corrupted_parameters} (the comment guard
+   * fires before the multi-type guard), the base file is single-type
+   * and canonicalizes standardly. Same recovery, same suppression.
+   */
+  @Test
+  void commentCorruptedChildMultiTypeFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301j/src/main/java");
+    write(root, "demo/Base301j.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301j {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301j.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301j extends Base301j {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+        }
+        class Helper301j { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301j#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301j#onEvt").isEmpty(),
+        "the comment-corrupted child's member identity is recovered "
+            + "position-proven and the override suppresses the base; "
+            + "facts: " + facts.frameworkFacts());
+  }
 }
+
 
 
