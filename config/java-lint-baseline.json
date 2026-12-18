@@ -143,7 +143,7 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "64c895a258cf028dd87eae18cee5b72b6ed7629c00e83877246d914406aca500",
+        "fingerprint": "82225a54ab35bdf16ac77661b94f9daca8396797a8b39123a31e2f51a22be263",
         "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
       },
       {
