@@ -13252,6 +13252,42 @@ final class FrameworkEntrypointFactsTest {
     return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
   }
 
+  /**
+   * The #301 build-failed-chain form (cell C3): an EXTRA included source
+   * root — a path that does not exist on disk trips
+   * {@code missing_source_root} (a build-failed index whose present-root
+   * members are preserved, the JavacProducerSignatureCapTest precedent).
+   * Null adds no second root: the HEALTHY CONTROL of the same shape.
+   */
+  private SemanticCallFacts analyze(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata,
+      int release,
+      Path extraRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    if (extraRoot != null) {
+      builder.sourceRoot("src/other/java", extraRoot,
+          AnalysisContext.Scope.PRODUCTION, true);
+    }
+    for (AnalysisContext.FrameworkMetadata item : metadata) {
+      builder.frameworkMetadata(item);
+    }
+    return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
+
   /** Returns the entrypoint facts for one callee identity. */
   private static List<SemanticCallFacts.Fact> entrypoints(SemanticCallFacts facts, String callee) {
     return facts.frameworkFacts().stream()
@@ -16724,5 +16760,219 @@ final class FrameworkEntrypointFactsTest {
             + "#226-legacy boundary) — the veto stands and the observer "
             + "declines; facts: " + facts.frameworkFacts());
   }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D1): the strict correlation retry. Cells C1-C3.
+  // Probe receipts P1/P10/P10b (run on main, 2026-12-17): the genuine
+  // override failed to suppress (base kept the extra fact) while the
+  // child abstained multi_type_file.
+  // ------------------------------------------------------------------
+
+  /**
+   * C1 (#301 D1, RED on main — probe P1, the C7vvL shape): the strict
+   * retry canonicalizes a child override whose file carries an unrelated
+   * top-level class (multi_type_file abstention from a non-build-failed
+   * index — withSilencedEvidence keeps the abstention evidence alive, so
+   * the trigger fires). The genuine override then collides
+   * canonical-to-canonical and the BASE DECLINES (the pre-tagging
+   * suppression restored); the child's own fact keeps emitting.
+   */
+  @Test
+  void strictRetryMultiTypeOverrideSuppressesBaseObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-301e/src/main/java");
+    write(root, "demo/Base301e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301e {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301e extends Base301e {
+          @Override
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301e { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301e#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301e#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301e#onEvt").isEmpty(),
+        "the strict retry canonicalizes the multi-type child's override — "
+            + "the genuine collision suppresses the base's inherited "
+            + "observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C2 (#301 D1, RED on main — the ownerScopedMethods pin): the bijection's
+   * textual sibling list must be OWNER-SCOPED on the strict path. An
+   * unrelated top-level type in the same file declaring a SAME-NAME
+   * SAME-ARITY method would break the sibling-count bijection and leave
+   * the child on its text key (the extra base fact). NOTE: at main this
+   * cell's failure is observationally identical to C1's (the sibling only
+   * matters inside the retry); mutation P11(b) — owner-scoping removed —
+   * is the differentiating receipt (reds exactly this cell).
+   */
+  @Test
+  void strictRetryOwnerScopedSiblingUndisturbed() throws IOException {
+    Path root = quarkusRoot("quarkus-301f/src/main/java");
+    write(root, "demo/Base301f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301f {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301f extends Base301f {
+          @Override
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301f {
+          static void onEvt(String other) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301f#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301f#onEvt").isEmpty(),
+        "the strict retry's bijection runs on the OWNER-SCOPED sibling "
+            + "list — the unrelated Helper301f.onEvt(String) does not "
+            + "break it, the override canonicalizes, and the base "
+            + "declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C2b (#301 D1, RED on main — the K116 flavor under multi-type): the
+   * strict retry canonicalizes a RESPELLED override
+   * ({@code @Observes java.lang.String}) in a multi-type child file; the
+   * canonical erasure collides with the base's canonical key (the K116
+   * rule) and the base declines. This is also the HEALTHY CONTROL of the
+   * build-failed chain (C3): the same shape under a build-failed index
+   * keeps the extra fact there.
+   */
+  @Test
+  void strictRetryRespelledOverrideCollides() throws IOException {
+    Path root = quarkusRoot("quarkus-301g/src/main/java");
+    write(root, "demo/Base301g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301g {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301g extends Base301g {
+          @Override
+          void onEvt(@Observes java.lang.String e) { }
+        }
+        class Helper301g { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301g#onEvt").size(),
+        "the child's own respelled override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301g#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301g#onEvt").isEmpty(),
+        "the strict retry canonicalizes the respelled override — the "
+            + "erasure collision suppresses the base; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C3 (#301 D1, the build-failed chain pin): under a BUILD-FAILED index
+   * (a missing second included source root — the
+   * JavacProducerSignatureCapTest precedent — the present root's members
+   * are preserved) withSilencedEvidence converts the child's
+   * multi_type_file abstention to EMPTY, so the retry's trigger can
+   * never fire: both keys stay TEXT, the respelled texts do not collide,
+   * and the base KEEPS its extra fact (POSSIBLE — never a false
+   * DEFINITE). The HEALTHY CONTROL (the same files, both roots present)
+   * suppresses via C2b's shape. Probe-verified direction (P10/P10b, run
+   * 2026-12-17: the build-failed shape's child evidence carries NO
+   * javacAbstention attribute; the healthy control's carries
+   * {@code multi_type_file}).
+   */
+  @Test
+  void strictRetryBuildFailedNeverFires() throws IOException {
+    Path root = quarkusRoot("quarkus-301h/src/main/java");
+    write(root, "demo/Base301h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301h {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301h extends Base301h {
+          @Override
+          void onEvt(@Observes java.lang.String e) { }
+        }
+        class Helper301h { }
+        """);
+
+    SemanticCallFacts buildFailed = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER, 21, temp.resolve("301h-absent/java"));
+    assertEquals(1, entrypoints(buildFailed, "demo.Child301h#onEvt").size(),
+        "the child's own override still rides the direct arm under the "
+            + "build-failed partial index; facts: "
+            + buildFailed.frameworkFacts());
+    assertEquals(1, entrypoints(buildFailed, "demo.Base301h#onEvt").size(),
+        "BUILD-FAILED: withSilencedEvidence strips the multi_type_file "
+            + "abstention — the retry trigger structurally cannot fire, "
+            + "both keys stay text, and the base KEEPS its extra fact; "
+            + "facts: " + buildFailed.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(buildFailed, "demo.Base301h#onEvt").certainty(),
+        "the kept extra fact is POSSIBLE, never a false DEFINITE; facts: "
+            + buildFailed.frameworkFacts());
+
+    SemanticCallFacts healthy = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER, 21, null);
+    assertTrue(entrypoints(healthy, "demo.Base301h#onEvt").isEmpty(),
+        "HEALTHY CONTROL: the same shape with both roots present "
+            + "suppresses via the strict retry (C2b's shape); facts: "
+            + healthy.frameworkFacts());
+  }
 }
+
 
