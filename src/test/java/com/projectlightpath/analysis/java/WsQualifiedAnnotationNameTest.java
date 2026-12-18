@@ -871,11 +871,13 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * CodeRabbit PR #325 (major) fold: a foreign qualified
+   * CodeRabbit PR #325 (major) fold + round-5 (CR-18): a foreign qualified
    * `@demo.Resource("x")` no longer mints `Resource:x` (the tier rule),
    * so the default-name enrichment must not compensate with
    * `ResourceDefault:` — the enrichment admits only canonical Resource
-   * occurrences (simple spellings keep the base behavior).
+   * occurrences, and a SIMPLE spelling counts only when its single-type
+   * import binds it to jakarta/javax.annotation.Resource (unbound and
+   * lookalike-bound spellings decline — the declared compact delta).
    */
   @Test
   void foreignQualifiedResourceDoesNotMintDefaultFamily() {

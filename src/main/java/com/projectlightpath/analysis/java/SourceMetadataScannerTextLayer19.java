@@ -154,13 +154,16 @@ static String typeHeader(SourceFile file) {
         }
       }
     }
-    // CodeRabbit PR #325 (major): a QUALIFIED foreign Resource no longer
-    // mints a `Resource:` family (the tier rule), so the suffix-matching
-    // `hasAnnotation` guard would ADD `ResourceDefault:` from a foreign
-    // annotation the base suppressed via its family. The default
-    // enrichment admits only canonical Resource occurrences; SIMPLE
-    // spellings keep the base behavior exactly (import binding stays the
-    // base's suffix semantics — the delta is qualified-spelling only).
+    // CodeRabbit PR #325 (major) + round-5 (CR-18): a QUALIFIED foreign
+    // Resource no longer mints a `Resource:` family (the tier rule), so
+    // the suffix-matching `hasAnnotation` guard would ADD
+    // `ResourceDefault:` from a foreign annotation the base suppressed
+    // via its family. The default enrichment admits only canonical
+    // Resource occurrences — a SIMPLE spelling counts only when its
+    // single-type import binds it to jakarta/javax.annotation.Resource
+    // (unbound and lookalike-bound spellings decline, a declared compact
+    // delta; a wildcard-bound simple spelling also declines, the arm-2
+    // parity residual — see hasCanonicalResourceAnnotation).
     if (hasCanonicalResourceAnnotation(file, annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
