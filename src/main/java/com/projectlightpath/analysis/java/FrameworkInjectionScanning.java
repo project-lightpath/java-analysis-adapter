@@ -243,6 +243,8 @@ final class FrameworkInjectionScanning {
         SourceFile file,
         String owner,
         java.util.Set<String> promotedTypes,
+        java.util.Set<String> producerEvidenceOwners,
+        java.util.function.BooleanSupplier witnessPointDefenses,
         boolean anonymousPosition) {
       if (framework != AnalysisContext.Framework.QUARKUS) {
         return true;
@@ -286,6 +288,27 @@ final class FrameworkInjectionScanning {
       }
       if (FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
           scanner, file, owner)) {
+        return true;
+      }
+      // #302 D2 (C7vvC): a producer-declaring NESTED owner is a real ArC
+      // bean — non-strict mode registers a class declaring an INSTANCE
+      // canonical producer as @Dependent even with NO bean-defining
+      // annotation (the arc-processor 3.40.1 receipt), so its @Inject
+      // members are real injections. The arm admits only when the
+      // bean-class shape holds (the K115 class: enums/local classes/
+      // abstract member classes/@Vetoed types never admit — the same
+      // isArcBeanClassShape the @Path arm consults) AND the evidence
+      // set names the owner (ownerTypeFor-keyed, the declaring class)
+      // AND the witness-point defenses do not veto (the anon belt,
+      // MintArbitration.witnessPointDefensesDecline — it vetoes, never
+      // admits; the mint-side static/final defenses stay verbatim at
+      // the mint). TOP-LEVEL owners never reach this arm: the early
+      // return above keeps componentOrPath authoritative for them (the
+      // 4950954399 ruling — follow-up filed, receipted in the plan).
+      if (producerEvidenceOwners.contains(owner)
+          && FrameworkEntrypointScanning.isArcBeanClassShape(
+              scanner, file, owner)
+          && !witnessPointDefenses.getAsBoolean()) {
         return true;
       }
       // #238 seed S5 (K121): a NESTED declaration annotated only

@@ -202,6 +202,63 @@ final class FrameworkBeanScanning {
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 
+    /**
+     * The producer-EVIDENCE owner set of the #302 C7vvC channel: the
+     * ownerTypeFor-keyed names of every type declaring an INSTANCE
+     * canonical producer. ArC non-strict mode registers such a class as
+     * a {@code @Dependent} bean even with NO bean-defining annotation
+     * (the first-hand arc-processor 3.40.1 receipt,
+     * BeanDeployment.findBeans: "Producer method found but %s has no
+     * bean defining annotation - using @Dependent") — so its
+     * {@code @Inject} members are real injections, and the member gate
+     * admits a NESTED owner in this set. Computed ONCE per model build
+     * (the promotionsFor precedent — a full files×methods pass, never
+     * per point). DECLARATION-SIDE granularity: the key is the
+     * method's TRUE declaring owner through the same
+     * {@code ownerTypeFor} normalization {@code injection.ownerType()}
+     * uses — never the outer file type (producers are non-inherited;
+     * the set is keyed by the declaring class, never candidateId).
+     * INSTANCE producers only (the receipt's findBeans arm — a STATIC
+     * producer never registers the class) and ANONYMOUS positions never
+     * enter (the K112 gate pair from {@link #addProducerCandidates},
+     * consulted directly). The producer predicate is the SAME
+     * {@link #isProducer} the candidate pass uses — never a transcribed
+     * copy (the drift rule).
+     */
+    static java.util.Set<String> producerEvidenceOwners(
+        SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
+      if (framework != AnalysisContext.Framework.QUARKUS) {
+        return java.util.Set.of();
+      }
+      java.util.Set<String> owners = new java.util.HashSet<>();
+      for (SourceFile file : scanner.files()) {
+        for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+          // The K112 anon gate pair, consulted directly (the candidate
+          // pass's own expressions — the drift rule).
+          if (SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                  file, SourceMetadataScanner.declarationStart(file, method.start()))
+              != null
+              || SourceMetadataScanner.anonymousTypeContaining(
+                  file, SourceMetadataScanner.declarationStart(
+                      file, method.start()))
+                  != null) {
+            continue;
+          }
+          // INSTANCE producers only (the ArC receipt): a static
+          // producer never registers the declaring class.
+          if (SourceMetadataScanner.hasModifier(
+              method.annotationBlock(), "static")) {
+            continue;
+          }
+          if (isProducer(scanner, framework, file, method)
+              && !method.returnType().isBlank()) {
+            owners.add(scanner.ownerTypeFor(file, method));
+          }
+        }
+      }
+      return java.util.Set.copyOf(owners);
+    }
+
     private static BeanCandidate producerCandidate(
         SourceMetadataScanner scanner,
         AnalysisContext.Framework framework,
