@@ -20102,13 +20102,26 @@ final class FrameworkEntrypointFactsTest {
     // helper-level scan cannot hit it.
     write(root, "demo/Outer345c.java", """
         package demo;
-        import jakarta.inject.Inject;
+        import jakarta.inject.*;
         public class Outer345c {
           public static class InjectCtor345 {
             \u0040Inject
             InjectCtor345(demo.Widget345 w) { }
             InjectCtor345(demo.Widget345 w, int count) { }
             InjectCtor345(String name) { }
+          }
+          // #340 CR4 (thread 4983002778 second finding): the foreign
+          // Inject namesake rejection control — a member type named
+          // Inject in the occurrence owner's scope shadows the
+          // on-demand import (JLS 6.4.1: a member type beats the
+          // wildcard), so the simple @Inject below never binds
+          // jakarta and three plain constructors leave the class
+          // ineligible.
+          public static class Shadowed345c {
+            \u0040interface Inject { }
+            Shadowed345c(demo.Widget345 w) { }
+            Shadowed345c(demo.Widget345 w, int count) { }
+            Shadowed345c(String name) { }
           }
         }
         """);
@@ -20173,7 +20186,23 @@ final class FrameworkEntrypointFactsTest {
             + "two unannotated parameterized overloads (#340 CR3, thread "
             + "4981861882) make a sole-plain-constructor or implicit "
             + "no-arg pass-through impossible, so the assertion fails if "
-            + "the @Inject recognition regresses");
+            + "the @Inject recognition regresses. #340 CR4 (thread "
+            + "4983002778 second finding): the import is now the "
+            + "jakarta.inject.* ON-DEMAND form — ArC still selects the "
+            + "@Inject constructor, so the ELIGIBILITY consult must "
+            + "resolve the wildcard binding (the registry-only "
+            + "constructor MINT keeps its explicit-import requirement)");
+    // #340 CR4 (thread 4983002778 second finding): the foreign
+    // namesake control — the member @interface Inject shadows the
+    // jakarta wildcard at Shadowed345c's scope (JLS 6.4.1: a member
+    // type beats the on-demand import), so its three plain
+    // constructors stay ineligible (load-bearing once the wildcard
+    // arm lands).
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, outer345c, "demo.Outer345c$Shadowed345c"),
+        "a member Inject namesake in scope shadows the jakarta "
+            + "wildcard — three plain ctors, none binds jakarta: "
+            + "ineligible");
   }
 
   /**
@@ -20376,6 +20405,15 @@ final class FrameworkEntrypointFactsTest {
             + "the static probe stays false (recognized by "
             + "extractImportedNames, declined via the explicit-foreign "
             + "conjunct)");
+    // #340 CR4 (thread 4983002794): the parser-RECOGNITION pin at the
+    // importedTypes layer — if the forward token scan ever DROPS the
+    // line, the fact-count assertions above still pass (the
+    // unparsed-import guard declines; the static probe stays false),
+    // so only this assertion discriminates.
+    assertEquals(List.of("a" + ".c".repeat(200) + ".Inject"),
+        SourceMetadataScannerTextLayer06.importedTypes("Inject", spaced),
+        "the parser RECOGNIZES the 200-spaced-dot ordinary import — "
+            + "importedTypes carries the full normalized name");
   }
 
   /**
@@ -21042,6 +21080,13 @@ final class FrameworkEntrypointFactsTest {
         "a NESTED constructor shape is never minted as a method "
             + "injection point through the wildcard arbiter; facts: "
             + injections);
+    // #340 CR4 (thread 4983002809): BOTH caller forms rejected — a
+    // future constructor mint that renders <init> must not slip past
+    // the method-shaped zero-count above.
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#<init>")).count(),
+        "the NESTED constructor shape is never minted under the "
+            + "<init> caller form either; facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Inner352#setValue")).count(),
         "a genuine nested METHOD still mints through the wildcard "
@@ -21524,6 +21569,7 @@ final class FrameworkEntrypointFactsTest {
         package p;
         public class Holder356p {
           protected static \u0040interface Inject { }
+          public static int Inject = 1;
         }
         """);
     write(root, "p/Host356p.java", """
@@ -21574,9 +21620,12 @@ final class FrameworkEntrypointFactsTest {
             + "vetoes; facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Host356n#widget")).count(),
-        "the CROSS-PACKAGE control stays inaccessible — the field-form "
-            + "reading stands and the admit survives (the k350 family "
-            + "twin); facts: " + injections);
+        "the CROSS-PACKAGE control stays inaccessible — the import "
+            + "binds the accessible FIELD (added #340 CR4, thread "
+            + "4983002817: without it the fixture names no accessible "
+            + "member from demo and the field-form reading went "
+            + "unexercised), never the protected type; the admit "
+            + "survives (the k350 family twin); facts: " + injections);
   }
 
   /**
@@ -21638,7 +21687,13 @@ final class FrameworkEntrypointFactsTest {
     write(root, "x/Holder357c.java", """
         package x;
         public class Holder357c {
-          public static \u0040interface jakarta { }
+          public static class jakarta {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
         }
         """);
     write(root, "demo/Outer357b.java", """
@@ -21696,6 +21751,31 @@ final class FrameworkEntrypointFactsTest {
         "a single-static import resolving to a MEMBER TYPE named like "
             + "the root shadows the qualified spelling; facts: "
             + injections);
+    // #340 CR4 (thread 4983002823): the fixture now RESOLVES — the
+    // imported Holder357c.jakarta carries the same nested
+    // enterprise.inject.Produces chain as the ordinary-import
+    // fixture — so the zero-count asserts a rejected VALID non-CDI
+    // annotation, not an unresolvable source. The predicate-level
+    // pin makes the rejection direct (the fact layer cannot
+    // discriminate a compile-suppression).
+    SourceMetadataScanner scanner357 = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer357c = scanner357.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer357c.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make357c =
+        SourceMetadataScanner.methods(outer357c).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner357, outer357c,
+            scanner357.ownerTypeFor(outer357c, make357c),
+            make357c.annotationBlock()),
+        "the producer PREDICATE declines the qualified "
+            + "@jakarta.enterprise.inject.Produces under the "
+            + "single-static member-TYPE root import (the source now "
+            + "resolves: the imported root names the holder's nested "
+            + "chain, never the CDI package)");
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Factory357d#dep")).count(),
         "an explicit CANONICAL import keeps the qualified spelling "
@@ -21751,5 +21831,438 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Elsewhere357d#gadget")).count(),
         "the out-of-scope control keeps minting; facts: "
             + registryInjections);
+  }
+
+  // ------------------------------------------------------------------
+  // #340 CodeRabbit round 4 (threads 4983002729-4983002823)
+  // ------------------------------------------------------------------
+
+  /**
+   * K358 (#340 CR4, thread 4983002729): a simple {@code @VetoedProducer}
+   * resolving through {@code import io.quarkus.arc.*;} VETOES the
+   * producer method — the owner grants no bean evidence, so its nested
+   * {@code @Inject} member mints nothing. The same shadowing rules as
+   * the explicit import apply: a member type named VetoedProducer in
+   * the owner's scope binds the simple spelling (JLS 6.4.1: a member
+   * type beats the on-demand import) and does NOT veto. A second
+   * on-demand package that could also supply the name does not disarm
+   * the veto (the decline-direction design decision: a dual-wildcard
+   * supply is ambiguous, and honoring the veto fabricates nothing).
+   */
+  @Test
+  void k358WildcardVetoedProducerHonorsTheVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k358/src/main/java");
+    write(root, "demo/Widget358.java", """
+        package demo;
+        public class Widget358 { }
+        """);
+    write(root, "demo/Gadget358.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget358 { }
+        """);
+    write(root, "demo/Outer358.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer358 {
+          public static class Host358 {
+            \u0040VetoedProducer
+            \u0040Produces
+            Widget358 make() { return null; }
+            \u0040Inject Gadget358 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer358Dual.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import com.example.other.*;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer358Dual {
+          public static class DualWildcard358 {
+            \u0040VetoedProducer
+            \u0040Produces
+            Widget358 make() { return null; }
+            \u0040Inject Gadget358 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer358b.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer358b {
+          public static class Host358b {
+            \u0040interface VetoedProducer { }
+            \u0040VetoedProducer
+            \u0040Produces
+            Widget358 make() { return null; }
+            \u0040Inject Gadget358 dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host358#dep")).count(),
+        "a simple @VetoedProducer bound through the on-demand "
+            + "io.quarkus.arc import grants NO producer evidence — the "
+            + "nested @Inject member mints nothing; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("DualWildcard358#dep")).count(),
+        "a second on-demand package does not disarm the wildcard veto "
+            + "(the decline-direction design decision: a dual-wildcard "
+            + "supply is ambiguous, honoring the veto fabricates "
+            + "nothing); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host358b#dep")).count(),
+        "a member type named VetoedProducer in the owner's scope "
+            + "shadows the on-demand import — the simple spelling binds "
+            + "the MEMBER (a different type with the same simple name), "
+            + "NOT the canonical veto, and the owner keeps its "
+            + "producer evidence; facts: " + injections);
+  }
+
+  /**
+   * K359 (#340 CR4, thread 4983002745): constructor declarations the
+   * METHOD pattern cannot see are still counted — a package-private
+   * constructor at column zero (no modifier, no leading whitespace
+   * before its name) and a constructor whose declared name contains
+   * `$`. Two such constructors leave the owner INELIGIBLE (ArC skips
+   * the class before producer discovery); a single one stays eligible
+   * in non-strict mode.
+   */
+  @Test
+  void k359ColumnZeroAndDollarNamedConstructorsCount() throws IOException {
+    Path root = quarkusRoot("quarkus-k359/src/main/java");
+    write(root, "demo/Widget359.java", """
+        package demo;
+        public class Widget359 { }
+        """);
+    write(root, "demo/ColZero359.java", """
+        package demo;
+        class ColZero359 {
+        ColZero359(demo.Widget359 w) { }
+        ColZero359(int n) { }
+        }
+        """);
+    write(root, "demo/Dollar359.java", """
+        package demo;
+        class Factory$359 {
+        Factory$359(demo.Widget359 w) { }
+        Factory$359(int n) { }
+        }
+        """);
+    write(root, "demo/Solo359.java", """
+        package demo;
+        class Solo$359 {
+        Solo$359(demo.Widget359 w) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile colZero = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("ColZero359.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.SourceFile dollar = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Dollar359.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.SourceFile solo = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Solo359.java"))
+        .findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, colZero, "demo.ColZero359"),
+        "two COLUMN-ZERO package-private parameterized constructors — "
+            + "ArC skips the class (no no-arg, no @Inject, two plain), "
+            + "so the owner grants no producer evidence");
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, dollar, "demo.Factory$359"),
+        "two $-NAMED parameterized constructors count — ArC skips the "
+            + "class; the $ never reaches the gate's name arithmetic "
+            + "(the declared TYPE name is the scan key)");
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, solo, "demo.Solo$359"),
+        "a single $-named plain constructor stays eligible in "
+            + "non-strict mode");
+  }
+
+  /**
+   * K360 (#340 CR4, thread 4983002754): a record's canonical
+   * constructor counts EXACTLY ONCE, whether implicit, compact, or
+   * explicit — an overloaded record counts the canonical beside the
+   * overload (two plain, ineligible), while a record with only its
+   * canonical constructor passes non-strict mode.
+   */
+  @Test
+  void k360RecordCanonicalConstructorCountsOnce() throws IOException {
+    Path root = quarkusRoot("quarkus-k360/src/main/java");
+    write(root, "demo/Widget360.java", """
+        package demo;
+        public class Widget360 { }
+        """);
+    write(root, "demo/Rec360.java", """
+        package demo;
+        record Overload360(String name) {
+          Overload360(int n) { this(""); }
+        }
+        record Solo360(String name) { }
+        record Zero360() { }
+        record Compact360(int x) {
+          Compact360 { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile rec = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Rec360.java"))
+        .findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, rec, "demo.Overload360"),
+        "the canonical constructor counts BESIDE the explicit "
+            + "overload — two plain parameterized constructors, ArC "
+            + "skips the record");
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, rec, "demo.Solo360"),
+        "a record with only its canonical constructor passes in "
+            + "non-strict mode (one plain parameterized constructor)");
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, rec, "demo.Zero360"),
+        "a zero-component record's canonical constructor is a NO-ARG "
+            + "constructor — eligible");
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, rec, "demo.Compact360"),
+        "the COMPACT canonical form counts once (never beside an "
+            + "implicit twin) — one plain parameterized constructor, "
+            + "non-strict eligible");
+  }
+
+  /**
+   * K361 (#340 CR4, thread 4983002762): an invocation statement
+   * `Factory();` inside another method never satisfies the no-arg
+   * constructor arm — the gate requires a constructor DECLARATION in
+   * the owner's body (a `{` body opener at the owner's member depth),
+   * not a matching name with a blank prefix. The genuine no-arg
+   * positive keeps admitting.
+   */
+  @Test
+  void k361InvocationStatementsNeverCountAsConstructors() throws IOException {
+    Path root = quarkusRoot("quarkus-k361/src/main/java");
+    write(root, "demo/Widget361.java", """
+        package demo;
+        public class Widget361 { }
+        """);
+    write(root, "demo/Outer361.java", """
+        package demo;
+        public class Outer361 {
+          public static class Factory361 {
+            Factory361(demo.Widget361 w) { }
+            Factory361(int n) { }
+            void Factory361() { }
+            void run() {
+              helper();
+              Factory361();
+            }
+            void helper() { }
+          }
+          public static class NoArg361 {
+            NoArg361() { }
+            NoArg361(demo.Widget361 w) { }
+          }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer361.java"))
+        .findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, outer, "demo.Outer361$Factory361"),
+        "the invocation `Factory361();` and the void namesake METHOD "
+            + "never arm the no-arg gate — two plain parameterized "
+            + "constructors leave the owner ineligible");
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, outer, "demo.Outer361$NoArg361"),
+        "an ACTUAL no-arg constructor beside a parameterized overload "
+            + "stays eligible (the genuine positive)");
+  }
+
+  /**
+   * K362 (#340 CR4, thread 4983002772): a comment-only parameter list
+   * `Factory(/* no args *&#47;)` counts as ZERO arguments — comments
+   * are stripped before the blank check. Controls: `Factory()` beside
+   * two parameterized overloads stays eligible; two parameterized
+   * alone stay ineligible.
+   */
+  @Test
+  void k362CommentOnlyParameterListsAreZeroArg() throws IOException {
+    Path root = quarkusRoot("quarkus-k362/src/main/java");
+    write(root, "demo/Widget362.java", """
+        package demo;
+        public class Widget362 { }
+        """);
+    write(root, "demo/Comment362.java", """
+        package demo;
+        class Comment362 {
+          Comment362(/* no args */) { }
+          Comment362(demo.Widget362 w) { }
+          Comment362(int n) { }
+        }
+        """);
+    write(root, "demo/Plain362.java", """
+        package demo;
+        class Plain362 {
+          Plain362(demo.Widget362 w) { }
+          Plain362(int n) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile comment = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Comment362.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.SourceFile plain = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Plain362.java"))
+        .findFirst().orElseThrow();
+    assertTrue(ArcVetoScanning.arcConstructorEligible(
+            scanner, comment, "demo.Comment362"),
+        "a comment-only parameter list is a NO-ARG constructor — the "
+            + "no-arg arm admits the owner beside two parameterized "
+            + "overloads (ArC sees a no-arg constructor and registers "
+            + "the bean)");
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, plain, "demo.Plain362"),
+        "the two-parameterized negative control stays ineligible");
+  }
+
+  /**
+   * K363 (#340 CR4, thread 4983002778 first finding): ArC 3.40.1
+   * checks {@code jakarta.inject.Inject} ALONE — a constructor marked
+   * {@code @javax.inject.Inject} is a PLAIN constructor for the
+   * eligibility gate (three plain ctors: ineligible). The shared
+   * INJECTION_MARKER row keeps its jakarta+javax identity for every
+   * mint consumer; the existing Jakarta positive control is k354's
+   * Inject354 (explicit import).
+   */
+  @Test
+  void k363JavaxInjectIsNotAnArcInjectionConstructor() throws IOException {
+    Path root = quarkusRoot("quarkus-k363/src/main/java");
+    write(root, "demo/Widget363.java", """
+        package demo;
+        public class Widget363 { }
+        """);
+    write(root, "demo/Outer363.java", """
+        package demo;
+        import javax.inject.Inject;
+        public class Outer363 {
+          public static class Javax363 {
+            Javax363(demo.Widget363 w) { }
+            Javax363(int n) { }
+            \u0040Inject
+            Javax363(String name) { }
+          }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer363.java"))
+        .findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.arcConstructorEligible(
+            scanner, outer, "demo.Outer363$Javax363"),
+        "@javax.inject.Inject is NOT an ArC injection constructor "
+            + "(ArC 3.40.1 checks the jakarta identity alone) — three "
+            + "plain parameterized constructors leave the owner "
+            + "ineligible");
+  }
+
+  /**
+   * K364 (#340 CR4, thread 4983002782): an annotation argument's
+   * braces never terminate the backward declaration-header scan —
+   * {@code public @SuppressWarnings({"unused"}) @interface Inject {}}
+   * keeps its {@code public} modifier for the cross-package access
+   * check (the import BINDS the member type and vetoes the wildcard
+   * admit), and the same-package private twin keeps its
+   * {@code private} (inaccessible, no veto — the opposite error
+   * within the same package).
+   */
+  @Test
+  void k364AnnotationArgumentBracesDoNotEndTheHeaderScan() throws IOException {
+    Path root = quarkusRoot("quarkus-k364/src/main/java");
+    write(root, "x/Widget364.java", """
+        package x;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget364 { }
+        """);
+    write(root, "x/Holder364.java", """
+        package x;
+        public class Holder364 {
+          public \u0040SuppressWarnings({"unused"}) \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder364p.java", """
+        package x;
+        public class Holder364p {
+          private \u0040SuppressWarnings({"unused"}) \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget364d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget364d { }
+        """);
+    write(root, "demo/Host364.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder364.Inject;
+        \u0040ApplicationScoped
+        public class Host364 {
+          \u0040Inject Widget364d widget;
+        }
+        """);
+    write(root, "x/Host364p.java", """
+        package x;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder364p.Inject;
+        \u0040ApplicationScoped
+        public class Host364p {
+          \u0040Inject Widget364 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host364#widget")).count(),
+        "the public modifier survives the annotation argument's "
+            + "braces — the cross-package single-static import BINDS "
+            + "the member annotation type and vetoes the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host364p#widget")).count(),
+        "the private modifier survives too — the same-package import "
+            + "cannot bind the private member type (JLS 6.6.1), the "
+            + "wildcard admit stands, and the OPPOSITE error (losing "
+            + "private and false-vetoing) is pinned; facts: "
+            + injections);
   }
 }
