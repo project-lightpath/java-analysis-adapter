@@ -18221,4 +18221,236 @@ final class FrameworkEntrypointFactsTest {
             + "(per-occurrence; the K196 lesson); candidates: "
             + candidateIds);
   }
+
+  // ------------------------------------------------------------------
+  // K148b/K176/K218/K158 (#302 D2/D3, the producer-evidence channel —
+  // C7vvC): an ArC non-strict-mode bean is a class declaring an INSTANCE
+  // @Produces with no bean-defining annotation (registered @Dependent —
+  // the first-hand arc-processor 3.40.1 receipt, BeanDeployment.findBeans
+  // "Producer method found but %s has no bean defining annotation - using
+  // @Dependent"). Its @Inject members are real injections; the evidence
+  // set is DECLARATION-SIDE (the ownerTypeFor-keyed declaring class,
+  // never the outer), INSTANCE-producer-only, and anonymous-gated.
+  // ------------------------------------------------------------------
+
+  /**
+   * K148b (#302 D2, RED on main): a producer-declaring NESTED bean with
+   * no bean-defining annotation is a real ArC {@code @Dependent} bean
+   * (C7vvC) — its {@code @Inject} members are real injections. The
+   * produced and injected types are DISTINCT (the K148 first-draft
+   * lesson: one type doubling as produced+injected materialized two
+   * candidate-paired facts at one point). Controls: a non-producer
+   * sibling nested class declines (K115 stands), and a STATIC producer
+   * never enters the evidence set (producers are instance members; the
+   * ArC receipt's findBeans arm) — both keep declining.
+   */
+  @Test
+  void k148bProducerDeclaringNestedBeanAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k148b/src/main/java");
+    write(root, "demo/Widget148b.java", """
+        package demo;
+        public class Widget148b { }
+        """);
+    write(root, "demo/Gadget148b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget148b { }
+        """);
+    write(root, "demo/Outer148b.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer148b {
+          public static class Factory148b {
+            \u0040Produces
+            Widget148b make() { return null; }
+            \u0040Inject Gadget148b gadget;
+          }
+          public static class Plain148b {
+            \u0040Inject Gadget148b gadget;
+          }
+          public static class StaticFactory148b {
+            \u0040Produces static Widget148b make() { return null; }
+            \u0040Inject Gadget148b gadget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory148b#gadget"))
+            .count(),
+        "the producer-declaring nested bean is a real ArC @Dependent bean "
+            + "(C7vvC) — its @Inject member is a real injection; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Plain148b#gadget"))
+            .count(),
+        "the non-producer sibling nested class is never a bean (K115 "
+            + "stands under the producer arm); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("StaticFactory148b#gadget"))
+            .count(),
+        "a STATIC producer never enters the evidence set (instance "
+            + "producers only, the ArC receipt); facts: " + injections);
+  }
+
+  /**
+   * K176 (#302 D2, RED on main): the producer arm receives the member's
+   * TRUE declaring owner — a producer-declaring nested bean declared
+   * AFTER another nested type still admits (the ownerTypeFor/typeContaining
+   * normalization the evidence set keys on; a raw extraction start would
+   * anchor on the preceding nested type and mis-attribute).
+   */
+  @Test
+  void k176PostOuterNestingProducerOwnerResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k176/src/main/java");
+    write(root, "demo/Widget176.java", """
+        package demo;
+        public class Widget176 { }
+        """);
+    write(root, "demo/Gadget176.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget176 { }
+        """);
+    write(root, "demo/Outer176.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer176 {
+          public static class First176 { }
+          public static class Factory176 {
+            \u0040Produces
+            Widget176 make() { return null; }
+            \u0040Inject Gadget176 gadget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory176#gadget"))
+            .count(),
+        "the producer arm receives the TRUE declaring owner (the "
+            + "declarationStart normalization) — the post-outer nested "
+            + "factory admits; facts: " + injections);
+  }
+
+  /**
+   * K218 (#302 D2, RED on main): the QUALIFIED spaced spelling
+   * {@code @jakarta . enterprise . inject . Produces} names the real
+   * annotation (JLS 6.5.2 / the #300 ws-qualified resolution) — the
+   * producer evidence counts it exactly like the compact simple form
+   * with its canonical import.
+   */
+  @Test
+  void k218SpacedQualifiedProducerCountsAsEvidence() throws IOException {
+    Path root = quarkusRoot("quarkus-k218/src/main/java");
+    write(root, "demo/Widget218.java", """
+        package demo;
+        public class Widget218 { }
+        """);
+    write(root, "demo/Gadget218.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget218 { }
+        """);
+    write(root, "demo/Outer218.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        public class Outer218 {
+          public static class Factory218 {
+            \u0040jakarta . enterprise . inject . Produces
+            Widget218 make() { return null; }
+            \u0040Inject Gadget218 gadget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory218#gadget"))
+            .count(),
+        "the spaced QUALIFIED @jakarta.enterprise.inject.Produces counts "
+            + "as producer evidence (the #300 ws-qualified resolution); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K158 (#302 D3, RED on main — the instance arm): the witness-point
+   * defenses HOLD under the producer arm: a producer-declaring nested
+   * bean's STATIC {@code @Inject} field never mints (the mint-side
+   * static defense, InjectionMemberScanning, stays verbatim — the
+   * producer arm admits the OWNER, never its static members), and an
+   * ANONYMOUS producer never enters the evidence set (the K112 anon
+   * gate at the producer walk — an anonymous class is never a bean).
+   */
+  @Test
+  void k158StaticDefensesHoldUnderTheProducerArm() throws IOException {
+    Path root = quarkusRoot("quarkus-k158/src/main/java");
+    write(root, "demo/Widget158.java", """
+        package demo;
+        public class Widget158 { }
+        """);
+    write(root, "demo/Gadget158.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget158 { }
+        """);
+    write(root, "demo/Outer158.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer158 {
+          public static class Factory158 {
+            \u0040Produces
+            Widget158 make() { return null; }
+            \u0040Inject Gadget158 gadget;
+            \u0040Inject static Gadget158 staticGadget;
+          }
+          java.util.function.Supplier<Widget158> anon() {
+            return new java.util.function.Supplier<>() {
+              \u0040Produces
+              Widget158 anonMake() { return null; }
+            };
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory158#gadget"))
+            .count(),
+        "the instance member of the producer-declaring bean admits "
+            + "(C7vvC); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory158#staticGadget"))
+            .count(),
+        "the STATIC member never mints under the producer arm (the "
+            + "mint-side defense holds — CDI 4.1 §3.6); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("anonMake"))
+            .count(),
+        "an ANONYMOUS producer never enters the evidence set (the K112 "
+            + "anon gate — an anonymous class is never a bean); facts: "
+            + injections);
+  }
 }
