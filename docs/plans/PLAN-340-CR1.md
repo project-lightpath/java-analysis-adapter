@@ -1192,36 +1192,36 @@ extension with e2e blast radius — the K119 load-bearing over-approximation
 
 | row | requirement | location | probe | result |
 |---|---|---|---|---|
-| R18a | namesake METHOD (return type) never a ctor | ArcVetoScanning.constructorShapedMember + gate | k354 MethodsOnly assertTrue | (fill) |
-| R18b | `void Factory()` sets no flag | same | k354 VoidMethod assertFalse | (fill) |
-| R18c | generic + bounded ctors still counted | same (type-param strip) | k354 Generic/Bounded assertFalse | (fill) |
-| R19a | @Autowired-only ctor ineligible | Inject-only surfaceDeclared consult | k354 Autowired assertFalse | (fill) |
-| R19b | @Resource-only ctor ineligible | same | k354 Resource assertFalse | (fill) |
-| R19c | @Inject ctor eligible; 3-marker field/method unchanged | same | k354 Inject assertTrue + k344 green | (fill) |
-| R20a | mixed field keeps ResourceDefault | MintArbitration.wildcardResourceAdmitted + InjectionMemberScanning field site | k355 | (fill) |
-| R20b | mixed setter (Autowired+Resource) keeps it | method site | k355 | (fill) |
-| R20c | explicit Inject + wildcard Resource keeps it | same (registry-path arm) | k355 | (fill) |
-| R20d | shadowed Resource: no default, point mints | same | k355 own-root control | (fill) |
-| R21a | interface-owned member implicitly public | MintArbitration.staticImportableMemberType immediate-owner arm | k356 | (fill) |
-| R21b | class-owned package-private cross-package still inaccessible | same | k350n (fixture-fixed) | (fill) |
-| R22a | same-package protected accessible | samePackage && !private | k356p | (fill) |
-| R22b | cross-package protected/package-private rejected | same | k356p control | (fill) |
-| R23a | nested @interface implicitly static | type.kind() arm | k356s | (fill) |
-| R24a | U+203F part / U+2163 start | javaJavaIdentifier* classes | S-cell | (fill) |
-| R24b | first-dot-spaced 65-dot recognized, all matchers | forward token scan (possessive, unbounded) | S-cell + k347 static pin | (fill) |
-| R24c | 200 spaced dots recognized (message updated) | same | k347 Spaced arm | (fill) |
-| R24d | no-backtracking rejected shapes | possessive token alternation | @Timeout(20) cell + spaced variants | (fill) |
-| R24e | `.*` on-demand only; static-on-demand dropped; malformed dropped→guard | star-free explicit/static segments | k202/k202b + new k347 arm | (fill) |
-| R24f | U+0301 accepted, never collapsed | capture+normalize | k198/k346 + S-cell | (fill) |
-| R25a | single-type imported root shadows | QualifiedCanonicalResolution imported-root arms | k357 | (fill) |
-| R25b | single-static member-type root shadows | same (staticImportShadowsSimpleName reuse) | k357c | (fill) |
-| R25c | field-only static root kept canonical | same (field form never binds) | k357b | (fill) |
-| R25d | package root stays canonical (incl. explicit canonical import) | same | k357d + k351 family green | (fill) |
-| R26a | k343 real producer to veto | FrameworkEntrypointFactsTest k343 | 1-fact assertion | (fill) |
-| R26b | k345 @Inject ctor necessary | k345 +2 overloads | helper assertTrue discriminates | (fill) |
-| R26c | k347 recognition pin (fails when dropped) | staticImportShadowsSimpleName direct | helper assertTrue | (fill) |
-| R26d | k350n accessible field | Holder350n +public static int Inject | 1-fact pin | (fill) |
-| R26e | k352c `<init>` constructor fact | k352c assertion | RED probe → (fill: fixed or ESCALATED) |
+| R18a | namesake METHOD (return type) never a ctor | ArcVetoScanning.memberIsConstructorShaped + arcConstructorEligible | k354 MethodsOnly assertTrue | GREEN (RED pre-fix): eligible post-fix, 0.06s; the boundary-token strip probed (first draft false-admitted via k345 TwoPlainCtors) |
+| R18b | `void Factory()` sets no flag | same | k354 VoidMethod assertFalse | GREEN (RED pre-fix): ineligible post-fix |
+| R18c | generic + bounded ctors still counted | same (balanced type-param strip) | k354 Generic/Bounded assertFalse | GREEN: both ineligible (2 ctors) post-fix |
+| R19a | @Autowired-only ctor ineligible | Inject-only surfaceDeclared consult | k354 Autowired assertFalse | GREEN (RED pre-fix): 2 plain ctors stay ineligible |
+| R19b | @Resource-only ctor ineligible | same | k354 Resource assertFalse | GREEN (RED pre-fix) |
+| R19c | @Inject ctor eligible; 3-marker field/method unchanged | same | k354 Inject assertTrue + k344 green | GREEN: eligible post-fix; k344/k345 green in the full lane |
+| R20a | mixed field keeps ResourceDefault | MintArbitration.wildcardResourceAdmitted + InjectionMemberScanning field site | k355 field arm | GREEN (RED pre-fix): Resource:inventory present |
+| R20b | mixed setter (Autowired+Resource) keeps it | method site | k355 setter arm | GREEN (RED pre-fix): Resource:inventory present |
+| R20c | explicit Inject + wildcard Resource keeps it | same (registry-path arm) | k355 ExplicitInject355 | GREEN (RED pre-fix): Resource:inventory present |
+| R20d | shadowed Resource: no default, point mints | same | k355s own-root control | GREEN: 1 fact, no Resource: prefix |
+| R21a | interface-owned member implicitly public | MintArbitration.staticImportableMemberType immediate-owner arm (enclosingTypeIsInterface) | k356 Host356 | GREEN (RED pre-fix): 0 facts, veto armed |
+| R21b | class-owned package-private cross-package still inaccessible | same | k350n (fixture-fixed: +public static int Inject) | GREEN: Host350n 1 fact (the field-import pin, thread 4981861904) |
+| R22a | same-package protected accessible | samePackage && !private | k356p Host356p | GREEN (RED pre-fix): 0 facts |
+| R22b | cross-package protected/package-private rejected | same | k356n cross-package control | GREEN: 1 fact (field-form reading stands) |
+| R23a | nested @interface implicitly static | `"interface".equals(type.kind())` arm | k356s Host356s | GREEN (RED pre-fix): 0 facts |
+| R24a | U+203F part / U+2163 start | \p{javaJavaIdentifierStart/Part} in all four matchers | S-cell javaIdentifierClassesAndForwardTokenScan | GREEN (RED pre-fix): both captured |
+| R24b | first-dot-spaced 65-dot recognized, all matchers | forward token scan (possessive, unbounded) | S-cell + k347 staticImportShadowsSimpleName TRUE pin | GREEN (RED pre-fix): explicit/CDI/on-demand/static arms all parse; k347 pins |
+| R24c | 200 spaced dots recognized (message updated) | same | k347 Spaced347 arm | GREEN: 0 facts via the recognized foreign binding; the k353u-style direct probes re-affirm |
+| R24d | no-backtracking rejected shapes | possessive token alternation, disjoint classes | tightDotHangClass @Timeout(20) incl. spaced/dangling 2000-twins | GREEN: cell 0.062s (RED pre-fix: spaced on-demand arm hung-class dropped) |
+| R24e | `.*` on-demand only; static-on-demand dropped; malformed dropped→guard | star-free explicit/static segments | S-cell + k347 Malformed347 arm | GREEN: extractImportedNames empty on `.*` and static lines; Malformed347 0 facts via the guard; k202/k202b green in lane |
+| R24f | U+0301 accepted, never collapsed | capture+normalize | S-cell distinctness assert + k346 | GREEN: cafe\u0301 and café both captured, distinct |
+| R25a | single-type imported root shadows | QualifiedCanonicalResolution.importedTypes arm | k357 Factory357 | GREEN (RED pre-fix): 0 facts |
+| R25b | single-static member-type root shadows | same (staticImportShadowsSimpleName reuse) | k357c Factory357c | GREEN (RED pre-fix): 0 facts |
+| R25c | field-only static root kept canonical | same (field form never binds) | k357b Factory357b | GREEN: 1 fact |
+| R25d | package root stays canonical (incl. explicit canonical import) | same | k357d + k351 family | GREEN: 1 fact under the canonical import; k351 family green (registry + both collectors share the helper) |
+| R26a | k343 real producer to veto | k343 Carrier343 (@VetoedCarrier343(@VetoedProducer) beside direct @Produces) | 1-fact assertion | GREEN: Carrier343#gadget 1 (discriminating — a nested-value veto mistake would drop it to 0) |
+| R26b | k345 @Inject ctor necessary | k345 InjectCtor345 +2 plain overloads | helper assertTrue | GREEN: eligible post-fix; a lost @Inject recognition flips it to 3-plain ineligible |
+| R26c | k347 recognition pin (fails when dropped) | MintArbitration.staticImportShadowsSimpleName direct | k347 helper pins (TRUE for Dots347, FALSE for Spaced347) | GREEN: both pinned |
+| R26d | k350n accessible field | Holder350n +public static int Inject | Host350n 1-fact pin | GREEN: the import binds the field; the package-private annotation stays non-shadowing |
+| R26e | k352c `<init>` constructor fact | k352c assertion | RED PROBE (run 2026-12-18): ZERO `demo.Outer352c$Inner352c#<init>` facts exist — only the method-shaped `Inner352c#Inner352c` double-mint fact (injectionKind=method); the nested-constructor mint keys on file.simpleTypeName() and does not fire for nested owners. **ESCALATED to the owner** (the bot's ask requires the PLAN-340-CR1-receipted latent-defect fix; not built mid-round per the loop-shape rule). The method-shaped assertion kept green with the probe receipted inline |
 
 Stale-prose audit list: ArcVetoScanning.arcConstructorEligible javadoc
 (Inject-only + constructor shape), MintArbitration
@@ -1241,3 +1241,48 @@ closed), JavacFrameworkQualifierFamilies.injectionQualifiers javadoc
 reviews and the fresh-eyes pass are self-performed at this session's
 depth (nested dispatch refused); every claim re-verified by run or
 grep; the parent session should re-run or waive.
+
+### Round-3 fresh-eyes pass (self-performed, same depth deviation as rounds 1-2)
+
+Re-read both bot fields per thread against the cumulative diff, then
+the adversarial sweep over the round's own changes:
+
+1. **Regex complexity (R24):** the four matchers are possessive
+   end-to-end with segment classes DISJOINT from `\s`/`.`/`*` — no
+   ambiguity for backtracking to exploit; the failing match is one
+   linear pass, probe-observed (tightDot incl. the new spaced/dangling
+   2000-segment twins, 0.062s under @Timeout(20)).
+2. **Data-integrity edges:** the imported-root arm cannot fire on the
+   canonical spelling's own import (`import jakarta...Vetoed;` never
+   ends `.root`, k357d control pins 1 fact); the static arm's
+   unresolved-holder veto is the receipted decline-direction residual
+   (k349 family green). The Resource decision keeps every shadow
+   conjunct (k355s own-root control: shadowed Resource drops the
+   default, point still mints).
+3. **Sibling patterns:** constructor enumeration for eligibility has
+   one site; per-marker decisions derived from the admitting row had
+   exactly the two mint sites (the wildcard-evidence marker stays
+   row-derived BY DESIGN — it reports what admitted); the
+   accessibility predicate is one helper; the root-shadow consumers
+   all share the one helper; the four import matchers changed
+   together (the PACKAGE/TYPE patterns already used Java's classes).
+   `hasOnDemandImport`'s non-cacheable compact-spelling fallback is
+   the receipted PRE-EXISTING residual (unchanged this round).
+4. **Stale prose:** unparsedImportMentions and the
+   SINGLE_STATIC_IMPORT javadoc still cited the {0,64} bound — fixed
+   (REFACTOR_340_CR3_1); k347 fixture comments and the Spaced347
+   message updated; the QualifiedCanonicalResolution residuals
+   sentence updated; ArcVetoScanning/InjectionMemberScanning/
+   JavacFrameworkQualifierFamilies javadocs updated for their new
+   semantics.
+5. **Test hygiene:** every new cell was observed RED pre-fix or pins
+   a discriminating control (k343's 1-fact assertion flips on a veto
+   mistake; k357b/k356n flip on an over-firing arm; the k347
+   recognition pin flips on a parser dropout). No save/restore state,
+   no leak pins.
+6. **Loop-shape check:** no NEW Major-class defect disclosed by this
+   round's changes. The one Major-shaped gap surfaced (k352c's missing
+   nested `<init>` mint) is PRE-EXISTING, round-1-receipted, and is
+   ESCALATED rather than built.
+7. Verdict: 12 of 13 threads closed with >90 confidence; thread
+   4982254453 (k352c) ESCALATED with the probe evidence.
