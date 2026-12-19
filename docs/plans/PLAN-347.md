@@ -442,6 +442,39 @@ documented here per AGENTS). TWO pre-existing stale baseline entries
 finding already absent from main's PMD report) were LEFT UNTOUCHED —
 not this change's entries; surfaced to the owner at PR time.
 
+## 8. The CodeRabbit round on PR #348 — the resolution row (the
+## coderabbit-review-loop discipline; the only finding, comment
+## 4985903378, WBR:832)
+
+**CR-1 (Minor, Functional Correctness — superclass-name resolution
+ignores in-scope type parameters). VALID, fixed.** The interleaving
+exposed a window main's 2b-first order had masked: when a level's
+extends clause names a TYPE PARAMETER in scope there (the level's
+OWN clause — probe CR2 — or any ENCLOSING level's — probe CR3; both
+javac-error as "unexpected type", the tp outranking the single-type
+import), `fullUniverseTypeFile` still resolved the spelling through
+imports/same-package, and a resolved class declaring a member of the
+annotation's name minted a definite SHADOWED over the error-typed
+site (main answered the 2b NAMESAKE marker — the interleave's
+correct ordering made the fabrication reachable). Fix: the
+resolution abstains when the spelling names an in-scope tp —
+INTERLEAVED per level inside the lexical rung, matching the JLS
+order at the extends clause (probed): the level's OWN clause first
+(CR2 — the innermost scope), then per enclosing level member(k) >
+tp(k) > inherited(k) — so an enclosing MEMBER named like the tp
+still binds legally (CR4: javac binds `demo.OuterM$Tp$Path` — no
+over-decline residual) while tp(k) blocks every farther consult
+(the multi-level exotic: tp at an inner level beats a same-named
+member at a farther level — the flat-set form would mis-bind it);
+an unestablishable clause set (unparsable clause, local level,
+ambiguous name match) abstains likewise — fail closed throughout,
+the 2b discipline. The control (the bot's own requirement): a REAL
+superclass beside an enclosing tp of a different name keeps the
+SHADOWED — a blanket tp block fails the cell. Cells (WIMRT, the
+rung-4 family): the enclosing-tp window (RED against the pre-fix
+tree: SHADOWED; UNPROVABLE marker on main and post-fix), the own-tp
+arm, and the real-superclass control.
+
 ## 7. Risks / confidence
 
 - The interleave is the load-bearing change; its order is

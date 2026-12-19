@@ -771,6 +771,17 @@ final class WildcardBindingUniverse {
       // is T-6's (PLAN-319 §2.3(i)); fail closed.
       return TypeResolution.abstainOf();
     }
+    // CR-1 (the CodeRabbit round on PR #348, PLAN-347 §8): the
+    // level's OWN type-parameter clause is the INNERMOST name set in
+    // scope at its extends clause (probed CR2: javac errors
+    // "unexpected type" — a type variable is not a superclass, and
+    // the tp outranks the single-type import). A spelling naming it
+    // error-types the site: resolving it to an imported/
+    // same-package class would mint a fabricated binding — ABSTAIN,
+    // fail closed (an unestablishable clause set abstains likewise).
+    if (spellingNamesLevelTypeParameter(file, level, spelling)) {
+      return TypeResolution.abstainOf();
+    }
     TypeResolution lexical =
         lexicalScopeType(scanner, file, level, spelling, inProgress);
     if (lexical.abstain() || lexical.resolved() != null) {
@@ -834,6 +845,19 @@ final class WildcardBindingUniverse {
         return TypeResolution.hitOf(direct);
       }
       if (declaredMemberAmbiguous(file, enclosingDeclared, spelling)) {
+        return TypeResolution.abstainOf();
+      }
+      // CR-1 interleaved (the CodeRabbit round on PR #348): at the
+      // extends clause the JLS order per enclosing level is
+      // member(k) > tp(k) > inherited(k) — the member consult above
+      // still binds when a same-named member shadows the tp (probed
+      // CR4: javac binds demo.OuterM$Tp$Path), and the tp blocks
+      // every FARTHER consult (the multi-level exotic: a tp at an
+      // inner level outranks a same-named member at a farther level)
+      // — never falling through to an import or a package namesake
+      // over the error-typed site.
+      if (spellingNamesLevelTypeParameter(
+              file, enclosingDeclared, spelling)) {
         return TypeResolution.abstainOf();
       }
       TypeResolution inherited = enclosingInheritedScopeType(scanner, file,
@@ -972,6 +996,44 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file, String spelling) {
     return !WildcardBindingResolution.singleStaticImportReasons(
             file, spelling).isEmpty();
+  }
+
+  /**
+   * CR-1 (the CodeRabbit round on PR #348, PLAN-347 §8): true when
+   * the extends spelling names a TYPE PARAMETER of the given level —
+   * its own clause is in scope at its extends clause (probed CR2;
+   * the enclosing levels' clauses are consulted by the per-level
+   * interleave in {@link #lexicalScopeType}, probed CR3) — or when
+   * the clause set is UNESTABLISHABLE (an unparsable clause, a
+   * LOCAL level — its chain cannot be proven, an AMBIGUOUS name
+   * match — every matching declaration is checked, fail closed):
+   * the resolution must ABSTAIN, never resolving the spelling over
+   * the error-typed site. A level whose declaration is not found is
+   * behaviorally EMPTY (the third-state precedent — unreachable for
+   * declared levels under containment).
+   */
+  private static boolean spellingNamesLevelTypeParameter(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    String masked = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        continue;
+      }
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
+        return true;
+      }
+      Set<String> names =
+          JavacTypeParameterClause.typeClauseNames(masked, type);
+      if (names == null || names.contains(spelling)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

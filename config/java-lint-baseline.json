@@ -148,11 +148,6 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "2015dff637ae5cb9bd7027f71cd5f4817add294a095941652af9428be98d52a6",
-        "rationale": "#347: the rung-3/4/5 universe machinery; #347 DELETED inheritedMemberAdjudication (folded into WildcardBindingResolution's interleaved loop), shifting the class metric DOWN from its #319-era baselined value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
-      },
-      {
-        "classification": "intentional",
         "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
         "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
       },
@@ -163,13 +158,18 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "c886815c81fbc74d216b584f9386fb86b29bc0db0b390b014d465013a354a793",
-        "rationale": "#347: the rung-3/4/5 universe machinery; #347 DELETED inheritedMemberAdjudication (folded into WildcardBindingResolution's interleaved loop), shifting the class metric DOWN from its #319-era baselined value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
       },
       {
         "classification": "intentional",
-        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
-        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
       }
     ],
     "includeTests": false,
