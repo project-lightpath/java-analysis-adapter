@@ -989,7 +989,7 @@ final class WildcardTypeParameterClauseTest {
    * abstain.
    */
   @Test
-  void annotatedClauseStripBoundaryFamily() {
+  void annotatedClauseStripBoundaryFamily() throws IOException {
     // The parsing family (null on main — the over-decline this
     // issue closes).
     Assertions.assertEquals(Set.of("T"),
@@ -1043,6 +1043,25 @@ final class WildcardTypeParameterClauseTest {
         JavacTypeParameterClause.clauseNames("@Mark(1 < 2)"),
         "the EMPTY tail after balanced args abstains (the same null"
             + " class through the post-argument arm)");
+    // The CLASS-ARM sibling pin (the plan's cell-7 promise — the
+    // round-1 reviews' fold): the widened strip reaches typeClauseNames
+    // identically; the two-name clause with the argument-carrying
+    // annotation parses BOTH names.
+    Path classArmRoot = root("strip-class-arm");
+    write(classArmRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage<@Mark(1 < 2) T, Path> {\n"
+            + "  @java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
+            + " @interface Mark { boolean value() default true; }\n"
+            + "}\n");
+    SourceMetadataScannerState.SourceFile classArmFile =
+        scannerFile("strip-class-arm", classArmRoot, "demo.Usage");
+    Assertions.assertEquals(Set.of("T", "Path"),
+        classClauseNames(classArmFile, "demo.Usage"),
+        "the class arm's two-name clause with the argument-carrying"
+            + " annotation parses both names (the strip is shared by"
+            + " both clause arms)");
   }
 
   /**

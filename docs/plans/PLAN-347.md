@@ -93,7 +93,16 @@ has NO local guard, so the loop must carry it explicitly). Pinned by
    (hoisted from the walk, unchanged semantics): skipped at level 0 of
    a header occurrence under rung 4's key
    (`site.inheritedHeaderScoped()`); SHADOWED ⇒ definite SHADOWED,
-   BREAK; UNPROVABLE ⇒ collect; clear ⇒ continue.
+   BREAK; UNPROVABLE ⇒ collect; clear ⇒ continue. **The tp-abstain
+   skip (the implementation-review fold): a level whose class clause
+   is UNPARSEABLE never consults that level's inherited verdict —
+   main consulted it regardless, minting a definite SHADOWED the
+   unparseable clause could refute (a hidden tp namesake makes the
+   site error-typed, the member NOT the binding); the skip is the
+   fail-closed direction and JLS-order-correct (tp(i) outranks
+   inherited(i)), RECEIPTED here as a deliberate divergence from
+   main's order (observable only as SHADOWED-unmarked ⇒
+   UNPROVABLE-marker on a shape no cell pins).**
 
 Loop edges: owner blank ⇒ no loop (the method arm already ran;
 identical to main). chain NULL (ambiguous) ⇒ collect the flag, fall
@@ -126,6 +135,7 @@ scratch dir, this session):**
 | P-2b-scope (PLAN-319) | method tp / owner tp at own header | ERROR | method clause first; owner tp header-blind |
 | Pm (review round) | method tp vs member(owner) | ERROR (`Path cannot be converted to Annotation`, method clause wins) | method clause before the whole loop |
 | P6b (this plan's probe list) | member(i) vs same-CU top-level namesake | member wins (JLS 6.4.1 nesting — probed at implementation, §3 cell 10) | member(i) before the arm's topLevelNamesake |
+| P-mi (the implementation reviews' fold, probed twice by reviewers and first-party: javap binds `demo.Usage$Path`) | member(i) vs inherited(i) at the SAME level | `demo.Usage$Path` (the own member) | member(i) before inherited(i); verdict-unobservable at the ladder (both SHADOWED), receipted here rather than a non-discriminating cell — the cell-10 precedent |
 
 The loop order (member(i) → tp(i) → inherited(i), levels innermost
 first) satisfies every cell. javap receipts in the session log; the
@@ -393,6 +403,11 @@ namesake — no unsanctioned flip exists today.
   receipt rides the §3 cell-10 commit.
 - Every new boundary cell asserts by run (AGENTS: never by
   inspection).
+- The fresh-eyes round's keyword receipt: `clauseNames("@A extends")`
+  yields `{extends}` — the identifier check accepts Java keywords.
+  PRE-EXISTING behavior (the old regex shared it), unreachable from
+  compilable sources, fail-closed direction unaffected; receipted so
+  a later reviewer does not misfile it as a #347 regression.
 
 ## 5. Sequencing / disjointness with #346
 

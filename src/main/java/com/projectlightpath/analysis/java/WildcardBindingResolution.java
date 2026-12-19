@@ -260,9 +260,10 @@ final class WildcardBindingResolution {
     // UNPROVABLE with the marker, never the arm's PROVEN and never a
     // member shadow; an unparseable clause COLLECTS the abstention
     // (the M-1 sentinel mapping: no clause ⇒ empty; failed parse ⇒
-    // abstain — never conflated). The early return and the
-    // arm-degrade exit below are the only returns that bypass the
-    // poison wrapper (both UNPROVABLE — nothing to degrade).
+    // abstain — never conflated). The TWO UNPROVABLE early returns
+    // (the method-clause NAMESAKE here and the chain NAMESAKE below)
+    // and the arm-degrade exit are the only returns that bypass the
+    // poison wrapper (all UNPROVABLE — nothing to degrade).
     TypeParameterState methodClause =
         methodClauseState(file, simpleName, site.method());
     if (methodClause == TypeParameterState.NAMESAKE) {
