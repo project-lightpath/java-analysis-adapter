@@ -456,18 +456,32 @@ final class WildcardBindingSuppliers {
     if (stripped.indexOf('{') >= 0 || stripped.indexOf('}') >= 0) {
       return false;
     }
-    // The CodeRabbit round on #350 (P-k24): the `static` token and
-    // the candidate must share ONE field declaration — `static
-    // class Foo {} public int unused, Path;` rides Foo's
-    // braceless body onto the INSTANCE field's comma declarator
-    // (the candidate's own segment starts after the comma and is
-    // clean). A declaration BODY's `{` (a class body, an
-    // initializer block) never follows `=`, `{`, `,`, or `]` — an
-    // initializer's array braces always do (`= {1}`, `{{1}}`,
-    // `{ {1}, {2} }`, `new int[]{1}`; the `]{`-preceded form is
-    // the array-creation shape, safe-direction receipted). The
-    // window runs through the annotation-group strip first (the
-    // round-3 discipline).
+    // The verifier round on the #350 folds: angle brackets are
+    // UNTRACKED by the depth walk (a `<` never opens a tracked
+    // scope), so the P-k25 `,`-terminator let a TYPE-ARGUMENT
+    // occurrence (`static Map<Path, String> m;`) pass as a
+    // declarator — a run-verified false DEFINITE. A field
+    // declarator's own segment prefix never needs `<` or `>`:
+    // generics-typed fields (`static Map<String, int[]> Path;`)
+    // reject fail-closed (lost precision, receipted in PLAN-320
+    // §9b) — the safe direction over the untracked-scope class.
+    if (stripped.indexOf('<') >= 0 || stripped.indexOf('>') >= 0) {
+      return false;
+    }
+    // The CodeRabbit round on #350 (P-k24) + the verifier round:
+    // the `static` token and the candidate must share ONE field
+    // declaration — `static class Foo {} public int unused,
+    // Path;` rides Foo's braceless body onto the INSTANCE field's
+    // comma declarator (the candidate's own segment starts after
+    // the comma and is clean). A declaration BODY's `{` (a class
+    // body, an initializer block) never follows `=`, `{`, `,`,
+    // `]`, or `)` — an initializer's braces always do (`= {1}`,
+    // `{{1}}`, `{ {1}, {2} }`, `new int[]{1}`, and the
+    // verifier's anonymous-class shape `= new Object(){...}`;
+    // the `){`-preceded METHOD body is guarded by the segment
+    // clean check's `(` rejection — a method's parameter list
+    // always carries one). The window runs through the
+    // annotation-group strip first (the round-3 discipline).
     String window =
         stripAnnotationGroups(masked.substring(staticAt, nameAt));
     for (int index = window.indexOf('{'); index >= 0;
@@ -481,7 +495,8 @@ final class WildcardBindingSuppliers {
           || (window.charAt(before) != '='
               && window.charAt(before) != '{'
               && window.charAt(before) != ','
-              && window.charAt(before) != ']')) {
+              && window.charAt(before) != ']'
+              && window.charAt(before) != ')')) {
         return false;
       }
     }
@@ -665,13 +680,14 @@ final class WildcardBindingSuppliers {
         && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    // The CodeRabbit round on #350 (P-k25): trailing dimensions
-    // tolerate whitespace INSIDE the pair (`Path [ ]`), and a
-    // COMMA ends a declarator (`static int Path, other;` — the
-    // earlier declarator is still a field). The paren/brace
-    // guards live in the segment checks; a name inside an
-    // initializer's parentheses carries `=`/`(` in its segment
-    // and never reaches the qualifier read.
+    // The CodeRabbit round on #350 (P-k25) + the verifier round:
+    // trailing dimensions tolerate whitespace INSIDE the pair
+    // (`Path [ ]`), and a COMMA ends a declarator (`static int
+    // Path, other;` — the earlier declarator is still a field).
+    // The segment checks guard the qualifiers: an initializer's
+    // argument carries `=`/`(` in its segment, a TYPE-ARGUMENT
+    // occurrence carries `<`/`>` — neither reaches the modifier
+    // read.
     while (after < masked.length() && masked.charAt(after) == '[') {
       int close = after + 1;
       while (close < masked.length()

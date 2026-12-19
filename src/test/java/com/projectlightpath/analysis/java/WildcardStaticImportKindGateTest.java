@@ -1213,6 +1213,97 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 16c (RED — the verifier round on the #350 folds): a
+   * TYPE-ARGUMENT occurrence of the name (`static Map<Path,
+   * String> m;`) must never pass as a field declarator — javac
+   * errors the import (cannot find symbol: static Path), the
+   * pinned P-k6a discipline requires UNKNOWN.
+   */
+  @Test
+  void typeArgumentOccurrenceIsNotAFieldDeclarator()
+      throws IOException {
+    Path root = root("type-argument-occurrence");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static java.util.Map<Path, String> m;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("type-argument-occurrence", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the name inside the type argument is not a field: no"
+            + " field of the name exists — never a fabricated"
+            + " NON_TYPE over the uncompilable import");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 16d (GREEN-guard — the verifier round's fail-closed
+   * receipt): a GENERICS-TYPED field of the name (`static
+   * Map<String, int[]> Path;`) — the angle brackets reject the
+   * candidate's segment fail-closed (lost precision, the
+   * PLAN-320 §9b receipt); the private member type keeps UNKNOWN.
+   */
+  @Test
+  void genericsTypedFieldRejectsFailClosed() throws IOException {
+    Path root = root("generics-typed-field");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static java.util.Map<String, int[]> Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("generics-typed-field", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the untracked angle scope rejects the segment fail-closed:"
+            + " the legal generics-typed field loses precision — the"
+            + " receipted safe direction");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 16e (RED — the verifier round): the anonymous-class
+   * initializer ahead of the real declarator
+   * (`= new Object(){}, Path;`) — the `){`-preceded brace is an
+   * initializer's; the trailing declarator qualifies.
+   */
+  @Test
+  void anonymousClassInitializerDoesNotBlockTheDeclarator()
+      throws IOException {
+    Path root = root("anonymous-initializer");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static Object x = new Object(){}, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("anonymous-initializer", root).verdict(),
+        "the anonymous-class body's `{` follows `)` — an"
+            + " initializer's brace, never a declaration body's:"
+            + " the trailing declarator qualifies (NON_TYPE)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("anonymous-initializer", root), CALLEE));
+  }
+
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.
