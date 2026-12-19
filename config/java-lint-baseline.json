@@ -153,16 +153,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ef5cc0cd506da9c25f2206032552c54a172a0f6e842f983aa1af32e87d270765",
-        "rationale": "#320 (T-5): staticImportMemberResolution - the R11-6 two-arm member resolution (the direct member in the prefix file; the inherited member through the prefix single-level superclass), each arm with its own count discipline; the reference's converged shape, rebuilt fresh."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d7a89d672fb13a692c914a0debe36b9eb1c7062f75a8739c5b9226b110c52ce1",
-        "rationale": "#320 (T-5, the CodeRabbit + verifier rounds): the class-level complexity of the all-static kind-gate consult surface at the final metrics (147 — the prefix accessibility, hierarchy-first branch 4, the segment/angle/brace declarator guards); the T-4 WBU-entry precedent, measured at the PR head."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "2e414c8550ae638ff010d65c55b595408574cfc06d5c5fd97128584addfec5f1",
         "rationale": "#320 (T-5): declaratorCandidateQualifies - the per-occurrence candidate check (the R10-5 segment split, the R21-3/4 token boundaries, the R7-13 member depth, the P-k24 brace classification, the verifier round's angle guard); each branch is a probe-receipted boundary class with its own cell."
       },
@@ -183,33 +173,43 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9e5e8201ae75108100b78ade2811e28f69851bc59a59b0acd116a9d6d34b22fb",
-        "rationale": "#320/#347 merge refresh: the WBR GodClass entry at the combined metrics (WMC=81 — the #347 interleaved owner-chain walk plus the #320 kind-aware entry gate) — the all-static ladder seam, the degenerate TCC class (0.000%), the #244 precedent; both predecessors' receipts carried forward at the merged measurements."
+        "fingerprint": "4b658c19ad3938819615e17f72e21c07f862c7f771671aebb22325122c0ccd54",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "55b8ce693ebe058aa9a40e2afc00b44aa558847e2ad2960255f850ae4f214677",
-        "rationale": "#320/#347 merge refresh: adjudicateRaw's cognitive complexity (33) at the combined ladder — the #347 interleaved walk (member > tp > inherited per level) plus the #320 two-list entry gate and conflict machinery in one reviewable method; the load-bearing orderings are javadoc-pinned and the interaction matrix is cell-pinned across the T-4/T-5/#347 suites."
+        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a3408cb0936ba3fa1f2547acccd2a24278b11462d5abb8b49b84621a7256a2f2",
-        "rationale": "#320/#347 merge refresh: adjudicateRaw's cyclomatic complexity (22) — same shape as the cognitive entry."
+        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c9af0b61cb2a91f9baeff71a867f98165a92d63433096fccafbf9a77049efd0f",
-        "rationale": "#320/#347 merge refresh: adjudicateRaw's NPath (85569) — the ladder's composition matrix (the interleaved per-level consults x the kind-aware entry gate x the arm x rungs 3/5 x the guard x the wrapper); exactly the interaction surface the plan-review rounds re-derived."
+        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b49147726cc1588d8a2acf966317c239799fe8d7dd1c3d550449061793669dd0",
-        "rationale": "#320/#347 merge refresh: the WBU GodClass entry at the combined metrics (WMC=222 — #347's per-level consults plus #320's extends-arm kind resolution and R11-6 member resolution) — the degenerate TCC class, the #244 precedent."
+        "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
+        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6e9f1573a6ad106999aa43309c86a664317f587144063fbb414d2ada29efbb4a",
-        "rationale": "#320/#347 merge refresh: the WBU class-CC entry (222) — same shape as the GodClass entry."
+        "fingerprint": "ba9500290c0f0ba564cb29be2fe200323ae7db77f65d0c5a25635f0ca592360c",
+        "rationale": "#320 round-2 refresh: the WBS class-CC entry (149) — the KindDecision threading grew the consult surface; the T-4 WBU-entry precedent."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "9671bfce07dd3b4579e694e35c667e76dd4f6dac3aae59f26beabc1a6aa82952",
+        "rationale": "#320 round-2 refresh: the WBU GodClass entry (WMC=205 — the deleted staticImportMemberResolution shrank it from 222) — the degenerate TCC class, the #244 precedent."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8543d6080e7ec00d72839e49033946c8f72e3cc14c347b4a67f1f9f4aa9108c2",
+        "rationale": "#320 round-2 refresh: the WBU class-CC entry (205) — same shape as the GodClass entry."
       }
     ],
     "includeTests": false,

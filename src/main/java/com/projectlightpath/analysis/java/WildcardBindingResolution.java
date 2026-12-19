@@ -295,54 +295,10 @@ final class WildcardBindingResolution {
     // the count guard wrongly conflicted it. The set spans every
     // scanned resolution and every effective declaration; ONE
     // distinct non-null identity ⇒ collapse; any null ⇒ not.
-    boolean sameTypeCollapse = false;
-    if (!view.importedTypes().isEmpty()
-        && !effectiveDeclarations.isEmpty()) {
-      java.util.Set<WildcardBindingUniverse.ResolvedType> identities =
-          new java.util.HashSet<>();
-      boolean allResolve = true;
-      for (String fqn : view.importedTypes()) {
-        WildcardBindingUniverse.ResolvedType resolved =
-            WildcardBindingUniverse.resolveDotted(scanner, fqn);
-        if (resolved == null) {
-          allResolve = false;
-          break;
-        }
-        identities.add(resolved);
-      }
-      if (allResolve) {
-        for (WildcardBindingUniverse.ResolvedType declaration
-            : effectiveDeclarations) {
-          if (declaration == null) {
-            allResolve = false;
-            break;
-          }
-          identities.add(declaration);
-        }
-      }
-      sameTypeCollapse = allResolve && identities.size() == 1;
-    }
-    // The conflict check (javac's own rule is declaration-based,
-    // P-k2a/P-k15/P-k16): both flavors present without the
-    // identity collapse, a distinct duplicate in the SCANNED
-    // flavor (a single-type import's spelling IS its dotted form —
-    // distinct spellings are distinct declarations), or two
-    // DISTINCT effective identities ⇒ the illegal JLS 7.5.1-class
-    // ambiguity. The reason is collected BEFORE the namesake rung
-    // (a namesake site never hides the duplicate).
-    long distinctEffectiveIdentities = effectiveDeclarations.stream()
-        .filter(java.util.Objects::nonNull).distinct().count();
-    // Defense-in-depth only: a TYPE decision always carries its
-    // declaration (the consult converts a null-carrying TYPE to
-    // UNKNOWN), so the null arm is unreachable — kept fail-closed.
-    boolean anyNullDeclaration = effectiveDeclarations.stream()
-        .anyMatch(java.util.Objects::isNull);
-    boolean conflict = !sameTypeCollapse
-        && ((!view.importedTypes().isEmpty()
-                && !effectiveDeclarations.isEmpty())
-            || view.importedTypes().size() > 1
-            || distinctEffectiveIdentities > 1
-            || anyNullDeclaration);
+    ImportConflictState conflictState = importConflictState(
+        scanner, view, effectiveDeclarations);
+    boolean sameTypeCollapse = conflictState.collapse();
+    boolean conflict = conflictState.conflict();
     if (conflict) {
       scanner.wildcardEntryGateAbstentionReasons
           .add("duplicate_single_type_import:" + simpleName);
@@ -511,6 +467,73 @@ final class WildcardBindingResolution {
       return Verdict.UNPROVABLE;
     }
     return definite;
+  }
+
+  /**
+   * The round-2 identity rules (PLAN-320 §9c), extracted at the PMD
+   * threshold (behavior identical, the placement documented per
+   * AGENTS): the IDENTITY-SET collapse — one scanned import beside
+   * TWO same-identity effective imports (import other.Parent.Path;
+   * + static other.Parent.Path; + static other.Child.Path;) is
+   * legal Java (javac exit 0, binds Lother/Parent$Path) and must
+   * collapse; a count guard wrongly conflicted it. The set spans
+   * every scanned resolution (via resolveDotted) and every
+   * effective declaration (via the KindDecision); ONE distinct
+   * non-null identity ⇒ collapse; any null ⇒ not (P-k16's
+   * same-string different-types shape abstains fail-closed). The
+   * conflict check (javac's own rule is declaration-based,
+   * P-k2a/P-k15/P-k16): both flavors present without the collapse,
+   * a distinct duplicate in the SCANNED flavor (a single-type
+   * import's spelling IS its dotted form — distinct spellings are
+   * distinct declarations), or two DISTINCT effective identities ⇒
+   * the illegal JLS 7.5.1-class ambiguity.
+   */
+  private record ImportConflictState(boolean collapse, boolean conflict) {}
+
+  private static ImportConflictState importConflictState(
+      SourceMetadataScanner scanner, TypeImportView view,
+      List<WildcardBindingUniverse.ResolvedType> effectiveDeclarations) {
+    boolean collapse = false;
+    if (!view.importedTypes().isEmpty()
+        && !effectiveDeclarations.isEmpty()) {
+      java.util.Set<WildcardBindingUniverse.ResolvedType> identities =
+          new java.util.HashSet<>();
+      boolean allResolve = true;
+      for (String fqn : view.importedTypes()) {
+        WildcardBindingUniverse.ResolvedType resolved =
+            WildcardBindingUniverse.resolveDotted(scanner, fqn);
+        if (resolved == null) {
+          allResolve = false;
+          break;
+        }
+        identities.add(resolved);
+      }
+      if (allResolve) {
+        for (WildcardBindingUniverse.ResolvedType declaration
+            : effectiveDeclarations) {
+          if (declaration == null) {
+            allResolve = false;
+            break;
+          }
+          identities.add(declaration);
+        }
+      }
+      collapse = allResolve && identities.size() == 1;
+    }
+    long distinctEffectiveIdentities = effectiveDeclarations.stream()
+        .filter(java.util.Objects::nonNull).distinct().count();
+    // Defense-in-depth only: a TYPE decision always carries its
+    // declaration (the consult converts a null-carrying TYPE to
+    // UNKNOWN), so the null arm is unreachable — kept fail-closed.
+    boolean anyNullDeclaration = effectiveDeclarations.stream()
+        .anyMatch(java.util.Objects::isNull);
+    boolean conflict = !collapse
+        && ((!view.importedTypes().isEmpty()
+                && !effectiveDeclarations.isEmpty())
+            || view.importedTypes().size() > 1
+            || distinctEffectiveIdentities > 1
+            || anyNullDeclaration);
+    return new ImportConflictState(collapse, conflict);
   }
 
   /**
