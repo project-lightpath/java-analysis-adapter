@@ -559,9 +559,11 @@ removal):**
    reason).
 2. `methodImportBesideSingleTypeImportKeepsTheArmProven` — the P-k1c
    shape (public static method). RED.
-3. `fieldOnlyStaticImportUnpoisonsTheGuardShape` — wildcard only +
-   a field import ⇒ UNPROVABLE (guard), EMPTY diagnostics (the kind
-   reason is gone); the marker still rides (T-6's baseline pending).
+3. `fieldOnlyStaticImportUnpoisonsTheGuardShape` (RED) — wildcard
+   only + a field import ⇒ UNPROVABLE (guard), EMPTY diagnostics
+   (the kind reason is gone — main's unconditional reason fails
+   the assertion); the marker still rides (T-6's baseline
+   pending).
 4. `noMemberImportContinuesTheLadder` — member-free Holder ⇒
    NON_TYPE (P-k8): seam/route as cell 3 — EMPTY diagnostics. RED on
    the diagnostics (main carries the kind reason).
@@ -578,21 +580,25 @@ removal):**
    SHADOWED; a field import never displaces the member-type
    binding (javac-probed clean; the pair compiles and binds the
    member type). RED.
-6. `staticTypeImportConflictsWithSingleTypeImport` — the P-k2a
-   shape ⇒ UNPROVABLE + `duplicate_single_type_import:Path` riding.
-6b. `sameTypeSingleAndStaticImportsLegallyCollapse` (round-4
-   review, finding 2 — the entry-gate acceptance pin for §2.2
-   rule (a)'s exception): `import p.Holder.Path;` +
+6. `staticTypeImportConflictsWithSingleTypeImport` (RED — the
+   reason vocabulary flips from the kind reason main collects) —
+   the P-k2a shape ⇒ UNPROVABLE +
+   `duplicate_single_type_import:Path` riding.
+6b. `sameTypeSingleAndStaticImportsLegallyCollapse` (RED —
+   round-4 review, finding 2 — the entry-gate acceptance pin for
+   §2.2 rule (a)'s exception): `import p.Holder.Path;` +
    `import static p.Holder.Path;` (the SAME member type through
    both flavors) ⇒ ONE effective entry ⇒ arm SHADOWED, route
    `/api`, no marker, no conflict reason. RED (an unconditional
    co-presence conflict fails it).
-6c. `twoStaticTypeImportsConflict` (round-4 review, finding 3 —
-   the rule-(c) pin): `import static p.Holder.Path;` +
+6c. `twoStaticTypeImportsConflict` (RED — round-4 review,
+   finding 3 — the rule-(c) pin; main's kind reason is not the
+   duplicate reason): `import static p.Holder.Path;` +
    `import static q.Other.Path;` (member types in both) ⇒
    UNPROVABLE + `duplicate_single_type_import:Path` riding (P-k15).
-6d. `sameStringDifferentTypesConflict` (round-4 review, finding 3
-   — the rule-(a) ambiguous same-string pin): the P-k16 shape
+6d. `sameStringDifferentTypesConflict` (RED — round-4 review,
+   finding 3 — the rule-(a) ambiguous same-string pin; main's
+   kind reason is not the duplicate reason): the P-k16 shape
    (a default-package class `x` with member type Path, beside
    package `x` declaring top-level Path; `import x.Path;` +
    `import static x.Path;`) ⇒ UNPROVABLE + the duplicate reason
@@ -606,9 +612,13 @@ removal):**
    `static_import_kind_unresolved:other.Holder` (vocabulary
    unchanged). GREEN-guard (born green, pins the classification).
 10. `nonStaticMemberClassImportAbstains` — P-k6b ⇒ as cell 9.
-11. `binaryOnlyPrefixStaysKindUnresolved` — `import static
-    java.util.Objects.Path;` ⇒ the reason rides (deterministic).
-12. `dottedNestedPrefixResolvesThroughTheUniverse` —
+11. `binaryOnlyPrefixStaysKindUnresolved` (GREEN-guard — the
+    classification pin: main collects the reason unconditionally;
+    the cell guards a wrongly-resolving prefix consult) —
+    `import static java.util.Objects.Path;` ⇒ the reason rides
+    (deterministic).
+12. `dottedNestedPrefixResolvesThroughTheUniverse` (RED — main's
+    kind reason poisons the arm's PROVEN) —
     `import static other.Holder.Child.Path;` with Child declaring a
     public static field ⇒ NON_TYPE ⇒ seam PROVEN (single-type
     import present) — the charter-divergence pin.
@@ -636,9 +646,10 @@ reason — per the round-3 review, finding 3):**
     `public static final String[] Path;` ⇒ NON_TYPE ⇒ PROVEN +
     EMPTY diagnostics.
 16. `multiDeclaratorFieldIsNonType` (RED) — `static int a, Path;`
-    ⇒ NON_TYPE.
+    ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics (as cell 15).
 17. `annotatedDeclaratorIsNonType` (RED) — `static
-    @Deprecated String Path;` ⇒ NON_TYPE.
+    @Deprecated String Path;` ⇒ NON_TYPE ⇒ PROVEN + EMPTY
+    diagnostics (as cell 15).
 18. `dollarInsideIdentifierIsNotStatic` (R21-3, GREEN-guard) —
     `R$static` instance-field shape ⇒ the holder's instance field
     never reads as a static field; kind UNKNOWN (member type
@@ -671,8 +682,8 @@ reason — per the round-3 review, finding 3):**
     GREEN-guard for the cross-package arm) — package-private field
     cross-package ⇒ UNKNOWN, reason rides; the same-package
     control ⇒ NON_TYPE (RED arm).
-24b. `dollarIdentifierPrefixResolves` (P5 — round-1 review,
-    finding 12): `import static other.$Holder.Path;` with a
+24b. `dollarIdentifierPrefixResolves` (RED — main's kind reason
+    poisons the arm's PROVEN; P5 — round-1 review, finding 12): `import static other.$Holder.Path;` with a
     top-level type literally named `$Holder` declaring the member
     ⇒ the prefix resolves through its dotted form; the charter's
     P5 family pin (the same identifier classes as the scan).
@@ -703,7 +714,8 @@ reason — per the round-3 review, finding 3):**
     the extends resolution returns the member hit ⇒ rung 4 ⇒ seam
     SHADOWED, route `/api`, no marker. RED (an unconditional
     co-presence abstain fails it).
-27. `inheritedStaticTypeImportResolvesTheDeclaringType` (R11-6) —
+27. `inheritedStaticTypeImportResolvesTheDeclaringType` (RED —
+    main abstains at the interim; R11-6) —
     the member lives on the PREFIX'S SUPERCLASS (Holder extends
     Parent; Parent declares `public static class Base` with the
     member) ⇒ the extends hit is Parent's file/declared name, never
@@ -727,28 +739,36 @@ reason — per the round-3 review, finding 3):**
     RED (main's diagnostics are empty).
 31b-31e. **The on-demand scan's BOUNDARY family (round-3 review,
     finding 2 — the tier's one new regex, probed by run per
-    AGENTS):** (31b) the single-char segment
-    (`import static p.Q.*;` with a two-char class Q declaring the
-    member ⇒ reason rides with prefix `p.Q`); (31c) the `$`-segment
+    AGENTS; the family's cells are labeled per the round-5
+    finding-1 fold):** (31b, RED — main's diagnostics are empty)
+    the single-char segment (`import static p.Q.*;` with a
+    two-char class Q declaring the member ⇒ reason rides with
+    prefix `p.Q`); (31c, RED — likewise) the `$`-segment
     (`import static other.$Holder.*;` with a top-level type
     literally named `$Holder` declaring the member ⇒ reason rides
-    — cell 24b's on-demand twin); (31d) whitespace around the dots
-    and the `*` tail (`import static other . Holder . * ;` ⇒ the
-    captured prefix is whitespace-stripped, reason rides) — the
-    NEW `\s*\.\s*\*\s*;` tail slice no existing cell exercises;
-    (31e) the keyword-boundary rejection (`import staticx.y.*;`
-    never enters the on-demand scan — the fixture asserts EMPTY
-    supplier reasons; the existing
+    — cell 24b's on-demand twin); (31d, RED — likewise) whitespace
+    around the dots and the `*` tail (`import static
+    other . Holder . * ;` ⇒ the captured prefix is
+    whitespace-stripped, reason rides) — the NEW
+    `\s*\.\s*\*\s*;` tail slice no existing cell exercises;
+    (31e, GREEN-guard — the keyword-boundary rejection pin; main
+    trivially satisfies EMPTY supplier reasons, the cell guards a
+    spurious-match regression) `import staticx.y.*;` never enters
+    the on-demand scan — the fixture asserts EMPTY supplier
+    reasons; the existing
     `staticxNonStatementExitsShadowedViaTheArm` cell pins only the
-    single-member scan); plus the DISJOINTNESS discriminator: a
-    single-member `import static other.Holder.Path;` alone (Holder
-    member-free ⇒ NON_TYPE, no kind reason) asserts EMPTY supplier
-    reasons — the on-demand regex never matches the single-member
-    form (the fixture is its own control; cell 31's fixture cannot
-    carry a single-member import of the name without answering the
-    arm before the guard).
-32. `staticOnDemandInheritedMemberSupplies` — Holder extends
-    Parent declaring the member ⇒ reason rides.
+    single-member scan; plus the DISJOINTNESS control
+    (GREEN-guard — the scan-disjointness pin, same born-green
+    class as 31e): a single-member `import static
+    other.Holder.Path;` alone (Holder member-free ⇒ NON_TYPE, no
+    kind reason) asserts EMPTY supplier reasons — the on-demand
+    regex never matches the single-member form (the fixture is its
+    own control; cell 31's fixture cannot carry a single-member
+    import of the name without answering the arm before the
+    guard).
+32. `staticOnDemandInheritedMemberSupplies` (RED — main's
+    diagnostics are empty) — Holder extends Parent declaring the
+    member ⇒ reason rides.
 33. `staticOnDemandFieldOnlyNeverSupplies` (GREEN-guard — born
     green on main; the reason-absence assertion is the
     discriminator against a spurious-supplier regression) —
@@ -758,7 +778,8 @@ reason — per the round-3 review, finding 3):**
     GREEN-GUARD — born green: the consult does not exist on main)
     — the supplier present × the canonical single-type import ⇒
     seam PROVEN_CANONICAL, no marker, no supplier reason.
-35. `staticOnDemandBinaryOnlyPrefixIsFailClosed` — `import static
+35. `staticOnDemandBinaryOnlyPrefixIsFailClosed` (RED — main's
+    diagnostics are empty) — `import static
     java.util.Objects.*;` ⇒ reason rides (unenumerable).
 36. `staticOnDemandPrivateMemberSuppliesNothing` (round-1 review,
     finding 6 — the REBASED model; GREEN-GUARD — green on main AND
@@ -875,6 +896,22 @@ Scratch javac probes (helios08, pinned Temurin 17.0.21.1+2,
   TYPE import and a single-static FIELD import of the same name
   from different prefixes ⇒ CLEAN, binds the member type — the
   pairwise interaction pin (cell 5b).
+- **Round-3 probes A-G — DONE (the round-3 reviewer's own run;
+  A–F re-verified the §4 receipts, G is NEW and load-bearing;
+  enumerated per the round-5 review, finding 2)**: (A) the P-k18
+  same-type pair re-verified CLEAN, binds `Lp/Holder$Path;`;
+  (B) two IDENTICAL single-static TYPE imports ⇒ CLEAN (the
+  distinct-count rule's collapse is javac-legal); (C) a member
+  type and a static FIELD of one name in one class ⇒ LEGAL,
+  binds the member type (the §2.1 TYPE-first branch order);
+  (D) the P-k8 member-free holder re-verified (error at the
+  import line only); (E) `import static p.Holder.*;` +
+  `import static p.Holder.Path;` co-exist CLEAN; (F) the P-k2b
+  field-import-beside-canonical re-verified, binds the canonical;
+  (G) `import p.Holder.Base; import static p.Holder.Base;` +
+  `extends Base` + the decoy ⇒ CLEAN, `super_class:
+  p/Holder$Base` — the extends-arm same-type exception's ground
+  truth, independently reproduced again in round 5.
 - **P-k17 — the on-demand scan's regex boundary probes (round-1
   review, finding 13; made CELLS at the round-3 fold — §3 cells
   31b-31e + the disjointness discriminator)**: the single-char
@@ -1007,16 +1044,17 @@ CodeRabbit loop.
 - The static-on-demand arm is reason-observable only until T-6
   (the guard abstains either way) — the cells pin the reason
   channel; T-6's baseline will exercise the arm's degrade path.
-- **Confidence: 94% after the round-4 adversarial fold (4
-  findings — 1 major, all folded: the field-grammar family's
-  RED relabel (15/16/17 + cell 19's control arm), the entry-gate
-  same-type acceptance cell 6b, the rule-(c)/rule-(a)-ambiguous
-  conflict pins 6c/6d, the on-demand invisible-shape
-  registration).** Four full adversarial re-derivations have now
-  re-derived the §2.2 matrix, the extends-arm exception (probe G
-  independently reproduced twice), the flip inventory, and the
-  boundary families without a structural finding; every probe
-  (P-k1..P-k19 + round-3's A-G) has a cell or a run-receipt.
+- **Confidence: 95% after the round-5 adversarial fold (3
+  findings, all label/prose folds: the completed RED/GREEN-guard
+  labeling across all 36+ cells with each cell's discriminator
+  named, the round-3 A-G probe receipts enumerated in §4, the
+  cell 16/17 observables stated).** Five full adversarial
+  re-derivations have now re-derived the §2.2 matrix, the
+  extends-arm exception (probe G independently reproduced in
+  rounds 3, 4, and 5), the flip inventory, and the boundary
+  families without a structural finding; every probe (P-k1..P-k19
+  + A-G) has a cell or a run-receipt; every cell is labeled with
+  its discriminator.
   Remaining deductions: the empirical-failure surfaces (field
   grammar, the new on-demand regex) are mitigated but not
   eliminated until the RED run proves the cells fail on main
