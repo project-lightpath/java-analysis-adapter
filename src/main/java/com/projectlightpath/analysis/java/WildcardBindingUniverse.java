@@ -564,6 +564,30 @@ final class WildcardBindingUniverse {
     if (cyclicPairWithOccurrence(file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    // The KIND gate at the WALK (CodeRabbit round 7 on #349): the
+    // member/inherited/own-name consults resolve targets with no kind
+    // check — an INTERFACE member resolved for a CLASS occurrence's
+    // extends clause is error-typed ("no interface expected here",
+    // the same pairing rule as the rung's gate); an unresolvable
+    // occurrence level abstains.
+    List<SourceMetadataScannerState.TypeInfo> walkOccurrenceChain =
+        declarationChain(scanner, file, level);
+    if (walkOccurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(walkOccurrenceChain.get(0).kind(),
+            typeKind(resolved))) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
+    // The SEALED-PERMITS gate (CodeRabbit round 7 on #349): a sealed
+    // superclass whose permits clause does not list the occurrence
+    // level is error-typed ("class is not allowed to extend sealed
+    // class ... as it is not listed in its permits clause", the
+    // r7-2 receipt; the permitted shape compiles, the r7-3
+    // receipt). The permits check rides the positionally-read
+    // header; the non-sealed and final-superclass shapes are legal
+    // (no permits clause) and never abstain.
+    if (!sealedPermitsOccurrence(file, level, resolved)) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName, file.packageName(),
             resolved.declarationStart())) {
@@ -1160,14 +1184,26 @@ final class WildcardBindingUniverse {
     return false;
   }
 
-  /** The R22-fallback word check over a raw clause span. */
+  /**
+   * The R22-fallback word check over a raw clause span
+   * (CodeRabbit round 7 on #349: the broken-backspace form — Java's
+   * backslash-b string escape is a BACKSPACE, never a regex word
+   * boundary; the compiled pattern must carry backslash-b twice).
+   * IDENTIFIER-PART boundaries: {@code Base} and {@code $Base} match
+   * as complete identifiers, {@code BaseX} and a clause containing
+   * only {@code T} do not.
+   */
   private static boolean clauseSpanNamesSpelling(String span,
       String spelling) {
-    return !span.isEmpty()
-        && java.util.regex.Pattern.compile(
-            "\b" + java.util.regex.Pattern.quote(spelling) + "\b")
-            .matcher(span).find();
+    if (span.isEmpty()) {
+      return false;
+    }
+    String boundary = "(?<![\\p{L}\\p{N}])"
+        + java.util.regex.Pattern.quote(spelling)
+        + "(?![\\p{javaJavaIdentifierPart}])";
+    return java.util.regex.Pattern.compile(boundary).matcher(span).find();
   }
+
 
 
   /**
@@ -1582,6 +1618,46 @@ final class WildcardBindingUniverse {
     return occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             matches.get(0).kind());
+  }
+
+  /**
+   * True when the resolved superclass's SEALED permits clause admits
+   * the occurrence level (CodeRabbit round 7 on #349): a sealed class
+   * whose positional permits clause does not list the occurrence's
+   * simple name is error-typed (the r7-2/r7-3 receipts). No permits
+   * clause (the ordinary shapes) ⇒ always true. Same-file only — a
+   * cross-file sealed hierarchy's permits check rides the same-package
+   * consult's registered kind-gaps family.
+   */
+  private static boolean sealedPermitsOccurrence(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    int lastDelimiter = Math.max(level.lastIndexOf('$'),
+        level.lastIndexOf('.'));
+    String occurrenceSimpleName =
+        level.substring(lastDelimiter + 1);
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+    int permitsIndex = positionalPermitsIndex(superHeader, 0);
+    if (permitsIndex < 0
+        || !resolved.file().toString().equals(file.toString())) {
+      return true;
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    int close = Math.min(end, superHeader.length());
+    if (permitsIndex >= close) {
+      return true;
+    }
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    return permitted.contains(occurrenceSimpleName);
   }
 
   /**

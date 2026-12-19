@@ -1099,3 +1099,42 @@ seam assertion retained.
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 309).
+
+## 15. The CodeRabbit ROUND 7 on PR #349 — the resolution rows
+
+**CR-r7-1 (WBU:873, Minor — validate the inherited extends target
+against the occurrence's kind). VALID, fixed.** The member/inherited
+consults resolved INTERFACE members for CLASS occurrences (the kind
+gate covered only the rung's top-level matches). Fix: the WALK-LEVEL
+kind gate in firstNameVerdict (after superResolution, before the
+member hit) — occurrence kind × resolved kind via
+compatibleSuperclassKind; an unresolvable occurrence abstains. Cell
+20 arm (1).
+
+**CR-r7-2 (WBU:1168, Minor — the broken-backspace regex). VALID,
+fixed — a REAL bug.** Java's backslash-b STRING escape is a
+BACKSPACE, never a regex word boundary — the R22-fallback word
+check never matched anything (the fallback silently never
+abstained). Fix: identifier-part boundaries with a letter/digit
+lookbehind (the bot's spec: Base and $Base match as complete
+identifiers; BaseX/FooBase/T do not — all five probes RUN). Cell 20
+arm (4): `<@Mark(value = 1 < 2) Base>` now abstains.
+
+**CR-r7-3 (WBU:1584, Minor — sealed superclass permits). VALID,
+fixed.** A sealed superclass whose positional permits clause does
+not list the occurrence is error-typed (the r7-2 receipt verbatim:
+"class is not allowed to extend sealed class: Base (as it is not
+listed in its permits clause)"; the permitted shape compiles, the
+r7-3 receipt). Fix: the SEALED-PERMITS gate in firstNameVerdict
+(sealedPermitsOccurrence — the positionally-read header's permits
+names vs the occurrence's simple name; no permits clause ⇒ flows;
+same-file only, the cross-file family registered). Cells 20 arms
+(2)/(3).
+
+**CR-r7-4 (test:222, Minor — the on-demand decoys). VALID, fixed.**
+Both import decoys in cells 1(d)/(e) declared member-bearing Base —
+a wrong selection still yielded SHADOWED. The decoys are
+member-free (a wrong selection PROVENs and fails the assertion).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 320).

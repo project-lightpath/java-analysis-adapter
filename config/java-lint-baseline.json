@@ -148,13 +148,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "7d0a14c67e523554ad0437393eef34fc479d1854f8d314981cb7c28088075e1b",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-6 cyclic-pair and cross-CU collision guards included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-6 metrics."
+        "fingerprint": "b587ebb2634edab0fc6348c954d9959b4cdeb306fac386d9d9690770f7793403",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-7 walk-kind, sealed-permits, and fixed R22-fallback word check included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-7 metrics."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d01607e50af0fa0167c405fab69725530194625d6039d31945f8db5a8c009e4a",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-6 cyclic-pair and cross-CU collision guards included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-6 metrics."
+        "fingerprint": "c2067082efb117380a25a8fa2f07541884419caf775ac59c88185f1eb86c0259",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-7 walk-kind, sealed-permits, and fixed R22-fallback word check included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-7 metrics."
       }
     ],
     "includeTests": false,

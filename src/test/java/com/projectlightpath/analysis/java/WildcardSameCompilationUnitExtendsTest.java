@@ -214,11 +214,13 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (d) the P15 arm: the static-ON-DEMAND co-presence is LEGAL
     // (JLS 6.4.1 with 7.5.2/7.5.4) — the same-CU Base still wins.
     Path staticDemandRoot = root("samecu-static-demand");
+    // CodeRabbit round 7: the decoy is MEMBER-FREE — a wrong
+    // selection (the on-demand import) yields a different verdict
+    // and fails the SHADOWED assertion.
     write(staticDemandRoot, "other/Holder.java",
         "package other;\n"
             + "public class Holder {\n"
             + "  public static class Base {\n"
-            + "    public @interface Path { String value() default \"\"; }\n"
             + "  }\n"
             + "}\n");
     write(staticDemandRoot, "demo/Usage.java",
@@ -242,10 +244,10 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (e) the P11 arm: the TYPE-on-demand co-presence is never
     // consulted for the extends spelling either.
     Path typeDemandRoot = root("samecu-type-demand");
+    // CodeRabbit round 7: member-free decoy likewise.
     write(typeDemandRoot, "other2/Base.java",
         "package other2;\n"
             + "public class Base {\n"
-            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(typeDemandRoot, "demo/Usage.java",
         "package demo;\n"
@@ -1851,6 +1853,122 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " class', the r6-2 receipt) — the rung's cross-CU"
             + " collision guard abstains, never the member hit over"
             + " the error-typed pair");
+  }
+
+  /**
+   * Cell 20 — the CodeRabbit round-7 cells: the WALK-LEVEL KIND gate
+   * (an INTERFACE member resolved for a CLASS occurrence's extends —
+   * the member/own-name consults carried no kind check), the
+   * SEALED-PERMITS gate (a sealed superclass whose permits clause
+   * does not list the occurrence — javac: "class is not allowed to
+   * extend sealed class ... as it is not listed in its permits
+   * clause", the r7-2 receipt; the permitted shape compiles, r7-3),
+   * and the R22-fallback word check (the broken-backspace regex — a
+   * clause naming the spelling behind an argument-carrying
+   * annotation now abstains).
+   */
+  @Test
+  void walkKindGateSealedPermitsAndFallback() throws IOException {
+    // (1) an INTERFACE member resolved for a class occurrence.
+    Path aRoot = root("walk-kind-interface-member");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  class Base {\n"
+            + "    public interface X {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Outer extends Base {\n"
+            + "    class Usage extends X {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("walk-kind-interface-member", aRoot, "demo.Top$Outer$Usage",
+            "Path").verdict(),
+        "(1) an INTERFACE member (Base.X) resolved for a CLASS"
+            + " occurrence's extends clause is error-typed — the"
+            + " walk-level kind gate abstains (the inherited-member"
+            + " hit SHADOWED on the pre-fix tree)");
+
+    // (2) the sealed-unpermitted shape.
+    Path bRoot = root("sealed-unpermitted");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Allowed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Allowed extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sealed-unpermitted", bRoot, "demo.Usage", "Path").verdict(),
+        "(2) a sealed Base whose permits clause lists only Allowed —"
+            + " javac: 'class is not allowed to extend sealed class:"
+            + " Base (as it is not listed in its permits clause)', the"
+            + " r7-2 receipt — the sealed-permits gate abstains before"
+            + " the member hit");
+
+    // (3) the permitted control — compiles, the hit flows.
+    Path cRoot = root("sealed-permitted");
+    write(cRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("sealed-permitted", cRoot, "demo.Usage", "Path").verdict(),
+        "(3) the permitted control: Usage IS in the permits clause"
+            + " (the r7-3 receipt compiles clean) — the hit flows (an"
+            + " over-broad sealed gate abstains and fails this arm)");
+
+    // (4) the R22-fallback word check: the unparseable clause names
+    // the spelling behind an argument-carrying annotation.
+    Path dRoot = root("fallback-clause-names");
+    write(dRoot, "demo/Mark.java",
+        "package demo;\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
+            + " @interface Mark { boolean value() default true; }\n");
+    write(dRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class"
+            + " Usage<@Mark(value = 1 < 2) Base> extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("fallback-clause-names", dRoot, "demo.Usage", "Path").verdict(),
+        "(4) the R22 unparsed clause (<@Mark(value = 1 < 2) Base>)"
+            + " NAMES the spelling — the fallback word check abstains"
+            + " (the broken-backspace regex never matched and the rung"
+            + " HIT the same-CU Base on the pre-fix tree)");
   }
 
   /**
