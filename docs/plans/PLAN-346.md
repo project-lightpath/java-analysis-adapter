@@ -1198,3 +1198,44 @@ round-9 content was fix acknowledgments with learnings.
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 337).
+
+## 18. The CodeRabbit ROUND 10 on PR #349 — the resolution rows
+
+**CR-r10-1 (baseline, MAJOR — restore the removed retained-drift
+entries). VALID, fixed.** The automated refreshes dropped the
+FLPATH-5124/MavenEvidenceSteps entries that resolve only as LOCAL
+benign drift (the earlier rounds' own reasoning: retained entries
+never fail the gate; dropping them risks a false NEW on hosts where
+they still fire). Fixed: every non-WBU entry from origin/main's
+baseline is restored; the refresh scripts now distinguish
+superseded WBU fingerprints (removed) from retained drift
+(kept). The debug probe for the modifier gate was removed
+(ephemeral, not captured).
+
+**CR-r10-2 (WBU:588, Minor — the sealed-subclass modifier). VALID,
+fixed.** A permitted edge still requires the extending declaration
+to carry final/sealed/non-sealed (the r10 javac receipt: "sealed,
+non-sealed or final modifiers expected"). Fix: the modifier check
+in sealedPermitsOccurrence (`extendingDeclarationHasSealedModifier`
+— the modifiers live in the bounded PREFIX before the class keyword;
+typeHeader starts AT the keyword and never sees them, the round-10
+debug receipt). The cell 20/21 permitted fixtures gained `final`
+(their plain-class forms were themselves illegal — the round-10
+test finding).
+
+**CR-r10-3 (WBU:593, Minor — duplicate inherited members). VALID,
+fixed.** The positional check proves ownership, not uniqueness —
+duplicate direct members abstain before the first-match hit (the
+R11-2 discipline, as enclosingInheritedScopeType already applies).
+
+**CR-r10-4 (test:2006, Minor — the empty-chain reach). VALID,
+fixed.** The seam path can return before the guard; the direct
+fullUniverseTypeFile call with the anonymous level always reaches
+it (arm 1b).
+
+**CR-r10-5 (test:2028, Minor — the enclosing fixtures differ only
+in permits membership). VALID, fixed.** Both Outer variants carry
+`final`; the negative case fails only on permits membership.
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS (WBU WMC/total 343; the two retained-drift entries restored).

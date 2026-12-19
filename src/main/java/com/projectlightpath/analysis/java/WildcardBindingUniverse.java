@@ -588,6 +588,17 @@ final class WildcardBindingUniverse {
     if (!sealedPermitsOccurrence(file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
+    // positional check proves ownership, not uniqueness — duplicate
+    // direct members of the name are an ambiguous declaration
+    // (the R11-2 discipline, as enclosingInheritedScopeType already
+    // applies) and abstain before the first-match hit.
+    List<SourceMetadataScannerState.TypeInfo> directMembers =
+        directMembersOf(resolved.file(), resolved.declaredName(),
+            resolved.declarationStart(), simpleName);
+    if (directMembers.size() > 1) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName, file.packageName(),
             resolved.declarationStart())) {
@@ -1660,6 +1671,16 @@ final class WildcardBindingUniverse {
     if (permitsIndex >= close) {
       return true;
     }
+    // The SEALED-SUBCLASS MODIFIER requirement (CodeRabbit round 10
+    // on #349, javac receipt: "sealed, non-sealed or final modifiers
+    // expected"): a permitted edge still requires the extending
+    // declaration to carry final, sealed, or non-sealed — a plain
+    // class extending a sealed superclass is error-typed even when
+    // listed. The extending declaration's header is the occurrence
+    // level's own.
+    if (!extendingDeclarationHasSealedModifier(file, level)) {
+      return false;
+    }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
@@ -1685,6 +1706,55 @@ final class WildcardBindingUniverse {
     return permitted.stream().anyMatch(
         entry -> permitsEntryMatches(level, packagePrefix,
             enclosingRenders, entry));
+  }
+
+  /**
+   * True when the extending declaration carries the sealed-hierarchy
+   * modifier (final, sealed, or non-sealed) required of every direct
+   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
+   * receipt: "sealed, non-sealed or final modifiers expected"). The
+   * declaration is located by its render; unresolvable levels
+   * abstain (fail-closed).
+   */
+    /**
+   * True when the extending declaration carries the sealed-hierarchy
+   * modifier (final, sealed, or non-sealed) required of every direct
+   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
+   * receipt: "sealed, non-sealed or final modifiers expected"). The
+   * declaration's start is the class KEYWORD — the modifiers live in
+   * the bounded PREFIX before it (the round-10 debug receipt:
+   * typeHeader yields "class Usage extends Base" with no "final");
+   * the masked source is offset-preserving. Unresolvable levels
+   * abstain (fail-closed).
+   */
+  private static boolean extendingDeclarationHasSealedModifier(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    SourceMetadataScannerState.TypeInfo declaration = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        declaration = type;
+        break;
+      }
+    }
+    if (declaration == null) {
+      return false;
+    }
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
+    int boundary = Math.max(
+        masked.lastIndexOf('}', declaration.start()),
+        Math.max(masked.lastIndexOf('{', declaration.start()),
+            Math.max(masked.lastIndexOf(';', declaration.start()),
+                masked.lastIndexOf('\n', declaration.start()))));
+    String modifierWindow =
+        masked.substring(boundary + 1, declaration.start());
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{N}])(final|sealed|non-sealed)"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(modifierWindow).find();
   }
 
   /**

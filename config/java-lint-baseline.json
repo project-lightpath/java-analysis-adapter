@@ -148,13 +148,23 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4543404b487fb6465d30bb16bf40e3ab88eb6c05c2dfe1253a1dbe3107d8b4a4",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-9 metrics (the qualified permits-entry reading included)."
+        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
+        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "70599736bfe4413b0e6f0d3c7cc64a97f0de8e6080e2b1854f2b83f3ced0bbf8",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-9 metrics (the qualified permits-entry reading included)."
+        "fingerprint": "4e0045ee6c87a351c4f820e73a7a5fa6cc1ecdf70831cd78efe4bea6d2ff0017",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-10 metrics (the sealed-subclass modifier requirement and the duplicate-member count included)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "949d89f7d4e2b4164a361a5f1247ba2604fecadc439a4b14a38dca8025b69db2",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-10 metrics (the sealed-subclass modifier requirement and the duplicate-member count included)."
       }
     ],
     "includeTests": false,
