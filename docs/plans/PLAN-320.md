@@ -1062,15 +1062,18 @@ CodeRabbit loop.
   anyMatch (illegal-Java shapes, the T-4 precedent).
 - The kind consult's per-adjudication cost (the R7-2 memoization
   follow-up now covering the kind gate and the supplier consult).
-- **The identifier-chain StackOverflow family (the fresh-eyes
-  round, probe-receipted)**: an `import static a.a.…z;` shape with
-  thousands of dotted segments overflows the regex recursion stack
-  (between 2,000 and 5,000 segments) in every dotted-import scan —
-  the pre-existing single-type/well-formed scans AND the new
-  on-demand scan. Real Java never reaches the shape; a crash is
-  not a diagnostic, so a bounded-segment abstention is the T-6
-  follow-up — REGISTERED here (pre-existing class, never
-  re-fixed in-tier).
+- ~~The identifier-chain StackOverflow family~~ — RETIRED at the
+  adversarial-round fold: every LADDER dotted-import scan is now
+  possessive-quantified (the TextLayer06 REVIEW_300_01 precedent),
+  and the round-2 probe confirms 5,000-segment chains at a 1 MB
+  stack overflow in NEITHER direction; the registration was
+  withdrawn before the #264 sync (the round-2 review, finding 2).
+  The LEGACY `import` scans (TextLayer05/06/12) keep their
+  bounded or non-possessive forms under the legacy-lane
+  byte-identity receipt — the `$import`-boundary and
+  deep-dotted hazards there are contrived (not valid Java, never
+  ladder-consulted) and stay REGISTERED on #264 as the legacy
+  lane's own follow-up (the round-2 review, finding 3).
 - The supplier reasons' guard-only channel (they never ride the
   earlier UNPROVABLE exits — §2.4's receipt): a future rung that
   collects them earlier must re-derive the JLS 6.4.1

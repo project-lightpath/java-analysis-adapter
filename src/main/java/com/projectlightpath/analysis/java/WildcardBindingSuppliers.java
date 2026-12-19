@@ -384,11 +384,16 @@ final class WildcardBindingSuppliers {
     // Path;` has no semicolon inside Foo's body, so the naive
     // statement window skips past it and misread the INSTANCE
     // field as the static escape; an empty `static {}` initializer
-    // triggers the shape identically. A real field declarator
-    // never carries a brace before its name (array initializers
-    // follow the `=`).
-    if (masked.substring(staticAt, nameAt).indexOf('{') >= 0
-        || masked.substring(staticAt, nameAt).indexOf('}') >= 0) {
+    // triggers the shape identically. The round-2 verification
+    // fold: the window runs through the shared annotation-group
+    // strip FIRST — a legal annotated declarator
+    // (`@SuppressWarnings({"unused"}) String Path;`) carries
+    // braces inside its ANNOTATION argument list and must not be
+    // rejected (the strip consumes @Name(...) with its balanced
+    // argument list; a member body's braces survive it).
+    String braceWindow =
+        stripAnnotationGroups(masked.substring(staticAt, nameAt));
+    if (braceWindow.indexOf('{') >= 0 || braceWindow.indexOf('}') >= 0) {
       return false;
     }
     if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)

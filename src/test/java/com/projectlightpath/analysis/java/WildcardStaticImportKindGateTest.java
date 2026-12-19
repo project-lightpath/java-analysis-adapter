@@ -998,6 +998,62 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 17b (RED — the round-2 annotated-array pin): a legal
+   * annotated declarator with a BRACE inside the annotation's
+   * array argument (`@SuppressWarnings({"unused"}) String Path;`)
+   * — the brace window runs through the annotation-group strip
+   * first; the field qualifies ⇒ NON_TYPE ⇒ PROVEN.
+   */
+  @Test
+  void annotatedArrayArgumentDeclaratorStillQualifies()
+      throws IOException {
+    Path root = root("annotated-array-declarator");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public static @SuppressWarnings({\"unused\"})"
+            + " String Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("annotated-array-declarator", root).verdict(),
+        "the annotation's array argument carries braces: the strip"
+            + " runs before the brace window — the field qualifies"
+            + " (NON_TYPE), never an UNKNOWN over a verifiable site");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("annotated-array-declarator", root), CALLEE));
+  }
+
+  /**
+   * Cell 23-pre2 (RED — the round-2 pairwise pin): the combined
+   * shape — a TYPE-position first occurrence, an initialized
+   * earlier declarator, and the real trailing declarator
+   * (`static Path x = 1, Path;`).
+   */
+  @Test
+  void typePositionInitializerAndTrailingDeclaratorCompose()
+      throws IOException {
+    Path root = root("composed-declarator");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public static Path x = 1, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("composed-declarator", root).verdict(),
+        "the type position fails, the initialized first declarator"
+            + " splits the segment, the trailing declarator"
+            + " qualifies — NON_TYPE");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("composed-declarator", root), CALLEE));
+  }
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.
