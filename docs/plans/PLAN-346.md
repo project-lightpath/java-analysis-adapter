@@ -1,0 +1,551 @@
+# PLAN-346 — Same-CU type resolution in the extends lookup (#346, under #264)
+
+Status: closes two registered residuals from the #264 register
+(PLAN-319 §6, the CodeRabbit round on #343 finding 2 cited not
+fixed): (1) the same-CU top-level superclass gap and (2) the
+enclosing level's own simple name at a nested extends clause.
+Both are safe-direction misses (the extends resolution abstains
+where javac binds) — the fix must not mint any false DEFINITE
+(the adapter law, AGENTS).
+
+## 0. Spec basis (verbatim requirements of record)
+
+From the #346 body:
+
+- "the extends resolution's same-package consult
+  (WildcardBindingUniverse.resolveSamePackageUnique) EXCLUDES the
+  occurrence's own file, so `class Usage extends Base` with Base a
+  top-level type in the SAME file abstains where javac binds the
+  same-CU type above any import (same-CU types rank above
+  single-type imports, JLS 6.4.1). Fix: include the occurrence
+  file's own top-level types in the same-package match set, keeping
+  the unique-match check and the real-path deduplication (an
+  aliased root must not count the same file twice)."
+- "`class Outer { class Usage extends Outer {} }` — javac binds the
+  ENCLOSING type per JLS 6.4.1, but the lexical rung
+  (lexicalScopeType) consults member types and inherited members
+  only, never the enclosing level's own simple name."
+- "Derive the full equivalence-class matrix from the JLS before
+  writing cells... Probe javac empirically under the pinned
+  17.0.21.1+2."
+- "~650 LOC budget"; "shared files with #320/#347 (parallel PRs in
+  flight) but disjoint methods — receipt the boundary in commit
+  messages"; "Register new residuals on parent #264."
+
+## 1. Preflight receipts (this tree at b644d85b)
+
+- The two fixes are CONTAINED in `WildcardBindingUniverse`:
+  `resolveSamePackageUnique` has exactly ONE caller
+  (`fullUniverseTypeFileInner`), `lexicalScopeType` exactly ONE
+  caller (same method). `WildcardBindingResolution.adjudicateRaw`,
+  the Site record, the ladder wiring, and `JavacTypeParameterClause`
+  are UNTOUCHED (the #347 boundary; #347 owns WBR/JTPC/2b — disjoint
+  methods receipted in the commit messages).
+- javac probes (pinned Temurin 17.0.21.1+2, scratch dir under the
+  session temp, deleted after; every probe ran, none by inspection):
+  - **P1** `Usage extends Base` + Base a SECONDARY top-level type in
+    the same file (declaring `@interface Path`) + canonical import:
+    javac binds `demo/Base$Path` — the same-CU superclass resolves
+    and its member shadows. THE miss of residual 1.
+  - **P2** same-CU top-level Base + `import other2.Base;`:
+    **compile error** ("Base is already defined in this compilation
+    unit", JLS 7.5.1) — the CU is error-typed; the adapter must
+    ABSTAIN on the co-presence, never resolve either side.
+  - **P3** same-CU top-level Base + `demo/Base.java` in another file:
+    **duplicate-class error** (JLS 7.6) — ABSTAIN on co-presence.
+  - **P4** `class Outer { class Usage extends Outer {} }` (Outer
+    nested, declaring `@interface Path`): javac binds
+    `demo/Outer$Path` — residual 2's miss.
+  - **P6a** `class Base { class Outer {} } class Outer extends Base
+    { class Usage extends Outer {} }`: javac binds the INHERITED
+    member `demo/Base$Outer` as Usage's superclass — the inherited
+    member of the spelling BEATS the enclosing level's own name
+    (inner scope first within the JLS 6.4.1 same-CU/inherited tier).
+  - **P6b** the nested-level variant (Top.Base.Outer / Top.Outer
+    extends Top.Base): javac binds `demo/Top$Base$Outer` — same
+    ordering at nested levels.
+  - **P7** `class Usage extends Usage {}`: "cyclic inheritance"
+    error — the occurrence level's own declaration must be EXCLUDED
+    from the same-CU match set (the exclusion yields noneOf ⇒ the
+    existing unresolvable-superclass abstention, fail-closed).
+  - **P8** same-CU top-level Base + `import static
+    other.Holder.Base;` where the import names a TYPE: **compile
+    error** (the JLS 7.5.3 single-static clash, the same
+    "already defined in this compilation unit" class) — the existing
+    R10-9 single-static check firing BEFORE the same-CU consult is
+    javac-correct; no reordering. Scope note (round-1 review,
+    finding 3): the clash fires only for TYPE-kind imports.
+  - **P15** same-CU top-level Base + `import static other.Holder.*;`
+    (static-ON-DEMAND, Holder declaring a static nested TYPE named
+    Base): **LEGAL**, javac binds the same-CU Base (`demo/Base$Path`)
+    — same-CU types are never shadowed by ANY import form (JLS
+    6.4.1); the same-CU rung's HIT is javac-correct with NO
+    static-on-demand guard (round-1 review, finding 2, closed by
+    probe — no kind question survives: both type-kind and value-kind
+    on-demand holders lose to the same-CU type).
+  - **P16** same-CU top-level Base + `import static other.Fields.Base;`
+    naming a static FIELD: LEGAL, javac binds the same-CU Base —
+    R10-9's existing abstention on this shape is the REGISTERED
+    interim safe divergence (the kind gate is T-5's); this fix does
+    not touch R10-9 and must not claim javac-correctness for it.
+  - **P17** `class Usage extends Usage` + `import demo.Usage;`
+    (self-import, legal import form): the cyclic error still fires —
+    the raw-set cyclic abstention covers the shape fail-closed (main
+    resolves the self-import and walks an error-typed CU).
+  - **P9** `class Base {} class Outer { class Base {…} class Usage
+    extends Base {} }`: javac binds the enclosing MEMBER
+    `demo/Outer$Base` — the lexical rung (members) must stay ABOVE
+    the same-CU top-level consult.
+  - **P10** `class Top { class Outer { class Usage extends Top {}
+    }}`: javac binds top-level `demo/Top` — a TOP-LEVEL enclosing
+    own-name flows through the same-CU consult (the occurrence level
+    `demo.Top$Outer$Usage` ≠ the match `demo.Top`, so the cyclic
+    exclusion does not fire).
+  - **P11** same-CU Base + `import other2.*;` (on-demand): LEGAL,
+    javac binds the same-CU Base (`demo/Base$Path`) — on-demand is
+    the weakest rung; the same-CU consult must not consult it.
+  - **P12** NESTED enclosing named Base + `import other2.Base;`:
+    LEGAL (no 7.5.1 clash with a nested type), javac binds the
+    nested `demo/Top$Base` — the nested own-name hit needs NO import
+    guard (inner scope beats the import).
+  - **P13** `import demo.Base;` (self-import) + same-CU top-level
+    Base: LEGAL, javac binds the same-CU Base — the P2 guard must
+    EXEMPT imports that name the same-CU match itself
+    (string-equal FQN), abstaining only on imports naming a
+    DIFFERENT type.
+  - **P14** NESTED enclosing named Base + `import static
+    other.Holder.Base;`: LEGAL, javac binds the nested
+    `demo/Top$Base` — the lexical rung firing before R10-9 is
+    javac-correct for nested own-names (symmetric with the existing
+    member consult, P4's discipline).
+- **The load-bearing derivation (why the issue's literal phrasing
+  "include the occurrence file's own top-level types in the same
+  package match set" is NOT the implemented shape)**: the same-package
+  consult sits BELOW the single-type-import consult in
+  `fullUniverseTypeFileInner`. JLS 6.4.1 ranks same-CU types ABOVE
+  single-type imports, and P2/P3/P8 prove the co-presence shapes are
+  error-typed. Mere inclusion would (a) let the import consult
+  resolve a DIFFERENT Base while javac binds the same-CU one (the
+  wrong-superclass walk ⇒ the false-DEFINITE direction, the primary
+  bug class) and (b) never abstain on the P2/P3/P8 error shapes. The
+  implemented fix is a GUARDED same-CU rung between the R10-9 check
+  and the single-type-import consult, plus the nested-own-name check
+  inside the lexical rung.
+- **Existing-cell sweep (no sanctioned edits)**: the fix changes
+  extends-spelling resolution ONLY for (a) spellings matching a
+  top-level type of the occurrence's own file and (b) spellings
+  matching a NESTED enclosing level's own simple name — shapes on
+  which the current code answers noneOf (unresolvable ⇒
+  UNPROVABLE), or resolves the import/same-package competitor of an
+  error-typed co-presence. Every `WildcardInheritedMemberRungTest`
+  fixture was enumerated cell by cell: all extends spellings
+  (`Base`, `Holder`, `Face`, `permits`, `permitsBase`, qualified
+  forms) resolve through OTHER-file declarations or the (i)/lexical
+  arms; cell 20's own-body control (`Usage extends Base` with Base
+  NESTED inside Usage) survives because the same-CU consult filters
+  `isNested` — its pinned UNPROVABLE stands; cell 21's lexical
+  inherited hit fires before the new rung; cell 22's R10-9 fires
+  before it (no same-CU match exists in that fixture anyway); cell
+  27b's import resolution is unchanged (no same-CU match). The other
+  wildcard suites (`WildcardBindingSkeletonTest`,
+  `WildcardBinaryUniverseTest`, `WildcardSamePackageNamesakeTest`,
+  `WildcardTypeParameterClauseTest`, the GeneratedRoute matrices,
+  the e2e WILDCARD-ROUTE corpus) declare clause-less owners per the
+  T-4 sweep (PLAN-319 §1) — `fullUniverseTypeFile` never fires on
+  them; `JavacValuesMirrorAnswerTest`'s Top301z resolves through its
+  canonical import (Base is a separate file). CONCLUSION: zero
+  existing-cell flips; re-verified by the full local suite at RED
+  (a flip is a finding, escalated, not an edit).
+- Harness: the `WildcardInheritedMemberRungTest`
+  root/write/seam/routeDiagnostics/registryCanonicals patterns are
+  reused verbatim in a NEW test class (hunk-level ownership vs
+  #347/#320: zero shared hunks).
+- **Sibling sweep (round-2 review, finding 1 — the other lanes' same-CU
+  co-presence gap, RECEIPTED not fixed)**: the same 7.5.1-class
+  error-shape exists in `SpiClauseResolution.resolveHeaderSpelling`'s
+  SIMPLE arm (SpiClauseResolution:139-157 — resolves imports only,
+  admits a canonical import with no same-CU top-level namesake guard)
+  and in the legacy `InheritedSuperclassResolution`/TextLayer12
+  import-shadow consults (member-scoped only — top-level namesakes
+  never shadow there by design, K147/K90). The wildcard
+  ANNOTATION-name lane already has the guard
+  (`TypeImportView.topLevelNamesake`, WBR:427-446); this change closes
+  the EXTENDS lane; the SPI/legacy lanes keep the gap — REGISTERED on
+  parent #264 under the PLAN-266 row-matrix lanes as the owning
+  surface, never re-fixed here.
+
+## 2. Design
+
+### 2.1 `fullUniverseTypeFileInner` — the same-CU rung
+
+Between the R10-9 single-static check and the single-type-import
+consult (both existing, unchanged):
+
+```java
+TypeResolution sameCu =
+    resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+if (sameCu.abstain() || sameCu.resolved() != null) {
+  return sameCu;
+}
+```
+
+### 2.2 `resolveSameCompilationUnitUnique(scanner, file, level, spelling)`
+
+The occurrence file's own TOP-LEVEL declarations of the spelling
+(`isNested` filter — nested declarations are never in scope by
+simple name from the extends clause; the level's own members are
+P6-out-of-scope, enclosing members are the lexical rung's). The
+RAW match set includes the occurrence level's own declaration; the
+cyclic abstention and the hit decision run on it per the guard
+order below (round-1 review, finding 1 — excluding the level
+BEFORE the guards would reopen the self+import error-shape cell).
+A nested occurrence level's `$`-form containing name never equals
+a top-level match's package-qualified name (the `$` is literal in
+the type name, TextLayer16), so P10's shape resolves:
+
+- **none**: noneOf (fall through to the import consult, unchanged).
+- **Guard ORDER (round-1 review, finding 1 — the self-shape cell)**:
+  the guards run on the RAW match set INCLUDING the occurrence
+  level, and the cyclic abstention runs LAST:
+  1. raw empty ⇒ noneOf;
+  2. raw.size() > 1 ⇒ ABSTAIN (duplicate top-level declarations —
+     illegal Java; all raw matches render the same package-qualified
+     FQN, so the guard comparisons below stay well-defined);
+  3. any single-type import of the spelling
+     (`SourceMetadataScanner.importedTypes(spelling, file)`) naming a
+     type OTHER than `matchFqn` ⇒ ABSTAIN (P2 — the 7.5.1 clash makes
+     the CU error-typed; imports EQUAL to `matchFqn` are the P13
+     self-import exemption. NO blank-package disable is needed,
+     round-3 review finding 2: every `importedTypes` entry is dotted
+     by construction — the `endsWith("." + simpleType)` filter
+     (TextLayer06:67) excludes one-segment captures, and a
+     blank-package matchFqn is bare — so the exemption cannot fire
+     in a blank package and the guard's fail-closed direction holds
+     by construction; the one-segment `import Base;` shape is
+     javac-illegal anyway (P19: "'.' expected") and its residual
+     blindness is receipted in §2.5. Extractor receipt (round-2
+     review, finding 2): the guard deliberately reuses the legacy
+     `importedTypes` view rather than the WBR-private
+     `TypeImportView` (crossing into WBR would violate the #347
+     method-ownership boundary); its `static.`-prefixed captures are
+     unreachable here by construction — a WELL-FORMED single-static
+     entry of the spelling fires R10-9 before the rung;
+  4. `samePackageTopLevelNamesakes(scanner, file, spelling)`
+     non-empty ⇒ ABSTAIN (P3 — the duplicate-class error; the
+     helper's real-path own-file exclusion keeps an aliased declared
+     root of the own file from firing, the issue's dedup
+     requirement);
+  5. raw = exactly the occurrence level (`typeContaining(file,
+     match.start()).equals(level)`) ⇒ ABSTAIN (P7/P17 — the cyclic
+     shape, fail-closed REGARDLESS of imports: `class Usage extends
+     Usage` + `import other2.Usage;` is both 7.5.1-clashed and
+     cyclic, and main resolves the import and walks the error-typed
+     CU — the abstention closes that false-DEFINITE window;
+     round-1 review finding 7 receipt: a top-level type literally
+     named `Top$Usage` renders string-equal to a NESTED occurrence
+     level's `$`-form render — the collision abstains a legal shape,
+     the SAFE direction, receipted in the javadoc, never "fixed");
+  6. else HIT `new ResolvedType(file, matchFqn)`.
+- **NO static-on-demand guard** (P15): same-CU types are never
+  displaced by an import — the single forms clash error-typed
+  (JLS 7.5.1/7.5.3) and the on-demand forms never shadow a same-CU
+  type (JLS 6.4.1 with 7.5.2/7.5.4); the hit is javac-correct for
+  both type-kind and value-kind on-demand holders. The well-formed
+  single-static co-presence (P8 type-kind error / P16 value-kind
+  legal) is already handled by R10-9 firing BEFORE the rung.
+
+Order in the ladder (JLS 6.4.1 + the probes): lexical rung
+(P9/P6a/P6b: members, inherited members, nested own-names — inner
+scopes first) → R10-9 single-static interim check (P8: the TYPE-kind
+co-presence with a same-CU top-level match is error-typed anyway;
+the VALUE-kind legal shape abstains as the registered T-5 interim
+divergence, P16) → the same-CU rung (P1/P10/P11/P15) → single-type
+imports (P13 exemption already handled inside the rung) →
+same-package other-CU (unchanged, still excludes the own file — now
+unreachable for shapes the same-CU rung answered, and correct as the
+fallback for shapes it did not).
+
+### 2.3 `lexicalScopeType` — the nested own-name check
+
+Inside the per-level loop (index ≥ 1), AFTER the inherited consult's
+early returns (P6a/P6b: an inherited member of the spelling beats
+the own name; an unestablishable inherited set preempts it — the
+fail-closed ordering):
+
+```java
+if (isNested(file, enclosingType)
+    && spelling.equals(enclosingType.name())) {
+  return TypeResolution.hitOf(
+      new ResolvedType(file, enclosingDeclared));
+}
+```
+
+- `isNested` gates the check to NESTED enclosing levels: a TOP-LEVEL
+  enclosing level's own name flows through the guarded same-CU rung
+  (P10), where the P2/P8/P13 import guards apply — an unguarded
+  lexical hit there would resolve a 7.5.1-error shape.
+- No import/same-package guard for nested levels (P12/P14: the
+  nested declaration is an inner scope over any import or
+  same-package top-level namesake — legal Java, the nested name
+  wins; symmetric with the existing unguarded `declaredMemberType`
+  consult, P4's decoy discipline).
+- Local enclosing levels keep the check (their own name is in scope
+  per JLS 6.3; the downstream member consults are positional, the
+  same machinery `declaredMemberType` already uses for local
+  levels) — pinned by the cell-8 local-enclosing arm (round-1
+  review, finding 5b).
+
+### 2.4 Prose that rides the squash
+
+- `fullUniverseTypeFile` javadoc: the same-CU rung, its guards
+  (7.5.1/7.6/7.5.3-class error shapes abstain — TYPE-kind scoped, per
+  the round-1 finding-3 fold; the P13 self-import exemption and its
+  structural blank-package non-firing; the finding-7 literal-`$`
+  collision receipt),
+  the cyclic abstention (P7/P17), the nested own-name check and its
+  P6a/P6b ordering, the static-on-demand non-guard (P15 — JLS 6.4.1
+  with 7.5.2/7.5.4, per the round-2 finding-3 citation fold), the
+  tier placement (JLS 6.4.1: same-CU and inherited members above
+  single-type imports).
+- `lexicalScopeType` javadoc (round-1 review, finding 4): the
+  own-name check joins the enumerated consults (declared members →
+  inherited members → the level's own simple name, nested levels
+  only — P6a/P6b inner-scope-first, P12/P14 unguarded).
+- `enclosingInheritedScopeType` javadoc: one line noting the
+  same-universe superclass consult now carries the same-CU rung.
+- `resolveSamePackageUnique` javadoc: still excludes the occurrence
+  file — now as the fallback BELOW the same-CU rung (the same-CU
+  rung answered every own-file shape; the exclusion keeps the two
+  consults disjoint).
+- The PLAN-319 §6 residual register entries this closes: "The
+  enclosing level's own simple name never resolves at a nested
+  extends clause" and "A same-CU top-level superclass never
+  resolves" — the parent-#264 body is updated (both entries
+  marked closed by #346) and the NEW residuals below are added.
+
+### 2.5 New residuals registered on parent #264 (never re-fixed here)
+
+- **The one-segment-import blindness in the same-CU rung's import
+  guard** (round-3 review, finding 2): a javac-illegal
+  one-segment `import Base;` line is invisible to
+  `importedTypes` (the `endsWith("." + simpleType)` filter) — the
+  rung answers the same-CU hit and the walk declines over the
+  error-typed CU (P19: javac rejects the line with "'.' expected");
+  the safe direction, the #329-class legacy-extractor edge; closure
+  rides the T-5 kind gate's import-grammar work.
+- **The enclosing-own-name preempt window**: a NESTED own-name
+  shape whose enclosing level carries an implements clause or an
+  unresolvable superclass keeps the inherited consult ABSTAINING
+  before the own-name check — the legal shape
+  `class Top { class Outer implements Flag { class Usage extends
+  Outer {} } }` abstains where javac binds `Top$Outer` (safe
+  direction; the own-name check cannot run before the inherited
+  consult without risking the P6b wrong-binding). Closure rides the
+  superinterface-enumeration residual (the T-4 AGENTS entry).
+- **The same-CU rung's noneOf fall-through keeps the registered
+  unhealthy-walk clear window** (PLAN-319 §6, the T-6 rung-8
+  ownership): the rung's HIT is a positive walk over declarations
+  (GROUP D, no health consult); its guards abstain fail-closed.
+- **The local-class own-name edge**: a local enclosing level's own
+  name now resolves through the lexical rung; the downstream
+  declaredName rendering $-joins the local class (non-canonical,
+  JLS 6.7) but is only used positionally — the same class of edge
+  the existing member consult already carries; noted so a future
+  canonical-name consumer (T-6) knows.
+
+## 3. Acceptance cells (RED first, then minimal GREEN)
+
+New test class `WildcardSameCompilationUnitExtendsTest`, on the
+WIMR harness patterns (root/write/seam/registryCanonicals; the
+usage()/usageWithImport() header-only helper discipline). The
+seam verdict is the primary channel (the mirror-lane dominance
+registration, PLAN-319 §6); compilable fixtures additionally pin
+the route observable. Zero edits to existing cells.
+
+1. `sameCuTopLevelSuperclassShadowsAtTheSeam` — P1: secondary
+   top-level Base (member `@interface Path`) + `Usage extends Base`
+   + canonical import pair ⇒ seam SHADOWED; RED (main: UNPROVABLE —
+   the miss). Arms: (a) member-FREE same-CU Base ⇒ PROVEN stands
+   (the over-marker closure; RED on main); (b) same-CU Base with
+   its own `extends Grand` ⇒ UNPROVABLE (the deeper-hierarchy
+   abstention composes over the hit; guard); (c) single-char
+   spelling (`class B`) ⇒ SHADOWED and the `BaseX` prefix-suffix
+   overlap sibling declaration does not perturb the count (the
+   AGENTS boundary law, by run); (d) the P15 arm —
+   `import static other.Holder.*;` (Holder declaring a static
+   nested TYPE named Base) beside the member-bearing same-CU Base ⇒
+   SHADOWED (no static-on-demand guard; RED on main, which cannot
+   see the on-demand form and abstains; discriminates a wrong
+   guard, round-1 review finding 5a); (e) the P11 arm —
+   `import other2.*;` (other2/Base.java member-bearing) beside the
+   member-bearing same-CU Base ⇒ SHADOWED via the same-CU Base
+   (round-3 review, finding 3: a wrong guard consulting
+   `onDemandImportPackages` abstains and fails the arm; RED on
+   main, which never consults on-demand for the extends spelling).
+2. `sameCuSuperclassWithSingleTypeImportOfTheNameAbstains` — P2:
+   same-CU Base (member-free) + `import other2.Base;` ⇒ UNPROVABLE
+   (error-typed CU); RED (main resolves the import ⇒ PROVEN — the
+   false-DEFINITE window). Arms: the P13 self-import
+   (`import demo.Base;` + member-bearing same-CU Base) ⇒ SHADOWED
+   (the exemption; GREEN GUARD — main already resolves it through
+   the import consult, resolveDotted matches the same declaration);
+   the P8 single-static co-presence arm ⇒ UNPROVABLE (GREEN GUARD —
+   pins that the same-CU rung stays BELOW R10-9; main abstains via
+   R10-9 identically).
+3. `sameCuSuperclassWithSamePackageNamesakeAbstains` — P3: same-CU
+   Base (member-free) + `demo/Base.java` (member-free) ⇒
+   UNPROVABLE; RED (main resolves the other-file Base ⇒ PROVEN).
+4. `duplicateSameCuTopLevelSuperclassAbstains` — two same-CU
+   top-level Bases (illegal Java; the harness scans textually past,
+   the cell-20 duplicate-member precedent) + a member-free
+   same-package other-file Base ⇒ UNPROVABLE; RED (main resolves
+   the other-file Base ⇒ PROVEN — the abstention is discriminating,
+   not pins-nothing).
+5. `cyclicSelfExtendsAbstains` — P7/P17 GUARD: `class Usage extends
+   Usage` with a declared member `@interface Path` ⇒ UNPROVABLE (the
+   raw-set cyclic abstention; an inclusion implementation resolves
+   Usage and its member ⇒ SHADOWED ⇒ fails). Arms (round-1 review,
+   finding 1 — the self-shape guard cells): (a) + `import
+   other2.Usage;` (member-free) ⇒ UNPROVABLE; RED (main resolves the
+   import ⇒ PROVEN — the 7.5.1+cyclic error-typed CU walk closed);
+   (b) + `import demo.Usage;` (the legal self-import form, P17) ⇒
+   UNPROVABLE; RED (main resolves the self-import and walks Usage's
+   own member ⇒ SHADOWED over the error-typed CU).
+6. `nestedLevelResolvesSameCuTopLevelSuperclass` — `class Base
+   {member Path} class Usage { class Inner extends Base {} }`,
+   owner `demo.Usage$Inner` ⇒ SHADOWED; RED (main: noneOf ⇒ the
+   marker).
+7. `enclosingOwnNameResolvesAtNestedExtends` — P4: `class Outer
+   { member Path; class Usage extends Outer {} }` ⇒ SHADOWED; RED
+   (main: noneOf ⇒ the marker). Arm: the P6b GUARD —
+   `Top { class Base { class Outer { member Path } } class Outer
+   extends Base { class Usage extends Outer {} } }` ⇒ SHADOWED
+   (the inherited member `Top$Base$Outer` wins; an own-name-first
+   implementation resolves `Top$Outer`, clears, and PROVENs — the
+   false-DEFINITE direction fails the arm; born green on main,
+   whose inherited consult already hits).
+8. `enclosingOwnNameNestedTwoLevelsUpResolves` —
+   `Top { class Outer { member Path; class Mid { class Usage
+   extends Outer {} } } }` ⇒ SHADOWED (own-name at chain index 2);
+   RED (main: noneOf ⇒ the marker). Arm: the LOCAL-enclosing shape
+   (round-1 review, finding 5b) — `Top { void m() { class L {
+   member Path; class Usage extends L { @Path("/items") … } } } }`
+   (owner `demo.Top$1L$Usage`) ⇒ SHADOWED; RED (main: noneOf ⇒ the
+   marker); discriminates a wrong `!isLocalType` gate on the
+   own-name check.
+9. `enclosingOwnNameBeatsSingleTypeImport` — P12: nested enclosing
+   named Base (member Path) + `import other2.Base;` (member-free) ⇒
+   SHADOWED; RED (main resolves the import ⇒ PROVEN — the
+   false-DEFINITE window).
+10. `topLevelEnclosingOwnNameViaTheSameCuRung` — P10: `Top { member
+    Path; class Outer { class Usage extends Top {} } }` ⇒ SHADOWED
+    (the same-CU rung, level ≠ match); RED (main: noneOf ⇒ the
+    marker). Arm: the 7.5.1 error shape — the same fixture +
+    `import other2.Top;` ⇒ UNPROVABLE; RED (main resolves the
+    import ⇒ PROVEN).
+11. `blankPackageSameCuSuperclassResolves` — the default-package
+    shape (round-3 review, finding 2; inline source — the helpers
+    hardcode `package demo;`): a blank-package `Base` (member
+    `@interface Path`) + `class Usage extends Base` with NO import
+    of the spelling ⇒ SHADOWED (the bare matchFqn hit; RED on
+    main: noneOf ⇒ the marker). Arm: the javac-illegal
+    one-segment `import Base;` line beside the same shape ⇒
+    SHADOWED likewise — the rung cannot see the illegal import
+    (the `endsWith("." + simpleType)` filter, §2.2 step 3) and the
+    walk declines; javac errors on the line (P19), so the decline
+    is the safe direction over an error-typed CU, RECEIPTED as the
+    §2.5 one-segment-blindness residual, never a fabricated
+    abstention.
+
+RED/GREEN split: the RED arms are the TRUST/verdict flips vs main
+(main's miss answers UNPROVABLE with the marker; main's error-shape
+co-presence answers PROVEN); the GUARD arms are born-green pins of
+the ordering/exclusion disciplines (cells 2-self-import, 2-static,
+5, 7-arm). The full local suite at RED verifies the §1 sweep (a
+flip is escalated, never edited).
+
+## 4. Probes
+
+All eighteen javac probes (P1–P17 + P19) RAN under the pinned
+17.0.21.1+2 before this plan was written (§1; P15/P16/P17 were
+added by the round-1 review fold, P19 by the round-3 fold); the
+cell fixtures re-assert the same shapes end-to-end through the
+ladder by run.
+The boundary classes (single-char spelling, prefix/suffix overlap,
+duplicate/first/last declaration positions, the blank-package
+render) are asserted by run in cells 1c/4/11 — never by
+inspection.
+
+## 5. Gates (helios08, ~/p346; JDKs pinned 17.0.21.1+2 / 25.0.5.1+2,
+## mvn 3.9.11)
+
+`make adapter-test` (ADAPTER_TEST_PARALLELISM=8, zero failures) →
+`make java-lint` (JDK_BOOTSTRAP the pinned 17; the PMD fingerprint
+embeds the normalized MESSAGE text, so adding ~110 production lines
+and two methods to WBU will SHIFT the pre-existing #319 WBU
+class-level baseline entries (the GodClass/class-level complexity
+fingerprints in config/java-lint-baseline.json) — refresh those
+ALONGSIDE this change's own new entries, rationales carried over,
+metric values updated, per the multiset-diff gate semantics) →
+`make adapter-coverage` (85% floor; the eleven cells are
+deterministic and carry the new branches). CPD expectation
+(round-3 review, finding 4): the cpd baseline is empty
+(minimumTokens 100); `resolveSameCompilationUnitUnique`'s scan loop
+structurally mirrors `resolveSamePackageUnique`'s core — if the
+gate trips, extract the shared top-level-match scan into one
+WBU-internal helper (behavior identical, placement documented in
+the commit message); test-side duplication is out of scope
+(`includeTests: false`).
+
+TDD: RED_346 (the §3 cells; the red/green split as labeled) →
+GREEN_346 (minimal: the same-CU rung + guards, the nested
+own-name check, the javadoc folds) → REFACTOR_346 under green if
+PMD forces placement. ONE PR off main, squash-merged; the PR
+references #346 and #264.
+
+## 6. Risks / confidence
+
+- The wrong-superclass walk (resolving an import's Base where javac
+  binds the same-CU Base) is the false-DEFINITE direction — guarded
+  by the rung's ORDER (above imports) and pinned by cell 1's arms;
+  the error-shape co-presences abstain (cells 2/3/4).
+- The own-name-first wrong order is the other false-DEFINITE
+  direction — pinned by the cell-7 GUARD arm (P6a/P6b receipts).
+- Shared-file boundary with #320/#347: disjoint methods inside WBU
+  (insertions in `fullUniverseTypeFileInner`/`lexicalScopeType` +
+  the new `resolveSameCompilationUnitUnique`); receipted in commit
+  messages.
+- Diff estimate: ~110 production lines + ~80 javadoc + ~700 test
+  lines + this plan — well under the #280 spiral threshold.
+- **Round-1 review (adversarial subagent, grounded in source):
+  NEEDS-WORK 0.86 → all findings folded** — finding 1 (the
+  self+import guard cell: the raw-set guard order + the cell-5
+  arms), finding 2 (static-on-demand: closed by the P15 probe as a
+  NON-guard, javac-correct hit), finding 3 (7.5.3 citation +
+  type-kind scoping + the P16 value-kind receipt), finding 4
+  (the lexicalScopeType/enclosingInheritedScopeType javadoc folds),
+  finding 5 (the P15 and local-enclosing arms), findings 6-8
+  ($-form wording, the literal-`$` collision receipt, the
+  blank-package exemption disable).
+- **Round-2 review (fresh full sweep): NEEDS-WORK 0.92 → folded** —
+  finding 1 (the SPI-clause/legacy-lane same-CU co-presence sibling
+  sites, receipted and registered on #264), findings 2-4 (the
+  extractor-choice receipt, the 7.5.2/7.5.4 citation, the P2/P8
+  step-3 conflation). Round-2 re-verified every round-1 fold against
+  source and traced every new cell clean under both main and the
+  planned implementation.
+- **Round-3 review (confirmation sweep): NEEDS-WORK 0.94 → folded** —
+  finding 1 (the §5 lint-baseline expectation: the #319 WBU
+  class-level fingerprints shift with the class growth, refresh
+  them alongside the new entries), finding 2 (the blank-package
+  disable is UNREACHABLE dead code — dropped; the P19 probe
+  receipts the one-segment import shape as javac-illegal and the
+  `endsWith` filter receipts the exemption's structural
+  non-firing; cell 11 pins the default-package render), finding 3
+  (the P11 type-on-demand arm), finding 4 (the CPD note).
+- **Confidence: 96%** — every load-bearing ordering and guard is
+  javac-probe-backed (17 receipts) and has survived two full
+  adversarial re-derivations; the remaining deduction is the
+  CodeRabbit surface on the error-shape guards (the 7.5.1/7.6/7.5.3
+  citations will draw probes; the receipts are inlined in the
+  javadoc).
