@@ -850,7 +850,7 @@ final class WildcardBindingUniverse {
     // superclass never resolved). The co-presence guards keep the
     // error-typed shapes fail-closed (never resolve either side).
     TypeResolution sameCompilationUnit =
-        resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+        resolveSameCompilationUnitUnique(scanner, file, spelling);
     if (sameCompilationUnit.abstain()
         || sameCompilationUnit.resolved() != null) {
       return sameCompilationUnit;
@@ -895,6 +895,27 @@ final class WildcardBindingUniverse {
    * level's own name is NOT consulted here — it flows through the
    * guarded same-CU rung instead (the 7.5.1 co-presence with a
    * single-type import is an error-typed shape there).
+   *
+   * <p>Two ERROR-TYPED-CU guards run FIRST (the fresh-eyes round on
+   * #346, probes A–F, pinned Temurin 17.0.21.1+2):
+   * <ul>
+   * <li>the GENERALIZED CYCLIC guard — an extends spelling equal to
+   *     the occurrence level's OWN simple name binds the level
+   *     ITSELF at its own extends clause (its own name is its
+   *     innermost scope there) for every nesting kind: javac answers
+   *     "cyclic inheritance" even when a legal same-CU top-level
+   *     namesake exists (probes E/F — the top-level string-identity
+   *     form was P7; probes D/E/F generalize it to member and local
+   *     levels, closing the pre-existing member-consult self-hit of
+   *     probe A as a sibling fix);
+   * <li>the 8.1/14.3 ADJACENT-CLASH guard — two ADJACENT chain
+   *     levels sharing a simple name (a type nested directly in a
+   *     same-named type, member or local: probes A/B/C — "already
+   *     defined") make the whole CU error-typed: every resolution
+   *     through the chain abstains. Non-adjacent name repeats are
+   *     legal (the immediate-encloser rule) and never fire the
+   *     guard.
+   * </ul>
    */
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
@@ -906,6 +927,19 @@ final class WildcardBindingUniverse {
         declarationChain(scanner, file, level);
     if (chain == null) {
       return TypeResolution.abstainOf();
+    }
+    if (!chain.isEmpty() && spelling.equals(chain.get(0).name())) {
+      // The generalized cyclic guard (probes D/E/F): the level's own
+      // name at its own extends clause binds ITSELF — error-typed,
+      // never resolved.
+      return TypeResolution.abstainOf();
+    }
+    for (int index = 0; index + 1 < chain.size(); index++) {
+      if (chain.get(index).name().equals(chain.get(index + 1).name())) {
+        // The 8.1/14.3 adjacent clash (probes A/B/C): the CU is
+        // error-typed — every resolution through the chain abstains.
+        return TypeResolution.abstainOf();
+      }
     }
     for (int index = 1; index < chain.size(); index++) {
       SourceMetadataScannerState.TypeInfo enclosingType = chain.get(index);
@@ -1079,15 +1113,25 @@ final class WildcardBindingUniverse {
    * clause; enclosing members are the lexical rung's, which runs
    * FIRST and wins per the P9 inner-scope receipt).
    *
-   * <p>The RAW match set includes the occurrence level's own
-   * declaration so the co-presence guards cover the self shapes
-   * (round-1 review, finding 1); the guard order:
+   * <p>Self-matches are structurally UNREACHABLE: the lexical rung's
+   * GENERALIZED CYCLIC guard (upstream, probes D/E/F) abstains every
+   * spelling equal to the occurrence level's own simple name before
+   * this rung runs, and a nested level's dotted containing name
+   * never equals a top-level match's package-qualified name —
+   * receipt: a top-level type literally named {@code Top$Usage}
+   * renders string-equal to a NESTED level's {@code $}-form render
+   * (the literal-{@code $} collision), so the rung's match set can
+   * still contain the match a nested level's render WOULD collide
+   * with — the collision is legal Java (distinct types) and the hit
+   * is javac-correct; only the self-shape is error-typed and that is
+   * guarded upstream.
+   *
+   * <p>The guard order:
    * <ol>
-   * <li>raw empty ⇒ noneOf (fall through to the import consult);
+   * <li>empty ⇒ noneOf (fall through to the import consult);
    * <li>duplicates ⇒ ABSTAIN (illegal Java, the R11-2 count
-   *     discipline — every raw match renders the same
-   *     package-qualified FQN, so the comparisons below stay
-   *     well-defined);
+   *     discipline — every match renders the same package-qualified
+   *     FQN, so the comparisons below stay well-defined);
    * <li>a single-type import of the spelling naming a type OTHER
    *     than the match FQN ⇒ ABSTAIN (the JLS 7.5.1 clash makes the
    *     CU error-typed — javac: "already defined in this compilation
@@ -1109,12 +1153,6 @@ final class WildcardBindingUniverse {
    *     JLS 7.6 duplicate-class error; the helper's real-path
    *     own-file exclusion keeps an aliased declared root of the
    *     own file from firing);
-   * <li>raw = exactly the occurrence level ⇒ ABSTAIN (the cyclic
-   *     shape, P7/P17 — fail-closed REGARDLESS of imports; receipt:
-   *     a top-level type literally named {@code Top$Usage} renders
-   *     string-equal to a NESTED occurrence level's {@code $}-form
-   *     render — the collision abstains a legal shape, the SAFE
-   *     direction, never "fixed");
    * <li>else HIT.
    * </ol>
    *
@@ -1128,7 +1166,6 @@ final class WildcardBindingUniverse {
   private static TypeResolution resolveSameCompilationUnitUnique(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String level,
       String spelling) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
@@ -1153,9 +1190,6 @@ final class WildcardBindingUniverse {
       }
     }
     if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
-      return TypeResolution.abstainOf();
-    }
-    if (matchFqn.equals(level)) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(new ResolvedType(file, matchFqn));

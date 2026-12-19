@@ -189,70 +189,48 @@ if (sameCu.abstain() || sameCu.resolved() != null) {
 }
 ```
 
-### 2.2 `resolveSameCompilationUnitUnique(scanner, file, level, spelling)`
+### 2.2 `resolveSameCompilationUnitUnique(scanner, file, spelling)`
 
 The occurrence file's own TOP-LEVEL declarations of the spelling
 (`isNested` filter — nested declarations are never in scope by
 simple name from the extends clause; the level's own members are
 P6-out-of-scope, enclosing members are the lexical rung's). The
-RAW match set includes the occurrence level's own declaration; the
-cyclic abstention and the hit decision run on it per the guard
-order below (round-1 review, finding 1 — excluding the level
-BEFORE the guards would reopen the self+import error-shape cell).
-A nested occurrence level's `$`-form containing name never equals
-a top-level match's package-qualified name (the `$` is literal in
-the type name, TextLayer16), so P10's shape resolves:
+guard order (the fresh-eyes round's simplification: the GENERALIZED
+CYCLIC guard upstream in §2.3 makes self-matches structurally
+unreachable here — the round-1 raw-set design is superseded):
 
-- **none**: noneOf (fall through to the import consult, unchanged).
-- **Guard ORDER (round-1 review, finding 1 — the self-shape cell)**:
-  the guards run on the RAW match set INCLUDING the occurrence
-  level, and the cyclic abstention runs LAST:
-  1. raw empty ⇒ noneOf;
-  2. raw.size() > 1 ⇒ ABSTAIN (duplicate top-level declarations —
-     illegal Java; all raw matches render the same package-qualified
-     FQN, so the guard comparisons below stay well-defined);
-  3. any single-type import of the spelling
-     (`SourceMetadataScanner.importedTypes(spelling, file)`) naming a
-     type OTHER than `matchFqn` ⇒ ABSTAIN (P2 — the 7.5.1 clash makes
-     the CU error-typed; imports EQUAL to `matchFqn` are the P13
-     self-import exemption. NO blank-package disable is needed,
-     round-3 review finding 2: every `importedTypes` entry is dotted
-     by construction — the `endsWith("." + simpleType)` filter
-     (TextLayer06:67) excludes one-segment captures, and a
-     blank-package matchFqn is bare — so the exemption cannot fire
-     in a blank package and the guard's fail-closed direction holds
-     by construction; the one-segment `import Base;` shape is
-     javac-illegal anyway (P19: "'.' expected") and its residual
-     blindness is receipted in §2.5. Extractor receipt (round-2
-     review, finding 2): the guard deliberately reuses the legacy
-     `importedTypes` view rather than the WBR-private
-     `TypeImportView` (crossing into WBR would violate the #347
-     method-ownership boundary); its `static.`-prefixed captures are
-     unreachable here by construction — a WELL-FORMED single-static
-     entry of the spelling fires R10-9 before the rung;
-  4. `samePackageTopLevelNamesakes(scanner, file, spelling)`
-     non-empty ⇒ ABSTAIN (P3 — the duplicate-class error; the
-     helper's real-path own-file exclusion keeps an aliased declared
-     root of the own file from firing, the issue's dedup
-     requirement);
-  5. raw = exactly the occurrence level (`typeContaining(file,
-     match.start()).equals(level)`) ⇒ ABSTAIN (P7/P17 — the cyclic
-     shape, fail-closed REGARDLESS of imports: `class Usage extends
-     Usage` + `import other2.Usage;` is both 7.5.1-clashed and
-     cyclic, and main resolves the import and walks the error-typed
-     CU — the abstention closes that false-DEFINITE window;
-     round-1 review finding 7 receipt: a top-level type literally
-     named `Top$Usage` renders string-equal to a NESTED occurrence
-     level's `$`-form render — the collision abstains a legal shape,
-     the SAFE direction, receipted in the javadoc, never "fixed");
-  6. else HIT `new ResolvedType(file, matchFqn)`.
-- **NO static-on-demand guard** (P15): same-CU types are never
-  displaced by an import — the single forms clash error-typed
-  (JLS 7.5.1/7.5.3) and the on-demand forms never shadow a same-CU
-  type (JLS 6.4.1 with 7.5.2/7.5.4); the hit is javac-correct for
-  both type-kind and value-kind on-demand holders. The well-formed
-  single-static co-presence (P8 type-kind error / P16 value-kind
-  legal) is already handled by R10-9 firing BEFORE the rung.
+1. **empty** ⇒ noneOf (fall through to the import consult);
+2. **duplicates** ⇒ ABSTAIN (illegal Java, the R11-2 count
+   discipline — every match renders the same package-qualified
+   FQN, so the comparisons below stay well-defined);
+3. **a single-type import of the spelling naming a type OTHER than
+   the match FQN** ⇒ ABSTAIN (P2 — the JLS 7.5.1 clash makes the CU
+   error-typed; imports EQUAL to the match FQN are the P13
+   self-import exemption, legal). A blank-package matchFqn is bare
+   while every `importedTypes` entry is dotted (the
+   `endsWith("." + simpleType)` filter excludes one-segment
+   captures), so the exemption cannot fire there — the fail-closed
+   direction holds by construction, and the javac-illegal
+   one-segment `import Base;` line is invisible to the guard (the
+   registered §2.5 residual). Extractor receipt (round-2 review,
+   finding 2): the guard deliberately reuses the legacy
+   `importedTypes` view (the WBR-private `TypeImportView` would
+   cross the #347 method-ownership boundary); its `static.`-prefixed
+   captures are unreachable here — a WELL-FORMED single-static
+   entry of the spelling fires R10-9 before this rung;
+4. **a same-package other-CU top-level namesake** ⇒ ABSTAIN (P3 —
+   the JLS 7.6 duplicate-class error; the helper's real-path
+   own-file exclusion keeps an aliased declared root of the own
+   file from firing, the issue's dedup requirement);
+5. else **HIT**.
+
+**NO static-on-demand guard** (P15): same-CU types are never
+displaced by an import — the single forms clash error-typed
+(JLS 7.5.1/7.5.3) and the on-demand forms never shadow a same-CU
+type (JLS 6.4.1 with 7.5.2/7.5.4); the hit is javac-correct for
+both type-kind and value-kind on-demand holders. The well-formed
+single-static co-presence (P8 type-kind error / P16 value-kind
+legal) is already handled by R10-9 firing BEFORE the rung.
 
 Order in the ladder (JLS 6.4.1 + the probes): lexical rung
 (P9/P6a/P6b: members, inherited members, nested own-names — inner
@@ -265,12 +243,41 @@ same-package other-CU (unchanged, still excludes the own file — now
 unreachable for shapes the same-CU rung answered, and correct as the
 fallback for shapes it did not).
 
-### 2.3 `lexicalScopeType` — the nested own-name check
+### 2.3 `lexicalScopeType` — the error-typed-CU guards and the nested own-name check
 
-Inside the per-level loop (index ≥ 1), AFTER the inherited consult's
-early returns (P6a/P6b: an inherited member of the spelling beats
-the own name; an unestablishable inherited set preempts it — the
-fail-closed ordering):
+TWO GUARDS run FIRST, at the top of the method, on the containment
+chain it already computes (the fresh-eyes round, probes A–F, pinned
+17.0.21.1+2 — both close false-DEFINITE windows the round's probes
+exposed; the first also closes a PRE-EXISTING member-consult defect
+as the sibling sweep):
+
+1. **The GENERALIZED CYCLIC guard**: an extends spelling equal to
+   the occurrence level's OWN simple name binds the level ITSELF at
+   its own extends clause (its own name is its innermost scope
+   there) for EVERY nesting kind — javac answers "cyclic
+   inheritance" even when a legal same-CU top-level namesake exists
+   (probes E/F: `class X {} class Y { class X extends X {} }` and
+   the local variant; probes D generalizes P7 beyond the top-level
+   shape; probe A's member variant was a PRE-EXISTING defect of the
+   `declaredMemberType` consult, closed here). ⇒ ABSTAIN.
+2. **The 8.1/14.3 ADJACENT-CLASH guard**: two ADJACENT chain levels
+   sharing a simple name (a type nested directly in a same-named
+   type, member or local: probes A/B/C — javac "already defined")
+   make the whole CU error-typed: every resolution through the
+   chain abstains. NON-adjacent name repeats are legal (the
+   immediate-encloser rule) and never fire the guard. ⇒ ABSTAIN.
+
+These guards run BEFORE every consult (member, inherited,
+own-name) and, through `fullUniverseTypeFileInner`'s early return
+on the lexical abstention, BEFORE R10-9 and the same-CU rung —
+which is why the rung's own cyclic branch (the round-1 raw-set
+design) is structurally unreachable and was REMOVED (the
+simplification of §2.2).
+
+Then, inside the per-level loop (index ≥ 1), AFTER the inherited
+consult's early returns (P6a/P6b: an inherited member of the
+spelling beats the own name; an unestablishable inherited set
+preempts it — the fail-closed ordering):
 
 ```java
 if (isNested(file, enclosingType)
@@ -328,6 +335,25 @@ if (isNested(file, enclosingType)
   marked closed by #346) and the NEW residuals below are added.
 
 ### 2.5 New residuals registered on parent #264 (never re-fixed here)
+
+- **The rung's uniqueness guards are health-independent** (the
+  fresh-eyes round, finding 3): the 7.6 namesake guard (and the
+  duplicate count) consults `walkedSources` with no M-2 health
+  consult, so an unhealthy walk (a missing declared root) can hide
+  the duplicate namesake and the rung HITS over an error-typed CU —
+  the same class as the registered unhealthy-walk clear window
+  (PLAN-319 §6, the T-6 rung-8 ownership); registered here per the
+  weakness-disposition law.
+- **The error-typed-CU guards are PAIR-scoped, not
+  clash-complete** (the fresh-eyes fold's boundary): the
+  generalized cyclic and adjacent-clash guards cover the
+  probe-backed families (self-name bindings; adjacent same-named
+  chain levels); other declaration-clash shapes that make a CU
+  error-typed (non-adjacent clash variants the probes did not
+  reach, field/method-vs-type clashes) are not detected — the
+  resolution can mint an identity over such a CU (a decline at the
+  walk, the safe direction, but a definite identity for T-6's
+  baseline); registered for the kind-gate tier.
 
 - **The one-segment-import blindness in the same-CU rung's import
   guard** (round-3 review, finding 2): a javac-illegal
@@ -405,21 +431,24 @@ the route observable. Zero edits to existing cells.
    same-package other-file Base ⇒ UNPROVABLE; RED (main resolves
    the other-file Base ⇒ PROVEN — the abstention is discriminating,
    not pins-nothing).
-5. `cyclicSelfExtendsAbstains` — P7/P17 GUARD: `class Usage extends
-   Usage` with a declared member `@interface Path` ⇒ UNPROVABLE (the
-   raw-set cyclic abstention; an inclusion implementation resolves
-   Usage and its member ⇒ SHADOWED ⇒ fails). Arms (round-1 review,
-   finding 1 — the self-shape guard cells): (a) + `import
-   other2.Usage;` (member-free) ⇒ UNPROVABLE; RED (main resolves the
-   import ⇒ PROVEN — the 7.5.1+cyclic error-typed CU walk closed);
-   (b) + `import demo.Usage;` (the legal self-import form, P17) ⇒
-   UNPROVABLE; RED (main resolves the self-import and walks Usage's
-   own member ⇒ SHADOWED over the error-typed CU).
+5. `cyclicSelfExtendsAbstains` — P7/P17 GUARD: member-free
+   `class Usage extends Usage` ⇒ UNPROVABLE (the generalized cyclic
+   guard; verdict-identical on main — the guard's discrimination is
+   the adapter-level channel of cell 12). Arms: (a) + `import
+   other2.Usage;` ⇒ UNPROVABLE; RED (main resolves the import ⇒
+   PROVEN — the 7.5.1+cyclic error-typed CU walk closed); (b) +
+   `import demo.Usage;` (the legal self-import form, P17) ⇒
+   UNPROVABLE (the guard fires before the import consult; main
+   resolves the self-import and abstains at the deeper hierarchy —
+   verdict-identical, the mechanism differs; the §3-errata
+   receipt).
 6. `nestedLevelResolvesSameCuTopLevelSuperclass` — `class Base
    {member Path} class Usage { class Inner extends Base {} }`,
    owner `demo.Usage$Inner` ⇒ SHADOWED; RED (main: noneOf ⇒ the
    marker).
-7. `enclosingOwnNameResolvesAtNestedExtends` — P4: `class Outer
+7. [SUPERSEDED by §3-errata — implemented as
+   `enclosingOwnNameMarkerRemovedAtTheSeam`]
+   `enclosingOwnNameResolvesAtNestedExtends` — P4: `class Outer
    { member Path; class Usage extends Outer {} }` ⇒ SHADOWED; RED
    (main: noneOf ⇒ the marker). Arm: the P6b GUARD —
    `Top { class Base { class Outer { member Path } } class Outer
@@ -428,7 +457,9 @@ the route observable. Zero edits to existing cells.
    implementation resolves `Top$Outer`, clears, and PROVENs — the
    false-DEFINITE direction fails the arm; born green on main,
    whose inherited consult already hits).
-8. `enclosingOwnNameNestedTwoLevelsUpResolves` —
+8. [SUPERSEDED by §3-errata — implemented as
+   `enclosingOwnNameResolvesAtTheAdapterLevel`]
+   `enclosingOwnNameNestedTwoLevelsUpResolves` —
    `Top { class Outer { member Path; class Mid { class Usage
    extends Outer {} } } }` ⇒ SHADOWED (own-name at chain index 2);
    RED (main: noneOf ⇒ the marker). Arm: the LOCAL-enclosing shape
@@ -437,7 +468,9 @@ the route observable. Zero edits to existing cells.
    (owner `demo.Top$1L$Usage`) ⇒ SHADOWED; RED (main: noneOf ⇒ the
    marker); discriminates a wrong `!isLocalType` gate on the
    own-name check.
-9. `enclosingOwnNameBeatsSingleTypeImport` — P12: nested enclosing
+9. [SUPERSEDED by §3-errata — implemented as
+   `nestedOwnNameBypassesTheImportGuard`, born green]
+   `enclosingOwnNameBeatsSingleTypeImport` — P12: nested enclosing
    named Base (member Path) + `import other2.Base;` (member-free) ⇒
    SHADOWED; RED (main resolves the import ⇒ PROVEN — the
    false-DEFINITE window).
@@ -460,6 +493,23 @@ the route observable. Zero edits to existing cells.
     is the safe direction over an error-typed CU, RECEIPTED as the
     §2.5 one-segment-blindness residual, never a fabricated
     abstention.
+
+
+12. `selfNameAndDeclarationClashShapesAbstains` — the fresh-eyes
+    round's error-typed-CU guards, ADAPTER-level channel (probes
+    A–F; the ladder verdicts are rung-2/marker-dominated
+    identically): every shape must ABSTAIN — never a hit, never a
+    noneOf. Arms: (A) member named same as its enclosing top-level
+    type (the PRE-EXISTING member-consult self-hit, closed as the
+    sibling sweep; main answers hit); (B) local class named same as
+    the top-level type (the rung's shape; main noneOf); (C) local
+    class named same as its enclosing member type (the own-name
+    check's shape; main noneOf); (D) local class extends itself
+    (main noneOf); (E) member X extending the same-CU top-level X —
+    NO adjacent clash, ONLY the generalized cyclic guard fires
+    (javac: "cyclic inheritance involving Y.X"; main answers hit);
+    (F) local L extending the same-CU top-level L (main noneOf).
+    The abstain() assertion fails on main on every arm.
 
 RED/GREEN split: the RED arms are the TRUST/verdict flips vs main
 (main's miss answers UNPROVABLE with the marker; main's error-shape
@@ -508,19 +558,47 @@ onto the channels that discriminate:
 - Cell 6's fixture declares Usage FIRST (the harness's
   `sourceFile` lookup keys on the file's first top-level type).
 - The RED receipts: 11 test methods, 10 failing on main exactly as
-  the re-derived labels predict (the cell-9 method born green), the
-  guard arms within the failing methods passing; the first draft's
-  member-bearing own-name cells passed on MAIN (the rung-2
-  domination) and were re-sited — no assertion was weakened, the
-  channels moved.
+  the re-derived labels predict (the cell-9 method born green);
+  the first draft's member-bearing own-name cells passed on MAIN
+  (the rung-2 domination) and were re-sited — no assertion was
+  weakened, the channels moved. RECEIPT CORRECTION (the
+  implementation-alignment round, finding 3): JUnit aborts a
+  method at its first failed assertion, so the guard arms AFTER a
+  method's primary red assertion did NOT execute at RED — only
+  cell 9 and cell 5's plain arm ran green on main; the other guard
+  arms' main-behavior was traced, not run, at RED (all arms pass
+  under the fix, and the alignment round verified them by run).
+- The GREEN fix-ups of the RED cells (the alignment round,
+  finding 2): cell 8(b)/(c)'s file/owner lookup corrected to
+  `demo/Top` (the fixture's outermost type — `sourceFile` keys on
+  the file's first top-level type, the cell-6 note; the RED
+  version's lookup would have thrown once arm (a) passed) and
+  cell 11's one-segment arm re-sited from the ladder SHADOWED
+  assertion to the adapter-level identity assertion (the ladder
+  verdict is dominated by the entry-gate poison machinery over
+  the javac-illegal line — non-discriminating for the rung).
+- **The fresh-eyes round (DO-NOT-SHIP 0.82 → folded)**: finding 1
+  (MAJOR — probes A–F exposed two false-DEFINITE windows: a
+  same-name member/local occurrence shape HIT over javac
+  error-typed CUs through the rung and the own-name check, plus a
+  pre-existing member-consult self-hit; closed by the two §2.3
+  guards, which supersede the round-1 raw-set cyclic design, and
+  pinned by cell 12), findings 2–5 (the cell-5 discriminator
+  prose, the unhealthy-walk residual registration, the §2.2
+  collision sentence, the one-segment residual wording).
+- **The implementation-alignment round (ALIGNED 0.90)**: the
+  implementation matches the plan cell by cell and guard by
+  guard; RED/GREEN verified by run on both trees; the pre-push
+  blocker was the lint-baseline refresh (§5), folded below.
 
 ## 4. Probes
 
-All eighteen javac probes (P1–P17 + P19) RAN under the pinned
-17.0.21.1+2 before this plan was written (§1; P15/P16/P17 were
-added by the round-1 review fold, P19 by the round-3 fold); the
-cell fixtures re-assert the same shapes end-to-end through the
-ladder by run.
+The javac probes of record — P1 through P17, then P19 (there is
+no P18), then the fresh-eyes round's A through F — all RAN under
+the pinned 17.0.21.1+2 (§1; P15/P16/P17 were added by the round-1
+review fold, P19 by the round-3 fold, A–F by the fresh-eyes
+fold); the cell fixtures re-assert the same shapes end-to-end
+through the ladder by run.
 The boundary classes (single-char spelling, prefix/suffix overlap,
 duplicate/first/last declaration positions, the blank-package
 render) are asserted by run in cells 1c/4/11 — never by

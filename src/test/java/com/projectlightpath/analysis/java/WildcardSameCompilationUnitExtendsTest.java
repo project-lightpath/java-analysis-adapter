@@ -431,9 +431,11 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("cyclic-plain", root, "demo.Usage", "Path").verdict(),
-        "P7: the cyclic self-extends abstains — the raw-set cyclic"
-            + " arm fires (an inclusion implementation resolves"
-            + " Usage, clears its clause-less self, and PROVENs over"
+        "P7: the cyclic self-extends abstains — the generalized"
+            + " cyclic guard fires before any consult (an ungated"
+            + " implementation resolving Usage walks into its own"
+            + " extends clause and abstains at the deeper hierarchy"
+            + " UNLESS it also skips the deeper check, PROVENing over"
             + " the error-typed CU)");
 
     // (a) + `import other2.Usage;` — the 7.5.1 clash AND the cyclic
@@ -772,12 +774,159 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 12 — the error-typed-CU guards of the fresh-eyes round
+   * (probes A–F, pinned 17.0.21.1+2): the GENERALIZED CYCLIC guard
+   * (an extends spelling equal to the occurrence level's own simple
+   * name binds ITSELF at its own extends clause for every nesting
+   * kind — javac "cyclic inheritance" EVEN when a legal same-CU
+   * top-level namesake exists, probes D/E/F) and the 8.1/14.3
+   * ADJACENT-CLASH guard (two adjacent chain levels sharing a name
+   * make the CU error-typed, probes A/B/C — probe A's member-shape
+   * self-hit was a PRE-EXISTING defect of the member consult, closed
+   * here as the sibling sweep). The ADAPTER-level channel (the
+   * ladder verdicts are rung-2/marker-dominated identically): every
+   * shape must ABSTAIN — never a hit, never a noneOf. Main answers
+   * HIT (A/E: the pre-existing member consult / the ungated rung
+   * would resolve) or noneOf (B/C/D/F) on each arm — the abstain()
+   * assertion fails on main either way.
+   */
+  @Test
+  void selfNameAndDeclarationClashShapesAbstain() throws IOException {
+    // Probe A: a member type named same as its own enclosing
+    // top-level type — the PRE-EXISTING member-consult self-hit.
+    Path aRoot = root("clash-member");
+    write(aRoot, "demo/A.java",
+        "package demo;\n"
+            + "class A {\n"
+            + "  class A extends A {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(aRoot, "demo.A", "demo.A$A", "A"),
+        "probe A: a member named same as its enclosing top-level type"
+            + " makes the CU error-typed (javac: 'already defined') —"
+            + " the resolution abstains; the pre-existing member"
+            + " consult resolved the member AS ITS OWN SUPERCLASS"
+            + " (the sibling defect, closed)");
+
+    // Probe B: a LOCAL class named same as the top-level type — the
+    // rung's shape (a same-CU top-level namesake exists).
+    Path bRoot = root("clash-local-top");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "class Usage {\n"
+            + "  void m() {\n"
+            + "    class Usage extends Usage {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(bRoot, "demo.Usage", "demo.Usage$1Usage", "Usage"),
+        "probe B: a local class named same as the top-level type is"
+            + " error-typed (javac: 'already defined') — the rung"
+            + " abstains, never resolves the top-level namesake");
+
+    // Probe C: a LOCAL class named same as its enclosing MEMBER type
+    // — the own-name check's shape.
+    Path cRoot = root("clash-local-member");
+    write(cRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Usage {\n"
+            + "    void m() {\n"
+            + "      class Usage extends Usage {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(cRoot, "demo.Top", "demo.Top$Usage$1Usage", "Usage"),
+        "probe C: a local class named same as its enclosing member"
+            + " type is error-typed — the own-name check abstains,"
+            + " never resolves the enclosing member");
+
+    // Probe D: a LOCAL class extends ITSELF (no namesake anywhere).
+    Path dRoot = root("cyclic-local");
+    write(dRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends L {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(dRoot, "demo.Top", "demo.Top$1L", "L"),
+        "probe D: the occurrence level's own name at its own extends"
+            + " clause binds ITSELF (javac: 'cyclic inheritance') —"
+            + " the generalized guard abstains");
+
+    // Probe E: a MEMBER X extending the same-CU TOP-LEVEL X — NO
+    // adjacent clash (the immediate encloser Y differs); ONLY the
+    // generalized cyclic guard fires (javac: 'cyclic inheritance
+    // involving Y.X' — the member's own name wins over the top-level
+    // namesake).
+    Path eRoot = root("cyclic-member-namesake");
+    write(eRoot, "demo/X.java",
+        "package demo;\n"
+            + "class X {\n}\n"
+            + "class Y {\n"
+            + "  class X extends X {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(eRoot, "demo.X", "demo.Y$X", "X"),
+        "probe E: a member extending the same-CU top-level namesake of"
+            + " its own name is CYCLIC (javac binds the member itself,"
+            + " 'cyclic inheritance involving Y.X') — never the"
+            + " top-level namesake; the generalized guard abstains"
+            + " (a string-identity cyclic guard does NOT fire here)");
+
+    // Probe F: a LOCAL L extending the same-CU TOP-LEVEL L — the
+    // local's own name wins over the legal-looking namesake.
+    Path fRoot = root("cyclic-local-namesake");
+    write(fRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends L {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class L {\n}\n");
+    Assertions.assertTrue(
+        abstains(fRoot, "demo.Top", "demo.Top$1L", "L"),
+        "probe F: a local class extending the same-CU top-level"
+            + " namesake of its own name is CYCLIC (javac binds the"
+            + " local itself) — the generalized guard abstains");
+  }
+
+  /**
+   * The ADAPTER-level abstention assertion (cell 12's channel): the
+   * resolution must be the ABSTENTION — never a hit, never a noneOf.
+   */
+  private boolean abstains(Path sourceRoot, String fileOwner,
+      String level, String spelling) {
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "abstains-" + sourceRoot.getFileName(), sourceRoot, temp);
+    return WildcardBindingUniverse.fullUniverseTypeFile(
+        scanner, scanner.sourceFile(fileOwner).orElseThrow(),
+        level, spelling).abstain();
+  }
+
+  /**
    * Cell 11 — the default-package render (round-3 review, finding
    * 2): the bare matchFqn hit (RED on main — the noneOf miss), and
    * the javac-illegal one-segment `import Base;` arm — the rung
-   * cannot see the line (the endsWith filter), the walk declines
-   * over the error-typed CU, RECEIPTED as the §2.5 one-segment
-   * blindness residual.
+   * cannot see the line (the endsWith filter), the resolution
+   * identity stands over the error-typed CU, RECEIPTED as the §2.5
+   * one-segment blindness residual.
    */
   @Test
   void blankPackageSameCuSuperclassResolves() throws IOException {

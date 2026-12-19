@@ -133,13 +133,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "100d81b2e18a7008cee214e41837626f2b883c1b2fba0f27bc4fa4276b53ca79",
-        "rationale": "#319 (T-4 of the #264 decomposition): the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). The class-level complexity is the tier's machinery cost; every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest cells; reviewed at the T-4 metrics."
+        "fingerprint": "ce5489ded75c82c8fd79cbde3c34d29d1dc6dea9acedb199ebc0110d510926fc",
+        "rationale": "#319/#346: the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). #346 adds the same-CU rung and the error-typed-CU guards (WMC 208 -> 211 at the class-level cyclomatic total). Every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest/WildcardSameCompilationUnitExtendsTest cells; reviewed at the #346 metrics."
       },
       {
         "classification": "maintainability",
         "fingerprint": "58442ecd5b9fdf6d5d1431f290c9004446e6a30084febfdc04385c0c2db08d5e",
-        "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 §6). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
+        "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 \u00a76). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
       },
       {
         "classification": "maintainability",
@@ -149,7 +149,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "6c51d8a82f56ad27908dae50b38db9864b92a5880835e12cf59105d2647cbf9e",
-        "rationale": "#319 (T-4): adjudicateRaw gained the 2b tri-state and the rung-4 definite channel ahead of the single-type arm (JLS 6.4.1 - the load-bearing restructure of PLAN-319 §2.4); the cognitive complexity is the ladder's own rung-order visibility, deliberately kept in ONE method so the precedence is reviewable as a straight line; every exit is pinned (cells 1-30)."
+        "rationale": "#319 (T-4): adjudicateRaw gained the 2b tri-state and the rung-4 definite channel ahead of the single-type arm (JLS 6.4.1 - the load-bearing restructure of PLAN-319 \u00a72.4); the cognitive complexity is the ladder's own rung-order visibility, deliberately kept in ONE method so the precedence is reviewable as a straight line; every exit is pinned (cells 1-30)."
       },
       {
         "classification": "maintainability",
@@ -158,8 +158,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "71cffb2b84cc875c749d76f097ce4d259f47b9ea3d5e80d89962f6614d697bb0",
-        "rationale": "#319 (T-4): the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, one seam, three rungs; the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
+        "fingerprint": "eca60e5c5d4d2477f0d17f442915283797ca4f79746d5ce3db9c04cb4afe3498",
+        "rationale": "#319/#346: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the #346 same-CU rung, one seam (WMC 208 -> 211); the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
       },
       {
         "classification": "maintainability",
