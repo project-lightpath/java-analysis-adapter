@@ -376,24 +376,24 @@ final class WildcardBindingSuppliers {
     int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
         Math.max(masked.lastIndexOf('{', staticAt) + 1,
             masked.lastIndexOf('}', staticAt) + 1));
-    if (!declaratorSegmentPrefixIsClean(masked, statementStart, nameAt)) {
+    int segmentStart =
+        depthTrackedSegmentStart(masked, statementStart, nameAt);
+    String segmentPrefix = masked.substring(segmentStart, nameAt);
+    // REVIEW_320 (the adversarial round, refined at round 3): the
+    // checks read the CANDIDATE'S OWN SEGMENT with its annotation
+    // groups stripped — the whole-statement form rejected legal
+    // shapes (`@SuppressWarnings({"unused"}) String Path;` —
+    // braces inside the annotation's argument list; `static int[]
+    // x = {1}, Path;` — braces inside an EARLIER sibling's array
+    // initializer), while the segment form still rejects the
+    // adversarial shapes: `static class Foo {}` and a `static {}`
+    // initializer carry their braces INSIDE the candidate's own
+    // segment (the depth-tracked comma split never crosses them).
+    String stripped = stripAnnotationGroups(segmentPrefix);
+    if (stripped.contains("=") || stripped.contains("(")) {
       return false;
     }
-    // REVIEW_320 (the adversarial round): the [static, name) window
-    // must be BRACE-FREE — `static class Foo {} public String
-    // Path;` has no semicolon inside Foo's body, so the naive
-    // statement window skips past it and misread the INSTANCE
-    // field as the static escape; an empty `static {}` initializer
-    // triggers the shape identically. The round-2 verification
-    // fold: the window runs through the shared annotation-group
-    // strip FIRST — a legal annotated declarator
-    // (`@SuppressWarnings({"unused"}) String Path;`) carries
-    // braces inside its ANNOTATION argument list and must not be
-    // rejected (the strip consumes @Name(...) with its balanced
-    // argument list; a member body's braces survive it).
-    String braceWindow =
-        stripAnnotationGroups(masked.substring(staticAt, nameAt));
-    if (braceWindow.indexOf('{') >= 0 || braceWindow.indexOf('}') >= 0) {
+    if (stripped.indexOf('{') >= 0 || stripped.indexOf('}') >= 0) {
       return false;
     }
     if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
@@ -475,15 +475,14 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * True when the declarator name's SEGMENT prefix (from its
-   * comma-separated segment start to the name) carries no {@code =}
-   * or {@code (} outside annotation groups — the segments split at
-   * paren-depth-zero, brace-tracked commas, so a later declarator
-   * after an initializer ({@code a = "", Path = ""}) is clean while
-   * an assignment INSIDE an initializer ({@code dummy = (Path = 0)})
-   * is not.
+   * The depth-tracked SEGMENT start for the declarator name at
+   * {@code nameAt}: the statement's paren-depth-zero, brace-tracked
+   * comma splits (R10-5) — a later declarator after an initializer
+   * ({@code a = "", Path = ""}) starts at its own comma, while a
+   * name inside an initializer's parentheses or braces never splits
+   * ({@code dummy = (Path = 0)} keeps the statement start).
    */
-  private static boolean declaratorSegmentPrefixIsClean(
+  private static int depthTrackedSegmentStart(
       String masked, int statementStart, int nameAt) {
     int parenDepth = 0;
     int braceDepth = 0;
@@ -502,13 +501,7 @@ final class WildcardBindingSuppliers {
         segmentStart = index + 1;
       }
     }
-    // R11-3: BALANCED annotation groups in the segment prefix are
-    // stripped before the clean check — `@Tag(1) String Path;` is a
-    // valid annotated declarator, its `(` never an initializer
-    // signal.
-    String clean = stripAnnotationGroups(
-        masked.substring(segmentStart, nameAt));
-    return !clean.contains("=") && !clean.contains("(");
+    return segmentStart;
   }
 
   /**

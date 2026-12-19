@@ -1081,6 +1081,17 @@ CodeRabbit loop.
 - The charter-divergence receipt (§0): dotted-nested/literal-$
   prefixes resolve (the reference's converged semantics) against
   the SPLIT record's "top-level only" interim clause.
+- **The interface-FIELD implicit-static gap (the round-3 review,
+  finding 2 — probe-verified legal Java, abstention-direction)**:
+  a prefix INTERFACE's constant fields (`public interface Holder
+  { String Path = "x"; }`) are implicitly static (JLS 9.3) but the
+  field consult anchors on the literal `static` token and never
+  sees them — the kind gate answers UNKNOWN where javac imports
+  the field cleanly (NON_TYPE); the member-TYPE arm implements the
+  interface rule (`declaringKind`), the FIELD arm does not. Safe
+  direction (the kind-unresolved reason rides, never a definite);
+  REGISTERED on parent #264 as the follow-up (the interface-field
+  scan arm), never fixed in-tier.
 - The WBU:840 sensor-swap ordering dependency (the adversarial
   round, finding 8): the legacy `importedTypes` also captured
   keyword-dot `static.`-prefixed pseudo-FQNs that

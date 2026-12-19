@@ -1026,6 +1026,33 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 23-pre3 (RED — the round-3 segment-window pin): an
+   * earlier sibling declarator's ARRAY INITIALIZER carries braces
+   * (`static int[] x = {1}, Path;`) — the checks read the
+   * candidate's own depth-tracked segment, never the whole
+   * statement window.
+   */
+  @Test
+  void earlierSiblingsArrayInitializerDoesNotBlockTheDeclarator()
+      throws IOException {
+    Path root = root("sibling-array-initializer");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public static int[] x = {1}, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("sibling-array-initializer", root).verdict(),
+        "the braces live inside the EARLIER sibling's array"
+            + " initializer — the depth-tracked comma split keeps"
+            + " the candidate's own segment brace-free: NON_TYPE");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("sibling-array-initializer", root), CALLEE));
+  }
+
+  /**
    * Cell 23-pre2 (RED — the round-2 pairwise pin): the combined
    * shape — a TYPE-position first occurrence, an initialized
    * earlier declarator, and the real trailing declarator
