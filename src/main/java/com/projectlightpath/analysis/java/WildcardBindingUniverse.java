@@ -1047,131 +1047,62 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     boolean unknown = false;
-    int typeCount = 0;
-    String typePrefix = null;
+    List<WildcardBindingSuppliers.KindDecision> typeDecisions =
+        new ArrayList<>();
     for (String prefix : WildcardBindingResolution
         .wellFormedSingleStaticPrefixes(file, spelling)) {
-      WildcardBindingSuppliers.StaticImportKind kind =
-          WildcardBindingSuppliers.singleStaticImportKindResolving(
+      WildcardBindingSuppliers.KindDecision decision =
+          WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
               scanner, file, prefix, spelling, inProgress);
-      if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+      if (decision.kind() == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
         unknown = true;
-      } else if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
-        typeCount++;
-        typePrefix = prefix;
+      } else if (decision.kind()
+          == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+        typeDecisions.add(decision);
       }
     }
     if (unknown) {
       return TypeResolution.abstainOf();
     }
-    if (typeCount > 1) {
+    // The CodeRabbit round-2 fold (#350, PLAN-320 §9c): TWO TYPE
+    // decisions collapse when they carry the SAME declaration
+    // identity (P-k28-extends: `import static p.Parent.Base;` +
+    // `import static p.Child.Base;` name the one member); DISTINCT
+    // identities abstain (the P-k15 ambiguity).
+    long distinctDeclarations = typeDecisions.stream()
+        .map(WildcardBindingSuppliers.KindDecision::declaration)
+        .distinct().count();
+    if (typeDecisions.size() > 1 && distinctDeclarations > 1) {
       return TypeResolution.abstainOf();
     }
-    if (typeCount == 1) {
-      // The co-presence conflict checks (the sensor mandate): the
-      // whitespace-tolerant view, never the legacy space-blind scan.
+    if (typeDecisions.size() >= 1) {
+      WildcardBindingSuppliers.KindDecision decision = typeDecisions.get(0);
+      // The co-presence conflict check (the SENSOR MANDATE), now
+      // identity-based: every scanned single-type import of the
+      // spelling must resolve to the SAME declaration as the kind
+      // decision's member (P-k29: the mixed pair naming the one
+      // inherited member proceeds); a null resolution or a distinct
+      // identity abstains fail-closed (P-k2a's class — DIFFERENT
+      // types).
       List<String> scanned = WildcardBindingResolution
           .singleTypeImportFqns(file, spelling);
-      String effective = typePrefix + "." + spelling;
-      boolean sameTypeException = scanned.size() == 1
-          && scanned.get(0).equals(effective)
-          && resolveDotted(scanner, effective) != null;
-      if (!scanned.isEmpty() && !sameTypeException) {
-        return TypeResolution.abstainOf();
+      for (String fqn : scanned) {
+        if (!decision.declaration()
+            .equals(resolveDotted(scanner, fqn))) {
+          return TypeResolution.abstainOf();
+        }
       }
       if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
           file, spelling)) {
         return TypeResolution.abstainOf();
       }
-      ResolvedType member = staticImportMemberResolution(
-          scanner, typePrefix, spelling, inProgress);
-      return member == null
-          ? TypeResolution.abstainOf() : TypeResolution.hitOf(member);
+      // The carried declaration REPLACES the former
+      // staticImportMemberResolution lookup (the round-1 perf
+      // finding: the kind decision already resolved the superclass
+      // — the extends arm consumes it, never re-resolving).
+      return TypeResolution.hitOf(decision.declaration());
     }
     return TypeResolution.noneOf();
-  }
-
-  /**
-   * The TYPE-kind member resolved to its ACTUAL declaring file and
-   * type (R11-6): a DIRECT member in the prefix's own file; an
-   * INHERITED member through the prefix's single-level superclass
-   * (the declared position, never a fabricated
-   * {@code Holder$Base} when Base lives on Parent); a member
-   * declaration position that cannot be uniquely established is
-   * NULL (the caller abstains — never a fabricated prefix-local
-   * name).
-   */
-  private static ResolvedType staticImportMemberResolution(
-      SourceMetadataScanner scanner,
-      String prefix,
-      String spelling,
-      Set<String> inProgress) {
-    ResolvedType prefixType = resolveDotted(scanner, prefix);
-    if (prefixType == null) {
-      return null;
-    }
-    List<SourceMetadataScannerState.TypeInfo> direct =
-        new ArrayList<>();
-    for (SourceMetadataScannerState.TypeInfo member
-        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
-      if (spelling.equals(member.name())
-          && SourceMetadataScanner.typeContaining(
-              prefixType.file(), member.start())
-              .equals(prefixType.declaredName() + "$" + spelling)) {
-        direct.add(member);
-      }
-    }
-    if (direct.size() == 1) {
-      return new ResolvedType(prefixType.file(),
-          prefixType.declaredName() + "$" + spelling);
-    }
-    if (direct.size() > 1) {
-      // Illegal Java, scanned textually past the duplicate: the
-      // count discipline, never a first-match verdict.
-      return null;
-    }
-    // The INHERITED member: the prefix's single-level superclass's
-    // direct members, through the same full-universe resolution.
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(
-            prefixType.file(), prefixType.declaredName()));
-    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
-    if (extendsIndex < 0) {
-      return null;
-    }
-    int end = clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      // The UNIFORM empty-slice rule: never a fabricated clear.
-      return null;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.size() != 1) {
-      return null;
-    }
-    TypeResolution superResolution = fullUniverseTypeFile(scanner,
-        prefixType.file(), prefixType.declaredName(), names.get(0),
-        inProgress);
-    if (superResolution.abstain() || superResolution.resolved() == null) {
-      return null;
-    }
-    ResolvedType resolved = superResolution.resolved();
-    List<SourceMetadataScannerState.TypeInfo> inherited =
-        new ArrayList<>();
-    for (SourceMetadataScannerState.TypeInfo member
-        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
-      if (spelling.equals(member.name())
-          && SourceMetadataScanner.typeContaining(
-              resolved.file(), member.start())
-              .equals(resolved.declaredName() + "$" + spelling)) {
-        inherited.add(member);
-      }
-    }
-    if (inherited.size() != 1) {
-      return null;
-    }
-    return new ResolvedType(resolved.file(),
-        resolved.declaredName() + "$" + spelling);
   }
 
   /**

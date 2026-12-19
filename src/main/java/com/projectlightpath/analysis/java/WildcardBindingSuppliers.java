@@ -60,22 +60,38 @@ final class WildcardBindingSuppliers {
    * arrives as UNKNOWN, never a crash (the reference's
    * resolving/non-resolving split).
    */
-  static StaticImportKind singleStaticImportKind(
+  /** One kind consult's answer plus the TYPE case's member declaration. */
+  record KindDecision(StaticImportKind kind,
+      WildcardBindingUniverse.ResolvedType declaration) {
+
+    static KindDecision of(StaticImportKind kind) {
+      return new KindDecision(kind, null);
+    }
+  }
+
+  /** The guard-less entry-gate consult (bounded by the first guard entry). */
+  static KindDecision singleStaticImportKindDecision(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
       String simpleName) {
-    return singleStaticImportKindResolving(scanner, file, prefix,
+    return singleStaticImportKindDecisionResolving(scanner, file, prefix,
         simpleName, null);
   }
 
   /**
-   * The resolving variant: the inherited consult threads the
-   * resolution guard through {@code prefixHierarchyKind} into
+   * The resolving decision (the CodeRabbit round-2 fold on #350,
+   * PLAN-320 §9c): the inherited consult threads the resolution
+   * guard through {@code prefixHierarchyKind} into
    * {@code fullUniverseTypeFile} (the recursion edge becomes the
-   * abstention, R10-9's resolving form).
+   * abstention, R10-9's resolving form), and the TYPE case CARRIES
+   * the member's ACTUAL declaring ResolvedType (the R11-6 semantics
+   * moved in from the deleted staticImportMemberResolution — the
+   * extends arm consumes it without a second superclass lookup, and
+   * the entry gate compares DECLARATION IDENTITIES, never import
+   * spellings).
    */
-  static StaticImportKind singleStaticImportKindResolving(
+  static KindDecision singleStaticImportKindDecisionResolving(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
@@ -84,7 +100,7 @@ final class WildcardBindingSuppliers {
     WildcardBindingUniverse.ResolvedType prefixType =
         WildcardBindingUniverse.resolveDotted(scanner, prefix);
     if (prefixType == null) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     String importerPackage = file.packageName();
     // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
@@ -98,7 +114,7 @@ final class WildcardBindingSuppliers {
     if (!prefixAccessibleToImporter(
             prefixType.file(), prefixType.declaredName(),
             importerPackage)) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
@@ -106,21 +122,25 @@ final class WildcardBindingSuppliers {
     if (memberTypes.size() > 1) {
       // Illegal Java (scanned textually past the duplicate): the
       // fail-closed divergence from the reference's anyMatch.
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     if (memberTypes.size() == 1) {
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
       if (importableToImporter(prefixType.file(), member, importerPackage)
           && staticEligible(prefixType.file(), member)) {
-        return StaticImportKind.TYPE;
+        return new KindDecision(StaticImportKind.TYPE,
+            new WildcardBindingUniverse.ResolvedType(
+                prefixType.file(),
+                prefixType.declaredName() + "$" + simpleName));
       }
       // The import line errors (P-k6a/k6b) unless an accessible
       // static FIELD of the name imports cleanly beside the failing
       // member type (the P7 shape: the field never displaces the
       // type binding).
-      return accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
-          prefixType.declaredName(), simpleName, importerPackage)
-              ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN;
+      return KindDecision.of(
+          accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
+              prefixType.declaredName(), simpleName, importerPackage)
+                  ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
     // No DIRECT member type: the prefix's own HIERARCHY first
     // (R4-3 — never the lexical enclosing walk). The CodeRabbit
@@ -132,8 +152,15 @@ final class WildcardBindingSuppliers {
     // here minted NON_TYPE over a live inherited type; the field
     // consult remains only the branch-3 escape (where the declared
     // member type's JLS 8.5 hiding DETERMINATELY cuts the chain).
-    return prefixHierarchyKindResolving(scanner, prefixType,
-        simpleName, importerPackage, inProgress);
+    KindDecision inherited = prefixHierarchyKindResolving(scanner,
+        prefixType, simpleName, importerPackage, inProgress);
+    if (inherited.kind() == StaticImportKind.TYPE
+        && inherited.declaration() == null) {
+      // Defense-in-depth: the inherited TYPE must carry its
+      // declaration; without it the identity rules cannot run.
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    return inherited;
   }
 
   /**
@@ -146,7 +173,7 @@ final class WildcardBindingSuppliers {
    * live second level); NON_TYPE on the verifiably flat,
    * member-free hierarchy.
    */
-  private static StaticImportKind prefixHierarchyKindResolving(
+  private static KindDecision prefixHierarchyKindResolving(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       String simpleName,
@@ -162,25 +189,26 @@ final class WildcardBindingSuppliers {
             >= 0;
     if (extendsIndex < 0) {
       return implementsClause
-          ? StaticImportKind.UNKNOWN : StaticImportKind.NON_TYPE;
+          ? KindDecision.of(StaticImportKind.UNKNOWN)
+          : KindDecision.of(StaticImportKind.NON_TYPE);
     }
     // The T-4 uniform empty-slice rule: an empty or unparseable
     // slice is never a fabricated "no hierarchy" clear.
     int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
     if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty() || names.size() > 1 || implementsClause) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
             prefixType.file(), prefixType.declaredName(), names.get(0),
             inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
@@ -188,7 +216,7 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             simpleName);
     if (inheritedTypes.size() > 1) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     if (inheritedTypes.size() == 1) {
       SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
@@ -196,14 +224,17 @@ final class WildcardBindingSuppliers {
               resolved.file(), member, prefixType.file().packageName())
           && importableToImporter(resolved.file(), member, importerPackage)
           && staticEligible(resolved.file(), member)) {
-        return StaticImportKind.TYPE;
+        return new KindDecision(StaticImportKind.TYPE,
+            new WildcardBindingUniverse.ResolvedType(resolved.file(),
+                resolved.declaredName() + "$" + simpleName));
       }
       // A declared member that fails the discipline cuts the
       // inherited supply (JLS 8.5, P-k11) — the field escape is the
       // prefix's OWN accessible static field only.
-      return accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
-          prefixType.declaredName(), simpleName, importerPackage)
-              ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN;
+      return KindDecision.of(
+          accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
+              prefixType.declaredName(), simpleName, importerPackage)
+                  ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(
@@ -212,9 +243,9 @@ final class WildcardBindingSuppliers {
             "extends", 0) >= 0
         || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
             "implements", 0) >= 0) {
-      return StaticImportKind.UNKNOWN;
+      return KindDecision.of(StaticImportKind.UNKNOWN);
     }
-    return StaticImportKind.NON_TYPE;
+    return KindDecision.of(StaticImportKind.NON_TYPE);
   }
 
   /**

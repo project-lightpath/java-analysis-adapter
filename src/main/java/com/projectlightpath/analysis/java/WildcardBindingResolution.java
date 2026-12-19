@@ -241,24 +241,29 @@ final class WildcardBindingResolution {
     // collects the kind reason (the vocabulary stays truthful — the
     // kind is still unresolved to the scanner); TYPE yields an
     // EFFECTIVE single-type import (JLS 6.4.1: a single-static
-    // import of a type ranks with a single-type import); NON_TYPE
-    // collects nothing (a field/method/empty import never displaces
-    // a type — the PLAN-316 receipt-3 interim cost removed). Runs
-    // BEFORE the definite exits so the poison can reach them all;
-    // the malformed static branches (name-independent, the R18-5
+    // import of a type ranks with a single-type import) CARRYING
+    // its resolved DECLARATION identity; NON_TYPE collects nothing
+    // (a field/method/empty import never displaces a type — the
+    // PLAN-316 receipt-3 interim cost removed). Runs BEFORE the
+    // definite exits so the poison can reach them all; the
+    // malformed static branches (name-independent, the R18-5
     // discipline) keep the static family's position ahead of the
     // single-type family.
     List<String> effectiveTypeImports = new ArrayList<>();
+    List<WildcardBindingUniverse.ResolvedType> effectiveDeclarations =
+        new ArrayList<>();
     for (String prefix
         : wellFormedSingleStaticPrefixes(file, simpleName)) {
-      WildcardBindingSuppliers.StaticImportKind kind =
-          WildcardBindingSuppliers.singleStaticImportKind(
+      WildcardBindingSuppliers.KindDecision decision =
+          WildcardBindingSuppliers.singleStaticImportKindDecision(
               scanner, file, prefix, simpleName);
-      if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+      if (decision.kind() == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
             "static_import_kind_unresolved:" + prefix);
-      } else if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+      } else if (decision.kind()
+          == WildcardBindingSuppliers.StaticImportKind.TYPE) {
         addDeduplicated(effectiveTypeImports, prefix + "." + simpleName);
+        effectiveDeclarations.add(decision.declaration());
       }
     }
     scanner.wildcardEntryGateAbstentionReasons
@@ -267,42 +272,91 @@ final class WildcardBindingResolution {
         .addAll(malformedSingleTypeImportReasons(file));
     TypeImportView view =
         TypeImportView.of(file, simpleName, effectiveTypeImports);
-    // The SAME-TYPE collapse (round-2 review, finding 1; probe
-    // P-k18): a scanned single-type import and an effective import
-    // that are the SAME string AND resolve through the dotted-form
-    // consult to a UNIQUE declaration name the SAME member type
-    // twice — legal Java, javac exit 0: the pair collapses into one
-    // EFFECTIVE entry (the arm answers SHADOWED, never PROVEN). An
-    // ambiguous or unresolvable same-string pair (P-k16) does NOT
-    // collapse — the conflict fires fail-closed below.
-    boolean sameTypeCollapse = view.importedTypes().size() == 1
-        && view.effectiveImports().size() == 1
-        && view.importedTypes().get(0).equals(
-            view.effectiveImports().get(0))
-        && WildcardBindingUniverse.resolveDotted(
-            scanner, view.effectiveImports().get(0)) != null;
-    // The conflict check is STRING-INDEPENDENT with the
-    // resolution-based same-type exception (javac's own rule is
-    // simple-name-based, P-k2a/P-k15/P-k16): both flavors present
-    // without the collapse, a distinct duplicate in either flavor,
-    // or two distinct effective entries ⇒ the illegal JLS 7.5.1-class
+    // The IDENTITY collapse (the CodeRabbit round-2 fold on #350,
+    // PLAN-320 §9c; probes P-k18/P-k27/P-k28): imports that
+    // identify the SAME declaration are legal duplicates — a mixed
+    // single-type/static pair (`import p.Parent.Path;` +
+    // `import static p.Child.Path;`, Child extends Parent) and two
+    // statics through Parent and Child all name the one member
+    // (javac exit 0, binds Lp/Parent$Path). The spellings differ,
+    // so the comparison runs on the RESOLVED DECLARATION identities:
+    // the effective side carries its KindDecision declaration; the
+    // scanned side resolves through the dotted-form consult. Equal
+    // identities collapse into ONE effective entry (the arm answers
+    // SHADOWED, never PROVEN — the P-k1a invariant); a NULL
+    // resolution on either side does NOT collapse (P-k16's
+    // same-string different-types shape abstains fail-closed);
+    // DISTINCT identities conflict below.
+    boolean sameTypeCollapse = false;
+    if (!view.importedTypes().isEmpty()
+        && view.importedTypes().size() == effectiveDeclarations.size()) {
+      sameTypeCollapse = true;
+      for (String fqn : view.importedTypes()) {
+        boolean matches = false;
+        for (WildcardBindingUniverse.ResolvedType declaration
+            : effectiveDeclarations) {
+          if (declaration != null
+              && declaration.equals(
+                  WildcardBindingUniverse.resolveDotted(scanner, fqn))) {
+            matches = true;
+            break;
+          }
+        }
+        if (!matches) {
+          sameTypeCollapse = false;
+          break;
+        }
+      }
+    }
+    // The conflict check (javac's own rule is declaration-based,
+    // P-k2a/P-k15/P-k16): both flavors present without the
+    // identity collapse, a distinct duplicate in the SCANNED
+    // flavor (a single-type import's spelling IS its dotted form —
+    // distinct spellings are distinct declarations), or two
+    // DISTINCT effective identities ⇒ the illegal JLS 7.5.1-class
     // ambiguity. The reason is collected BEFORE the namesake rung
     // (a namesake site never hides the duplicate).
+    long distinctEffectiveIdentities = effectiveDeclarations.stream()
+        .filter(java.util.Objects::nonNull).distinct().count();
+    boolean anyNullDeclaration = effectiveDeclarations.stream()
+        .anyMatch(java.util.Objects::isNull);
     boolean conflict = !sameTypeCollapse
         && ((!view.importedTypes().isEmpty()
-                && !view.effectiveImports().isEmpty())
+                && !effectiveDeclarations.isEmpty())
             || view.importedTypes().size() > 1
-            || view.effectiveImports().size() > 1);
+            || distinctEffectiveIdentities > 1
+            || anyNullDeclaration);
     if (conflict) {
       scanner.wildcardEntryGateAbstentionReasons
           .add("duplicate_single_type_import:" + simpleName);
     }
+    // The identity-DEDUPED effective spelling list replaces the raw
+    // one in the view (two effective entries of ONE identity are
+    // legal duplicates — P-k28 — and must not trip the arm's
+    // size==1 check; the sameTypeCollapse flag handed to the arm
+    // empties the scanned side for the merged entry).
+    List<String> dedupedEffective = new ArrayList<>();
+    List<WildcardBindingUniverse.ResolvedType> seen = new ArrayList<>();
+    for (int index = 0; index < effectiveTypeImports.size(); index++) {
+      WildcardBindingUniverse.ResolvedType declaration =
+          effectiveDeclarations.get(index);
+      if (declaration == null || !seen.contains(declaration)) {
+        if (declaration != null) {
+          seen.add(declaration);
+        }
+        dedupedEffective.add(effectiveTypeImports.get(index));
+      }
+    }
+    view = TypeImportView.of(file, simpleName, dedupedEffective);
     if (view.topLevelNamesake()
         && (!view.importedTypes().isEmpty()
             || !view.effectiveImports().isEmpty())) {
       // JLS 7.5.1 (single-type) and the P-k3 receipt (static-type):
       // the import line is a compile error against the same-CU
-      // top-level namesake — the site is error-typed.
+      // top-level namesake — the site is error-typed. The identity
+      // collapse does NOT bypass this exit (the plan-review fold:
+      // the effective entry survives the collapse and 7.5.3/7.5.4
+      // still error the CU).
       scanner.wildcardEntryGateAbstentionReasons
           .add("single_type_import_namesake_conflict:" + simpleName);
       return Verdict.UNPROVABLE;

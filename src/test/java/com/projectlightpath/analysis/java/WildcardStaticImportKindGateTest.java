@@ -1304,6 +1304,173 @@ final class WildcardStaticImportKindGateTest {
 
 
   /**
+   * Cell 6e (RED — the CodeRabbit round-2 fold, P-k27): a MIXED
+   * pair naming the SAME inherited declaration through different
+   * qualifiers — legal Java (javac exit 0, binds Lp/Parent$Path);
+   * the identity collapse yields ONE effective entry ⇒ the arm
+   * answers SHADOWED, never a duplicate conflict.
+   */
+  @Test
+  void mixedPairSameDeclarationCollapses() throws IOException {
+    Path root = root("mixed-pair-collapse");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Parent.Path;\n"
+            + "import static other.Child.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("mixed-pair-collapse", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the pair identifies the ONE declaration (P-k27): the"
+            + " identity collapse leaves one effective entry — the"
+            + " arm's SHADOWED, no conflict reason");
+    Assertions.assertFalse(adjudication.reasons().stream()
+        .anyMatch(reason ->
+            reason.startsWith("duplicate_single_type_import")),
+        "no conflict over the legal pair: " + adjudication.reasons());
+    SemanticCallFacts facts = scan("mixed-pair-collapse", root);
+    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE));
+    Assertions.assertEquals("", routeDiagnostics(facts, CALLEE));
+  }
+
+  /**
+   * Cell 6f (RED — P-k28): TWO static imports naming the same
+   * declaration through Parent and Child — one identity, one
+   * effective entry ⇒ SHADOWED.
+   */
+  @Test
+  void twoStaticsSameDeclarationCollapse() throws IOException {
+    Path root = root("two-statics-collapse");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Parent.Path;\n"
+            + "import static other.Child.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("two-statics-collapse", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "two spellings, ONE declaration identity (P-k28): the"
+            + " identity-deduped effective list holds one entry");
+    Assertions.assertFalse(adjudication.reasons().stream()
+        .anyMatch(reason ->
+            reason.startsWith("duplicate_single_type_import")),
+        "no conflict: " + adjudication.reasons());
+  }
+
+  /**
+   * Cell 6g (RED — finding 2 of the plan review): the COLLAPSED
+   * mixed pair beside a same-CU top-level namesake — the
+   * namesake-conflict exit still fires (the collapse never bypasses
+   * it; JLS 7.5.3/7.5.4 error the CU).
+   */
+  @Test
+  void collapsedPairNamesakeConflictStillFires() throws IOException {
+    Path root = root("collapsed-pair-namesake");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Parent.Path;\n"
+            + "import static other.Child.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Path {}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("collapsed-pair-namesake", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the same-declaration pair against the same-CU top-level"
+            + " namesake still errors the CU — the collapse never"
+            + " bypasses the conflict exit");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "single_type_import_namesake_conflict:Path"),
+        "the namesake-conflict vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 28b (RED — P-k29): the extends-name MIXED pair naming the
+   * same inherited member — the identity-based same-type exception
+   * proceeds to the member hit ⇒ rung 4 ⇒ SHADOWED.
+   */
+  @Test
+  void extendsMixedPairSameDeclaration() throws IOException {
+    Path root = root("extends-mixed-pair");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public static class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base {}\n");
+    write(root, "demo/Usage.java",
+        usageExtends("import other.Parent.Base;\n"
+            + "import static other.Child.Base;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("extends-mixed-pair", root).verdict(),
+        "the extends pair identifies the ONE member (P-k29: the"
+            + " super binds p/Parent$Base over the decoy): the"
+            + " identity exception proceeds to the rung-4 hit");
+  }
+
+  /**
+   * Cell 28c (RED — the plan-review fold, P-k28-extends): TWO
+   * statics at the extends name naming the same declaration — the
+   * two-TYPE identity collapse proceeds to the hit.
+   */
+  @Test
+  void extendsTwoStaticsSameDeclaration() throws IOException {
+    Path root = root("extends-two-statics");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public static class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Base.java",
+        "package demo;\npublic class Base {}\n");
+    write(root, "demo/Usage.java",
+        usageExtends("import static other.Parent.Base;\n"
+            + "import static other.Child.Base;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("extends-two-statics", root).verdict(),
+        "two TYPE decisions of ONE identity collapse (P-k28-extends)"
+            + " — the member hit stands, never an unconditional"
+            + " two-TYPE abstain");
+  }
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.
