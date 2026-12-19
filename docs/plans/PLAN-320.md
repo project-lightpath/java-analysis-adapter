@@ -580,6 +580,23 @@ removal):**
    member type). RED.
 6. `staticTypeImportConflictsWithSingleTypeImport` — the P-k2a
    shape ⇒ UNPROVABLE + `duplicate_single_type_import:Path` riding.
+6b. `sameTypeSingleAndStaticImportsLegallyCollapse` (round-4
+   review, finding 2 — the entry-gate acceptance pin for §2.2
+   rule (a)'s exception): `import p.Holder.Path;` +
+   `import static p.Holder.Path;` (the SAME member type through
+   both flavors) ⇒ ONE effective entry ⇒ arm SHADOWED, route
+   `/api`, no marker, no conflict reason. RED (an unconditional
+   co-presence conflict fails it).
+6c. `twoStaticTypeImportsConflict` (round-4 review, finding 3 —
+   the rule-(c) pin): `import static p.Holder.Path;` +
+   `import static q.Other.Path;` (member types in both) ⇒
+   UNPROVABLE + `duplicate_single_type_import:Path` riding (P-k15).
+6d. `sameStringDifferentTypesConflict` (round-4 review, finding 3
+   — the rule-(a) ambiguous same-string pin): the P-k16 shape
+   (a default-package class `x` with member type Path, beside
+   package `x` declaring top-level Path; `import x.Path;` +
+   `import static x.Path;`) ⇒ UNPROVABLE + the duplicate reason
+   (the resolution ambiguity, never the legal collapse).
 7. `staticTypeImportConflictsWithTopLevelNamesake` — the P-k3 shape
    ⇒ UNPROVABLE + `single_type_import_namesake_conflict:Path`.
 8. `inheritedMemberTypeImportMergesAsEffectiveImport` — the P-k7
@@ -614,11 +631,13 @@ removal):**
 class; the UNKNOWN-expectation cells are GREEN-guards —
 classification pins, born green on main's unconditional kind
 reason — per the round-3 review, finding 3):**
-15. `arrayTypedFieldIsNonType` (GREEN-guard) — `public static
-    final String[] Path;` ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics.
-16. `multiDeclaratorFieldIsNonType` (GREEN-guard) — `static int
-    a, Path;` ⇒ NON_TYPE.
-17. `annotatedDeclaratorIsNonType` (GREEN-guard) — `static
+15. `arrayTypedFieldIsNonType` (RED — round-4 review, finding 1:
+    main's unconditional kind reason poisons the arm's PROVEN) —
+    `public static final String[] Path;` ⇒ NON_TYPE ⇒ PROVEN +
+    EMPTY diagnostics.
+16. `multiDeclaratorFieldIsNonType` (RED) — `static int a, Path;`
+    ⇒ NON_TYPE.
+17. `annotatedDeclaratorIsNonType` (RED) — `static
     @Deprecated String Path;` ⇒ NON_TYPE.
 18. `dollarInsideIdentifierIsNotStatic` (R21-3, GREEN-guard) —
     `R$static` instance-field shape ⇒ the holder's instance field
@@ -634,7 +653,8 @@ reason — per the round-3 review, finding 3):**
     `static_import_kind_unresolved` riding; a broken `\b`-style
     match would read the type name as the modifier ⇒ NON_TYPE ⇒
     PROVEN + EMPTY diagnostics. The REASON channel is the
-    discriminator; the same-package control asserts NON_TYPE.
+    discriminator; the same-package control asserts NON_TYPE (the
+    RED arm — round-4 review, finding 1).
 20. `methodLocalNeverQualifiesAsTheField` (GREEN-guard) — a
     `static void init()` local `Object Path;` ⇒ UNKNOWN (P-k6a-class),
     reason rides.
@@ -953,6 +973,13 @@ CodeRabbit loop.
   (main's name-independent `malformed_static_import:` branches vs
   the reference's `""`-prefix kind-loop feed — §2.2, round-1
   review finding 5).
+- **The on-demand scan's invisible malformed shapes** (round-4
+  review, finding 4): `import static a.*.b.*;`, `import static ;`,
+  and the empty-component family match no sensor (single-member,
+  keyword-dot, malformed-type, on-demand) and emit no reason; the
+  guard still abstains fail-closed (rungs 6–8 stub), so no
+  false-definite risk — registered here in the same class as the
+  T-1 non-ASCII-whitespace and unicode-escape invisibility shapes.
 - The standing T-1..T-4 registrations (the mirror-lane dominance,
   the #336 loop-drop as defense-in-depth, MR-jar/zip shapes, the
   javac-delegation follow-up #297) — unchanged.
@@ -980,23 +1007,18 @@ CodeRabbit loop.
 - The static-on-demand arm is reason-observable only until T-6
   (the guard abstains either way) — the cells pin the reason
   channel; T-6's baseline will exercise the arm's degrade path.
-- **Confidence: 93% after the round-3 adversarial fold (6
-  findings — 2 major, all folded: the extends-arm SAME-TYPE
-  exception carried over from the entry gate (probe G — the
-  legal `import p.Holder.Base; import static p.Holder.Base;`
-  pair resolves over the decoy) + its cell 26b; the on-demand
-  scan's regex boundary family made explicit cells (31b-31e +
-  the disjointness control); the GREEN-guard labels completed
-  across the field-grammar family; the sanctioned-edit count
-  corrected to six; cell 26's route-observable complement;
-  cell 33 relabeled).** Three full adversarial re-derivations
-  have now re-derived the §2.2 matrix line-by-line (16/16
-  combinations javac-correct), the flip inventory, and the probe
-  family without a new structural finding; the round-3 probe set
-  independently reproduced P-k2b/P-k8/P-k18 and added the
-  same-type extends receipt. Remaining deductions: the
-  field-grammar boundary classes and the on-demand scan's regex
-  edges remain the classic empirical-failure surfaces (mitigated:
-  every boundary shape is a run-asserted cell or probe); the
-  diff estimate sits at the spiral threshold (§7 contingency in
-  force).
+- **Confidence: 94% after the round-4 adversarial fold (4
+  findings — 1 major, all folded: the field-grammar family's
+  RED relabel (15/16/17 + cell 19's control arm), the entry-gate
+  same-type acceptance cell 6b, the rule-(c)/rule-(a)-ambiguous
+  conflict pins 6c/6d, the on-demand invisible-shape
+  registration).** Four full adversarial re-derivations have now
+  re-derived the §2.2 matrix, the extends-arm exception (probe G
+  independently reproduced twice), the flip inventory, and the
+  boundary families without a structural finding; every probe
+  (P-k1..P-k19 + round-3's A-G) has a cell or a run-receipt.
+  Remaining deductions: the empirical-failure surfaces (field
+  grammar, the new on-demand regex) are mitigated but not
+  eliminated until the RED run proves the cells fail on main
+  exactly as labeled; the diff estimate sits at the spiral
+  threshold (§7 contingency in force).
