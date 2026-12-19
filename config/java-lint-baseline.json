@@ -138,15 +138,19 @@
       },
       {
         "classification": "maintainability",
+<<<<<<< HEAD
         "fingerprint": "82225a54ab35bdf16ac77661b94f9daca8396797a8b39123a31e2f51a22be263",
         "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
       },
       {
         "classification": "maintainability",
+=======
+>>>>>>> origin/main
         "fingerprint": "d8105181b2a2ec0019af64c64f3f318e4ce0c3ad09972dfb08c3ac22df093b21",
         "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
       },
       {
+<<<<<<< HEAD
         "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
@@ -210,6 +214,36 @@
         "classification": "maintainability",
         "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
         "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
+=======
+        "classification": "intentional",
+        "fingerprint": "1074b944c015e59ca47192304508e837554502a14e0995692a40ed2efdfea0f2",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "bfeb16c83bed83e5f3fc9f333275b84eb94a7457ebdbc5f148757588bb4419c7",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+>>>>>>> origin/main
       }
     ],
     "includeTests": false,
