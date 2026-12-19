@@ -292,8 +292,12 @@ if (isNested(file, enclosingType)
 - Local enclosing levels keep the check (their own name is in scope
   per JLS 6.3; the downstream member consults are positional, the
   same machinery `declaredMemberType` already uses for local
-  levels) — pinned by the cell-8 local-enclosing arm (round-1
-  review, finding 5b).
+  levels) — the check's ONLY unshared coverage (the §3-errata
+  receipts: a nested level's own name is already resolved by the
+  parent-member consult; a top-level level's own name flows through
+  the same-CU rung; the local shape's ladder verdict is
+  marker-dominated identically — the ADAPTER-level cell 8(a) pins
+  the resolution identity, which feeds T-6's rung-8 baseline).
 
 ### 2.4 Prose that rides the squash
 
@@ -460,9 +464,55 @@ the route observable. Zero edits to existing cells.
 RED/GREEN split: the RED arms are the TRUST/verdict flips vs main
 (main's miss answers UNPROVABLE with the marker; main's error-shape
 co-presence answers PROVEN); the GUARD arms are born-green pins of
-the ordering/exclusion disciplines (cells 2-self-import, 2-static,
-5, 7-arm). The full local suite at RED verifies the §1 sweep (a
-flip is escalated, never edited).
+the ordering/exclusion disciplines. The full local suite at RED
+verifies the §1 sweep (a flip is escalated, never edited).
+
+### §3 errata — the RED-run channel re-derivation (receipted)
+
+The first RED run refuted the ladder-level channel of the
+own-name family: a member of the annotation spelling on an IN-SCOPE
+enclosing type answers RUNG 2 (definite SHADOWED, identical on main
+and under the fix — the P4/P10 member-bearing shapes pin nothing),
+and a NESTED enclosing level's own name was ALREADY resolved by
+the existing parent-level member consult (`declaredMemberType` at
+the parent level — a pre-existing coverage the PLAN-319 §6 register
+overlooked; the own-name check shortens the walk but never changes
+the identity). The local-enclosing shape (a local class's own
+name) is fix 2's only unshared coverage, and its LADDER verdict is
+marker-dominated identically (the walk's isLocalType collection
+degrades the arm under both worlds). The cells were re-derived
+onto the channels that discriminate:
+
+- **The marker-removal channel** (cells 7 and 10): member-FREE,
+  clause-less enclosing types + the canonical import pair ⇒ fixed:
+  the resolution clears, the arm's PROVEN stands; main: the
+  unresolvable-superclass abstention ⇒ UNPROVABLE with the marker
+  (the residual's observable — the spurious marker, not a shadow).
+- **The adapter-level resolution-identity channel** (cell 8, the
+  PLAN-319 cell-7/8 harness precedent): direct
+  `fullUniverseTypeFile` assertions pin the RESOLVED IDENTITY —
+  (a) the LOCAL-enclosing own name (fix 2's only unshared
+  coverage; RED on main: noneOf — the parent-member consult cannot
+  match the `$1` ordinal render), (b) the nested two-levels shape
+  (born green: the pre-existing parent-member coverage), (c) the
+  P6b ordering (born green: inherited-before-own-name at the
+  resolution level — an own-name-first check resolves `Top$Outer`
+  and fails). The identity is the observable that feeds T-6's
+  rung-8 PROVEN baseline.
+- **The guard-boundary channel** (cell 9): the nested own-name
+  resolution beside a single-type import of the same name is LEGAL
+  (P12 — no 7.5.1 clash with a NESTED type) and must bypass the
+  rung's import guard ⇒ PROVEN stands (born green; a guard applied
+  at the resolution level rather than inside the rung abstains and
+  fails).
+- Cell 6's fixture declares Usage FIRST (the harness's
+  `sourceFile` lookup keys on the file's first top-level type).
+- The RED receipts: 11 test methods, 10 failing on main exactly as
+  the re-derived labels predict (the cell-9 method born green), the
+  guard arms within the failing methods passing; the first draft's
+  member-bearing own-name cells passed on MAIN (the rung-2
+  domination) and were re-sited — no assertion was weakened, the
+  channels moved.
 
 ## 4. Probes
 
