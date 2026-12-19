@@ -153,8 +153,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "18982aee2120c1712e136609125a7965bd51d020bcdf34f10a57aa34e15fcd8e",
-        "rationale": "#320 (T-5): the class-level complexity of the same all-static consult surface - the T-4 WBU-entry precedent (one class, one reviewable concern), measured at creation."
+        "fingerprint": "e4d7bc2114da543d0362ba7d7765cab9f2795b47f78e27bbcd2c9c82e60388ae",
+        "rationale": "#320 (T-5): the class-level complexity of the same all-static consult surface - the T-4 WBU-entry precedent (one class, one reviewable concern), measured at the round-3 fold metrics (the segment-scoped declarator checks grew the class CC by one)."
       },
       {
         "classification": "maintainability",
