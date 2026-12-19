@@ -302,15 +302,25 @@ for (String prefix : wellFormedSingleStaticPrefixes(file, simpleName)) {
 the string-identity hazards; the effective imports NEVER merge
 string-wise into the scanned set):
 
-- **The conflict check is STRING-INDEPENDENT** (javac's own rule is
-  simple-name-based, P-k2a/P-k15/P-k16): collect
+- **The conflict check is STRING-INDEPENDENT with a RESOLUTION-
+  BASED SAME-TYPE EXCEPTION** (round-2 review, finding 1): collect
   `duplicate_single_type_import:<N>` and abstain when (a) BOTH a
   scanned single-type import AND an effective import are present —
-  whatever their strings, or (b) the DISTINCT count of the scanned
-  list exceeds one (today's rule), or (c) the DISTINCT count of the
-  effective list exceeds one (two static-type imports of the name,
-  P-k15's ambiguity). Identical same-flavor duplicates collapse
-  (legal Java).
+  UNLESS the two lists are the SAME single string AND
+  `resolveDotted` resolves that string to a UNIQUE declaration
+  (`import p.Holder.Path; import static p.Holder.Path;` — the
+  same member type twice, LEGAL, javac exit 0, the site binds
+  `p.Holder$Path` — probe P-k18): then the entries collapse into
+  ONE EFFECTIVE entry (the arm answers SHADOWED, never PROVEN); the
+  P-k16 shape (equal strings, DIFFERENT types — a package-qualified
+  top-level vs a class-member) resolves to DUPLICATE matches ⇒
+  null ⇒ the conflict fires, preserved; an unresolvable same-string
+  pair ⇒ the single-type import names nothing (error CU) ⇒ the
+  conflict fires fail-closed. Also: (b) the DISTINCT count of the
+  scanned list exceeds one (today's rule), or (c) the DISTINCT
+  count of the effective list exceeds one (two static-type imports
+  of the name, P-k15's ambiguity). Identical same-flavor duplicates
+  collapse (legal Java).
 - **The ignored-self-import filter runs ONLY over the scanned
   single-type list** — byte-identical to today. An effective import
   NEVER enters it: the pathological same-STRING shape
@@ -380,7 +390,23 @@ if (staticImport.abstain() || staticImport.resolved() != null) {
   - TYPE, and the file ALSO carries a single-type import of the
     spelling ⇒ ABSTAIN (P-k2a at the extends name: the compile
     error). TYPE and a same-CU top-level namesake of the spelling
-    ⇒ ABSTAIN (P-k3).
+    ⇒ ABSTAIN (P-k3). **SENSOR MANDATE (round-2 review, finding
+    2)**: both checks read the LADDER's whitespace-tolerant
+    sensors — `WildcardBindingResolution.singleTypeImportFqns`
+    (never the legacy space-blind
+    `SourceMetadataScanner.importedTypes`, whose regex cannot span
+    spaces around dots — a spaced `import demo . Base;` would be
+    invisible to it and the TYPE hit would mint a definite over an
+    uncompilable CU) and
+    `RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake`.
+    **Sibling fix, in-tier and receipted**: the arm's OWN
+    single-type consult (WBU:840, `SourceMetadataScanner.importedTypes`)
+    carries the same pre-existing space blindness — it is swapped
+    to `singleTypeImportFqns` in this tier (fail-closed widening:
+    the tolerant scan sees strictly more; no existing fixture
+    carries spaced single-type imports of an extends name —
+    verified by the flip sweep; the swap's blast radius is the
+    extends arm alone).
   - Two distinct TYPE hits ⇒ ABSTAIN (the ambiguity — the same
     7.5.x class).
   - TYPE alone ⇒ `staticImportMemberResolution` — the member's
@@ -467,14 +493,26 @@ presence/absence.
   "kind gate is T-5's consult" sentence becomes the tri-state
   description; the scan is RESTRUCTURED into
   `wellFormedSingleStaticPrefixes` (name-matched prefixes) plus the
-  malformed branches (unchanged) — the reasons list keeps its
-  collection order.
+  malformed branches — RECEIPT (round-2 review, finding 7): today
+  the one-segment malformed reasons and the well-formed kind
+  reasons interleave in SOURCE order inside one loop; the
+  restructure splits the branches, so a file mixing
+  `[one-segment line, well-formed line]` flips the INTRA-family
+  reason order. No cell pins that order today (cell 3d's pin is
+  CROSS-family — malformed-static before duplicate-single — and
+  preserved: the static family is still collected before the
+  single-type family).
 - `TypeImportView` javadoc: the effective-import widening (the
   conflict/namesake/arm machinery now covers static-type imports —
   P-k2a/P-k3).
 - `WildcardBindingUniverse.fullUniverseTypeFile` javadoc: the R10-9
   interim clause becomes the kind-aware resolution sentence (the
-  P-k5/P-k12 receipts).
+  P-k5/P-k12 receipts). `fileHasSingleStaticImportOf` is DELETED
+  with arm iii (round-2 review, finding 5 — its semantics silently
+  invert post-restructure: a NON_TYPE well-formed import collects
+  no reason, so it would report "no single-static import" for a
+  field import of the spelling; dead code and a live drift hazard
+  otherwise).
 - `JavacAbstentionEvidence` route-attributes javadoc: the reason
   vocabulary gains `static_on_demand_supplier:` beside the entry-gate
   vocabulary, and the `duplicate_single_type_import` entry gains
@@ -523,6 +561,13 @@ removal):**
    declares `public @interface Path`, wildcard only ⇒ seam SHADOWED
    (the effective import is non-canonical), route `/api`, no
    marker. RED (main abstains).
+5b. `memberTypeAndFieldImportsPairwiseInteract` (round-2 review,
+   finding 3 — the pairwise pin): `import static other.Holder.Path;`
+   (member type) + `import static third.Consts.Path;` (public
+   static field), wildcard only ⇒ ONE effective entry ⇒ arm
+   SHADOWED; a field import never displaces the member-type
+   binding (javac-probed clean; the pair compiles and binds the
+   member type). RED.
 6. `staticTypeImportConflictsWithSingleTypeImport` — the P-k2a
    shape ⇒ UNPROVABLE + `duplicate_single_type_import:Path` riding.
 7. `staticTypeImportConflictsWithTopLevelNamesake` — the P-k3 shape
@@ -542,9 +587,15 @@ removal):**
     import present) — the charter-divergence pin.
 13. `literalDollarHolderIsItsOwnTypeInfo` (R10-5/6) — a top-level
     type LITERALLY named `Holder$Inner` in package other declaring
-    a public member; prefix `other.Holder$Inner` resolves to IT
-    (never a nested Holder.Inner — the P18 receipt), member-depth
-    through the resolved literal TypeInfo.
+    a `public static final String Path = "";` FIELD; prefix
+    `other.Holder$Inner` resolves to IT (never a nested
+    Holder.Inner — the P18 receipt), member-depth through the
+    resolved literal TypeInfo; beside the canonical single-type
+    import ⇒ kind NON_TYPE ⇒ seam PROVEN_CANONICAL, route
+    `/api/items`, EMPTY diagnostics (§0's PROVEN expectation).
+    Control: a nested `other.Holder.Inner` member with the same
+    import ⇒ prefix resolves to the nested dotted form — the
+    kinds stay kind-correct per shape. RED.
 14. `deeperHierarchyKindStaysUnknownSeam` (R18-7) — the T-3 cell-7
     Grand shape, asserted at the SEAM (UNPROVABLE + the kind
     reason). GREEN-guard.
@@ -633,19 +684,20 @@ class, all NON_TYPE beside the single-type import ⇒ PROVEN):**
     diagnostics... unchanged-empty — the cell pins the ABSENCE of a
     spurious supplier reason; GREEN-guard with the reason-absence
     assertion as the discriminator).
-34. `staticOnDemandNeverDegradesADefiniteExit` (P-k13) — the
-    supplier present × the canonical single-type import ⇒ seam
-    PROVEN_CANONICAL, no marker, no supplier reason.
+34. `staticOnDemandNeverDegradesADefiniteExit` (P-k13,
+    GREEN-GUARD — born green: the consult does not exist on main)
+    — the supplier present × the canonical single-type import ⇒
+    seam PROVEN_CANONICAL, no marker, no supplier reason.
 35. `staticOnDemandBinaryOnlyPrefixIsFailClosed` — `import static
     java.util.Objects.*;` ⇒ reason rides (unenumerable).
 36. `staticOnDemandPrivateMemberSuppliesNothing` (round-1 review,
-    finding 6 — the REBASED model): Holder declares a PRIVATE
-    member type of the name (Parent's public one cut by JLS 8.5
-    hiding) ⇒ NO reason — the supply question is DETERMINATE
-    (the on-demand form errors nowhere; the inaccessible member
-    supplies nothing); EMPTY diagnostics at the guard. RED against
-    an implementation that collects the reason on declared-member
-    shapes.
+    finding 6 — the REBASED model; GREEN-GUARD — green on main AND
+    on a correct T-5, red only against the withdrawn uncertainty
+    model): Holder declares a PRIVATE member type of the name
+    (Parent's public one cut by JLS 8.5 hiding) ⇒ NO reason — the
+    supply question is DETERMINATE (the on-demand form errors
+    nowhere; the inaccessible member supplies nothing); EMPTY
+    diagnostics at the guard.
 
 **Sanctioned edits to EXISTING cells (§1's flip inventory):**
 - Skeleton cell 3b: the reason assertion folds to
@@ -741,8 +793,18 @@ Scratch javac probes (helios08, pinned Temurin 17.0.21.1+2,
   (`import x.Path; import static x.Path;` over a default-package
   class `x` and package `x`) ⇒ javac ERRORS (the package/type
   ambiguity resolves to errors) — the conflict fires regardless of
-  string equality, receipting §2.2's string-independent rule and
-  the self-filter exclusion.
+  string equality, receipting §2.2's rule and the self-filter
+  exclusion.
+- **P-k18 — DONE (round-2 review, finding 1)**:
+  `import p.Holder.Path; import static p.Holder.Path;` — the SAME
+  member type through both flavors ⇒ compiles CLEAN under the
+  pinned 17, binds `Lp/Holder$Path;` — the SAME-TYPE exception to
+  the co-presence conflict (legal collapse, §2.2 rule (a)'s
+  resolution-based exemption).
+- **P-k19 — DONE (round-2 review, finding 3)**: a single-static
+  TYPE import and a single-static FIELD import of the same name
+  from different prefixes ⇒ CLEAN, binds the member type — the
+  pairwise interaction pin (cell 5b).
 - **P-k17 — the on-demand scan's regex boundary probes (round-1
   review, finding 13), run as CELLS by the §3 boundary arms**: the
   single-char segment shape (`import static p.Q.*;`), the
@@ -789,11 +851,16 @@ CodeRabbit loop.
   T-6's (SPLIT-264-v2 T-6 charter; this tier lands only the
   static-on-demand arm).
 - **The entry-gate TYPE-merge vs the reference's
-  `NOT_WILDCARD_BOUND` exit** (round-1 review, finding 10b): our
-  seam answers SHADOWED through the arm (never PROVEN — §2.2); the
-  reference declines the site as not-wildcard-bound. Every
-  reachable shape produces the same route observable (decline, no
-  marker); the SHADOWED form keeps the seam verdict informative.
+  `NOT_WILDCARD_BOUND` exit** (round-1 review, finding 10b; the
+  round-2 review, finding 4 carve-out): our seam answers SHADOWED
+  through the arm (never PROVEN — §2.2); the reference declines
+  the site as not-wildcard-bound. For the non-conflict shapes the
+  route observable is identical (decline, no marker); for the
+  CONFLICT shapes (TYPE × single-type, TYPE × namesake, TYPE ×
+  TYPE — P-k2a/P-k3/P-k15) our seam is the MORE FAIL-CLOSED:
+  UNPROVABLE + marker + reason where the reference declines
+  unmarked at its earlier importedTypes gate (cells 3b/6/7 pin
+  our form).
 - **The extends-arm co-presence conflict abstains** (round-1
   review, finding 10a): TYPE-kind × single-type import of the
   extends name ⇒ ABSTAIN; TYPE-kind × same-CU top-level namesake
@@ -859,19 +926,21 @@ CodeRabbit loop.
 - The static-on-demand arm is reason-observable only until T-6
   (the guard abstains either way) — the cells pin the reason
   channel; T-6's baseline will exercise the arm's degrade path.
-- **Confidence: 91% after the round-1 adversarial fold (17
-  findings — 8 major, all folded: the view-merge's
-  string-identity hazards closed by the two-list design with a
-  string-independent conflict rule and the never-PROVEN-over-
-  effective rule; the flip inventory completed by the caller-
-  closure basis plus the two missed cells; the on-demand arm
-  re-based on the reference's determinate declared-member model;
-  the cell-19/36/24b/24c discriminators added; the divergences
-  registered).** The design is probe-backed end-to-end (P-k1..k17)
-  and the reference converged the same semantics. Remaining
-  deductions: the field-grammar boundary classes and the new
-  on-demand scan's regex edges remain the classic
-  empirical-failure surfaces (mitigated: every boundary shape is
-  a run-asserted cell or probe); the diff estimate sits at the
-  spiral threshold. A round-2 full adversarial re-derivation
-  gates the RED commit; the confidence is re-scored at its close.
+- **Confidence: 93% after the round-2 adversarial fold (8
+  findings — 2 major, all folded: the co-presence conflict's
+  RESOLUTION-BASED SAME-TYPE EXCEPTION, P-k18-probed; the
+  extends-arm SENSOR MANDATE for the whitespace-tolerant scans
+  plus the receipted sibling fix of the arm's own space-blind
+  single-type consult; the pairwise cell 5b, the cell 13/34/36
+  labels, the intra-family order receipt, the §6 conflict-shape
+  carve-out, the fileHasSingleStaticImportOf deletion).** The
+  design is probe-backed end-to-end (P-k1..P-k19, all under the
+  pinned 17.0.21.1+2) and the reference converged the same
+  semantics; two full adversarial re-derivations have re-derived
+  the conflict matrix and the flip inventory without a new
+  structural finding. Remaining deductions: the field-grammar
+  boundary classes and the on-demand scan's regex edges remain
+  the classic empirical-failure surfaces (mitigated: every
+  boundary shape is a run-asserted cell or probe); the diff
+  estimate sits at the spiral threshold (§7 contingency in
+  force).
