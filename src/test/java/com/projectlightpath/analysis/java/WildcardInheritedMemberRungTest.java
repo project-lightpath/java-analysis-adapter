@@ -810,13 +810,14 @@ final class WildcardInheritedMemberRungTest {
   // ------------------------------------------------------------------
 
   /**
-   * Cell 22 (R10-9 — the T-4 interim clause): an extends SIMPLE
-   * name with any single-static import of that name ⇒ the walk
-   * ABSTAINS (Base is member-free so the #336 loop-drop never
-   * fires; the decoy hazard is the resolution's). RED on main.
+   * Cell 22 (R10-9 — RETIRED at T-5, #320; the P-k5 acceptance
+   * cell): the single-static TYPE import of the extends name
+   * resolves the member over the same-package decoy — the walk
+   * reaches the rung-4 member hit. RED on main (the interim
+   * abstains).
    */
   @Test
-  void singleStaticImportOfTheExtendsNameAbstainsInterim()
+  void staticTypeImportResolvesTheExtendsNameOverTheDecoy()
       throws IOException {
     Path root = root("static-import-decoy");
     write(root, "other/Holder.java",
@@ -837,14 +838,16 @@ final class WildcardInheritedMemberRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
-    WildcardBindingResolution.Adjudication abstention =
+    WildcardBindingResolution.Adjudication hit =
         seam("static-import-decoy", root, "demo.Usage", false, "Path");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
-        abstention.verdict(),
-        "the single-static import of the extends name makes the"
-            + " superclass resolution unverifiable until T-5's kind"
-            + " gate: the walk abstains (the R10-9 decoy hazard)");
+        WildcardBindingResolution.Verdict.SHADOWED,
+        hit.verdict(),
+        "the single-static TYPE import of the extends name ranks"
+            + " with a single-type import (JLS 6.4.1, P-k5: the"
+            + " extends binds other.Holder$Base over the same-package"
+            + " decoy): rung 4 reaches the member hit — the R10-9"
+            + " interim retired");
 
     // The CONTROL half: without the static import the same-package
     // Base resolves normally ⇒ clear ⇒ trusted.
@@ -867,11 +870,12 @@ final class WildcardInheritedMemberRungTest {
    * Cell 23 (GUARD — the CodeRabbit round 2 rework): the entry-gate
    * poison wrapper degrades a rung-4 definite SHADOWED. A
    * WELL-FORMED single-static import of the ANNOTATION name
-   * (`import static other.Holder.Path;` — the declared Holder makes
-   * the fixture compilable while the kind stays unresolved until
-   * T-5's gate) poisons only the `Path` query; the extends `Base`
-   * lookup stays open, rung 4 reaches the member hit, and the
-   * wrapper degrades the definite. The round-1 malformed shape
+   * (`import static other.Holder.Path;` — the T-5 kind gate resolves
+   * the import TYPE; the site's canonical single-type import makes
+   * the pair the P-k2a compile error) poisons only the `Path`
+   * query; the extends `Base` lookup stays open, rung 4 reaches
+   * the member hit, and the wrapper degrades the definite. The
+   * round-1 malformed shape
    * (`import static Path;`) fired the name-INDEPENDENT malformed
    * reason for `Base` too — the cell passed on the abstention and
    * never reached the wrapper (the bot's finding). The companion
@@ -905,14 +909,14 @@ final class WildcardInheritedMemberRungTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
-        "the kind-unresolved single-static import poisons every"
+        "the static-type × single-type conflict (P-k2a) poisons every"
             + " definite exit: the rung-4 SHADOWED degrades to"
             + " UNPROVABLE through the wrapper");
-    Assertions.assertTrue(adjudication.reasons().stream()
-            .anyMatch(reason ->
-                reason.startsWith("static_import_kind_unresolved:")),
-        "the collected kind-unresolved reason rides the marker; got "
-            + adjudication.reasons());
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "duplicate_single_type_import:Path"),
+        "the conflict reason rides the marker (the T-5 kind"
+            + " resolution retired the kind-unresolved vocabulary for"
+            + " this shape); got " + adjudication.reasons());
 
     // The companion control: without the static import the rung-4
     // definite SHADOWED flows through the (empty) wrapper untouched.
