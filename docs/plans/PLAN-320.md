@@ -229,7 +229,22 @@ single-static import `P.N`:
      as TOKENS (R21-3/4: java-identifier lookarounds — `R$static`
      is one identifier, `publicType` is not `public`); public or
      same-package) ⇒ **NON_TYPE**.
-   - No member of the name at all: consult the prefix's HIERARCHY
+   - A REJECTED field candidate (an instance field, an
+     inaccessible cross-package field, a non-member-level local,
+     a non-declarator assignment target) is treated as ABSENT for
+     the classification — javac errors at the import LINE only
+     (the P-k8 receipt class) and the site's binding stays
+     verifiable through the remaining rules; the §3 field-grammar
+     cells carry a `private @interface Path` beside the boundary
+     shape (the reference's own fixture pattern) so their UNKNOWN
+     expectations hold through the MEMBER-TYPE branch (branch 3's
+     failing-importable member type, no accessible static field
+     escape) while the boundary shape remains the regression arm
+     (a broken scan reads the pseudo-field as accessible ⇒
+     NON_TYPE ⇒ PROVEN ⇒ the marker disappears ⇒ the cell fails).
+   - No member of the name AT ALL (no member type and no
+     member-level field-declarator candidate, importable or not):
+     consult the prefix's HIERARCHY
      (R4-3: the prefix's own hierarchy only — never the lexical
      enclosing walk):
      - no extends and no implements on the prefix's header ⇒
@@ -508,7 +523,8 @@ presence/absence.
   reasons interleave in SOURCE order inside one loop; the
   restructure splits the branches, so a file mixing
   `[one-segment line, well-formed line]` flips the INTRA-family
-  reason order. No cell pins that order today (cell 3d's pin is
+  reason order. No cell pins that order today (cell 3d —
+  `duplicateAndPoisonReasonsCoexistInOrder` — pins
   CROSS-family — malformed-static before duplicate-single — and
   preserved: the static family is still collected before the
   single-type family).
@@ -650,38 +666,56 @@ reason — per the round-3 review, finding 3):**
 17. `annotatedDeclaratorIsNonType` (RED) — `static
     @Deprecated String Path;` ⇒ NON_TYPE ⇒ PROVEN + EMPTY
     diagnostics (as cell 15).
-18. `dollarInsideIdentifierIsNotStatic` (R21-3, GREEN-guard) —
-    `R$static` instance-field shape ⇒ the holder's instance field
-    never reads as a static field; kind UNKNOWN (member type
-    absent, no accessible static field, no clauses) ⇒ the reason
-    rides.
+18. `dollarInsideIdentifierIsNotStatic` (R21-3, GREEN-guard —
+    the reference's own fixture shape) — the holder declares a
+    `private @interface Path` beside `public R$static Path;`: the
+    instance field never reads as a static field ⇒ no
+    accessible-static-field escape from the failing member type ⇒
+    UNKNOWN, the reason rides; a broken `\bstatic\b` match ⇒
+    NON_TYPE ⇒ PROVEN ⇒ the marker disappears (the regression
+    arm).
 19. `modifierTokenBoundariesHoldCrossPackage` (R21-4, round-1
     review finding 8 — the CROSS-PACKAGE discriminator,
-    GREEN-guard): a
-    cross-package holder whose field type is literally
-    `publicType` (no real `public` modifier; package-private) ⇒
-    correct token reading ⇒ inaccessible ⇒ UNKNOWN ⇒
-    `static_import_kind_unresolved` riding; a broken `\b`-style
-    match would read the type name as the modifier ⇒ NON_TYPE ⇒
-    PROVEN + EMPTY diagnostics. The REASON channel is the
-    discriminator; the same-package control asserts NON_TYPE (the
-    RED arm — round-4 review, finding 1).
-20. `methodLocalNeverQualifiesAsTheField` (GREEN-guard) — a
-    `static void init()` local `Object Path;` ⇒ UNKNOWN (P-k6a-class),
-    reason rides.
-21. `staticInitializerLocalNeverQualifies` (GREEN-guard) — same
-    inside a static block ⇒ UNKNOWN, reason rides.
-22. `assignmentInInitializerIsNotADeclarator` (GREEN-guard) —
-    `static int x = (Path = 3);`-shape ⇒ UNKNOWN, reason rides.
+    GREEN-guard; the reference's fixture shape): a cross-package
+    holder declaring a `private @interface Path` beside
+    `static publicType Path;` (no real `public` modifier;
+    package-private) ⇒ correct token reading ⇒ the field is
+    inaccessible ⇒ no escape from the failing member type ⇒
+    UNKNOWN, `static_import_kind_unresolved` riding; a broken
+    `\b`-style match reads the type name as the modifier ⇒
+    NON_TYPE ⇒ PROVEN + EMPTY diagnostics. The REASON channel is
+    the discriminator; the same-package control (the accessible
+    static field beside the failing member type — the reference's
+    P7 shape) asserts NON_TYPE (the RED arm — round-4 review,
+    finding 1).
+20. `methodLocalNeverQualifiesAsTheField` (GREEN-guard — the
+    reference's fixture shape) — a `private @interface Path`
+    beside `public static void init() { int Path = 0; }` and a
+    static-block local: the locals fail the member-depth rule ⇒
+    UNKNOWN, reason rides (a broken depth rule ⇒ NON_TYPE ⇒
+    PROVEN, the regression arm).
+21. `staticInitializerLocalNeverQualifies` (GREEN-guard — folded
+    into cell 20's fixture, the reference's own two-arm shape)
+    ⇒ UNKNOWN, reason rides.
+22. `assignmentInInitializerIsNotADeclarator` (GREEN-guard — the
+    reference's fixture shape) — a `private @interface Path`
+    beside `public static int other = (Path = 1);` ⇒ the
+    assignment target fails isDeclaratorName ⇒ UNKNOWN, reason
+    rides.
 23. `uninitializedAndReorderedStaticFieldQualifies` (RED) —
     `static public String Path;` (order) and `static String Path;`
     (uninitialized) ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics
     beside the single-type import (main collects the kind reason
     and abstains — the flip is the red arm).
 24. `crossPackagePackagePrivateFieldIsNotAccessible` (P7,
-    GREEN-guard for the cross-package arm) — package-private field
-    cross-package ⇒ UNKNOWN, reason rides; the same-package
-    control ⇒ NON_TYPE (RED arm).
+    GREEN-guard for the cross-package arm; the reference's
+    fixture shape): a cross-package holder declaring a
+    `private @interface Path` beside a package-private
+    `static String Path;` ⇒ the field is inaccessible cross-package
+    ⇒ no escape from the failing member type ⇒ UNKNOWN, reason
+    rides; the same-package control (the same static field
+    same-package — accessible ⇒ NON_TYPE, the reference's P7
+    shape) ⇒ PROVEN + EMPTY diagnostics (RED arm).
 24b. `dollarIdentifierPrefixResolves` (RED — main's kind reason
     poisons the arm's PROVEN; P5 — round-1 review, finding 12): `import static other.$Holder.Path;` with a
     top-level type literally named `$Holder` declaring the member
@@ -1034,7 +1068,9 @@ CodeRabbit loop.
   re-verifies the sweep.
 - **PR-granularity (the honest estimate)**: prod ~750–850 lines
   (the new class ~500, wiring ~200, prose ~150) + tests ~1,100–1,300
-  (36 new cells + 5 edits) ⇒ **~2.0–2.2k lines** — AT the #280
+  (48 new cells — 47 numbered plus the disjointness control —
+  + 5 edits; round-6 review, finding 3) ⇒ **~2.1–2.4k lines** — AT
+  the #280
   spiral threshold. The pre-agreed contingency: if the diff crosses
   ~2k at GREEN or the review loop shows the spiral shape, STOP and
   propose the owner the split along the clean seam — the entry-gate
@@ -1046,7 +1082,7 @@ CodeRabbit loop.
   channel; T-6's baseline will exercise the arm's degrade path.
 - **Confidence: 95% after the round-5 adversarial fold (3
   findings, all label/prose folds: the completed RED/GREEN-guard
-  labeling across all 36+ cells with each cell's discriminator
+  labeling across all 48 cells with each cell's discriminator
   named, the round-3 A-G probe receipts enumerated in §4, the
   cell 16/17 observables stated).** Five full adversarial
   re-derivations have now re-derived the §2.2 matrix, the
