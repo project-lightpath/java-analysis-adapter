@@ -865,3 +865,46 @@ regression (the guard firing for the ENCLOSING local itself) was
 caught by the suite — chain levels are excluded by start position
 (a chain level named the spelling is the own-name candidate, never a
 sibling shadow).
+
+## 9. The CodeRabbit ROUND 2 on PR #349 — the resolution rows
+
+**CR-r2a (WBU:1387, Minor — do not prove uniqueness from an
+incomplete source walk). VALID, fixed.** The rung's namesake guard
+proves 7.6-absence over `walkedSources`, which retains partial
+results when a declared root fails — an unhealthy walk can hide the
+duplicate and the HIT mints over an error-typed CU. Fix: the M-2
+health gate on the rung's HIT (`declaredUniverseHealthy` — the
+uniqueness-dependent hit degrades exactly like rung 3's SHADOWED,
+the #318 first-consumer precedent); the import-based definite exits
+are NOT touched (the PLAN-319 round-2 ruling — a clear-path consult
+would flip the T-2 receipted pins). This NARROWS the §2.5 residual
+(the T-6 rung-8 ownership now covers only the same-package
+consult's clear path, the PLAN-319 registered window). Cell 14's
+unhealthy-walk arm (RED on HEAD: SHADOWED) + the healthy control.
+
+**CR-r2b (WBU:1401, Minor — a local class's member can match a
+same-named top-level superclass's render). VALID, fixed.** A local
+`L` inside `Top` renders `demo.Top$1L` — string-equal to a
+top-level `class Top$1L` — so `inheritedMemberHit`'s render
+equality matched the LOCAL's member as the top-level type's
+inherited member (a false SHADOWED; javac binds the extends to the
+top-level type — the local is out of scope there — and the
+occurrence to the canonical). The render collision defeats any
+render-based discriminator (the local's own render equals the
+owner's), so the fix threads the RESOLVED DECLARATION'S positional
+identity through `ResolvedType` (`declarationStart`): the member's
+innermost enclosing declaration must BE the resolved declaration
+(`isDirectMemberOf`). Sibling sweep: the same render-equality
+member scans in `firstNameVerdict` (the R7-12 hiding check) and
+`enclosingInheritedScopeType` gained the requirement; PMD forced
+the latter's scan into `directMembersOf` (behavior identical,
+placement documented). The local-resolved own-name shape (cell 8a)
+keeps its legitimate members (the member's innermost enclosing
+declaration IS the resolved local). Cell 14's collision arm (RED on
+HEAD: SHADOWED via the render-only match).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips across all
+lanes); java-lint PASS after the baseline reconciliation (the
+WBU class-level pair at WMC/total 264 and the
+enclosingInheritedScopeType method-level successor carried with
+updated rationales; six stale fingerprints removed).

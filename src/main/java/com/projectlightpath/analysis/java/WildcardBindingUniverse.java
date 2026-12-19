@@ -555,7 +555,8 @@ final class WildcardBindingUniverse {
     }
     ResolvedType resolved = superResolution.resolved();
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
-            simpleName, file.packageName())) {
+            simpleName, file.packageName(),
+            resolved.declarationStart())) {
       return WildcardBindingResolution.Verdict.SHADOWED;
     }
     if (names.size() > 1 || implementsClause) {
@@ -566,7 +567,12 @@ final class WildcardBindingUniverse {
         .anyMatch(member -> simpleName.equals(member.name())
             && SourceMetadataScanner.typeContaining(
                 resolved.file(), member.start())
-                .equals(resolved.declaredName() + "$" + simpleName));
+                .equals(resolved.declaredName() + "$" + simpleName)
+            // The direct-membership requirement (the sibling sweep
+            // of the CodeRabbit round-2 finding on #349).
+            && isDirectMemberOf(resolved.file(), member,
+                resolved.declaredName(),
+                resolved.declarationStart()));
     if (!declaredMember) {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           SourceMetadataScanner.typeHeader(
@@ -740,7 +746,19 @@ final class WildcardBindingUniverse {
    * {@code $}-form declared name.
    */
   record ResolvedType(
-      SourceMetadataScannerState.SourceFile file, String declaredName) {}
+      SourceMetadataScannerState.SourceFile file,
+      String declaredName,
+      int declarationStart) {
+
+    /**
+     * The render-only convenience constructor (no positional
+     * identity — none of the resolution paths use it).
+     */
+    ResolvedType(SourceMetadataScannerState.SourceFile file,
+        String declaredName) {
+      this(file, declaredName, -1);
+    }
+  }
 
   /**
    * The tri-state superclass resolution: a hit, an abstention, or
@@ -1154,7 +1172,8 @@ final class WildcardBindingUniverse {
       if (isNested(file, enclosingType)
           && spelling.equals(enclosingType.name())) {
         return TypeResolution.hitOf(
-            new ResolvedType(file, enclosingDeclared));
+            new ResolvedType(file, enclosingDeclared,
+                enclosingType.start()));
       }
     }
     return TypeResolution.noneOf();
@@ -1182,7 +1201,8 @@ final class WildcardBindingUniverse {
     if (matches.size() != 1) {
       return null;
     }
-    return new ResolvedType(file, enclosingDeclared + "$" + spelling);
+    return new ResolvedType(file, enclosingDeclared + "$" + spelling,
+        matches.get(0).start());
   }
 
   /** True when the enclosing level declares DUPLICATE members of the name. */
@@ -1249,16 +1269,9 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     ResolvedType resolved = superResolution.resolved();
-    List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
-    for (SourceMetadataScannerState.TypeInfo member
-        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
-      if (spelling.equals(member.name())
-          && SourceMetadataScanner.typeContaining(
-              resolved.file(), member.start())
-              .equals(resolved.declaredName() + "$" + spelling)) {
-        members.add(member);
-      }
-    }
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(resolved.file(), resolved.declaredName(),
+            resolved.declarationStart(), spelling);
     if (members.size() > 1) {
       return TypeResolution.abstainOf();
     }
@@ -1277,7 +1290,8 @@ final class WildcardBindingUniverse {
       return TypeResolution.noneOf();
     }
     return TypeResolution.hitOf(new ResolvedType(resolved.file(),
-        resolved.declaredName() + "$" + spelling));
+        resolved.declaredName() + "$" + spelling,
+        members.get(0).start()));
   }
 
   /**
@@ -1404,7 +1418,20 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
     }
-    return TypeResolution.hitOf(new ResolvedType(file, matchFqn));
+    // The M-2 health gate on the HIT (CodeRabbit round 2 on #349):
+    // the hit's soundness leans on the namesake guard's ABSENCE
+    // proof over the declared walk — an unhealthy walk (a missing
+    // declared root hides the duplicate) can mint the hit over a
+    // 7.6-error-typed CU. The uniqueness-dependent hit degrades
+    // like rung 3's SHADOWED (the #318 first-consumer precedent);
+    // the import-based definite exits are NOT touched (the PLAN-319
+    // round-2 ruling — a clear-path consult would flip the T-2
+    // receipted pins).
+    if (!declaredUniverseHealthy(scanner)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(new ResolvedType(file, matchFqn,
+        matches.get(0).start()));
   }
 
   /**
@@ -1434,7 +1461,7 @@ final class WildcardBindingUniverse {
             && !isNested(candidate, type)) {
           matches.add(new ResolvedType(candidate,
               SourceMetadataScanner.typeContaining(candidate,
-                  type.start())));
+                  type.start()), type.start()));
         }
       }
     }
@@ -1472,7 +1499,8 @@ final class WildcardBindingUniverse {
         }
         if (dottedFormOf(walked, type).equals(dotted)) {
           matches.add(new ResolvedType(walked,
-              SourceMetadataScanner.typeContaining(walked, type.start())));
+              SourceMetadataScanner.typeContaining(walked, type.start()),
+              type.start()));
         }
       }
     }
@@ -1568,7 +1596,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile superclass,
       String superTypeName,
       String simpleName,
-      String subclassPackage) {
+      String subclassPackage,
+      int ownerDeclarationStart) {
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       if (!simpleName.equals(member.name())) {
@@ -1579,12 +1608,78 @@ final class WildcardBindingUniverse {
           .equals(superTypeName + "$" + simpleName)) {
         continue;
       }
+      // The DIRECT-MEMBERSHIP requirement (CodeRabbit round 2 on
+      // #349): a LOCAL class's member can render string-equal to
+      // <superTypeName>$<simpleName> when a literal-$ top-level name
+      // collides with the local's $-ordinal render — the member must
+      // sit positionally inside the RESOLVED declaration (the local
+      // L's member is not a member of the top-level Top$1L; the
+      // local-resolved own-name shape keeps its legitimate members —
+      // the member's innermost enclosing declaration IS the
+      // resolved type).
+      if (!isDirectMemberOf(superclass, member, superTypeName,
+          ownerDeclarationStart)) {
+        continue;
+      }
       if (InheritedSuperclassResolution.isInheritedIntoPackage(
           scanner, superclass, member, subclassPackage)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The DIRECT members of the spelling on the resolved declaration
+   * (the render equality PLUS the resolved-declaration positional
+   * identity — the CodeRabbit round-2 sibling sweep on #349).
+   */
+  private static List<SourceMetadataScannerState.TypeInfo> directMembersOf(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerRender,
+      int ownerDeclarationStart,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScanner.typeContaining(
+              file, member.start()).equals(ownerRender + "$" + spelling)
+          && isDirectMemberOf(file, member, ownerRender,
+              ownerDeclarationStart)) {
+        members.add(member);
+      }
+    }
+    return members;
+  }
+
+  /**
+   * True when the member's INNERMOST enclosing declaration is the
+   * type rendering {@code ownerRender} — the member is a DIRECT
+   * member of the resolved declaration, not a render-collision
+   * match from a sibling local class (CodeRabbit round 2 on #349:
+   * a local class's {@code $}-ordinal render can string-equal a
+   * literal-{@code $} top-level name; the local's members are not
+   * the top-level type's members).
+   */
+  private static boolean isDirectMemberOf(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member,
+      String ownerRender,
+      int ownerDeclarationStart) {
+    SourceMetadataScannerState.TypeInfo innermost = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() < member.start()
+          && member.start() < type.end()
+          && (innermost == null || type.start() > innermost.start())) {
+        innermost = type;
+      }
+    }
+    return innermost != null
+        && innermost.start() == ownerDeclarationStart
+        && SourceMetadataScanner.typeContaining(
+            file, innermost.start()).equals(ownerRender);
   }
 
   private WildcardBindingUniverse() {}

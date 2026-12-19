@@ -1260,6 +1260,116 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 14 — the CodeRabbit round-2 cells on PR #349: the LOCAL-MEMBER
+   * RENDER COLLISION (a top-level `Top$1L` beside a local `L` — the
+   * local's member renders `demo.Top$1L$Path` string-equal to the
+   * top-level's member render, but javac binds the EXTENDS to the
+   * top-level type (the local is out of scope there) and the
+   * occurrence to the canonical — the walk must not hit the local's
+   * member; fixed by the RESOLVED-DECLARATION positional identity
+   * threaded through ResolvedType) and the M-2 HEALTH GATE on the
+   * rung's HIT (the uniqueness-dependent hit degrades on an unhealthy
+   * walk — rung 3's #318 precedent; the import-based definite exits
+   * are untouched).
+   */
+  @Test
+  void localMemberRenderCollisionAndHealthGate() throws IOException {
+    // CR-r2a: the local-member render collision — RED on HEAD
+    // (inheritedMemberHit matched the local L's member by render:
+    // SHADOWED).
+    Path aRoot = root("local-member-collision");
+    write(aRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Top$1L {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public @interface Path { String value() default \"\"; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("local-member-collision", aRoot, "demo.Usage", "Path").verdict(),
+        "the local L's member renders demo.Top$1L$Path — string-equal"
+            + " to the top-level Top$1L's member render — but the"
+            + " EXTENDS binds the TOP-LEVEL type (the local is out of"
+            + " scope at a top-level extends clause): the walk must"
+            + " not hit the local's member; the resolved-declaration"
+            + " positional identity rejects it and the arm's PROVEN"
+            + " stands (a render-only match SHADOWs and fails this"
+            + " arm)");
+
+    // CR-r2b: the M-2 health gate — a same-CU hit on an UNHEALTHY
+    // walk (a declared-but-missing source root hides the duplicate
+    // namesake class) abstains; RED on HEAD (SHADOWED).
+    Path bRoot = root("health-gate-unhealthy");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    AnalysisContext.Builder unhealthy = AnalysisContext.builder()
+        .id("health-gate-unhealthy")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-346-health")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(
+            temp.resolve("health-gate-unhealthy/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", bRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        // A DECLARED root that does not exist on disk: the walk
+        // records a missing declared root — the unhealthy universe.
+        .sourceRoot("src/declared/java",
+            temp.resolve("health-gate-unhealthy/absent-root"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner unhealthyScanner =
+        new SourceMetadataScanner(unhealthy.build());
+    SourceMetadataScannerState.SourceFile unhealthyFile =
+        unhealthyScanner.sourceFile("demo.Usage").orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                unhealthyScanner, unhealthyFile, "demo.Usage",
+                unhealthyFile.source(), false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the rung's uniqueness-dependent HIT degrades on an unhealthy"
+            + " walk (a missing declared root can hide the duplicate"
+            + " namesake — the 7.6-error-typed CU): rung 3's #318"
+            + " M-2 precedent; the import-based definite exits are"
+            + " untouched");
+
+    // The control: the same fixture on a HEALTHY walk still hits.
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("health-gate-healthy", bRoot, "demo.Usage", "Path").verdict(),
+        "the control: a healthy walk keeps the same-CU hit — the gate"
+            + " does not over-fire");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */

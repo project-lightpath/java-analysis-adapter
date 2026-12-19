@@ -23,16 +23,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
-        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -133,16 +123,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a535d27eb67a8f23dcb6af6660846215ab5656fe5c70531f50cf724ec56589c3",
-        "rationale": "#319/#346: the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). #346 adds the same-CU rung and the error-typed-CU guards (WMC 208 -> 254 (the round-6/7 guards and the #349 round-1 block-local shadow guard included; the init-block arm split into initializerBlockShadowInScope per PMD) at the class-level cyclomatic total). Every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest/WildcardSameCompilationUnitExtendsTest cells; reviewed at the #346 metrics (the round-5 transitive/literal-$ guards included)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "58442ecd5b9fdf6d5d1431f290c9004446e6a30084febfdc04385c0c2db08d5e",
-        "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 \u00a76). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "82225a54ab35bdf16ac77661b94f9daca8396797a8b39123a31e2f51a22be263",
         "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
       },
@@ -158,18 +138,23 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5ac4ebdafa99e977b1703967986e751e1270212e986e10292f7a6346ea25b12f",
-        "rationale": "#319/#346: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the #346 same-CU rung, one seam (WMC 208 -> 254 (the round-6/7 guards and the #349 round-1 block-local shadow guard included; the init-block arm split into initializerBlockShadowInScope per PMD)); the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d8105181b2a2ec0019af64c64f3f318e4ce0c3ad09972dfb08c3ac22df093b21",
-        "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "eac2bbfd7916c97ae9b4f599618818de85b2d666a92742d3a5e156502ed11094",
         "rationale": "#319 (T-4): adjudicateRaw's NPath - the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the arm x rungs 3/5 x the poison wrapper) is exactly the interaction surface the acceptance cells enumerate (cells 23/27 pin the wrapper and flag compositions); the T-1 PMD-forced extraction precedent keeps each sub-step a named helper."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "4ca6f90dc69c5f74f2deee68cc89c71a633621d01a6a0458395d8c2b54e00de9",
+        "rationale": "#319/#349: enclosingInheritedScopeType \u2014 the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, the duplicate-member abstention, and the direct-membership requirement (the #349 CR round-2 sibling sweep); one cohesive resolution pass over one enclosing level."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "531441403e1352a18ea1e2b04d186eff3a8c5d7f9f1d6de1a6827412cb11f117",
+        "rationale": "#319/#349: the rung-4 walk, the positional permits family, the extends-spelling resolution, the error-typed-CU guards, and the block-local shadow guard landed in WildcardBindingUniverse. #349 (the #346 CR rounds): WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the same-CU rung, the error-typed-CU guards, and the block-local shadow guard \u2014 one seam, reviewed at the #349 metrics (WMC 208 -> 264); the rung-6 sibling split remains the registered follow-up shape."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "cb948d4b8b37e30eef6c315f93fd4bb5e996c6b433969241f718691d65e47158",
+        "rationale": "#319/#349: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% \u2014 the #244 precedent class). #349 (the #346 CR rounds): WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the same-CU rung, the error-typed-CU guards, and the block-local shadow guard \u2014 one seam, reviewed at the #349 metrics (WMC 208 -> 264); the rung-6 sibling split remains the registered follow-up shape."
       }
     ],
     "includeTests": false,
