@@ -763,3 +763,77 @@ references #346 and #264.
   CodeRabbit surface on the error-shape guards (the 7.5.1/7.6/7.5.3
   citations will draw probes; the receipts are inlined in the
   javadoc).
+
+## 8. The CodeRabbit ROUND 1 on PR #349 — the resolution rows
+
+**CR-1 (WBU:853, Minor — a block-local shadow beats the same-CU
+rung). VALID, fixed.** javac receipts (pinned 17.0.21.1+2): a local
+class declared in the same method before the occurrence SHADOWS the
+same-CU top-level namesake at a nested extends clause (CR-1a:
+`void m() { class Base {} class L { class Usage extends Base {} } }`
+beside top-level `Base` — javac binds `demo.Top$1Base`); a local in a
+DIFFERENT method does not (CR-1b: binds `demo.Base`). The adapter's
+chain never models block-local siblings ⇒ the rung hit the WRONG
+superclass (the false-DEFINITE direction). Fix: the BLOCK-LOCAL
+SHADOW guard in the lexical rung's stack — abstain when ANY local
+class named the spelling is declared, positionally before the
+occurrence, in ANY method whose span contains the occurrence
+(`SourceMetadataScanner.methods` + `methodContains` — the
+RegistrationCallSiteTextualScanning:427 precedent); ABSTAIN, never
+resolve (a local has no canonical name — the T-6 identity channel
+abstains correctly). Cells: the CR-1a shape ⇒ abstain (RED on HEAD:
+HIT); the CR-1b control ⇒ HIT (a file-wide guard over-abstains and
+fails). Residuals: the sibling-closed-block local
+(`void m() { { class Base {} } class L {...} }` — out of scope at L,
+the guard abstains anyway — safe direction) and any local-scope
+construct `methods()` does not extract (initializer blocks) are
+registered on #264.
+
+**CR-2 (WBU:1223, Minor — the import guard's legacy extractor is
+`$`-blind). VALID, fixed.** javac receipt (CR-2a/CR-2b): a top-level
+class named `A$B` is LEGAL Java, and `import other2b.A$B;` beside a
+same-CU top-level `A$B` is the 7.5.1 clash ("A$B is already defined
+in this compilation unit") — the legacy `importedTypes` pattern
+(`[\w.]`, no `$`) never captured the entry, so the rung HIT over the
+error-typed CU. Fix: the guard swaps to
+`WildcardBindingResolution.singleTypeImportFqns` (the identifier-aware
+view — `$` included; static/on-demand/one-segment excluded): the
+CR-2b shape abstains, the P13 self-import exemption still holds
+(string-equal FQNs), the one-segment residual STANDS (the view
+excludes one-segment entries — cell 11's arm is unchanged). The
+round-2 extractor receipt ("deliberately reuses the legacy view") is
+SUPERSEDED: the boundary rationale never applied to read-only
+package-static reuse (WBU already calls
+`singleStaticImportReasons`). Cells: the CR-2b shape ⇒ UNPROVABLE at
+the seam (RED on HEAD: SHADOWED via the wrong-superclass hit); the
+`import demo.A$B;` self-import control ⇒ SHADOWED.
+
+**CR-3 (test:336, Minor — the P8 arm's fixture made the assertion
+order-independent). VALID, fixed.** The extra `demo/Base.java`
+namesake fired the rung's 7.6 guard regardless of R10-9's ordering —
+the arm could not discriminate a rung-placed-before-R10-9 regression.
+Fix: the bot's diff verbatim — remove the extra file; the arm's
+UNPROVABLE now hangs on R10-9 alone.
+
+**Sibling sweeps.** The block-local shadow class applies to EVERY
+consult that resolves a simple spelling from the occurrence site
+(the member consult, the inherited consult, the own-name check, the
+rung) — the guard's placement in the lexical rung's stack (before
+every consult, abstaining the whole resolution through the early
+return) covers them all; no other spelling-resolution site exists
+(the SpiClauseResolution/legacy lanes are the registered §1 sibling
+receipt). The `$`-blind extractor class: the rung's import guard was
+the ONLY consumer of the legacy view for a guard purpose (the
+import CONSULT below it keeps the legacy view — resolveDotted's
+dotted-form comparison is `$`-safe by construction: a `$`-named
+import never dotted-matches a real declaration's nested render —
+the local-class binary-renaming receipt, round 6; PROBE: the import
+consult on `import other2b.A$B;` yields the unresolvable
+`other2b.A$B` dotted form ⇒ abstain — the pre-RUNG behavior for the
+CR-2b shape was UNPROVABLE, so the fix's observable is the seam
+SHADOWED→UNPROVABLE flip, RED on HEAD).
+
+**Probes.** CR-1a, CR-1b, CR-2a, CR-2b — all RUN under the pinned
+17.0.21.1+2 (the receipts above; the CR-2b "Lib.java file-naming"
+error is incidental to the scratch fixture, the clash error is the
+receipt).
