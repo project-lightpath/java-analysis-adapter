@@ -2123,6 +2123,46 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " qualified type names) — the qualified reading matches"
             + " and the hit flows (a double-prefixing compare"
             + " abstains the LEGAL edge and fails this arm)");
+
+    // (6) the round-12 pin: a sealed superclass OMITTING permits
+    // infers its subclasses from same-file CANONICAL declarations
+    // only — the LOCAL L's nested extends abstains (the sealed
+    // MODIFIER lives in the declaration prefix, invisible to
+    // headerAtDeclaration; a header-only check accepts the local
+    // and fails this arm).
+    Path fRoot = root("inferred-permits-local");
+    write(fRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    final class L extends Base {\n"
+            + "      class Usage extends X {\n"
+            + "        @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public static class X {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "final class Allowed extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-permits-local", fRoot, "demo.Top$1L$Usage", "Path")
+            .verdict(),
+        "(6) the local class L extending a permits-omitting sealed"
+            + " Base is never inferred-permitted (javac: 'local classes"
+            + " must not extend sealed classes') — the round-12"
+            + " prefix-based sealed detection abstains; a"
+            + " headerAtDeclaration-based check misses the modifier"
+            + " and fails this arm");
   }
 
   /**

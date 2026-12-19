@@ -1293,3 +1293,21 @@ receipt) — the back edge is checked across EVERY direct name.
 PASS after the baseline refresh (WBU WMC/total 356; the
 permitsListAdmits extraction per PMD; the retained-drift entries
 kept).
+
+## 20. The CodeRabbit ROUND 12 on PR #349 — the resolution row
+
+**CR-r12-1 (WBU:1650, Minor — the inferred-permits guard missed
+the sealed modifier). VALID, fixed.** `superclassIsSealed` read the
+`headerAtDeclaration` text, which starts AT the class keyword and
+never sees the preceding `sealed` modifier — the permits-omitting
+sealed shape fell to the non-sealed flow and accepted a local
+subclass. Fix: the sealed modifier is checked in the declaration
+PREFIX (`declarationPrefix` — the bounded modifier window before
+the declaration start; the round-10 modifier gate now reuses the
+same helper). Receipt: a probe of the bot's exact shape answered
+UNPROVABLE at the fixed tree (the probe was ephemeral; the shape is
+pinned as cell 21 arm (6) — a headerAtDeclaration-based check
+accepts the local and fails the arm).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 357).

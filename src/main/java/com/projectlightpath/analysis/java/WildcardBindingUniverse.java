@@ -1684,7 +1684,14 @@ final class WildcardBindingUniverse {
       // classes must not extend sealed classes") — a LOCAL class is
       // never a canonical subclass and never inferred-permitted.
       // A NON-sealed header (no permits, no sealed modifier) flows.
-      return !superclassIsSealed(superHeader)
+      // The round-12 receipt: the sealed MODIFIER lives in the
+      // declaration PREFIX (headerAtDeclaration starts at the class
+      // keyword and never sees it — the same lesson as the round-10
+      // modifier gate), so the prefix is checked.
+      return !superclassIsSealed(
+          SourceMetadataScanner.maskStringLiterals(
+              declarationPrefix(resolved.file(),
+                  resolved.declarationStart())))
           || !extendingDeclarationIsLocal(file, level);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
@@ -1764,6 +1771,23 @@ final class WildcardBindingUniverse {
     return anyMatch;
   }
 
+  /**
+   * The bounded modifier PREFIX before a declaration start (the
+   * round-10/12 receipt: the modifiers live before the class
+   * keyword; headerAtDeclaration never sees them). Offset-preserving
+   * on the structural source.
+   */
+  private static String declarationPrefix(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    String source = file.structuralSource();
+    int boundary = Math.max(
+        source.lastIndexOf('}', declarationStart),
+        Math.max(source.lastIndexOf('{', declarationStart),
+            Math.max(source.lastIndexOf(';', declarationStart),
+                source.lastIndexOf('\n', declarationStart))));
+    return source.substring(boundary + 1, declarationStart);
+  }
+
   /** True when the header declares a sealed type (the modifier). */
   private static boolean superclassIsSealed(String superHeader) {
     java.util.regex.Pattern word =
@@ -1819,15 +1843,9 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return false;
     }
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        file.structuralSource());
-    int boundary = Math.max(
-        masked.lastIndexOf('}', declaration.start()),
-        Math.max(masked.lastIndexOf('{', declaration.start()),
-            Math.max(masked.lastIndexOf(';', declaration.start()),
-                masked.lastIndexOf('\n', declaration.start()))));
     String modifierWindow =
-        masked.substring(boundary + 1, declaration.start());
+        SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(file, declaration.start()));
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
             "(?<![\\p{L}\\p{N}])(final|sealed|non-sealed)"
