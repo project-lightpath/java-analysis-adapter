@@ -1878,6 +1878,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "class Top {\n"
             + "  class Base {\n"
             + "    public interface X {\n"
+            + "      @interface Path { String value() default \"\"; }\n"
             + "    }\n"
             + "  }\n"
             + "  class Outer extends Base {\n"
@@ -1969,6 +1970,133 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " NAMES the spelling — the fallback word check abstains"
             + " (the broken-backspace regex never matched and the rung"
             + " HIT the same-CU Base on the pre-fix tree)");
+  }
+
+  /**
+   * Cell 21 — the CodeRabbit round-8 cells: the EMPTY-CHAIN
+   * fall-through (an unresolvable owner never throws from the guard
+   * stack), the ENCLOSING-EDGE kind/sealed gates (an enclosing level
+   * extending an incompatible-kind or unpermitted same-file
+   * superclass abstains before the inherited member), the
+   * PERMITS-ENTRY identity (a simple-name suffix never matches a
+   * nested declaration; a member-permitted shape still resolves).
+   */
+  @Test
+  void emptyChainEnclosingGatesAndPermitsIdentity() throws IOException {
+    // (1) the empty-chain fall-through — an anonymous-body owner
+    // reaches the ladder without a throw; the walk abstains.
+    Path aRoot = root("empty-chain-owner");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Top {\n"
+            + "  void m() {\n"
+            + "    new Object() {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    };\n"
+            + "  }\n"
+            + "}\n");
+    // The occurrence owner is the anonymous body (an undeclared
+    // render); the ladder must not throw — an UNPROVABLE-or-lower
+    // verdict is acceptable, a crash is not. The cell asserts the
+    // route observable through the harness-independent seam.
+    Assertions.assertDoesNotThrow(
+        () -> seam("empty-chain-owner", aRoot, "demo.Top$1", "Path"),
+        "(1) an unresolvable owner (an anonymous body render) never"
+            + " throws from the guard stack — the empty chain falls"
+            + " through to the lower consults (the pre-change"
+            + " behavior)");
+
+    // (2) the enclosing-edge sealed gate: Outer (unpermitted)
+    // extends a sealed Base declaring the member X.
+    Path bRoot = root("enclosing-sealed-unpermitted");
+    write(bRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  sealed class Base permits Allowed {\n"
+            + "    public static class X {\n"
+            + "      public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  final class Allowed extends Base {\n"
+            + "  }\n"
+            + "  class Outer extends Base {\n"
+            + "    class Usage extends X {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("enclosing-sealed-unpermitted", bRoot,
+            "demo.Top$Outer$Usage", "Path").verdict(),
+        "(2) the ENCLOSING edge (Outer extends an unpermitted sealed"
+            + " Base) is error-typed — the enclosing-edge permits gate"
+            + " abstains before the inherited member X");
+
+    // (3) the enclosing-edge permitted control: Outer IS permitted —
+    // the inherited member flows.
+    Path cRoot = root("enclosing-sealed-permitted");
+    write(cRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  sealed class Base permits Outer {\n"
+            + "    public static class X {\n"
+            + "      public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Outer extends Base {\n"
+            + "    class Usage extends X {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("enclosing-sealed-permitted", cRoot,
+            "demo.Top$Outer$Usage", "Path").verdict(),
+        "(3) the permitted control: Outer IS in the permits clause —"
+            + " the inherited member flows (an over-broad gate"
+            + " abstains and fails this arm)");
+
+    // (4) the permits-entry identity: `permits Usage` admits the
+    // top-level Usage only; a nested demo.Outer$Usage is a
+    // DIFFERENT declaration.
+    Path dRoot = root("permits-identity");
+    write(dRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Outer {\n"
+            + "  final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Usage extends Base {\n"
+            + "  @interface Marker { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-identity", dRoot, "demo.Outer$Usage", "Path")
+            .verdict(),
+        "(4) `permits Usage` names the TOP-LEVEL demo.Usage — the"
+            + " nested demo.Outer$Usage is a different declaration"
+            + " (javac rejects the edge); the identity compare"
+            + " abstains where a simple-name suffix match SHADOWED");
   }
 
   /**

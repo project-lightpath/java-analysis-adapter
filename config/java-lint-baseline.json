@@ -143,18 +143,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4ca6f90dc69c5f74f2deee68cc89c71a633621d01a6a0458395d8c2b54e00de9",
-        "rationale": "#319/#349: enclosingInheritedScopeType \u2014 the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, the duplicate-member abstention, and the direct-membership requirement (the #349 CR round-2 sibling sweep); one cohesive resolution pass over one enclosing level."
+        "fingerprint": "0fd3ac4da685d4cfce223b497d63cefa0b79f1c075b633b1d25e7440fc5a3a19",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-8 metrics (the enclosing-edge gates, permits identity, and cross-CU collision extraction included)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b587ebb2634edab0fc6348c954d9959b4cdeb306fac386d9d9690770f7793403",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-7 walk-kind, sealed-permits, and fixed R22-fallback word check included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-7 metrics."
+        "fingerprint": "630f15ab78c2cad4c7d5b67610ff914daafc504daff846deb2fbdd2abaa2c79f",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-8 metrics (the enclosing-edge gates, permits identity, and cross-CU collision extraction included)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c2067082efb117380a25a8fa2f07541884419caf775ac59c88185f1eb86c0259",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-7 walk-kind, sealed-permits, and fixed R22-fallback word check included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-7 metrics."
+        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
+        "rationale": "#319/#349: enclosingInheritedScopeType \u2014 the P8/P11b consult carrying the round-8 enclosing-edge kind and sealed-permits gates; one cohesive resolution pass over one enclosing level, reviewed at the #349 round-8 metrics (the PMD-forced extraction attempts documented in the commit; the method-level complexity is the gates' cost)."
       }
     ],
     "includeTests": false,

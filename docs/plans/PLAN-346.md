@@ -1138,3 +1138,46 @@ member-free (a wrong selection PROVENs and fails the assertion).
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 320).
+
+## 16. The CodeRabbit ROUND 8 on PR #349 — the resolution rows
+
+**CR-r8-1 (WBU:1062, Minor — the empty-chain throw). VALID,
+fixed.** An unresolvable owner (an anonymous body render) reached
+`guardStackAbstains` with an empty chain and threw at
+`ownClauseShadows`' `chain.get(0)`. Fix: the empty chain returns
+false (falls through to the lower consults — the pre-change loop
+skipped identically; the walk's unresolvable-level abstention sits
+downstream). Cell 21 arm (1) pins it (assertDoesNotThrow).
+
+**CR-r8-2 (WBU:1427, Minor — the enclosing-superclass edge's
+kind/sealed gates). VALID, fixed.** An enclosing level extending an
+incompatible-kind or unpermitted same-file sealed superclass made
+the inherited-member lookup mint a hit over an error-typed
+hierarchy. Fix: the ENCLOSING-EDGE kind and sealed-permits gates in
+`enclosingInheritedScopeType` after the superclass resolution
+(the same rules as the walk's occurrence edge). Cells 21 arms
+(2)/(3) (the unpermitted arm RED on the pre-fix tree; the permitted
+control born green).
+
+**CR-r8-3 (WBU:1600, Minor — the cross-CU scan's quadratic
+shape). VALID, fixed.** Other packages now skip the walked-file
+loop entirely and the render comparison prunes before the
+O(declarations) `locallyEnclosed` scan (`crossCuBinaryCollision`
+— the PMD-forced extraction).
+
+**CR-r8-4 (WBU:1639, Minor — permits-entry identity). VALID,
+fixed.** A simple-name suffix match admitted a nested
+`demo.Outer$Usage` under `permits Usage`. Fix: the entries resolve
+by DECLARATION IDENTITY — the top-level reading (the
+package-qualified render), the members of the superclass itself,
+and the members of its enclosing declarations (`permitsEntryMatches`).
+Cell 21 arm (4) pins the nested-unpermitted shape.
+
+**CR-r8-5 (test:1881, Minor — cell 20's gate-order pin). VALID,
+fixed.** `Base.X` gained a `Path` member — the UNPROVABLE now
+discriminates a walk-level kind gate moved below the member hit.
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 336; the
+enclosingInheritedScopeType method-level entry carries the gates'
+cost with the extraction attempts documented in the commit).

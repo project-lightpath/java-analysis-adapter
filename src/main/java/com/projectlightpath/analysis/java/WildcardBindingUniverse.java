@@ -1028,7 +1028,14 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       List<SourceMetadataScannerState.TypeInfo> chain,
       String spelling) {
-    if (!chain.isEmpty() && spelling.equals(chain.get(0).name())) {
+    if (chain.isEmpty()) {
+      // The unresolvable-owner window (CodeRabbit round 8 on #349):
+      // an empty chain (an anonymous body's undeclared owner) falls
+      // through to the lower consults — the pre-change loop skipped
+      // identically; chain.get(0) below never runs.
+      return false;
+    }
+    if (spelling.equals(chain.get(0).name())) {
       return true;
     }
     if (fileDeclaresEnclosedNameClash(file)) {
@@ -1421,6 +1428,19 @@ final class WildcardBindingUniverse {
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return TypeResolution.abstainOf();
     }
+    // The ENCLOSING-EDGE kind and sealed-permits gates (CodeRabbit
+    // round 8 on #349): the enclosing level's superclass edge obeys
+    // the same rules as the walk's occurrence edge — an incompatible
+    // kind pairing, or a sealed superclass whose permits clause does
+    // not list the ENCLOSING level, makes the enclosing hierarchy
+    // error-typed and the inherited member unverifiable.
+    if (!compatibleSuperclassKind(
+            declarationKind(file, enclosingDeclared),
+            typeKind(superResolution.resolved()))
+        || !sealedPermitsOccurrence(file, enclosingDeclared,
+            superResolution.resolved())) {
+      return TypeResolution.abstainOf();
+    }
     ResolvedType resolved = superResolution.resolved();
     List<SourceMetadataScannerState.TypeInfo> members =
         directMembersOf(resolved.file(), resolved.declaredName(),
@@ -1588,19 +1608,8 @@ final class WildcardBindingUniverse {
     // receipt) — never legal, always abstains. The own file's
     // nested collision is the guard above; locals are skipped
     // (javac renames their binary forms).
-    for (SourceMetadataScannerState.SourceFile walked
-        : walkedSources(scanner)) {
-      if (samePhysicalFile(walked, file)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(walked)) {
-        if (!locallyEnclosed(walked, type)
-            && matchFqn.equals(SourceMetadataScanner.typeContaining(
-                walked, type.start()))) {
-          return true;
-        }
-      }
+    if (crossCuBinaryCollision(scanner, file, matchFqn)) {
+      return true;
     }
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
@@ -1633,10 +1642,6 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved) {
-    int lastDelimiter = Math.max(level.lastIndexOf('$'),
-        level.lastIndexOf('.'));
-    String occurrenceSimpleName =
-        level.substring(lastDelimiter + 1);
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(resolved.file(), resolved.declarationStart()));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
@@ -1657,7 +1662,43 @@ final class WildcardBindingUniverse {
     }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
-    return permitted.contains(occurrenceSimpleName);
+    String pkg = file.packageName();
+    String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
+    String baseRender = SourceMetadataScanner.typeContaining(
+        resolved.file(), resolved.declarationStart());
+    List<String> enclosingRenders = new ArrayList<>();
+    enclosingRenders.add(baseRender);
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() < resolved.declarationStart()
+          && resolved.declarationStart() < type.end()) {
+        enclosingRenders.add(
+            SourceMetadataScanner.typeContaining(resolved.file(),
+                type.start()));
+      }
+    }
+    // CodeRabbit round 8: the permits entries match by DECLARATION
+    // IDENTITY, never a simple-name suffix — each entry resolves in
+    // the SUPERCLASS's scope: the top-level reading (the
+    // package-qualified render), the members of the superclass
+    // itself, and the members of its enclosing declarations.
+    return permitted.stream().anyMatch(
+        entry -> permitsEntryMatches(level, packagePrefix,
+            enclosingRenders, entry));
+  }
+
+  /** One permits entry's declaration-identity match. */
+  private static boolean permitsEntryMatches(String level,
+      String packagePrefix, List<String> enclosingRenders, String entry) {
+    if (level.equals(packagePrefix + entry)) {
+      return true;
+    }
+    for (String enclosingRender : enclosingRenders) {
+      if (level.equals(enclosingRender + "$" + entry)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1693,6 +1734,37 @@ final class WildcardBindingUniverse {
         superHeader.substring(extendsIndex + "extends".length(), end));
     return names.size() == 1
         && names.get(0).equals(occurrenceSimpleName);
+  }
+
+  /**
+   * The CROSS-CU binary-name collision (CodeRabbit rounds 6+8 on
+   * #349): a same-package declaration in ANOTHER file rendering to
+   * the match FQN ("duplicate class", the r6-2 receipt) — never
+   * legal, always abstains. The round-8 perf shape: other packages
+   * skip the walk entirely; the render comparison prunes before the
+   * O(declarations) locallyEnclosed scan; locals are skipped (javac
+   * renames their binary forms).
+   */
+  private static boolean crossCuBinaryCollision(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String matchFqn) {
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (samePhysicalFile(walked, file)
+          || !walked.packageName().equals(file.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (matchFqn.equals(SourceMetadataScanner.typeContaining(
+                walked, type.start()))
+            && !locallyEnclosed(walked, type)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -1753,6 +1825,19 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(matches.get(0));
+  }
+
+  /** The declared kind of a level's declaration (by its render). */
+  private static String declarationKind(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        return type.kind();
+      }
+    }
+    return "";
   }
 
   /** The declared kind of one resolved type's declaration. */
