@@ -66,6 +66,8 @@ scratch dir outside the tree, 2026-12-19)
 | P8 | `demo.Outer.Inner i; new demo.Outer.Inner()` | compiles — dotted nested spellings are the source-side form |
 | P9 | top-level `other.Outer` + top-level literal `other.Outer$Inner` (no nested Inner) | COEXIST legally (no binary collision) |
 | P10 | dotted `other.Outer.Inner` against P9 | **error: cannot find symbol** — see residual R2 |
+| P11 | join-THEN-literal order: `class Outer { static class He$llo {} }` | legal; binary `demo.Outer$He$llo`; the canonical dotted form `demo.Outer.He$llo` RESOLVES (P12), `demo.Outer.Hello` does not (P12b) — the B6 cell's shape |
+| P13 | blank package: nested `Outer$Inner` + literal `a$b` top-level | both legal; dotted `Outer.Inner` resolves (P13b), dotted `a.b` does not (P13c) — the N4/L5 cells' shape |
 
 ## 4. Fix design
 
@@ -82,7 +84,11 @@ static String nestingDottedName(String candidate, Set<String> declaredTypeNames)
 
 Implementation: single pass; a `$` at index i is replaced by `.` iff
 `declaredTypeNames.contains(candidate.substring(0, i))`. Candidates
-without `$` return unchanged (fast path).
+without `$` return unchanged (fast path). The ANONYMOUS_OWNER marker
+(`\uE000…`) cannot reach the helper's prefix test:
+`computeTypeContaining` returns the bare marker BEFORE any `$`-joining
+(TextLayer16:55-64), so no declared candidate can be `marker$X` and a
+marker candidate carries no `$` at all.
 
 `qualifiedDeclaredTypeCandidates` builds `Set<String>` from the passed
 `declared` list once, then:
@@ -148,14 +154,24 @@ enumerated examples — every cell one bounded assertion:
 - **NESTING (must keep matching)**: N1 arm-1 join; N2 deep
   `A$B$C` ↔ `A.B.C`; N3 arm-2 join (package + simple dotted spelling);
   N4 blank-package nesting (`Outer$Inner` ↔ `Outer.Inner`).
-- **LITERAL-$ (must decline, the RED cells)**: L1 package-literal
+- **LITERAL-$ (the RED cells — each fails at HEAD)**: L1 package-literal
   (the probe receipt: `jakarta$ws.rs.Path` vs `jakarta.ws.rs.Path`
-  → empty); L2 type-name literal (`demo.a$b` vs `demo.a.b` → empty);
-  L3 mixed literal+join (`demo.a$b$c$d` ↔ `demo.a$b.c$d` matches;
-  ↔ `demo.a.b.c` empty — the prefix-suffix OVERLAP cell);
-  L4 arm-2 package-literal (package `a$b`: verbatim matches; the
-  `a.b$Path` nested rendering vs target `a$b.Path` → empty, RED);
-  L5 blank-package literal (`a$b` vs `a.b` → empty).
+  → empty, currently returns the candidate); L2 type-name literal
+  (`demo.a$b` vs `demo.a.b` → empty, currently matches); L4 arm-2
+  package-literal (package `a$b`: verbatim matches; the `a.b$Path`
+  nested rendering vs target `a$b.Path` → empty, currently matches);
+  L5 blank-package literal (`a$b` vs `a.b` → empty, currently
+  matches; fixture declares no `a`).
+- **FIX-PRESERVATION PINS (green at HEAD through arm-2's target-side
+  dotted conversion, and green post-fix through
+  `nestingDottedName`)**: L3 mixed literal+join (`demo.a$b$c$d` ↔
+  `demo.a$b.c$d` matches — at HEAD via arm 2's target-side replace;
+  ↔ `demo.a.b.c` empty, never matched); B6 join-THEN-literal
+  (`demo.Outer$He$llo` ↔ `demo.Outer.He$llo` matches via the prefix
+  rule, ↔ `demo.Outer.Hello` empty — probes P11/P12/P12b). Every
+  arm-2-dependent cell pins its fixture's package explicitly (the
+  `startsWith(packageName+".")` guard changes `resolvedQualified`; a
+  wrong-package fixture silently vacates the arm being probed).
 - **VERBATIM (must keep matching)**: V1 literal-`$` spelling verbatim
   (`jakarta$ws.rs.Path` → itself); V2 mixed verbatim (`demo.a$b$c$d`
   → itself).
@@ -170,13 +186,14 @@ enumerated examples — every cell one bounded assertion:
   `demo.Outer$He` type: joins to `demo.Outer.He$llo` — matches the
   verbatim-`$` dotted spelling, declines `demo.Outer.Hello`).
 - **RESIDUAL PINS** (anchor the documented residuals to #358):
-  R1 an implicit-root candidate (`Implicit$Helper` with NO
-  `Implicit` rendering in the declared list) abstains on
-  `Implicit.Helper` — the false-ABSTENTION residual, pinned;
-  R2 the prefix-declared literal namesake (`other.Outer` +
-  `other.Outer$Inner` both declared, no nested rendering) still
+  R1 (implicit-class root — a RED cell in the ABSTAIN direction:
+  `Implicit$Helper` with NO `Implicit` rendering currently matches
+  `Implicit.Helper` through BOTH arms' blanket replace, and abstains
+  post-fix) and R2 (the only cell identical under old and new code:
+  the prefix-declared literal namesake `other.Outer` +
+  `other.Outer$Inner` both declared, no nested rendering, still
   matches the dotted `other.Outer.Inner` — the javac-rejected
-  residual, pinned with the #358 link in the assertion message.
+  residual, pinned so the bot's re-find anchors to #358).
   Both cells state their fixture's namesake-freedom explicitly
   (the L-cell fixtures must NOT declare a top-level that the
   literal-`$` candidate's prefix names — L5's `a$b` fixture declares
@@ -231,10 +248,13 @@ the test lane itself); no cell is dispositioned by inspection.
 
 1. `PLAN-342` (this document) — doc commit. Follow-up issue #358
    registered BEFORE the RED commit (the residual pins cite it).
-2. `RED_342_1` — `QualifiedDeclaredTypeCandidatesTest` (all 5.1 cells
-   incl. B6, R1, R2) + `DeclaredCandidateLiteralDollarTest` (5.2
-   cells); literal-`$` cells fail at HEAD (probe receipts in the
-   commit message: L1 currently returns `[jakarta$ws.rs.Path]`).
+2. `RED_342_1` — `QualifiedDeclaredTypeCandidatesTest` (all 5.1 cells)
+   + `DeclaredCandidateLiteralDollarTest` (5.2 cells); the RED set
+   fails at HEAD: L1/L2/L4/L5 (literal-`$` conflation), R1 (the
+   abstain-direction behavior change), and the 5.2 consumer cells
+   (probe receipts in the commit message: L1 currently returns
+   `[jakarta$ws.rs.Path]`). L3/B6/V/N cells are the green
+   preservation pins and pass at HEAD.
 3. `GREEN_342_1` — `nestingDottedName` + both filter arms; minimal
    change; no consumer signatures touched.
 4. `REFACTOR_342_1` — only if needed (helper placement if PMD
@@ -248,12 +268,16 @@ balloons, STOP and propose the split per AGENTS.
 
 ## 8. Confidence
 
-0.9 pre-review. Round-1 adversarial review (2026-12-19) returned
-NEEDS-FINDINGS at 0.82: three §6 dispositions were unsound for
-literal-`$` PACKAGES (no binary collision — the P6 shield covers
-literal type names only) and are now registered in #358; the
-boundary matrix gained B6 (join-then-literal mirror order) and the
-R1/R2 residual pins; C1 asserts `declaredOwnerCandidates` directly
-with the fallthrough noted; C2 states the `TypeReference` source.
-The discriminator design, arm-2 strict narrowing, and consumer
-reachability were verified sound in that round (finding 7).
+0.9 pre-review. Round 1 (NEEDS-FINDINGS 0.82): three §6 dispositions
+unsound for literal-`$` PACKAGES (no binary collision — the P6
+shield covers literal type names only), registered in #358; matrix
+gained B6 and the R1/R2 pins. Round 2 (NEEDS-FINDINGS 0.86): R1
+reclassified as a RED abstain-direction cell (it changes behavior;
+only R2 is identical-under-both); L3 reclassified as a
+fix-preservation pin (green at HEAD via arm-2's target-side
+dotted conversion) with explicit arm-2 fixture packages; probes
+P11-P13 added (join-then-literal canonical form, blank-package
+shapes — both confirmed the plan's claims); the ANONYMOUS-marker
+non-interaction receipt added to §4. The helper design, arm-2
+strict narrowing, sibling inventory completeness, and consumer
+reachability are verified sound across both rounds.
