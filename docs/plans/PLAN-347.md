@@ -304,11 +304,24 @@ suite at RED — a flip is a finding, escalated, never edited).
    UNBALANCED `@Mark(1 T` ⇒ null (fail closed preserved);
    `@Mark(` ⇒ null. Class-arm sibling pin: `typeClauseNames` over
    `class Usage<@Mark(1 < 2) T, Path>` ⇒ {T, Path}.
-8. `unbalancedArgumentClauseStillAbstainsAtTheLadder` — GREEN guard:
-   the method shape `<@Mark(1 T> String h(...)` (the clause never
-   closes at paren depth 0) ⇒ UNPROVABLE marker on both main and the
-   fix — the fail-closed pin (the issue's "unbalanced shape
-   abstaining", ladder-level).
+8. ~~`unbalancedArgumentClauseStillAbstainsAtTheLadder`~~ — REMOVED
+   AT RED (the reachability receipt): NO ladder-reachable
+   unbalanced-argument shape exists. The method arm never extracts a
+   MethodInfo for an unclosed clause (`<@Mark(1 < 2) T String
+   h(...)`, `<@Mark T String h(...)` — the extraction regex rejects
+   the declarator, probed by run); the unbalanced-PAREN method shape
+   (`<@Mark(1 T> String h(...)`) corrupts `declarationBoundary`'s
+   back-scan — the unmatched `(` drives the paren depth negative,
+   the window balloons to the file start, the clause reads as
+   ABSENT, and the arm's PROVEN stands over the error-typed site
+   (probed by run: PROVEN_CANONICAL on main). That is a PRE-EXISTING
+   false-DEFINITE window on main — **REGISTERED on parent #264 (the
+   declarationBoundary window-corruption residual)**, never pinned
+   as expected behavior, never re-fixed in this PR (shared machinery
+   with its own probe matrix). The strip's own fail-closed on
+   unbalanced shapes is pinned at the ADAPTER level by cell 7's
+   null arms — the issue's "an unbalanced shape abstaining" is
+   satisfied there.
 9. `localLevelNeverConsultsItsOwnScopes` — GREEN guard (the review
    round's finding-2 fold): a LOCAL class level that EXTENDS a
    member-bearing Base collects the flag and never mints its
