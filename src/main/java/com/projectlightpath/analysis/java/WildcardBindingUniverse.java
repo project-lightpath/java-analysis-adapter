@@ -589,7 +589,14 @@ final class WildcardBindingUniverse {
    * boundary and followed, after whitespace, by an identifier start,
    * never a {@code .}).
    */
-  private static int clauseEnd(String header, int extendsIndex) {
+  /**
+   * The extends-clause slice END (the first top-level {@code
+   * implements} or the first POSITIONAL {@code permits} after the
+   * extends keyword, whichever comes first) — package-private for
+   * the kind gate's hierarchy consult (T-5, #320; visibility-only,
+   * behavior identical, placement documented per AGENTS).
+   */
+  static int clauseEnd(String header, int extendsIndex) {
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int permitsIndex = positionalPermitsIndex(header, extendsIndex);
     if (implementsIndex >= 0 && implementsIndex <= extendsIndex) {
@@ -640,7 +647,7 @@ final class WildcardBindingUniverse {
    * and its legacy callers are UNTOUCHED (the #283 byte-identity
    * pins; the divergence is the rung-4 readers' own).
    */
-  private static int topLevelKeywordIndex(String header, String keyword,
+  static int topLevelKeywordIndex(String header, String keyword,
       int from) {
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < header.length(); index++) {
@@ -773,10 +780,12 @@ final class WildcardBindingUniverse {
    * type); the level's OWN body members are NOT in scope at its own
    * extends clause (P6). A QUALIFIED spelling (a dot) ABSTAINS at
    * this tier — the head qualification is T-6's (the interim
-   * boundary receipted in the class javadoc). The R10-9 interim
-   * clause: an extends SIMPLE name with any single-static import of
-   * that name ⇒ ABSTAIN until T-5's kind gate lands (resolving the
-   * same-package decoy would mint a false shadow). The in-progress
+   * boundary receipted in the class javadoc). The T-5 kind-aware
+   * clause (#320): a single-static TYPE import of the spelling
+   * resolves the member's actual declaring type over the
+   * same-package decoy (P-k5 — R10-9 retired); a NON-type import
+   * never blocks the resolution (P-k12); an UNKNOWN kind or any
+   * malformed static import ABSTAINS. The in-progress
    * guard set keyed by (file, spelling) turns a revisit into the
    * ABSTENTION (the recursion edge — a crash never reaches a
    * verdict).
@@ -790,25 +799,30 @@ final class WildcardBindingUniverse {
     return fullUniverseTypeFile(scanner, file, level, spelling, guard);
   }
 
-  private static TypeResolution fullUniverseTypeFile(
+  static TypeResolution fullUniverseTypeFile(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
       Set<String> inProgress) {
+    // T-5 (#320): the kind gate's guard-less entry points pass NULL
+    // — a fresh set bounds their recursion (visibility-only,
+    // behavior identical, placement documented per AGENTS).
+    Set<String> guard = inProgress == null
+        ? new HashSet<>() : inProgress;
     // NIT-1 fold: the declaring LEVEL joins the key — the same
     // spelling at two levels of one file is a legal non-cyclic shape
     // (Outer extends Q; Inner extends Q) and must not collide into a
     // spurious abstention.
     String key = file.path() + "::" + level + "::" + spelling;
-    if (!inProgress.add(key)) {
+    if (!guard.add(key)) {
       return TypeResolution.abstainOf();
     }
     try {
       return fullUniverseTypeFileInner(scanner, file, level, spelling,
-          inProgress);
+          guard);
     } finally {
-      inProgress.remove(key);
+      guard.remove(key);
     }
   }
 
@@ -828,16 +842,26 @@ final class WildcardBindingUniverse {
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
     }
-    // R10-9 (the T-4 interim form): a single-static import of the
-    // extends name makes the binding unverifiable until T-5's kind
-    // gate — the well-formed form naming the spelling OR the
-    // one-segment malformed shape naming it (the CU is error-typed
-    // either way).
-    if (fileHasSingleStaticImportOf(file, spelling)) {
-      return TypeResolution.abstainOf();
+    // T-5 (#320): the SINGLE-STATIC TYPE import ranks with
+    // single-type imports (JLS 6.4.1) — `import static
+    // other.Holder.Base;` puts the accessible static member TYPE in
+    // scope ahead of the same-package decoy (P-k5). A FIELD or
+    // names-nothing import never displaces a type (P-k12 — the
+    // resolution proceeds); an UNKNOWN kind (inaccessible,
+    // static-ineligible, unenumerable) ABSTAINS — never a
+    // NON_TYPE fall-through past a live uncertainty (the P2c-4
+    // discipline); a malformed static import anywhere in the file
+    // leaves the CU error-typed ⇒ ABSTAIN (the R18-5
+    // name-independent discipline preserved from the T-4 interim).
+    TypeResolution staticImport =
+        singleStaticTypeImportResolution(scanner, file, spelling,
+            inProgress);
+    if (staticImport.abstain() || staticImport.resolved() != null) {
+      return staticImport;
     }
     List<String> importedNames =
-        new ArrayList<>(SourceMetadataScanner.importedTypes(spelling, file));
+        new ArrayList<>(WildcardBindingResolution.singleTypeImportFqns(
+            file, spelling));
     // R18-fold7: DISTINCT duplicate imports of the SAME type are
     // legal (JLS 7.5.1) and collapse; DISTINCT types are a
     // non-compilable ambiguity — ABSTAIN, never a first-match
@@ -1016,14 +1040,166 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when the file carries any single-static import naming the
-   * spelling — the well-formed form or the one-segment malformed
-   * shape (the R10-9 interim check; the kind gate is T-5's).
+   * The T-5 single-static TYPE import consult for one extends
+   * spelling: every name-matched well-formed prefix is
+   * kind-consulted (the in-progress guard threaded — the recursion
+   * edge becomes the abstention); ANY malformed static import in
+   * the file (name-independent, R18-5) or ANY UNKNOWN kind
+   * ABSTAINS — order-independent fail-closed, a deliberate
+   * divergence from the reference's first-match form (an UNKNOWN
+   * sibling makes the CU unverifiable: either it names a member
+   * (legal) or its line errors (uncompilable) — the binding cannot
+   * be proven over it); TWO TYPE hits ABSTAIN (the P-k15
+   * ambiguity); exactly ONE TYPE hit runs the co-presence conflict
+   * checks (the SENSOR MANDATE: the ladder's whitespace-tolerant
+   * {@code singleTypeImportFqns} and
+   * {@code sameFileTopLevelNamesake}, never the legacy space-blind
+   * scans) — a single-type import of the spelling ABSTAINS unless
+   * the same-type exception holds (both flavors resolve to the
+   * same declaration, P-k18/probe G: the LEGAL duplicate), and a
+   * same-CU top-level namesake ABSTAINS (P-k3: a top-level
+   * namesake can never be the member type) — then resolves the
+   * member's ACTUAL declaring type (R11-6); all NON_TYPE ⇒ the
+   * fall-through (noneOf).
    */
-  private static boolean fileHasSingleStaticImportOf(
-      SourceMetadataScannerState.SourceFile file, String spelling) {
-    return !WildcardBindingResolution.singleStaticImportReasons(
-            file, spelling).isEmpty();
+  private static TypeResolution singleStaticTypeImportResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String spelling,
+      Set<String> inProgress) {
+    if (!WildcardBindingResolution.malformedStaticImportReasons(file)
+        .isEmpty()) {
+      // A malformed static import anywhere in the file leaves the
+      // CU error-typed — the T-4 interim's name-independent
+      // discipline, preserved.
+      return TypeResolution.abstainOf();
+    }
+    boolean unknown = false;
+    int typeCount = 0;
+    String typePrefix = null;
+    for (String prefix : WildcardBindingResolution
+        .wellFormedSingleStaticPrefixes(file, spelling)) {
+      WildcardBindingSuppliers.StaticImportKind kind =
+          WildcardBindingSuppliers.singleStaticImportKindResolving(
+              scanner, file, prefix, spelling, inProgress);
+      if (kind == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+        unknown = true;
+      } else if (kind == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+        typeCount++;
+        typePrefix = prefix;
+      }
+    }
+    if (unknown) {
+      return TypeResolution.abstainOf();
+    }
+    if (typeCount > 1) {
+      return TypeResolution.abstainOf();
+    }
+    if (typeCount == 1) {
+      // The co-presence conflict checks (the sensor mandate): the
+      // whitespace-tolerant view, never the legacy space-blind scan.
+      List<String> scanned = WildcardBindingResolution
+          .singleTypeImportFqns(file, spelling);
+      String effective = typePrefix + "." + spelling;
+      boolean sameTypeException = scanned.size() == 1
+          && scanned.get(0).equals(effective)
+          && resolveDotted(scanner, effective) != null;
+      if (!scanned.isEmpty() && !sameTypeException) {
+        return TypeResolution.abstainOf();
+      }
+      if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
+          file, spelling)) {
+        return TypeResolution.abstainOf();
+      }
+      ResolvedType member = staticImportMemberResolution(
+          scanner, typePrefix, spelling, inProgress);
+      return member == null
+          ? TypeResolution.abstainOf() : TypeResolution.hitOf(member);
+    }
+    return TypeResolution.noneOf();
+  }
+
+  /**
+   * The TYPE-kind member resolved to its ACTUAL declaring file and
+   * type (R11-6): a DIRECT member in the prefix's own file; an
+   * INHERITED member through the prefix's single-level superclass
+   * (the declared position, never a fabricated
+   * {@code Holder$Base} when Base lives on Parent); a member
+   * declaration position that cannot be uniquely established is
+   * NULL (the caller abstains — never a fabricated prefix-local
+   * name).
+   */
+  private static ResolvedType staticImportMemberResolution(
+      SourceMetadataScanner scanner,
+      String prefix,
+      String spelling,
+      Set<String> inProgress) {
+    ResolvedType prefixType = resolveDotted(scanner, prefix);
+    if (prefixType == null) {
+      return null;
+    }
+    List<SourceMetadataScannerState.TypeInfo> direct =
+        new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScanner.typeContaining(
+              prefixType.file(), member.start())
+              .equals(prefixType.declaredName() + "$" + spelling)) {
+        direct.add(member);
+      }
+    }
+    if (direct.size() == 1) {
+      return new ResolvedType(prefixType.file(),
+          prefixType.declaredName() + "$" + spelling);
+    }
+    if (direct.size() > 1) {
+      // Illegal Java, scanned textually past the duplicate: the
+      // count discipline, never a first-match verdict.
+      return null;
+    }
+    // The INHERITED member: the prefix's single-level superclass's
+    // direct members, through the same full-universe resolution.
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(
+            prefixType.file(), prefixType.declaredName()));
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    if (extendsIndex < 0) {
+      return null;
+    }
+    int end = clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      // The UNIFORM empty-slice rule: never a fabricated clear.
+      return null;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.size() != 1) {
+      return null;
+    }
+    TypeResolution superResolution = fullUniverseTypeFile(scanner,
+        prefixType.file(), prefixType.declaredName(), names.get(0),
+        inProgress);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return null;
+    }
+    ResolvedType resolved = superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> inherited =
+        new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScanner.typeContaining(
+              resolved.file(), member.start())
+              .equals(resolved.declaredName() + "$" + spelling)) {
+        inherited.add(member);
+      }
+    }
+    if (inherited.size() != 1) {
+      return null;
+    }
+    return new ResolvedType(resolved.file(),
+        resolved.declaredName() + "$" + spelling);
   }
 
   /**
@@ -1070,7 +1246,7 @@ final class WildcardBindingUniverse {
    * abstain (R11-2); none ⇒ null (the caller abstains — an
    * unresolvable import is never trusted).
    */
-  private static ResolvedType resolveDotted(
+  static ResolvedType resolveDotted(
       SourceMetadataScanner scanner, String dotted) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
