@@ -397,7 +397,9 @@ final class WildcardBindingUniverse {
   }
 
   // ------------------------------------------------------------------
-  // Rung 4 — the enclosing-chain inherited-member walk (T-4, #319).
+  // Rung 4 — the per-level inherited-member consult (T-4, #319; the
+  // walk entry since #347 lives in WildcardBindingResolution's
+  // interleaved owner-chain loop).
   // ------------------------------------------------------------------
 
   /**
@@ -453,67 +455,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * Rung 4 (GROUP A, #319): the ENCLOSING-CHAIN inherited-member
-   * walk. A level whose declaration {@code isLocalType} COLLECTS an
-   * abstention and the walk continues — a definite shadow at an
-   * outer level still wins (the definite-beats-abstention rule).
-   * Otherwise the walk is EXHAUSTIVE: SHADOWED only on a PROVEN
-   * member; a collected abstention with no proven member ⇒
-   * UNPROVABLE; only an all-levels-clear walk reaches the next rung
-   * (NULL). Scope (JLS 6.3 / JDK-4901280): at a CLASS-HEADER
-   * occurrence the owner's OWN inherited members are NOT in scope —
-   * level 0 is skipped; every ENCLOSING level IS in scope at both
-   * site forms; METHOD-BLOCK occurrences see the owner AND all
-   * enclosing levels (the {@code …IncludingSelf} shape). POSITIVE
-   * hits never degrade on an unhealthy walk (a hit is a hit).
-   */
-  static WildcardBindingResolution.Verdict inheritedMemberAdjudication(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String owner,
-      String simpleName,
-      boolean occurrenceHeader) {
-    if (owner == null || owner.isBlank()) {
-      return null;
-    }
-    List<SourceMetadataScannerState.TypeInfo> chain =
-        declarationChain(scanner, file, owner);
-    if (chain == null) {
-      // Ambiguous declaration (multiple matches) — fail closed.
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    boolean abstained = false;
-    for (int levelIndex = 0; levelIndex < chain.size(); levelIndex++) {
-      SourceMetadataScannerState.TypeInfo levelType = chain.get(levelIndex);
-      if (SourceMetadataScannerTextLayer13.isLocalType(file, levelType)) {
-        // GROUP F: the declaration-based local-class defense. A
-        // local-class level's chain cannot be proven — collect and
-        // continue (an outer SHADOWED still wins).
-        abstained = true;
-        continue;
-      }
-      boolean levelInScope = !(occurrenceHeader && levelIndex == 0);
-      if (levelInScope) {
-        WildcardBindingResolution.Verdict verdict =
-            levelInheritedVerdict(scanner, file,
-                SourceMetadataScanner.typeContaining(file, levelType.start()),
-                simpleName);
-        if (verdict == WildcardBindingResolution.Verdict.SHADOWED) {
-          return verdict;
-        }
-        if (verdict == WildcardBindingResolution.Verdict.UNPROVABLE) {
-          abstained = true;
-        }
-      }
-    }
-    return abstained
-        ? WildcardBindingResolution.Verdict.UNPROVABLE
-        : null;
-  }
-
-  /**
-   * One level's inherited-member verdict (4 and 4b composed per
-   * level): SHADOWED on a proven direct member of the level's
+   * One level's inherited-member verdict — since #347 the per-level
+   * consult inside {@link WildcardBindingResolution}'s INTERLEAVED
+   * owner-chain walk (the walk entry that formerly wrapped it,
+   * {@code inheritedMemberAdjudication}, is DELETED; the local-class
+   * guard and the JDK-4901280 header key it carried live in the
+   * loop — PLAN-347 §2.1/§2.3):
+   * SHADOWED on a proven direct member of the level's
    * single-level superclass (checked FIRST — definite beats
    * abstention, the 4-before-4b order); UNPROVABLE when the
    * inherited set beyond the first extends name is unenumerable (a
@@ -916,6 +864,17 @@ final class WildcardBindingUniverse {
     if (spelling.indexOf('.') >= 0) {
       // The T-4 interim boundary: the QUALIFIED head qualification
       // is T-6's (PLAN-319 §2.3(i)); fail closed.
+      return TypeResolution.abstainOf();
+    }
+    // CR-1 (the CodeRabbit round on PR #348, PLAN-347 §8): the
+    // level's OWN type-parameter clause is the INNERMOST name set in
+    // scope at its extends clause (probed CR2: javac errors
+    // "unexpected type" — a type variable is not a superclass, and
+    // the tp outranks the single-type import). A spelling naming it
+    // error-types the site: resolving it to an imported/
+    // same-package class would mint a fabricated binding — ABSTAIN,
+    // fail closed (an unestablishable clause set abstains likewise).
+    if (spellingNamesLevelTypeParameter(file, level, spelling)) {
       return TypeResolution.abstainOf();
     }
     TypeResolution lexical =
@@ -1347,11 +1306,18 @@ final class WildcardBindingUniverse {
       if (declaredMemberAmbiguous(file, enclosingDeclared, spelling)) {
         return TypeResolution.abstainOf();
       }
-      // The level's TYPE PARAMETERS at their lexical boundary (the
-      // round-5 fold): AFTER this level's member consult, BEFORE the
-      // inherited consult (the P-co-presence/P-tparam-vs-inherited
-      // orders).
-      if (levelTypeParamsShadow(file, enclosingType, spelling)) {
+      // CR-1 interleaved (the CodeRabbit round on PR #348): at the
+      // extends clause the JLS order per enclosing level is
+      // member(k) > tp(k) > inherited(k) — the member consult above
+      // still binds when a same-named member shadows the tp (probed
+      // CR4: javac binds demo.OuterM$Tp$Path), and the tp blocks
+      // every FARTHER consult (the multi-level exotic: a tp at an
+      // inner level outranks a same-named member at a farther level)
+      // — never falling through to an import or a package namesake
+      // over the error-typed site.
+      if (spellingNamesLevelTypeParameter(
+              file, enclosingDeclared, spelling)) {
+
         return TypeResolution.abstainOf();
       }
       TypeResolution inherited = enclosingInheritedScopeType(scanner, file,
@@ -1530,6 +1496,45 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file, String spelling) {
     return !WildcardBindingResolution.singleStaticImportReasons(
             file, spelling).isEmpty();
+  }
+
+  /**
+   * CR-1 (the CodeRabbit round on PR #348, PLAN-347 §8): true when
+   * the extends spelling names a TYPE PARAMETER of the given level —
+   * its own clause is in scope at its extends clause (probed CR2;
+   * the enclosing levels' clauses are consulted by the per-level
+   * interleave in {@link #lexicalScopeType}, probed CR3) — or when
+   * the clause set is UNESTABLISHABLE (an unparsable clause, a
+   * LOCAL level — its chain cannot be proven, an AMBIGUOUS name
+   * match — every matching declaration is checked, fail closed):
+   * the resolution must ABSTAIN, never resolving the spelling over
+   * the error-typed site. A level whose declaration is not found is
+   * behaviorally EMPTY (the third-state precedent — unreachable for
+   * declared levels under containment).
+   */
+  private static boolean spellingNamesLevelTypeParameter(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    String masked = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        continue;
+      }
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
+        return true;
+      }
+      Set<String> names =
+          JavacTypeParameterClause.typeClauseNames(masked, type);
+      if (names == null || names.contains(spelling)) {
+        return true;
+
+      }
+    }
+    return false;
   }
 
   /**
@@ -2159,6 +2164,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
+
    * The same-package TOP-LEVEL resolution over the DECLARED universe
    * ({@link #walkedSources} — a declared-but-unselected root
    * resolves too, the T-3 cell-8 semantic, pinned by cell 29): any
