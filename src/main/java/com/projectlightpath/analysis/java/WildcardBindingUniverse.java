@@ -365,7 +365,9 @@ final class WildcardBindingUniverse {
   }
 
   // ------------------------------------------------------------------
-  // Rung 4 — the enclosing-chain inherited-member walk (T-4, #319).
+  // Rung 4 — the per-level inherited-member consult (T-4, #319; the
+  // walk entry since #347 lives in WildcardBindingResolution's
+  // interleaved owner-chain loop).
   // ------------------------------------------------------------------
 
   /**
@@ -421,67 +423,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * Rung 4 (GROUP A, #319): the ENCLOSING-CHAIN inherited-member
-   * walk. A level whose declaration {@code isLocalType} COLLECTS an
-   * abstention and the walk continues — a definite shadow at an
-   * outer level still wins (the definite-beats-abstention rule).
-   * Otherwise the walk is EXHAUSTIVE: SHADOWED only on a PROVEN
-   * member; a collected abstention with no proven member ⇒
-   * UNPROVABLE; only an all-levels-clear walk reaches the next rung
-   * (NULL). Scope (JLS 6.3 / JDK-4901280): at a CLASS-HEADER
-   * occurrence the owner's OWN inherited members are NOT in scope —
-   * level 0 is skipped; every ENCLOSING level IS in scope at both
-   * site forms; METHOD-BLOCK occurrences see the owner AND all
-   * enclosing levels (the {@code …IncludingSelf} shape). POSITIVE
-   * hits never degrade on an unhealthy walk (a hit is a hit).
-   */
-  static WildcardBindingResolution.Verdict inheritedMemberAdjudication(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String owner,
-      String simpleName,
-      boolean occurrenceHeader) {
-    if (owner == null || owner.isBlank()) {
-      return null;
-    }
-    List<SourceMetadataScannerState.TypeInfo> chain =
-        declarationChain(scanner, file, owner);
-    if (chain == null) {
-      // Ambiguous declaration (multiple matches) — fail closed.
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    boolean abstained = false;
-    for (int levelIndex = 0; levelIndex < chain.size(); levelIndex++) {
-      SourceMetadataScannerState.TypeInfo levelType = chain.get(levelIndex);
-      if (SourceMetadataScannerTextLayer13.isLocalType(file, levelType)) {
-        // GROUP F: the declaration-based local-class defense. A
-        // local-class level's chain cannot be proven — collect and
-        // continue (an outer SHADOWED still wins).
-        abstained = true;
-        continue;
-      }
-      boolean levelInScope = !(occurrenceHeader && levelIndex == 0);
-      if (levelInScope) {
-        WildcardBindingResolution.Verdict verdict =
-            levelInheritedVerdict(scanner, file,
-                SourceMetadataScanner.typeContaining(file, levelType.start()),
-                simpleName);
-        if (verdict == WildcardBindingResolution.Verdict.SHADOWED) {
-          return verdict;
-        }
-        if (verdict == WildcardBindingResolution.Verdict.UNPROVABLE) {
-          abstained = true;
-        }
-      }
-    }
-    return abstained
-        ? WildcardBindingResolution.Verdict.UNPROVABLE
-        : null;
-  }
-
-  /**
-   * One level's inherited-member verdict (4 and 4b composed per
-   * level): SHADOWED on a proven direct member of the level's
+   * One level's inherited-member verdict — since #347 the per-level
+   * consult inside {@link WildcardBindingResolution}'s INTERLEAVED
+   * owner-chain walk (the walk entry that formerly wrapped it,
+   * {@code inheritedMemberAdjudication}, is DELETED; the local-class
+   * guard and the JDK-4901280 header key it carried live in the
+   * loop — PLAN-347 §2.1/§2.3):
+   * SHADOWED on a proven direct member of the level's
    * single-level superclass (checked FIRST — definite beats
    * abstention, the 4-before-4b order); UNPROVABLE when the
    * inherited set beyond the first extends name is unenumerable (a

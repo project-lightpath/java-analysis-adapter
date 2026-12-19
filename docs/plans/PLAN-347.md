@@ -415,6 +415,18 @@ fingerprint = sha256 sorted-key canonical JSON) →
 / REFACTOR_347 / EVIDENCE_347; ONE squashed PR off main referencing
 #347 and #264.
 
+**Lint receipt (GREEN):** the restructure resolved 6 of the #319-era
+baseline entries (adjudicateRaw ×3, the WBU GodClass/cyclomatic pair
+from the inheritedMemberAdjudication deletion, the JTPC record
+total) and shifted them — refreshed with #347 rationales; the
+UnusedAssignment and the interleavedOwnerChain complexity findings
+were FIXED IN CODE (the definite-assignment restructure and the
+PMD-forced levelScopeState extraction — behavior identical,
+documented here per AGENTS). TWO pre-existing stale baseline entries
+(1cd21604e6d5, 312ccfd5947 — a ZIP-reader and a MavenEvidenceSteps
+finding already absent from main's PMD report) were LEFT UNTOUCHED —
+not this change's entries; surfaced to the owner at PR time.
+
 ## 7. Risks / confidence
 
 - The interleave is the load-bearing change; its order is
