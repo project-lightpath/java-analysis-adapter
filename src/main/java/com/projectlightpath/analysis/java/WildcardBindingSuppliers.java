@@ -87,6 +87,19 @@ final class WildcardBindingSuppliers {
       return StaticImportKind.UNKNOWN;
     }
     String importerPackage = file.packageName();
+    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
+    // the NAMED TYPE itself to be accessible — a package-private
+    // holder cross-package errors the import line ("Holder is not
+    // public in p") and the kind gate must abstain, never classify
+    // its members. Every ENCLOSING level is checked (the
+    // importableToImporter discipline reused per level; the
+    // same-CU private-nesting shape abstains fail-closed with the
+    // member-TYPE arm's own discipline).
+    if (!prefixAccessibleToImporter(
+            prefixType.file(), prefixType.declaredName(),
+            importerPackage)) {
+      return StaticImportKind.UNKNOWN;
+    }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             simpleName);
@@ -109,12 +122,16 @@ final class WildcardBindingSuppliers {
           prefixType.declaredName(), simpleName, importerPackage)
               ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN;
     }
-    if (accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
-        prefixType.declaredName(), simpleName, importerPackage)) {
-      return StaticImportKind.NON_TYPE;
-    }
-    // No member of the name at all: the prefix's own HIERARCHY
-    // (R4-3 — never the lexical enclosing walk).
+    // No DIRECT member type: the prefix's own HIERARCHY first
+    // (R4-3 — never the lexical enclosing walk). The CodeRabbit
+    // round on #350 (P-k23): a field does NOT hide an inherited
+    // member TYPE (separate namespaces) — `Parent { public
+    // @interface Path }` + `Holder extends Parent { public static
+    // int Path }` imports BOTH, and the TYPE binds in type
+    // contexts (javap: Lp/Parent$Path). The early field return
+    // here minted NON_TYPE over a live inherited type; the field
+    // consult remains only the branch-3 escape (where the declared
+    // member type's JLS 8.5 hiding DETERMINATELY cuts the chain).
     return prefixHierarchyKindResolving(scanner, prefixType,
         simpleName, importerPackage, inProgress);
   }
@@ -249,6 +266,55 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * True when the PREFIX type's whole containment chain is
+   * accessible to the importer (each level through the
+   * importableToImporter discipline — the P-k22 receipt).
+   */
+  private static boolean prefixAccessibleToImporter(
+      SourceMetadataScannerState.SourceFile file,
+      String declared,
+      String importerPackage) {
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(declared)) {
+        level = type;
+        break;
+      }
+    }
+    if (level == null) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo current = level;
+    while (current != null) {
+      if (!importableToImporter(file, current, importerPackage)) {
+        return false;
+      }
+      current = innermostEnclosing(file, current);
+    }
+    return true;
+  }
+
+  /**
+   * The INNERMOST declaration directly enclosing one type (the
+   * declaringKind walk), or NULL at the top level.
+   */
+  private static SourceMetadataScannerState.TypeInfo innermostEnclosing(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    SourceMetadataScannerState.TypeInfo deepest = null;
+    for (SourceMetadataScannerState.TypeInfo outer
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (outer.start() < member.start() && member.start() < outer.end()
+          && (deepest == null || outer.start() > deepest.start())) {
+        deepest = outer;
+      }
+    }
+    return deepest;
+  }
+
+  /**
    * Static-import eligibility (P2c): an explicitly static member, an
    * interface/enum/record member, or a member enclosed by an
    * interface — all implicitly static (JLS 8.10/9.5). An
@@ -279,14 +345,8 @@ final class WildcardBindingSuppliers {
   static String declaringKind(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member) {
-    SourceMetadataScannerState.TypeInfo deepest = null;
-    for (SourceMetadataScannerState.TypeInfo outer
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (outer.start() < member.start() && member.start() < outer.end()
-          && (deepest == null || outer.start() > deepest.start())) {
-        deepest = outer;
-      }
-    }
+    SourceMetadataScannerState.TypeInfo deepest =
+        innermostEnclosing(file, member);
     return deepest == null ? "" : deepest.kind();
   }
 
@@ -396,6 +456,35 @@ final class WildcardBindingSuppliers {
     if (stripped.indexOf('{') >= 0 || stripped.indexOf('}') >= 0) {
       return false;
     }
+    // The CodeRabbit round on #350 (P-k24): the `static` token and
+    // the candidate must share ONE field declaration — `static
+    // class Foo {} public int unused, Path;` rides Foo's
+    // braceless body onto the INSTANCE field's comma declarator
+    // (the candidate's own segment starts after the comma and is
+    // clean). A declaration BODY's `{` (a class body, an
+    // initializer block) never follows `=`, `{`, `,`, or `]` — an
+    // initializer's array braces always do (`= {1}`, `{{1}}`,
+    // `{ {1}, {2} }`, `new int[]{1}`; the `]{`-preceded form is
+    // the array-creation shape, safe-direction receipted). The
+    // window runs through the annotation-group strip first (the
+    // round-3 discipline).
+    String window =
+        stripAnnotationGroups(masked.substring(staticAt, nameAt));
+    for (int index = window.indexOf('{'); index >= 0;
+        index = window.indexOf('{', index + 1)) {
+      int before = index - 1;
+      while (before >= 0
+          && Character.isWhitespace(window.charAt(before))) {
+        before--;
+      }
+      if (before < 0
+          || (window.charAt(before) != '='
+              && window.charAt(before) != '{'
+              && window.charAt(before) != ','
+              && window.charAt(before) != ']')) {
+        return false;
+      }
+    }
     if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
         .equals(declared)) {
       return false;
@@ -411,11 +500,16 @@ final class WildcardBindingSuppliers {
     // (annotation-aware through the previous-delimiter window) —
     // `static public String Path` reads the same as
     // `public static String Path`.
-    String modifiers = masked.substring(
+    // The CodeRabbit round on #350 (P-k26): the modifier window
+    // runs through the annotation-group strip — `public
+    // @SuppressWarnings({"unused"}) static int Path = 1;` would
+    // otherwise start its window after the annotation's `}` and
+    // lose the `public`.
+    String modifiers = stripAnnotationGroups(masked.substring(
         Math.max(masked.lastIndexOf(';', staticAt) + 1,
             Math.max(masked.lastIndexOf('{', staticAt) + 1,
                 masked.lastIndexOf('}', staticAt) + 1)),
-        nameAt);
+        nameAt));
     // R21-4: the accessibility modifiers read as TOKENS — a field
     // TYPE named `publicType` is not the `public` modifier, and
     // the inverse holds for identifiers containing `private`.
@@ -571,17 +665,32 @@ final class WildcardBindingSuppliers {
         && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    while (after < masked.length() - 1
-        && masked.charAt(after) == '['
-        && masked.charAt(after + 1) == ']') {
-      after += 2;
+    // The CodeRabbit round on #350 (P-k25): trailing dimensions
+    // tolerate whitespace INSIDE the pair (`Path [ ]`), and a
+    // COMMA ends a declarator (`static int Path, other;` — the
+    // earlier declarator is still a field). The paren/brace
+    // guards live in the segment checks; a name inside an
+    // initializer's parentheses carries `=`/`(` in its segment
+    // and never reaches the qualifier read.
+    while (after < masked.length() && masked.charAt(after) == '[') {
+      int close = after + 1;
+      while (close < masked.length()
+          && Character.isWhitespace(masked.charAt(close))) {
+        close++;
+      }
+      if (close >= masked.length() || masked.charAt(close) != ']') {
+        break;
+      }
+      after = close + 1;
       while (after < masked.length()
           && Character.isWhitespace(masked.charAt(after))) {
         after++;
       }
     }
     if (after >= masked.length()
-        || (masked.charAt(after) != '=' && masked.charAt(after) != ';')) {
+        || (masked.charAt(after) != '='
+            && masked.charAt(after) != ';'
+            && masked.charAt(after) != ',')) {
       return false;
     }
     int before = nameAt - 1;
@@ -657,6 +766,17 @@ final class WildcardBindingSuppliers {
       return true;
     }
     String importerPackage = file.packageName();
+    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
+    // the NAMED TYPE itself to be accessible — a package-private
+    // holder cross-package errors the import line. The on-demand
+    // consult treats the inaccessible prefix as a supplier-UNKNOWN
+    // (the reason rides — the fail-closed observable is identical
+    // to the confirmed-supplier one at this tier).
+    if (!prefixAccessibleToImporter(
+            prefixType.file(), prefixType.declaredName(),
+            importerPackage)) {
+      return true;
+    }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             simpleName);

@@ -610,6 +610,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("array-field");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static final String[] Path = {};\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -629,6 +630,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("multi-declarator");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static int a, Path;\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -648,6 +650,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("annotated-declarator");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static @Deprecated String Path;\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -815,10 +818,9 @@ final class WildcardStaticImportKindGateTest {
   void typePositionAheadOfTheDeclaratorStillQualifies()
       throws IOException {
     Path root = root("type-position-declarator");
-    write(root, "other/Path.java",
-        "package other;\npublic @interface Path { String value() default \"\"; }\n");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static Path Path;\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -844,6 +846,7 @@ final class WildcardStaticImportKindGateTest {
     Path reorderRoot = root("static-public-order");
     write(reorderRoot, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  static public String Path = \"field\";\n"
             + "}\n");
     write(reorderRoot, "demo/Usage.java",
@@ -856,6 +859,7 @@ final class WildcardStaticImportKindGateTest {
     Path uninitRoot = root("uninitialized-field");
     write(uninitRoot, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static String Path;\n"
             + "}\n");
     write(uninitRoot, "demo/Usage.java",
@@ -918,6 +922,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("dollar-prefix");
     write(root, "other/$Holder.java",
         "package other;\npublic class $Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static final String Path = \"field\";\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -1010,6 +1015,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("annotated-array-declarator");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static @SuppressWarnings({\"unused\"})"
             + " String Path;\n"
             + "}\n");
@@ -1038,6 +1044,7 @@ final class WildcardStaticImportKindGateTest {
     Path root = root("sibling-array-initializer");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static int[] x = {1}, Path;\n"
             + "}\n");
     write(root, "demo/Usage.java",
@@ -1062,11 +1069,10 @@ final class WildcardStaticImportKindGateTest {
   void typePositionInitializerAndTrailingDeclaratorCompose()
       throws IOException {
     Path root = root("composed-declarator");
-    write(root, "other/Path.java",
-        "package other;\npublic @interface Path { String value() default \"\"; }\n");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
-            + "  public static Path x = 1, Path;\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static int x = 1, Path;\n"
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
@@ -1078,6 +1084,132 @@ final class WildcardStaticImportKindGateTest {
             + " qualifies — NON_TYPE");
     Assertions.assertEquals("", routeDiagnostics(
         scan("composed-declarator", root), CALLEE));
+  }
+
+  /**
+   * Cell 9b (RED — the CodeRabbit round on #350, P-k22): a
+   * PACKAGE-PRIVATE holder cross-package — javac errors the import
+   * line ("Holder is not public in p"); the kind gate abstains,
+   * never classifies the inaccessible prefix's members.
+   */
+  @Test
+  void packagePrivatePrefixAbstains() throws IOException {
+    Path root = root("pkg-private-prefix");
+    write(root, "other/Holder.java",
+        "package other;\nclass Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("pkg-private-prefix", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the prefix itself is inaccessible (JLS 7.5.3): the kind"
+            + " gate abstains — never a TYPE classification over the"
+            + " unnameable holder");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 8b (RED — the CodeRabbit round on #350, P-k23): a field
+   * does NOT hide an inherited member TYPE — the hierarchy consult
+   * runs first and the inherited member type binds (javap:
+   * Lp/Parent$Path).
+   */
+  @Test
+  void inheritedMemberTypeOutranksTheOwnField() throws IOException {
+    Path root = root("inherited-type-over-field");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder extends Parent {\n"
+            + "  public static int Path = 1;\n"
+            + "}\n");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("inherited-type-over-field", root).verdict(),
+        "the import names BOTH the field and the inherited member"
+            + " type (separate namespaces, P-k23): the TYPE binds in"
+            + " type contexts — the early field return minted"
+            + " NON_TYPE over a live inherited type");
+  }
+
+  /**
+   * Cell 18c (RED — the CodeRabbit round on #350, P-k24): a static
+   * member with a braceless body ahead of an INSTANCE field's
+   * comma declarator — the same-declaration check keeps the
+   * abstention (the candidate's own post-comma segment is clean,
+   * so the full-window brace classification is the discriminator).
+   */
+  @Test
+  void staticMemberBodyBlocksTheInstanceCommaDeclarator()
+      throws IOException {
+    Path root = root("body-comma-declarator");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  static class Foo {}\n"
+            + "  public int unused, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("body-comma-declarator", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the static token belongs to Foo's declaration, not the"
+            + " instance field's comma declarator: the abstention"
+            + " stands — never a NON_TYPE escape onto the instance"
+            + " field");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 16b (RED — the CodeRabbit round on #350, P-k25): the
+   * comma-terminated and spaced-dimension declarators are fields.
+   */
+  @Test
+  void commaTerminatedAndSpacedDimensionDeclaratorsQualify()
+      throws IOException {
+    Path commaRoot = root("comma-declarator");
+    write(commaRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static int Path, other;\n"
+            + "}\n");
+    write(commaRoot, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("comma-declarator", commaRoot).verdict(),
+        "`static int Path, other;` — the comma TERMINATES the Path"
+            + " declarator: the field imports (P-k25)");
+    Path spacedRoot = root("spaced-dims");
+    write(spacedRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static int Path [ ];\n"
+            + "}\n");
+    write(spacedRoot, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("spaced-dims", spacedRoot).verdict(),
+        "`static int Path [ ];` — whitespace inside the dimension"
+            + " pair is legal: the field imports");
   }
 
   /**

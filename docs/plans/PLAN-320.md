@@ -1157,3 +1157,77 @@ CodeRabbit loop.
   eliminated until the RED run proves the cells fail on main
   exactly as labeled; the diff estimate (~1.9–2.2k) sits at the
   spiral threshold (§7 contingency in force).
+
+## 9b. The CodeRabbit ROUND 1 on PR #350 — the resolution rows
+
+All six threads probe-verified under the pinned 17.0.21.1+2
+(helios08, `~/p264t5/probes/cr`) before folding:
+
+**R-k22 (4986101744, Minor — prefix accessibility). VALID, fixed.**
+A package-private holder cross-package errors the import line
+("Holder is not public in p") — the kind gate must abstain, never
+classify the inaccessible prefix's members (JLS 7.5.3/7.5.4).
+Fix: `prefixAccessibleToImporter` — the containment chain checked
+per level through the `importableToImporter` discipline at the
+consult entry (covers the direct AND inherited member arms; the
+same-CU private-nesting shape abstains fail-closed, consistent
+with the member-TYPE arm's own discipline); the on-demand consult
+treats the inaccessible prefix as a supplier-UNKNOWN (the reason
+rides — the fail-closed observable is identical at this tier).
+Cell 9b.
+
+**R-k23 (4986101746, Major — the field early-return skips the
+inherited member types). VALID, fixed.** A field does NOT hide an
+inherited member TYPE (separate namespaces): `Parent { public
+@interface Path }` + `Holder extends Parent { public static int
+Path }` imports BOTH and the TYPE binds (javap `Lp/Parent$Path`);
+the early NON_TYPE return minted a false PROVEN path beside a
+canonical single-type import. Fix: the branch-4 field consult
+REMOVED — the hierarchy consult runs first (TYPE / UNKNOWN / the
+flat NON_TYPE); the field consult remains only the branch-3 escape
+(where the declared member type's JLS 8.5 hiding DETERMINATELY
+cuts the chain). The `Holder extends BinaryOnly { public static
+int Path }` shape now correctly abstains (an inherited member type
+may exist — unverifiable). Cell 8b.
+
+**R-k24 (4986101749, Minor — the static token and the candidate
+must share one declaration). VALID, fixed.** `static class Foo {}
+public int unused, Path;` rode Foo's braceless body onto the
+instance field's comma declarator (the post-comma segment is
+clean). Fix: the full-window brace CLASSIFICATION — a declaration
+BODY's `{` never follows `=`, `{`, `,`, or `]`; an initializer's
+array braces always do (`= {1}`, `{{1}}`, `{ {1}, {2} }`,
+`new int[]{1}` — the `]{`-preceded array-creation form admitted;
+a `{` preceded by any other char is a body). The window runs
+through the annotation-group strip first (the round-3 discipline).
+Cell 18c.
+
+**R-k26 (4986101753, Minor — the modifier window loses `public`
+before a brace-carrying annotation). VALID, fixed.** `public
+@SuppressWarnings({"unused"}) static int Path = 1;` started its
+window after the annotation's `}` and lost the `public` (javac
+imports the field cleanly — lost precision). Fix: the modifier
+window runs through the annotation-group strip. Probed by cell
+17b's family (the annotation both before and after `static`).
+
+**R-k25 (4986101754, Minor — missed declarators leave UNKNOWN).**
+VALID, fixed. `static int Path, other;` (the comma terminator) and
+`static int Path [ ];` (spaced dimensions) are fields (javap
+binds jakarta — NON_TYPE). Fix: `isDeclaratorName` accepts `,` as
+a terminator and whitespace inside each dimension pair (the
+paren/brace guards stay in the segment checks — a name inside an
+initializer's parentheses carries `=`/`(` in its segment). Cell
+16b. The type-argument comma concern is the round-4 INFO receipt
+(`<>` untracked — the early split is harmless, verified on every
+constructible shape).
+
+**R-t6 (4986101764, Minor — the positive field-grammar cells'
+negative controls). VALID, fixed.** The cells' holders carried no
+member type, so a scanner regression that missed the field passed
+through the flat-hierarchy fallback. Fix: a `private @interface
+Path` beside each field (the reference's own fixture pattern) —
+the field escape is the ONLY route to NON_TYPE; cell 23-pre2's
+initializer made compilable (`int x = 1`). Cell 24d KEEPS its
+member-type-free fixture BY DESIGN (its discriminator IS the
+branch-4 flat-hierarchy fallback — receipted here per the
+weakness-disposition law).
