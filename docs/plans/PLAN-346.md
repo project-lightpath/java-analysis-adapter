@@ -1443,3 +1443,27 @@ same loop body across rounds 14-16). Fix: the shared
 round-14/16 exclusion receipts (method-locals, compact-file
 members) live in one place. Local CPD after a clean run: 0
 duplications. Baseline refreshed (WBU WMC/total 381).
+
+## 26. The round-17 receipt — the owner-directed split
+
+**The spiral threshold (AGENTS.md, the #280 lesson):** the review
+loop reached 17 CodeRabbit rounds with round 17 still producing 9
+Minors, and the diff stands at ~5,291 insertions — both past the
+hard threshold (~10 rounds / ~2k lines). Per the binding
+instruction ("STOP and propose the split to the owner — do not
+spend another round fixing into the spiral"), the escalation was
+put to the owner.
+
+**Owner ruling:** Option A — consolidate the follow-ups in a
+SINGLE issue worked next after this PR merges. **#351** carries the
+9 round-17 findings (cited not fixed — the register's discipline)
+plus the pre-registered residuals that share the sealed-hierarchy
+surface (the import consult's kind gap; the cross-file sealed
+family; the deeper-cycle exposure). This PR merges the converged
+core: the same-CU rung, the nested own-name check, the
+error-typed-CU guard stack, the block-local/type-parameter shadow
+guards at their lexical boundaries, and the sealed-hierarchy gates
+as they stand at 27a74952 (every guard javac-probe-receipted and
+pinned). All round-17 findings are safe-direction over-acceptance
+on javac-rejected source plus test-shape and plan-snippet nits —
+none is a false DEFINITE on valid input.
