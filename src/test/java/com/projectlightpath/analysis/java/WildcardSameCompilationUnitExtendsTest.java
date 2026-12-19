@@ -1484,6 +1484,83 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 16 — the CodeRabbit round-4 cells: the FIRST-TRANSITION
+   * shadow (a local declared between the occurrence level and its
+   * first enclosing level is in scope at the occurrence and INNER to
+   * the enclosing level's members — checked BEFORE the enclosing
+   * consults; javac binds demo.Top\$1Base, the round-4a javap receipt)
+   * and the HEADER-READ positional identity (the name-resolved
+   * typeHeader picks the FIRST declaration rendering to the name — a
+   * local's $-ordinal render can collide with a literal-$ top-level
+   * name and yield the LOCAL's clause-less header, fabricating a
+   * clear over a superclass that has its own extends clause — the
+   * round-4b javap receipt binds the top-level for X).
+   */
+  @Test
+  void firstTransitionShadowAndHeaderIdentity() throws IOException {
+    // CR-r4a: the first-transition shadow — RED on HEAD (the rung
+    // hit the top-level Base: HIT).
+    Path aRoot = root("shadow-first-transition");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L extends Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(aRoot, "demo.Top", "demo.Top$1L", "Base"),
+        "CR-r4a: a local Base declared before the occurrence level L"
+            + " is in scope at L's own extends clause (JLS 6.3) and"
+            + " INNER to Top's members — the FIRST transition is"
+            + " checked before the enclosing consults (javac binds"
+            + " demo.Top$1Base; the loop-only form never checked the"
+            + " chain[0]-to-chain[1] band and the rung hit the"
+            + " top-level namesake)");
+
+    // CR-r4b: the header-read identity — the deeper-hierarchy
+    // abstention must read the TOP-LEVEL Top$1L's header (extends
+    // Grand), never the render-colliding local's (clause-less).
+    Path bRoot = root("header-identity");
+    write(bRoot, "demo/X.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class X extends Top$1L {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L extends Grand {\n}\n"
+            + "class Grand {\n}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("header-identity", bRoot, "demo.X", "Path").verdict(),
+        "CR-r4b: the resolved top-level Top$1L has its own extends"
+            + " clause (Grand) — the deeper-hierarchy abstention must"
+            + " fire; the name-resolved header read picked the"
+            + " render-colliding local L's clause-less header and"
+            + " PROVEN'd (the false-DEFINITE direction) — the"
+            + " positional headerAtDeclaration reads the top-level's"
+            + " header (javac binds demo.Top$1L for X, the round-4b"
+            + " javap receipt)");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */

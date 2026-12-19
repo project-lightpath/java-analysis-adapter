@@ -946,3 +946,41 @@ Top's member consult).
 lanes); java-lint PASS after the baseline refresh (the WBU
 class-level pair at the round-3 metrics; the two stale round-2
 fingerprints removed).
+
+## 11. The CodeRabbit ROUND 4 on PR #349 — the resolution rows
+
+**CR-r4a (WBU:1067, Minor — check the FIRST lexical transition
+before consulting the enclosing type). VALID, fixed.** `void m() {
+class Base {} class L extends Base {} }` — the local Base is in
+scope at L's own extends clause (JLS 6.3; javac binds
+`demo.Top$1Base`, the round-4a javap receipt) and INNER to Top's
+members — but the transition check lived inside the loop (index ≥
+1), never covering the chain[0]→chain[1] band, so the resolution
+reached the same-CU rung and hit the top-level namesake (and the
+enclosingInheritedScopeType recursion could borrow inherited
+members from the wrong Base). Fix: the FIRST-transition check runs
+BEFORE the loop's first enclosing-level consult (the guard stack —
+see below), preserving the javac order (the block locals precede
+the enclosing members). Cell 16's arm (a): abstain (RED on HEAD:
+HIT).
+
+**CR-r4b (WBU:579 + 1171, Minor — the deeper-hierarchy header reads
+resolve by rendered name). VALID, fixed.** Both supertype checks
+(`firstNameVerdict`'s and `enclosingInheritedScopeType`'s) read
+`typeHeader(file, resolved.declaredName())` — which resolves the
+FIRST declaration rendering to the name; a local's `$`-ordinal
+render can collide with a literal-`$` top-level name and yield the
+LOCAL's clause-less header, fabricating a CLEAR over a superclass
+that has its own extends clause (the false-DEFINITE direction;
+javac binds the top-level for the occurrence — the round-4b javap
+receipt). Fix: `headerAtDeclaration` reads the header at the
+resolved declaration's POSITIONAL identity
+(`resolved.declarationStart()` — the round-2 threading paying off
+again). Cell 16's arm (b): the seam UNPROVABLE (RED on HEAD:
+PROVEN via the local's header).
+
+**Gates.** PMD forced the guard stack (the cyclic + clash +
+first-transition checks) into `guardStackAbstains` (behavior
+identical, placement documented per AGENTS). Full adapter-test
+BUILD SUCCESS (zero flips); java-lint PASS after the baseline
+refresh (the WBU class-level pair at WMC/total 259).

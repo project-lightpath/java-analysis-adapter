@@ -562,21 +562,13 @@ final class WildcardBindingUniverse {
     if (names.size() > 1 || implementsClause) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    boolean declaredMember = SourceMetadataScanner
-        .typeDeclarations(resolved.file()).stream()
-        .anyMatch(member -> simpleName.equals(member.name())
-            && SourceMetadataScanner.typeContaining(
-                resolved.file(), member.start())
-                .equals(resolved.declaredName() + "$" + simpleName)
-            // The direct-membership requirement (the sibling sweep
-            // of the CodeRabbit round-2 finding on #349).
-            && isDirectMemberOf(resolved.file(), member,
-                resolved.declaredName(),
-                resolved.declarationStart()));
+    boolean declaredMember = !directMembersOf(resolved.file(),
+        resolved.declaredName(), resolved.declarationStart(), simpleName)
+        .isEmpty();
     if (!declaredMember) {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.typeHeader(
-              resolved.file(), resolved.declaredName()));
+          headerAtDeclaration(resolved.file(),
+              resolved.declarationStart()));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return WildcardBindingResolution.Verdict.UNPROVABLE;
@@ -940,6 +932,55 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The resolved declaration's header text, read at its POSITIONAL
+   * identity (CodeRabbit round 4 on #349): the name-resolved
+   * {@code typeHeader} picks the FIRST declaration rendering to the
+   * name — a local type's {@code $}-ordinal render can collide with
+   * a literal-{@code $} top-level name and yield the LOCAL's
+   * (clause-less) header, fabricating a clear over a superclass that
+   * has its own extends clause.
+   */
+  private static String headerAtDeclaration(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    if (declarationStart < 0) {
+      return "";
+    }
+    String source = file.structuralSource();
+    int bodyStart = SourceMetadataScannerTextLayer03.typeHeaderBodyStart(
+        source, declarationStart);
+    return source.substring(declarationStart, bodyStart);
+  }
+
+  /**
+   * The lexical rung's GUARD STACK (the error-typed-CU and
+   * first-transition families; the PMD-forced extraction of the
+   * guard block from {@code lexicalScopeType} — behavior identical,
+   * placement documented per AGENTS): the generalized cyclic guard
+   * (probes D/E/F — the level's own name binds ITSELF at its own
+   * extends clause), the 8.1/14.3 positional clash guard (probes
+   * A/B/C, the round-5/6 probes — a declared type inside a
+   * same-named declared type, any enclosure path), and the FIRST
+   * block-local transition (CodeRabbit round 4 on #349 — locals
+   * between the occurrence level and its first enclosing level are
+   * in scope at the occurrence and INNER to the enclosing level's
+   * members, checked before the enclosing consults run).
+   */
+  private static boolean guardStackAbstains(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      String spelling) {
+    if (!chain.isEmpty() && spelling.equals(chain.get(0).name())) {
+      return true;
+    }
+    if (fileDeclaresEnclosedNameClash(file)) {
+      return true;
+    }
+    return chain.size() > 1
+        && blockLocalShadowBetween(file, chain.get(1), chain.get(0),
+            spelling, chain);
+  }
+
+  /**
    * The immediately enclosing block span of an offset (JLS 6.3 — the
    * local class's scope is the remainder of this block): the
    * innermost unclosed {@code {} opener before the offset, brace
@@ -1004,23 +1045,7 @@ final class WildcardBindingUniverse {
     if (chain == null) {
       return TypeResolution.abstainOf();
     }
-    if (!chain.isEmpty() && spelling.equals(chain.get(0).name())) {
-      // The generalized cyclic guard (probes D/E/F): the level's own
-      // name at its own extends clause binds ITSELF — error-typed,
-      // never resolved.
-      return TypeResolution.abstainOf();
-    }
-    if (fileDeclaresEnclosedNameClash(file)) {
-      // The 8.1/14.3 CLASH guard (probes A/B/C, the round-5
-      // transitive probe, the round-6 anonymous-enclosed probe): a
-      // declared type positionally inside a SAME-NAMED declared type
-      // — member, local, transitive, or across an ANONYMOUS body;
-      // interface- and enum-members included — makes the whole CU
-      // error-typed (javac: "already defined"); the file-scope
-      // positional form subsumes the chain-duplicate shape and sees
-      // enclosures the containment chain does not model. Sibling
-      // duplicates (no enclosure relation, disjoint spans) are legal
-      // and never fire it. Every resolution in the file abstains.
+    if (guardStackAbstains(file, chain, spelling)) {
       return TypeResolution.abstainOf();
     }
     for (int index = 1; index < chain.size(); index++) {
@@ -1169,8 +1194,8 @@ final class WildcardBindingUniverse {
     }
     if (members.isEmpty()) {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.typeHeader(
-              resolved.file(), resolved.declaredName()));
+          headerAtDeclaration(resolved.file(),
+              resolved.declarationStart()));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return TypeResolution.abstainOf();
