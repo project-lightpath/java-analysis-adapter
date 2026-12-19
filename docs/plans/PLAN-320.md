@@ -1369,3 +1369,69 @@ identity form), PLAN-320 §2.2/§2.3 rules superseded by §9c, the
 TypeImportView javadoc's string-merge note (the effective list is
 now identity-deduped before the view), the §9b P-k18 receipts
 (supersession noted, not rewritten — history).
+
+## 9d. The CodeRabbit ROUND 3 on PR #350 — the resolution rows
+
+**A (inline 4989468229, Minor — "Reject field candidates inside
+annotation arguments"). VALID, FIX.** Both fields verbatim: Issue —
+"With `public static @Flag(value = Path, other = 2) int x;`, `Path`
+can refer to an imported constant. The trailing comma passes the
+name check. Stripping the incomplete annotation then removes the
+opening parenthesis that would reject the candidate. If the holder
+also declares a private member type `Path`, the scanner invents a
+static field and can return `PROVEN_CANONICAL` instead of
+abstaining." Prompt — "Reject a candidate whose position is inside
+an annotation group before stripping annotations from its prefix.
+Keep annotations that end before the actual field name eligible."
+Probe P-k31 (pinned 17.0.21.1+2): the shape errors the import line
+(`cannot find symbol: static Path` — no static member of the name
+exists; the annotation argument is irrelevant to the import) — the
+P-k6a discipline requires UNKNOWN. FIX: in
+`declaratorCandidateQualifies`, BEFORE the strip-based segment
+checks, reject any candidate whose nameAt falls STRICTLY INSIDE an
+annotation group: scan [statementStart, nameAt) for `@`, compute
+each group's extent through the shared `annotationGroupEnd` on the
+FULL masked source (the group may extend past nameAt — that is
+exactly the reject case); a group ENDING before nameAt leaves the
+candidate eligible (cell 17b's completed-annotation shape stays
+green). Cell: the P-k31 shape with the private member type ⇒
+UNKNOWN + the kind reason.
+
+**B (inline 4989468235, Minor — "Assert that the mixed pair retains
+the class route"). VALID, FIX.** Both fields verbatim: Issue —
+"Both helpers return `""` when the scan emits no route for CALLEE.
+A regression that drops the route for the collapsed pair would
+pass both assertions and leave the separate seam assertion green."
+Prompt — "Update the mixed-pair test to assert the emitted route
+paths for CALLEE using assertRoutePaths, expecting the /api route
+as in the single member-type control; keep the existing abstention
+and diagnostics assertions." FIX: cell 6e gains
+`assertRoutePaths(facts, CALLEE, List.of("/api"))` (the pin closes
+the empty-route pass-through).
+
+**C (nitpick, WBS:819 — "Reuse dotted prefix lookups across
+sites"). RECEIPTED.** Both fields verbatim: Issue — "Each abstaining
+site in a file with `import static java.lang.Math.*;` can scan the
+entire declared source universe to get the same null result. The
+single-static consult repeats the same lookup for matching imports
+across sites." Prompt — "Cache dotted resolutions, including
+misses, against the scanner's memoized universe. Keep
+guard-dependent hierarchy decisions out of the cache." This is the
+R7-2 memoization follow-up REGISTERED on parent #264 at the tier's
+open (the #264 registration comment lists it: "the R7-2
+memoization follow-up now covering the kind gate and the supplier
+consult") — a nitpick-class performance residual, never fixed
+in-tier per the split rule; the reply cites the tracker link.
+
+**Coverage map:** A: the annotation-argument candidate rejected |
+WBS declaratorCandidateQualifies containment check | cell
+annotationArgumentCandidateIsNotAField + P-k31 | (filled at push).
+A: completed annotations stay eligible | same | cells 17/17b |
+already green. B: cell 6e's route pin | the cell | the cell |
+(filled). C: the receipt | no code | the #264 registration link |
+(filled).
+
+**Stale prose:** the isDeclaratorName comment's qualifier note
+gains the annotation-containment pointer; the §9b P-k25 receipt's
+"neither reaches the modifier read" claim gains the annotation-
+argument exception (the containment check is what keeps it true).
