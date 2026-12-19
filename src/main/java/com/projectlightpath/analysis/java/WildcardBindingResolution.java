@@ -485,20 +485,20 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The ladder’s single-type-import view, the same-CU top-level
+   * The ladder's single-type-import view, the same-CU top-level
    * namesake flag, and the TYPE-kind single-static EFFECTIVE
    * imports (T-5, #320) — the PMD-forced extraction from
    * {@code adjudicateRaw} (behavior identical, the placement documented
-   * per AGENTS). The scanned view is the ladder’s OWN
+   * per AGENTS). The scanned view is the ladder's OWN
    * whitespace-tolerant scan of the masked source (CodeRabbit round
-   * 2 on PR #329: the shared legacy extractor’s regex cannot span
+   * 2 on PR #329: the shared legacy extractor's regex cannot span
    * spaces around dots, so {@code import other . Path;} is
    * invisible to it and a distinct duplicate beside a canonical
    * import escaped the duplicate abstention). The scan is anchored
    * on the single-type-import grammar: the SPACED static form
    * ({@code import static other.Path;}) never matches (the name
    * group cannot cross the space after the keyword — the static
-   * scan is that form’s only sensor); the KEYWORD-DOT form
+   * scan is that form's only sensor); the KEYWORD-DOT form
    * ({@code import static.other.X;}) captures a {@code static.}-
    * prefixed pseudo-FQN and is excluded ({@code static} is a
    * keyword, never a package — the static scan classifies the
@@ -507,7 +507,7 @@ final class WildcardBindingResolution {
    * abstention guard. The legacy condition/profile probe keeps its
    * own view byte-identical.
    *
-   * <p>The effective imports (a TYPE-kind single-static import’s
+   * <p>The effective imports (a TYPE-kind single-static import's
    * {@code prefix + "." + simpleName}) are carried SEPARATELY from
    * the scanned list and NEVER merge string-wise (the PLAN-320
    * §2.2 review folds): the conflict machinery in
@@ -538,7 +538,7 @@ final class WildcardBindingResolution {
         // and the namesake rung answers SHADOWED. An import of a
         // DIFFERENT type with the same simple name stays in the view
         // and the conflict check fires. The filter never touches the
-        // effective list (the javadoc’s string-identity receipt).
+        // effective list (the javadoc's string-identity receipt).
         String selfFqn = file.packageName().isBlank()
             ? simpleName : file.packageName() + "." + simpleName;
         List<String> withoutSelf = importedTypes.stream()
@@ -554,7 +554,7 @@ final class WildcardBindingResolution {
 
   /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
-   * (T-5, #320: the kind gate’s consult surface), read from the
+   * (T-5, #320: the kind gate's consult surface), read from the
    * COMMENT-STRIPPED, LITERAL-MASKED source: every
    * {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (the identifier
@@ -564,7 +564,7 @@ final class WildcardBindingResolution {
    * keyword-dot form never matches (a dot follows the keyword, the
    * name group cannot start); {@code import static P.*;} never
    * matches (the identifier classes cannot capture the on-demand
-   * form — the supplier consult’s own scan owns it); {@code
+   * form — the supplier consult's own scan owns it); {@code
    * import staticx.y.Path;} never matches (the keyword boundary).
    */
   static List<String> wellFormedSingleStaticPrefixes(
@@ -573,16 +573,20 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
+        // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
+        // stack-overflow probe; the TextLayer06 REVIEW_300_01
+        // precedent) — the possessive failure is linear and the
+        // whitespace-tolerant shapes still match.
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
       String imported = matcher.group(1).replaceAll("\\s+", "");
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
-        // branch’s, never a prefix.
+        // branch's, never a prefix.
         continue;
       }
       if (imported.substring(dot + 1).equals(simpleName)) {
@@ -621,8 +625,8 @@ final class WildcardBindingResolution {
     }
     Matcher keywordDot = Pattern
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
-            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s*\\.\\s*"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s*+\\.\\s*+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (keywordDot.find()) {
       addDeduplicated(reasons,
@@ -695,8 +699,11 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
     Matcher matcher = Pattern
+        // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
+        // stack-overflow probe; the TextLayer06 REVIEW_300_01
+        // precedent).
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
       String imported = matcher.group(1).replaceAll("\\s+", "");

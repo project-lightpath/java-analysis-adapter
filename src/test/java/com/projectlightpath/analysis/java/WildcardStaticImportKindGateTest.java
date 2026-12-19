@@ -964,6 +964,40 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 18b (RED — the adversarial round's brace-window pin): a
+   * semicolon-free STATIC MEMBER with a brace body ahead of an
+   * INSTANCE field — the naive statement window skips past the
+   * body and would misread the instance field as the static
+   * escape; the brace-free window check keeps UNKNOWN.
+   */
+  @Test
+  void staticMemberWithBraceBodyBlocksTheInstanceFieldEscape()
+      throws IOException {
+    Path root = root("brace-window");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  static class Foo {}\n"
+            + "  public String Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("brace-window", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the static class body carries no semicolon: the window"
+            + " check must not skip past it onto the INSTANCE field"
+            + " — the private member type stays the import's only"
+            + " candidate (UNKNOWN)");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.
@@ -1289,11 +1323,14 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 31e (GREEN-guard) + the disjointness control: the
-   * keyword-boundary rejection (`import staticx.y.*;` never enters
-   * the on-demand scan) and the single-member/on-demand scan
-   * disjointness (a single-member import alone asserts EMPTY
-   * supplier reasons).
+   * Cell 31e (RED as a combined cell — the keyword-boundary half
+   * is born-green; the DISJOINTNESS half fails on main, whose
+   * unconditional kind reason rides the member-free-holder
+   * fixture; the RED-run receipt corrected the plan's round-5
+   * label): the keyword-boundary rejection (`import staticx.y.*;`
+   * never enters the on-demand scan) and the single-member/
+   * on-demand scan disjointness (a single-member import alone
+   * asserts EMPTY supplier reasons AND no kind reason).
    */
   @Test
   void onDemandKeywordBoundaryAndDisjointnessHold()

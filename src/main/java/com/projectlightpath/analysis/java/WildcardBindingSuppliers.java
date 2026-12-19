@@ -379,6 +379,18 @@ final class WildcardBindingSuppliers {
     if (!declaratorSegmentPrefixIsClean(masked, statementStart, nameAt)) {
       return false;
     }
+    // REVIEW_320 (the adversarial round): the [static, name) window
+    // must be BRACE-FREE — `static class Foo {} public String
+    // Path;` has no semicolon inside Foo's body, so the naive
+    // statement window skips past it and misread the INSTANCE
+    // field as the static escape; an empty `static {}` initializer
+    // triggers the shape identically. A real field declarator
+    // never carries a brace before its name (array initializers
+    // follow the `=`).
+    if (masked.substring(staticAt, nameAt).indexOf('{') >= 0
+        || masked.substring(staticAt, nameAt).indexOf('}') >= 0) {
+      return false;
+    }
     if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
         .equals(declared)) {
       return false;
@@ -614,9 +626,17 @@ final class WildcardBindingSuppliers {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
+        // REVIEW_320 (the adversarial round): every quantifier
+        // POSSESSIVE — the non-possessive dotted chain overflows
+        // the regex stack on deep-dotted rejected shapes
+        // (probe-verified: N=1000 unterminated / N=2000 terminated
+        // segments at a 1 MB stack; the TextLayer06 REVIEW_300_01
+        // precedent); the possessive failure is linear and the
+        // whitespace-tolerant boundary shapes (cell 31d) still
+        // match.
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*\\.\\s*\\*\\s*;")
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
       String prefix = matcher.group(1).replaceAll("\\s+", "");

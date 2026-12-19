@@ -1078,6 +1078,13 @@ CodeRabbit loop.
 - The charter-divergence receipt (§0): dotted-nested/literal-$
   prefixes resolve (the reference's converged semantics) against
   the SPLIT record's "top-level only" interim clause.
+- The WBU:840 sensor-swap ordering dependency (the adversarial
+  round, finding 8): the legacy `importedTypes` also captured
+  keyword-dot `static.`-prefixed pseudo-FQNs that
+  `singleTypeImportFqns` excludes — outcome-equivalent ONLY
+  because `singleStaticTypeImportResolution`'s malformed-static
+  abstain fires first; a later reordering of those checks must
+  re-derive the equivalence.
 - The malformed-branch mechanism divergence from the reference
   (main's name-independent `malformed_static_import:` branches vs
   the reference's `""`-prefix kind-loop feed — §2.2, round-1
