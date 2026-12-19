@@ -108,6 +108,21 @@ marker candidate carries no `$` at all.
   package guard) so an unrelated `a.b$Path` nested rendering can no
   longer match `a$b.Path`'s dotted form.
 
+- **Fall-through invariant (new in the fixed code)**: arm 1's
+  narrowing lets a case that arm 1 previously early-returned reach
+  arm 2 for the first time. This is safe: post-fix, arm 2's only
+  matches are nesting-dotted candidate forms against the UNCONVERTED
+  `resolvedQualified`, and every L-cell fixture pins its package so
+  arm 2 is provably empty there. Stated here because every
+  arm-2-dependent cell's correctness rests on it.
+- **Pre-existing both-spellings coexistence (receipted, out of this
+  diff's surface)**: a declared set containing BOTH a nested
+  `demo.Outer$Inner` and a legal top-level `demo.Outer.Inner`
+  (package `demo.Outer`, no binary collision) resolves the dotted
+  spelling through the VERBATIM arm to the top-level — an ordering
+  luck the untouched verbatim arm already had; noted in #358 so a
+  reviewer probing the diff does not mistake it for fix-introduced.
+
 This matches javac's own canonical-name conversion (P5d: canonical
 `demo.a$b.c$d` — literal `$` kept, join `$` converted), which is the
 repo's javac-parity doctrine. No new scan surface; both consumers
@@ -188,7 +203,8 @@ enumerated examples — every cell one bounded assertion:
 - **RESIDUAL PINS** (anchor the documented residuals to #358):
   R1 (implicit-class root — a RED cell in the ABSTAIN direction:
   `Implicit$Helper` with NO `Implicit` rendering currently matches
-  `Implicit.Helper` through BOTH arms' blanket replace, and abstains
+  `Implicit.Helper` through ARM 1's blanket replace (arm 2 is
+  unreachable behind the :93-95 early return), and abstains
   post-fix) and R2 (the only cell identical under old and new code:
   the prefix-declared literal namesake `other.Outer` +
   `other.Outer$Inner` both declared, no nested rendering, still
@@ -243,6 +259,8 @@ the test lane itself); no cell is dispositioned by inspection.
 | `QuartzJobRegistrationScanning:185-188` | one-sided on the TYPE-NAME suffix | The documented guard preserves literal `$` in the PACKAGE only; a literal-`$` type name in the default-package arm (whole-string replace) and in the post-package suffix remains conflated — same defect class, DIFFERENT surface, needing declared-set context `jobNameMatches` does not have. **Registered in #358** (AGENTS PR granularity; own cell matrix required). |
 | `AdvisoryFactMentions:103-105` | renders the dotted spelling of a nested type alongside the binary one (adds spellings, never removes) | Over-approximate spelling set for mention matching; harmless for literal-`$` type names (P6). No change. |
 | `AttestationReverseChainComposition:220-223` | normalizes BOTH sides (`normalize(injectionOwner).equals(normalize(owner))`) | Symmetric, but a compiled class of a literal-`$` PACKAGE and a real dotted namesake have different binary names and normalize to the SAME string — a wrong join composes attestation wiring evidence (false-DEFINITE direction; no binary collision). **Registered in #358**; not fixed here (different surface, own matrix). |
+| `TextLayer01:42-48 normalizeDeclaredTypeName` (inverse direction: dotted→`$`) | one-sided `remainder.replace('.', '$')` | The MIRROR conflation: a dotted remainder under the site package normalizes onto a literal-`$` declared spelling. Reachable from the SAME consumers this PR fixes (`resolveOwnerType`/`resolveParentType` → TextLayer21:87/131/140); the `contains("$")` verbatim short-circuit (:39-41) means the trigger is a dotted spelling of a literal-`$` type — javac-invalid (P4/P5c), so garbage-in-only, but a non-compiling or unresolved spelling can still reach it. **Registered in #358**; not fixed here (its own cell matrix; touching it would also shift every normalizeDeclaredTypeName consumer beyond this issue's surface). |
+| `AdvisoryTypeLookup:169,177` and `AdvisoryJavacNameAnswers:303` (inverse direction) | dotted query → `$`-binary spelling expansion | Advisory-lane lookup OVER-APPROXIMATION (query-shape candidates for the advisory index, per PLAN-197's advisory-lane scope carve-out), not DEFINITE promotion. A query `demo.a.b` probing `demo.a$b` can only surface advisory answers, never a DEFINITE fact. Receipted here; no change. |
 
 ## 7. TDD commit plan
 
@@ -278,6 +296,16 @@ fix-preservation pin (green at HEAD via arm-2's target-side
 dotted conversion) with explicit arm-2 fixture packages; probes
 P11-P13 added (join-then-literal canonical form, blank-package
 shapes — both confirmed the plan's claims); the ANONYMOUS-marker
-non-interaction receipt added to §4. The helper design, arm-2
-strict narrowing, sibling inventory completeness, and consumer
-reachability are verified sound across both rounds.
+non-interaction receipt added to §4. Round 3 (NEEDS-FINDINGS 0.88,
+narrow): the INVERSE-direction `.replace('.','$')` family added to
+§6 (TextLayer01 normalizeDeclaredTypeName registered in #358 as
+the mirror conflation reachable from the same consumers; the
+AdvisoryTypeLookup/AdvisoryJavacNameAnswers query expansions
+receipted as advisory-lane over-approximation); R1's mechanism
+prose corrected (arm 1 only — arm 2 is behind the early return);
+the arm-1→arm-2 fall-through invariant and the pre-existing
+both-spellings-coexistence receipt added to §4. All six hard
+checks of round 3 passed: every RED cell fails at HEAD, every
+green pin survives the post-fix predicate, the boundary matrix is
+complete, the comparison order is safe, no stale prose, and the
+sibling inventory is now closed in BOTH conversion directions.
