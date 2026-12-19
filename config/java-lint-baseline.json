@@ -153,11 +153,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "e4d7bc2114da543d0362ba7d7765cab9f2795b47f78e27bbcd2c9c82e60388ae",
-        "rationale": "#320 (T-5): the class-level complexity of the same all-static consult surface - the T-4 WBU-entry precedent (one class, one reviewable concern), measured at the round-3 fold metrics (the segment-scoped declarator checks grew the class CC by one)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "bca763da49b283f24848a2259b4ddced76da6032247e94b843cf2d1ba0d36412",
         "rationale": "#320 (T-5) refresh of the #319 WBU GodClass entry: the metric fires on the all-static declared-universe consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); the WMC grew with the extends-arm kind resolution and the R11-6 member resolution."
       },
@@ -190,6 +185,31 @@
         "classification": "maintainability",
         "fingerprint": "5692612f57c1050b15b1b6f0f658fa36401f3de48ee67c0d1130d5afbc2f25e3",
         "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw NPath entry: the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the kind-aware entry gate x rungs 3/5 x the guard x the wrapper) is exactly the interaction surface the plan-review rounds re-derived; the fail-closed branches are cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d7a89d672fb13a692c914a0debe36b9eb1c7062f75a8739c5b9226b110c52ce1",
+        "rationale": "#320 (T-5, the CodeRabbit + verifier rounds): the class-level complexity of the all-static kind-gate consult surface at the final metrics (147 — the prefix accessibility, hierarchy-first branch 4, the segment/angle/brace declarator guards); the T-4 WBU-entry precedent, measured at the PR head."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "2e414c8550ae638ff010d65c55b595408574cfc06d5c5fd97128584addfec5f1",
+        "rationale": "#320 (T-5): declaratorCandidateQualifies - the per-occurrence candidate check (the R10-5 segment split, the R21-3/4 token boundaries, the R7-13 member depth, the P-k24 brace classification, the verifier round's angle guard); each branch is a probe-receipted boundary class with its own cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6d672f1a70c1896a9e6b207ee68793dc048e7de70f1a2a49669bdefb6322f3c3",
+        "rationale": "#320 (T-5): isDeclaratorName's terminator/dimension grammar (P-k25: the comma terminator and the whitespace-tolerant dimension pairs; the paren/brace/angle guards live in the segment checks); the boundary cells 16b/16c pin the arms."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8754f7359f4208ce7799008fd5db26669d47950991295325d593c83e91273575",
+        "rationale": "#320 (T-5): isDeclaratorName's NPath - the terminator/dimension matrix is the boundary-class interaction surface the review rounds probe-tested cell-by-cell; the composition is linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
+        "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
       }
     ],
     "includeTests": false,
