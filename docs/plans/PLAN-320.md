@@ -233,8 +233,13 @@ single-static import `P.N`:
      inaccessible cross-package field, a non-member-level local,
      a non-declarator assignment target) is treated as ABSENT for
      the classification — javac errors at the import LINE only
-     (the P-k8 receipt class) and the site's binding stays
-     verifiable through the remaining rules; the §3 field-grammar
+     (the P-k8 receipt class, EXTENDED by probes P-k20/P-k21 to
+     the rejected-candidate-only shapes: an instance-field-only
+     flat holder and a cross-package package-private-field-only
+     flat holder each yield the single `cannot find symbol:
+     static Path` error at the import line, no usage-site error)
+     and the site's binding stays verifiable through the
+     remaining rules; the §3 field-grammar
      cells carry a `private @interface Path` beside the boundary
      shape (the reference's own fixture pattern) so their UNKNOWN
      expectations hold through the MEMBER-TYPE branch (branch 3's
@@ -243,8 +248,11 @@ single-static import `P.N`:
      (a broken scan reads the pseudo-field as accessible ⇒
      NON_TYPE ⇒ PROVEN ⇒ the marker disappears ⇒ the cell fails).
    - No member of the name AT ALL (no member type and no
-     member-level field-declarator candidate, importable or not):
-     consult the prefix's HIERARCHY
+     member-level field-declarator candidate — bullet 2's ABSENT
+     semantics govern: an instance or inaccessible field IS a
+     candidate but is treated as ABSENT, so this guard reads "no
+     member type and no field candidate at all"): consult the
+     prefix's HIERARCHY
      (R4-3: the prefix's own hierarchy only — never the lexical
      enclosing walk):
      - no extends and no implements on the prefix's header ⇒
@@ -674,9 +682,11 @@ reason — per the round-3 review, finding 3):**
     UNKNOWN, the reason rides; a broken `\bstatic\b` match ⇒
     NON_TYPE ⇒ PROVEN ⇒ the marker disappears (the regression
     arm).
-19. `modifierTokenBoundariesHoldCrossPackage` (R21-4, round-1
-    review finding 8 — the CROSS-PACKAGE discriminator,
-    GREEN-guard; the reference's fixture shape): a cross-package
+19. `modifierTokenBoundariesHoldCrossPackage` (RED cell — the
+    same-package control is the main-failing arm; the
+    cross-package arm is the born-green discriminator within;
+    R21-4, round-1 review finding 8; the reference's fixture
+    shape): a cross-package
     holder declaring a `private @interface Path` beside
     `static publicType Path;` (no real `public` modifier;
     package-private) ⇒ correct token reading ⇒ the field is
@@ -703,13 +713,15 @@ reason — per the round-3 review, finding 3):**
     assignment target fails isDeclaratorName ⇒ UNKNOWN, reason
     rides.
 23. `uninitializedAndReorderedStaticFieldQualifies` (RED) —
-    `static public String Path;` (order) and `static String Path;`
-    (uninitialized) ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics
-    beside the single-type import (main collects the kind reason
-    and abstains — the flip is the red arm).
-24. `crossPackagePackagePrivateFieldIsNotAccessible` (P7,
-    GREEN-guard for the cross-package arm; the reference's
-    fixture shape): a cross-package holder declaring a
+    `static public String Path;` (order) and `static String
+    Path;` (uninitialized), each PUBLIC cross-package (bullet 1's
+    accessible shape, unambiguous) ⇒ NON_TYPE ⇒ PROVEN + EMPTY
+    diagnostics beside the single-type import (main collects the
+    kind reason and abstains — the flip is the red arm).
+24. `crossPackagePackagePrivateFieldIsNotAccessible` (RED cell —
+    the same-package control is the main-failing arm; the
+    cross-package arm is the born-green discriminator within;
+    P7; the reference's fixture shape): a cross-package holder declaring a
     `private @interface Path` beside a package-private
     `static String Path;` ⇒ the field is inaccessible cross-package
     ⇒ no escape from the failing member type ⇒ UNKNOWN, reason
@@ -721,6 +733,13 @@ reason — per the round-3 review, finding 3):**
     top-level type literally named `$Holder` declaring the member
     ⇒ the prefix resolves through its dotted form; the charter's
     P5 family pin (the same identifier classes as the scan).
+24d. `rejectedCandidateOnlyHolderContinues` (round-7 review,
+    finding 1 — the branch-4 rejected-candidate path's pin): a
+    member-TYPE-free flat cross-package holder whose only
+    name-bearing member is an instance field (`public R$static
+    Path;`) ⇒ the candidate is ABSENT ⇒ NON_TYPE ⇒ PROVEN +
+    EMPTY diagnostics beside the single-type import. RED (main's
+    unconditional kind reason abstains).
 24c. `privateMemberHidesInheritedAtTheKindGate` (P-k11's
     single-member shape — round-1 review, finding 12;
     GREEN-guard): Holder
@@ -946,6 +965,13 @@ Scratch javac probes (helios08, pinned Temurin 17.0.21.1+2,
   `extends Base` + the decoy ⇒ CLEAN, `super_class:
   p/Holder$Base` — the extends-arm same-type exception's ground
   truth, independently reproduced again in round 5.
+- **P-k20/P-k21 — DONE (round-7 review, finding 1 — the
+  rejected-candidate-only shapes)**: an instance-field-only flat
+  holder (`public R$static Path;`) and a cross-package
+  package-private-static-field-only flat holder each yield the
+  SINGLE `cannot find symbol: static Path` error at the import
+  line, no usage-site error — the P-k8 receipt class extended ⇒
+  NON_TYPE (continue), never UNKNOWN.
 - **P-k17 — the on-demand scan's regex boundary probes (round-1
   review, finding 13; made CELLS at the round-3 fold — §3 cells
   31b-31e + the disjointness discriminator)**: the single-char
@@ -1068,9 +1094,9 @@ CodeRabbit loop.
   re-verifies the sweep.
 - **PR-granularity (the honest estimate)**: prod ~750–850 lines
   (the new class ~500, wiring ~200, prose ~150) + tests ~1,100–1,300
-  (48 new cells — 47 numbered plus the disjointness control —
-  + 5 edits; round-6 review, finding 3) ⇒ **~2.1–2.4k lines** — AT
-  the #280
+  (49 new cells — 47 numbered plus the disjointness control plus
+  cell 24d — + 5 edits; round-6 review, finding 3; round-7
+  arithmetic correction) ⇒ **~1.9–2.2k lines** — AT the #280
   spiral threshold. The pre-agreed contingency: if the diff crosses
   ~2k at GREEN or the review loop shows the spiral shape, STOP and
   propose the owner the split along the clean seam — the entry-gate
