@@ -860,7 +860,7 @@ final class WildcardBindingUniverse {
     // superclass never resolved). The co-presence guards keep the
     // error-typed shapes fail-closed (never resolve either side).
     TypeResolution sameCompilationUnit =
-        resolveSameCompilationUnitUnique(scanner, file, spelling);
+        resolveSameCompilationUnitUnique(scanner, file, level, spelling);
     if (sameCompilationUnit.abstain()
         || sameCompilationUnit.resolved() != null) {
       return sameCompilationUnit;
@@ -881,7 +881,7 @@ final class WildcardBindingUniverse {
       return resolved == null
           ? TypeResolution.abstainOf() : TypeResolution.hitOf(resolved);
     }
-    return resolveSamePackageUnique(scanner, file, spelling);
+    return resolveSamePackageUnique(scanner, file, level, spelling);
   }
 
           /**
@@ -906,7 +906,7 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.TypeInfo innerLevel,
       String spelling,
       List<SourceMetadataScannerState.TypeInfo> chain) {
-    int occurrence = chain.get(0).start();
+    int occurrence = innerLevel.start();
     Set<Integer> chainStarts = new HashSet<>();
     for (SourceMetadataScannerState.TypeInfo level : chain) {
       chainStarts.add(level.start());
@@ -1000,70 +1000,136 @@ final class WildcardBindingUniverse {
     if (fileDeclaresEnclosedNameClash(file)) {
       return true;
     }
-    if (typeParameterShadowsSuperclassSpelling(file, chain, spelling)) {
+    // The round-5 fold: only the OWN type-parameter clause checks
+    // here (the innermost scope); the enclosing levels' clauses and
+    // the band method parameters check at their lexical boundaries
+    // (the per-level loop and the transition bands) so a NEARER
+    // member preempts them.
+    if (ownClauseShadows(file, chain, spelling)) {
       return true;
     }
     return chain.size() > 1
-        && blockLocalShadowBetween(file, chain.get(1), chain.get(0),
-            spelling, chain);
+        && bandShadows(file, chain.get(1), chain.get(0),
+            chain.get(0).start(), spelling);
   }
 
   /**
-   * True when a TYPE PARAMETER named the superclass spelling is in
-   * scope at the occurrence level's extends clause (CodeRabbit round
-   * 4 on #349, the type-parameter half; javac receipts r4c-1/2/3:
-   * "unexpected type" — a type parameter preempts every candidate
-   * the extends resolution could bind, JLS 6.4.1): the occurrence
-   * level's OWN clause (in scope at its own header — the P-2b-scope
-   * receipt), every ENCLOSING chain level's clause, and the clauses
-   * of every method/constructor scope containing the occurrence
-   * (the r4c-2 receipt; a different method's parameter is out of
-   * scope — the r4c-4 control). An UNPARSEABLE clause fails CLOSED
-   * (the clause might name the spelling). Reuses the hardened
-   * JavacTypeParameterClause parser (the M-1 reuse — no second
-   * clause parser enters the tree).
+   * The occurrence level's OWN type-parameter clause (the innermost
+   * scope at its own extends clause — the P-2b-scope receipt). The
+   * round-5 fold: only the OWN clause here; the enclosing levels'
+   * clauses move to their lexical boundaries (the per-level loop,
+   * AFTER the nearer member consult — the P-co-presence order), and
+   * the band method parameters to the transition bands.
    */
-  private static boolean typeParameterShadowsSuperclassSpelling(
+  private static boolean ownClauseShadows(
       SourceMetadataScannerState.SourceFile file,
       List<SourceMetadataScannerState.TypeInfo> chain,
       String spelling) {
-    if (chain.isEmpty()) {
-      return false;
+    return levelTypeParamsShadow(file, chain.get(0), spelling);
+  }
+
+  /**
+   * The enclosing level's OWN-SIMPLE-NAME resolution (nested levels
+   * only — a top-level level's own name flows through the guarded
+   * same-CU rung), with the DUPLICATE-encloser discipline
+   * (CodeRabbit round 5 on #349): duplicate same-named members under
+   * the encloser's owner make the CU error-typed ("already defined",
+   * the r5-5 receipt) — the own-name hit never resolves a duplicate.
+   * NULL ⇒ the spelling is not the level's own name (the loop
+   * continues).
+   */
+  private static TypeResolution ownNameResolution(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      int index,
+      SourceMetadataScannerState.TypeInfo enclosingType,
+      String enclosingDeclared,
+      String spelling) {
+    if (!isNested(file, enclosingType)
+        || !spelling.equals(enclosingType.name())) {
+      return null;
     }
+    if (index + 1 < chain.size()
+        && declaredMemberAmbiguous(file,
+            SourceMetadataScanner.typeContaining(file,
+                chain.get(index + 1).start()), spelling)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(
+        new ResolvedType(file, enclosingDeclared,
+            enclosingType.start()));
+  }
+
+  /**
+   * One level's TYPE PARAMETERS at their lexical boundary (the
+   * round-5 fold): consulted AFTER the level's member consult (the
+   * P-co-presence order — a member shadows its own level's
+   * parameter) and BEFORE the inherited consult (the
+   * P-tparam-vs-inherited order). The R22 unparsed fallback rides
+   * the clause-span word check.
+   */
+  private static boolean levelTypeParamsShadow(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo level,
+      String spelling) {
     String masked = SourceMetadataScanner.maskStringLiterals(
         file.structuralSource());
-    java.util.regex.Pattern spellingWord =
-        java.util.regex.Pattern.compile(
-            "\\b" + java.util.regex.Pattern.quote(spelling) + "\\b");
-    for (SourceMetadataScannerState.TypeInfo level : chain) {
-      Set<String> clauseNames =
-          JavacTypeParameterClause.typeClauseNames(masked, level);
-      if (clauseNames != null) {
-        if (clauseNames.contains(spelling)) {
-          return true;
-        }
-        continue;
-      }
-      // The R22 unparsed family (the documented over-decline on
-      // argument-carrying type-parameter annotations, PLAN-319 §6):
-      // the clause is uncertifiable, but its RAW text cannot hide a
-      // declared name it does not contain — abstain only when the
-      // spelling appears as a word (the bound-inclusive
-      // over-abstention — `<X extends Base>` abstains though javac
-      // binds the top-level — the registered residual, the safe
-      // direction; cell 19f's T-clause keeps flowing).
-      if (spellingWord.matcher(typeClauseSpan(
-              headerAtDeclaration(file, level.start()))).find()) {
-        return true;
-      }
+    Set<String> clauseNames =
+        JavacTypeParameterClause.typeClauseNames(masked, level);
+    return clauseNames == null
+        ? clauseSpanNamesSpelling(
+            typeClauseSpan(headerAtDeclaration(file, level.start())),
+            spelling)
+        : clauseNames.contains(spelling);
+  }
+
+  /**
+   * One transition band (between the inner and outer chain levels):
+   * the BLOCK-LOCAL shadows (the round-3 form) plus the TYPE
+   * PARAMETERS of any method/constructor in the band whose span
+   * contains the occurrence (both are declared between the levels
+   * and are INNER to the outer level's members — the round-5 fold).
+   */
+  private static boolean bandShadows(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      int occurrence,
+      String spelling) {
+    if (blockLocalShadowBetween(file, outerLevel, innerLevel, spelling,
+        List.of(innerLevel, outerLevel))) {
+      return true;
     }
-    int occurrence = chain.get(0).start();
+    return bandMethodParamsShadow(file, outerLevel, innerLevel,
+        occurrence, spelling);
+  }
+
+  /**
+   * The TYPE-PARAMETER half of a transition band: any
+   * method/constructor positioned in the band whose span contains
+   * the occurrence — its parameters are in scope at the occurrence
+   * and inner to the outer level's members. An UNPARSEABLE clause
+   * abstains only when the spelling appears as a word in the
+   * clause's paren-shielded span (the R22 fallback).
+   */
+  private static boolean bandMethodParamsShadow(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      int occurrence,
+      String spelling) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
     List<SourceMetadataScannerState.MethodInfo> scopes =
         new ArrayList<>(SourceMetadataScanner.methods(file));
     scopes.addAll(SourceMetadataScannerTextLayer11.extractConstructors(
         file, masked));
     for (SourceMetadataScannerState.MethodInfo scope : scopes) {
-      if (!SourceMetadataScanner.methodContains(file, scope, occurrence)) {
+      if (!SourceMetadataScanner.methodContains(file, scope, occurrence)
+          || !(outerLevel.start() < scope.start()
+              && scope.start() < outerLevel.end())
+          || (innerLevel.start() < scope.start()
+              && scope.start() < innerLevel.end())) {
         continue;
       }
       JavacTypeParameterClause clause =
@@ -1075,14 +1141,24 @@ final class WildcardBindingUniverse {
       if (clause.names().contains(spelling)) {
         return true;
       }
-      if (clause.abstain() && spellingWord.matcher(typeClauseSpan(
-              masked.substring(scope.start(),
-                  Math.min(scope.end(), masked.length())))).find()) {
+      if (clause.abstain() && clauseSpanNamesSpelling(
+          typeClauseSpan(masked.substring(scope.start(),
+              Math.min(scope.end(), masked.length()))), spelling)) {
         return true;
       }
     }
     return false;
   }
+
+  /** The R22-fallback word check over a raw clause span. */
+  private static boolean clauseSpanNamesSpelling(String span,
+      String spelling) {
+    return !span.isEmpty()
+        && java.util.regex.Pattern.compile(
+            "\b" + java.util.regex.Pattern.quote(spelling) + "\b")
+            .matcher(span).find();
+  }
+
 
   /**
    * The immediately enclosing block span of an offset (JLS 6.3 — the
@@ -1164,6 +1240,13 @@ final class WildcardBindingUniverse {
       if (declaredMemberAmbiguous(file, enclosingDeclared, spelling)) {
         return TypeResolution.abstainOf();
       }
+      // The level's TYPE PARAMETERS at their lexical boundary (the
+      // round-5 fold): AFTER this level's member consult, BEFORE the
+      // inherited consult (the P-co-presence/P-tparam-vs-inherited
+      // orders).
+      if (levelTypeParamsShadow(file, enclosingType, spelling)) {
+        return TypeResolution.abstainOf();
+      }
       TypeResolution inherited = enclosingInheritedScopeType(scanner, file,
           enclosingDeclared, spelling, inProgress);
       if (inherited.abstain() || inherited.resolved() != null) {
@@ -1173,11 +1256,14 @@ final class WildcardBindingUniverse {
       // only — a top-level level's own name flows through the
       // guarded same-CU rung): consulted AFTER the inherited member
       // (P6a/P6b inner-scope-first), with no import guard (P12/P14).
-      if (isNested(file, enclosingType)
-          && spelling.equals(enclosingType.name())) {
-        return TypeResolution.hitOf(
-            new ResolvedType(file, enclosingDeclared,
-                enclosingType.start()));
+      // The DUPLICATE-encloser discipline (CodeRabbit round 5 on
+      // #349) rides inside (the PMD-forced extraction — behavior
+      // identical, placement documented per AGENTS).
+      TypeResolution ownName =
+          ownNameResolution(file, chain, index, enclosingType,
+              enclosingDeclared, spelling);
+      if (ownName != null) {
+        return ownName;
       }
       // The BLOCK-LOCAL SHADOW at the scope TRANSITION (CodeRabbit
       // rounds 1+3 on #349): a local class named the spelling,
@@ -1192,8 +1278,8 @@ final class WildcardBindingUniverse {
       // local — the round-3 finding; a closed-block local is out of
       // scope and never fires — likewise).
       if (index + 1 < chain.size()
-          && blockLocalShadowBetween(file, chain.get(index + 1),
-              enclosingType, spelling, chain)) {
+          && bandShadows(file, chain.get(index + 1), enclosingType,
+              chain.get(0).start(), spelling)) {
         return TypeResolution.abstainOf();
       }
     }
@@ -1392,6 +1478,7 @@ final class WildcardBindingUniverse {
   private static TypeResolution resolveSameCompilationUnitUnique(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      String level,
       String spelling) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
@@ -1408,51 +1495,73 @@ final class WildcardBindingUniverse {
     if (matches.size() > 1) {
       return TypeResolution.abstainOf();
     }
-    // The identifier-aware single-type-import view (CodeRabbit round
-    // 1 on #349: the legacy extractor's [\w.] pattern is $-blind —
-    // a legal `import other2b.A$B;` beside a same-CU top-level `A$B`
-    // is the 7.5.1 clash the legacy view never saw): $-names
-    // captured, static/on-demand/one-segment excluded.
+    // The guard tail (the PMD-forced extraction — behavior
+    // identical, placement documented per AGENTS).
+    if (rungGuardsAbstain(scanner, file, level, spelling, matches,
+        matchFqn)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(new ResolvedType(file, matchFqn,
+        matches.get(0).start()));
+  }
+
+  /**
+   * The rung's post-match guard tail: the identifier-aware
+   * single-type-import clash view (CodeRabbit round 1 on #349 — the
+   * legacy extractor was $-blind), the same-package namesake
+   * co-presence (7.6), the literal-$ binary-name collision (locals
+   * skipped — javac renames their binary forms), the M-2 health gate
+   * on the uniqueness-dependent hit (round 2 — the #318 precedent;
+   * the import-based definite exits are untouched per the PLAN-319
+   * round-2 ruling), and the KIND gate (round 5 — an extends clause
+   * names a CLASS from a class level and an INTERFACE from an
+   * interface level; every other pairing, and an unresolvable
+   * occurrence level, abstains).
+   */
+  private static boolean rungGuardsAbstain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      List<SourceMetadataScannerState.TypeInfo> matches,
+      String matchFqn) {
     for (String importedName :
         WildcardBindingResolution.singleTypeImportFqns(file, spelling)) {
       if (!importedName.equals(matchFqn)) {
-        return TypeResolution.abstainOf();
+        return true;
       }
     }
     if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
-      return TypeResolution.abstainOf();
+      return true;
     }
-    // The literal-$ binary-name collision (round-5 probe): the match
-    // FQN string-equal to a NESTED declaration's rendered containment
-    // means the two spellings collide in binary names — javac rejects
-    // the pair ("duplicate class"), the CU is error-typed, the rung
-    // abstains (the legal no-nested-namesake shape still hits). A
-    // LOCAL declaration's $-ordinal render carries no binary-name
-    // identity (javac renames the local's binary form, Top$2L — the
-    // round-6 probe: the pair is LEGAL) — local and locally-enclosed
-    // declarations are skipped, never abstained.
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (isNested(file, type) && !locallyEnclosed(file, type)
           && matchFqn.equals(SourceMetadataScanner.typeContaining(
               file, type.start()))) {
-        return TypeResolution.abstainOf();
+        return true;
       }
     }
-    // The M-2 health gate on the HIT (CodeRabbit round 2 on #349):
-    // the hit's soundness leans on the namesake guard's ABSENCE
-    // proof over the declared walk — an unhealthy walk (a missing
-    // declared root hides the duplicate) can mint the hit over a
-    // 7.6-error-typed CU. The uniqueness-dependent hit degrades
-    // like rung 3's SHADOWED (the #318 first-consumer precedent);
-    // the import-based definite exits are NOT touched (the PLAN-319
-    // round-2 ruling — a clear-path consult would flip the T-2
-    // receipted pins).
     if (!declaredUniverseHealthy(scanner)) {
-      return TypeResolution.abstainOf();
+      return true;
     }
-    return TypeResolution.hitOf(new ResolvedType(file, matchFqn,
-        matches.get(0).start()));
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    return occurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+            matches.get(0).kind());
+  }
+
+  /**
+   * The extends-clause kind pairing: class-extends-class and
+   * interface-extends-interface are legal; every other pairing is
+   * error-typed (CodeRabbit round 5 on #349).
+   */
+  private static boolean compatibleSuperclassKind(
+      String occurrenceKind, String matchKind) {
+    return occurrenceKind.equals(matchKind)
+        && ("class".equals(occurrenceKind)
+            || "interface".equals(occurrenceKind));
   }
 
   /**
@@ -1468,6 +1577,7 @@ final class WildcardBindingUniverse {
   private static TypeResolution resolveSamePackageUnique(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      String level,
       String simpleName) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile candidate
@@ -1490,7 +1600,27 @@ final class WildcardBindingUniverse {
       return matches.isEmpty()
           ? TypeResolution.noneOf() : TypeResolution.abstainOf();
     }
+    // The KIND gate (the CodeRabbit round-5 sibling sweep): the same
+    // class/interface pairing rule as the same-CU rung.
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+            typeKind(matches.get(0)))) {
+      return TypeResolution.abstainOf();
+    }
     return TypeResolution.hitOf(matches.get(0));
+  }
+
+  /** The declared kind of one resolved type's declaration. */
+  private static String typeKind(ResolvedType resolved) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() == resolved.declarationStart()) {
+        return type.kind();
+      }
+    }
+    return "";
   }
 
   /**

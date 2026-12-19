@@ -1012,3 +1012,50 @@ javac binds the top-level — the fallback cannot distinguish a
 declared name from a bound; safe direction). Cell 17 pins the
 family: the three error shapes abstain (RED on HEAD), the
 different-method control flows to the rung's hit.
+
+## 13. The CodeRabbit ROUND 5 on PR #349 — the resolution rows
+
+**CR-r5-1 (WBU:1455, Minor — same-file interfaces can satisfy a
+superclass lookup). VALID, fixed.** An extends clause names a CLASS
+from a class level and an INTERFACE from an interface level (the
+r5-1/r5-2 receipts: "no interface expected here" for the
+class/interface pairing; interface-extends-interface is LEGAL — the
+pairing must be kind-AWARE, not interface-blind). Fix: the KIND gate
+in the rung's guard tail (`compatibleSuperclassKind`: occurrence ×
+match, class/class or interface/interface only; an unresolvable
+occurrence level abstains; records/enums/annotations cannot legally
+extend at all). Sibling sweep: the same-package consult gains the
+same gate (`typeKind` by declarationStart); the IMPORT consult's
+kind gap is PRE-EXISTING T-4 behavior — REGISTERED on #264, never
+re-fixed here.
+
+**CR-r5-2 (WBU:1003, Minor — check outer type parameters at their
+lexical boundaries). VALID, fixed.** The round-4c guard preempts a
+NEARER member (`class Top<Base> { class Near { class Base {} class
+Usage extends Base {} } }` — javac binds Top$Near$Base, the r5-3
+receipt; the round-4c tree abstained — a legal-shape regression).
+Fix: the guard splits to the lexical boundaries — the occurrence
+level's OWN clause stays in the guard stack (innermost); each
+enclosing level's clause checks AFTER its member consult (the
+P-co-presence order) and BEFORE its inherited consult (the
+P-tparam-vs-inherited order); the band METHOD parameters check at
+the transition bands (`bandShadows` = block-locals + method
+params). The parameter still blocks when the member is absent (the
+r5-4 receipt).
+
+**CR-r5-3 (WBU:1180, Minor — abstain on duplicate enclosing names
+before the own-name hit). VALID, fixed.** Duplicate same-named
+members under the encloser's owner make the CU error-typed
+("already defined", the r5-5 receipt) — the own-name hit now
+carries the declaredMemberAmbiguous discipline (`ownNameResolution`
+— the PMD-forced extraction; the duplicate check runs at the
+encloser's parent before the hit).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips across all
+lanes); java-lint PASS after the baseline refresh (WBU WMC/total
+298; the PMD-forced levelTypeParamsShadow / ownNameResolution /
+rungGuardsAbstain extractions — behavior identical, placement
+documented per AGENTS). Cell 18 pins the family: the kind gate
+(both pairings), the nearer-member precedence, the
+absent-member blocking, and the duplicate-encloser abstention
+(RED on the pre-fix tree for arms 1/3/4/5; arm 2 born green).

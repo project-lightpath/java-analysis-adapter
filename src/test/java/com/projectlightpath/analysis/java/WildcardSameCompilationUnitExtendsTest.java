@@ -1655,6 +1655,133 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 18 — the CodeRabbit round-5 cells: the KIND gate (an extends
+   * clause names a CLASS from a class level and an INTERFACE from an
+   * interface level — the r5-1 receipt: "no interface expected here";
+   * the r5-2 receipt: interface-extends-interface is LEGAL), the
+   * type-parameter LEXICAL BOUNDARIES (a nearer member preempts the
+   * outer type parameter — the r5-3 receipt binds
+   * demo.Top\$Near\$Base; the parameter still blocks when the member is
+   * absent — the r5-4 receipt), and the DUPLICATE-encloser discipline
+   * (the r5-5 receipt: "already defined" — the own-name hit never
+   * resolves a duplicate).
+   */
+  @Test
+  void kindGateAndTypeParameterBoundaries() throws IOException {
+    // (1) a class extends a same-CU INTERFACE — error-typed.
+    Path aRoot = root("kind-class-interface");
+    write(aRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface Base {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("kind-class-interface", aRoot, "demo.Usage", "Path").verdict(),
+        "(1) a class extends a same-CU INTERFACE (javac: 'no interface"
+            + " expected here') — the kind gate abstains, never the"
+            + " walk's member hit");
+
+    // (2) the control: an interface extends a same-CU interface —
+    // LEGAL; the hit flows.
+    Path bRoot = root("kind-interface-interface");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public interface Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface Base {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("kind-interface-interface", bRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) the control: an interface extends a same-CU interface"
+            + " — LEGAL (the r5-2 receipt compiles clean) — the kind"
+            + " gate's pairing accepts it and the hit flows (an"
+            + " over-broad kind gate abstains and fails this arm)");
+
+    // (3) the nearer member preempts the outer type parameter
+    // (the bot's regression shape — RED on the round-4c tree).
+    Path cRoot = root("typeparam-nearer-member");
+    write(cRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top<Base> {\n"
+            + "  class Near {\n"
+            + "    class Base {\n"
+            + "      public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "    }\n"
+            + "    class Usage extends Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Top$Near$Base",
+        resolvedDeclaredName(scanner("typeparam-nearer-member", cRoot),
+            file("typeparam-nearer-member", cRoot, "demo.Top"),
+            "demo.Top$Near$Usage", "Base"),
+        "(3) the NEARER member preempts the outer type parameter"
+            + " (javac binds demo.Top$Near$Base, the r5-3 receipt) —"
+            + " the round-4c guard abstained this legal shape; the"
+            + " lexical-boundary placement lets the member consult"
+            + " run first");
+
+    // (4) the parameter still blocks when the member is absent.
+    Path dRoot = root("typeparam-blocks-fallback");
+    write(dRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top<Base> {\n"
+            + "  class Near {\n"
+            + "    class Usage extends Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(dRoot, "demo.Top", "demo.Top$Near$Usage", "Base"),
+        "(4) with the member absent, the enclosing type parameter"
+            + " still blocks the fallback (javac: 'unexpected type',"
+            + " the r5-4 receipt) — the boundary check abstains"
+            + " after the level's consults find nothing");
+
+    // (5) the duplicate-encloser discipline.
+    Path eRoot = root("duplicate-encloser");
+    write(eRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer {\n"
+            + "    class Usage extends Outer {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Outer {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(eRoot, "demo.Top", "demo.Top$Outer$Usage", "Outer"),
+        "(5) duplicate members named Outer under Top make the CU"
+            + " error-typed (javac: 'already defined', the r5-5"
+            + " receipt) — the own-name hit never resolves a"
+            + " duplicate (the declaredMemberAmbiguous discipline)");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */
