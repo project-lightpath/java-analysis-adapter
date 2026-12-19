@@ -1471,6 +1471,41 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 6h (RED — the round-2 verification fold): the MIXED-COUNT
+   * identity collapse — ONE scanned import beside TWO same-identity
+   * effective imports (legal Java, javac exit 0, binds
+   * Lother/Parent$Path): the identity-SET rule collapses; the
+   * former count-equality guard conflicted it.
+   */
+  @Test
+  void mixedCountSameIdentityCollapses() throws IOException {
+    Path root = root("mixed-count-collapse");
+    write(root, "other/Parent.java",
+        "package other;\npublic class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\npublic class Child extends Parent {}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Parent.Path;\n"
+            + "import static other.Parent.Path;\n"
+            + "import static other.Child.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("mixed-count-collapse", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "three spellings, ONE declaration identity: the set rule"
+            + " collapses — never a count-based conflict; got "
+            + adjudication.reasons());
+    Assertions.assertFalse(adjudication.reasons().stream()
+        .anyMatch(reason ->
+            reason.startsWith("duplicate_single_type_import")),
+        "no conflict over the legal trio: " + adjudication.reasons());
+  }
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.

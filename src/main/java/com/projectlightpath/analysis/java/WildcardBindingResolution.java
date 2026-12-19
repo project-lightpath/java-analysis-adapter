@@ -287,26 +287,40 @@ final class WildcardBindingResolution {
     // resolution on either side does NOT collapse (P-k16's
     // same-string different-types shape abstains fail-closed);
     // DISTINCT identities conflict below.
+    // The round-2 verification fold: an IDENTITY-SET rule, never a
+    // count equality — one scanned import beside TWO same-identity
+    // effective imports (import other.Parent.Path; + static
+    // other.Parent.Path; + static other.Child.Path;) is legal Java
+    // (javac exit 0, binds Lother/Parent$Path) and must collapse;
+    // the count guard wrongly conflicted it. The set spans every
+    // scanned resolution and every effective declaration; ONE
+    // distinct non-null identity ⇒ collapse; any null ⇒ not.
     boolean sameTypeCollapse = false;
     if (!view.importedTypes().isEmpty()
-        && view.importedTypes().size() == effectiveDeclarations.size()) {
-      sameTypeCollapse = true;
+        && !effectiveDeclarations.isEmpty()) {
+      java.util.Set<WildcardBindingUniverse.ResolvedType> identities =
+          new java.util.HashSet<>();
+      boolean allResolve = true;
       for (String fqn : view.importedTypes()) {
-        boolean matches = false;
-        for (WildcardBindingUniverse.ResolvedType declaration
-            : effectiveDeclarations) {
-          if (declaration != null
-              && declaration.equals(
-                  WildcardBindingUniverse.resolveDotted(scanner, fqn))) {
-            matches = true;
-            break;
-          }
-        }
-        if (!matches) {
-          sameTypeCollapse = false;
+        WildcardBindingUniverse.ResolvedType resolved =
+            WildcardBindingUniverse.resolveDotted(scanner, fqn);
+        if (resolved == null) {
+          allResolve = false;
           break;
         }
+        identities.add(resolved);
       }
+      if (allResolve) {
+        for (WildcardBindingUniverse.ResolvedType declaration
+            : effectiveDeclarations) {
+          if (declaration == null) {
+            allResolve = false;
+            break;
+          }
+          identities.add(declaration);
+        }
+      }
+      sameTypeCollapse = allResolve && identities.size() == 1;
     }
     // The conflict check (javac's own rule is declaration-based,
     // P-k2a/P-k15/P-k16): both flavors present without the
@@ -318,6 +332,9 @@ final class WildcardBindingResolution {
     // (a namesake site never hides the duplicate).
     long distinctEffectiveIdentities = effectiveDeclarations.stream()
         .filter(java.util.Objects::nonNull).distinct().count();
+    // Defense-in-depth only: a TYPE decision always carries its
+    // declaration (the consult converts a null-carrying TYPE to
+    // UNKNOWN), so the null arm is unreachable — kept fail-closed.
     boolean anyNullDeclaration = effectiveDeclarations.stream()
         .anyMatch(java.util.Objects::isNull);
     boolean conflict = !sameTypeCollapse
@@ -598,15 +615,17 @@ final class WildcardBindingResolution {
    * <p>The effective imports (a TYPE-kind single-static import's
    * {@code prefix + "." + simpleName}) are carried SEPARATELY from
    * the scanned list and NEVER merge string-wise (the PLAN-320
-   * §2.2 review folds): the conflict machinery in
-   * {@code adjudicateRaw} is string-independent with the
-   * resolution-based same-type exception; the ignored-self-import
-   * filter below runs ONLY over the scanned list — an effective
-   * import never enters it, so the pathological same-STRING shape
-   * keeps the effective entry in the view and the
-   * namesake-conflict exit fires (javac errors that CU — the
-   * fail-closed answer; a string-equal filter-drop would have
-   * minted a false definite SHADOWED).
+   * §2.2/§9c review folds): the list handed to this view is
+   * identity-DEDUPED in {@code adjudicateRaw} (two spellings of
+   * the ONE declaration are legal duplicates), the conflict
+   * machinery there compares RESOLVED DECLARATION identities (the
+   * identity-set collapse), and the ignored-self-import filter
+   * below runs ONLY over the scanned list — an effective import
+   * never enters it, so the pathological same-STRING shape keeps
+   * the effective entry in the view and the namesake-conflict exit
+   * fires (javac errors that CU — the fail-closed answer; a
+   * string-equal filter-drop would have minted a false definite
+   * SHADOWED).
    */
   private record TypeImportView(
       List<String> importedTypes, boolean topLevelNamesake,

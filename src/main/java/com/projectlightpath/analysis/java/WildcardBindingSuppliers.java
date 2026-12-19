@@ -47,7 +47,16 @@ import java.util.regex.Pattern;
  */
 final class WildcardBindingSuppliers {
 
-  /** The kind of one single-static import's member (the tri-state). */
+  /**
+   * The kind of one single-static import's member (the tri-state):
+   * TYPE (an importer-accessible, static-eligible member type —
+   * direct or single-level inherited), NON_TYPE (an accessible
+   * static field, a method, or a names-nothing import — none
+   * displaces a type), UNKNOWN (the abstention — unresolvable or
+   * ambiguous prefix, failing declared member, unenumerable
+   * hierarchy). The TYPE answer travels with its member
+   * declaration in the {@link KindDecision} sibling.
+   */
   enum StaticImportKind { TYPE, NON_TYPE, UNKNOWN }
 
   // ------------------------------------------------------------------
@@ -55,12 +64,11 @@ final class WildcardBindingSuppliers {
   // ------------------------------------------------------------------
 
   /**
-   * The guard-less entry-gate consult: its recursion is bounded by
-   * the first {@code fullUniverseTypeFile} guard entry — a revisit
-   * arrives as UNKNOWN, never a crash (the reference's
-   * resolving/non-resolving split).
+   * One kind consult's answer plus the TYPE case's member
+   * declaration: the guard-less entries' recursion is bounded by
+   * the first {@code fullUniverseTypeFile} guard entry (a revisit
+   * arrives as UNKNOWN, never a crash).
    */
-  /** One kind consult's answer plus the TYPE case's member declaration. */
   record KindDecision(StaticImportKind kind,
       WildcardBindingUniverse.ResolvedType declaration) {
 
