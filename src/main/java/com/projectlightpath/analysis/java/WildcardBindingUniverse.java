@@ -554,6 +554,16 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     ResolvedType resolved = superResolution.resolved();
+    // The CYCLIC-PAIR guard (CodeRabbit round 6 on #349): the
+    // resolved superclass's header extending the occurrence level
+    // back makes the pair error-typed ("cyclic inheritance", the
+    // r6-1 receipt) — checked BEFORE the member hit (the 4-before-4b
+    // order receipted by P12 presumes a LEGAL hierarchy; a cyclic CU
+    // has none). Direct pairs only — the deeper-cycle exposure is
+    // the registered residual.
+    if (cyclicPairWithOccurrence(file, level, resolved)) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName, file.packageName(),
             resolved.declarationStart())) {
@@ -1455,12 +1465,13 @@ final class WildcardBindingUniverse {
    *     the fail-closed direction holds by construction, and the
    *     javac-illegal one-segment {@code import Base;} line is
    *     invisible to the guard (the registered #346 residual, the
-   *     safe direction). Extractor receipt: the guard deliberately
-   *     reuses the legacy {@code importedTypes} view (the
-   *     WBR-private TypeImportView would cross the #347
-   *     method-ownership boundary); its {@code static.}-prefixed
-   *     captures are unreachable here — a well-formed single-static
-   *     entry of the spelling fires R10-9 before this rung;
+   *     safe direction). Extractor (CodeRabbit round 1 on #349,
+   *     superseding the round-2 legacy-view receipt): the
+   *     identifier-aware {@code singleTypeImportFqns} view —
+   *     {@code $}-names captured (the legacy extractor was
+   *     {@code $}-blind), static/on-demand/one-segment excluded; a
+   *     well-formed single-static entry of the spelling fires R10-9
+   *     before this rung;
    * <li>a same-package other-CU top-level namesake ⇒ ABSTAIN (the
    *     JLS 7.6 duplicate-class error; the helper's real-path
    *     own-file exclusion keeps an aliased declared root of the
@@ -1534,6 +1545,27 @@ final class WildcardBindingUniverse {
     if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
       return true;
     }
+    // The CROSS-CU binary-name collision (CodeRabbit round 6 on
+    // #349, promoting the registered residual): a same-package
+    // declaration in ANOTHER file rendering to the match FQN
+    // collides in binary names ("duplicate class", the r6-2
+    // receipt) — never legal, always abstains. The own file's
+    // nested collision is the guard above; locals are skipped
+    // (javac renames their binary forms).
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (samePhysicalFile(walked, file)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (!locallyEnclosed(walked, type)
+            && matchFqn.equals(SourceMetadataScanner.typeContaining(
+                walked, type.start()))) {
+          return true;
+        }
+      }
+    }
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (isNested(file, type) && !locallyEnclosed(file, type)
@@ -1550,6 +1582,41 @@ final class WildcardBindingUniverse {
     return occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             matches.get(0).kind());
+  }
+
+  /**
+   * True when the resolved superclass's header extends the occurrence
+   * level back (the DIRECT cyclic pair — CodeRabbit round 6 on #349;
+   * javac: "cyclic inheritance", the r6-1 receipt): the occurrence
+   * level's simple name is the last {@code $}-segment of its render,
+   * and the pair must be same-file (a same-package namesake in
+   * another file is a DIFFERENT declaration and never the cycle).
+   */
+  private static boolean cyclicPairWithOccurrence(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    int lastDelimiter = Math.max(level.lastIndexOf('$'),
+        level.lastIndexOf('.'));
+    String occurrenceSimpleName =
+        level.substring(lastDelimiter + 1);
+    if (!resolved.file().toString().equals(file.toString())) {
+      return false;
+    }
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    if (extendsIndex < 0) {
+      return false;
+    }
+    int end = clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return false;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        superHeader.substring(extendsIndex + "extends".length(), end));
+    return names.size() == 1
+        && names.get(0).equals(occurrenceSimpleName);
   }
 
   /**

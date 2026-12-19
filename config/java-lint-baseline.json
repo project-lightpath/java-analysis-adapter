@@ -148,13 +148,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9173bd76ae8b21404ee2bad4058a1f1544af5f593da3d217bbef21695322c2bf",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-5 metrics (the PMD-forced ownNameResolution/rungGuardsAbstain extractions included)."
+        "fingerprint": "7d0a14c67e523554ad0437393eef34fc479d1854f8d314981cb7c28088075e1b",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-6 cyclic-pair and cross-CU collision guards included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-6 metrics."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "aab24d7ac8e204a0472ff1dd069a6a5d0e03a4b04e9b5d7fce88f3fd0c8a7ba5",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-5 metrics (the PMD-forced ownNameResolution/rungGuardsAbstain extractions included)."
+        "fingerprint": "d01607e50af0fa0167c405fab69725530194625d6039d31945f8db5a8c009e4a",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail (the round-6 cyclic-pair and cross-CU collision guards included), the error-typed-CU guard stack, and the block-local/type-parameter shadow guards at their lexical boundaries \u2014 one seam, reviewed at the #349 round-6 metrics."
       }
     ],
     "includeTests": false,

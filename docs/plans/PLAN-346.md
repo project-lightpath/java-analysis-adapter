@@ -1059,3 +1059,43 @@ documented per AGENTS). Cell 18 pins the family: the kind gate
 (both pairings), the nearer-member precedence, the
 absent-member blocking, and the duplicate-encloser abstention
 (RED on the pre-fix tree for arms 1/3/4/5; arm 2 born green).
+
+## 14. The CodeRabbit ROUND 6 on PR #349 — the resolution rows
+
+**CR-r6-1 (WBU:559, Minor — reject cyclic superclass relationships
+before SHADOWED). VALID, fixed.** The same-CU pair `Usage extends
+Base` + `Base extends Usage` (Base member-bearing): the walk's
+member hit SHADOWED before any header read — error-typed per the
+r6-1 receipt ("cyclic inheritance involving Usage"). Fix: the
+CYCLIC-PAIR guard in `firstNameVerdict` BEFORE the member hit
+(`cyclicPairWithOccurrence`: the resolved superclass's header
+(positionally read) extends the occurrence level's simple name,
+same file — the 4-before-4b order receipted by P12 presumes a
+LEGAL hierarchy; a cyclic CU has none). Direct pairs only — the
+deeper-cycle exposure (A→B→C→A) is REGISTERED on #264. Cell 19's
+arm (1) pins it (RED on the pre-fix tree: SHADOWED).
+
+**CR-r6-2 (WBU:1541, Minor — check binary-name collisions across
+CUs). VALID, fixed (promoting the registered residual).** A
+top-level `Top$Base` beside another same-package file's nested
+`Top.Base` — both binary-named `demo.Top$Base` — javac: "duplicate
+class" (the r6-2 receipt); the rung hit and the member consult
+SHADOWED. Fix: the CROSS-CU collision guard in the rung's guard
+tail (any other-file declaration rendering to the match FQN ⇒
+abstain; locals skipped — javac renames their binary forms; never
+legal, never over-abstains — binary names are unique per package).
+Cell 19's arm (2) pins it.
+
+**CR-r6-3 (WBU:1463, Minor — stale javadoc). VALID, fixed.** The
+rung javadoc still carried the round-2 legacy-extractor receipt;
+replaced with the identifier-aware singleTypeImportFqns receipt.
+
+**CR-r6-4 (test:398, Minor — isolate cell 4's duplicate check).
+VALID, fixed.** The extra `demo/Base.java` fired the 7.6 namesake
+guard regardless of the same-CU duplicate count — removed; the
+assertion moved to the ADAPTER level (`abstains(...)` — also
+rejecting a noneOf that renders the same seam verdict) with the
+seam assertion retained.
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 309).

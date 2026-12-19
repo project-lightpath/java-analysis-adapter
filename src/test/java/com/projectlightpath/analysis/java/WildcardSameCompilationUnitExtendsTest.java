@@ -393,9 +393,12 @@ final class WildcardSameCompilationUnitExtendsTest {
    */
   @Test
   void duplicateSameCuTopLevelSuperclassAbstains() throws IOException {
+    // CodeRabbit round 6 on #349: NO other-file namesake — the
+    // assertion hangs on the same-CU duplicate count alone (an
+    // other-file Base fired the 7.6 guard regardless), and the
+    // ADAPTER-level abstains() also rejects a noneOf that happens
+    // to render the same seam verdict.
     Path root = root("samecu-duplicate");
-    write(root, "demo/Base.java",
-        "package demo;\npublic class Base {\n}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
@@ -406,12 +409,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "}\n"
             + "class Base {\n}\n"
             + "class Base {\n}\n");
+    Assertions.assertTrue(
+        abstains(root, "demo.Usage", "demo.Usage", "Base"),
+        "duplicate same-CU top-level declarations make the match set"
+            + " ambiguous: the count abstains BEFORE any resolution"
+            + " (the R11-2 discipline), never a first-match walk and"
+            + " never a noneOf (a first-match or noneOf lookup fails"
+            + " this arm)");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("samecu-duplicate", root, "demo.Usage", "Path").verdict(),
-        "duplicate same-CU top-level declarations make the match set"
-            + " ambiguous: the count abstains BEFORE any resolution"
-            + " (the R11-2 discipline), never a first-match walk");
+        "the seam abstention rides the adapter-level count");
   }
 
   /**
@@ -1779,6 +1787,70 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " error-typed (javac: 'already defined', the r5-5"
             + " receipt) — the own-name hit never resolves a"
             + " duplicate (the declaredMemberAmbiguous discipline)");
+  }
+
+  /**
+   * Cell 19 — the CodeRabbit round-6 cells: the CYCLIC PAIR (Usage
+   * extends Base, Base extends Usage — javac: "cyclic inheritance",
+   * the r6-1 receipt; the member hit must not SHADOW over the
+   * error-typed pair) and the CROSS-CU BINARY-NAME COLLISION (a
+   * top-level Top\$Base beside another file's nested Top.Base —
+   * javac: "duplicate class", the r6-2 receipt; the rung's hit must
+   * abstain — promoting the registered residual).
+   */
+  @Test
+  void cyclicPairAndCrossCuBinaryCollision() throws IOException {
+    // (1) the cyclic pair — RED on the pre-fix tree (SHADOWED via
+    // Base's member).
+    Path aRoot = root("cyclic-pair");
+    write(aRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-pair", aRoot, "demo.Usage", "Path").verdict(),
+        "(1) the cyclic pair (Usage extends Base, Base extends Usage"
+            + " — javac: 'cyclic inheritance', the r6-1 receipt): the"
+            + " cyclic-pair guard abstains BEFORE the member hit (the"
+            + " P12 4-before-4b order presumes a legal hierarchy; a"
+            + " cyclic CU has none)");
+
+    // (2) the cross-CU binary collision — RED on the pre-fix tree.
+    Path bRoot = root("cross-cu-collision");
+    write(bRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Top$Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top$Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cross-cu-collision", bRoot, "demo.Usage", "Path").verdict(),
+        "(2) a top-level Top$Base beside another file's nested"
+            + " Top.Base collides in binary names (javac: 'duplicate"
+            + " class', the r6-2 receipt) — the rung's cross-CU"
+            + " collision guard abstains, never the member hit over"
+            + " the error-typed pair");
   }
 
   /**
