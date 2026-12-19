@@ -1561,6 +1561,100 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 17 — the CodeRabbit round-4 TYPE-PARAMETER family: a type
+   * parameter named the superclass spelling preempts every candidate
+   * the extends resolution could bind (JLS 6.4.1; javac receipts
+   * r4c-1/2/3: "unexpected type"), and a different method's parameter
+   * is out of scope (the r4c-4 control). The rung 2b machinery
+   * examines the ANNOTATION spelling, never the superclass spelling —
+   * this guard closes that half at the resolution layer. Arms 1-3
+   * declare no top-level namesake (the abstention is the guard's
+   * observable; the pre-fix tree answered noneOf — the same-CU hit
+   * variant is the bot's reported shape and rides the identical
+   * branch).
+   */
+  @Test
+  void typeParameterShadowsSuperclassSpelling() throws IOException {
+    // (1) the occurrence level's OWN clause.
+    Path aRoot = root("typeparam-own");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class L<Base> extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(aRoot, "demo.Top", "demo.Top$L", "Base"),
+        "(1) the occurrence level's OWN type parameter names the"
+            + " superclass spelling (javac: 'unexpected type') — the"
+            + " resolution abstains, never a rung hit");
+
+    // (2) an enclosing METHOD's type parameter (a local class).
+    Path bRoot = root("typeparam-method");
+    write(bRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  <Base> void m() {\n"
+            + "    class L extends Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(bRoot, "demo.Top", "demo.Top$1L", "Base"),
+        "(2) the enclosing METHOD's type parameter is in scope at the"
+            + " local class's extends clause (javac: 'unexpected"
+            + " type') — the resolution abstains");
+
+    // (3) an enclosing CLASS's type parameter.
+    Path cRoot = root("typeparam-class");
+    write(cRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class L extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top2<Base> {\n"
+            + "  class M extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(cRoot, "demo.Top", "demo.Top2$M", "Base"),
+        "(3) the enclosing CLASS's type parameter is in scope at the"
+            + " nested extends clause (javac: 'unexpected type') —"
+            + " the resolution abstains");
+
+    // (4) the control — a type parameter in a DIFFERENT method is
+    // out of scope; the rung's top-level hit flows.
+    Path dRoot = root("typeparam-other-method");
+    write(dRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  <Base> void m() {\n"
+            + "  }\n"
+            + "  void n() {\n"
+            + "    class L extends Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Base",
+        resolvedDeclaredName(scanner("typeparam-other-method", dRoot),
+            file("typeparam-other-method", dRoot, "demo.Top"),
+            "demo.Top$1L", "Base"),
+        "(4) the control: a type parameter in a DIFFERENT method is"
+            + " out of scope (javac binds the top-level Base) — the"
+            + " rung's hit flows (an over-broad guard abstains and"
+            + " fails this arm)");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */

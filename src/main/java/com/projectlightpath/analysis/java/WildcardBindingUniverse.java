@@ -932,6 +932,31 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The type-parameter clause span of a declaration header (the
+   * R22-fallback word-check scope): the first PAREN-SHIELDED
+   * top-level {@code <...>} — an angle bracket inside an annotation
+   * argument ({@code @Mark(value = 1 < 2)}) never opens or closes
+   * the clause, the HeaderDepths discipline.
+   */
+  private static String typeClauseSpan(String header) {
+    HeaderDepths depths = new HeaderDepths();
+    int open = -1;
+    for (int index = 0; index < header.length(); index++) {
+      depths.update(header, index);
+      char character = header.charAt(index);
+      if (open < 0) {
+        if (depths.paren == 0 && character == '<') {
+          open = index;
+        }
+      } else if (depths.paren == 0 && depths.angle == 0
+          && character == '>') {
+        return header.substring(open, index + 1);
+      }
+    }
+    return "";
+  }
+
+  /**
    * The resolved declaration's header text, read at its POSITIONAL
    * identity (CodeRabbit round 4 on #349): the name-resolved
    * {@code typeHeader} picks the FIRST declaration rendering to the
@@ -975,9 +1000,88 @@ final class WildcardBindingUniverse {
     if (fileDeclaresEnclosedNameClash(file)) {
       return true;
     }
+    if (typeParameterShadowsSuperclassSpelling(file, chain, spelling)) {
+      return true;
+    }
     return chain.size() > 1
         && blockLocalShadowBetween(file, chain.get(1), chain.get(0),
             spelling, chain);
+  }
+
+  /**
+   * True when a TYPE PARAMETER named the superclass spelling is in
+   * scope at the occurrence level's extends clause (CodeRabbit round
+   * 4 on #349, the type-parameter half; javac receipts r4c-1/2/3:
+   * "unexpected type" — a type parameter preempts every candidate
+   * the extends resolution could bind, JLS 6.4.1): the occurrence
+   * level's OWN clause (in scope at its own header — the P-2b-scope
+   * receipt), every ENCLOSING chain level's clause, and the clauses
+   * of every method/constructor scope containing the occurrence
+   * (the r4c-2 receipt; a different method's parameter is out of
+   * scope — the r4c-4 control). An UNPARSEABLE clause fails CLOSED
+   * (the clause might name the spelling). Reuses the hardened
+   * JavacTypeParameterClause parser (the M-1 reuse — no second
+   * clause parser enters the tree).
+   */
+  private static boolean typeParameterShadowsSuperclassSpelling(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      String spelling) {
+    if (chain.isEmpty()) {
+      return false;
+    }
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
+    java.util.regex.Pattern spellingWord =
+        java.util.regex.Pattern.compile(
+            "\\b" + java.util.regex.Pattern.quote(spelling) + "\\b");
+    for (SourceMetadataScannerState.TypeInfo level : chain) {
+      Set<String> clauseNames =
+          JavacTypeParameterClause.typeClauseNames(masked, level);
+      if (clauseNames != null) {
+        if (clauseNames.contains(spelling)) {
+          return true;
+        }
+        continue;
+      }
+      // The R22 unparsed family (the documented over-decline on
+      // argument-carrying type-parameter annotations, PLAN-319 §6):
+      // the clause is uncertifiable, but its RAW text cannot hide a
+      // declared name it does not contain — abstain only when the
+      // spelling appears as a word (the bound-inclusive
+      // over-abstention — `<X extends Base>` abstains though javac
+      // binds the top-level — the registered residual, the safe
+      // direction; cell 19f's T-clause keeps flowing).
+      if (spellingWord.matcher(typeClauseSpan(
+              headerAtDeclaration(file, level.start()))).find()) {
+        return true;
+      }
+    }
+    int occurrence = chain.get(0).start();
+    List<SourceMetadataScannerState.MethodInfo> scopes =
+        new ArrayList<>(SourceMetadataScanner.methods(file));
+    scopes.addAll(SourceMetadataScannerTextLayer11.extractConstructors(
+        file, masked));
+    for (SourceMetadataScannerState.MethodInfo scope : scopes) {
+      if (!SourceMetadataScanner.methodContains(file, scope, occurrence)) {
+        continue;
+      }
+      JavacTypeParameterClause clause =
+          SourceMetadataScanner.stripComments(scope.parameters()).isBlank()
+              ? JavacTypeParameterClause.parseNoArgument(
+                  masked, scope, scope.name())
+              : JavacTypeParameterClause.parse(
+                  masked, scope, scope.name());
+      if (clause.names().contains(spelling)) {
+        return true;
+      }
+      if (clause.abstain() && spellingWord.matcher(typeClauseSpan(
+              masked.substring(scope.start(),
+                  Math.min(scope.end(), masked.length())))).find()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

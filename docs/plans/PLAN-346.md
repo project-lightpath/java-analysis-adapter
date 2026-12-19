@@ -984,3 +984,31 @@ first-transition checks) into `guardStackAbstains` (behavior
 identical, placement documented per AGENTS). Full adapter-test
 BUILD SUCCESS (zero flips); java-lint PASS after the baseline
 refresh (the WBU class-level pair at WMC/total 259).
+
+## 12. The CodeRabbit ROUND 4c on PR #349 — the type-parameter resolution row
+
+**CR-r4c (WBU:863, Minor — a TYPE PARAMETER named the superclass
+spelling shadows every extends candidate). VALID, fixed.** The
+block-local shadow family's type-parameter half: javac receipts
+r4c-1/2/3 (own clause, enclosing method's clause, enclosing class's
+clause — all "unexpected type"; the different-method control binds
+the top-level). The rung 2b machinery examines the ANNOTATION
+spelling only — the SUPERCLASS spelling never consulted a
+type-parameter set. Fix: the TYPE-PARAMETER guard in the guard
+stack (`typeParameterShadowsSuperclassSpelling`): the occurrence
+level's own clause, every chain level's clause
+(`JavacTypeParameterClause.typeClauseNames` — the M-1 reuse), and
+the clauses of every method/constructor scope containing the
+occurrence (the 2b dispatch, parse/parseNoArgument by
+comment-stripped blankness). An UNPARSEABLE clause (the R22
+over-decline family, `<@Mark(value = 1 < 2) T>`) abstains only when
+the spelling appears as a word in the clause's PAREN-SHIELDED span
+(`typeClauseSpan` — the HeaderDepths discipline; the header's own
+`extends Base` never enters the span, so cell 19f's receipted
+SHADOWED stands — the raw full-header word-check flipped it and
+was caught by the suite at RED). REGISTERED residual: the
+bound-inclusive over-abstention (`<X extends Base>` abstains though
+javac binds the top-level — the fallback cannot distinguish a
+declared name from a bound; safe direction). Cell 17 pins the
+family: the three error shapes abstain (RED on HEAD), the
+different-method control flows to the rung's hit.

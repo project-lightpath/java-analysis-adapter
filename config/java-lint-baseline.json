@@ -148,13 +148,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1c16b9d335bbfe3ac153d85f6c51b1db6cd10661b5340f6881eca16c1b59af54",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guard stack, and the block-local shadow transition guards \u2014 one seam, reviewed at the #349 round-4 metrics (the PMD-forced guardStackAbstains extraction included)."
+        "fingerprint": "398991d507ba3606e2265b89864d155215ea64df63d4b7a037bb31121d4c498f",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-4c metrics."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a89971828356f2872b369c4f7f9771226efc82ff706f14c573bcf8ea50eb773c",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guard stack, and the block-local shadow transition guards \u2014 one seam, reviewed at the #349 round-4 metrics (the PMD-forced guardStackAbstains extraction included)."
+        "fingerprint": "8b3bfb2cbdd2f59912553935ecdabac62863cdaa8ecf399ac0c2ca4200ed67ce",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-4c metrics."
       }
     ],
     "includeTests": false,
