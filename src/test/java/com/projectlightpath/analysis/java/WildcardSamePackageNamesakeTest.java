@@ -160,7 +160,7 @@ final class WildcardSamePackageNamesakeTest {
         scanner.sourceFile("custom.Usage").orElseThrow();
     return WildcardBindingResolution.adjudicate(
         new WildcardBindingResolution.Site(
-            scanner, file, "custom.Usage", file.source(), false),
+            scanner, file, "custom.Usage", file.source(), false, false, null),
         "Path", canonicalFqns);
   }
 

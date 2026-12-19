@@ -308,12 +308,14 @@ final class FrameworkRouteScanning {
         // PROVEN baseline), every other verdict keeps the canonical
         // fallback, and the marker below fires only on UNPROVABLE.
         // Since T-3 (#318) the landed rungs also answer definite
-        // SHADOWED (the same-package source/binary namesakes) —
+        // SHADOWED (the same-package source/binary namesakes); since
+        // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,
+        // the inherited-member walk) —
         // declined, unmarked, like every non-PROVEN verdict.
         List<String> trustedMethodPathArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
-                method.annotationBlock());
+                method.annotationBlock(), method);
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -330,7 +332,7 @@ final class FrameworkRouteScanning {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
               AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                   methodPathRow, scanner, file, request.methodOwner(),
-                  method.annotationBlock(), methodIdentity));
+                  method.annotationBlock(), methodIdentity, method));
         }
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =

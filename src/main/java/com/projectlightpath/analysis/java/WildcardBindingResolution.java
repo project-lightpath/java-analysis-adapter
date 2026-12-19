@@ -43,16 +43,46 @@ import java.util.regex.Pattern;
  *     import names the SAME type as the namesake declaration, in
  *     which case JLS 7.5.1 IGNORES the import (redundant, not
  *     erroneous) and the namesake rung answers SHADOWED;</li>
+ * <li>rung 2b — the TYPE-PARAMETER clause tri-state (T-4, #319,
+ *     javac-probed PROBE-M/P-tp): an in-scope TYPE PARAMETER named
+ *     like the annotation — the occurrence's own method's clause
+ *     (method-block occurrences only, JLS 6.3) or any owner-chain
+ *     level's class clause (in scope at class headers too, the
+ *     P-2b-scope receipt) — makes the site javac-error-typed ⇒
+ *     UNPROVABLE with the marker, never the arm's PROVEN and never a
+ *     member shadow. The clause parses through the shared
+ *     {@link JavacTypeParameterClause} (declarator-anchored,
+ *     balanced, fail-closed — the no-arg anchor for blank parameter
+ *     text) LAZILY, only after the entry gate confirms the
+ *     wildcard-bound shape; an unparseable clause at ANY scope
+ *     COLLECTS an abstention (a local-class chain level likewise)
+ *     that degrades ONLY the PROVEN exits (the M-1 sentinel
+ *     mapping: no clause ⇒ empty; failed parse ⇒ abstain);</li>
  * <li>the in-file namesake rung (already implemented on main, hoisted
  *     above the single-type arm per JLS 6.4.1: same-CU types and
  *     member types rank above a single-type import): a same-CU
  *     top-level or scope-aware member namesake ⇒ SHADOWED (the
  *     binding is the namesake, provably not canonical);</li>
- * <li>rungs 4 and 6–8 STUB ABSTAIN — the clause rungs
- *     (T-4), the single-static kind gate (T-5), qualified-name head
- *     resolution and the PROVEN no-competitor baseline (T-6). They
- *     are documented here, not materialized: the code falls through
- *     to the abstention guard. RUNG 3 (T-3, #318) is LANDED between
+ * <li>rung 4 — the ENCLOSING-CHAIN inherited-member walk (T-4,
+ *     #319): each containment level's single-level superclass is
+ *     resolved over the declared universe (the LEXICAL rung above
+ *     every import consult — P4/P6/P8/P11b; a QUALIFIED extends
+ *     spelling abstains until T-6's head qualification; an extends
+ *     SIMPLE name with a single-static import of it abstains until
+ *     T-5's kind gate — the R10-9 interim) and its DIRECT members
+ *     checked (the ISR accessibility discipline, reused) ⇒ SHADOWED
+ *     on a proven member, definite beats abstention. The walk is
+ *     EXHAUSTIVE: abstentions (a local-class level, an
+ *     unenumerable inherited set — a superclass with its own
+ *     extends/implements clause keeps level-two-plus UNENUMERABLE,
+ *     the AGENTS multi-level residual; an implements clause on the
+ *     level; a binary-only superclass) COLLECT and the walk
+ *     continues; a collected abstention with no proven member
+ *     degrades the PROVEN exits only. Scope (JDK-4901280): at a
+ *     CLASS-HEADER occurrence the owner's own inherited members are
+ *     NOT in scope (the {@code inheritedHeaderScoped} site key);
+ *     every enclosing level is in scope at both site forms;</li>
+ * <li>RUNG 3 (T-3, #318) is LANDED between
  *     the arm and rung 5: the cross-file same-package SOURCE
  *     namesake over the declared-universe walk — duplicates abstain
  *     (R11-2: uniqueness is a COUNT, never a first-match, collected
@@ -113,13 +143,24 @@ final class WildcardBindingResolution {
    */
   enum Verdict { PROVEN_CANONICAL, SHADOWED, UNPROVABLE, NOT_WILDCARD_BOUND }
 
-  /** One occurrence site's inputs (the plan's minimal T-1 shape). */
+  /**
+   * One occurrence site's inputs. {@code headerScoped} is rung 2's
+   * legacy scope key (the #246-B guard); {@code inheritedHeaderScoped}
+   * is rung 4's OCCURRENCE-SITE key (the JDK-4901280 rule: at a
+   * class-header occurrence the owner's own inherited members are
+   * NOT in scope — the T-8 lane arms pass divergent keys);
+   * {@code method} is the occurrence's MethodInfo — NULL at every
+   * CLASS-HEADER site (a method's type parameters span the method
+   * body only, JLS 6.3): the rung-2b method arm's sentinel.
+   */
   record Site(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner,
       String rawBlock,
-      boolean headerScoped) {}
+      boolean headerScoped,
+      boolean inheritedHeaderScoped,
+      SourceMetadataScannerState.MethodInfo method) {}
 
   /**
    * The per-adjudication answer plus its REASON SNAPSHOT — the
@@ -198,7 +239,52 @@ final class WildcardBindingResolution {
           .add("single_type_import_namesake_conflict:" + simpleName);
       return Verdict.UNPROVABLE;
     }
-    Verdict definite = namesakeOrArmVerdict(site, view, simpleName, canonicalFqns);
+    Verdict definite;
+    // Rung 2b — the type-parameter clause tri-state (T-4, #319): an
+    // in-scope TYPE PARAMETER named like the annotation makes the
+    // site javac-error-typed (a type variable is not an annotation
+    // type — the P-tp probe receipt) ⇒ UNPROVABLE with the marker,
+    // never the arm's PROVEN and never a member shadow. The
+    // ABSTENTION collects into the flag below that degrades ONLY
+    // the PROVEN exits (the M-1 sentinel mapping: no clause ⇒
+    // empty; failed parse ⇒ abstain — never conflated). The 2b
+    // NAMESAKE early-return and the arm-degrade exit are the only
+    // new returns that bypass the poison wrapper (both UNPROVABLE —
+    // nothing to degrade; the same class as the existing conflict
+    // exit).
+    TypeParameterState typeParameter =
+        typeParameterState(scanner, file, site.owner(), simpleName,
+            site.method());
+    if (typeParameter == TypeParameterState.NAMESAKE) {
+      return Verdict.UNPROVABLE;
+    }
+    // Rung 4 — the enclosing-chain inherited-member walk (T-4,
+    // #319): a PROVEN member ⇒ the DEFINITE channel — `definite` is
+    // set here, the arm/rung-3/rung-5 blocks below are skipped (the
+    // inherited member outranks the import; definite beats
+    // abstention, the 4-before-4b order), and the value flows to the
+    // END of the ladder so the entry-gate poison wrapper still sees
+    // it (cell 23's pin); a collected abstention joins the
+    // PROVEN-degrade flag (an unenumerable competitor set can never
+    // prove the wildcard).
+    Verdict inherited = WildcardBindingUniverse.inheritedMemberAdjudication(
+        scanner, file, site.owner(), simpleName,
+        site.inheritedHeaderScoped());
+    boolean clauseAbstained = typeParameter == TypeParameterState.ABSTAIN
+        || inherited == Verdict.UNPROVABLE;
+    if (inherited != Verdict.SHADOWED) {
+      // Rungs 2 and the arm run only when rung 4 did not answer.
+      definite = namesakeOrArmVerdict(site, view, simpleName, canonicalFqns);
+      if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
+        // The arm's PROVEN degraded by an unestablishable clause
+        // scope (2b) or an unenumerable inherited set (rung 4): the
+        // wildcard binding cannot be proven over the competitor
+        // window — the safe direction per AGENTS.
+        return Verdict.UNPROVABLE;
+      }
+    } else {
+      definite = Verdict.SHADOWED;
+    }
     if (definite == null) {
       // Rung 3 — the cross-file same-package SOURCE namesake (T-3,
       // #318): the declared-universe walk consult. Duplicates ABSTAIN
@@ -242,11 +328,11 @@ final class WildcardBindingResolution {
       }
     }
     if (definite == null) {
-      // Rungs 4 and 6–8 stub ABSTAIN (T-4/T-6 own them) — the
-      // abstention guard. The PROVEN no-competitor baseline is T-6's
-      // rung 8; until then every wildcard-bound shape that the
-      // single-type arm, the in-file namesake rung, rung 3, and rung 5
-      // cannot answer abstains.
+      // Rungs 6–8 stub ABSTAIN (T-6 owns them) — the abstention
+      // guard. The PROVEN no-competitor baseline is T-6's rung 8;
+      // until then every wildcard-bound shape that the 2b tri-state,
+      // the in-file namesake rung, rung 4, the single-type arm, rung
+      // 3, and rung 5 cannot answer abstains.
       return Verdict.UNPROVABLE;
     }
     // The poison wrapper: an entry-gate UNKNOWN degrades EVERY
@@ -522,6 +608,131 @@ final class WildcardBindingResolution {
       }
     }
     return result.stream().distinct().toList();
+  }
+
+  // ------------------------------------------------------------------
+  // Rung 2b — the type-parameter clause tri-state (T-4, #319).
+  // ------------------------------------------------------------------
+
+  /**
+   * The rung-2b tri-state over the occurrence's scopes: a definite
+   * NAMESAKE (a type parameter of the occurrence's own method —
+   * method-block occurrences only, JLS 6.3: a method's type
+   * parameters span its body — or of any owner-chain level; javac
+   * error-types the annotation site, the P-tp probe), a COLLECTED
+   * abstention (an unparseable clause at any scope, a local-class
+   * chain level — the walk continues, an outer definite still
+   * wins), or CLEAR.
+   *
+   * <p>The co-presence boundary (P-co-presence, registered on parent
+   * #264): the class's own body-declared member type shadows its own
+   * type parameter (javac binds the member), but the
+   * 2b-before-rung-2 order answers the type parameter first — the
+   * deliberate reference-faithful over-marker (both verdicts
+   * decline; the per-level interleaving is the registered residual).
+   * The class type parameter DOES outrank the inherited member
+   * (P-tparam-vs-inherited), so 2b-before-rung-4 is javac-correct.
+   */
+  private enum TypeParameterState { NAMESAKE, ABSTAIN, CLEAR }
+
+  /**
+   * The tri-state for one occurrence site: the method arm (the
+   * occurrence's own clause via the {@link JavacTypeParameterClause}
+   * dispatch — blank parameter text ⇒ the dedicated no-arg anchor,
+   * R7-7/R2-1) then the owner-chain arm (each containment level's
+   * class clause; a class's type parameter IS in scope at its own
+   * class header — the P-2b-scope receipt, deliberately unlike
+   * rung 4's JDK-4901280 skip).
+   */
+  private static TypeParameterState typeParameterState(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String simpleName,
+      SourceMetadataScannerState.MethodInfo method) {
+    // R2-2: abstentions are COLLECTED across the method clause AND
+    // every owner level (a definite NAMESAKE at any scope wins
+    // immediately — javac error-typed; the collected abstention
+    // degrades only when no scope proves the name).
+    boolean abstained = false;
+    if (method != null) {
+      String masked =
+          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+      JavacTypeParameterClause clause =
+          JavacTypeParameterClause.parseNoArgument(masked, method,
+              method.name());
+      if (clause.names().contains(simpleName)) {
+        return TypeParameterState.NAMESAKE;
+      }
+      abstained = clause.abstain();
+    }
+    if (owner == null || owner.isBlank()) {
+      return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
+    }
+    return ownerChainState(scanner, file, owner, simpleName, abstained);
+  }
+
+  /**
+   * The owner-chain arm of rung 2b: each level's class clause is
+   * parsed through the shared balanced parser; an unparseable level
+   * COLLECTS the abstention and the walk continues (an outer level's
+   * definite namesake still wins); a namesake at any level returns
+   * NAMESAKE immediately. GROUP F: the levels come from DECLARATION
+   * CONTAINMENT (a {@code $}-name split would borrow a same-CU
+   * sibling's clauses for a top-level type literally named
+   * {@code Usage$Nested}); a local-class level COLLECTS the
+   * abstention likewise.
+   */
+  private static TypeParameterState ownerChainState(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner,
+      String simpleName,
+      boolean abstained) {
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        WildcardBindingUniverse.declarationChain(scanner, file, owner);
+    if (chain == null) {
+      return TypeParameterState.ABSTAIN;
+    }
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo levelType : chain) {
+      if (SourceMetadataScannerTextLayer13.isLocalType(file, levelType)) {
+        abstained = true;
+        continue;
+      }
+      Set<String> names = classTypeParameterNames(file, masked,
+          scanner.typeContaining(file, levelType.start()));
+      if (names == null) {
+        abstained = true;
+      } else if (names.contains(simpleName)) {
+        return TypeParameterState.NAMESAKE;
+      }
+    }
+    return abstained ? TypeParameterState.ABSTAIN : TypeParameterState.CLEAR;
+  }
+
+  /**
+   * The level's class-clause names via the shared balanced parser
+   * ({@link JavacTypeParameterClause#typeClauseNames}), or NULL when
+   * the clause cannot be parsed (the abstention). A level whose
+   * declaration is not found in the file yields the EMPTY set — the
+   * defense-in-depth behaviorally-empty third state, DISTINCT from
+   * null and from a parsed empty clause, unreachable for declared
+   * owners under containment (PLAN-319 §0/§2.2).
+   */
+  private static Set<String> classTypeParameterNames(
+      SourceMetadataScannerState.SourceFile file,
+      String masked,
+      String level) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        return JavacTypeParameterClause.typeClauseNames(masked, type);
+      }
+    }
+    return Set.of();
   }
 
   private WildcardBindingResolution() {}

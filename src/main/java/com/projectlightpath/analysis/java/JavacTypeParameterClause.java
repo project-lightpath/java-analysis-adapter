@@ -22,30 +22,198 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
     if (declaration.parameters().isEmpty()) {
       return none();
     }
-    // Mask comments and string literals across the WHOLE file (both
-    // offset-preserving): the parameter-list boundary is located on the
-    // masked source, because a comment can contain the parameter text
-    // verbatim (public /* List p */ <...>) and a raw indexOf would anchor
-    // the header inside the comment. A comment can also break the method
-    // EXTRACTION pattern, pushing declaration.start() past the clause
-    // entirely, so the header window is anchored on the parameter list
-    // (the method's own name, then back to the previous declaration
-    // delimiter), not on the extraction start. If that boundary cannot be
-    // established, the clause scope is unknown: abstain, fail closed.
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(source));
+
+    // R2-7: the masked overload carries the shared cached mask; the
+    // file-taking form keeps the empty-parameter early return BEFORE
+    // the whole-file mask (R7-6 — a no-arg method never pays it).
+    return parse(
+        SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(source)),
+        declaration, indexName);
+  }
+
+  /**
+   * The masked-source variant (the R2-7 perf fold, #319): the caller
+   * supplies the shared cached mask
+   * ({@link SourceMetadataScannerFileExtracts#literalMaskedSource} —
+   * the identical pipeline, both offset-preserving); behavior
+   * identical to the file-taking form.
+   */
+  static JavacTypeParameterClause parse(
+      String masked,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
+    if (declaration.parameters() == null
+        || declaration.parameters().isEmpty()) {
+      return none();
+    }
     String header = declarationHeader(masked, declaration, indexName);
     if (header == null) {
       return unparsed();
     }
-    // The clause must be the FIRST thing after modifiers, annotations, and
-    // the preceding declaration delimiter ({, }, ;) — a generic RETURN
-    // type (List<String> pick) also contains angle brackets but never
-    // starts the header. Annotation arguments are consumed with BALANCED
-    // parentheses: a flat [^)]* pattern cannot match a nested-parenthesis
-    // argument (@A(@B(1))), an unparseable annotation could hide a clause,
-    // and an unrecognized clause would let type variables resolve through
-    // imports — so an unparseable prefix abstains, fail closed.
+    return clauseFromHeader(header);
+  }
+
+  /**
+   * True when the method carries real (comment-stripped) parameter
+   * text — the dispatch between the ordinary parser and the no-arg
+   * anchor. Whitespace-only AND comment-only fragments are the
+   * no-argument shape (the CodeRabbit round 2 on #343: a raw
+   * comment-only fragment is nonblank and would misdispatch).
+   */
+  private static boolean hasCommentStrippedParameters(
+      SourceMetadataScannerState.MethodInfo declaration) {
+    if (declaration.parameters() == null) {
+      return false;
+    }
+    return !SourceMetadataScanner
+        .stripComments(declaration.parameters()).isBlank();
+  }
+
+  /**
+   * The NO-ARGUMENT anchor (#319, the round-1 fresh-eyes MAJOR-1
+   * fix): a method with no parameters carries blank parameter text
+   * (blank after comment-stripping — see
+   * {@link #hasCommentStrippedParameters}), so the standard
+   * parameter-list anchor is unestablishable. The
+   * declarator is located through the method's own name followed by
+   * the {@code "()"} token — each occurrence whole-token verified (a
+   * preceding identifier part means a longer name; the search
+   * continues) — and the standard header extraction (boundary scan,
+   * {@link #prefixEnd}, balanced {@link #clauseEnd},
+   * {@link #clauseNames}) runs from there. R2-1: the anchor
+   * tolerates optional whitespace between the name, {@code "("} and
+   * {@code ")"} ({@code h ()} is legal Java) via a compiled pattern,
+   * and the FIRST match from the declaration start is the declarator
+   * (the declarator always precedes the body call, so a body
+   * {@code h()} can never win the anchor). R4-16: a match covered by
+   * a leading annotation's span ({@code @meta.findAll()}) is skipped
+   * and the search resumes past it — {@code MethodInfo.start()}
+   * includes the annotations. Abstains when the declarator cannot
+   * be established — fail closed. ADDITIVE to the shared
+   * {@link #parse}: non-blank parameter text dispatches to it.
+   */
+  static JavacTypeParameterClause parseNoArgument(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
+    // R7-7 + the CodeRabbit round 2: whitespace-only OR comment-only
+    // parameter text is the no-argument shape — the dedicated anchor,
+    // never the ordinary parser (whose parameter-list anchor would
+    // bind inside a leading annotation's qualified name, and whose
+    // raw-fragment search cannot see a comment the extraction kept).
+    // Blankness is tested AFTER comment-stripping (a comment-only
+    // fragment keeps the raw comment text and is nonblank raw).
+    if (hasCommentStrippedParameters(declaration)) {
+      return parse(file, declaration, indexName);
+    }
+    return parseNoArgument(
+        SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(file.source())),
+        declaration, indexName);
+  }
+
+  /**
+   * The compiled {@code name\s*\(\s*\)} anchor patterns, cached per
+   * method name (the fresh-eyes round's perf fold — the compilation
+   * ran per wildcard-bound occurrence site).
+   */
+  private static final java.util.Map<String, java.util.regex.Pattern>
+      NO_ARGUMENT_ANCHORS = java.util.Collections.synchronizedMap(
+          new java.util.HashMap<>());
+
+  private static java.util.regex.Pattern noArgumentPattern(String name) {
+    return NO_ARGUMENT_ANCHORS.computeIfAbsent(name,
+        key -> java.util.regex.Pattern.compile(
+            java.util.regex.Pattern.quote(key) + "\\s*\\(\\s*\\)"));
+  }
+
+  /**
+   * The masked-source variant of {@link #parseNoArgument} (R2-7).
+   * The dispatch is the shared comment-stripped blankness (see the
+   * file-taking form).
+   */
+  static JavacTypeParameterClause parseNoArgument(
+      String masked,
+      SourceMetadataScannerState.MethodInfo declaration,
+      String indexName) {
+    if (hasCommentStrippedParameters(declaration)) {
+      return parse(masked, declaration, indexName);
+    }
+    java.util.regex.Matcher token = noArgumentPattern(indexName)
+        .matcher(masked);
+    int searchFrom = Math.max(0, declaration.start());
+    while (token.find(searchFrom)) {
+      int at = token.start();
+      if (at > 0 && Character.isJavaIdentifierPart(masked.charAt(at - 1))) {
+        searchFrom = token.end();
+        continue;
+      }
+      // R4-16 (B′): the anchor must not bind INSIDE a leading
+      // annotation — MethodInfo.start() includes the annotations,
+      // so `@Query @meta.findAll()` anchors at the annotation's
+      // findAll() first. A match covered by an annotation's span
+      // (qualified name or balanced arguments) is skipped and the
+      // search resumes past it; the declarator always follows.
+      int boundary = declarationBoundary(masked, at);
+      int covering = coveringAnnotationEnd(masked, boundary, at);
+      if (covering >= 0) {
+        searchFrom = covering;
+        continue;
+      }
+      return clauseFromHeader(masked.substring(boundary, at));
+    }
+    return unparsed();
+  }
+
+  /**
+   * The index past an annotation SPAN covering the position
+   * {@code matchAt} (its qualified name or balanced argument list),
+   * or -1 when no annotation in the window [{@code from},
+   * {@code matchAt}] covers it — the R4-16 helper. Method MODIFIERS
+   * between annotations are consumed ({@code @Path(...) public
+   * @meta.h() <T> String h()}: the interleaved shape — the
+   * CodeRabbit round 2 on #343); any other character before the
+   * match means the match is NOT annotation-covered (the
+   * declarator's own tokens precede it).
+   */
+  private static int coveringAnnotationEnd(
+      String masked, int from, int matchAt) {
+    int index = from;
+    while (index < matchAt) {
+      char current = masked.charAt(index);
+      if (Character.isWhitespace(current)) {
+        index++;
+      } else if (current == '@') {
+        int annotationEnd = annotationEnd(masked, index);
+        if (annotationEnd < 0) {
+          return -1;
+        }
+        if (annotationEnd > matchAt) {
+          return annotationEnd;
+        }
+        index = annotationEnd;
+      } else {
+        int modifierEnd = modifierEnd(masked, index);
+        if (modifierEnd < 0) {
+          return -1;
+        }
+        index = modifierEnd;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * The clause read from one established header window (the shared
+   * tail of every entry point): the clause must be the FIRST thing
+   * after modifiers, annotations, and the preceding declaration
+   * delimiter — a generic RETURN type ({@code List<String> pick})
+   * also contains angle brackets but never starts the header; an
+   * unparseable prefix abstains, fail closed (an unrecognized clause
+   * would let type variables resolve through imports).
+   */
+  private static JavacTypeParameterClause clauseFromHeader(String header) {
     int clauseStart = prefixEnd(header);
     if (clauseStart < 0) {
       return unparsed();
@@ -53,11 +221,11 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
     if (clauseStart >= header.length() || header.charAt(clauseStart) != '<') {
       return none();
     }
-    int clauseEnd = clauseEnd(header, clauseStart);
-    if (clauseEnd < 0) {
+    int end = clauseEnd(header, clauseStart);
+    if (end < 0) {
       return unparsed();
     }
-    Set<String> names = clauseNames(header.substring(clauseStart + 1, clauseEnd));
+    Set<String> names = clauseNames(header.substring(clauseStart + 1, end));
     return names == null ? unparsed() : new JavacTypeParameterClause(false, names);
   }
 
@@ -123,17 +291,29 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
   /**
    * The declaration header (previous declaration delimiter up to the
    * method name) from the masked source, or null when the parameter-list
-   * boundary cannot be established. The parameter text is searched from
-   * the extraction start and every occurrence is verified against the
-   * method's own name so an identical earlier parameter list cannot
-   * misanchor the header.
+   * boundary cannot be established. The parameter fragment is searched
+   * in its OWN comment-stripped, literal-masked form (the haystack's
+   * pipeline — a literal- or comment-bearing list would otherwise never
+   * anchor) from the extraction start, and every occurrence is verified
+   * against the method's own name so an identical earlier parameter list
+   * cannot misanchor the header.
    */
   private static String declarationHeader(
       String masked, SourceMetadataScannerState.MethodInfo declaration,
       String indexName) {
     int searchFrom = declaration.start();
     int parametersAt;
-    while ((parametersAt = masked.indexOf(declaration.parameters(), searchFrom)) >= 0) {
+    // The parameter fragment is RAW source text while the haystack is
+    // the comment-stripped, literal-masked source — a literal or a
+    // comment inside the parameter list would make the raw fragment
+    // unfindable, the header null, and the clause spuriously unparsed
+    // (a 2b abstention over a clause-less method). The fragment is
+    // therefore searched in its OWN masked form (the same pipeline
+    // every sibling fragment site uses; both steps 1:1, so a clean
+    // fragment is its own masked form and anchors exactly as before).
+    String parameters = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(declaration.parameters()));
+    while ((parametersAt = masked.indexOf(parameters, searchFrom)) >= 0) {
       int nameStart = methodNameStart(masked, parametersAt, indexName);
       if (nameStart >= 0) {
         return masked.substring(declarationBoundary(masked, nameStart), nameStart);

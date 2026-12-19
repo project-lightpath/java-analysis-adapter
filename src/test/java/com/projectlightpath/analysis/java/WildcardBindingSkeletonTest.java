@@ -114,7 +114,7 @@ final class WildcardBindingSkeletonTest {
         AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
     return WildcardBindingResolution.adjudicate(
         new WildcardBindingResolution.Site(
-            scanner, file, "demo.Usage", file.source(), false),
+            scanner, file, "demo.Usage", file.source(), false, false, null),
         "Path", AnnotationSurfaceRegistry.canonicalSet(row)).verdict();
   }
 

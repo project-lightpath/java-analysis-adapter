@@ -91,15 +91,19 @@ final class FrameworkRouteValues {
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
                   trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
-                      classPathArguments))),
+                      classPathArguments, null))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
               : FrameworkRouteValues.firstPresent(
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
+                  // The class-header arm passes NO MethodInfo (the
+                  // 2b sentinel rule, PLAN-319 §2.2): a method's
+                  // type parameters are never in scope at a class
+                  // header.
                   AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                       pathRow, scanner, file, file.typeName(), classBlock,
-                      file.typeName())));
+                      file.typeName(), null)));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -180,9 +184,10 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> canonicalArguments) {
+      List<String> canonicalArguments,
+      SourceMetadataScannerState.MethodInfo method) {
     List<String> trusted = AnnotationSurfaceWildcard.ladderTrustedArguments(
-        row, scanner, file, owner, rawBlock);
+        row, scanner, file, owner, rawBlock, method);
     return trusted != null ? trusted : canonicalArguments;
   }
 
@@ -270,13 +275,15 @@ final class FrameworkRouteValues {
       final String methodOwner = scanner.ownerTypeFor(question.file(), question.method());
       classValues = classOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
-              // The ladder channel (#316, the T-1 tier of #264).
+              // The ladder channel (#316, the T-1 tier of #264). The
+              // class-header arm passes NO MethodInfo (the 2b
+              // sentinel rule, PLAN-319 §2.2).
               trustedOrDefault(cRow, question.scanner(), question.file(),
-                  question.file().typeName(), classBlock, classArgs)));
+                  question.file().typeName(), classBlock, classArgs, null)));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               trustedOrDefault(mRow, question.scanner(), question.file(), methodOwner,
-                  methodBlock, methodArgs)));
+                  methodBlock, methodArgs, question.method())));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);
@@ -312,10 +319,12 @@ final class FrameworkRouteValues {
             // CodeRabbit round 3: an authoritative mirror answer resolves
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
+            // The class-header arm passes NO MethodInfo (the 2b
+            // sentinel rule, PLAN-319 §2.2).
             : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                 classRow, question.scanner(), question.file(),
                 question.file().typeName(),
-                classBlock, question.file().typeName());
+                classBlock, question.file().typeName(), null);
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()
@@ -323,7 +332,7 @@ final class FrameworkRouteValues {
             : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                 methodRow, question.scanner(), question.file(),
                 scanner.ownerTypeFor(question.file(), question.method()),
-                methodBlock, methodIdentity);
+                methodBlock, methodIdentity, question.method());
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
         methodSelected
