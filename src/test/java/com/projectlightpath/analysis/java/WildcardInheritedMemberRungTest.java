@@ -1385,6 +1385,103 @@ final class WildcardInheritedMemberRungTest {
         "the body occurrence abstains likewise");
   }
 
+  /**
+   * Cell 31 (the CodeRabbit round on PR #348, CR-1 — PLAN-347 §8): an
+   * extends spelling that names an IN-SCOPE TYPE PARAMETER (the
+   * enclosing level's clause — probed CR3: javac "unexpected type",
+   * the tp outranking the import; the level's OWN clause — probed
+   * CR2) makes the site javac-error-typed: the superclass resolution
+   * ABSTAINS — never resolving the spelling to an imported/
+   * same-package class and minting a fabricated member SHADOWED (the
+   * pre-fix window the interleaving exposed; main's 2b-first order
+   * had masked it behind the tp NAMESAKE marker). The control: a REAL
+   * superclass beside an enclosing tp of a different name keeps the
+   * SHADOWED — a blanket tp block fails the cell.
+   */
+  @Test
+  void extendsSpellingNamingInScopeTypeParameterAbstains()
+      throws IOException {
+    // The window: the ENCLOSING tp as the extends spelling; the
+    // same-package class Tp declares the member.
+    Path windowRoot = root("extends-tp-window");
+    write(windowRoot, "demo/Tp.java",
+        "package demo;\n"
+            + "public class Tp {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(windowRoot, "demo/Outer.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Tp> {\n"
+            + "  class Usage extends Tp {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication window =
+        seam("extends-tp-window", windowRoot, "demo.Outer$Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        window.verdict(),
+        "the extends spelling names the enclosing tp (CR3: the site"
+            + " is error-typed — a type variable is not a"
+            + " superclass): the resolution abstains and the tp"
+            + " NAMESAKE answers the marker — never the fabricated"
+            + " member SHADOWED");
+
+    // The own-tp arm (CR2): the level's OWN clause is in scope at
+    // its own extends clause.
+    Path ownRoot = root("extends-own-tp");
+    write(ownRoot, "demo/Tp.java",
+        "package demo;\n"
+            + "public class Tp {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(ownRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage<Tp> extends Tp {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication own =
+        seam("extends-own-tp", ownRoot, "demo.Usage", false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        own.verdict(),
+        "the level's own tp is in scope at its own extends clause"
+            + " (CR2): the resolution abstains — never the"
+            + " fabricated member SHADOWED");
+
+    // The control (the bot's requirement): a REAL superclass beside
+    // an enclosing tp of a DIFFERENT name keeps the member SHADOWED.
+    Path controlRoot = root("extends-real-super");
+    write(controlRoot, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(controlRoot, "demo/Outer.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class OuterC<Tp> {\n"
+            + "  class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication control =
+        seam("extends-real-super", controlRoot, "demo.OuterC$Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        control.verdict(),
+        "a real superclass beside an enclosing tp of a different"
+            + " name: the inherited member still shadows (a blanket"
+            + " tp block fails the cell)");
+  }
+
   // ------------------------------------------------------------------
   // Harness helpers.
   // ------------------------------------------------------------------

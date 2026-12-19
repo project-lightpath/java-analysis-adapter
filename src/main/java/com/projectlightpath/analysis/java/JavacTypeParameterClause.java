@@ -261,16 +261,24 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
 
   /**
    * Every type-parameter name in the clause text, or null when a segment
-   * does not start with a recognizable name (leading annotations like
-   * {@code @Ann T} are stripped; an argument-carrying annotation that
-   * survives the strip makes the segment unparsable, which abstains).
+   * does not start with a recognizable name. LEADING annotations
+   * ({@code @Ann T}) strip through the balanced {@link #annotationEnd}
+   * scan — argument lists included ({@code @Mark(1 < 2) T} parses,
+   * #347: javac accepts the shape, the P-tp receipt) — and any
+   * unparseable annotation (a malformed name, an UNBALANCED argument
+   * list, a strip-to-empty tail) abstains, fail closed. The scan is
+   * structurally linear (index-advancing, no backtracking — the
+   * rejected-shape timing receipt for the strip's widening).
    */
   // #300 RED visibility stub (behavior-neutral): package-private so the
   // clause-strip cells can pin the seam directly; no behavior change.
   static Set<String> clauseNames(String clause) {
     Set<String> names = new HashSet<>();
     for (String segment : splitTopLevel(clause)) {
-      String cleaned = segment.replaceAll("@\\s*" + SourceMetadataScannerState.WS_QUALIFIED_NAME_ASCII + "\\s+", "").trim();
+      String cleaned = stripLeadingAnnotations(segment);
+      if (cleaned == null) {
+        return null;
+      }
       String name = cleaned.split("[\\s<]")[0];
       if (!name.matches("[A-Za-z_$][\\w$]*")) {
         return null;
@@ -278,6 +286,29 @@ record JavacTypeParameterClause(boolean abstain, Set<String> names) {
       names.add(name);
     }
     return names;
+  }
+
+  /**
+   * The segment with its LEADING type-parameter annotations removed,
+   * or NULL when one cannot be parsed (fail closed — an incomplete
+   * name set would let a type variable resolve through imports). The
+   * {@link #annotationEnd} scan is reused verbatim: whitespace after
+   * the {@code @} and around the qualified name's dots is legal Java,
+   * and the BALANCED argument list consumes whole ({@code @Mark(1 <
+   * 2)} never poisons the strip); the unbalanced/malformed shapes
+   * abstain (#347).
+   */
+  private static String stripLeadingAnnotations(String segment) {
+    int index = skipWhitespace(segment, 0);
+    while (index < segment.length() && segment.charAt(index) == '@') {
+      int annotationEnd = annotationEnd(segment, index);
+      if (annotationEnd < 0) {
+        return null;
+      }
+      index = skipWhitespace(segment, annotationEnd);
+    }
+    return index == 0
+        ? segment.trim() : segment.substring(index).trim();
   }
 
   static JavacTypeParameterClause none() {

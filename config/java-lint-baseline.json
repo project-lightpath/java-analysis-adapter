@@ -133,33 +133,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "100d81b2e18a7008cee214e41837626f2b883c1b2fba0f27bc4fa4276b53ca79",
-        "rationale": "#319 (T-4 of the #264 decomposition): the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). The class-level complexity is the tier's machinery cost; every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest cells; reviewed at the T-4 metrics."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "58442ecd5b9fdf6d5d1431f290c9004446e6a30084febfdc04385c0c2db08d5e",
         "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 §6). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "82225a54ab35bdf16ac77661b94f9daca8396797a8b39123a31e2f51a22be263",
-        "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "6c51d8a82f56ad27908dae50b38db9864b92a5880835e12cf59105d2647cbf9e",
-        "rationale": "#319 (T-4): adjudicateRaw gained the 2b tri-state and the rung-4 definite channel ahead of the single-type arm (JLS 6.4.1 - the load-bearing restructure of PLAN-319 §2.4); the cognitive complexity is the ladder's own rung-order visibility, deliberately kept in ONE method so the precedence is reviewable as a straight line; every exit is pinned (cells 1-30)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "8bc97d62299c7f76b51e22a71a4b66debc232fb4d96775fb44fadb469b49212d",
-        "rationale": "#319 (T-4): adjudicateRaw's cyclomatic complexity - same shape as the cognitive entry: the ladder's rung sequence (2b, 4, arm, 3, 5, guard, poison wrapper) in one reviewable method; the T-1 extraction precedent keeps the sub-steps in named helpers (entryDecline, namesakeOrArmVerdict, typeParameterState)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "71cffb2b84cc875c749d76f097ce4d259f47b9ea3d5e80d89962f6614d697bb0",
-        "rationale": "#319 (T-4): the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, one seam, three rungs; the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
       },
       {
         "classification": "maintainability",
@@ -167,9 +142,34 @@
         "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "eac2bbfd7916c97ae9b4f599618818de85b2d666a92742d3a5e156502ed11094",
-        "rationale": "#319 (T-4): adjudicateRaw's NPath - the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the arm x rungs 3/5 x the poison wrapper) is exactly the interaction surface the acceptance cells enumerate (cells 23/27 pin the wrapper and flag compositions); the T-1 PMD-forced extraction precedent keeps each sub-step a named helper."
+        "classification": "intentional",
+        "fingerprint": "1074b944c015e59ca47192304508e837554502a14e0995692a40ed2efdfea0f2",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "bfeb16c83bed83e5f3fc9f333275b84eb94a7457ebdbc5f148757588bb4419c7",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
       }
     ],
     "includeTests": false,

@@ -259,12 +259,16 @@ final class WildcardTypeParameterClauseTest {
   }
 
   /**
-   * Cell 6 (R22): the valid TYPE_PARAMETER {@code @Mark} fixtures —
-   * the bare {@code <@Mark Path>} strips and parses (NAMESAKE ⇒
-   * marker); the argument-carrying {@code <@Mark(1 < 2) Path>}
-   * survives the strip and abstains (the flag degrades the arm's
-   * PROVEN ⇒ the marker; the adapter-level abstention discrimination
-   * is pinned by the clause-parser's own suite).
+   * Cell 6 (R22 + #347): the valid TYPE_PARAMETER {@code @Mark}
+   * fixtures — the bare {@code <@Mark Path>} strips and parses
+   * (NAMESAKE ⇒ marker); the nonmatching {@code <@Mark T>} parses
+   * CLEAR (the arm's PROVEN stands); the argument-carrying
+   * {@code <@Mark(1 < 2) T>} strips through the BALANCED-argument
+   * scan (#347's sanctioned flip of the former abstention arm) ⇒
+   * CLEAR ⇒ the arm's PROVEN stands (javac accepts the shape — the
+   * P-tp receipt; the adapter-level abstention discrimination and
+   * the fail-closed unbalanced family are pinned by
+   * {@link #annotatedClauseStripBoundaryFamily}).
    */
   @Test
   void annotatedTypeParameterParses() throws IOException {
@@ -293,9 +297,12 @@ final class WildcardTypeParameterClauseTest {
     // The NONMATCHING T arms (the round's fix): the abstention is
     // discriminated only when the namesake cannot mask it —
     // <@Mark T> parses ⇒ CLEAR ⇒ the arm's PROVEN stands;
-    // <@Mark(1 < 2) T> survives the strip ⇒ unparsable ⇒ the flag
-    // degrades the otherwise-proven result (the R22 discipline's
-    // compilable shapes).
+    // <@Mark(1 < 2) T> parses through the BALANCED-argument strip
+    // (#347's sanctioned flip of the former abstention arm) ⇒ CLEAR
+    // ⇒ the arm's PROVEN stands — a parser that still abstains on
+    // the argument-carrying shape fails this cell (the fail-closed
+    // boundary is pinned by the unbalanced family in
+    // annotatedClauseStripBoundaryFamily).
     Path clearRoot = root("annotated-tparam-clear");
     write(clearRoot, "demo/Usage.java",
         usageWithImport(
@@ -313,23 +320,25 @@ final class WildcardTypeParameterClauseTest {
             + " stands — a parser that abstains on <@Mark T> fails"
             + " this cell");
 
-    Path abstainRoot = root("annotated-tparam-abstain");
-    write(abstainRoot, "demo/Usage.java",
+    Path argumentRoot = root("annotated-tparam-argument");
+    write(argumentRoot, "demo/Usage.java",
         usageWithImport(
             "@Path(\"/items\") @jakarta.ws.rs.GET"
                 + " public <@Mark(1 < 2) T> String h(String r)"
                 + " { return r; }\n"
                 + markDeclaration));
-    WildcardBindingResolution.Adjudication abstained =
-        seamWithMethod("annotated-tparam-abstain", abstainRoot,
+    WildcardBindingResolution.Adjudication argumentCarrying =
+        seamWithMethod("annotated-tparam-argument", argumentRoot,
             "demo.Usage", "h", "String", "Path");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
-        abstained.verdict(),
-        "the argument-carrying annotation survives the strip ⇒ the"
-            + " clause is unparsable ⇒ the abstention degrades the"
-            + " arm's PROVEN — a parser that accepts <@Mark(1 < 2) T>"
-            + " fails this cell");
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        argumentCarrying.verdict(),
+        "the argument-carrying annotation strips through the"
+            + " BALANCED-argument scan (#347): the clause parses"
+            + " CLEAR and the arm's PROVEN stands — javac accepts the"
+            + " shape (the P-tp receipt), so a parser that abstains"
+            + " on <@Mark(1 < 2) T> over-declines and fails this"
+            + " cell");
   }
 
   /**
@@ -722,16 +731,18 @@ final class WildcardTypeParameterClauseTest {
   }
 
   /**
-   * Cell 11c (the co-presence boundary — RED): the class's own
-   * body-declared member type shadows its own type parameter
-   * (P-co-presence: javac binds {@code demo.Usage$Path}), but the
-   * 2b-before-rung-2 order answers the type parameter first ⇒ the
-   * DELIBERATE reference-faithful over-marker. Main answers the
-   * member namesake UNMARKED — the marker is the discriminating
-   * observable.
+   * Cell 11c — FLIPPED by #347 (the sanctioned edit): the class's
+   * own body-declared member type shadows its own type parameter
+   * (P-co-presence: javac binds {@code demo.Usage$Path}), and the
+   * interleaved loop consults member(i) BEFORE tp(i) — the ladder
+   * answers the member's UNMARKED SHADOWED (the deliberate
+   * reference-faithful over-marker the T-4 order carried is closed;
+   * the per-level interleaving was the registered #264 residual this
+   * issue owns). RED on main: the 2b owner-chain NAMESAKE fired the
+   * marker first.
    */
   @Test
-  void memberShadowsOwnClassTypeParameterOverMarkers() throws IOException {
+  void memberShadowsOwnClassTypeParameter() throws IOException {
     Path root = root("co-presence");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -742,14 +753,448 @@ final class WildcardTypeParameterClauseTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("co-presence", root, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the member shadows its own class type parameter"
+            + " (P-co-presence: javac binds demo.Usage$Path): the"
+            + " interleaved loop answers member(i) before tp(i) —"
+            + " UNMARKED, never the 2b marker");
+    Assertions.assertTrue(adjudication.reasons().isEmpty(),
+        "a definite shadow mints no marker");
     SemanticCallFacts facts = scan("co-presence", root);
     assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
-        "the 2b owner-chain NAMESAKE fires before the rung-2 member"
-            + " namesake: the over-marker is the deliberate"
-            + " reference-faithful shape (the per-level interleaving"
-            + " is registered on parent #264)");
+    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "integration: the member shadow declines the wildcard"
+            + " occurrence with NO abstention code (main marked it —"
+            + " the marker was the over-marker this issue closes)");
+  }
+
+  // ------------------------------------------------------------------
+  // Cells 12-19 (#347): the interleaved per-level walk and the
+  // balanced-argument strip.
+  // ------------------------------------------------------------------
+
+  /**
+   * Cell 12 (P1, RED): the OUTER-level co-presence — the enclosing
+   * class's member shadows ITS OWN type parameter at a nested
+   * occurrence; the loop consults member(i) before tp(i) at every
+   * level. Main answers the tp NAMESAKE marker first.
+   */
+  @Test
+  void memberAtEnclosingLevelShadowsItsOwnTypeParameter()
+      throws IOException {
+    Path root = root("outer-co-presence");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Path> {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "  class Usage {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("outer-co-presence", root, "demo.Outer$Usage",
+            "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the enclosing level's member shadows its own type parameter"
+            + " (P1: javac binds demo.Outer$Path): member(i) before"
+            + " tp(i) at the OUTER level — UNMARKED");
+    Assertions.assertTrue(adjudication.reasons().isEmpty(),
+        "a definite shadow mints no marker");
+  }
+
+  /**
+   * Cell 13 (P5 + the P2 control): the INNER level's member beats
+   * the ENCLOSING level's type parameter (P5: javac binds
+   * {@code demo.Outer$Usage$Path}); without the inner member the
+   * enclosing type parameter wins (P2: javac errors — the
+   * type-variable receipt), and the marker is the correct answer.
+   */
+  @Test
+  void innerMemberShadowsEnclosingTypeParameter() throws IOException {
+    Path memberRoot = root("inner-member");
+    write(memberRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Path> {\n"
+            + "  class Usage {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication member =
+        seamWithMethod("inner-member", memberRoot, "demo.Outer$Usage",
+            "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        member.verdict(),
+        "the inner member is the innermost scope (P5: javac binds"
+            + " demo.Outer$Usage$Path over the enclosing tp): the"
+            + " loop's member(0) fires before tp(1) — UNMARKED");
+
+    Path controlRoot = root("inner-member-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Path> {\n"
+            + "  class Usage {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication control =
+        seamWithMethod("inner-member-control", controlRoot,
+            "demo.Outer$Usage", "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        control.verdict(),
+        "the P2 control: with no inner member the enclosing type"
+            + " parameter wins (javac errors — the site is"
+            + " error-typed): tp(1) answers the marker");
+  }
+
+  /**
+   * Cell 14 (P3 + the P4 composition arm, both RED on main): the
+   * INNER level's INHERITED member beats the enclosing level's type
+   * parameter (P3) and, in the composition arm, the enclosing
+   * member too (P4) — javac binds {@code demo.Base$Path} in both.
+   * Main's 2b owner-chain NAMESAKE early-returns the marker before
+   * rung 4 ever runs.
+   */
+  @Test
+  void innerInheritedShadowsEnclosingScopes() throws IOException {
+    Path inheritedRoot = root("inner-inherited");
+    write(inheritedRoot, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(inheritedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Path> {\n"
+            + "  class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication inherited =
+        seamWithMethod("inner-inherited", inheritedRoot,
+            "demo.Outer$Usage", "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        inherited.verdict(),
+        "the inner level's inherited member beats the enclosing type"
+            + " parameter (P3: javac binds demo.Base$Path): the loop"
+            + " consults inherited(0) before tp(1) — UNMARKED");
+    Assertions.assertTrue(inherited.reasons().isEmpty(),
+        "a definite shadow mints no marker");
+
+    Path compositionRoot = root("inner-inherited-composition");
+    write(compositionRoot, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(compositionRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Outer<Path> {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "  class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication composition =
+        seamWithMethod("inner-inherited-composition", compositionRoot,
+            "demo.Outer$Usage", "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        composition.verdict(),
+        "the P4 composition arm: inherited(Usage) beats BOTH the"
+            + " enclosing type parameter and the enclosing member"
+            + " (javac binds demo.Base$Path)");
+  }
+
+  /**
+   * Cell 15 (GREEN guard + RED body control): at a CLASS-HEADER
+   * occurrence the owner's own member is NOT in scope
+   * (JDK-4901280) — the tp NAMESAKE answers the marker (the header
+   * half is green on main; a loop that consults member(0) at a
+   * header PROVENs and fails it); the BODY control flips with the
+   * interleave (RED on main).
+   */
+  @Test
+  void headerOccurrenceKeepsTheMemberOutOfScopeInTheInterleave()
+      throws IOException {
+    Path root = root("co-presence-header");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@Path(\"/api\") public class Usage<Path> {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "co-presence-header", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingResolution.Adjudication headerSite =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), true,
+                true, null),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        headerSite.verdict(),
+        "the header half (green on main): the owner's own members"
+            + " are out of scope at its own header (JDK-4901280) —"
+            + " the tp NAMESAKE answers the marker; a loop that"
+            + " consults member(0) at a header site PROVENs and"
+            + " fails this cell");
+    WildcardBindingResolution.Adjudication body =
+        seamWithMethod("co-presence-header", root, "demo.Usage", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        body.verdict(),
+        "the body control: the member shadows the tp at the body"
+            + " occurrence — UNMARKED (RED on main's marker)");
+  }
+
+  /**
+   * Cell 16 (#347 Gap 2, adapter level — the boundary family,
+   * asserted by run): the BALANCED-argument strip and its
+   * fail-closed edges. The strip reuses annotationEnd (whitespace
+   * after the {@code @}, around the qualified name's dots, and the
+   * BALANCED closingParen); the unbalanced/malformed/empty tails
+   * abstain.
+   */
+  @Test
+  void annotatedClauseStripBoundaryFamily() throws IOException {
+    // The parsing family (null on main — the over-decline this
+    // issue closes).
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@Mark(1 < 2) T"),
+        "the balanced argument list strips");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@Mark() T"),
+        "the EMPTY argument list strips");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@Mark(1<2)T"),
+        "no whitespace after the argument list");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@ meta . Mark (1 < 2) T"),
+        "whitespace around the qualified name's dots is legal Java");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@A @B T"),
+        "stacked annotations strip");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@A@B T"),
+        "the UNSPACED stack strips (annotationEnd skips whitespace"
+            + " after the name — the old regex demanded \\s+)");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames("@M\u00e4rk T"),
+        "a Unicode annotation name strips (identifierEnd is"
+            + " Character-based; the old ASCII class abstained — the"
+            + " widening pinned)");
+    Assertions.assertEquals(Set.of("T"),
+        JavacTypeParameterClause.clauseNames(
+            "T extends @Mark Comparable<T>"),
+        "the mid-segment annotation never affected the FIRST token"
+            + " (unchanged tail)");
+    Assertions.assertEquals(Set.of("Path"),
+        JavacTypeParameterClause.clauseNames("@Mark(1 < 2) Path"),
+        "the argument-carrying NAMESAKE parses (the annotated"
+            + " namesake never conflates with the abstention)");
+    // The fail-closed family (null on both main and the fix).
+    Assertions.assertNull(
+        JavacTypeParameterClause.clauseNames("@Mark(1 T"),
+        "the UNBALANCED argument abstains (fail closed preserved)");
+    Assertions.assertNull(
+        JavacTypeParameterClause.clauseNames("@Mark("),
+        "the argument-less paren abstains");
+    Assertions.assertNull(
+        JavacTypeParameterClause.clauseNames("@Mark"),
+        "the strip-to-empty tail abstains (an annotation is not a"
+            + " type parameter)");
+    Assertions.assertNull(
+        JavacTypeParameterClause.clauseNames("@"),
+        "the bare @ abstains");
+    Assertions.assertNull(
+        JavacTypeParameterClause.clauseNames("@Mark(1 < 2)"),
+        "the EMPTY tail after balanced args abstains (the same null"
+            + " class through the post-argument arm)");
+    // The CLASS-ARM sibling pin (the plan's cell-7 promise — the
+    // round-1 reviews' fold): the widened strip reaches typeClauseNames
+    // identically; the two-name clause with the argument-carrying
+    // annotation parses BOTH names.
+    Path classArmRoot = root("strip-class-arm");
+    write(classArmRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage<@Mark(1 < 2) T, Path> {\n"
+            + "  @java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
+            + " @interface Mark { boolean value() default true; }\n"
+            + "}\n");
+    SourceMetadataScannerState.SourceFile classArmFile =
+        scannerFile("strip-class-arm", classArmRoot, "demo.Usage");
+    Assertions.assertEquals(Set.of("T", "Path"),
+        classClauseNames(classArmFile, "demo.Usage"),
+        "the class arm's two-name clause with the argument-carrying"
+            + " annotation parses both names (the strip is shared by"
+            + " both clause arms)");
+  }
+
+  /**
+   * Cell 17 (REMOVED at RED — the reachability receipt, PLAN-347 §3
+   * cell 8): NO ladder-reachable unbalanced-argument shape exists.
+   * The method arm never extracts a MethodInfo for an unclosed
+   * clause (`<@Mark(1 < 2) T String h(...)`, `<@Mark T String
+   * h(...)` — the extraction regex rejects the declarator), and the
+   * unbalanced-PAREN method shape (`<@Mark(1 T> String h(...)`)
+   * corrupts {@code declarationBoundary}'s back-scan (the unmatched
+   * {@code (} drives the depth negative, the window balloons to the
+   * file start, and the clause reads as ABSENT — a spurious
+   * no-clause CLEAR ⇒ the arm's PROVEN over an error-typed site) —
+   * a PRE-EXISTING false-DEFINITE window on main, REGISTERED on
+   * parent #264, never pinned as expected behavior here. The
+   * strip's own fail-closed on unbalanced shapes is pinned at the
+   * ADAPTER level by {@link #annotatedClauseStripBoundaryFamily}.
+   */
+
+  /**
+   * Cell 18 (GREEN guard on both — the local-level guard): a
+   * LOCAL-class level that EXTENDS a member-bearing Base collects
+   * the flag and NEVER mints its inherited SHADOWED — the loop's
+   * local guard covers the inherited consult (not just tp), because
+   * a local class's chain cannot be proven. Main's walk skips the
+   * local level identically.
+   */
+  @Test
+  void localLevelNeverConsultsItsOwnScopes() throws IOException {
+    Path root = root("local-extends");
+    write(root, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  public void outer() {\n"
+            + "    class Local extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("local-extends", root, "demo.Usage$1Local", "h",
+            "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the local level's own extends is NEVER consulted (its chain"
+            + " is unprovable): the collected flag degrades the"
+            + " arm's PROVEN — a loop that consults inherited at a"
+            + " local level mints the Base member's SHADOWED and"
+            + " fails this cell");
+  }
+
+  /**
+   * Cell 19 (RECEIPTED NON-DISCRIMINATING integration guard): a
+   * chain-level member namesake beside a same-CU TOP-LEVEL namesake
+   * — the loop's member(i) precedes the arm's topLevelNamesake
+   * consult, and a member-skipping loop reaches the same verdict
+   * through the retained fallback (both reason-free SHADOWED; the
+   * rung flags are local booleans, never reason-slot entries). The
+   * cell pins the ORDER does not regress the top-level arm; the
+   * discriminating ORDER pins live in cells 12-14. Receipted per
+   * the AGENTS pins-nothing discipline (PLAN-347 §3 cell 10).
+   */
+  @Test
+  void memberOutranksSameFileTopLevelNamesake() throws IOException {
+    Path root = root("member-vs-toplevel");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  class Inner {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "@interface Path { String value() default \"\"; }\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("member-vs-toplevel", root, "demo.Usage$Inner",
+            "h", "String", "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the member(i) hit and the fallback's top-level-namesake"
+            + " path agree: SHADOWED");
+    Assertions.assertTrue(adjudication.reasons().isEmpty(),
+        "a definite shadow mints no marker on either path");
+  }
+
+  /**
+   * Cell 20 (#347 Gap 2's binding-lane guard — RED): the widened
+   * strip reaches {@code JavacTypeParameterBinding.binds} — over a
+   * parsed {@code <@Mark(1 < 2) T>} clause a NON-type-variable
+   * reference is provably unbound (main answers TRUE through the
+   * abstain's fail-closed decline); the matching reference stays
+   * declined on both (the guard arm).
+   */
+  @Test
+  void argumentCarryingAnnotationWidensTheBindingLane()
+      throws IOException {
+    Path root = root("binding-lane");
+    write(root, "demo/Usage.java",
+        usageWithImport(
+            "@Path(\"/items\") @jakarta.ws.rs.GET"
+                + " public <@Mark(1 < 2) T> String h(String r)"
+                + " { return r; }\n"
+                + "  @java.lang.annotation.Target("
+                + "java.lang.annotation.ElementType.TYPE_PARAMETER)"
+                + " @interface Mark { boolean value() default true; }\n"));
+    SourceMetadataScannerState.SourceFile file =
+        scannerFile("binding-lane", root, "demo.Usage");
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> candidate.name().equals("h"))
+            .findFirst().orElseThrow();
+    Assertions.assertFalse(
+        JavacTypeParameterBinding.binds("X", file, method.start()),
+        "the parsed clause proves X is not a type variable: the"
+            + " binding lane answers FALSE — main's abstain"
+            + " fail-closed decline answered TRUE (the widening"
+            + " pinned)");
+    Assertions.assertTrue(
+        JavacTypeParameterBinding.binds("T", file, method.start()),
+        "the matching reference stays declined on both arms (the"
+            + " guard)");
   }
 
   // ------------------------------------------------------------------

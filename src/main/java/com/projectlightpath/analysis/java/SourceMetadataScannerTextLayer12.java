@@ -157,6 +157,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
+   * #347 (PLAN-347 §2.1): the STRICTLY LEVEL-SCOPED member consult for
+   * the interleaved rung-2b/2 walk — true when the given level (by its
+   * rendered containing name) declares a member type named
+   * {@code simpleName}. Reuses the K90/implicit-class namesake
+   * declarations and the enclosing-owner rendering of the whole-chain
+   * consult verbatim, so the per-level hit set equals the single
+   * consult's set on resolved chains (the subsumption receipt: a
+   * namesake's enclosing owner matches exactly one chain level); a
+   * LOCAL-class level never matches here (its members are themselves
+   * classified local by {@code isLocalType} and excluded by the K90
+   * filter — the consult at a local level is vacuous, the collect
+   * flag carries the safety).
+   */
+  static boolean levelDeclaresMemberType(
+      SourceFile file, String levelDeclaredName, String simpleName) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : namesakeDeclarations(file, simpleName)) {
+      String enclosing = namesakeEnclosingOwner(file, type);
+      if (levelDeclaredName.equals(enclosing)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The namesake declarations of one simple name in the file — real
    * member/local declarations only (the K90 discipline: locals never
    * shadow an import at these class-level sites). Shared by both
