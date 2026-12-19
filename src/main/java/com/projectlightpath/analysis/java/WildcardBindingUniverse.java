@@ -140,6 +140,29 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
     List<String> matches = new ArrayList<>();
+    for (DeclarationMatch match
+        : samePackageTopLevelDeclarations(scanner, file, simpleName)) {
+      matches.add(match.declaredName());
+    }
+    return matches;
+  }
+
+  /**
+   * The same-package TOP-LEVEL declarations of {@code simpleName}
+   * across the declared universe, EXCLUDING the occurrence's own
+   * file (real-path identity — an aliased declared root cannot
+   * double-count) and every non-top-level shape: positionally
+   * nested declarations, method-local classes (the round-14
+   * receipt), and compact-file members of the implicit class (the
+   * round-16 receipt) alike. One shared scan for the rung's 7.6
+   * namesake guard and the same-package resolution (the CPD-forced
+   * extraction of the two identical loops).
+   */
+  static List<DeclarationMatch> samePackageTopLevelDeclarations(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    List<DeclarationMatch> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile candidate
         : walkedSources(scanner)) {
       if (samePhysicalFile(candidate, file)
@@ -148,20 +171,23 @@ final class WildcardBindingUniverse {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        // CodeRabbit round 14: a method-local class in a compact
-        // source file has no enclosing declaration span (isNested
-        // false) but is never a top-level namesake — excluded as
-        // the same-file rung match set already excludes it.
         if (simpleName.equals(type.name()) && !isNested(candidate, type)
             && !SourceMetadataScannerTextLayer13.isLocalType(candidate,
                 type)) {
-          matches.add(SourceMetadataScanner.typeContaining(
-              candidate, type.start()));
+          matches.add(new DeclarationMatch(candidate,
+              SourceMetadataScanner.typeContaining(candidate,
+                  type.start()), type.start()));
         }
       }
     }
     return matches;
   }
+
+  /** One same-package top-level declaration hit. */
+  record DeclarationMatch(
+      SourceMetadataScannerState.SourceFile file,
+      String declaredName,
+      int declarationStart) {}
 
   /**
    * The flattened declared-universe sources (the walk's every
@@ -2148,27 +2174,10 @@ final class WildcardBindingUniverse {
       String level,
       String simpleName) {
     List<ResolvedType> matches = new ArrayList<>();
-    for (SourceMetadataScannerState.SourceFile candidate
-        : walkedSources(scanner)) {
-      if (samePhysicalFile(candidate, file)
-          || !candidate.packageName().equals(file.packageName())) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        // CodeRabbit round 16: a compact-file member (the implicit
-        // class's members) has no package-level standing — excluded
-        // alongside the nested and local shapes (the same-CU match
-        // set's discipline).
-        if (simpleName.equals(type.name())
-            && !isNested(candidate, type)
-            && !SourceMetadataScannerTextLayer13.isLocalType(candidate,
-                type)) {
-          matches.add(new ResolvedType(candidate,
-              SourceMetadataScanner.typeContaining(candidate,
-                  type.start()), type.start()));
-        }
-      }
+    for (DeclarationMatch match
+        : samePackageTopLevelDeclarations(scanner, file, simpleName)) {
+      matches.add(new ResolvedType(match.file(), match.declaredName(),
+          match.declarationStart()));
     }
     if (matches.size() != 1) {
       return matches.isEmpty()

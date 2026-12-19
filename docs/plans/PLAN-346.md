@@ -1432,3 +1432,14 @@ remains as the local-exclusion pin at release 21).
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 385).
+
+## 25. The round-16 CI receipt — the CPD duplication fold
+
+The CI lint gate failed on a 101-token CPD duplication inside WBU
+(the namesake scan and the same-package resolution had grown the
+same loop body across rounds 14-16). Fix: the shared
+`samePackageTopLevelDeclarations` scan (returning the
+`DeclarationMatch` record) — both consults delegate to it; the
+round-14/16 exclusion receipts (method-locals, compact-file
+members) live in one place. Local CPD after a clean run: 0
+duplications. Baseline refreshed (WBU WMC/total 381).
