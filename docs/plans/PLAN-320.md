@@ -389,8 +389,18 @@ if (staticImport.abstain() || staticImport.resolved() != null) {
     errors (uncompilable) — the binding cannot be proven over it).
   - TYPE, and the file ALSO carries a single-type import of the
     spelling ⇒ ABSTAIN (P-k2a at the extends name: the compile
-    error). TYPE and a same-CU top-level namesake of the spelling
-    ⇒ ABSTAIN (P-k3). **SENSOR MANDATE (round-2 review, finding
+    error when the two name DIFFERENT types) — **with the SAME-TYPE
+    EXCEPTION (round-3 review, finding 1, probe G): a scanned
+    single-type import whose single entry string-equals
+    `prefix.spelling` AND resolves through `resolveDotted` to the
+    SAME unique declaration (`import p.Holder.Base; import static
+    p.Holder.Base;` — javac exit 0, `super_class: p/Holder$Base`
+    over the decoy) is a LEGAL duplicate: the member resolution
+    proceeds** (the entry gate's §2.2 rule-(a) exception carried
+    over; an unresolvable or ambiguous same-string pair abstains
+    fail-closed). TYPE and a same-CU top-level namesake of the
+    spelling ⇒ ABSTAIN (P-k3; a top-level namesake can never be
+    the member type, so no exception exists here). **SENSOR MANDATE (round-2 review, finding
     2)**: both checks read the LADDER's whitespace-tolerant
     sensors — `WildcardBindingResolution.singleTypeImportFqns`
     (never the legacy space-blind
@@ -601,18 +611,23 @@ removal):**
     reason). GREEN-guard.
 
 **The field grammar family (R10-5/R21-3/4 — one cell per boundary
-class, all NON_TYPE beside the single-type import ⇒ PROVEN):**
-15. `arrayTypedFieldIsNonType` — `public static final String[]
-    Path;`.
-16. `multiDeclaratorFieldIsNonType` — `static int a, Path;`.
-17. `annotatedDeclaratorIsNonType` — `static @Deprecated String
-    Path;`.
-18. `dollarInsideIdentifierIsNotStatic` (R21-3) — `R$static`
-    instance-field shape ⇒ the holder's instance field never reads
-    as a static field; kind UNKNOWN (member type absent, no
-    accessible static field, no clauses) ⇒ the reason rides.
+class; the UNKNOWN-expectation cells are GREEN-guards —
+classification pins, born green on main's unconditional kind
+reason — per the round-3 review, finding 3):**
+15. `arrayTypedFieldIsNonType` (GREEN-guard) — `public static
+    final String[] Path;` ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics.
+16. `multiDeclaratorFieldIsNonType` (GREEN-guard) — `static int
+    a, Path;` ⇒ NON_TYPE.
+17. `annotatedDeclaratorIsNonType` (GREEN-guard) — `static
+    @Deprecated String Path;` ⇒ NON_TYPE.
+18. `dollarInsideIdentifierIsNotStatic` (R21-3, GREEN-guard) —
+    `R$static` instance-field shape ⇒ the holder's instance field
+    never reads as a static field; kind UNKNOWN (member type
+    absent, no accessible static field, no clauses) ⇒ the reason
+    rides.
 19. `modifierTokenBoundariesHoldCrossPackage` (R21-4, round-1
-    review finding 8 — the CROSS-PACKAGE discriminator): a
+    review finding 8 — the CROSS-PACKAGE discriminator,
+    GREEN-guard): a
     cross-package holder whose field type is literally
     `publicType` (no real `public` modifier; package-private) ⇒
     correct token reading ⇒ inaccessible ⇒ UNKNOWN ⇒
@@ -620,25 +635,30 @@ class, all NON_TYPE beside the single-type import ⇒ PROVEN):**
     match would read the type name as the modifier ⇒ NON_TYPE ⇒
     PROVEN + EMPTY diagnostics. The REASON channel is the
     discriminator; the same-package control asserts NON_TYPE.
-20. `methodLocalNeverQualifiesAsTheField` — a `static void init()`
-    local `Object Path;` ⇒ UNKNOWN (P-k6a-class), reason rides.
-21. `staticInitializerLocalNeverQualifies` — same inside a static
-    block.
-22. `assignmentInInitializerIsNotADeclarator` — `static int x =
-    (Path = 3);`-shape ⇒ UNKNOWN, reason rides.
-23. `uninitializedAndReorderedStaticFieldQualifies` — `static
-    public String Path;` (order) and `static String Path;`
-    (uninitialized) ⇒ NON_TYPE.
-24. `crossPackagePackagePrivateFieldIsNotAccessible` (P7) —
-    package-private field cross-package ⇒ UNKNOWN, reason rides;
-    same-package control ⇒ NON_TYPE.
+20. `methodLocalNeverQualifiesAsTheField` (GREEN-guard) — a
+    `static void init()` local `Object Path;` ⇒ UNKNOWN (P-k6a-class),
+    reason rides.
+21. `staticInitializerLocalNeverQualifies` (GREEN-guard) — same
+    inside a static block ⇒ UNKNOWN, reason rides.
+22. `assignmentInInitializerIsNotADeclarator` (GREEN-guard) —
+    `static int x = (Path = 3);`-shape ⇒ UNKNOWN, reason rides.
+23. `uninitializedAndReorderedStaticFieldQualifies` (RED) —
+    `static public String Path;` (order) and `static String Path;`
+    (uninitialized) ⇒ NON_TYPE ⇒ PROVEN + EMPTY diagnostics
+    beside the single-type import (main collects the kind reason
+    and abstains — the flip is the red arm).
+24. `crossPackagePackagePrivateFieldIsNotAccessible` (P7,
+    GREEN-guard for the cross-package arm) — package-private field
+    cross-package ⇒ UNKNOWN, reason rides; the same-package
+    control ⇒ NON_TYPE (RED arm).
 24b. `dollarIdentifierPrefixResolves` (P5 — round-1 review,
     finding 12): `import static other.$Holder.Path;` with a
     top-level type literally named `$Holder` declaring the member
     ⇒ the prefix resolves through its dotted form; the charter's
     P5 family pin (the same identifier classes as the scan).
 24c. `privateMemberHidesInheritedAtTheKindGate` (P-k11's
-    single-member shape — round-1 review, finding 12): Holder
+    single-member shape — round-1 review, finding 12;
+    GREEN-guard): Holder
     declares a PRIVATE member type of the name AND extends a
     Parent declaring the public one ⇒ UNKNOWN + the reason (an
     implementation that wrongly consults inherited members past a
@@ -651,10 +671,18 @@ class, all NON_TYPE beside the single-type import ⇒ PROVEN):**
     member-free ⇒ clear ⇒ seam PROVEN_CANONICAL. RED (main
     abstains at the interim).
 26. `staticTypeImportResolvesTheExtendsNameOverTheDecoy` (P-k5,
-    R10-9) — the re-labeled T-4 cell-22 shape: Holder's `public
-    static class Base` declares the member `@interface Path` ⇒ the
-    extends binds Holder$Base ⇒ rung 4 finds the member ⇒ seam
-    SHADOWED, no marker. RED.
+    R10-9 — the ROUTE-OBSERVABLE complement to the re-labeled WIMR
+    cell 22's seam pin, per the round-3 review, finding 6): the
+    same fixture shape with explicit route-level assertions —
+    route `/api` (the widened admission declined), NO marker, EMPTY
+    diagnostics. RED.
+26b. `sameTypeSingleAndStaticExtendsImportsResolve` (round-3
+    review, finding 1, probe G): `import p.Holder.Base;` +
+    `import static p.Holder.Base;` (the SAME member type through
+    both flavors) + the same-package decoy ⇒ the exception fires:
+    the extends resolution returns the member hit ⇒ rung 4 ⇒ seam
+    SHADOWED, route `/api`, no marker. RED (an unconditional
+    co-presence abstain fails it).
 27. `inheritedStaticTypeImportResolvesTheDeclaringType` (R11-6) —
     the member lives on the PREFIX'S SUPERCLASS (Holder extends
     Parent; Parent declares `public static class Base` with the
@@ -677,13 +705,35 @@ class, all NON_TYPE beside the single-type import ⇒ PROVEN):**
     other.Holder.*;` with Holder declaring the member type ⇒ guard
     abstention + `static_on_demand_supplier:other.Holder` riding.
     RED (main's diagnostics are empty).
+31b-31e. **The on-demand scan's BOUNDARY family (round-3 review,
+    finding 2 — the tier's one new regex, probed by run per
+    AGENTS):** (31b) the single-char segment
+    (`import static p.Q.*;` with a two-char class Q declaring the
+    member ⇒ reason rides with prefix `p.Q`); (31c) the `$`-segment
+    (`import static other.$Holder.*;` with a top-level type
+    literally named `$Holder` declaring the member ⇒ reason rides
+    — cell 24b's on-demand twin); (31d) whitespace around the dots
+    and the `*` tail (`import static other . Holder . * ;` ⇒ the
+    captured prefix is whitespace-stripped, reason rides) — the
+    NEW `\s*\.\s*\*\s*;` tail slice no existing cell exercises;
+    (31e) the keyword-boundary rejection (`import staticx.y.*;`
+    never enters the on-demand scan — the fixture asserts EMPTY
+    supplier reasons; the existing
+    `staticxNonStatementExitsShadowedViaTheArm` cell pins only the
+    single-member scan); plus the DISJOINTNESS discriminator: a
+    single-member `import static other.Holder.Path;` alone (Holder
+    member-free ⇒ NON_TYPE, no kind reason) asserts EMPTY supplier
+    reasons — the on-demand regex never matches the single-member
+    form (the fixture is its own control; cell 31's fixture cannot
+    carry a single-member import of the name without answering the
+    arm before the guard).
 32. `staticOnDemandInheritedMemberSupplies` — Holder extends
     Parent declaring the member ⇒ reason rides.
-33. `staticOnDemandFieldOnlyNeverSupplies` — Holder declares only
-    the field ⇒ EMPTY diagnostics at the guard. RED (main's
-    diagnostics... unchanged-empty — the cell pins the ABSENCE of a
-    spurious supplier reason; GREEN-guard with the reason-absence
-    assertion as the discriminator).
+33. `staticOnDemandFieldOnlyNeverSupplies` (GREEN-guard — born
+    green on main; the reason-absence assertion is the
+    discriminator against a spurious-supplier regression) —
+    Holder declares only the field ⇒ EMPTY diagnostics at the
+    guard.
 34. `staticOnDemandNeverDegradesADefiniteExit` (P-k13,
     GREEN-GUARD — born green: the consult does not exist on main)
     — the supplier present × the canonical single-type import ⇒
@@ -806,16 +856,16 @@ Scratch javac probes (helios08, pinned Temurin 17.0.21.1+2,
   from different prefixes ⇒ CLEAN, binds the member type — the
   pairwise interaction pin (cell 5b).
 - **P-k17 — the on-demand scan's regex boundary probes (round-1
-  review, finding 13), run as CELLS by the §3 boundary arms**: the
-  single-char segment shape (`import static p.Q.*;`), the
+  review, finding 13; made CELLS at the round-3 fold — §3 cells
+  31b-31e + the disjointness discriminator)**: the single-char
+  segment shape (`import static p.Q.*;` — cell 31b), the
   `$`-segment shape (`import static other.$Holder.*;` — cell
-  24b's twin at the on-demand arm), whitespace around the dots,
-  the `import staticx.y.*;` keyword-boundary rejection (the
-  non-statement never enters the scan — the existing staticx
-  boundary cell's pattern), and the `*`-vs-single-member scan
-  disjointness (`import static p.Holder.Path;` never matches the
-  on-demand regex and vice versa — asserted by run in cells
-  31/33's fixtures).
+  31c, 24b's on-demand twin), whitespace around the dots and the
+  NEW `\s*\.\s*\*\s*;` tail slice (cell 31d), the
+  `import staticx.y.*;` keyword-boundary rejection (cell 31e),
+  and the `*`-vs-single-member scan disjointness (the dedicated
+  control fixture in §3 — a single-member import alone asserts
+  EMPTY supplier reasons).
 
 ## 5. Gates (helios08, ~/p264t5, sequential lanes fine in parallel per the owner's capacity receipt)
 
@@ -830,7 +880,8 @@ adapter-coverage` (JDK25_BOOTSTRAP the pinned 25.0.5.1+2; 85% floor;
 the §3 cells cover the new surfaces).
 
 TDD: RED_320 (the §3 cells, the red/green split as labeled; the
-five sanctioned existing-cell edits ride the RED commit as
+SIX sanctioned existing-cell edits (five folds + the WIMR-22
+re-label — round-3 review, finding 4) ride the RED commit as
 documented flips) → GREEN_320 (minimal: the WildcardBindingSuppliers
 tri-state, the entry-gate/extends-arm/guard wiring, the prose) →
 REFACTOR under green (the PMD-forced placement folds). ONE squashed
@@ -864,7 +915,9 @@ CodeRabbit loop.
 - **The extends-arm co-presence conflict abstains** (round-1
   review, finding 10a): TYPE-kind × single-type import of the
   extends name ⇒ ABSTAIN; TYPE-kind × same-CU top-level namesake
-  ⇒ ABSTAIN — javac-correct (P-k2a/P-k3) but a divergence from the
+  ⇒ ABSTAIN — javac-correct (P-k2a/P-k3) except the SAME-TYPE
+  shape, which is LEGAL (round-3 probe G) and handled by the §2.3
+  exception — in every form a divergence from the
   reference's `singleStaticTypeImportResolution`, which returns
   the hit with no conflict checks.
 - The on-demand arm's declared-member determinate model (a
@@ -911,7 +964,8 @@ CodeRabbit loop.
   receipts P-k2a/P-k3 pin each) and the extends-arm resolution
   (P-k5/P-k12 pin both directions). The kind classification's
   every branch is javac-probed (§4).
-- The five sanctioned edits are each receipted by a probe or the
+- The six sanctioned edits (five folds + the WIMR-22 re-label) are
+  each receipted by a probe or the
   cell's own forward-looking comment; the full-suite RED run
   re-verifies the sweep.
 - **PR-granularity (the honest estimate)**: prod ~750–850 lines
@@ -926,21 +980,23 @@ CodeRabbit loop.
 - The static-on-demand arm is reason-observable only until T-6
   (the guard abstains either way) — the cells pin the reason
   channel; T-6's baseline will exercise the arm's degrade path.
-- **Confidence: 93% after the round-2 adversarial fold (8
-  findings — 2 major, all folded: the co-presence conflict's
-  RESOLUTION-BASED SAME-TYPE EXCEPTION, P-k18-probed; the
-  extends-arm SENSOR MANDATE for the whitespace-tolerant scans
-  plus the receipted sibling fix of the arm's own space-blind
-  single-type consult; the pairwise cell 5b, the cell 13/34/36
-  labels, the intra-family order receipt, the §6 conflict-shape
-  carve-out, the fileHasSingleStaticImportOf deletion).** The
-  design is probe-backed end-to-end (P-k1..P-k19, all under the
-  pinned 17.0.21.1+2) and the reference converged the same
-  semantics; two full adversarial re-derivations have re-derived
-  the conflict matrix and the flip inventory without a new
-  structural finding. Remaining deductions: the field-grammar
-  boundary classes and the on-demand scan's regex edges remain
-  the classic empirical-failure surfaces (mitigated: every
-  boundary shape is a run-asserted cell or probe); the diff
-  estimate sits at the spiral threshold (§7 contingency in
+- **Confidence: 93% after the round-3 adversarial fold (6
+  findings — 2 major, all folded: the extends-arm SAME-TYPE
+  exception carried over from the entry gate (probe G — the
+  legal `import p.Holder.Base; import static p.Holder.Base;`
+  pair resolves over the decoy) + its cell 26b; the on-demand
+  scan's regex boundary family made explicit cells (31b-31e +
+  the disjointness control); the GREEN-guard labels completed
+  across the field-grammar family; the sanctioned-edit count
+  corrected to six; cell 26's route-observable complement;
+  cell 33 relabeled).** Three full adversarial re-derivations
+  have now re-derived the §2.2 matrix line-by-line (16/16
+  combinations javac-correct), the flip inventory, and the probe
+  family without a new structural finding; the round-3 probe set
+  independently reproduced P-k2b/P-k8/P-k18 and added the
+  same-type extends receipt. Remaining deductions: the
+  field-grammar boundary classes and the on-demand scan's regex
+  edges remain the classic empirical-failure surfaces (mitigated:
+  every boundary shape is a run-asserted cell or probe); the
+  diff estimate sits at the spiral threshold (§7 contingency in
   force).
