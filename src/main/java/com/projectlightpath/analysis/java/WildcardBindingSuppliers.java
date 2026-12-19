@@ -475,6 +475,25 @@ final class WildcardBindingSuppliers {
     int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
         Math.max(masked.lastIndexOf('{', staticAt) + 1,
             masked.lastIndexOf('}', staticAt) + 1));
+    // The CodeRabbit round-3 fold (#350, PLAN-320 §9d; probe P-k31):
+    // a candidate INSIDE an annotation group's argument list
+    // (`@Flag(value = Path, other = 2) int x;` — the P-k25 comma
+    // terminator passes the name check and the truncated-prefix
+    // strip erases the rejecting `(`) is an imported-constant
+    // REFERENCE, never a declarator — javac errors the import
+    // (cannot find symbol: static Path). The group's extent is
+    // computed on the FULL masked source (the group may extend
+    // PAST nameAt — exactly the reject case; string literals are
+    // space-masked so their parens/@ cannot miscount); a group
+    // ENDING before nameAt leaves the candidate eligible (the
+    // cells 17/17b completed-annotation shapes).
+    for (int at = masked.indexOf('@', statementStart);
+        at >= 0 && at < nameAt;
+        at = masked.indexOf('@', at + 1)) {
+      if (annotationGroupEnd(masked, at) > nameAt) {
+        return false;
+      }
+    }
     int segmentStart =
         depthTrackedSegmentStart(masked, statementStart, nameAt);
     String segmentPrefix = masked.substring(segmentStart, nameAt);
@@ -725,8 +744,9 @@ final class WildcardBindingSuppliers {
     // Path, other;` — the earlier declarator is still a field).
     // The segment checks guard the qualifiers: an initializer's
     // argument carries `=`/`(` in its segment, a TYPE-ARGUMENT
-    // occurrence carries `<`/`>` — neither reaches the modifier
-    // read.
+    // occurrence carries `<`/`>`, and an annotation-argument
+    // occurrence is rejected by the containment check before the
+    // strip — none reaches the modifier read.
     while (after < masked.length() && masked.charAt(after) == '[') {
       int close = after + 1;
       while (close < masked.length()

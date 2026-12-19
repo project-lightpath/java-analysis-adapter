@@ -1369,6 +1369,9 @@ final class WildcardStaticImportKindGateTest {
         .anyMatch(reason ->
             reason.startsWith("duplicate_single_type_import")),
         "no conflict: " + adjudication.reasons());
+    SemanticCallFacts pairFacts = scan("two-statics-collapse", root);
+    assertRoutePaths(pairFacts, CALLEE, List.of("/api"));
+    Assertions.assertEquals("", routeDiagnostics(pairFacts, CALLEE));
   }
 
   /**
@@ -1438,6 +1441,9 @@ final class WildcardStaticImportKindGateTest {
         "the extends pair identifies the ONE member (P-k29: the"
             + " super binds p/Parent$Base over the decoy): the"
             + " identity exception proceeds to the rung-4 hit");
+    SemanticCallFacts extendsPairFacts = scan("extends-mixed-pair", root);
+    assertRoutePaths(extendsPairFacts, CALLEE, List.of("/api"));
+    Assertions.assertEquals("", routeDiagnostics(extendsPairFacts, CALLEE));
   }
 
   /**
@@ -1468,6 +1474,9 @@ final class WildcardStaticImportKindGateTest {
         "two TYPE decisions of ONE identity collapse (P-k28-extends)"
             + " — the member hit stands, never an unconditional"
             + " two-TYPE abstain");
+    SemanticCallFacts extendsTwoFacts = scan("extends-two-statics", root);
+    assertRoutePaths(extendsTwoFacts, CALLEE, List.of("/api"));
+    Assertions.assertEquals("", routeDiagnostics(extendsTwoFacts, CALLEE));
   }
 
   /**
@@ -1503,6 +1512,107 @@ final class WildcardStaticImportKindGateTest {
         .anyMatch(reason ->
             reason.startsWith("duplicate_single_type_import")),
         "no conflict over the legal trio: " + adjudication.reasons());
+    SemanticCallFacts trioFacts = scan("mixed-count-collapse", root);
+    assertRoutePaths(trioFacts, CALLEE, List.of("/api"));
+    Assertions.assertEquals("", routeDiagnostics(trioFacts, CALLEE));
+  }
+
+  /**
+   * Cell 17c (RED — the CodeRabbit round-3 fold, P-k31): the
+   * candidate INSIDE an annotation group's argument list — an
+   * imported-constant reference, never a declarator; javac errors
+   * the import (cannot find symbol: static Path) and the P-k6a
+   * discipline requires UNKNOWN.
+   */
+  @Test
+  void annotationArgumentCandidateIsNotAField() throws IOException {
+    Path root = root("annotation-argument-candidate");
+    write(root, "other/Flag.java",
+        "package other;\n"
+            + "public @interface Flag { int value() default 0;"
+            + " int other() default 0; }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static @Flag(value = Path, other = 2) int x;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("annotation-argument-candidate", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the name inside the annotation's argument is not a field —"
+            + " the containment check rejects it before the strip"
+            + " can erase the rejecting parenthesis");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 17d (GREEN-guard — the round-3 masked-string boundary): a
+   * STRING literal carrying `((@` inside an annotation argument —
+   * the literal is space-masked before the walk, so the group
+   * extent cannot miscount; the completed field stays NON_TYPE.
+   */
+  @Test
+  void maskedStringInAnnotationArgumentStaysEligible()
+      throws IOException {
+    Path root = root("masked-string-annotation");
+    write(root, "other/Flag.java",
+        "package other;\npublic @interface Flag { String value(); }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static @Flag(value = \"((@\") String Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("masked-string-annotation", root).verdict(),
+        "the string literal is masked to spaces — the group closes"
+            + " at its own paren and the field declarator qualifies"
+            + " (a raw-source walk would miscount and flip this to"
+            + " UNKNOWN)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("masked-string-annotation", root), CALLEE));
+  }
+
+  /**
+   * Cell 17e (GREEN-guard — the round-3 nested-paren boundary): a
+   * NESTED annotation in the argument list closes its depth-2
+   * group before the field name; the candidate-in-nested-parens
+   * dual is rejected by the same balanced walk.
+   */
+  @Test
+  void nestedAnnotationGroupsWalkTheirDepth() throws IOException {
+    Path root = root("nested-annotation-groups");
+    write(root, "other/Outer.java",
+        "package other;\npublic @interface Outer {"
+            + " Flag value(); }\n");
+    write(root, "other/Flag.java",
+        "package other;\npublic @interface Flag {"
+            + " String value() default \"x\"; }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static @Outer(value = @Flag(value = \"x\"))"
+            + " String Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("nested-annotation-groups", root).verdict(),
+        "the depth-2 group closes before the name — the field"
+            + " qualifies; the dual shape (the name INSIDE the"
+            + " nested group) is rejected by the same balanced walk");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("nested-annotation-groups", root), CALLEE));
   }
 
   /**

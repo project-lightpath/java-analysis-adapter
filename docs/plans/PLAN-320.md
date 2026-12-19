@@ -1423,13 +1423,24 @@ memoization follow-up now covering the kind gate and the supplier
 consult") — a nitpick-class performance residual, never fixed
 in-tier per the split rule; the reply cites the tracker link.
 
-**Coverage map:** A: the annotation-argument candidate rejected |
-WBS declaratorCandidateQualifies containment check | cell
-annotationArgumentCandidateIsNotAField + P-k31 | (filled at push).
+**Coverage map (observed at the fold head):** A: the
+annotation-argument candidate rejected | WBS
+declaratorCandidateQualifies containment check | cell
+annotationArgumentCandidateIsNotAField + P-k31 | green (66/66).
 A: completed annotations stay eligible | same | cells 17/17b |
-already green. B: cell 6e's route pin | the cell | the cell |
-(filled). C: the receipt | no code | the #264 registration link |
-(filled).
+green. A: the masked-string boundary | same (the FULL-MASKED-SOURCE
+extent) | cell maskedStringInAnnotationArgumentStaysEligible |
+green. A: the nested-paren boundary | same (the balanced depth
+walk) | cell nestedAnnotationGroupsWalkTheirDepth | green. B:
+cell 6e's route pin | the cell | assertRoutePaths /api | green.
+B: the sibling route pins (the plan-review fold — 6f/6h/28b/28c
+never asserted routes at all) | all four cells |
+assertRoutePaths /api each | green. C: the receipt | no code | the
+#264 registration link (the R7-2 row, verified on the body) |
+replied. The exact-boundary marker shape (`static @Flag Path;` —
+an uncompilable holder, out of the P-k6a/P-k8 contract) receipted
+per the plan-review INFO row: pre-existing, unchanged by the
+fix.
 
 **Stale prose:** the isDeclaratorName comment's qualifier note
 gains the annotation-containment pointer; the §9b P-k25 receipt's
