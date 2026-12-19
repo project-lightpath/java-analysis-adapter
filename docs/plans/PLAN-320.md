@@ -807,17 +807,17 @@ reason — per the round-3 review, finding 3):**
     other . Holder . * ;` ⇒ the captured prefix is
     whitespace-stripped, reason rides) — the NEW
     `\s*\.\s*\*\s*;` tail slice no existing cell exercises;
-    (31e, GREEN-guard — the keyword-boundary rejection pin; main
-    trivially satisfies EMPTY supplier reasons, the cell guards a
-    spurious-match regression) `import staticx.y.*;` never enters
-    the on-demand scan — the fixture asserts EMPTY supplier
-    reasons; the existing
+    (31e, RED as a combined cell — the keyword-boundary half is
+    born-green; the DISJOINTNESS half fails on main, whose
+    unconditional kind reason rides the member-free-holder
+    fixture; the RED-run receipt corrected the round-5 label)
+    `import staticx.y.*;` never enters the on-demand scan — the
+    fixture asserts EMPTY supplier reasons; the existing
     `staticxNonStatementExitsShadowedViaTheArm` cell pins only the
-    single-member scan; plus the DISJOINTNESS control
-    (GREEN-guard — the scan-disjointness pin, same born-green
-    class as 31e): a single-member `import static
-    other.Holder.Path;` alone (Holder member-free ⇒ NON_TYPE, no
-    kind reason) asserts EMPTY supplier reasons — the on-demand
+    single-member scan; plus the DISJOINTNESS control: a
+    single-member `import static other.Holder.Path;` alone (Holder
+    member-free ⇒ NON_TYPE under T-5, no kind reason) asserts
+    EMPTY supplier reasons AND no kind reason — the on-demand
     regex never matches the single-member form (the fixture is its
     own control; cell 31's fixture cannot carry a single-member
     import of the name without answering the arm before the
