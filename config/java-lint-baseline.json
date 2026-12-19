@@ -158,13 +158,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4e0045ee6c87a351c4f820e73a7a5fa6cc1ecdf70831cd78efe4bea6d2ff0017",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-10 metrics (the sealed-subclass modifier requirement and the duplicate-member count included)."
+        "fingerprint": "0f73dc11edbf58627cb952d15bea3fc6a9bfb45849dc9949fb3317791ed1a8b8",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-11 metrics (the masked type-level fallback, the local-exclusion, the permitsListAdmits extraction, and the multi-name cyclic back-edge included)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "949d89f7d4e2b4164a361a5f1247ba2604fecadc439a4b14a38dca8025b69db2",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-10 metrics (the sealed-subclass modifier requirement and the duplicate-member count included)."
+        "fingerprint": "703d7076777f1f02fd4264fe9b4494f69f6d1730bd8c38595f33df667f650f60",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-11 metrics (the masked type-level fallback, the local-exclusion, the permitsListAdmits extraction, and the multi-name cyclic back-edge included)."
       }
     ],
     "includeTests": false,

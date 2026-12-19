@@ -1128,11 +1128,17 @@ final class WildcardBindingUniverse {
         file.structuralSource());
     Set<String> clauseNames =
         JavacTypeParameterClause.typeClauseNames(masked, level);
-    return clauseNames == null
-        ? clauseSpanNamesSpelling(
-            typeClauseSpan(headerAtDeclaration(file, level.start())),
-            spelling)
-        : clauseNames.contains(spelling);
+    if (clauseNames != null) {
+      return clauseNames.contains(spelling);
+    }
+    // CodeRabbit round 11: the span search runs on the MASKED header
+    // (a `)` inside an annotation string literal changes the paren
+    // depth and empties the span, as the method fallback already
+    // knows).
+    String maskedHeader = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(file, level.start()));
+    return clauseSpanNamesSpelling(typeClauseSpan(maskedHeader),
+        spelling);
   }
 
   /**
@@ -1216,7 +1222,12 @@ final class WildcardBindingUniverse {
     if (span.isEmpty()) {
       return false;
     }
-    String boundary = "(?<![\\p{L}\\p{N}])"
+    // CodeRabbit round 11: identifier-part boundaries on BOTH
+    // sides — a `$` before the match is an identifier part (the
+    // spelling `Base` inside a declared `$Base` is a DIFFERENT
+    // identifier and must not match; the spelling `$Base` still
+    // matches itself, the char before its `$` being a boundary).
+    String boundary = "(?<![\\p{javaJavaIdentifierPart}])"
         + java.util.regex.Pattern.quote(spelling)
         + "(?![\\p{javaJavaIdentifierPart}])";
     return java.util.regex.Pattern.compile(boundary).matcher(span).find();
@@ -1561,7 +1572,14 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (spelling.equals(type.name()) && !isNested(file, type)) {
+      // CodeRabbit round 11: a LOCAL class is never a top-level
+      // type — in an implicit-class file a method-local namesake has
+      // no enclosing declaration span (isNested false) and would
+      // count as the top-level match, abstaining a valid imported
+      // superclass (the local is out of scope at any other
+      // top-level extends clause).
+      if (spelling.equals(type.name()) && !isNested(file, type)
+          && !SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
         matches.add(type);
       }
     }
@@ -1656,9 +1674,18 @@ final class WildcardBindingUniverse {
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(resolved.file(), resolved.declarationStart()));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
-    if (permitsIndex < 0
-        || !resolved.file().toString().equals(file.toString())) {
+    if (!resolved.file().toString().equals(file.toString())) {
       return true;
+    }
+    if (permitsIndex < 0) {
+      // A sealed superclass OMITTING the permits clause infers its
+      // permitted subclasses from the same-file CANONICAL
+      // declarations (JLS 8.1.6, the r11-2 javac receipt: "local
+      // classes must not extend sealed classes") — a LOCAL class is
+      // never a canonical subclass and never inferred-permitted.
+      // A NON-sealed header (no permits, no sealed modifier) flows.
+      return !superclassIsSealed(superHeader)
+          || !extendingDeclarationIsLocal(file, level);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
@@ -1681,6 +1708,23 @@ final class WildcardBindingUniverse {
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
+    return permitsListAdmits(superHeader, permitsIndex, close, level,
+        file, resolved);
+  }
+
+  /**
+   * The EXPLICIT permits clause (the PMD-forced extraction — behavior
+   * identical, placement documented per AGENTS): the entries match by
+   * DECLARATION IDENTITY (CodeRabbit round 8 — each entry resolved in
+   * the SUPERCLASS's scope: the top-level reading, the members of the
+   * superclass itself, and the members of its enclosing declarations)
+   * and the list rejects DUPLICATE entries by resolved identity
+   * (round 11 — `permits Usage, demo.Usage` is "invalid permits
+   * clause").
+   */
+  private static boolean permitsListAdmits(String superHeader,
+      int permitsIndex, int close, String level,
+      SourceMetadataScannerState.SourceFile file, ResolvedType resolved) {
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
@@ -1698,14 +1742,48 @@ final class WildcardBindingUniverse {
                 type.start()));
       }
     }
-    // CodeRabbit round 8: the permits entries match by DECLARATION
-    // IDENTITY, never a simple-name suffix — each entry resolves in
-    // the SUPERCLASS's scope: the top-level reading (the
-    // package-qualified render), the members of the superclass
-    // itself, and the members of its enclosing declarations.
-    return permitted.stream().anyMatch(
-        entry -> permitsEntryMatches(level, packagePrefix,
-            enclosingRenders, entry));
+    Set<String> resolvedCandidates = new HashSet<>();
+    boolean anyMatch = false;
+    for (String entry : permitted) {
+      if (permitsEntryMatches(level, packagePrefix, enclosingRenders,
+          entry)) {
+        anyMatch = true;
+      }
+      String topLevel = entry.indexOf('.') >= 0
+          ? entry : packagePrefix + entry;
+      if (!resolvedCandidates.add(topLevel)) {
+        return false;
+      }
+      for (String enclosingRender : enclosingRenders) {
+        if (entry.indexOf('.') < 0
+            && !resolvedCandidates.add(enclosingRender + "$" + entry)) {
+          return false;
+        }
+      }
+    }
+    return anyMatch;
+  }
+
+  /** True when the header declares a sealed type (the modifier). */
+  private static boolean superclassIsSealed(String superHeader) {
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{javaJavaIdentifierPart}])sealed"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(superHeader).find();
+  }
+
+  /** True when the extending declaration is a LOCAL class. */
+  private static boolean extendingDeclarationIsLocal(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        return SourceMetadataScannerTextLayer13.isLocalType(file, type);
+      }
+    }
+    return false;
   }
 
   /**
@@ -1811,10 +1889,14 @@ final class WildcardBindingUniverse {
     if (end < 0 || end <= extendsIndex + "extends".length()) {
       return false;
     }
+    // CodeRabbit round 11: the back edge is checked across EVERY
+    // direct name — `interface Base extends Extra, Usage` is cyclic
+    // for `interface Usage extends Base` (the r11-8 javac receipt:
+    // "cyclic inheritance involving Usage"), the first-name-only
+    // form missed it.
     List<String> names = SourceMetadataScanner.typeNames(
         superHeader.substring(extendsIndex + "extends".length(), end));
-    return names.size() == 1
-        && names.get(0).equals(occurrenceSimpleName);
+    return names.contains(occurrenceSimpleName);
   }
 
   /**

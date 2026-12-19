@@ -395,11 +395,12 @@ final class WildcardSameCompilationUnitExtendsTest {
    */
   @Test
   void duplicateSameCuTopLevelSuperclassAbstains() throws IOException {
-    // CodeRabbit round 6 on #349: NO other-file namesake — the
-    // assertion hangs on the same-CU duplicate count alone (an
-    // other-file Base fired the 7.6 guard regardless), and the
-    // ADAPTER-level abstains() also rejects a noneOf that happens
-    // to render the same seam verdict.
+    // CodeRabbit rounds 6+11 on #349: the fixture carries NO
+    // same-package other-file Base — with one present the namesake
+    // guard would abstain regardless and hide a first-match or
+    // noneOf regression. The direct abstains() assertion (through
+    // fullUniverseTypeFile) rejects BOTH a first-match walk and a
+    // noneOf that happen to render the same seam verdict.
     Path root = root("samecu-duplicate");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -2102,7 +2103,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     // clause permits qualified type names, JLS 8.1.6) —
     // `permits demo.Usage` must not double-prefix.
     Path eRoot = root("permits-qualified");
-    write(eRoot, "demo/Top.java",
+    write(eRoot, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"

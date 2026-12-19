@@ -1239,3 +1239,57 @@ in permits membership). VALID, fixed.** Both Outer variants carry
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS (WBU WMC/total 343; the two retained-drift entries restored).
+
+## 19. The CodeRabbit ROUND 11 on PR #349 — the resolution rows
+
+**CR-r11-1 (WBU:1134, Minor — mask the type-level fallback
+header). VALID, fixed.** The span search ran on the unmasked header
+(a `)` inside an annotation string literal changed the paren depth
+and emptied the span). Now masked, as the method fallback already
+was.
+
+**CR-r11-2 (WBU:1661, Minor — local subclasses of sealed types
+with inferred permits). VALID, fixed.** A sealed superclass
+OMITTING the permits clause infers its permitted subclasses from
+same-file CANONICAL declarations only (the r11-2 javac receipt:
+"local classes must not extend sealed classes") — a LOCAL extending
+class abstains; a non-sealed header flows.
+
+**CR-r11-3 (test:394, Minor — the duplicate-declaration javadoc).
+VALID, fixed.** The javadoc now states what isolates the fixture
+(no other-file namesake; the direct abstains() rejects first-match
+and noneOf).
+
+**CR-r11-4 (test:2105, Minor — the qualified fixture filename).
+VALID, fixed.** The qualified-permits control writes
+`demo/Usage.java` (the public Usage must match its filename to
+serve as a compiling control).
+
+**CR-r11-5 (WBU:1221, Minor — identifier-part boundaries on both
+sides). VALID, fixed (superseding the round-7 form).** The left
+boundary is now identifier-part: the spelling `Base` inside a
+declared `$Base` is a DIFFERENT identifier and never matches (the
+round-7 letter/digit form matched inside it and abstained a legal
+imported superclass); the spelling `$Base` still matches itself.
+
+**CR-r11-6 (WBU:1564, Minor — a method-local namesake in an
+implicit-class file). VALID, fixed.** A LOCAL class is excluded
+from the rung's match set — in an implicit-class file a
+method-local namesake has no enclosing declaration span (isNested
+false) and counted as the top-level match, abstaining a valid
+imported superclass.
+
+**CR-r11-7 (WBU:1708, Minor — duplicate permits entries). VALID,
+fixed.** The permits list rejects entries resolving to the same
+declaration identity (the r11-7 javac receipt: "invalid permits
+clause" — `permits Usage, demo.Usage`).
+
+**CR-r11-8 (WBU:1817, Minor — the cyclic back edge beyond the
+first name). VALID, fixed.** `interface Base extends Extra, Usage`
+is cyclic for `interface Usage extends Base` (the r11-8 javac
+receipt) — the back edge is checked across EVERY direct name.
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 356; the
+permitsListAdmits extraction per PMD; the retained-drift entries
+kept).
