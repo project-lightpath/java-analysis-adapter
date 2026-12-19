@@ -102,6 +102,23 @@ edge findings before the bot does.
 > resolved all comments (old and new) or there is no actionable
 > resolution and escalate.
 
+## Parser selection: never hand-roll regex for Java syntax (owner ruling, 2026-12-18)
+When any analysis needs to understand Java SYNTAX (declarations, signatures,
+type parameters, record headers, modifiers, comments), the FIRST option is an
+existing tool that parses Java — javac above all. Use `JavacTask.parse()`
+(the parse-only `com.sun.source` AST already exercised in-process by
+`AdvisoryJavacGroupCompiler`): it handles generics, records, `$` names,
+column-zero declarations, whitespace spellings, and comments by construction.
+Hand-rolled regex for Java code is the failure class that consumed PR #340's
+rounds 3-5 (the `arcConstructorEligible` gate's scan spawned edge findings
+every round: nested generic bounds, generic record headers, signature
+whitespace — receipted in Engram, query "javac-first"). Regex for Java syntax
+requires an explicit owner-receipted justification per site. Distinguish
+PARSE (robust, no compile sensitivity — the right mechanism for gates and
+admission decisions) from COMPILE (build-failed-chain-sensitive — why the
+mint channel stays textual-authoritative with the javac index advisory).
+Import-line matching (a much simpler grammar) is not covered by this ruling.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
