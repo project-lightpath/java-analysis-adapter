@@ -84,11 +84,54 @@ static String resolveJdkTypeName(String simpleName) {
     };
   }
 
-static List<String> qualifiedDeclaredTypeCandidates(
+/**
+   * The dotted (canonical) form of a declared candidate, converting
+   * ONLY the nesting {@code $}-joins — a {@code $} whose prefix is
+   * itself a declared type rendering (every nesting level of a
+   * {@code typeContaining} rendering is itself declared). Literal
+   * {@code $}s in package or type identifiers are preserved, so a
+   * literal-{@code $} FQN never conflates with the dotted spelling
+   * (issue #342; the same canonical-name conversion javac performs: a
+   * nested type inside a literal-{@code $} outer keeps the outer's
+   * literal {@code $} — {@code demo.a$b$c$d} canonicalizes to
+   * {@code demo.a$b.c$d}).
+   *
+   * <p>The ANONYMOUS_OWNER marker never reaches the prefix test:
+   * {@code computeTypeContaining} returns the bare marker before any
+   * {@code $}-joining, so no declared candidate can be
+   * {@code marker$X} and a marker candidate carries no {@code $}.
+   */
+  static String nestingDottedName(String candidate, Set<String> declaredTypeNames) {
+    if (candidate.indexOf('$') < 0) {
+      return candidate;
+    }
+    StringBuilder result = new StringBuilder(candidate.length());
+    for (int index = 0; index < candidate.length(); index++) {
+      char current = candidate.charAt(index);
+      if (current == '$'
+          && declaredTypeNames.contains(candidate.substring(0, index))) {
+        result.append('.');
+      } else {
+        result.append(current);
+      }
+    }
+    return result.toString();
+  }
+
+  static List<String> qualifiedDeclaredTypeCandidates(
       String normalized, SourceFile sourceFile, List<String> declared) {
+    // A `$` written in a source spelling is a literal identifier
+    // character (javac never resolves a dotted spelling of a
+    // literal-$ name), so only the CANDIDATE side converts, and only
+    // its nesting joins — never the spelling, never the package name
+    // (issue #342). Arm 1's narrowing lets a case that used to
+    // early-return here reach arm 2 below; that is safe because arm
+    // 2's only matches are nesting-dotted candidate forms against
+    // the unconverted resolvedQualified.
+    Set<String> declaredTypeNames = new HashSet<>(declared);
     List<String> direct = declared.stream()
         .filter(candidate -> candidate.equals(normalized)
-            || candidate.replace('$', '.').equals(normalized))
+            || nestingDottedName(candidate, declaredTypeNames).equals(normalized))
         .toList();
     if (!direct.isEmpty()) {
       return direct;
@@ -99,10 +142,9 @@ static List<String> qualifiedDeclaredTypeCandidates(
       qualified = sourceFile.packageName() + "." + qualified;
     }
     String resolvedQualified = qualified;
-    String dotted = resolvedQualified.replace('$', '.');
     return declared.stream()
         .filter(candidate -> candidate.equals(resolvedQualified)
-            || candidate.replace('$', '.').equals(dotted))
+            || nestingDottedName(candidate, declaredTypeNames).equals(resolvedQualified))
         .toList();
   }
 }
