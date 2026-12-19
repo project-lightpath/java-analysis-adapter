@@ -328,56 +328,85 @@ final class WildcardBindingSuppliers {
               + Pattern.quote(simpleName)
               + "(?![\\p{javaJavaIdentifierPart}])")
           .matcher(masked.substring(staticAt, statementEnd));
-      if (!fieldName.find()) {
+      // The fresh-eyes round: EVERY occurrence of the name in the
+      // statement is a declarator candidate — the first may be a
+      // TYPE position (`static Path Path;`), and a later declarator
+      // (`static Path x = 1, Path;`) must not be lost to it.
+      boolean declaratorFound = false;
+      while (fieldName.find() && !declaratorFound) {
+        int nameAt = staticAt + fieldName.start();
+        if (!isDeclaratorName(masked, nameAt, simpleName.length())) {
+          continue;
+        }
+        declaratorFound = declaratorCandidateQualifies(masked, scanner,
+            typeFile, declared, simpleName, importerPackage, staticAt,
+            nameAt);
+      }
+      if (!declaratorFound) {
         continue;
       }
-      int nameAt = staticAt + fieldName.start();
-      if (!isDeclaratorName(masked, nameAt, simpleName.length())) {
-        continue;
-      }
-      // R10-5: the declaration splits at paren-depth-zero,
-      // brace-tracked commas — a declarator name's SEGMENT prefix
-      // must carry no `=`/`(` outside annotation groups (an
-      // assignment inside another declarator's initializer is never
-      // a declarator).
-      int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
-          Math.max(masked.lastIndexOf('{', staticAt) + 1,
-              masked.lastIndexOf('}', staticAt) + 1));
-      if (!declaratorSegmentPrefixIsClean(masked, statementStart, nameAt)) {
-        continue;
-      }
-      if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
-          .equals(declared)) {
-        continue;
-      }
-      // R7-13: the declaration must sit at the TYPE's member level —
-      // a method-body local or a static-initializer local never
-      // qualifies (the brace depth at the declarator equals the
-      // depth just inside the type's body opening).
-      if (!isAtMemberLevel(typeFile, declared, masked, nameAt)) {
-        continue;
-      }
-      // R7-14: the COMPLETE declarator modifier list
-      // (annotation-aware through the previous-delimiter window) —
-      // `static public String Path` reads the same as
-      // `public static String Path`.
-      String modifiers = masked.substring(
-          Math.max(masked.lastIndexOf(';', staticAt) + 1,
-              Math.max(masked.lastIndexOf('{', staticAt) + 1,
-                  masked.lastIndexOf('}', staticAt) + 1)),
-          nameAt);
-      // R21-4: the accessibility modifiers read as TOKENS — a field
-      // TYPE named `publicType` is not the `public` modifier, and
-      // the inverse holds for identifiers containing `private`.
-      if (hasModifierToken(modifiers, "private")) {
-        continue;
-      }
-      if (hasModifierToken(modifiers, "public")
-          || typeFile.packageName().equals(importerPackage)) {
-        return true;
-      }
+      // A qualifying declarator ends the consult affirmatively
+      // (the fresh-eyes extraction's missing return — restored).
+      return true;
     }
     return false;
+  }
+
+  /**
+   * The per-occurrence declarator check (the fresh-eyes extraction
+   * — behavior identical to the former inline tail): the candidate
+   * must carry a clean segment prefix, sit on the declared level at
+   * member depth, and read an accessibility modifier TOKEN list
+   * that admits the importer.
+   */
+  private static boolean declaratorCandidateQualifies(
+      String masked,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage,
+      int staticAt,
+      int nameAt) {
+    // R10-5: the declaration splits at paren-depth-zero,
+    // brace-tracked commas — a declarator name's SEGMENT prefix
+    // must carry no `=`/`(` outside annotation groups (an
+    // assignment inside another declarator's initializer is never
+    // a declarator).
+    int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
+        Math.max(masked.lastIndexOf('{', staticAt) + 1,
+            masked.lastIndexOf('}', staticAt) + 1));
+    if (!declaratorSegmentPrefixIsClean(masked, statementStart, nameAt)) {
+      return false;
+    }
+    if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
+        .equals(declared)) {
+      return false;
+    }
+    // R7-13: the declaration must sit at the TYPE's member level —
+    // a method-body local or a static-initializer local never
+    // qualifies (the brace depth at the declarator equals the
+    // depth just inside the type's body opening).
+    if (!isAtMemberLevel(typeFile, declared, masked, nameAt)) {
+      return false;
+    }
+    // R7-14: the COMPLETE declarator modifier list
+    // (annotation-aware through the previous-delimiter window) —
+    // `static public String Path` reads the same as
+    // `public static String Path`.
+    String modifiers = masked.substring(
+        Math.max(masked.lastIndexOf(';', staticAt) + 1,
+            Math.max(masked.lastIndexOf('{', staticAt) + 1,
+                masked.lastIndexOf('}', staticAt) + 1)),
+        nameAt);
+    // R21-4: the accessibility modifiers read as TOKENS — a field
+    // TYPE named `publicType` is not the `public` modifier, and
+    // the inverse holds for identifiers containing `private`.
+    if (hasModifierToken(modifiers, "private")) {
+      return false;
+    }
+    return hasModifierToken(modifiers, "public")
+        || typeFile.packageName().equals(importerPackage);
   }
 
   /**
@@ -585,7 +614,8 @@ final class WildcardBindingSuppliers {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
-        .compile("(?m)\\bimport\\s+static\\s+"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*\\.\\s*\\*\\s*;")
         .matcher(masked);
     while (matcher.find()) {

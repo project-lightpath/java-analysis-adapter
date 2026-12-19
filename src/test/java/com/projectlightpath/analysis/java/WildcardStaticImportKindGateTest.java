@@ -806,6 +806,34 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 23-pre (RED — the fresh-eyes per-occurrence pin): the
+   * name in a TYPE position ahead of the real declarator
+   * (`static Path Path;` — the FIRST occurrence fails
+   * isDeclaratorName; the SECOND is the field).
+   */
+  @Test
+  void typePositionAheadOfTheDeclaratorStillQualifies()
+      throws IOException {
+    Path root = root("type-position-declarator");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public static Path Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("type-position-declarator", root).verdict(),
+        "every occurrence is a declarator candidate: the type"
+            + " position fails, the SECOND occurrence is the field"
+            + " — NON_TYPE, PROVEN");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("type-position-declarator", root), CALLEE));
+  }
+
+  /**
    * Cell 23 (RED): the modifier order and the uninitialized
    * declarator — each PUBLIC cross-package, bullet 1's accessible
    * shape, unambiguous NON_TYPE.

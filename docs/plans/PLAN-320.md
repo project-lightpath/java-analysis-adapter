@@ -1062,6 +1062,15 @@ CodeRabbit loop.
   anyMatch (illegal-Java shapes, the T-4 precedent).
 - The kind consult's per-adjudication cost (the R7-2 memoization
   follow-up now covering the kind gate and the supplier consult).
+- **The identifier-chain StackOverflow family (the fresh-eyes
+  round, probe-receipted)**: an `import static a.a.…z;` shape with
+  thousands of dotted segments overflows the regex recursion stack
+  (between 2,000 and 5,000 segments) in every dotted-import scan —
+  the pre-existing single-type/well-formed scans AND the new
+  on-demand scan. Real Java never reaches the shape; a crash is
+  not a diagnostic, so a bounded-segment abstention is the T-6
+  follow-up — REGISTERED here (pre-existing class, never
+  re-fixed in-tier).
 - The supplier reasons' guard-only channel (they never ride the
   earlier UNPROVABLE exits — §2.4's receipt): a future rung that
   collects them earlier must re-derive the JLS 6.4.1

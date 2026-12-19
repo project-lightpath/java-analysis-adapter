@@ -68,9 +68,12 @@ import java.util.regex.Pattern;
  *     #319): each containment level's single-level superclass is
  *     resolved over the declared universe (the LEXICAL rung above
  *     every import consult — P4/P6/P8/P11b; a QUALIFIED extends
- *     spelling abstains until T-6's head qualification; an extends
- *     SIMPLE name with a single-static import of it abstains until
- *     T-5's kind gate — the R10-9 interim) and its DIRECT members
+ *     spelling abstains until T-6's head qualification; the extends
+ *     name's single-static imports are KIND-CONSULTED (T-5, #320): a
+ *     TYPE import resolves the member over the same-package decoy
+ *     (P-k5 — R10-9 retired), a NON-type import never blocks the
+ *     resolution (P-k12), an UNKNOWN kind or a malformed static
+ *     import abstains) and its DIRECT members
  *     checked (the ISR accessibility discipline, reused) ⇒ SHADOWED
  *     on a proven member, definite beats abstention. The walk is
  *     EXHAUSTIVE: abstentions (a local-class level, an
@@ -570,7 +573,8 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
-        .compile("(?m)\\bimport\\s+static\\s+"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
         .matcher(masked);
     while (matcher.find()) {
@@ -607,7 +611,8 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher oneSegment = Pattern
-        .compile("(?m)\\bimport\\s+static\\s+"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)\\s*;")
         .matcher(masked);
     while (oneSegment.find()) {
@@ -615,7 +620,8 @@ final class WildcardBindingResolution {
           "malformed_static_import:" + oneSegment.group(1));
     }
     Matcher keywordDot = Pattern
-        .compile("(?m)\\bimport\\s+static\\s*\\.\\s*"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s*\\.\\s*"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
         .matcher(masked);
     while (keywordDot.find()) {
@@ -653,7 +659,7 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
-        .compile("(?m)\\bimport\\s+"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)\\s*;")
         .matcher(masked);
     while (matcher.find()) {
@@ -689,7 +695,7 @@ final class WildcardBindingResolution {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
     Matcher matcher = Pattern
-        .compile("(?m)\\bimport\\s+"
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*(?:\\s*\\.\\s*[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*)*)\\s*;")
         .matcher(masked);
     while (matcher.find()) {

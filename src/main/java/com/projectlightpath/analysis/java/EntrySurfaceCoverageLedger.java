@@ -195,13 +195,16 @@ final class EntrySurfaceCoverageLedger {
             "RESIDUAL_DECLINE",
             "#262",
             "On-demand imports (the #316–#319 interim of the #264"
-                + " rebuild):"
+                + " rebuild, T-5-narrowed at the entry gate):"
                 + " the ADMISSION gates stay strict family-wide (a wildcard"
                 + " never arms a gate — importedTypes reads explicit imports"
                 + " only); the route VALUE arms route a wildcard-bound simple"
                 + " spelling through the WildcardBindingResolution"
                 + " adjudication seam, whose not-yet-landed rungs stub"
-                + " ABSTAIN (the atomicity principle: the wildcard stays"
+                + " ABSTAIN (since T-5, rung 6's STATIC-ON-DEMAND arm"
+                + " collects its supplier reason at the guard; the"
+                + " remaining rungs 6–8 still stub until T-6 — the"
+                + " atomicity principle: the wildcard stays"
                 + " UNTRUSTED, the route_values_wildcard_ambiguous marker"
                 + " rides the affected fact, nothing definite is"
                 + " fabricated) until the PROVEN baseline lands with the"
