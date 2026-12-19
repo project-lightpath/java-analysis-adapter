@@ -1021,18 +1021,23 @@ final class WildcardBindingUniverse {
    * divergence from the reference's first-match form (an UNKNOWN
    * sibling makes the CU unverifiable: either it names a member
    * (legal) or its line errors (uncompilable) — the binding cannot
-   * be proven over it); TWO TYPE hits ABSTAIN (the P-k15
-   * ambiguity); exactly ONE TYPE hit runs the co-presence conflict
-   * checks (the SENSOR MANDATE: the ladder's whitespace-tolerant
-   * {@code singleTypeImportFqns} and
+   * be proven over it); TWO TYPE decisions ABSTAIN when their
+   * carried DECLARATION identities are DISTINCT (the P-k15
+   * ambiguity) and COLLAPSE when EQUAL (the round-2 fold,
+   * P-k28-extends); the surviving TYPE decision runs the
+   * co-presence conflict checks (the SENSOR MANDATE: the ladder's
+   * whitespace-tolerant {@code singleTypeImportFqns} and
    * {@code sameFileTopLevelNamesake}, never the legacy space-blind
-   * scans) — a single-type import of the spelling ABSTAINS unless
-   * the same-type exception holds (both flavors resolve to the
-   * same declaration, P-k18/probe G: the LEGAL duplicate), and a
-   * same-CU top-level namesake ABSTAINS (P-k3: a top-level
-   * namesake can never be the member type) — then resolves the
-   * member's ACTUAL declaring type (R11-6); all NON_TYPE ⇒ the
-   * fall-through (noneOf).
+   * scans) — every single-type import of the spelling must resolve
+   * to the SAME declaration identity as the decision's member
+   * (P-k18/probe G: the LEGAL duplicate, extended at round 2 to
+   * the different-qualifier mixed pair, P-k29), else ABSTAIN
+   * (P-k2a's class — DIFFERENT types); a same-CU top-level
+   * namesake ABSTAINS (P-k3: a top-level namesake can never be the
+   * member type); the CARRIED declaration answers the hit (the
+   * R11-6 actual-declaring-type semantics, computed once inside
+   * the kind consult — the round-1 perf fold deleted the former
+   * second lookup); all NON_TYPE ⇒ the fall-through (noneOf).
    */
   private static TypeResolution singleStaticTypeImportResolution(
       SourceMetadataScanner scanner,
