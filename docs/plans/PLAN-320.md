@@ -1231,3 +1231,124 @@ initializer made compilable (`int x = 1`). Cell 24d KEEPS its
 member-type-free fixture BY DESIGN (its discriminator IS the
 branch-4 flat-hierarchy fallback — receipted here per the
 weakness-disposition law).
+
+## 9c. The CodeRabbit ROUND 2 on PR #350 — the resolution plan
+
+Three findings (one inline + two review-body rows from round 1 that
+the round-1 triage missed — the loop's own coverage rule applied):
+
+**A (inline 4988995621, Minor — "Compare resolved declarations, not
+import spellings"). VALID, FIX.** Both fields verbatim: Issue —
+"Java 17 permits duplicate imports when they identify the same
+declaration. This includes mixed single-type/static imports and two
+single-static imports. Let public p.Child extends Parent, where
+public p.Parent declares public @interface Path. With
+import p.Parent.Path; and import static p.Child.Path;, the
+inherited-member classifier returns TYPE. These imports identify the
+same annotation, but Line 280 compares different strings. The
+conflict check then records duplicate_single_type_import:Path and
+returns UNPROVABLE instead of the expected unmarked SHADOWED."
+Prompt — "Resolve effective imports to declaration identities before
+collapse and counting. Apply this correction to the
+effective-import count at WBR:291-295 and the matching checks at
+WBU:1067-1080. Two static imports through Parent and Child have the
+same failure. Keep distinct or unresolved declarations abstaining."
+Probes: P-k27 (mixed pair — CLEAN, binds Lp/Parent$Path), P-k28
+(two statics — CLEAN, same), P-k29 (the extends-name mixed pair —
+CLEAN, super_class p/Parent$Base). FIX: the kind consult returns a
+KindDecision(kind, memberDeclaration) — the TYPE case carries the
+member's ACTUAL declaring ResolvedType (direct:
+prefix.declaredName+"$"+name; inherited: the resolved superclass's
+declaredName+"$"+name — identity-equal to resolveDotted of the
+declaration's dotted spelling); the entry gate's collapse/conflict
+rules compare DECLARATION IDENTITIES (scanned via resolveDotted;
+effective via the decision; null ⇒ conflict fail-closed; equal ⇒
+collapse); the extends arm's same-type exception compares the
+decision's declaration against every scanned import's resolved
+identity; two TYPE decisions with equal identities collapse, with
+distinct identities abstaining.
+
+**B (round-1 body, Perf/Poor tradeoff — "Member recovery repeats the
+superclass lookup that the kind check already ran"). VALID, FIX
+(composes with A).** Both fields verbatim: Issue — "For an inherited
+static import, the kind check resolves the prefix's superclass. The
+extends arm then resolves the same superclass again to recover the
+member. Each completed lookup repeats both steps... Carry the
+declaring type from the kind decision into the extends arm so the
+superclass is resolved once. Keep the UNKNOWN abstention and the
+cycle handling unchanged." Prompt — same, "preserve UNKNOWN
+abstention and existing cycle handling." FIX: the KindDecision's
+carried declaration REPLACES staticImportMemberResolution (deleted;
+the R11-6 actual-declaring-type semantics move into the consult:
+the direct and inherited arms each build the declaration where they
+classify); the extends arm consumes the decision directly — the
+second lookup is gone, the guard threading unchanged (the consult
+already threads inProgress).
+
+**C (round-1 body, Functional/Poor tradeoff — "Same-file
+superclasses are skipped in the inherited static-import
+lookup"). VALID, RECEIPTED — the registered residual.** Both fields
+verbatim: Issue — "Take p/Holder.java with public class Holder
+extends Parent {} and a package-private class Parent { public
+static class Base {} }. A class in p that uses import static
+p.Holder.Base; cannot resolve Base through Parent... This is a
+missed resolution. The import abstains. It does not resolve to a
+wrong member... A top-level superclass declared in the searched file
+must resolve. Do not remove the current-file exclusion at lines
+1219-1220 without checking the other callers of
+resolveSamePackageUnique... Keep duplicate detection and the
+recursion guard unchanged." Prompt — "Update the same-package
+superclass resolution used by fullUniverseTypeFile so a top-level
+superclass declared in the searched file can resolve, while
+preserving current-file exclusion for other callers... Apply the
+correction to both the inherited static-import lookup and the
+ordinary extends lookup." Probe P-k30 confirms the javac ground
+truth (CLEAN; super_class p/Parent$Base). DISPOSITION: this is the
+T-4-REGISTERED residual (PLAN-319 §6: "A same-CU top-level
+superclass never resolves (the extends resolution's same-package
+consult excludes the occurrence's own file): safe-direction;
+registered on parent #264") — the split rule "residuals live on
+parent #264, never fixed in-tier" governs; this tier's
+inherited-member lookup is a NEW MANIFESTATION of the same
+registered class, enumerated per the weakness-disposition law (both
+manifestations named: the ordinary extends lookup, T-4's
+registration; the inherited static-import member lookup, this
+tier). The #264 enumeration comment is posted with the reply citing
+the tracker link.
+
+**Sibling sweep:** every import-string comparison site — WBR
+adjudicateRaw (the collapse + conflict rules), WBU
+singleStaticTypeImportResolution (the co-presence exception),
+TypeImportView's self-filter (scanned-only, unchanged), the
+scanned-import distinct-count (string-based — a single-type import's
+spelling IS its dotted form, so distinct strings are distinct
+declarations; whitespace-stripped duplicates already collapse), the
+extends arm's importedNames consult (distinct-count on strings,
+same argument), WBS's on-demand consult (no import-pair logic).
+resolveDotted's null-on-duplicates keeps the P-k16 shape fail-closed.
+
+**Coverage map (requirement | code | probe/evidence | observed):**
+- A: same-declaration mixed pair collapses | WBR adjudicateRaw
+  identity rules | cell mixedPairSameDeclarationCollapses + P-k27 |
+  (filled at push)
+- A: two statics same declaration collapse | WBR same | cell
+  twoStaticsSameDeclarationCollapse + P-k28 | (filled)
+- A: extends mixed pair proceeds | WBU same-type exception identity
+  | cell extendsMixedPairSameDeclaration + P-k29 | (filled)
+- A: distinct declarations still abstain | WBR/WBU | cell 6c (two
+  distinct members) + cell 6d (same-string different-types) |
+  already pinned
+- A: unresolved scanned beside TYPE abstains | WBR null-identity
+  rule | P-k16's cell 6d analog | (filled)
+- B: single superclass lookup | KindDecision threading,
+  staticImportMemberResolution deleted | cell 27 (the R11-6 pin)
+  unchanged | (filled)
+- C: same-file superclass receipt | no code change | P-k30 + the
+  #264 registration link | (filled)
+
+**Stale prose:** the WBR collapse comments (string-based wording),
+the WBU same-type-exception javadoc (P-k18's string form → the
+identity form), PLAN-320 §2.2/§2.3 rules superseded by §9c, the
+TypeImportView javadoc's string-merge note (the effective list is
+now identity-deduped before the view), the §9b P-k18 receipts
+(supersession noted, not rewritten — history).
