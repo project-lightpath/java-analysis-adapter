@@ -2005,9 +2005,21 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertDoesNotThrow(
         () -> seam("empty-chain-owner", aRoot, "demo.Top$1", "Path"),
         "(1) an unresolvable owner (an anonymous body render) never"
-            + " throws from the guard stack — the empty chain falls"
+            + " throws from the ladder — the empty chain falls"
             + " through to the lower consults (the pre-change"
             + " behavior)");
+    // (1b) the direct-call arm (CodeRabbit round 10, restored after
+    // being lost in a later fold — the bot's round-18 verification
+    // caught the loss): the seam path can return before the guard;
+    // the adapter-level call always reaches the guard stack.
+    Assertions.assertDoesNotThrow(() -> WildcardBindingUniverse
+        .fullUniverseTypeFile(
+            scanner("empty-chain-owner", aRoot),
+            file("empty-chain-owner", aRoot, "demo.Top"),
+            "demo.Top$1", "Path"),
+        "(1b) the direct fullUniverseTypeFile call with the"
+            + " unresolvable level never throws from the guard stack"
+            + " — a removed empty-chain guard fails this arm");
 
     // (2) the enclosing-edge sealed gate: Outer (unpermitted)
     // extends a sealed Base declaring the member X.
