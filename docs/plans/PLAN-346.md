@@ -1341,3 +1341,18 @@ resolveDotted exclusion). Cell 21 arm (9).
 PASS after the baseline refresh (WBU WMC/total 366; the
 permitsListAdmits method-level entry carries the entry loop's
 cost).
+
+## 22. The CodeRabbit ROUND 14 on PR #349 — the resolution row
+
+**CR-r14-1 (WBU:1630, Minor — method-locals in other files block a
+valid same-CU superclass). VALID, fixed.** The other-file namesake
+scan (`samePackageTopLevelNamesakes` — the rung's 7.6 guard)
+excluded only positionally nested types; a method-local class in a
+compact/other file has no enclosing declaration span and counted
+as a top-level namesake, abstaining a valid same-CU hit. Fix: the
+scan excludes `isLocalType` declarations, as the same-file match
+set already does (the round-11 discipline applied to the sibling
+scan). Cell 21 arm (10).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 367).

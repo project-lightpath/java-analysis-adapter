@@ -2248,6 +2248,41 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " classes must not extend sealed classes', the r13-c"
             + " receipt) — the locallyEnclosed form catches what"
             + " isLocalType missed");
+
+    // (10) the round-14 pin: a method-local namesake in another
+    // same-package file (a compact-file shape with no enclosing
+    // declaration span) never blocks a valid same-CU superclass —
+    // the other-file namesake scan excludes locals.
+    Path jRoot = root("other-file-local-namesake");
+    write(jRoot, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(jRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("other-file-local-namesake", jRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(10) the method-local Base in the OTHER package's file has"
+            + " no top-level standing — the same-package namesake"
+            + " scan excludes locals (the 7.6 guard abstained this"
+            + " valid same-CU hit on the pre-fix tree and fails"
+            + " this arm)");
   }
 
   /**

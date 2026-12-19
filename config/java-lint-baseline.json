@@ -158,18 +158,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0c7be2e3d0805cbb67fba27166ec34225cd7de95ea7147de87861058c64a17bf",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-13 metrics (the inferred-permits modifier/locally-enclosed gates and the permits direct-subtype check included)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1df219ba93a269efdae93cac7def22ba1c0c7eb497f23899d9868f4874e6c323",
-        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-13 metrics (the inferred-permits modifier/locally-enclosed gates and the permits direct-subtype check included)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "4245a1c8552bb64456012fd18945d9fd3ee5a7d09f561be463a13ecdbf03fc9d",
         "rationale": "#349: permitsListAdmits \u2014 the round-13 direct-subtype and duplicate-entry disciplines over the permits list; one cohesive list validation pass, the cognitive complexity is the entry loop's cost (the helper extraction already applied; the loop is the minimal form)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "209f6b8171381b68e73572b91de076ecbb0202de787d3cbc4808867d6ffd3b99",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-14 metrics (the other-file local-namesake exclusion included)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "cab155890e4ef003db0ac37111dd6d33c1a731c091f067dffdd562e904e2e702",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, and the block-local/ type-parameter shadow guards \u2014 one seam, reviewed at the #349 round-14 metrics (the other-file local-namesake exclusion included)."
       }
     ],
     "includeTests": false,

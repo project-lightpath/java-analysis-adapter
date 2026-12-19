@@ -148,7 +148,13 @@ final class WildcardBindingUniverse {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (simpleName.equals(type.name()) && !isNested(candidate, type)) {
+        // CodeRabbit round 14: a method-local class in a compact
+        // source file has no enclosing declaration span (isNested
+        // false) but is never a top-level namesake — excluded as
+        // the same-file rung match set already excludes it.
+        if (simpleName.equals(type.name()) && !isNested(candidate, type)
+            && !SourceMetadataScannerTextLayer13.isLocalType(candidate,
+                type)) {
           matches.add(SourceMetadataScanner.typeContaining(
               candidate, type.start()));
         }
