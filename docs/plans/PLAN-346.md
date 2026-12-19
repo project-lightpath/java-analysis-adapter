@@ -183,7 +183,7 @@ consult (both existing, unchanged):
 
 ```java
 TypeResolution sameCu =
-    resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+    resolveSameCompilationUnitUnique(scanner, file, spelling);
 if (sameCu.abstain() || sameCu.resolved() != null) {
   return sameCu;
 }
@@ -222,7 +222,12 @@ unreachable here — the round-1 raw-set design is superseded):
    the JLS 7.6 duplicate-class error; the helper's real-path
    own-file exclusion keeps an aliased declared root of the own
    file from firing, the issue's dedup requirement);
-5. else **HIT**.
+5. **a literal-`$` binary-name collision** (round-5 probe): the
+   match FQN string-equal to a NESTED declaration's rendered
+   containment (`class Top { class Usage {} ... } class Top$Usage
+   {}` — javac: "duplicate class") ⇒ ABSTAIN; the legal
+   no-nested-namesake shape still HITs;
+6. else **HIT**.
 
 **NO static-on-demand guard** (P15): same-CU types are never
 displaced by an import — the single forms clash error-typed
@@ -260,12 +265,14 @@ as the sibling sweep):
    the local variant; probes D generalizes P7 beyond the top-level
    shape; probe A's member variant was a PRE-EXISTING defect of the
    `declaredMemberType` consult, closed here). ⇒ ABSTAIN.
-2. **The 8.1/14.3 ADJACENT-CLASH guard**: two ADJACENT chain levels
-   sharing a simple name (a type nested directly in a same-named
-   type, member or local: probes A/B/C — javac "already defined")
-   make the whole CU error-typed: every resolution through the
-   chain abstains. NON-adjacent name repeats are legal (the
-   immediate-encloser rule) and never fire the guard. ⇒ ABSTAIN.
+2. **The 8.1/14.3 CLASH guard** (round-5 fold: TRANSITIVE, not
+   adjacent-only): a chain level whose simple name duplicates ANY
+   other chain level's name (probes A/B/C — the immediate-encloser
+   shapes; the round-5 probe `class A { class B { class A {} } }` —
+   the transitive shape; javac "already defined" for both) makes the
+   whole CU error-typed: every resolution through the chain
+   abstains. Sibling duplicates (no enclosure relation) never form
+   a chain and never fire the guard. ⇒ ABSTAIN.
 
 These guards run BEFORE every consult (member, inherited,
 own-name) and, through `fullUniverseTypeFileInner`'s early return
@@ -344,16 +351,17 @@ if (isNested(file, enclosingType)
   the same class as the registered unhealthy-walk clear window
   (PLAN-319 §6, the T-6 rung-8 ownership); registered here per the
   weakness-disposition law.
-- **The error-typed-CU guards are PAIR-scoped, not
-  clash-complete** (the fresh-eyes fold's boundary): the
-  generalized cyclic and adjacent-clash guards cover the
-  probe-backed families (self-name bindings; adjacent same-named
-  chain levels); other declaration-clash shapes that make a CU
-  error-typed (non-adjacent clash variants the probes did not
-  reach, field/method-vs-type clashes) are not detected — the
-  resolution can mint an identity over such a CU (a decline at the
-  walk, the safe direction, but a definite identity for T-6's
-  baseline); registered for the kind-gate tier.
+- **The error-typed-CU guards are CHAIN- and BINARY-NAME-scoped,
+  not clash-complete** (the round-5 fold's boundary): the
+  generalized cyclic guard, the chain-duplicate clash guard
+  (transitive), and the rung's binary-name collision guard cover
+  the probe-backed families (self-name bindings; same-named chain
+  levels at any depth; literal-`$` render collisions); other
+  declaration-clash shapes that make a CU error-typed
+  (field/method-vs-type clashes, cross-CU binary-name collisions)
+  are not detected — the resolution can mint an identity over such
+  a CU (a decline at the walk, the safe direction, but a definite
+  identity for T-6's baseline); registered for the kind-gate tier.
 
 - **The one-segment-import blindness in the same-CU rung's import
   guard** (round-3 review, finding 2): a javac-illegal
@@ -509,7 +517,20 @@ the route observable. Zero edits to existing cells.
     NO adjacent clash, ONLY the generalized cyclic guard fires
     (javac: "cyclic inheritance involving Y.X"; main answers hit);
     (F) local L extending the same-CU top-level L (main noneOf).
-    The abstain() assertion fails on main on every arm.
+    (G) TRANSITIVE same-name nesting
+    (`class A { class B { class A { class C extends A {} } } }` —
+    round-5 probe: javac "already defined"; the own-name check would
+    resolve demo.A$B$A over the error-typed CU; an adjacent-only
+    guard passes the clash and fails the arm).
+    (H) the literal-`$` binary-name collision (round-5 probe: a
+    top-level `Top$Usage` beside a nested `Top.Usage` — javac
+    "duplicate class") ⇒ the rung's collision guard abstains; the
+    LEGAL control (no nested Top.Usage) still HITs (pins the
+    guard's narrowness).
+    The abstain() assertions fail on main on every arm (A/C/E/G/H:
+    main or the ungated tree answers HIT; B/D/F: noneOf). RECEIPT
+    CORRECTION (round 5, finding 3): arm C's main answer is HIT
+    (the pre-existing member consult), not noneOf.
 
 RED/GREEN split: the RED arms are the TRUST/verdict flips vs main
 (main's miss answers UNPROVABLE with the marker; main's error-shape
@@ -590,15 +611,29 @@ onto the channels that discriminate:
   implementation matches the plan cell by cell and guard by
   guard; RED/GREEN verified by run on both trees; the pre-push
   blocker was the lint-baseline refresh (§5), folded below.
+- **The round-5 confirmation round (DO-NOT-SHIP 0.88 → folded)**:
+  finding 1 (MAJOR — the adjacent-only clash guard missed
+  TRANSITIVE same-name nesting: `class A { class B { class A {} } }`
+  is also "already defined"; the §2.3 "non-adjacent repeats are
+  legal" claim was empirically false — replaced by the
+  chain-duplicate Set guard), finding 2 (MAJOR — the removed rung
+  cyclic branch's literal-`$` collision is an ERROR shape, not
+  legal Java: the simplification's javadoc claim was empirically
+  false — restored as the rung's binary-name collision guard,
+  with the legal no-nested-namesake control pinned), finding 3
+  (arm C's main-answer receipt corrected), findings 4-5 (the §2.1
+  snippet's stale level parameter, the test javadoc's probe
+  citations). The lint baseline re-refreshed (WMC/total 211 → 214).
 
 ## 4. Probes
 
 The javac probes of record — P1 through P17, then P19 (there is
-no P18), then the fresh-eyes round's A through F — all RAN under
-the pinned 17.0.21.1+2 (§1; P15/P16/P17 were added by the round-1
-review fold, P19 by the round-3 fold, A–F by the fresh-eyes
-fold); the cell fixtures re-assert the same shapes end-to-end
-through the ladder by run.
+no P18), the fresh-eyes round's A through F, and the round-5
+transitive/literal-`$` probes — all RAN under the pinned
+17.0.21.1+2 (§1; P15/P16/P17 were added by the round-1 review
+fold, P19 by the round-3 fold, A–F by the fresh-eyes fold, G/H by
+the round-5 fold); the cell fixtures re-assert the same shapes
+end-to-end through the ladder by run.
 The boundary classes (single-char spelling, prefix/suffix overlap,
 duplicate/first/last declaration positions, the blank-package
 render) are asserted by run in cells 1c/4/11 — never by

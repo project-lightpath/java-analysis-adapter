@@ -908,14 +908,15 @@ final class WildcardBindingUniverse {
    *     form was P7; probes D/E/F generalize it to member and local
    *     levels, closing the pre-existing member-consult self-hit of
    *     probe A as a sibling fix);
-   * <li>the 8.1/14.3 ADJACENT-CLASH guard — two ADJACENT chain
-   *     levels sharing a simple name (a type nested directly in a
-   *     same-named type, member or local: probes A/B/C — "already
-   *     defined") make the whole CU error-typed: every resolution
-   *     through the chain abstains. Non-adjacent name repeats are
-   *     legal (the immediate-encloser rule) and never fire the
-   *     guard.
-   * </ul>
+    * <li>the 8.1/14.3 CLASH guard — a nested type whose simple name
+    *     duplicates ANY enclosing type's name (TRANSITIVE enclosure,
+    *     not merely the immediate encloser: probes A/B/C and the
+    *     round-5 probe {@code class A { class B { class A {} } }} —
+    *     javac "already defined") makes the whole CU error-typed:
+    *     every resolution through the chain abstains. Sibling
+    *     duplicates (no enclosure relation) are legal and never form
+    *     a chain; the same-CU-top-level variant of the clash is the
+    *     rung's binary-name collision guard below.
    */
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
@@ -934,10 +935,16 @@ final class WildcardBindingUniverse {
       // never resolved.
       return TypeResolution.abstainOf();
     }
-    for (int index = 0; index + 1 < chain.size(); index++) {
-      if (chain.get(index).name().equals(chain.get(index + 1).name())) {
-        // The 8.1/14.3 adjacent clash (probes A/B/C): the CU is
-        // error-typed — every resolution through the chain abstains.
+    Set<String> seenNames = new HashSet<>();
+    for (SourceMetadataScannerState.TypeInfo levelType : chain) {
+      // The 8.1/14.3 CLASH guard (probes A/B/C + the round-5
+      // transitive probe): a nested type whose simple name duplicates
+      // ANY enclosing type's name (transitive enclosure, not merely
+      // the immediate encloser) makes the whole CU error-typed
+      // (javac: "already defined") — every resolution through the
+      // chain abstains. Sibling duplicates (no enclosure) are legal
+      // and never reach a chain.
+      if (!seenNames.add(levelType.name())) {
         return TypeResolution.abstainOf();
       }
     }
@@ -1116,15 +1123,14 @@ final class WildcardBindingUniverse {
    * <p>Self-matches are structurally UNREACHABLE: the lexical rung's
    * GENERALIZED CYCLIC guard (upstream, probes D/E/F) abstains every
    * spelling equal to the occurrence level's own simple name before
-   * this rung runs, and a nested level's dotted containing name
-   * never equals a top-level match's package-qualified name —
-   * receipt: a top-level type literally named {@code Top$Usage}
-   * renders string-equal to a NESTED level's {@code $}-form render
-   * (the literal-{@code $} collision), so the rung's match set can
-   * still contain the match a nested level's render WOULD collide
-   * with — the collision is legal Java (distinct types) and the hit
-   * is javac-correct; only the self-shape is error-typed and that is
-   * guarded upstream.
+   * this rung runs. The LITERAL-${@code $} BINARY-NAME COLLISION is
+   * its own error shape (round-5 probe): a top-level type literally
+   * named {@code Top$Usage} renders string-equal to a NESTED
+   * {@code Top.Usage}'s {@code $}-form render — javac rejects the
+   * pair ("duplicate class", the binary names coincide) — so the
+   * rung ABSTAINS when the match FQN equals any NESTED declaration's
+   * rendered containment; with no nested namesake the hit is
+   * javac-correct and flows.
    *
    * <p>The guard order:
    * <ol>
@@ -1191,6 +1197,19 @@ final class WildcardBindingUniverse {
     }
     if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
       return TypeResolution.abstainOf();
+    }
+    // The literal-$ binary-name collision (round-5 probe): the match
+    // FQN string-equal to a NESTED declaration's rendered containment
+    // means the two spellings collide in binary names — javac rejects
+    // the pair ("duplicate class"), the CU is error-typed, the rung
+    // abstains (the legal no-nested-namesake shape still hits).
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (isNested(file, type)
+          && matchFqn.equals(SourceMetadataScanner.typeContaining(
+              file, type.start()))) {
+        return TypeResolution.abstainOf();
+      }
     }
     return TypeResolution.hitOf(new ResolvedType(file, matchFqn));
   }

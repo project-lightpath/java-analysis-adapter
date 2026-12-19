@@ -23,8 +23,10 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code lexicalScopeType} (after the inherited consult — P6a/P6b:
  * an inherited member of the spelling beats the own name).
  *
- * <p>The javac probe receipts (P1–P19, pinned 17.0.21.1+2, PLAN-346
- * §1) ground every ordering and guard: same-CU types rank above
+ * <p>The javac probe receipts (P1–P17, P19, and the fresh-eyes
+ * A–F plus the round-5 transitive/literal-$ probes, pinned
+ * 17.0.21.1+2, PLAN-346 §1/§3-errata) ground every ordering and
+ * guard: same-CU types rank above
  * single-type imports (JLS 6.4.1); the single-form import
  * co-presences are error-typed (7.5.1/7.5.3 — ABSTAIN, never
  * resolve either side; the P13 self-import exemption excepted);
@@ -845,8 +847,10 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertTrue(
         abstains(cRoot, "demo.Top", "demo.Top$Usage$1Usage", "Usage"),
         "probe C: a local class named same as its enclosing member"
-            + " type is error-typed — the own-name check abstains,"
-            + " never resolves the enclosing member");
+            + " type is error-typed — the clash guard abstains before"
+            + " the consults (main answered HIT:demo.Top$Usage through"
+            + " the pre-existing member consult, the probe-A defect"
+            + " class)");
 
     // Probe D: a LOCAL class extends ITSELF (no namesake anywhere).
     Path dRoot = root("cyclic-local");
@@ -905,6 +909,74 @@ final class WildcardSameCompilationUnitExtendsTest {
         "probe F: a local class extending the same-CU top-level"
             + " namesake of its own name is CYCLIC (javac binds the"
             + " local itself) — the generalized guard abstains");
+
+    // Probe G (round 5): TRANSITIVE same-name nesting —
+    // `class A { class B { class A {} } }` is error-typed (javac:
+    // "already defined"; NOT merely the immediate-encloser rule).
+    // The own-name check would resolve demo.A$B$A over the
+    // error-typed CU; the clash guard (any chain duplicate) abstains.
+    Path gRoot = root("clash-transitive");
+    write(gRoot, "demo/A.java",
+        "package demo;\n"
+            + "class A {\n"
+            + "  class B {\n"
+            + "    class A {\n"
+            + "      class C extends A {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(gRoot, "demo.A", "demo.A$B$A$C", "A"),
+        "probe G: a nested type whose name duplicates a TRANSITIVE"
+            + " enclosing type's name makes the CU error-typed"
+            + " (javac: 'already defined') — the chain-duplicate guard"
+            + " abstains; an adjacent-only guard passes the clash and"
+            + " fails this arm");
+
+    // Probe H (round 5): the literal-$ BINARY-NAME COLLISION — a
+    // top-level type literally named Top$Usage beside a NESTED
+    // Top.Usage: javac rejects the pair ("duplicate class"). The
+    // rung's match FQN equals the nested render ⇒ abstain; the LEGAL
+    // control (no nested Top.Usage) still hits.
+    Path hRoot = root("clash-literal-dollar");
+    write(hRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Usage {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "  class Inner extends Top$Usage {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$Usage {\n}\n");
+    Assertions.assertTrue(
+        abstains(hRoot, "demo.Top", "demo.Top$Inner", "Top$Usage"),
+        "probe H: a top-level Top$Usage beside a nested Top.Usage"
+            + " collides in binary names (javac: 'duplicate class')"
+            + " — the rung's collision guard abstains, never resolves"
+            + " the error-typed pair");
+
+    Path hControlRoot = root("clash-literal-dollar-control");
+    write(hControlRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Inner extends Top$Usage {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$Usage {\n}\n");
+    Assertions.assertEquals("demo.Top$Usage",
+        resolvedDeclaredName(
+            scanner("clash-literal-dollar-control", hControlRoot),
+            file("clash-literal-dollar-control", hControlRoot, "demo.Top"),
+            "demo.Top$Inner", "Top$Usage"),
+        "the LEGAL control: with no nested Top.Usage the literal-$"
+            + " name is an ordinary same-CU top-level type — the rung"
+            + " hits (an over-broad collision guard abstains and"
+            + " fails this arm)");
   }
 
   /**
