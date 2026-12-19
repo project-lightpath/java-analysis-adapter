@@ -1356,3 +1356,38 @@ scan). Cell 21 arm (10).
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 367).
+
+## 23. The CodeRabbit ROUND 15 on PR #349 — the resolution rows
+
+**CR-r15-1 (WBU:1899, Minor — resolve explicit permits entries
+outside the current file). VALID, fixed.** Explicit permits entries
+resolve against the DECLARED universe (the own file first, then the
+same-package walked sources — the r15-1 receipt compiles clean);
+only the inferred form stays same-file. An unresolvable entry
+rejects the list (fail-closed).
+
+**CR-r15-2 (WBU:1913, Minor — accept class implementors in a
+sealed interface's permits list). VALID, fixed.** A CLASS entry's
+header checks BOTH extends and implements (the r15-2 receipt: a
+sealed interface's permits list admits `final class Other
+implements Base`); an INTERFACE entry checks extends only. The
+debug bisect also found and fixed a latent bug: `namesInClause`
+reused `clauseEnd`, whose implements-before-extends malformed-order
+guard rejected EVERY legal class-implements read — the clause end
+is now computed directly (body brace / positional permits / header
+end).
+
+**CR-r15-3 (WBU:1922, Minor — the required modifier on every
+permitted class). VALID, fixed.** Each resolved permitted CLASS
+must carry final/sealed/non-sealed (the r15-3 receipt: one plain
+permitted subclass rejects the whole list); the occurrence's own
+modifier check remains.
+
+**CR-r15-4 (test:2192, Minor — the inferred-permits positive
+control). VALID, fixed.** Cell 21 arm (14): arm (7)'s fixture with
+`final class Usage` — SHADOWED (a blanket rejection of
+permits-omitting superclasses abstains and fails the arm).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 383; the
+permitsListAdmits method entry).

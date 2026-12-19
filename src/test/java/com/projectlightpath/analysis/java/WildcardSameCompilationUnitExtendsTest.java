@@ -2283,6 +2283,113 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " scan excludes locals (the 7.6 guard abstained this"
             + " valid same-CU hit on the pre-fix tree and fails"
             + " this arm)");
+
+    // (11) the round-15 cross-file explicit entry.
+    Path kRoot = root("permits-cross-file");
+    write(kRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(kRoot, "demo/Other.java",
+        "package demo;\n"
+            + "final class Other extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-cross-file", kRoot, "demo.Usage", "Path").verdict(),
+        "(11) an explicit permits entry may live in ANOTHER same-package"
+            + " file (the r15-1 receipt compiles clean) — the entry"
+            + " resolves against the declared universe and the valid"
+            + " Usage-to-Base edge supplies Base.Path (a same-file-only"
+            + " resolution rejects Other and fails this arm)");
+
+    // (12) the round-15 interface-implementor entry.
+    Path lRoot = root("permits-interface-implementor");
+    write(lRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-sealed interface"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Other implements Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-interface-implementor", lRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(12) a sealed INTERFACE's permits list admits class IMPLEMENTORS"
+            + " (the r15-2 receipt compiles clean) — the class entry"
+            + " Other checks implements, so the valid Usage edge"
+            + " supplies Base.Path (an extends-only check rejects the"
+            + " list and fails this arm)");
+
+    // (13) the round-15 per-entry modifier: one plain permitted class
+    // rejects the whole list.
+    Path mRoot = root("permits-plain-entry");
+    write(mRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Other extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-plain-entry", mRoot, "demo.Usage", "Path").verdict(),
+        "(13) a permitted CLASS lacking the sealed-hierarchy modifier"
+            + " rejects the whole list (javac: 'sealed, non-sealed or"
+            + " final modifiers expected', the r15-3 receipt) — the"
+            + " per-entry modifier check (an occurrence-only check"
+            + " accepts the list and fails this arm)");
+
+    // (14) the round-15 inferred-permits POSITIVE control: arm (7)
+    // with `final class Usage` — distinguishes the modifier check
+    // from blanket rejection of permits-omitting sealed superclasses.
+    Path nRoot = root("inferred-permits-final");
+    write(nRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Allowed extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("inferred-permits-final", nRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(14) the inferred-permits positive control: an otherwise"
+            + " eligible final subclass of a permits-omitting sealed"
+            + " Base still resolves (a blanket rejection of"
+            + " permits-omitting superclasses abstains and fails"
+            + " this arm)");
   }
 
   /**

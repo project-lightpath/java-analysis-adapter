@@ -591,7 +591,7 @@ final class WildcardBindingUniverse {
     // receipt). The permits check rides the positionally-read
     // header; the non-sealed and final-superclass shapes are legal
     // (no permits clause) and never abstain.
-    if (!sealedPermitsOccurrence(file, level, resolved)) {
+    if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
@@ -1465,7 +1465,7 @@ final class WildcardBindingUniverse {
     if (!compatibleSuperclassKind(
             declarationKind(file, enclosingDeclared),
             typeKind(superResolution.resolved()))
-        || !sealedPermitsOccurrence(file, enclosingDeclared,
+        || !sealedPermitsOccurrence(scanner, file, enclosingDeclared,
             superResolution.resolved())) {
       return TypeResolution.abstainOf();
     }
@@ -1674,6 +1674,7 @@ final class WildcardBindingUniverse {
    * consult's registered kind-gaps family.
    */
   private static boolean sealedPermitsOccurrence(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved) {
@@ -1731,8 +1732,8 @@ final class WildcardBindingUniverse {
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
-    return permitsListAdmits(superHeader, permitsIndex, close, level,
-        file, resolved);
+    return permitsListAdmits(scanner, superHeader, permitsIndex, close,
+        level, file, resolved);
   }
 
   /**
@@ -1745,8 +1746,8 @@ final class WildcardBindingUniverse {
    * (round 11 — `permits Usage, demo.Usage` is "invalid permits
    * clause").
    */
-  private static boolean permitsListAdmits(String superHeader,
-      int permitsIndex, int close, String level,
+  private static boolean permitsListAdmits(SourceMetadataScanner scanner,
+      String superHeader, int permitsIndex, int close, String level,
       SourceMetadataScannerState.SourceFile file, ResolvedType resolved) {
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
@@ -1782,7 +1783,7 @@ final class WildcardBindingUniverse {
       // "invalid permits clause" — an entry naming an unrelated
       // class rejects the whole list); an unresolvable entry
       // likewise rejects (fail-closed).
-      if (!permitsEntryExtends(file, resolved, topLevel,
+      if (!permitsEntryExtends(scanner, file, resolved, topLevel,
           enclosingRenders, entry)) {
         return false;
       }
@@ -1884,12 +1885,20 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when one permits entry resolves to a declaration in the
-   * file whose extends clause names the sealed superclass (a direct
-   * subtype — CodeRabbit round 13, the r13-b receipt). Fail-closed:
-   * an unresolvable entry rejects the list.
+   * True when one permits entry resolves to a declaration whose
+   * supertype clause names the sealed superclass (a direct subtype —
+   * CodeRabbit rounds 13-15): a CLASS entry's header checks BOTH
+   * extends and implements (a sealed INTERFACE's permits list admits
+   * class implementors, the r15-2 receipt); an INTERFACE entry
+   * checks extends. The entry resolves against the DECLARED
+   * universe — the same file first, then the same-package walked
+   * sources (explicit permits are cross-file, the r15-1 receipt;
+   * only the inferred form is same-file). Each resolved permitted
+   * CLASS must also carry the sealed-hierarchy modifier (the
+   * r15-3 receipt). Fail-closed: an unresolvable entry rejects.
    */
   private static boolean permitsEntryExtends(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       ResolvedType resolved,
       String topLevelReading,
@@ -1901,33 +1910,110 @@ final class WildcardBindingUniverse {
     String superSimpleName =
         resolved.declaredName().substring(lastDelimiter + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      String render = SourceMetadataScanner.typeContaining(file,
-          type.start());
-      boolean matches = render.equals(topLevelReading)
-          || (entry.indexOf('.') < 0
-              && enclosingRenders.stream().anyMatch(
-                  enclosing -> render.equals(enclosing + "$" + entry)));
-      if (!matches || locallyEnclosed(file, type)) {
-        continue;
+    for (SourceMetadataScannerState.SourceFile candidate
+        : permitsEntrySources(scanner, file)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String render = SourceMetadataScanner.typeContaining(candidate,
+            type.start());
+        boolean matches = render.equals(topLevelReading)
+            || (entry.indexOf('.') < 0
+                && enclosingRenders.stream().anyMatch(
+                    enclosing -> render.equals(enclosing + "$" + entry)));
+        if (!matches || locallyEnclosed(candidate, type)) {
+          continue;
+        }
+        String header = SourceMetadataScanner.maskStringLiterals(
+            headerAtDeclaration(candidate, type.start()));
+        if (!entrySupertypeNamesHeader(header, superSimpleName,
+            superDotted, type.kind())) {
+          return false;
+        }
+        if ("class".equals(type.kind())
+            && !java.util.regex.Pattern.compile(
+                "(?<![\\p{javaJavaIdentifierPart}])(final|sealed"
+                    + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
+                .matcher(SourceMetadataScanner.maskStringLiterals(
+                    declarationPrefix(candidate, type.start()))).find()) {
+          return false;
+        }
+        return true;
       }
-      String header = SourceMetadataScanner.maskStringLiterals(
-          headerAtDeclaration(file, type.start()));
-      int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
-      if (extendsIndex < 0) {
-        return false;
-      }
-      int end = clauseEnd(header, extendsIndex);
-      if (end < 0 || end <= extendsIndex + "extends".length()) {
-        return false;
-      }
-      List<String> names = SourceMetadataScanner.typeNames(
-          header.substring(extendsIndex + "extends".length(), end));
-      return names.contains(superSimpleName)
-          || names.contains(superDotted);
     }
     return false;
+  }
+
+  /**
+   * The entry-resolution sources (round 15): the occurrence's own
+   * file first, then the same-package walked sources.
+   */
+  private static List<SourceMetadataScannerState.SourceFile> permitsEntrySources(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    List<SourceMetadataScannerState.SourceFile> sources =
+        new ArrayList<>();
+    sources.add(file);
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (!samePhysicalFile(walked, file)
+          && walked.packageName().equals(file.packageName())) {
+        sources.add(walked);
+      }
+    }
+    return sources;
+  }
+
+  /**
+   * True when a header's supertype clause names the sealed
+   * superclass: a CLASS header checks BOTH extends and implements
+   * (the r15-2 receipt); an INTERFACE header checks extends only.
+   */
+  private static boolean entrySupertypeNamesHeader(String header,
+      String superSimpleName, String superDotted, String kind) {
+    boolean names = namesInClause(header, "extends", superSimpleName,
+        superDotted);
+    if (names) {
+      return true;
+    }
+    return "class".equals(kind)
+        && namesInClause(header, "implements", superSimpleName,
+            superDotted);
+  }
+
+  /**
+   * True when one keyword clause's names contain either spelling.
+   * The clause end is the body brace, a positional permits clause,
+   * or the header end — the EXTENDS-only malformed-order logic of
+   * {@link #clauseEnd} does not apply to the implements clause (an
+   * implements-before-extends check inside clauseEnd would reject
+   * every legal class-implements read, the round-15 debug receipt).
+   */
+  private static boolean namesInClause(String header, String keyword,
+      String simpleName, String dottedName) {
+    int keywordIndex = topLevelKeywordIndex(header, keyword, 0);
+    if (keywordIndex < 0) {
+      return false;
+    }
+    int permitsIndex = positionalPermitsIndex(header, keywordIndex);
+    int end = header.length();
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = keywordIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = index;
+        break;
+      }
+    }
+    if (permitsIndex >= 0 && permitsIndex < end) {
+      end = permitsIndex;
+    }
+    if (end <= keywordIndex + keyword.length()) {
+      return false;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(keywordIndex + keyword.length(), end));
+    return names.contains(simpleName) || names.contains(dottedName);
   }
 
   /**
