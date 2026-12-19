@@ -892,145 +892,82 @@ final class WildcardBindingUniverse {
     return resolveSamePackageUnique(scanner, file, spelling);
   }
 
-  /**
-   * True when a LOCAL class named the spelling is in scope at the
-   * occurrence level's extends clause (the block-local shadow,
-   * CodeRabbit round 1 on #349): declared positionally before the
-   * occurrence (its {@code TypeInfo.start()} — nothing can be
-   * declared between a type's start and its extends clause) inside
-   * a method, constructor, or initializer block whose span contains
-   * the occurrence (JLS 6.3: a local class is in scope from its
-   * declaration to the end of the enclosing block — an enclosing
-   * METHOD of a nested local-class method counts, its span covers
-   * the nested body). A local in a different scope does not shadow.
+          /**
+   * True when a LOCAL class named the spelling shadows the candidates
+   * BELOW the inner level at the occurrence's extends clause (the
+   * block-local shadow, CodeRabbit rounds 1+3 on #349): declared
+   * positionally before the occurrence (nothing can be declared
+   * between a type's start and its extends clause), positioned in the
+   * band between the outer and inner chain levels (the scope order
+   * javac consults at the transition), and IN SCOPE — its immediately
+   * enclosing block (JLS 6.3) still open at the occurrence. A local
+   * in a different method, a closed block, or below the occurrence
+   * never fires; chain levels are excluded (a chain level named the
+   * spelling is the own-name candidate, never a sibling shadow — the
+   * cell-8a receipt). The block-span form is scope-kind-blind: method,
+   * constructor, and initializer-block locals all model through their
+   * enclosing braces.
    */
-  private static boolean blockLocalShadowInScope(
+  private static boolean blockLocalShadowBetween(
       SourceMetadataScannerState.SourceFile file,
-      List<SourceMetadataScannerState.TypeInfo> chain,
-      String spelling) {
-    if (chain.isEmpty()) {
-      return false;
-    }
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      String spelling,
+      List<SourceMetadataScannerState.TypeInfo> chain) {
     int occurrence = chain.get(0).start();
     Set<Integer> chainStarts = new HashSet<>();
     for (SourceMetadataScannerState.TypeInfo level : chain) {
       chainStarts.add(level.start());
     }
-    // METHODS and CONSTRUCTORS share the MethodInfo convention
-    // (end() points PAST the opening brace — the methodContains
-    // contract). The INITIALIZER-BLOCK shape is approximated through
-    // the chain: when a chain level is a local class OUTSIDE every
-    // method/constructor scope, its enclosing construct is an
-    // initializer block whose span is not modeled — abstain on any
-    // non-chain local namesake positionally before the occurrence
-    // within the enclosing type's body (over-abstains the
-    // cross-block shapes — the registered residual, the safe
-    // direction; the #349 review's initblk receipt).
-    String masked = SourceMetadataScannerFileExtracts.of(file)
-        .literalMaskedSource();
-    List<SourceMetadataScannerState.MethodInfo> methodScopes =
-        new ArrayList<>(SourceMetadataScanner.methods(file));
-    methodScopes.addAll(
-        SourceMetadataScannerTextLayer11.extractConstructors(file, masked));
-    for (SourceMetadataScannerState.MethodInfo scope : methodScopes) {
-      if (SourceMetadataScanner.methodContains(file, scope, occurrence)
-          && localNamesakeBefore(file, scope, occurrence, spelling,
-              chainStarts, true)) {
-        return true;
-      }
-    }
-    return initializerBlockShadowInScope(file, chain, chainStarts,
-        occurrence, spelling, methodScopes);
-  }
-
-  /**
-   * The INITIALIZER-BLOCK arm of the block-local shadow guard: a
-   * chain level that is a local class OUTSIDE every method/ctor
-   * scope sits in an initializer block whose span is not modeled —
-   * abstain on any non-chain local namesake positionally before the
-   * occurrence within the enclosing type's body (over-abstains the
-   * cross-block shapes — the registered residual, the safe
-   * direction; the #349 review's initblk receipt).
-   */
-  private static boolean initializerBlockShadowInScope(
-      SourceMetadataScannerState.SourceFile file,
-      List<SourceMetadataScannerState.TypeInfo> chain,
-      Set<Integer> chainStarts,
-      int occurrence,
-      String spelling,
-      List<SourceMetadataScannerState.MethodInfo> methodScopes) {
-    for (int index = 0; index < chain.size(); index++) {
-      SourceMetadataScannerState.TypeInfo level = chain.get(index);
-      if (!SourceMetadataScannerTextLayer13.isLocalType(file, level)
-          || insideAnyMethodScope(file, methodScopes, level.start())) {
-        continue;
-      }
-      SourceMetadataScannerState.TypeInfo enclosing =
-          index + 1 < chain.size() ? chain.get(index + 1) : null;
-      if (enclosing == null) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        if (spelling.equals(type.name())
-            && !chainStarts.contains(type.start())
-            && SourceMetadataScannerTextLayer13.isLocalType(file, type)
-            && !insideAnyMethodScope(file, methodScopes, type.start())
-            && enclosing.start() < type.start()
-            && type.start() < occurrence
-            && occurrence < enclosing.end()) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  /** True when the offset sits inside any method/constructor scope. */
-  private static boolean insideAnyMethodScope(
-      SourceMetadataScannerState.SourceFile file,
-      List<SourceMetadataScannerState.MethodInfo> scopes, int offset) {
-    for (SourceMetadataScannerState.MethodInfo scope : scopes) {
-      if (SourceMetadataScanner.methodContains(file, scope, offset)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * True when a LOCAL class named the spelling is declared inside
-   * the scope, positionally before the occurrence. The containment
-   * test follows the scope's MethodInfo convention:
-   * {@code methodScope} ⇒ {@code methodContains} (end() past the
-   * opening brace); otherwise the manual span (the initializer
-   * block's end() is the closing brace + 1).
-   */
-  private static boolean localNamesakeBefore(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.MethodInfo scope,
-      int occurrence,
-      String spelling,
-      Set<Integer> chainStarts,
-      boolean methodScope) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      // CHAIN LEVELS ARE EXCLUDED (the cell-8a regression): a chain
-      // level named the spelling is the ENCLOSING own-name candidate
-      // (resolved by the own-name check or the member consult),
-      // never a sibling shadow.
-      if (spelling.equals(type.name())
-          && !chainStarts.contains(type.start())
-          && SourceMetadataScannerTextLayer13.isLocalType(file, type)
-          && scope.start() <= type.start() && type.start() < occurrence
-          && (methodScope
-              ? SourceMetadataScanner.methodContains(file, scope,
-                  type.start())
-              : type.start() < scope.end())) {
+      if (!spelling.equals(type.name())
+          || chainStarts.contains(type.start())
+          || !SourceMetadataScannerTextLayer13.isLocalType(file, type)
+          || type.start() >= occurrence
+          || !(outerLevel.start() < type.start()
+              && type.start() < outerLevel.end())
+          || (innerLevel.start() < type.start()
+              && type.start() < innerLevel.end())) {
+        continue;
+      }
+      int[] block = innermostEnclosingBlock(file, type.start());
+      if (block != null && block[0] < occurrence && occurrence < block[1]) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The immediately enclosing block span of an offset (JLS 6.3 — the
+   * local class's scope is the remainder of this block): the
+   * innermost unclosed {@code {} opener before the offset, brace
+   * matched on the comment-stripped, literal-masked source.
+   */
+  private static int[] innermostEnclosingBlock(
+      SourceMetadataScannerState.SourceFile file, int offset) {
+    String source = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
+    java.util.ArrayDeque<Integer> openers = new java.util.ArrayDeque<>();
+    for (int index = 0; index < offset && index < source.length(); index++) {
+      char character = source.charAt(index);
+      if (character == '{') {
+        openers.push(index);
+      } else if (character == '}' && !openers.isEmpty()) {
+        openers.pop();
+      }
+    }
+    if (openers.isEmpty()) {
+      return null;
+    }
+    int open = openers.peek();
+    int close = SourceMetadataScannerTextLayer05.matchingDelimiter(
+        source, open, '{', '}');
+    if (close < 0) {
+      return null;
+    }
+    return new int[] {open, close};
   }
 
   /**
@@ -1056,55 +993,6 @@ final class WildcardBindingUniverse {
     }
     return false;
   }
-
-  /**
-   * The LEXICAL rung (P4/P6/P8/P11b): the declaring level's
-   * ENCLOSING chain's in-scope member types — each enclosing level's
-   * declared members (unique; duplicates ABSTAIN — the deliberate
-   * fail-closed divergence from the reference, PLAN-319 §2.3(ii)),
-   * then its single-level inherited members — and, for a NESTED
-   * enclosing level, the level's OWN SIMPLE NAME (#346: javac binds
-   * the enclosing type per JLS 6.4.1/6.3; consulted AFTER the
-   * inherited member — P6a/P6b: an inherited member of the spelling
-   * is an inner scope over the own name, so the inherited consult's
-   * hit or abstention returns first). The level itself is never
-   * consulted for members (P6 — the own-body members are not in
-   * scope at the extends clause; the cyclic shape abstains through
-   * the unresolvable superclass arm below). No import or namesake
-   * guard on the own-name hit (P12/P14: the nested declaration is an
-   * inner scope over any import or same-package top-level namesake —
-   * legal Java, the nested name wins; symmetric with the unguarded
-   * member consult, P4's decoy discipline). A TOP-LEVEL enclosing
-   * level's own name is NOT consulted here — it flows through the
-    * guarded same-CU rung instead (the 7.5.1 co-presence with a
-    * single-type import is an error-typed shape there).
-    *
-    * <p>Two ERROR-TYPED-CU guards run FIRST (the fresh-eyes and
-    * round-5/6 rounds on #346, probes A–F plus the round-5/6 probe
-    * families, pinned Temurin 17.0.21.1+2):
-    * <ul>
-    * <li>the GENERALIZED CYCLIC guard — an extends spelling equal to
-    *     the occurrence level's OWN simple name binds the level
-    *     ITSELF at its own extends clause (its own name is its
-    *     innermost scope there) for every nesting kind: javac answers
-    *     "cyclic inheritance" even when a legal same-CU top-level
-    *     namesake exists (probes E/F — the top-level string-identity
-    *     form was P7; probes D/E/F generalize it to member and local
-    *     levels, closing the pre-existing member-consult self-hit of
-    *     probe A as a sibling fix);
-    * <li>the 8.1/14.3 CLASH guard — a declared type positionally
-    *     inside a SAME-NAMED declared type (member, local,
-    *     TRANSITIVE, interface-member, enum-member, or across an
-    *     ANONYMOUS body — probes A/B/C, the round-5 transitive probe,
-    *     the round-6 anonymous-enclosed probe; javac "already
-    *     defined") makes the whole CU error-typed: every resolution
-    *     in the file abstains (see
-    *     {@link #fileDeclaresEnclosedNameClash}). Sibling duplicates
-    *     (no enclosure relation) are legal and never fire it; the
-    *     same-CU-top-level binary-name variant of the clash is the
-    *     rung's collision guard below.
-    * </ul>
-    */
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -1135,19 +1023,6 @@ final class WildcardBindingUniverse {
       // and never fire it. Every resolution in the file abstains.
       return TypeResolution.abstainOf();
     }
-    if (blockLocalShadowInScope(file, chain, spelling)) {
-      // The BLOCK-LOCAL SHADOW guard (CodeRabbit round 1 on #349):
-      // a local class named the spelling, declared positionally
-      // before the occurrence in a method, constructor, or
-      // initializer block whose span contains the occurrence,
-      // SHADOWS every outer candidate at the extends clause (the
-      // CR-1a javap receipt: javac binds demo.Top$1Base) — the
-      // resolution abstains (a local has no canonical name; the
-      // T-6 identity channel abstains correctly). A local in a
-      // DIFFERENT scope does not shadow (the CR-1b control) and the
-      // resolution proceeds.
-      return TypeResolution.abstainOf();
-    }
     for (int index = 1; index < chain.size(); index++) {
       SourceMetadataScannerState.TypeInfo enclosingType = chain.get(index);
       String enclosingDeclared =
@@ -1174,6 +1049,23 @@ final class WildcardBindingUniverse {
         return TypeResolution.hitOf(
             new ResolvedType(file, enclosingDeclared,
                 enclosingType.start()));
+      }
+      // The BLOCK-LOCAL SHADOW at the scope TRANSITION (CodeRabbit
+      // rounds 1+3 on #349): a local class named the spelling,
+      // declared positionally before the occurrence, positioned
+      // between this level and the next enclosing one, and IN SCOPE
+      // at the occurrence (its immediately enclosing block still
+      // open there — JLS 6.3), shadows the next level's members and
+      // everything below (the imports and the same-CU rung). The
+      // per-transition placement preserves the inner-scope order:
+      // this level's members, inherited members, and own name were
+      // all consulted FIRST (a nearer member preempts the outer
+      // local — the round-3 finding; a closed-block local is out of
+      // scope and never fires — likewise).
+      if (index + 1 < chain.size()
+          && blockLocalShadowBetween(file, chain.get(index + 1),
+              enclosingType, spelling, chain)) {
+        return TypeResolution.abstainOf();
       }
     }
     return TypeResolution.noneOf();

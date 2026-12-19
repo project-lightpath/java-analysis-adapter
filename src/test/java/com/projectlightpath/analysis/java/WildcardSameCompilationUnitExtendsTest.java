@@ -1370,6 +1370,120 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 15 — the CodeRabbit round-3 scope-precision cells: the
+   * CLOSED-BLOCK control (a local whose immediately enclosing block
+   * closed before the occurrence is OUT OF SCOPE — JLS 6.3 — and the
+   * import resolution proceeds) and the NEARER-MEMBER precedence (a
+   * member type on the inner enclosing level preempts the outer
+   * method-local — JLS 6.4.1 inner-first — the per-transition
+   * placement lets the member consult run first) plus the
+   * local-beats-member interleaving pin (the method-local is INNER to
+   * the outer level's members — the transition abstains before the
+   * outer member consult).
+   */
+  @Test
+  void blockLocalShadowScopePrecision() throws IOException {
+    // CR-r3a: the closed-block control — the local Base's block
+    // closed before L: out of scope at Usage; the import resolves.
+    Path aRoot = root("shadow-closed-block");
+    write(aRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Top {\n"
+            + "  void m() {\n"
+            + "    {\n"
+            + "      class Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("shadow-closed-block", aRoot, "demo.Top$1L$Usage", "Path")
+            .verdict(),
+        "the closed-block control: a local Base whose immediately"
+            + " enclosing block closed before the occurrence is OUT OF"
+            + " SCOPE (JLS 6.3) — the import resolution proceeds (the"
+            + " round-1 method-scoped form abstained this legal shape;"
+            + " the block-span form does not)");
+
+    // CR-r3b: the NEARER-MEMBER precedence — L's member Base beats
+    // the outer method-local Base (JLS 6.4.1 inner-first).
+    Path bRoot = root("shadow-nearer-member");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Base {\n"
+            + "        public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "      }\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Top$1L$Base",
+        resolvedDeclaredName(scanner("shadow-nearer-member", bRoot),
+            file("shadow-nearer-member", bRoot, "demo.Top"),
+            "demo.Top$1L$Usage", "Base"),
+        "the NEARER member preempts the outer local (JLS 6.4.1"
+            + " inner-first): L's member Base resolves before the"
+            + " block-local transition abstains — the per-transition"
+            + " placement preserves the member consult's precedence");
+
+    // CR-r3c: the local-beats-member interleaving pin — the
+    // method-local Base is INNER to Top's member Base; the
+    // transition abstains BEFORE the outer member consult.
+    Path cRoot = root("shadow-local-beats-member");
+    write(cRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Base {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(cRoot, "demo.Top", "demo.Top$1L$Usage", "Base"),
+        "the interleaving pin: the method-local Base is INNER to"
+            + " Top's member Base (JLS 6.4.1 — the local shadows the"
+            + " outer member); the transition abstains BEFORE the"
+            + " outer member consult — a member-first ordering would"
+            + " resolve demo.Top$Base (the WRONG superclass) and"
+            + " fail this arm");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */

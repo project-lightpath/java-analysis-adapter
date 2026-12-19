@@ -908,3 +908,41 @@ lanes); java-lint PASS after the baseline reconciliation (the
 WBU class-level pair at WMC/total 264 and the
 enclosingInheritedScopeType method-level successor carried with
 updated rationales; six stale fingerprints removed).
+
+## 10. The CodeRabbit ROUND 3 on PR #349 — the resolution rows
+
+**CR-r3a (WBU:1028, Minor — check the local's BLOCK, not only its
+method). VALID, fixed.** A local whose immediately enclosing block
+CLOSED before the occurrence is out of scope (JLS 6.3) — the
+round-1 method-scoped guard abstained the legal shape. Fix (with
+CR-r3b, one redesign): the guard's scope test became the BLOCK SPAN
+— the local's immediately enclosing block
+(`innermostEnclosingBlock`: the innermost unclosed `{` before the
+declaration, brace-matched on the comment-stripped,
+literal-masked source) must still be open at the occurrence. The
+methods()/extractConstructors/initializer-block machinery is
+REPLACED by the block-span form (scope-kind-blind: method,
+constructor, and initializer-block locals all model through their
+braces).
+
+**CR-r3b (WBU:1138, Minor — do not let an outer local preempt a
+nearer member). VALID, fixed.** `void m() { class Base {} class L {
+class Base {} class Usage extends Base {} } }` — javac binds L.Base
+(JLS 6.4.1 inner-first); the round-1 top-of-method guard abstained
+before the member lookup. Fix: the guard moved to the scope
+TRANSITION — after each level's member/inherited/own-name consults
+return without a hit, the transition to the NEXT level checks the
+block-local band (positioned between the levels, in scope at the
+occurrence) before the outer level's consults run. The placement
+preserves the full javac scope order: L's members → L's inherited →
+L's own name → the method-block locals (inner to Top's members) →
+Top's members → ... → the imports and the same-CU rung. Cell 15
+pins all three: the closed-block control (SHADOWED via the import),
+the nearer-member precedence (resolves demo.Top$1L$Base), and the
+local-beats-member interleaving (the transition abstains BEFORE
+Top's member consult).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips across all
+lanes); java-lint PASS after the baseline refresh (the WBU
+class-level pair at the round-3 metrics; the two stale round-2
+fingerprints removed).

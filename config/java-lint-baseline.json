@@ -148,13 +148,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "531441403e1352a18ea1e2b04d186eff3a8c5d7f9f1d6de1a6827412cb11f117",
-        "rationale": "#319/#349: the rung-4 walk, the positional permits family, the extends-spelling resolution, the error-typed-CU guards, and the block-local shadow guard landed in WildcardBindingUniverse. #349 (the #346 CR rounds): WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the same-CU rung, the error-typed-CU guards, and the block-local shadow guard \u2014 one seam, reviewed at the #349 metrics (WMC 208 -> 264); the rung-6 sibling split remains the registered follow-up shape."
+        "fingerprint": "35c3e0c4509870de87c61a1f8b203f338606e147b77be179011a7f06329b4bba",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guards, and the block-local shadow guard (the round-3 block-span transition form) \u2014 one seam, reviewed at the #349 round-3 metrics."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "cb948d4b8b37e30eef6c315f93fd4bb5e996c6b433969241f718691d65e47158",
-        "rationale": "#319/#349: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% \u2014 the #244 precedent class). #349 (the #346 CR rounds): WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the same-CU rung, the error-typed-CU guards, and the block-local shadow guard \u2014 one seam, reviewed at the #349 metrics (WMC 208 -> 264); the rung-6 sibling split remains the registered follow-up shape."
+        "fingerprint": "936ce94e115f6415b461056dc9fe5b25c55d84fcb24305d93cb4115ab0a14670",
+        "rationale": "#319/#349: WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, the same-CU rung, the error-typed-CU guards, and the block-local shadow guard (the round-3 block-span transition form) \u2014 one seam, reviewed at the #349 round-3 metrics."
       }
     ],
     "includeTests": false,
