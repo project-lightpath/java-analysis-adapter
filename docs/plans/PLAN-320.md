@@ -1346,6 +1346,23 @@ resolveDotted's null-on-duplicates keeps the P-k16 shape fail-closed.
 - C: same-file superclass receipt | no code change | P-k30 + the
   #264 registration link | (filled)
 
+- A: two statics same declaration at the EXTENDS name | WBU
+  two-TYPE identity collapse | cell extendsTwoStaticsSameDeclaration
+  + P-k28-extends probe | (filled)
+- A: the identity-collapse × top-level-namesake interaction (the
+  collapsed pair still errors the CU against a same-CU top-level
+  namesake) | WBR namesake-conflict exit | the cell-7 family's
+  collapsed-pair companion | (filled)
+
+**Data-shape spec (the plan-review fold):** the identity
+dedup/comparison runs in `adjudicateRaw` (where the scanner is in
+scope); `TypeImportView` carries the identity-deduped effective
+SPELLINGS plus the parallel `KindDecision` list (or the view gains
+the decisions — either shape, stated here); the self-filter STILL
+never sees an effective entry (the P-k3 fail-closed shape depends
+on it); the `StaticImportKind` enum javadoc grows its `KindDecision`
+sibling.
+
 **Stale prose:** the WBR collapse comments (string-based wording),
 the WBU same-type-exception javadoc (P-k18's string form → the
 identity form), PLAN-320 §2.2/§2.3 rules superseded by §9c, the
