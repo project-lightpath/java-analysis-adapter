@@ -622,7 +622,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     // consult already resolves it (born green — the pre-existing
     // coverage the register overlooked).
     Path nestedRoot = root("ownname-adapter-nested");
-    write(nestedRoot, "demo/Usage.java",
+    write(nestedRoot, "demo/Top.java",
         "package demo;\n"
             + "class Top {\n"
             + "  class Outer {\n"
@@ -637,7 +637,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         scanner("ownname-adapter-nested", nestedRoot);
     Assertions.assertEquals("demo.Top$Outer",
         resolvedDeclaredName(nestedScanner,
-            file("ownname-adapter-nested", nestedRoot, "demo.Usage"),
+            file("ownname-adapter-nested", nestedRoot, "demo.Top"),
             "demo.Top$Outer$Mid$Usage", "Outer"),
         "a NESTED enclosing level's own name resolves one level later"
             + " through the parent-level member consult — the"
@@ -647,7 +647,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (c) the P6b ordering at the resolution level: the inherited
     // member wins over the own name.
     Path orderRoot = root("ownname-adapter-order");
-    write(orderRoot, "demo/Usage.java",
+    write(orderRoot, "demo/Top.java",
         "package demo;\n"
             + "class Top {\n"
             + "  class Base {\n"
@@ -665,7 +665,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         scanner("ownname-adapter-order", orderRoot);
     Assertions.assertEquals("demo.Top$Base$Outer",
         resolvedDeclaredName(orderScanner,
-            file("ownname-adapter-order", orderRoot, "demo.Usage"),
+            file("ownname-adapter-order", orderRoot, "demo.Top"),
             "demo.Top$Outer$Usage", "Outer"),
         "P6b at the resolution level: the inherited member"
             + " Top$Base$Outer wins over the enclosing level's own"
@@ -807,15 +807,20 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " public String h(String r) { return r; }\n"
             + "}\n"
             + BASE_MEMBER_PATH);
-    Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
-        seam("blank-package-one-segment", oneSegmentRoot,
-            "Usage", "Path").verdict(),
+    // The ADAPTER-level channel (the ladder-level verdict is
+    // dominated by the entry-gate poison machinery over the
+    // javac-illegal line — non-discriminating for the rung; the
+    // resolution identity is the receipt): the one-segment line is
+    // invisible to the guard, the same-CU hit stands.
+    Assertions.assertEquals("Base",
+        resolvedDeclaredName(
+            scanner("blank-package-one-segment", oneSegmentRoot),
+            file("blank-package-one-segment", oneSegmentRoot, "Usage"),
+            "Usage", "Base"),
         "P19: the one-segment `import Base;` is javac-illegal"
             + " (\"'.' expected\") and invisible to the guard (the"
             + " endsWith(\".\" + simpleType) filter): the same-CU hit"
-            + " stands and the walk declines over the error-typed CU"
-            + " — the registered one-segment blindness residual, the"
-            + " safe direction");
+            + " stands — the registered one-segment blindness"
+            + " residual, the safe direction");
   }
 }

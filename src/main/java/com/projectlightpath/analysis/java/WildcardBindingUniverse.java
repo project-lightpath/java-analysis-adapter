@@ -763,22 +763,30 @@ final class WildcardBindingUniverse {
 
   /**
    * Resolves one extends-clause spelling over the full universe (the
-   * T-4 subset, #319), JLS 6.4.1 precedence with the round-4 GROUP E
+   * T-4 subset, #319; the same-CU rung and the nested own-name
+   * check, #346), JLS 6.4.1 precedence with the round-4 GROUP E
    * LEXICAL rung above every import consult: for a SIMPLE spelling
    * the in-scope member types of the declaring level's ENCLOSING
-   * CHAIN — their declared members and their single-level inherited
-   * members (the P4/P6/P8/P11b javap receipts) — resolve FIRST; an
-   * in-scope hit wins outright, an UNESTABLISHABLE lexical scope
-   * ABSTAINS (never falls back to a package namesake or an imported
-   * type); the level's OWN body members are NOT in scope at its own
-   * extends clause (P6). A QUALIFIED spelling (a dot) ABSTAINS at
-   * this tier — the head qualification is T-6's (the interim
-   * boundary receipted in the class javadoc). The R10-9 interim
-   * clause: an extends SIMPLE name with any single-static import of
-   * that name ⇒ ABSTAIN until T-5's kind gate lands (resolving the
-   * same-package decoy would mint a false shadow). The in-progress
-   * guard set keyed by (file, spelling) turns a revisit into the
-   * ABSTENTION (the recursion edge — a crash never reaches a
+   * CHAIN — their declared members, their single-level inherited
+   * members (the P4/P6/P8/P11b javap receipts), and, for a NESTED
+   * enclosing level, the level's own simple name (P4/P6a/P6b) —
+   * resolve FIRST; an in-scope hit wins outright, an UNESTABLISHABLE
+   * lexical scope ABSTAINS (never falls back to a package namesake
+   * or an imported type); the level's OWN body members are NOT in
+   * scope at its own extends clause (P6). A QUALIFIED spelling (a
+   * dot) ABSTAINS at this tier — the head qualification is T-6's
+   * (the interim boundary receipted in the class javadoc). The R10-9
+   * interim clause: an extends SIMPLE name with any single-static
+   * import of that name ⇒ ABSTAIN until T-5's kind gate lands
+   * (resolving the same-package decoy would mint a false shadow).
+   * The SAME-CU rung (after R10-9, before the single-type-import
+   * consult): the occurrence file's own top-level declarations of
+   * the spelling resolve above the imports (the #346 residual
+   * closure; the co-presence guards keep the 7.5.1/7.6 error shapes
+   * fail-closed — see
+   * {@link #resolveSameCompilationUnitUnique}). The in-progress
+   * guard set keyed by (file, level, spelling) turns a revisit into
+   * the ABSTENTION (the recursion edge — a crash never reaches a
    * verdict).
    */
   static TypeResolution fullUniverseTypeFile(
@@ -836,6 +844,17 @@ final class WildcardBindingUniverse {
     if (fileHasSingleStaticImportOf(file, spelling)) {
       return TypeResolution.abstainOf();
     }
+    // The SAME-CU rung (#346): the occurrence file's own top-level
+    // declarations resolve ABOVE the single-type imports (JLS 6.4.1)
+    // — the miss was the registered residual (a same-CU top-level
+    // superclass never resolved). The co-presence guards keep the
+    // error-typed shapes fail-closed (never resolve either side).
+    TypeResolution sameCompilationUnit =
+        resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+    if (sameCompilationUnit.abstain()
+        || sameCompilationUnit.resolved() != null) {
+      return sameCompilationUnit;
+    }
     List<String> importedNames =
         new ArrayList<>(SourceMetadataScanner.importedTypes(spelling, file));
     // R18-fold7: DISTINCT duplicate imports of the SAME type are
@@ -860,10 +879,22 @@ final class WildcardBindingUniverse {
    * ENCLOSING chain's in-scope member types — each enclosing level's
    * declared members (unique; duplicates ABSTAIN — the deliberate
    * fail-closed divergence from the reference, PLAN-319 §2.3(ii)),
-   * then its single-level inherited members. The level itself is
-   * never consulted (P6 — the own-body members are not in scope at
-   * the extends clause; the cyclic shape abstains through the
-   * unresolvable superclass arm below).
+   * then its single-level inherited members — and, for a NESTED
+   * enclosing level, the level's OWN SIMPLE NAME (#346: javac binds
+   * the enclosing type per JLS 6.4.1/6.3; consulted AFTER the
+   * inherited member — P6a/P6b: an inherited member of the spelling
+   * is an inner scope over the own name, so the inherited consult's
+   * hit or abstention returns first). The level itself is never
+   * consulted for members (P6 — the own-body members are not in
+   * scope at the extends clause; the cyclic shape abstains through
+   * the unresolvable superclass arm below). No import or namesake
+   * guard on the own-name hit (P12/P14: the nested declaration is an
+   * inner scope over any import or same-package top-level namesake —
+   * legal Java, the nested name wins; symmetric with the unguarded
+   * member consult, P4's decoy discipline). A TOP-LEVEL enclosing
+   * level's own name is NOT consulted here — it flows through the
+   * guarded same-CU rung instead (the 7.5.1 co-presence with a
+   * single-type import is an error-typed shape there).
    */
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
@@ -892,6 +923,15 @@ final class WildcardBindingUniverse {
           enclosingDeclared, spelling, inProgress);
       if (inherited.abstain() || inherited.resolved() != null) {
         return inherited;
+      }
+      // The enclosing level's OWN SIMPLE NAME (#346, nested levels
+      // only — a top-level level's own name flows through the
+      // guarded same-CU rung): consulted AFTER the inherited member
+      // (P6a/P6b inner-scope-first), with no import guard (P12/P14).
+      if (isNested(file, enclosingType)
+          && spelling.equals(enclosingType.name())) {
+        return TypeResolution.hitOf(
+            new ResolvedType(file, enclosingDeclared));
       }
     }
     return TypeResolution.noneOf();
@@ -942,12 +982,14 @@ final class WildcardBindingUniverse {
   /**
    * The ENCLOSING level's single-level inherited member of the
    * spelling (P8/P11b): the enclosing level's superclass is resolved
-   * through the same full-universe consult (recursion-guarded) and
-   * its DIRECT members of the spelling checked; the deeper-hierarchy
-   * abstention applies when the resolved superclass has its own
-   * clauses and no declared member of the name; the empty-slice rule
-   * is UNIFORM (an extends clause slicing to no name abstains — the
-   * deliberate divergence from the reference's noneOf-continue).
+   * through the same full-universe consult (recursion-guarded — the
+   * same-CU rung and the nested own-name check, #346, apply to it
+   * alike) and its DIRECT members of the spelling checked; the
+   * deeper-hierarchy abstention applies when the resolved superclass
+   * has its own clauses and no declared member of the name; the
+   * empty-slice rule is UNIFORM (an extends clause slicing to no
+   * name abstains — the deliberate divergence from the reference's
+   * noneOf-continue).
    */
   private static TypeResolution enclosingInheritedScopeType(
       SourceMetadataScanner scanner,
@@ -1027,11 +1069,107 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The SAME-CU rung (#346): the occurrence file's own TOP-LEVEL
+   * declarations of the spelling resolve ABOVE the single-type
+   * imports (JLS 6.4.1 — same-CU types and inherited members outrank
+   * single-type imports; the P1/P9 javap receipts), closing the
+   * registered residual that a same-CU top-level superclass never
+   * resolved. Nested declarations never match ({@link #isNested} —
+   * the level's own members are P6-out-of-scope at its extends
+   * clause; enclosing members are the lexical rung's, which runs
+   * FIRST and wins per the P9 inner-scope receipt).
+   *
+   * <p>The RAW match set includes the occurrence level's own
+   * declaration so the co-presence guards cover the self shapes
+   * (round-1 review, finding 1); the guard order:
+   * <ol>
+   * <li>raw empty ⇒ noneOf (fall through to the import consult);
+   * <li>duplicates ⇒ ABSTAIN (illegal Java, the R11-2 count
+   *     discipline — every raw match renders the same
+   *     package-qualified FQN, so the comparisons below stay
+   *     well-defined);
+   * <li>a single-type import of the spelling naming a type OTHER
+   *     than the match FQN ⇒ ABSTAIN (the JLS 7.5.1 clash makes the
+   *     CU error-typed — javac: "already defined in this compilation
+   *     unit"; imports EQUAL to the match FQN are the P13 self-import
+   *     exemption, legal). A blank-package matchFqn is bare while
+   *     every {@code importedTypes} entry is dotted (the
+   *     {@code endsWith("." + simpleType)} filter excludes
+   *     one-segment captures), so the exemption cannot fire there —
+   *     the fail-closed direction holds by construction, and the
+   *     javac-illegal one-segment {@code import Base;} line is
+   *     invisible to the guard (the registered #346 residual, the
+   *     safe direction). Extractor receipt: the guard deliberately
+   *     reuses the legacy {@code importedTypes} view (the
+   *     WBR-private TypeImportView would cross the #347
+   *     method-ownership boundary); its {@code static.}-prefixed
+   *     captures are unreachable here — a well-formed single-static
+   *     entry of the spelling fires R10-9 before this rung;
+   * <li>a same-package other-CU top-level namesake ⇒ ABSTAIN (the
+   *     JLS 7.6 duplicate-class error; the helper's real-path
+   *     own-file exclusion keeps an aliased declared root of the
+   *     own file from firing);
+   * <li>raw = exactly the occurrence level ⇒ ABSTAIN (the cyclic
+   *     shape, P7/P17 — fail-closed REGARDLESS of imports; receipt:
+   *     a top-level type literally named {@code Top$Usage} renders
+   *     string-equal to a NESTED occurrence level's {@code $}-form
+   *     render — the collision abstains a legal shape, the SAFE
+   *     direction, never "fixed");
+   * <li>else HIT.
+   * </ol>
+   *
+   * <p>NO static-on-demand guard (P15): same-CU types are never
+   * displaced by an import — the single forms clash error-typed
+   * (JLS 7.5.1/7.5.3, TYPE-kind scoped) and the on-demand forms
+   * never shadow a same-CU type (JLS 6.4.1 with 7.5.2/7.5.4); the
+   * hit is javac-correct for both type-kind and value-kind on-demand
+   * holders.
+   */
+  private static TypeResolution resolveSameCompilationUnitUnique(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (spelling.equals(type.name()) && !isNested(file, type)) {
+        matches.add(type);
+      }
+    }
+    if (matches.isEmpty()) {
+      return TypeResolution.noneOf();
+    }
+    String matchFqn = SourceMetadataScanner.typeContaining(
+        file, matches.get(0).start());
+    if (matches.size() > 1) {
+      return TypeResolution.abstainOf();
+    }
+    List<String> imported =
+        SourceMetadataScanner.importedTypes(spelling, file);
+    for (String importedName : imported) {
+      if (!importedName.equals(matchFqn)) {
+        return TypeResolution.abstainOf();
+      }
+    }
+    if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
+      return TypeResolution.abstainOf();
+    }
+    if (matchFqn.equals(level)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(new ResolvedType(file, matchFqn));
+  }
+
+  /**
    * The same-package TOP-LEVEL resolution over the DECLARED universe
    * ({@link #walkedSources} — a declared-but-unselected root
    * resolves too, the T-3 cell-8 semantic, pinned by cell 29): any
    * declaration position, unique match (duplicates ABSTAIN — the
-   * R11-2 count discipline, never a first-match).
+   * R11-2 count discipline, never a first-match). The occurrence's
+   * own file stays EXCLUDED — the fallback BELOW the same-CU rung
+   * (#346): every own-file shape the rung answers never reaches
+   * here, and the exclusion keeps the two consults disjoint.
    */
   private static TypeResolution resolveSamePackageUnique(
       SourceMetadataScanner scanner,
