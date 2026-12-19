@@ -110,7 +110,8 @@ repo's javac-parity doctrine. No new scan surface; both consumers
 (TextLayer19:258-260 is the only caller of
 `qualifiedDeclaredTypeCandidates`).
 
-### Residuals (documented, bounded)
+### Residuals (documented, bounded, and PINNED by §5.1 cells;
+tracker: #358)
 
 - **R1 (implicit-class root)**: a compact-file implicit class is the
   `$`-chain root but has no `typeDeclarations` entry, so its rendering
@@ -118,14 +119,17 @@ repo's javac-parity doctrine. No new scan surface; both consumers
   candidate `Implicit$Helper`'s first `$` fails the prefix test and
   stays literal → a dotted spelling `Implicit.Helper` abstains.
   Direction: false ABSTENTION (safe). Cross-file dotted references to
-  an implicit class's members are the only trigger; noted as follow-up.
+  an implicit class's members are the only trigger. Pinned by cell R1
+  below; registered in #358.
 - **R2 (prefix-declared literal namesake)**: P9/P10 — a top-level
-  literal `other.Outer$Inner` coexisting with `other.Outer` converts
-  under the prefix rule and matches the dotted `other.Outer.Inner`,
-  which javac rejects. The old code conflated this AND every other
-  literal-`$` shape; the fix strictly narrows it. Closing it needs a
-  structured declared set (top-level vs nested flags) — follow-up
-  candidate, not smuggled into this PR (AGENTS PR granularity).
+  literal `other.Outer$Inner` coexisting with `other.Outer` (no nested
+  `Inner` — legal, no binary collision) converts under the prefix rule
+  and matches the dotted `other.Outer.Inner`, which javac rejects. The
+  old code conflated this AND every other literal-`$` shape; the fix
+  strictly narrows it. String-level discrimination is impossible;
+  needs a structured declared set. Pinned by cell R2 below (asserting
+  the documented residual so the bot's re-find anchors to #358);
+  registered in #358.
 - **R3 (local-type ordinals)**: candidates with local-class ordinals
   (`Outer$1Local`) convert to `Outer.1Local`, which no dotted spelling
   can equal — harmless, matches nothing, verbatim arm unaffected
@@ -161,7 +165,22 @@ enumerated examples — every cell one bounded assertion:
   an out-of-range index); B3 empty declared list; B4 `$` at index 0
   impossible — guarded by construction (empty prefix never declared);
   B5 arm-2 `startsWith(packageName+".")` guard: spelling already
-  qualified stays unqualified.
+  qualified stays unqualified; B6 join-THEN-literal mirror order
+  (`demo.Outer$He$llo` with `demo.Outer` declared and no
+  `demo.Outer$He` type: joins to `demo.Outer.He$llo` — matches the
+  verbatim-`$` dotted spelling, declines `demo.Outer.Hello`).
+- **RESIDUAL PINS** (anchor the documented residuals to #358):
+  R1 an implicit-root candidate (`Implicit$Helper` with NO
+  `Implicit` rendering in the declared list) abstains on
+  `Implicit.Helper` — the false-ABSTENTION residual, pinned;
+  R2 the prefix-declared literal namesake (`other.Outer` +
+  `other.Outer$Inner` both declared, no nested rendering) still
+  matches the dotted `other.Outer.Inner` — the javac-rejected
+  residual, pinned with the #358 link in the assertion message.
+  Both cells state their fixture's namesake-freedom explicitly
+  (the L-cell fixtures must NOT declare a top-level that the
+  literal-`$` candidate's prefix names — L5's `a$b` fixture declares
+  no `a`, else the cell pins nothing).
 
 ### 5.2 Consumer direction cells — new
 `DeclaredCandidateLiteralDollarTest` (scanner over a small source
@@ -170,14 +189,22 @@ tree, `new SourceMetadataScanner(context)` per
 
 - **C1 `declaredOwnerCandidates`/`resolveOwnerType`**: source root
   declaring package `jakarta$ws.rs` with `@interface Path`; a usage
-  file in `demo` writing the DOTTED spelling — `resolveOwnerType`
-  must ABSTAIN (empty) post-fix; currently returns the literal-`$`
-  candidate (RED). Control cell: the verbatim spelling resolves.
+  file in `demo` writing the DOTTED spelling —
+  `declaredOwnerCandidates` must return EMPTY post-fix (asserted
+  directly — the primary pin), and `resolveOwnerType` must ABSTAIN
+  (empty). The abstention traverses the `onDemandImportedTypes` +
+  `knownOwnerType` fallthrough (`TextLayer21:96-99`;
+  `knownOwnerType` knows only `java.lang.reflect` shapes), noted in
+  the cell's message so it cannot silently vacate on a table change.
+  Both assertions currently FAIL at HEAD (the literal-`$` candidate
+  resolves — RED). Control cell: the verbatim spelling resolves.
 - **C2 `resolveParentTypes`**: declared top-level `a$b.Base`; usage
   `class Usage extends a.b.Base` — the parent list must NOT contain
-  `a$b.Base` post-fix (RED); control: `extends a$b.Base` verbatim
-  resolves; control: nested `demo.Outer$Inner` parent via dotted
-  spelling still resolves (N-parity at the consumer).
+  `a$b.Base` post-fix (RED; the `TypeReference` is obtained via
+  `findTypeReference("demo.Usage")`, `TextLayer17:145-154`); control:
+  `extends a$b.Base` verbatim resolves; control: nested
+  `demo.Outer$Inner` parent via dotted spelling still resolves
+  (N-parity at the consumer).
 
 ### 5.3 Gates
 
@@ -193,20 +220,21 @@ the test lane itself); no cell is dispositioned by inspection.
 |------|-------|-------------|
 | `TextLayer00:90-91, :105` | one-sided, candidate side | **FIX** (this PR) |
 | `TextLayer00:102` | one-sided, TARGET side (arm 2) | **FIX** (deleted; target keeps literal `$`) |
-| `TextLayer00:21 sourceFile()` | strips owner at FIRST `$` | False ABSTENTION direction for a literal-`$` top-level owner (`demo.a$b` → looks for `demo.a` → empty → downstream declines; nesting case unaffected). Safe direction; receipt here, no change. |
-| `TextLayer18:187,202 qualifiedThisOwner` | both sides converted | Symmetric dotted comparison + a verbatim third disjunct (`type.name().equals(qualifier)`) catches literal-`$` qualifiers; cross-form false matches need a literal/nested pair javac rejects (P6). No change. |
-| `InactiveWitnessTypes:120-121` | both sides converted | Symmetric; P6 protects the cross-form pair; decline-safe direction per its own receipt. No change. |
-| `QuartzJobRegistrationScanning:185-188` | one-sided on the TYPE-NAME suffix | The documented guard preserves literal `$` in the PACKAGE only; a literal-`$` type name in the default-package arm (whole-string replace) and in the post-package suffix remains conflated — same defect class, DIFFERENT surface. **File a follow-up issue** (registered residual), do not smuggle the fix into this PR (AGENTS PR granularity; the fix needs the declared-set context and its own cell matrix). |
-| `AdvisoryFactMentions:103-105` | renders the dotted spelling of a nested type alongside the binary one (adds spellings, never removes) | Over-approximate spelling set for mention matching; the dotted spelling it fabricates for a literal-`$` nested name matches nothing extra in valid input (P6). No change. |
-| `AttestationReverseChainComposition:220-223` | normalizes Soot `$` spellings to dotted | Input is Soot binary names (nesting joins by construction); output-compared against dotted spellings. No change. |
+| `TextLayer00:21 sourceFile()` | strips owner at FIRST `$` | For a literal-`$` top-level owner `demo.a$b` this looks for `demo.a` — and when a top-level `demo.a` legally coexists (no binary collision) it returns the WRONG FILE, not empty: `TextLayer06.sourceLineContains` (:34-45) runs its token check against the wrong file (a line-number coincidence admits evidence) and `ServiceLoaderSourceCache` (:25-26) builds the site cache for the wrong file — the javac-correlation misattribution surface. **Registered in #358** (needs the nesting-join discriminator, out of this PR's surface). |
+| `TextLayer18:187,202 qualifiedThisOwner` | both sides converted | The P6 shield covers literal-`$` TYPE names only: a literal-`$`-package owner rendering (`jakarta$ws.rs.Path` from `typeContaining`/`lexicalOwnerNames`) dots to `jakarta.ws.rs.Path` and matches a qualifier naming a DIFFERENT, legally-coexisting dotted type — wrong owner for a `this` expression (false-attribution direction), and unlike literal type names there is no binary collision to prevent the pair (probe P4 shape). **Registered in #358**; not fixed here (needs declared-set context the helper lacks). |
+| `InactiveWitnessTypes:120-121` | both sides converted | Symmetric, with its own package-`$` boundary receipt at :104-108 and a decline-safe direction per its own javadoc. No change. |
+| `QuartzJobRegistrationScanning:185-188` | one-sided on the TYPE-NAME suffix | The documented guard preserves literal `$` in the PACKAGE only; a literal-`$` type name in the default-package arm (whole-string replace) and in the post-package suffix remains conflated — same defect class, DIFFERENT surface, needing declared-set context `jobNameMatches` does not have. **Registered in #358** (AGENTS PR granularity; own cell matrix required). |
+| `AdvisoryFactMentions:103-105` | renders the dotted spelling of a nested type alongside the binary one (adds spellings, never removes) | Over-approximate spelling set for mention matching; harmless for literal-`$` type names (P6). No change. |
+| `AttestationReverseChainComposition:220-223` | normalizes BOTH sides (`normalize(injectionOwner).equals(normalize(owner))`) | Symmetric, but a compiled class of a literal-`$` PACKAGE and a real dotted namesake have different binary names and normalize to the SAME string — a wrong join composes attestation wiring evidence (false-DEFINITE direction; no binary collision). **Registered in #358**; not fixed here (different surface, own matrix). |
 
 ## 7. TDD commit plan
 
-1. `PLAN-342` (this document) — doc commit.
-2. `RED_342_1` — `QualifiedDeclaredTypeCandidatesTest` (all 5.1 cells)
-   + `DeclaredCandidateLiteralDollarTest` (5.2 cells); literal-`$`
-   cells fail at HEAD (probe receipts in the commit message: L1
-   currently returns `[jakarta$ws.rs.Path]`).
+1. `PLAN-342` (this document) — doc commit. Follow-up issue #358
+   registered BEFORE the RED commit (the residual pins cite it).
+2. `RED_342_1` — `QualifiedDeclaredTypeCandidatesTest` (all 5.1 cells
+   incl. B6, R1, R2) + `DeclaredCandidateLiteralDollarTest` (5.2
+   cells); literal-`$` cells fail at HEAD (probe receipts in the
+   commit message: L1 currently returns `[jakarta$ws.rs.Path]`).
 3. `GREEN_342_1` — `nestingDottedName` + both filter arms; minimal
    change; no consumer signatures touched.
 4. `REFACTOR_342_1` — only if needed (helper placement if PMD
@@ -220,13 +248,12 @@ balloons, STOP and propose the split per AGENTS.
 
 ## 8. Confidence
 
-0.9 pre-review. The discriminator (prefix ∈ declared set) is derived
-from the `typeContaining` rendering invariant (every nesting level is
-itself a declared rendering) and matches javac's canonical-name
-conversion on every probed shape (P1-P10). Open risks: the implicit-
-class root gap (R1) and the consumer-cell observables (whether
-`resolveOwnerType`/`resolveParentTypes` are directly callable with the
-planned harness — they are package-private instance methods on the
-same class the tests already construct). Adversarial plan review
-(next step) must challenge the sibling-sweep dispositions (especially
-Quartz and TextLayer18) and the boundary matrix completeness.
+0.9 pre-review. Round-1 adversarial review (2026-12-19) returned
+NEEDS-FINDINGS at 0.82: three §6 dispositions were unsound for
+literal-`$` PACKAGES (no binary collision — the P6 shield covers
+literal type names only) and are now registered in #358; the
+boundary matrix gained B6 (join-then-literal mirror order) and the
+R1/R2 residual pins; C1 asserts `declaredOwnerCandidates` directly
+with the fallthrough noted; C2 states the `TypeReference` source.
+The discriminator design, arm-2 strict narrowing, and consumer
+reachability were verified sound in that round (finding 7).
