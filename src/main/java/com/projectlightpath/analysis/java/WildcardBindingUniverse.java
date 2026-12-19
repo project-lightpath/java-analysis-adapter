@@ -1524,9 +1524,18 @@ final class WildcardBindingUniverse {
           .equals(level)) {
         continue;
       }
-      if (SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
-        return true;
-      }
+      // Merge of #348 + #349: the blanket LOCAL abstain is NARROWED.
+      // #349's cells pin javac-correct HITs for local levels whose
+      // in-scope type parameters do NOT name the spelling (the
+      // different-method control r4c-4: javac binds the top-level;
+      // the local own-name shape CR-1a: javac binds the local). The
+      // local level's own clause is checked the same as any level's;
+      // the METHOD-scope parameters and the enclosing chain are
+      // covered by #349's guard stack (ownClauseShadows /
+      // bandMethodParamsShadow) and the per-level interleave. The
+      // LADDER's local-class guard (PLAN-347 2.1, #348's loop) still
+      // collects the walk-level abstention, so #348's local-extends
+      // seam cell is unaffected.
       Set<String> names =
           JavacTypeParameterClause.typeClauseNames(masked, type);
       if (names == null || names.contains(spelling)) {

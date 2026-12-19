@@ -1467,3 +1467,35 @@ as they stand at 27a74952 (every guard javac-probe-receipted and
 pinned). All round-17 findings are safe-direction over-acceptance
 on javac-rejected source plus test-shape and plan-snippet nits —
 none is a false DEFINITE on valid input.
+
+## 27. The #348 merge — the semantic reconciliation
+
+origin/main advanced (#348, the #347 sibling: rung-2b's per-level
+scope interleave) and conflicted with this branch in three places.
+
+**The collision:** #348's `spellingNamesLevelTypeParameter` (the
+CR-1 guard at the top of `fullUniverseTypeFileInner`) ABSTAINS for
+every LOCAL occurrence level ("its chain cannot be proven"); this
+branch's cells pin javac-correct HITs for local shapes whose
+in-scope type parameters do NOT name the spelling (cell 17(4), the
+different-method control — the r4c-4 receipt: javac binds the
+top-level; cell 8(a), the local own-name — the CR-1a receipt; the
+cell 15 closed-block control; the cell 13 sibling-method control).
+**Resolution:** the blanket local abstain is NARROWED to the actual
+clause check — the local level's own clause is consulted like any
+level's; the method-scope parameters and the enclosing chain stay
+covered by this branch's guard stack (ownClauseShadows /
+bandMethodParamsShadow) and #348's per-level interleave. The
+LADDER's local-class guard (PLAN-347 §2.1, #348's WBR loop) still
+collects the walk-level abstention, so #348's `local-extends` seam
+cell is unaffected — both PRs' cells are green on the merged tree
+(the full adapter-suite receipt: BUILD SUCCESS, zero failures,
+2424 default-lane tests).
+
+**The other splices:** the per-level interleave takes #348's
+refined form (their javac-probed CR3/CR4 exotics over my
+round-5 check); the same-CU rung block keeps BOTH (their helper
+closed as its own method, my rung + guard tail intact); the
+baseline merge restores the multiset semantics (the retained-drift
+ServiceLoader entries need their multiplicity, not one copy — the
+round-10 lesson's multiplicity form).
