@@ -2097,6 +2097,31 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " nested demo.Outer$Usage is a different declaration"
             + " (javac rejects the edge); the identity compare"
             + " abstains where a simple-name suffix match SHADOWED");
+
+    // (5) the QUALIFIED permits entry (CodeRabbit round 9: the
+    // clause permits qualified type names, JLS 8.1.6) —
+    // `permits demo.Usage` must not double-prefix.
+    Path eRoot = root("permits-qualified");
+    write(eRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-qualified", eRoot, "demo.Usage", "Path").verdict(),
+        "(5) the QUALIFIED entry `permits demo.Usage` names the"
+            + " top-level demo.Usage directly (JLS 8.1.6 permits"
+            + " qualified type names) — the qualified reading matches"
+            + " and the hit flows (a double-prefixing compare"
+            + " abstains the LEGAL edge and fails this arm)");
   }
 
   /**

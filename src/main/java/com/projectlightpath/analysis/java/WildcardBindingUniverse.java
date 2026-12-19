@@ -1687,9 +1687,20 @@ final class WildcardBindingUniverse {
             enclosingRenders, entry));
   }
 
-  /** One permits entry's declaration-identity match. */
+  /**
+   * One permits entry's declaration-identity match. A QUALIFIED
+   * entry (CodeRabbit round 9 on #349: the clause permits qualified
+   * type names, JLS 8.1.6 — `permits demo.Usage` must not
+   * double-prefix to demo.demo.Usage) compares against the full
+   * render directly, with the member {@code $}-join also read in
+   * its dotted spelling (`permits demo.Top.Usage`).
+   */
   private static boolean permitsEntryMatches(String level,
       String packagePrefix, List<String> enclosingRenders, String entry) {
+    if (entry.indexOf('.') >= 0) {
+      return level.equals(entry)
+          || level.replace('$', '.').equals(entry);
+    }
     if (level.equals(packagePrefix + entry)) {
       return true;
     }

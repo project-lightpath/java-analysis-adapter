@@ -1181,3 +1181,20 @@ discriminates a walk-level kind gate moved below the member hit.
 PASS after the baseline refresh (WBU WMC/total 336; the
 enclosingInheritedScopeType method-level entry carries the gates'
 cost with the extraction attempts documented in the commit).
+
+## 17. The CodeRabbit ROUND 9 on PR #349 — the resolution row
+
+**CR-r9-1 (WBU:1639, Minor — the QUALIFIED permits entry). VALID,
+fixed.** The permits clause permits qualified type names (JLS 8.1.6)
+— `permits demo.Usage` must not double-prefix to
+`demo.demo.Usage` (the prefix reading rejected a LEGAL edge).
+Fix: a dotted entry compares against the full render directly,
+with the member {@code $}-join also read in its dotted spelling
+(`permits demo.Top.Usage`). javac receipt: the qualified shape
+compiles clean under the pinned 17.0.21.1+2. Cell 21 arm (5) pins
+it (the qualified-permitted hit flows; a double-prefixing compare
+abstains the legal edge and fails the arm). The remaining
+round-9 content was fix acknowledgments with learnings.
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 337).
