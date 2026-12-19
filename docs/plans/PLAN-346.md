@@ -1391,3 +1391,44 @@ permits-omitting superclasses abstains and fails the arm).
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 383; the
 permitsListAdmits method entry).
+
+## 24. The CodeRabbit ROUND 16 on PR #349 — the resolution rows
+
+**CR-r16-1 (WBU:157, Minor — compact-file members in the cross-file
+package lookup). VALID, fixed.** A compact-unit member (the implicit
+class's member, `void main() { class Base {} }` in Holder.java) has
+no package-level standing — `resolveSamePackageUnique` now excludes
+`isLocalType` declarations alongside the nested filter (the
+same-CU match set's discipline; the namesake scan got it in
+round 14). Pinned by cell 22 (a release-25 context — compact units
+are a Java-25+ feature; the shared harness runs release 21, so the
+cell builds its own scanner).
+
+**CR-r16-2 (WBU:1684+1974, Minor — path aliases bypass the file
+identity gates). VALID, fixed.** Both `toString()` file-identity
+comparisons (the sealed-permits same-file gate and the
+cyclic-pair same-file gate) now use `samePhysicalFile` (the
+real-path identity the walk's own dedup uses).
+
+**CR-r16-3 (WBU:1687, Minor — a permits clause on a NON-sealed
+superclass). VALID, fixed.** `class Base permits Usage` is
+error-typed ("invalid permits clause", the r16-3 receipt) — the
+explicit branch rejects when the superclass's declaration prefix
+lacks the sealed modifier; an ordinary class without a permits
+clause still flows.
+
+**CR-r16-4 (test:1303+1447, Minor — legal member declarations in
+the local-class controls). VALID, fixed.** The `@interface Path`
+declarations inside LOCAL classes in cells 14/15 were illegal Java
+("annotation type declaration not allowed here", the r16-4
+receipt) — replaced with ordinary member classes named Path (the
+collision and nearer-member controls keep their discriminating
+power through the walk's member-hit observable).
+
+**CR-r16-5 (test:2265, Minor — cell 21(10) cannot reach the
+compact-file filter). VALID, fixed via cell 22** (the release-25
+context with the unnamed-package Holder; the release-21 arm (10)
+remains as the local-exclusion pin at release 21).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 385).

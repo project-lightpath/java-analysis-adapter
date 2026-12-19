@@ -1300,7 +1300,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "class Top {\n"
             + "  void m() {\n"
             + "    class L {\n"
-            + "      public @interface Path { String value() default \"\"; }\n"
+            + "      public static class Path { }\n"
             + "    }\n"
             + "  }\n"
             + "}\n"
@@ -1444,8 +1444,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "    }\n"
             + "    class L {\n"
             + "      class Base {\n"
-            + "        public @interface Path"
-            + " { String value() default \"\"; }\n"
+            + "        public static class Path { }\n"
             + "      }\n"
             + "      class Usage extends Base {\n"
             + "        public String h(String r) { return r; }\n"
@@ -2390,6 +2389,67 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " Base still resolves (a blanket rejection of"
             + " permits-omitting superclasses abstains and fails"
             + " this arm)");
+  }
+
+
+  /**
+   * Cell 22 — the CodeRabbit round-16 compact-file pin: a member of
+   * the IMPLICIT class in a Java-25 compact compilation unit has no
+   * package-level standing (the r16-1 receipt) — the cross-file
+   * package lookup excludes it, and a valid Base in the other file
+   * resolves. The release-25 context is required (compact units are
+   * a Java-25+ feature; the shared harness runs release 21).
+   */
+  @Test
+  void compactFileMemberNeverBlocksCrossFileLookup() throws Exception {
+    Path root = root("compact-file-member");
+    write(root, "Holder.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "void main() {\n"
+            + "  class Base { }\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("compact-file-member")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-346-compact")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("compact-file-member/absent"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    Assertions.assertEquals("demo.Base",
+        resolvedDeclaredName(scanner, file, "demo.Usage", "Base"),
+        "a compact-file member of the implicit class has no"
+            + " package-level standing — the cross-file package"
+            + " lookup excludes it and the valid demo.Base resolves"
+            + " (a scan without the exclusion counts it and"
+            + " abstains)");
   }
 
   /**

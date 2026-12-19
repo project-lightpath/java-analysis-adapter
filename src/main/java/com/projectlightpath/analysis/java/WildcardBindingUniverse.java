@@ -1681,8 +1681,17 @@ final class WildcardBindingUniverse {
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(resolved.file(), resolved.declarationStart()));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
-    if (!resolved.file().toString().equals(file.toString())) {
+    if (!samePhysicalFile(resolved.file(), file)) {
       return true;
+    }
+    if (!superclassIsSealed(
+        SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(resolved.file(),
+                resolved.declarationStart())))) {
+      // CodeRabbit round 16: a permits clause on a NON-sealed
+      // superclass is error-typed (the r16-3 receipt: "invalid
+      // permits clause") — the explicit branch rejects.
+      return permitsIndex < 0;
     }
     if (permitsIndex < 0) {
       // A sealed superclass OMITTING the permits clause infers its
@@ -2057,7 +2066,7 @@ final class WildcardBindingUniverse {
         level.lastIndexOf('.'));
     String occurrenceSimpleName =
         level.substring(lastDelimiter + 1);
-    if (!resolved.file().toString().equals(file.toString())) {
+    if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
@@ -2147,8 +2156,14 @@ final class WildcardBindingUniverse {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
+        // CodeRabbit round 16: a compact-file member (the implicit
+        // class's members) has no package-level standing — excluded
+        // alongside the nested and local shapes (the same-CU match
+        // set's discipline).
         if (simpleName.equals(type.name())
-            && !isNested(candidate, type)) {
+            && !isNested(candidate, type)
+            && !SourceMetadataScannerTextLayer13.isLocalType(candidate,
+                type)) {
           matches.add(new ResolvedType(candidate,
               SourceMetadataScanner.typeContaining(candidate,
                   type.start()), type.start()));
