@@ -627,7 +627,10 @@ removal):**
    package `x` declaring top-level Path; `import x.Path;` +
    `import static x.Path;`) ⇒ UNPROVABLE + the duplicate reason
    (the resolution ambiguity, never the legal collapse).
-7. `staticTypeImportConflictsWithTopLevelNamesake` — the P-k3 shape
+7. `staticTypeImportConflictsWithTopLevelNamesake` (RED — main's
+   kind reason is not the namesake-conflict reason: main's
+   namesake exit is gated on the scanned single-type list only,
+   empty in this shape) — the P-k3 shape
    ⇒ UNPROVABLE + `single_type_import_namesake_conflict:Path`.
 8. `inheritedMemberTypeImportMergesAsEffectiveImport` — the P-k7
    shape (Holder extends Parent, Parent declares the member) ⇒ seam
@@ -1095,7 +1098,7 @@ CodeRabbit loop.
 - **PR-granularity (the honest estimate)**: prod ~750–850 lines
   (the new class ~500, wiring ~200, prose ~150) + tests ~1,100–1,300
   (49 new cells — 47 numbered plus the disjointness control plus
-  cell 24d — + 5 edits; round-6 review, finding 3; round-7
+  cell 24d — + 6 edits; round-6 review, finding 3; round-7
   arithmetic correction) ⇒ **~1.9–2.2k lines** — AT the #280
   spiral threshold. The pre-agreed contingency: if the diff crosses
   ~2k at GREEN or the review loop shows the spiral shape, STOP and
@@ -1106,19 +1109,21 @@ CodeRabbit loop.
 - The static-on-demand arm is reason-observable only until T-6
   (the guard abstains either way) — the cells pin the reason
   channel; T-6's baseline will exercise the arm's degrade path.
-- **Confidence: 95% after the round-5 adversarial fold (3
-  findings, all label/prose folds: the completed RED/GREEN-guard
-  labeling across all 48 cells with each cell's discriminator
-  named, the round-3 A-G probe receipts enumerated in §4, the
-  cell 16/17 observables stated).** Five full adversarial
-  re-derivations have now re-derived the §2.2 matrix, the
-  extends-arm exception (probe G independently reproduced in
-  rounds 3, 4, and 5), the flip inventory, and the boundary
-  families without a structural finding; every probe (P-k1..P-k19
-  + A-G) has a cell or a run-receipt; every cell is labeled with
-  its discriminator.
+- **Confidence: 96% after the round-8 closure verification —
+  READY-FOR-IMPLEMENTATION.** Eight adversarial rounds (38
+  round-1..5 findings + the round-6..8 folds) have re-derived the
+  §2.2 conflict matrix line-by-line, the extends-arm same-type
+  exception (probe G independently reproduced in rounds 3, 4,
+  and 5), the §2.1 branch-4 rule assignment (verified TOTAL and
+  single-valued across every reachable shape in round 8), the
+  flip inventory, and the boundary families without an open
+  structural finding; every probe (P-k1..P-k21 + A-G, all under
+  the pinned 17.0.21.1+2) has a cell or a run-receipt; all 49
+  cells carry truthful RED/GREEN-guard labels with their
+  discriminators; the six sanctioned existing-cell edits are
+  enumerated identically across §1/§3e/§5/§7.
   Remaining deductions: the empirical-failure surfaces (field
   grammar, the new on-demand regex) are mitigated but not
   eliminated until the RED run proves the cells fail on main
-  exactly as labeled; the diff estimate sits at the spiral
-  threshold (§7 contingency in force).
+  exactly as labeled; the diff estimate (~1.9–2.2k) sits at the
+  spiral threshold (§7 contingency in force).
