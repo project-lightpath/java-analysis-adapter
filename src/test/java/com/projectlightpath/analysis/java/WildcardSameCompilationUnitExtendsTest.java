@@ -2163,6 +2163,91 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " prefix-based sealed detection abstains; a"
             + " headerAtDeclaration-based check misses the modifier"
             + " and fails this arm");
+
+    // (7) the round-13 inferred-permits modifier: a PLAIN class
+    // extending a permits-omitting sealed Base — the modifier
+    // requirement applies to inferred permits (the r13-a receipt:
+    // 'sealed, non-sealed or final modifiers expected').
+    Path gRoot = root("inferred-permits-plain");
+    write(gRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Allowed extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-permits-plain", gRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(7) the inferred permits admit only MODIFIED subclasses —"
+            + " a plain class extending the permits-omitting sealed"
+            + " Base abstains (javac: 'sealed, non-sealed or final"
+            + " modifiers expected', the r13-a receipt)");
+
+    // (8) the round-13 unrelated-entry: `permits Usage, Other`
+    // where Other does not extend Base — the list rejects.
+    Path hRoot = root("permits-unrelated-entry");
+    write(hRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Other {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-unrelated-entry", hRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(8) a permits entry naming an unrelated class rejects the"
+            + " whole list (javac: 'invalid permits clause', the"
+            + " r13-b receipt) — every entry must resolve to a"
+            + " direct subtype");
+
+    // (9) the round-13 locally-enclosed member: a member of a
+    // LOCAL class extending a permits-omitting sealed Base.
+    Path iRoot = root("inferred-permits-locally-enclosed");
+    write(iRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    final class L {\n"
+            + "      final class Usage extends Base {\n"
+            + "        @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Allowed extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-permits-locally-enclosed", iRoot,
+            "demo.Top$1L$Usage", "Path").verdict(),
+        "(9) a member of a LOCAL class has no canonical name (JLS"
+            + " 6.7) and is never inferred-permitted (javac: 'local"
+            + " classes must not extend sealed classes', the r13-c"
+            + " receipt) — the locallyEnclosed form catches what"
+            + " isLocalType missed");
   }
 
   /**

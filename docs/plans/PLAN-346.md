@@ -1311,3 +1311,33 @@ accepts the local and fails the arm).
 
 **Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
 PASS after the baseline refresh (WBU WMC/total 357).
+
+## 21. The CodeRabbit ROUND 13 on PR #349 — the resolution rows
+
+**CR-r13-1 (WBU:1688, Minor — the modifier requirement on inferred
+permits). VALID, fixed.** The inferred-permits branch accepted a
+PLAIN subclass (`class Usage extends Base` beside a
+permits-omitting sealed Base — the r13-a receipt: "sealed,
+non-sealed or final modifiers expected"). Fix: the inferred branch
+now applies `extendingDeclarationHasSealedModifier` (the same gate
+as the explicit clause). Cell 21 arm (7).
+
+**CR-r13-2 (WBU:1771, Minor — a permits entry naming an unrelated
+class). VALID, fixed.** `permits Usage, Other` with `Other` not
+extending Base rejects the whole list (the r13-b receipt: "invalid
+permits clause"). Fix: `permitsEntryExtends` — every entry must
+resolve to a declaration whose extends clause names the superclass
+(fail-closed on unresolvable entries). Cell 21 arm (8).
+
+**CR-r13-3 (WBU:1807, Minor — a locally-ENCLOSED member subclass).
+VALID, fixed.** A member of a LOCAL class (`final class L { final
+class Usage extends Base {} }`) has no canonical name (JLS 6.7)
+and is never inferred-permitted (the r13-c receipt: "local classes
+must not extend sealed classes") — `isLocalType` missed the member
+shape. Fix: the locally-enclosed form (`locallyEnclosed`, the
+resolveDotted exclusion). Cell 21 arm (9).
+
+**Gates.** Full adapter-test BUILD SUCCESS (zero flips); java-lint
+PASS after the baseline refresh (WBU WMC/total 366; the
+permitsListAdmits method-level entry carries the entry loop's
+cost).

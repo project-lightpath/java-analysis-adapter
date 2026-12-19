@@ -1688,11 +1688,21 @@ final class WildcardBindingUniverse {
       // declaration PREFIX (headerAtDeclaration starts at the class
       // keyword and never sees it — the same lesson as the round-10
       // modifier gate), so the prefix is checked.
-      return !superclassIsSealed(
+      if (!superclassIsSealed(
           SourceMetadataScanner.maskStringLiterals(
               declarationPrefix(resolved.file(),
-                  resolved.declarationStart())))
-          || !extendingDeclarationIsLocal(file, level);
+                  resolved.declarationStart())))) {
+        return true;
+      }
+      // CodeRabbit round 13: the inferred permits admit only
+      // CANONICAL subclasses — the extending declaration must carry
+      // the sealed-hierarchy modifier (the r13-a receipt: "sealed,
+      // non-sealed or final modifiers expected") and must not be
+      // local or LOCALLY ENCLOSED (the r13-c receipt: a member of a
+      // local class has no canonical name — "local classes must not
+      // extend sealed classes").
+      return extendingDeclarationHasSealedModifier(file, level)
+          && !extendingDeclarationIsLocallyEnclosed(file, level);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
@@ -1761,6 +1771,15 @@ final class WildcardBindingUniverse {
       if (!resolvedCandidates.add(topLevel)) {
         return false;
       }
+      // CodeRabbit round 13: every entry must resolve to a DIRECT
+      // SUBTYPE of the sealed superclass (the r13-b receipt:
+      // "invalid permits clause" — an entry naming an unrelated
+      // class rejects the whole list); an unresolvable entry
+      // likewise rejects (fail-closed).
+      if (!permitsEntryExtends(file, resolved, topLevel,
+          enclosingRenders, entry)) {
+        return false;
+      }
       for (String enclosingRender : enclosingRenders) {
         if (entry.indexOf('.') < 0
             && !resolvedCandidates.add(enclosingRender + "$" + entry)) {
@@ -1797,14 +1816,19 @@ final class WildcardBindingUniverse {
     return word.matcher(superHeader).find();
   }
 
-  /** True when the extending declaration is a LOCAL class. */
-  private static boolean extendingDeclarationIsLocal(
+  /**
+   * True when the extending declaration is LOCAL or locally
+   * enclosed (a member of a local class — no canonical name, JLS
+   * 6.7; the CodeRabbit round-13 receipt: both are barred from
+   * extending a sealed class).
+   */
+  private static boolean extendingDeclarationIsLocallyEnclosed(
       SourceMetadataScannerState.SourceFile file, String level) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (SourceMetadataScanner.typeContaining(file, type.start())
           .equals(level)) {
-        return SourceMetadataScannerTextLayer13.isLocalType(file, type);
+        return locallyEnclosed(file, type);
       }
     }
     return false;
@@ -1851,6 +1875,53 @@ final class WildcardBindingUniverse {
             "(?<![\\p{L}\\p{N}])(final|sealed|non-sealed)"
                 + "(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(modifierWindow).find();
+  }
+
+  /**
+   * True when one permits entry resolves to a declaration in the
+   * file whose extends clause names the sealed superclass (a direct
+   * subtype — CodeRabbit round 13, the r13-b receipt). Fail-closed:
+   * an unresolvable entry rejects the list.
+   */
+  private static boolean permitsEntryExtends(
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      String topLevelReading,
+      List<String> enclosingRenders,
+      String entry) {
+    int lastDelimiter = Math.max(
+        resolved.declaredName().lastIndexOf('$'),
+        resolved.declaredName().lastIndexOf('.'));
+    String superSimpleName =
+        resolved.declaredName().substring(lastDelimiter + 1);
+    String superDotted = resolved.declaredName().replace('$', '.');
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      String render = SourceMetadataScanner.typeContaining(file,
+          type.start());
+      boolean matches = render.equals(topLevelReading)
+          || (entry.indexOf('.') < 0
+              && enclosingRenders.stream().anyMatch(
+                  enclosing -> render.equals(enclosing + "$" + entry)));
+      if (!matches || locallyEnclosed(file, type)) {
+        continue;
+      }
+      String header = SourceMetadataScanner.maskStringLiterals(
+          headerAtDeclaration(file, type.start()));
+      int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+      if (extendsIndex < 0) {
+        return false;
+      }
+      int end = clauseEnd(header, extendsIndex);
+      if (end < 0 || end <= extendsIndex + "extends".length()) {
+        return false;
+      }
+      List<String> names = SourceMetadataScanner.typeNames(
+          header.substring(extendsIndex + "extends".length(), end));
+      return names.contains(superSimpleName)
+          || names.contains(superDotted);
+    }
+    return false;
   }
 
   /**
