@@ -223,10 +223,13 @@ unreachable here — the round-1 raw-set design is superseded):
    own-file exclusion keeps an aliased declared root of the own
    file from firing, the issue's dedup requirement);
 5. **a literal-`$` binary-name collision** (round-5 probe): the
-   match FQN string-equal to a NESTED declaration's rendered
+   match FQN string-equal to a NESTED MEMBER declaration's rendered
    containment (`class Top { class Usage {} ... } class Top$Usage
-   {}` — javac: "duplicate class") ⇒ ABSTAIN; the legal
-   no-nested-namesake shape still HITs;
+   {}` — javac: "duplicate class") ⇒ ABSTAIN; a LOCAL declaration's
+   `$`-ordinal render carries no binary-name identity (javac renames
+   the local's binary form, `Top$2L` — the round-6 probe: the pair
+   is LEGAL), so local and locally-enclosed declarations are
+   skipped; the legal no-nested-namesake shape still HITs;
 6. else **HIT**.
 
 **NO static-on-demand guard** (P15): same-CU types are never
@@ -265,14 +268,20 @@ as the sibling sweep):
    the local variant; probes D generalizes P7 beyond the top-level
    shape; probe A's member variant was a PRE-EXISTING defect of the
    `declaredMemberType` consult, closed here). ⇒ ABSTAIN.
-2. **The 8.1/14.3 CLASH guard** (round-5 fold: TRANSITIVE, not
-   adjacent-only): a chain level whose simple name duplicates ANY
-   other chain level's name (probes A/B/C — the immediate-encloser
-   shapes; the round-5 probe `class A { class B { class A {} } }` —
-   the transitive shape; javac "already defined" for both) makes the
-   whole CU error-typed: every resolution through the chain
-   abstains. Sibling duplicates (no enclosure relation) never form
-   a chain and never fire the guard. ⇒ ABSTAIN.
+2. **The 8.1/14.3 CLASH guard** (round-6 fold: FILE-SCOPE
+   POSITIONAL, subsuming the round-5 chain-duplicate form): a
+   declared type positionally inside a SAME-NAMED declared type —
+   member (probes A/B/C), transitive (round-5:
+   `class A { class B { class A {} } }`), interface-member,
+   enum-member, or across an ANONYMOUS body (round-6: the
+   containment chain does not model anonymous enclosure) — makes
+   the whole CU error-typed (javac: "already defined"): every
+   resolution in the file abstains (`fileDeclaresEnclosedNameClash`
+   — the O(declarations²) span scan; the R7-2 memoization residual
+   class). Sibling duplicates (disjoint spans) and legal
+   enum-constant spellings (`enum E { E; }` — the scanner excludes
+   enum constants; round-7 legal-control probe) never fire it. ⇒
+   ABSTAIN.
 
 These guards run BEFORE every consult (member, inherited,
 own-name) and, through `fullUniverseTypeFileInner`'s early return
@@ -358,10 +367,13 @@ if (isNested(file, enclosingType)
   the probe-backed families (self-name bindings; same-named chain
   levels at any depth; literal-`$` render collisions); other
   declaration-clash shapes that make a CU error-typed
-  (field/method-vs-type clashes, cross-CU binary-name collisions)
-  are not detected — the resolution can mint an identity over such
-  a CU (a decline at the walk, the safe direction, but a definite
-  identity for T-6's baseline); registered for the kind-gate tier.
+  (field/method-vs-type clashes, cross-CU binary-name collisions —
+  javac receipt, round-6 probe: `class Top { class Usage {} }` +
+  `class Top$Usage {}` in another same-package file ⇒ "duplicate
+  class: demo.Top.Usage") are not detected — the resolution can
+  mint an identity over such a CU (a decline at the walk, the safe
+  direction, but a definite identity for T-6's baseline);
+  registered for the kind-gate tier and mirrored on parent #264.
 
 - **The one-segment-import blindness in the same-CU rung's import
   guard** (round-3 review, finding 2): a javac-illegal
@@ -527,6 +539,22 @@ the route observable. Zero edits to existing cells.
     "duplicate class") ⇒ the rung's collision guard abstains; the
     LEGAL control (no nested Top.Usage) still HITs (pins the
     guard's narrowness).
+    (I) the ANONYMOUS-enclosed transitive clash (round-6 probe: a
+    `Top` declared inside an anonymous body inside the top-level
+    `Top` — javac "already defined"; the chain does not model
+    anonymous enclosure — the file-scope positional guard owns the
+    shape; main answered NONEOF, the pre-fix tree HIT).
+    (J) the LEGAL local-`$1` collision (round-6 probe: javac renames
+    the local's binary form — a top-level `Top$1L` beside a local
+    `L` compiles clean) ⇒ the collision guard skips locals and
+    HITs (an over-broad guard abstains and fails).
+    (K) the enum-member clash kind (round-6 probe: `enum E { ; class
+    E {} }` — "already defined") ⇒ the positional guard is
+    kind-blind and abstains.
+    (L) the LEGAL enum-constant control (round-7 probe: `enum E {
+    E; }` compiles clean — the scanner excludes enum constants) ⇒
+    an unrelated spelling in the same file still HITs (a future
+    scanner change including enum constants would flip this arm).
     The abstain() assertions fail on main on every arm (A/C/E/G/H:
     main or the ungated tree answers HIT; B/D/F: noneOf). RECEIPT
     CORRECTION (round 5, finding 3): arm C's main answer is HIT
@@ -637,6 +665,16 @@ onto the channels that discriminate:
   added; pinned by arm J), finding 3 (the cross-CU collision javac
   receipt attached to the §2.5 residual). The lint baseline
   re-refreshed again (WMC/total 214 → 221).
+- **The round-7 confirmation round: SHIP 0.90** — no actionable
+  findings; the guard family verified javac-exact across the fresh
+  probe matrix (lambda-body, switch-expression-body, record-member,
+  annotation-member enclosure paths; the legal enum-constant and
+  local-binary-rename shapes). NITs folded: the §2.5 cross-CU javac
+  receipt attached, the legal enum-constant control added as cell
+  12's arm (L), the O(n²) perf note (measured zero on the corpus,
+  the R7-2 memoization residual class). The §3-errata also receipts
+  that the round-6 plan edits were lost to a failed write and
+  re-applied at round 7 (the errata row had landed alone).
 
 ## 4. Probes
 

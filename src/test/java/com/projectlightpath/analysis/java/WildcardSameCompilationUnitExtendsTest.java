@@ -1051,6 +1051,34 @@ final class WildcardSameCompilationUnitExtendsTest {
         "probe K: an enum member named same as its enum is"
             + " error-typed (javac: 'already defined') — the"
             + " positional clash guard is kind-blind and abstains");
+
+    // Probe L (round 7): the LEGAL enum-constant control —
+    // `enum E { E; }` compiles clean (an enum constant is not a
+    // declared type; the scanner excludes enum constants), so an
+    // unrelated spelling in the same file still resolves; a future
+    // scanner change including enum constants would flip this arm.
+    Path lRoot = root("legal-enum-constant");
+    write(lRoot, "demo/E.java",
+        "package demo;\n"
+            + "enum E {\n"
+            + "  E;\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class X extends Base {\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Base",
+        resolvedDeclaredName(
+            scanner("legal-enum-constant", lRoot),
+            file("legal-enum-constant", lRoot, "demo.E"),
+            "demo.X", "Base"),
+        "probe L: `enum E { E; }` is LEGAL (the enum constant is not"
+            + " a declared type — the scanner excludes it): the"
+            + " positional clash guard does not fire and the"
+            + " same-CU rung hits (a scanner regression including"
+            + " enum constants would abstain and fail this arm)");
   }
 
   /**
