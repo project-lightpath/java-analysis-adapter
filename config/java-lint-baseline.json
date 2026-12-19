@@ -133,11 +133,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "100d81b2e18a7008cee214e41837626f2b883c1b2fba0f27bc4fa4276b53ca79",
-        "rationale": "#319 (T-4 of the #264 decomposition): the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). The class-level complexity is the tier's machinery cost; every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest cells; reviewed at the T-4 metrics."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "58442ecd5b9fdf6d5d1431f290c9004446e6a30084febfdc04385c0c2db08d5e",
         "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 §6). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
       },
@@ -148,28 +143,53 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6c51d8a82f56ad27908dae50b38db9864b92a5880835e12cf59105d2647cbf9e",
-        "rationale": "#319 (T-4): adjudicateRaw gained the 2b tri-state and the rung-4 definite channel ahead of the single-type arm (JLS 6.4.1 - the load-bearing restructure of PLAN-319 §2.4); the cognitive complexity is the ladder's own rung-order visibility, deliberately kept in ONE method so the precedence is reviewable as a straight line; every exit is pinned (cells 1-30)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "8bc97d62299c7f76b51e22a71a4b66debc232fb4d96775fb44fadb469b49212d",
-        "rationale": "#319 (T-4): adjudicateRaw's cyclomatic complexity - same shape as the cognitive entry: the ladder's rung sequence (2b, 4, arm, 3, 5, guard, poison wrapper) in one reviewable method; the T-1 extraction precedent keeps the sub-steps in named helpers (entryDecline, namesakeOrArmVerdict, typeParameterState)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "71cffb2b84cc875c749d76f097ce4d259f47b9ea3d5e80d89962f6614d697bb0",
-        "rationale": "#319 (T-4): the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults, one seam, three rungs; the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "d8105181b2a2ec0019af64c64f3f318e4ce0c3ad09972dfb08c3ac22df093b21",
         "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "eac2bbfd7916c97ae9b4f599618818de85b2d666a92742d3a5e156502ed11094",
-        "rationale": "#319 (T-4): adjudicateRaw's NPath - the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the arm x rungs 3/5 x the poison wrapper) is exactly the interaction surface the acceptance cells enumerate (cells 23/27 pin the wrapper and flag compositions); the T-1 PMD-forced extraction precedent keeps each sub-step a named helper."
+        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "18982aee2120c1712e136609125a7965bd51d020bcdf34f10a57aa34e15fcd8e",
+        "rationale": "#320 (T-5): the class-level complexity of the same all-static consult surface - the T-4 WBU-entry precedent (one class, one reviewable concern), measured at creation."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "bca763da49b283f24848a2259b4ddced76da6032247e94b843cf2d1ba0d36412",
+        "rationale": "#320 (T-5) refresh of the #319 WBU GodClass entry: the metric fires on the all-static declared-universe consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); the WMC grew with the extends-arm kind resolution and the R11-6 member resolution."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c2fe3778940d593591d9ce68e15903b61e49015b3b0cf4706f5fe25d716efd6c",
+        "rationale": "#320 (T-5) refresh of the #319 WBU class-CC entry: same shape as the GodClass entry - the class hosts rungs 3/5, the extends resolution, and the T-5 member resolution; measured at the T-5 metrics."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ef5cc0cd506da9c25f2206032552c54a172a0f6e842f983aa1af32e87d270765",
+        "rationale": "#320 (T-5): staticImportMemberResolution - the R11-6 two-arm member resolution (the direct member in the prefix file; the inherited member through the prefix single-level superclass), each arm with its own count discipline; the reference's converged shape, rebuilt fresh."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "4934734cffd614af3056b45831d7d5fc91d545cb53d29c2a3d2098b3eb361859",
+        "rationale": "#320 (T-5) refresh of the #319 WBR GodClass entry: the all-static ladder seam (WMC=71 at the T-5 metrics) - the degenerate TCC class, the #244 precedent."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a22879476b483d4d151fd8a89c28e5062ade364d92069e93ba54cbadb73ff49e",
+        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw cognitive entry: the ladder rung sequence (2b, 4, the kind-aware entry gate with the two-list conflict machinery, the arm, rungs 3/5, the guard with the on-demand consult, the poison wrapper) in one reviewable method - the load-bearing orderings are javadoc-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "fbbfcca29e56b568e50cfa4d84f28f092704ce553dbfbca8b36fa04286aee871",
+        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw CC entry: same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "5692612f57c1050b15b1b6f0f658fa36401f3de48ee67c0d1130d5afbc2f25e3",
+        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw NPath entry: the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the kind-aware entry gate x rungs 3/5 x the guard x the wrapper) is exactly the interaction surface the plan-review rounds re-derived; the fail-closed branches are cell-pinned."
       }
     ],
     "includeTests": false,
