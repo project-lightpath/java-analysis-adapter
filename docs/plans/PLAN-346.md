@@ -212,12 +212,13 @@ unreachable here — the round-1 raw-set design is superseded):
    captures), so the exemption cannot fire there — the fail-closed
    direction holds by construction, and the javac-illegal
    one-segment `import Base;` line is invisible to the guard (the
-   registered §2.5 residual). Extractor receipt (round-2 review,
-   finding 2): the guard deliberately reuses the legacy
-   `importedTypes` view (the WBR-private `TypeImportView` would
-   cross the #347 method-ownership boundary); its `static.`-prefixed
-   captures are unreachable here — a WELL-FORMED single-static
-   entry of the spelling fires R10-9 before this rung;
+   registered §2.5 residual). Extractor receipt — SUPERSEDED by §8
+   (the CodeRabbit round-1 CR-2 fold): the guard now uses the
+   identifier-aware `singleTypeImportFqns` view (`$`-names captured;
+   static/on-demand/one-segment excluded — the legacy view was
+   `$`-blind, a live 7.5.1-clash miss); the boundary rationale never
+   applied to read-only package-static reuse (WBU already calls
+   `singleStaticImportReasons`);
 4. **a same-package other-CU top-level namesake** ⇒ ABSTAIN (P3 —
    the JLS 7.6 duplicate-class error; the helper's real-path
    own-file exclusion keeps an aliased declared root of the own
@@ -376,9 +377,10 @@ if (isNested(file, enclosingType)
   registered for the kind-gate tier and mirrored on parent #264.
 
 - **The one-segment-import blindness in the same-CU rung's import
-  guard** (round-3 review, finding 2): a javac-illegal
-  one-segment `import Base;` line is invisible to
-  `importedTypes` (the `endsWith("." + simpleType)` filter) — the
+  guard** (round-3 review, finding 2; mechanism updated by the §8
+  CR-2 fold): a javac-illegal one-segment `import Base;` line is
+  invisible to `singleTypeImportFqns` (one-segment entries are
+  excluded by construction, `dot <= 0`) — the
   rung answers the same-CU hit and the walk declines over the
   error-typed CU (P19: javac rejects the line with "'.' expected");
   the safe direction, the #329-class legacy-extractor edge; closure
@@ -837,3 +839,29 @@ SHADOWED→UNPROVABLE flip, RED on HEAD).
 17.0.21.1+2 (the receipts above; the CR-2b "Lib.java file-naming"
 error is incidental to the scratch fixture, the clash error is the
 receipt).
+
+**The §8 plan-review round (adversarial subagent, NEEDS-WORK 0.88
+→ folded).** Finding 1 (MAJOR — the guard's scan surface must cover
+CONSTRUCTORS and INITIALIZER BLOCKS, both javac-verified
+wrong-superclass windows: `methods()` cannot see them — the METHOD
+regex requires a return-type token, hence the separate
+`extractConstructors`/initializer machinery; constructors join the
+methodContains loop, the initializer-block shape is approximated
+through the chain — a local chain level outside every method/ctor
+scope ⇒ abstain on any non-chain local namesake before the
+occurrence within the enclosing type's body, over-abstaining the
+cross-block shapes as the registered residual, the safe direction —
+the `initializerBlockContaining` extractor itself cannot see the
+sibling-local shape, it attributes to the innermost type). Finding 2
+(the superseded-receipt markers on §2.2/§2.5 and cell 11's mechanism
+citation). Finding 3 (the CR-2 cells' fixture constraints: Usage is
+the first top-level type — the harness keys on it; the same-CU
+`A$B` is member-bearing so the HEAD trace is SHADOWED; `other2b`
+deliberately absent, pinning the fall-through). Finding 4 (the
+occurrence offset is `chain.get(0).start()` — nothing can be
+declared between a type's start and its extends clause). Finding 5
+(the CR-1b control is a SIBLING method). RECEIPT: the cell-8a
+regression (the guard firing for the ENCLOSING local itself) was
+caught by the suite — chain levels are excluded by start position
+(a chain level named the spelling is the own-name candidate, never a
+sibling shadow).

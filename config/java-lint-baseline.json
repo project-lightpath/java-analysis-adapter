@@ -133,8 +133,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "7627c6ea1c387ed97d1040d983e959e473196a210a4dcc48e04992a78f30b859",
-        "rationale": "#319/#346: the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). #346 adds the same-CU rung and the error-typed-CU guards (WMC 208 -> 221 (the round-6 file-scope clash guard and the collision-guard local skip included) at the class-level cyclomatic total). Every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest/WildcardSameCompilationUnitExtendsTest cells; reviewed at the #346 metrics (the round-5 transitive/literal-$ guards included)."
+        "fingerprint": "a535d27eb67a8f23dcb6af6660846215ab5656fe5c70531f50cf724ec56589c3",
+        "rationale": "#319/#346: the rung-4 walk, the positional permits family, and the extends-spelling resolution landed in WildcardBindingUniverse (the class hosts rungs 3-5; the reference splits its rung-6 sibling at the same threshold - a T-n follow-up candidate). #346 adds the same-CU rung and the error-typed-CU guards (WMC 208 -> 254 (the round-6/7 guards and the #349 round-1 block-local shadow guard included; the init-block arm split into initializerBlockShadowInScope per PMD) at the class-level cyclomatic total). Every branch is covered by the WildcardInheritedMemberRungTest/WildcardSamePackageNamesakeTest/WildcardSameCompilationUnitExtendsTest cells; reviewed at the #346 metrics (the round-5 transitive/literal-$ guards included)."
       },
       {
         "classification": "maintainability",
@@ -158,8 +158,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5707958f04395587d3b0c3f6372d677cd4a73977b4f32fc138e8962629182652",
-        "rationale": "#319/#346: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the #346 same-CU rung, one seam (WMC 208 -> 221 (the round-6 file-scope clash guard and the collision-guard local skip included)); the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
+        "fingerprint": "5ac4ebdafa99e977b1703967986e751e1270212e986e10292f7a6346ea25b12f",
+        "rationale": "#319/#346: the GodClass metric fires on the all-static consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); WildcardBindingUniverse hosts the ladder's rung 3-5 full-universe consults plus the #346 same-CU rung, one seam (WMC 208 -> 254 (the round-6/7 guards and the #349 round-1 block-local shadow guard included; the init-block arm split into initializerBlockShadowInScope per PMD)); the rung-6 sibling split is the registered follow-up shape (the reference's WildcardBindingSuppliers), an owner-ruled T-n candidate."
       },
       {
         "classification": "maintainability",

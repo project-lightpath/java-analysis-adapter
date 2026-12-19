@@ -332,8 +332,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "    public @interface Path { String value() default \"\"; }\n"
             + "  }\n"
             + "}\n");
-    write(staticRoot, "demo/Base.java",
-        "package demo;\npublic class Base {\n}\n");
+    // CodeRabbit round 1, finding 3: NO same-package namesake file —
+    // the arm's UNPROVABLE hangs on R10-9 alone, discriminating a
+    // rung-placed-before-R10-9 regression (a namesake file would fire
+    // the 7.6 guard regardless of the ordering).
     write(staticRoot, "demo/Usage.java",
         "package demo;\n"
             + "import static other.Holder.Base;\n"
@@ -1079,6 +1081,182 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " positional clash guard does not fire and the"
             + " same-CU rung hits (a scanner regression including"
             + " enum constants would abstain and fail this arm)");
+  }
+
+  /**
+   * Cell 13 — the CodeRabbit round-1 cells on PR #349: the BLOCK-LOCAL
+   * SHADOW family (a local class named the spelling, declared before
+   * the occurrence in a method, constructor, or initializer block
+   * whose span contains it, SHADOWS every outer candidate — the
+   * CR-1a javap receipt binds demo.Top$1Base; the resolution
+   * abstains, never hits the same-CU top-level namesake) and the
+   * `$`-NAMED IMPORT clash (the identifier-aware view's CR-2b
+   * receipt: `import other2b.A$B;` beside a same-CU `A$B` is the
+   * 7.5.1 clash). Every arm is RED on HEAD (the wrong-superclass
+   * HIT) except the two legal controls (born-green guards against
+   * over-broad guards).
+   */
+  @Test
+  void blockLocalShadowAndDollarImportGuards() throws IOException {
+    // CR-1a: the method-local shadow — RED on HEAD (HIT:demo.Base).
+    Path aRoot = root("shadow-method-local");
+    write(aRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(aRoot, "demo.Top", "demo.Top$1L$Usage", "Base"),
+        "CR-1a: a local Base declared before the occurrence in the"
+            + " same method shadows the same-CU top-level Base (javac"
+            + " binds demo.Top$1Base) — the resolution abstains,"
+            + " never walks the wrong superclass");
+
+    // CR-1b: the sibling-method control — a local Base in a
+    // DIFFERENT method does not shadow (javac binds demo.Base); a
+    // file-wide guard over-abstains and fails this arm.
+    Path bRoot = root("shadow-other-method");
+    write(bRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  void n() {\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Base",
+        resolvedDeclaredName(scanner("shadow-other-method", bRoot),
+            file("shadow-other-method", bRoot, "demo.Top"),
+            "demo.Top$1L$Usage", "Base"),
+        "CR-1b: a local Base in a DIFFERENT method does not shadow —"
+            + " the same-CU rung hits the top-level Base (a file-wide"
+            + " shadow guard abstains and fails this arm)");
+
+    // CR-1c: the CONSTRUCTOR scope — same shadow, same abstention.
+    Path cRoot = root("shadow-ctor-local");
+    write(cRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  Top() {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(cRoot, "demo.Top", "demo.Top$1L$Usage", "Base"),
+        "CR-1c: a local Base in the CONSTRUCTOR shadows likewise —"
+            + " methods() alone cannot see the scope (the"
+            + " extractConstructors arm of the guard)");
+
+    // CR-1d: the INITIALIZER-BLOCK scope — same shadow, same
+    // abstention.
+    Path dRoot = root("shadow-init-local");
+    write(dRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  {\n"
+            + "    class Base {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "    class L {\n"
+            + "      class Usage extends Base {\n"
+            + "        public String h(String r) { return r; }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(dRoot, "demo.Top", "demo.Top$1L$Usage", "Base"),
+        "CR-1d: a local Base in an INITIALIZER BLOCK shadows likewise"
+            + " — the chain-based initializer-block approximation of"
+            + " the guard (over-abstains cross-block shapes, the"
+            + " registered residual, the safe direction)");
+
+    // CR-2b: the $-named import clash — RED on HEAD (the legacy view
+    // never saw the import; the rung HIT the member-bearing same-CU
+    // A$B and SHADOWED). Fixture: Usage is the FIRST top-level type
+    // (the harness keys on it); other2b deliberately ABSENT (the
+    // import is unresolvable, pinning the fall-through).
+    Path eRoot = root("dollar-import-clash");
+    write(eRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other2b.A$B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class A$B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("dollar-import-clash", eRoot, "demo.Usage", "Path").verdict(),
+        "CR-2b: a legal `import other2b.A$B;` beside a same-CU"
+            + " top-level `A$B` is the 7.5.1 clash (javac: 'already"
+            + " defined in this compilation unit') — the"
+            + " identifier-aware guard abstains; the legacy view was"
+            + " $-blind and the rung HIT the wrong superclass");
+
+    // CR-2 control: the $-named SELF-import — legal, the P13
+    // exemption holds under the identifier-aware view.
+    Path fRoot = root("dollar-self-import");
+    write(fRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import demo.A$B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class A$B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("dollar-self-import", fRoot, "demo.Usage", "Path").verdict(),
+        "CR-2 control: the $-named self-import (`import demo.A$B;`)"
+            + " names the same-CU match itself — LEGAL, the P13"
+            + " exemption holds under the identifier-aware view and"
+            + " the hit shadows (an over-broad guard abstains and"
+            + " fails this arm)");
   }
 
   /**

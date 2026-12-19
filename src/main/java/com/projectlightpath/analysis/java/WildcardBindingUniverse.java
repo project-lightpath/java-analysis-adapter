@@ -875,6 +875,147 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when a LOCAL class named the spelling is in scope at the
+   * occurrence level's extends clause (the block-local shadow,
+   * CodeRabbit round 1 on #349): declared positionally before the
+   * occurrence (its {@code TypeInfo.start()} — nothing can be
+   * declared between a type's start and its extends clause) inside
+   * a method, constructor, or initializer block whose span contains
+   * the occurrence (JLS 6.3: a local class is in scope from its
+   * declaration to the end of the enclosing block — an enclosing
+   * METHOD of a nested local-class method counts, its span covers
+   * the nested body). A local in a different scope does not shadow.
+   */
+  private static boolean blockLocalShadowInScope(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      String spelling) {
+    if (chain.isEmpty()) {
+      return false;
+    }
+    int occurrence = chain.get(0).start();
+    Set<Integer> chainStarts = new HashSet<>();
+    for (SourceMetadataScannerState.TypeInfo level : chain) {
+      chainStarts.add(level.start());
+    }
+    // METHODS and CONSTRUCTORS share the MethodInfo convention
+    // (end() points PAST the opening brace — the methodContains
+    // contract). The INITIALIZER-BLOCK shape is approximated through
+    // the chain: when a chain level is a local class OUTSIDE every
+    // method/constructor scope, its enclosing construct is an
+    // initializer block whose span is not modeled — abstain on any
+    // non-chain local namesake positionally before the occurrence
+    // within the enclosing type's body (over-abstains the
+    // cross-block shapes — the registered residual, the safe
+    // direction; the #349 review's initblk receipt).
+    String masked = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    List<SourceMetadataScannerState.MethodInfo> methodScopes =
+        new ArrayList<>(SourceMetadataScanner.methods(file));
+    methodScopes.addAll(
+        SourceMetadataScannerTextLayer11.extractConstructors(file, masked));
+    for (SourceMetadataScannerState.MethodInfo scope : methodScopes) {
+      if (SourceMetadataScanner.methodContains(file, scope, occurrence)
+          && localNamesakeBefore(file, scope, occurrence, spelling,
+              chainStarts, true)) {
+        return true;
+      }
+    }
+    return initializerBlockShadowInScope(file, chain, chainStarts,
+        occurrence, spelling, methodScopes);
+  }
+
+  /**
+   * The INITIALIZER-BLOCK arm of the block-local shadow guard: a
+   * chain level that is a local class OUTSIDE every method/ctor
+   * scope sits in an initializer block whose span is not modeled —
+   * abstain on any non-chain local namesake positionally before the
+   * occurrence within the enclosing type's body (over-abstains the
+   * cross-block shapes — the registered residual, the safe
+   * direction; the #349 review's initblk receipt).
+   */
+  private static boolean initializerBlockShadowInScope(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      Set<Integer> chainStarts,
+      int occurrence,
+      String spelling,
+      List<SourceMetadataScannerState.MethodInfo> methodScopes) {
+    for (int index = 0; index < chain.size(); index++) {
+      SourceMetadataScannerState.TypeInfo level = chain.get(index);
+      if (!SourceMetadataScannerTextLayer13.isLocalType(file, level)
+          || insideAnyMethodScope(file, methodScopes, level.start())) {
+        continue;
+      }
+      SourceMetadataScannerState.TypeInfo enclosing =
+          index + 1 < chain.size() ? chain.get(index + 1) : null;
+      if (enclosing == null) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (spelling.equals(type.name())
+            && !chainStarts.contains(type.start())
+            && SourceMetadataScannerTextLayer13.isLocalType(file, type)
+            && !insideAnyMethodScope(file, methodScopes, type.start())
+            && enclosing.start() < type.start()
+            && type.start() < occurrence
+            && occurrence < enclosing.end()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** True when the offset sits inside any method/constructor scope. */
+  private static boolean insideAnyMethodScope(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.MethodInfo> scopes, int offset) {
+    for (SourceMetadataScannerState.MethodInfo scope : scopes) {
+      if (SourceMetadataScanner.methodContains(file, scope, offset)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when a LOCAL class named the spelling is declared inside
+   * the scope, positionally before the occurrence. The containment
+   * test follows the scope's MethodInfo convention:
+   * {@code methodScope} ⇒ {@code methodContains} (end() past the
+   * opening brace); otherwise the manual span (the initializer
+   * block's end() is the closing brace + 1).
+   */
+  private static boolean localNamesakeBefore(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo scope,
+      int occurrence,
+      String spelling,
+      Set<Integer> chainStarts,
+      boolean methodScope) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      // CHAIN LEVELS ARE EXCLUDED (the cell-8a regression): a chain
+      // level named the spelling is the ENCLOSING own-name candidate
+      // (resolved by the own-name check or the member consult),
+      // never a sibling shadow.
+      if (spelling.equals(type.name())
+          && !chainStarts.contains(type.start())
+          && SourceMetadataScannerTextLayer13.isLocalType(file, type)
+          && scope.start() <= type.start() && type.start() < occurrence
+          && (methodScope
+              ? SourceMetadataScanner.methodContains(file, scope,
+                  type.start())
+              : type.start() < scope.end())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * True when ANY declared type in the file sits positionally inside
    * a SAME-NAMED declared type (the 8.1/14.3 clash — javac: "already
    * defined" — for member, local, transitive, interface-member,
@@ -974,6 +1115,19 @@ final class WildcardBindingUniverse {
       // enclosures the containment chain does not model. Sibling
       // duplicates (no enclosure relation, disjoint spans) are legal
       // and never fire it. Every resolution in the file abstains.
+      return TypeResolution.abstainOf();
+    }
+    if (blockLocalShadowInScope(file, chain, spelling)) {
+      // The BLOCK-LOCAL SHADOW guard (CodeRabbit round 1 on #349):
+      // a local class named the spelling, declared positionally
+      // before the occurrence in a method, constructor, or
+      // initializer block whose span contains the occurrence,
+      // SHADOWS every outer candidate at the extends clause (the
+      // CR-1a javap receipt: javac binds demo.Top$1Base) — the
+      // resolution abstains (a local has no canonical name; the
+      // T-6 identity channel abstains correctly). A local in a
+      // DIFFERENT scope does not shadow (the CR-1b control) and the
+      // resolution proceeds.
       return TypeResolution.abstainOf();
     }
     for (int index = 1; index < chain.size(); index++) {
@@ -1219,9 +1373,13 @@ final class WildcardBindingUniverse {
     if (matches.size() > 1) {
       return TypeResolution.abstainOf();
     }
-    List<String> imported =
-        SourceMetadataScanner.importedTypes(spelling, file);
-    for (String importedName : imported) {
+    // The identifier-aware single-type-import view (CodeRabbit round
+    // 1 on #349: the legacy extractor's [\w.] pattern is $-blind —
+    // a legal `import other2b.A$B;` beside a same-CU top-level `A$B`
+    // is the 7.5.1 clash the legacy view never saw): $-names
+    // captured, static/on-demand/one-segment excluded.
+    for (String importedName :
+        WildcardBindingResolution.singleTypeImportFqns(file, spelling)) {
       if (!importedName.equals(matchFqn)) {
         return TypeResolution.abstainOf();
       }
