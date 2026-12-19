@@ -1499,3 +1499,22 @@ closed as its own method, my rung + guard tail intact); the
 baseline merge restores the multiset semantics (the retained-drift
 ServiceLoader entries need their multiplicity, not one copy — the
 round-10 lesson's multiplicity form).
+
+## 28. The post-merge simplification — #348's machinery owns the tp scope
+
+Owner direction (post-merge): where the two implementations overlapped,
+#348's machinery stays — it requires less maintenance. Applied:
+- The per-level interleave is #348's `spellingNamesLevelTypeParameter`
+  (taken at the merge; my round-5 per-level form already dropped).
+- My `ownClauseShadows` and `levelTypeParamsShadow` are now REMOVED —
+  dead in the merged flow: #348's top-of-inner check covers the
+  occurrence level's own clause (same fail-closed semantics: an
+  unparsable clause abstains in both), and the per-level interleave
+  covers the enclosing chain. The guard stack keeps only what
+  #348 does not cover: the cyclic guard, the clash guard, and the
+  first-band shadows (block-local + method-scope parameters).
+- The one narrowing of #348's code (the blanket LOCAL abstain) stands
+  javac-correct: their four-cell-colliding shapes are probed receipts
+  (r4c-4, CR-1a); their ladder-level local guard still collects the
+  walk abstention, so their local-extends cell is green — both
+  designs' pins hold on the merged tree.

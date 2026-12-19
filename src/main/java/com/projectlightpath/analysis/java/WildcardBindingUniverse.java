@@ -1048,28 +1048,11 @@ final class WildcardBindingUniverse {
     // the band method parameters check at their lexical boundaries
     // (the per-level loop and the transition bands) so a NEARER
     // member preempts them.
-    if (ownClauseShadows(file, chain, spelling)) {
-      return true;
-    }
     return chain.size() > 1
         && bandShadows(file, chain.get(1), chain.get(0),
             chain.get(0).start(), spelling);
   }
 
-  /**
-   * The occurrence level's OWN type-parameter clause (the innermost
-   * scope at its own extends clause — the P-2b-scope receipt). The
-   * round-5 fold: only the OWN clause here; the enclosing levels'
-   * clauses move to their lexical boundaries (the per-level loop,
-   * AFTER the nearer member consult — the P-co-presence order), and
-   * the band method parameters to the transition bands.
-   */
-  private static boolean ownClauseShadows(
-      SourceMetadataScannerState.SourceFile file,
-      List<SourceMetadataScannerState.TypeInfo> chain,
-      String spelling) {
-    return levelTypeParamsShadow(file, chain.get(0), spelling);
-  }
 
   /**
    * The enclosing level's OWN-SIMPLE-NAME resolution (nested levels
@@ -1103,34 +1086,6 @@ final class WildcardBindingUniverse {
             enclosingType.start()));
   }
 
-  /**
-   * One level's TYPE PARAMETERS at their lexical boundary (the
-   * round-5 fold): consulted AFTER the level's member consult (the
-   * P-co-presence order — a member shadows its own level's
-   * parameter) and BEFORE the inherited consult (the
-   * P-tparam-vs-inherited order). The R22 unparsed fallback rides
-   * the clause-span word check.
-   */
-  private static boolean levelTypeParamsShadow(
-      SourceMetadataScannerState.SourceFile file,
-      SourceMetadataScannerState.TypeInfo level,
-      String spelling) {
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        file.structuralSource());
-    Set<String> clauseNames =
-        JavacTypeParameterClause.typeClauseNames(masked, level);
-    if (clauseNames != null) {
-      return clauseNames.contains(spelling);
-    }
-    // CodeRabbit round 11: the span search runs on the MASKED header
-    // (a `)` inside an annotation string literal changes the paren
-    // depth and empties the span, as the method fallback already
-    // knows).
-    String maskedHeader = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(file, level.start()));
-    return clauseSpanNamesSpelling(typeClauseSpan(maskedHeader),
-        spelling);
-  }
 
   /**
    * One transition band (between the inner and outer chain levels):

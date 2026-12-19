@@ -173,13 +173,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1791900509d394affb6d4f64cb41592715d2bf9e6a13479ae2bbb4351239eb0e",
-        "rationale": "#319/#349 (post-#348 merge): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local/ type-parameter shadow guards, and #348's per-level tp interleave \u2014 one seam, reviewed at the merged #348+#349 metrics."
+        "fingerprint": "31fcf4e033d4252c0494972336c4bc29a7f770e2acc7e73c71814c77eb2916a0",
+        "rationale": "#319/#349 (post-#348 merge, the dead-guard simplification): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, and #348's per-level tp interleave \u2014 one seam, reviewed at the merged metrics after the own-clause dedup."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "7bf73a03c99c4ace0a0b09b782353fcb6715edb8b03cb405bfcbebdcda05c99a",
-        "rationale": "#319/#349 (post-#348 merge): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local/ type-parameter shadow guards, and #348's per-level tp interleave \u2014 one seam, reviewed at the merged #348+#349 metrics."
+        "fingerprint": "b5390362eab63413e4e901c6dc54eb4986d3bb5db7a72c24110aeabc50426c20",
+        "rationale": "#319/#349 (post-#348 merge, the dead-guard simplification): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, and #348's per-level tp interleave \u2014 one seam, reviewed at the merged metrics after the own-clause dedup."
       }
     ],
     "includeTests": false,
