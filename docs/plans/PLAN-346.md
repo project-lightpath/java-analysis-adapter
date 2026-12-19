@@ -624,6 +624,19 @@ onto the channels that discriminate:
   (arm C's main-answer receipt corrected), findings 4-5 (the §2.1
   snippet's stale level parameter, the test javadoc's probe
   citations). The lint baseline re-refreshed (WMC/total 211 → 214).
+- **The round-6 confirmation round (DO-NOT-SHIP 0.85 → folded)**:
+  finding 1 (MAJOR — the clash rule crosses ANONYMOUS bodies: the
+  chain does not model anonymous enclosure, so the chain-duplicate
+  guard missed the shape and the rung minted a HIT over an
+  error-typed CU where main abstained — replaced by the FILE-SCOPE
+  POSITIONAL clash guard `fileDeclaresEnclosedNameClash`, which
+  subsumes the chain-duplicate form and is kind- and
+  enclosure-path-blind; pinned by arms I/K), finding 2 (MINOR —
+  the collision guard over-abstained javac-LEGAL local-`$1`
+  shapes: javac renames the local's binary form — the local skip
+  added; pinned by arm J), finding 3 (the cross-CU collision javac
+  receipt attached to the §2.5 residual). The lint baseline
+  re-refreshed again (WMC/total 214 → 221).
 
 ## 4. Probes
 

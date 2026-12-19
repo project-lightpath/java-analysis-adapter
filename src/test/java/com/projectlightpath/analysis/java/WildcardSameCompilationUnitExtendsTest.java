@@ -977,6 +977,80 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " name is an ordinary same-CU top-level type — the rung"
             + " hits (an over-broad collision guard abstains and"
             + " fails this arm)");
+
+    // Probe I (round 6): the ANONYMOUS-enclosed transitive clash —
+    // javac rejects a Top declared inside an anonymous body inside
+    // the top-level Top ("already defined"); the containment chain
+    // does not model anonymous enclosure, so the FILE-SCOPE
+    // positional clash guard owns the shape.
+    Path iRoot = root("clash-anonymous");
+    write(iRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    new Object() {\n"
+            + "      class Top {\n"
+            + "        class C extends Top {\n"
+            + "          public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "      }\n"
+            + "    };\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(iRoot, "demo.Top", "demo.Top$Top$C", "Top"),
+        "probe I: a Top declared inside an ANONYMOUS body inside the"
+            + " top-level Top is error-typed (javac: 'already"
+            + " defined') — the file-scope positional clash guard"
+            + " abstains; a chain-only guard passes the clash and"
+            + " fails this arm");
+
+    // Probe J (round 6): the LEGAL local-$1 collision — javac RENAMES
+    // the local's binary form (Top$2L), so a top-level Top$1L beside
+    // a local L compiles clean; the rung's collision guard skips
+    // local/locally-enclosed declarations and HITS.
+    Path jRoot = root("clash-legal-local");
+    write(jRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n}\n"
+            + "class X extends Top$1L {\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Top$1L",
+        resolvedDeclaredName(
+            scanner("clash-legal-local", jRoot),
+            file("clash-legal-local", jRoot, "demo.Top"),
+            "demo.X", "Top$1L"),
+        "probe J: a LOCAL declaration's $-ordinal render carries no"
+            + " binary-name identity (javac renames the local's binary"
+            + " form — the pair compiles clean): the collision guard"
+            + " skips locals and the legal hit flows (an over-broad"
+            + " guard abstains and fails this arm)");
+
+    // Probe K (round 6): the ENUM-member clash kind — javac rejects
+    // an enum member named same as its enum ("already defined"); the
+    // positional clash guard is kind-blind.
+    Path kRoot = root("clash-enum-member");
+    write(kRoot, "demo/E.java",
+        "package demo;\n"
+            + "enum E {\n"
+            + "  ;\n"
+            + "  class E {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(kRoot, "demo.E", "demo.E$E", "E"),
+        "probe K: an enum member named same as its enum is"
+            + " error-typed (javac: 'already defined') — the"
+            + " positional clash guard is kind-blind and abstains");
   }
 
   /**

@@ -875,6 +875,30 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when ANY declared type in the file sits positionally inside
+   * a SAME-NAMED declared type (the 8.1/14.3 clash — javac: "already
+   * defined" — for member, local, transitive, interface-member,
+   * enum-member, and ANONYMOUS-BODY-enclosed shapes alike, the
+   * round-6 probe family; sibling duplicates have disjoint spans and
+   * stay legal). Such a file is wholly error-typed: every
+   * extends-spelling resolution through it abstains.
+   */
+  private static boolean fileDeclaresEnclosedNameClash(
+      SourceMetadataScannerState.SourceFile file) {
+    List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    for (SourceMetadataScannerState.TypeInfo outer : declarations) {
+      for (SourceMetadataScannerState.TypeInfo inner : declarations) {
+        if (outer != inner && outer.name().equals(inner.name())
+            && outer.start() < inner.start() && inner.end() < outer.end()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * The LEXICAL rung (P4/P6/P8/P11b): the declaring level's
    * ENCLOSING chain's in-scope member types — each enclosing level's
    * declared members (unique; duplicates ABSTAIN — the deliberate
@@ -893,31 +917,35 @@ final class WildcardBindingUniverse {
    * legal Java, the nested name wins; symmetric with the unguarded
    * member consult, P4's decoy discipline). A TOP-LEVEL enclosing
    * level's own name is NOT consulted here — it flows through the
-   * guarded same-CU rung instead (the 7.5.1 co-presence with a
-   * single-type import is an error-typed shape there).
-   *
-   * <p>Two ERROR-TYPED-CU guards run FIRST (the fresh-eyes round on
-   * #346, probes A–F, pinned Temurin 17.0.21.1+2):
-   * <ul>
-   * <li>the GENERALIZED CYCLIC guard — an extends spelling equal to
-   *     the occurrence level's OWN simple name binds the level
-   *     ITSELF at its own extends clause (its own name is its
-   *     innermost scope there) for every nesting kind: javac answers
-   *     "cyclic inheritance" even when a legal same-CU top-level
-   *     namesake exists (probes E/F — the top-level string-identity
-   *     form was P7; probes D/E/F generalize it to member and local
-   *     levels, closing the pre-existing member-consult self-hit of
-   *     probe A as a sibling fix);
-    * <li>the 8.1/14.3 CLASH guard — a nested type whose simple name
-    *     duplicates ANY enclosing type's name (TRANSITIVE enclosure,
-    *     not merely the immediate encloser: probes A/B/C and the
-    *     round-5 probe {@code class A { class B { class A {} } }} —
-    *     javac "already defined") makes the whole CU error-typed:
-    *     every resolution through the chain abstains. Sibling
-    *     duplicates (no enclosure relation) are legal and never form
-    *     a chain; the same-CU-top-level variant of the clash is the
-    *     rung's binary-name collision guard below.
-   */
+    * guarded same-CU rung instead (the 7.5.1 co-presence with a
+    * single-type import is an error-typed shape there).
+    *
+    * <p>Two ERROR-TYPED-CU guards run FIRST (the fresh-eyes and
+    * round-5/6 rounds on #346, probes A–F plus the round-5/6 probe
+    * families, pinned Temurin 17.0.21.1+2):
+    * <ul>
+    * <li>the GENERALIZED CYCLIC guard — an extends spelling equal to
+    *     the occurrence level's OWN simple name binds the level
+    *     ITSELF at its own extends clause (its own name is its
+    *     innermost scope there) for every nesting kind: javac answers
+    *     "cyclic inheritance" even when a legal same-CU top-level
+    *     namesake exists (probes E/F — the top-level string-identity
+    *     form was P7; probes D/E/F generalize it to member and local
+    *     levels, closing the pre-existing member-consult self-hit of
+    *     probe A as a sibling fix);
+    * <li>the 8.1/14.3 CLASH guard — a declared type positionally
+    *     inside a SAME-NAMED declared type (member, local,
+    *     TRANSITIVE, interface-member, enum-member, or across an
+    *     ANONYMOUS body — probes A/B/C, the round-5 transitive probe,
+    *     the round-6 anonymous-enclosed probe; javac "already
+    *     defined") makes the whole CU error-typed: every resolution
+    *     in the file abstains (see
+    *     {@link #fileDeclaresEnclosedNameClash}). Sibling duplicates
+    *     (no enclosure relation) are legal and never fire it; the
+    *     same-CU-top-level binary-name variant of the clash is the
+    *     rung's collision guard below.
+    * </ul>
+    */
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -935,18 +963,18 @@ final class WildcardBindingUniverse {
       // never resolved.
       return TypeResolution.abstainOf();
     }
-    Set<String> seenNames = new HashSet<>();
-    for (SourceMetadataScannerState.TypeInfo levelType : chain) {
-      // The 8.1/14.3 CLASH guard (probes A/B/C + the round-5
-      // transitive probe): a nested type whose simple name duplicates
-      // ANY enclosing type's name (transitive enclosure, not merely
-      // the immediate encloser) makes the whole CU error-typed
-      // (javac: "already defined") — every resolution through the
-      // chain abstains. Sibling duplicates (no enclosure) are legal
-      // and never reach a chain.
-      if (!seenNames.add(levelType.name())) {
-        return TypeResolution.abstainOf();
-      }
+    if (fileDeclaresEnclosedNameClash(file)) {
+      // The 8.1/14.3 CLASH guard (probes A/B/C, the round-5
+      // transitive probe, the round-6 anonymous-enclosed probe): a
+      // declared type positionally inside a SAME-NAMED declared type
+      // — member, local, transitive, or across an ANONYMOUS body;
+      // interface- and enum-members included — makes the whole CU
+      // error-typed (javac: "already defined"); the file-scope
+      // positional form subsumes the chain-duplicate shape and sees
+      // enclosures the containment chain does not model. Sibling
+      // duplicates (no enclosure relation, disjoint spans) are legal
+      // and never fire it. Every resolution in the file abstains.
+      return TypeResolution.abstainOf();
     }
     for (int index = 1; index < chain.size(); index++) {
       SourceMetadataScannerState.TypeInfo enclosingType = chain.get(index);
@@ -1128,9 +1156,12 @@ final class WildcardBindingUniverse {
    * named {@code Top$Usage} renders string-equal to a NESTED
    * {@code Top.Usage}'s {@code $}-form render — javac rejects the
    * pair ("duplicate class", the binary names coincide) — so the
-   * rung ABSTAINS when the match FQN equals any NESTED declaration's
-   * rendered containment; with no nested namesake the hit is
-   * javac-correct and flows.
+   * rung ABSTAINS when the match FQN equals a NESTED MEMBER
+   * declaration's rendered containment; a LOCAL declaration's
+   * {@code $}-ordinal render carries no binary-name identity (javac
+   * renames the local's binary form, the round-6 probe — the pair is
+   * LEGAL), so local and locally-enclosed declarations are skipped;
+   * with no nested namesake the hit is javac-correct and flows.
    *
    * <p>The guard order:
    * <ol>
@@ -1202,10 +1233,14 @@ final class WildcardBindingUniverse {
     // FQN string-equal to a NESTED declaration's rendered containment
     // means the two spellings collide in binary names — javac rejects
     // the pair ("duplicate class"), the CU is error-typed, the rung
-    // abstains (the legal no-nested-namesake shape still hits).
+    // abstains (the legal no-nested-namesake shape still hits). A
+    // LOCAL declaration's $-ordinal render carries no binary-name
+    // identity (javac renames the local's binary form, Top$2L — the
+    // round-6 probe: the pair is LEGAL) — local and locally-enclosed
+    // declarations are skipped, never abstained.
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (isNested(file, type)
+      if (isNested(file, type) && !locallyEnclosed(file, type)
           && matchFqn.equals(SourceMetadataScanner.typeContaining(
               file, type.start()))) {
         return TypeResolution.abstainOf();
