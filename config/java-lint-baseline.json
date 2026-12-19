@@ -143,38 +143,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "1074b944c015e59ca47192304508e837554502a14e0995692a40ed2efdfea0f2",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "bfeb16c83bed83e5f3fc9f333275b84eb94a7457ebdbc5f148757588bb4419c7",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
-        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
-        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "82225a54ab35bdf16ac77661b94f9daca8396797a8b39123a31e2f51a22be263",
-        "rationale": "#319 (T-4): JavacTypeParameterClause gained the no-arg anchor and the masked-source overloads (R2-1/R2-7) over the pre-existing hardened parser (#300) - the class-level complexity is the additive entry points' cost over the landed baseline; the rung-2b consumers are covered by the WildcardTypeParameterClauseTest cells."
       },
       {
         "classification": "maintainability",
@@ -183,38 +153,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "bca763da49b283f24848a2259b4ddced76da6032247e94b843cf2d1ba0d36412",
-        "rationale": "#320 (T-5) refresh of the #319 WBU GodClass entry: the metric fires on the all-static declared-universe consult surface through its degenerate TCC term (static methods share no instance state, TCC 0.000% - the #244 precedent class); the WMC grew with the extends-arm kind resolution and the R11-6 member resolution."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "c2fe3778940d593591d9ce68e15903b61e49015b3b0cf4706f5fe25d716efd6c",
-        "rationale": "#320 (T-5) refresh of the #319 WBU class-CC entry: same shape as the GodClass entry - the class hosts rungs 3/5, the extends resolution, and the T-5 member resolution; measured at the T-5 metrics."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "ef5cc0cd506da9c25f2206032552c54a172a0f6e842f983aa1af32e87d270765",
         "rationale": "#320 (T-5): staticImportMemberResolution - the R11-6 two-arm member resolution (the direct member in the prefix file; the inherited member through the prefix single-level superclass), each arm with its own count discipline; the reference's converged shape, rebuilt fresh."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "4934734cffd614af3056b45831d7d5fc91d545cb53d29c2a3d2098b3eb361859",
-        "rationale": "#320 (T-5) refresh of the #319 WBR GodClass entry: the all-static ladder seam (WMC=71 at the T-5 metrics) - the degenerate TCC class, the #244 precedent."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "a22879476b483d4d151fd8a89c28e5062ade364d92069e93ba54cbadb73ff49e",
-        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw cognitive entry: the ladder rung sequence (2b, 4, the kind-aware entry gate with the two-list conflict machinery, the arm, rungs 3/5, the guard with the on-demand consult, the poison wrapper) in one reviewable method - the load-bearing orderings are javadoc-pinned."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fbbfcca29e56b568e50cfa4d84f28f092704ce553dbfbca8b36fa04286aee871",
-        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw CC entry: same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "5692612f57c1050b15b1b6f0f658fa36401f3de48ee67c0d1130d5afbc2f25e3",
-        "rationale": "#320 (T-5) refresh of the #319 adjudicateRaw NPath entry: the ladder's composition matrix (the 2b tri-state x the rung-4 channel x the kind-aware entry gate x rungs 3/5 x the guard x the wrapper) is exactly the interaction surface the plan-review rounds re-derived; the fail-closed branches are cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -240,6 +180,36 @@
         "classification": "maintainability",
         "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
         "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "9e5e8201ae75108100b78ade2811e28f69851bc59a59b0acd116a9d6d34b22fb",
+        "rationale": "#320/#347 merge refresh: the WBR GodClass entry at the combined metrics (WMC=81 — the #347 interleaved owner-chain walk plus the #320 kind-aware entry gate) — the all-static ladder seam, the degenerate TCC class (0.000%), the #244 precedent; both predecessors' receipts carried forward at the merged measurements."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55b8ce693ebe058aa9a40e2afc00b44aa558847e2ad2960255f850ae4f214677",
+        "rationale": "#320/#347 merge refresh: adjudicateRaw's cognitive complexity (33) at the combined ladder — the #347 interleaved walk (member > tp > inherited per level) plus the #320 two-list entry gate and conflict machinery in one reviewable method; the load-bearing orderings are javadoc-pinned and the interaction matrix is cell-pinned across the T-4/T-5/#347 suites."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a3408cb0936ba3fa1f2547acccd2a24278b11462d5abb8b49b84621a7256a2f2",
+        "rationale": "#320/#347 merge refresh: adjudicateRaw's cyclomatic complexity (22) — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c9af0b61cb2a91f9baeff71a867f98165a92d63433096fccafbf9a77049efd0f",
+        "rationale": "#320/#347 merge refresh: adjudicateRaw's NPath (85569) — the ladder's composition matrix (the interleaved per-level consults x the kind-aware entry gate x the arm x rungs 3/5 x the guard x the wrapper); exactly the interaction surface the plan-review rounds re-derived."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b49147726cc1588d8a2acf966317c239799fe8d7dd1c3d550449061793669dd0",
+        "rationale": "#320/#347 merge refresh: the WBU GodClass entry at the combined metrics (WMC=222 — #347's per-level consults plus #320's extends-arm kind resolution and R11-6 member resolution) — the degenerate TCC class, the #244 precedent."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6e9f1573a6ad106999aa43309c86a664317f587144063fbb414d2ada29efbb4a",
+        "rationale": "#320/#347 merge refresh: the WBU class-CC entry (222) — same shape as the GodClass entry."
       }
     ],
     "includeTests": false,
