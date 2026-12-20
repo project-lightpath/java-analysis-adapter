@@ -18,24 +18,35 @@ DEFINITE feeding the javac-correlation owner resolution
 (`resolveParentType`/`resolveParentTypes`).
 
 The fix converts the CANDIDATE side only, and only its nesting joins:
-`nestingDottedName` replaces a `$` at index i iff
+`matchesNestingDotted` aligns the candidate against the target
+position-by-position — a `$` converts to a dot only where its prefix
 `candidate.substring(0, i)` is itself a declared type rendering (the
 `typeContaining` invariant — every nesting level of a declared
-candidate is itself declared). Arm 2's target-side `dotted`
-conversion is deleted: both of `resolvedQualified`'s parts carry only
-literal `$`s, so the nesting-dotted candidate compares against the
-unconverted target. This is javac's own canonical-name conversion
-(probe P5d: a nested type in a literal-`$` outer canonicalizes to
-`demo.a$b.c$d`), and it is a pure narrowing: every post-fix match was
-a HEAD match, so no new match anywhere (fresh-eyes proof, round 1).
+candidate is itself declared) AND the target carries the dot there;
+any other mismatch fails, so a literal-`$` FQN never conflates with
+a purely-dotted spelling. The walk subsumes verbatim equality. Arm
+2's target-side `dotted` conversion is deleted: both of
+`resolvedQualified`'s parts carry only literal `$`s, so the walk
+aligns against the unconverted target. This admits javac's own
+canonical-name conversion among the declared-consistent
+segmentations (probe P5d: a nested type in a literal-`$` outer
+canonicalizes to `demo.a$b.c$d`). Narrowing scope (CR-1 corrected
+claim): arm 2 admits nothing new versus HEAD, and arm 1's new
+matches are bounded by the R2 namesake condition on every converted
+`$` — either javac-correct (the `other.Outer.He$llo` shape HEAD's
+blanket replace destroyed) or the combined cross-package
+namesake-chain corner registered as R4 (#358 item 9), pinned as a
+residual cell.
 
 ## Cells
 
-24 cells (19 unit + 5 consumer): nesting tolerance preserved
+28 cells (23 unit + 5 consumer): nesting tolerance preserved
 (N1-N4), literal-`$` conflation declines (L1/L2/L4/L5, B2-boundary,
 B4, C1/C2), verbatim spellings keep resolving (V1/V2, consumer
 controls), mixed literal+join and join+literal orders pinned (L3/B6),
-residual pins R1/R2 anchored to #358.
+the CR-1 coexistence and cross-package cells (P14/P15), the
+positional/length boundary companions, and residual pins R1/R2/R4
+anchored to #358.
 
 ## Probe receipts (javac, pinned Temurin 17.0.21.1+2)
 
@@ -72,4 +83,13 @@ Plan: rounds 1-4 (0.82/0.86/0.88/0.91-READY-FOR-RED). Implementation
 review round 1: NEEDS-FINDINGS 0.86 (three hygiene folds — B4 cell,
 V1 placement, plan RED enumeration). Fresh-eyes cumulative-diff
 review: APPROVE 0.9 (one plan-prose fold, one receipted cost nit).
-All folds verified green (24/24) before the final-tree gate run.
+Final verification: PASS 0.92.
+
+CodeRabbit round 1 on PR #364 (two Minor findings) + the CR-1
+amendment adversarial review (0.85): the greedy canonical form
+over-converts when an unrelated prefix-declared namesake coexists
+with a literal-`$` nested name (probes P14/P15) — replaced by the
+alignment walk; the corrected-narrowing draft was falsified by the
+review's cross-package R2-namesake counterexample and re-claimed
+with the R4 residual registered (#358 item 9). All folds verified
+green (28/28) before the final-tree gate run.
