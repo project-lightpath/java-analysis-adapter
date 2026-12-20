@@ -792,10 +792,55 @@ final class WildcardBindingSuppliers {
     // strip — none reaches the modifier read.
     // The dimension walk (the analysis-chain follow-up, PLAN-320
     // §9e, P-k33): JLS 8.3 permits ANNOTATED dimensions
-    // (`Path @Dim []`, `Path @A @B [ ]`) — each iteration skips
-    // whitespace and annotation GROUPS (`@Name` + optional balanced
-    // parens) before the next `[`, so the annotation never blocks
-    // the pair match.
+    // (`Path @Dim []`, `Path @A @B [ ]`) — the shared helper skips
+    // whitespace and annotation GROUPS before each `[` pair (the
+    // AGENTS PMD-placement extraction, behavior identical).
+    after = endOfDimensionRun(masked, after);
+    if (after >= masked.length()
+        || (masked.charAt(after) != '='
+            && masked.charAt(after) != ';'
+            && masked.charAt(after) != ',')) {
+      return false;
+    }
+    int before = nameAt - 1;
+    while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
+      before--;
+    }
+    return before < 0 || masked.charAt(before) != '.';
+  }
+
+  /**
+   * The index just past one declarator name's trailing DIMENSION
+   * run (P-k25/P-k33): zero or more `[]` pairs, each optionally
+   * preceded by whitespace and TYPE-USE annotation groups
+   * (`@Name` + optional balanced parens — JLS 8.3's annotated
+   * dimensions). The walk is purely positional on the masked
+   * source and never runs past a non-dimension token.
+   */
+  private static int endOfDimensionRun(String masked, int after) {
+    after = skipAnnotationsAndWhitespace(masked, after);
+    while (after < masked.length() && masked.charAt(after) == '[') {
+      int close = after + 1;
+      while (close < masked.length()
+          && Character.isWhitespace(masked.charAt(close))) {
+        close++;
+      }
+      if (close >= masked.length() || masked.charAt(close) != ']') {
+        break;
+      }
+      after = skipAnnotationsAndWhitespace(masked, close + 1);
+    }
+    return after;
+  }
+
+  /**
+   * The index past any run of whitespace and annotation groups at
+   * {@code from} (each `@Name` + optional balanced argument list,
+   * through the shared {@code annotationGroupEnd}).
+   */
+  private static int skipAnnotationsAndWhitespace(String masked,
+      int from) {
+    int after = from;
     while (after < masked.length()
         && (Character.isWhitespace(masked.charAt(after))
             || masked.charAt(after) == '@')) {
@@ -809,41 +854,7 @@ final class WildcardBindingSuppliers {
         after++;
       }
     }
-    while (after < masked.length() && masked.charAt(after) == '[') {
-      int close = after + 1;
-      while (close < masked.length()
-          && Character.isWhitespace(masked.charAt(close))) {
-        close++;
-      }
-      if (close >= masked.length() || masked.charAt(close) != ']') {
-        break;
-      }
-      after = close + 1;
-      while (after < masked.length()
-          && (Character.isWhitespace(masked.charAt(after))
-              || masked.charAt(after) == '@')) {
-        if (masked.charAt(after) == '@') {
-          int groupEnd = annotationGroupEnd(masked, after);
-          if (groupEnd <= after) {
-            break;
-          }
-          after = groupEnd;
-        } else {
-          after++;
-        }
-      }
-    }
-    if (after >= masked.length()
-        || (masked.charAt(after) != '='
-            && masked.charAt(after) != ';'
-            && masked.charAt(after) != ',')) {
-      return false;
-    }
-    int before = nameAt - 1;
-    while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
-      before--;
-    }
-    return before < 0 || masked.charAt(before) != '.';
+    return after;
   }
 
   // ------------------------------------------------------------------

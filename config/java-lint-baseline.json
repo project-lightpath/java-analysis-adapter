@@ -153,16 +153,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6d672f1a70c1896a9e6b207ee68793dc048e7de70f1a2a49669bdefb6322f3c3",
-        "rationale": "#320 (T-5): isDeclaratorName's terminator/dimension grammar (P-k25: the comma terminator and the whitespace-tolerant dimension pairs; the paren/brace/angle guards live in the segment checks); the boundary cells 16b/16c pin the arms."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "8754f7359f4208ce7799008fd5db26669d47950991295325d593c83e91273575",
-        "rationale": "#320 (T-5): isDeclaratorName's NPath - the terminator/dimension matrix is the boundary-class interaction surface the review rounds probe-tested cell-by-cell; the composition is linear per candidate."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
         "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
       },
@@ -203,18 +193,28 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "8c78dad68ea9c060e22dd32cace03789add3bc862eae96db500e8508aeb637a8",
-        "rationale": "#320 round-3 refresh: the WBS class-CC entry (152) — the round-3 annotation-containment fold grew the consult surface; the T-4 WBU-entry precedent, measured at the PR head."
+        "fingerprint": "2ddfbf9fc1e8ff9d0491e81757ba204153efcb67afe8929e72ba175e9f5dac2c",
+        "rationale": "#320 9e refresh: the WBS class-CC entry (174) — the analysis-chain folds (the initializer-= brace rule, the angle-depth segment walk, the annotated-dimension helper) grew the consult surface; the T-4 WBU-entry precedent, measured at the PR head."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b1351c9ad3a6c64b8ebf46ec1e7bf1a0d9c50c03cfc4324ed9da391f87f43f60",
-        "rationale": "#320 round-3: declaratorCandidateQualifies - the per-occurrence candidate check (the R10-5 segment split, the R21-3/4 token boundaries, the R7-13 member depth, the P-k24 brace classification, the angle guard, the P-k31 annotation-containment walk); every branch is a probe-receipted boundary class with its own cell."
+        "fingerprint": "4b5d97422b0ed5a77b0bca5bc728aafbbc6646e00aabe54ed014bcaf99ab6242",
+        "rationale": "#320 9e: declaratorCandidateQualifies cognitive — the per-occurrence candidate check (the R10-5 segment split with the angle-depth walk, the R21-3/4 token boundaries, the R7-13 member depth, the P-k24/32 brace classification with the initializer-= rule, the angle guard, the P-k31 annotation-containment walk); every branch is a probe-receipted boundary class with its own cell."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "833812fce87a5ca15d6f8af0c0cb276d7ffb1772693573fa937c845ca98bc831",
-        "rationale": "#320 round-3: declaratorCandidateQualifies NPath - the boundary-class matrix (cells 15-17e/18c/23*/24 pin every composition); linear per candidate."
+        "fingerprint": "9a9b6bce36fc6ee700f5ccf884d56534ac86f55dadc64a4db98cfe13149dfcce",
+        "rationale": "#320 9e: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "397f4c885bb6d6f9d9f4fa111784028d944d356bad932a06fe16a16f8f76a843",
+        "rationale": "#320 9e: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "e392747f79e15b98e1a95ee64648906f2278e24be45a745b4650f7e10f8be175",
+        "rationale": "#320 9e: depthTrackedSegmentStart CC 17 — the paren/brace/angle depth-tracked comma split (P-k34: the angle scope keeps the type-argument comma from splitting); one reviewable walk, clamped and cell-pinned."
       }
     ],
     "includeTests": false,
