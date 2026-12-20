@@ -136,10 +136,15 @@ final class WildcardBindingSuppliers {
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
       if (importableToImporter(prefixType.file(), member, importerPackage)
           && staticEligible(prefixType.file(), member)) {
+        // The merge of #349: the kind gate's walk-side gates consume
+        // the declaration POSITIONALLY (typeKind matches
+        // type.start() == declarationStart) — the member's own
+        // start rides, never the render-only -1 form.
         return new KindDecision(StaticImportKind.TYPE,
             new WildcardBindingUniverse.ResolvedType(
                 prefixType.file(),
-                prefixType.declaredName() + "$" + simpleName));
+                prefixType.declaredName() + "$" + simpleName,
+                member.start()));
       }
       // The import line errors (P-k6a/k6b) unless an accessible
       // static FIELD of the name imports cleanly beside the failing
@@ -232,9 +237,12 @@ final class WildcardBindingSuppliers {
               resolved.file(), member, prefixType.file().packageName())
           && importableToImporter(resolved.file(), member, importerPackage)
           && staticEligible(resolved.file(), member)) {
+        // The #349-merge discipline, same as the direct member arm:
+        // the inherited member's POSITIONAL start rides.
         return new KindDecision(StaticImportKind.TYPE,
             new WildcardBindingUniverse.ResolvedType(resolved.file(),
-                resolved.declaredName() + "$" + simpleName));
+                resolved.declaredName() + "$" + simpleName,
+                member.start()));
       }
       // A declared member that fails the discipline cuts the
       // inherited supply (JLS 8.5, P-k11) — the field escape is the

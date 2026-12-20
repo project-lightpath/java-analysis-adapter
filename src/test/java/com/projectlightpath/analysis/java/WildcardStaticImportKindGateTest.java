@@ -2038,9 +2038,11 @@ final class WildcardStaticImportKindGateTest {
         "package demo;\npublic class Base {}\n");
     write(root, "demo/Usage.java",
         usageExtends("import static other.Holder.Base;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("extends-type-import", root);
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
-        seam("extends-type-import", root).verdict(),
+        adjudication.verdict(),
         "the static-type import beats the same-package decoy (P-k5:"
             + " super_class p/Holder$Base): rung 4 finds the member —"
             + " the R10-9 interim retired");

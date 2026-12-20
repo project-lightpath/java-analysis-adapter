@@ -97,21 +97,6 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
         "classification": "maintainability",
         "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
@@ -210,6 +195,61 @@
         "classification": "maintainability",
         "fingerprint": "90abde8953987f22ec994cd8a777144bb6351e641de7e449bba26e0aa2b4e7ca",
         "rationale": "#320 9g refresh: the WBS class-CC entry (194, was the 9f-era 177) — opensTypeArgumentScopeInExpression joined the kind gate's consult surface at the R-k27 fold; measured at the fold head, the 9e/9f precedents."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
+        "rationale": "#319/#349: enclosingInheritedScopeType — the P8/P11b consult carrying the round-8 enclosing-edge kind and sealed-permits gates; one cohesive resolution pass over one enclosing level, reviewed at the #349 round-8 metrics (the PMD-forced extraction attempts documented in the commit; the method-level complexity is the gates' cost)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
+        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ea77f99d5458042dcbdd4e1786ad236b603c59968b9fcedeab6add0b30d993a5",
+        "rationale": "#349: permitsListAdmits — the round-13/15 permits-list validation (identity, duplicates, cross-file resolution, per-entry modifiers, interface implementors); one cohesive list pass, the cognitive complexity is the entry loop's cost."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "1074b944c015e59ca47192304508e837554502a14e0995692a40ed2efdfea0f2",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "bfeb16c83bed83e5f3fc9f333275b84eb94a7457ebdbc5f148757588bb4419c7",
+        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
+        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "31fcf4e033d4252c0494972336c4bc29a7f770e2acc7e73c71814c77eb2916a0",
+        "rationale": "#319/#349 (post-#348 merge, the dead-guard simplification): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, and #348's per-level tp interleave — one seam, reviewed at the merged metrics after the own-clause dedup."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b5390362eab63413e4e901c6dc54eb4986d3bb5db7a72c24110aeabc50426c20",
+        "rationale": "#319/#349 (post-#348 merge, the dead-guard simplification): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, and #348's per-level tp interleave — one seam, reviewed at the merged metrics after the own-clause dedup."
       }
     ],
     "includeTests": false,
