@@ -2621,4 +2621,69 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " malformed shape through the permits read either (the"
             + " capped slice yields no name past the boundary)");
   }
+
+  /**
+   * Cell 24 — the #351 item-2 family: every permitted INTERFACE entry
+   * must carry `sealed` or `non-sealed` (JLS 9.1.1.2; the R351-2
+   * receipt: a plain subinterface draws "sealed or non-sealed modifiers
+   * expected"). Pre-fix the modifier check in `permitsEntryExtends` is
+   * CLASS-only — a plain subinterface entry passes and the walk mints
+   * SHADOWED over an error-typed CU (the over-acceptance the issue
+   * cites). `final` is illegal on interfaces; the interface arm accepts
+   * only sealed|non-sealed.
+   */
+  @Test
+  void permitsSubinterfaceEntriesCarryTheModifier() throws IOException {
+    // (1) the flip: a PLAIN subinterface entry — pre-fix SHADOWED
+    // (over-accepted), post-fix UNPROVABLE.
+    Path root = root("permits-plain-subinterface");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-plain-subinterface", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) a PLAIN subinterface entry is error-typed (the R351-2"
+            + " receipt: \"sealed or non-sealed modifiers expected\") —"
+            + " the entry modifier gate rejects the whole permits list"
+            + " (pre-fix: the class-only modifier check passes the"
+            + " interface entry and the walk mints SHADOWED over the"
+            + " error-typed CU)");
+
+    // (2) the non-sealed control: the modifier-carrying subinterface
+    // entry keeps its SHADOWED verdict.
+    Path controlRoot = root("permits-non-sealed-subinterface");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "non-sealed interface Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-non-sealed-subinterface", controlRoot,
+            "demo.Usage", "Path").verdict(),
+        "(2) the non-sealed control: the modifier-carrying subinterface"
+            + " entry is legal (R351-2ok receipt) — the inherited member"
+            + " flows and the walk stays SHADOWED (an over-broad"
+            + " interface gate fails this arm)");
+  }
 }
