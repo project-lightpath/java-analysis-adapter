@@ -1446,3 +1446,54 @@ fix.
 gains the annotation-containment pointer; the §9b P-k25 receipt's
 "neither reaches the modifier read" claim gains the annotation-
 argument exception (the containment check is what keeps it true).
+
+## 9e. The bot's analysis-chain follow-ups on the R-k24/R-k25 threads
+
+**A (4987754701 — the static-METHOD hole in the brace
+classification). VALID, FIX.** Verbatim: "The class-body case is
+covered, but the same issue remains for a static method followed by
+a comma declarator: `private @interface Path {} public static void
+init() {} public int unused, Path;` — The comma split removes
+`init()` from the candidate segment, so the `(` check does not see
+it. The full-window check permits the method body's `{` because it
+follows `)`. The instance field can therefore still produce
+`NON_TYPE` instead of `UNKNOWN`. Please add this case to the
+boundary check while retaining the anonymous-class initializer
+control." Probe P-k32: the import errors (`cannot find symbol:
+static Path`) ⇒ UNKNOWN. FIX: a `){`-preceded brace admits ONLY
+when a DEPTH-ZERO `=` appeared earlier in the stripped window (the
+initializer context — `= new Object(){}`); the method shape has no
+`=` ⇒ reject. The anonymous-class control (cell 16e) keeps its `=`.
+Cell 18d (the method shape ⇒ UNKNOWN + the reason).
+
+**B (4987761433 — two parts). VALID, FIX both.** Verbatim: "At
+Line 691, `isDeclaratorName` does not accept an annotation before a
+dimension, such as `Path @Dim []`. ... At Line 609, the segment
+walk splits on commas inside type arguments. For
+`Triple<String, Path, String>`, the segment before `Path` contains
+no angle bracket, so the check can classify the type argument as a
+field and return a false `NON_TYPE`. Please add coverage for both
+cases and keep the type-argument check fail-closed." Probes: P-k33
+(`public static int Path @Dim [];` with a TYPE_USE `@Dim` — CLEAN,
+binds the wildcard through the field ⇒ NON_TYPE); P-k34
+(`public static Triple<String, Path, String> m;` — the import
+errors ⇒ UNKNOWN). FIXES: (a) the dimension loop in
+`isDeclaratorName` skips annotation groups (`@Name` + optional
+balanced parens) before each `[` (JLS 8.3); (b) the segment walk
+tracks ANGLE depth (only at paren==0 && brace==0, clamped ≥0 — at
+declarator depth, `<`/`>` are generics; comparisons live inside
+parens/braces or carry `=` and are guarded) and splits only at
+angle==0 — the type-argument comma no longer splits, so the `<`
+lands in the candidate's segment prefix and the existing angle
+guard rejects (fail-closed preserved). Cells 16f2 (annotated dim ⇒
+PROVEN) and 16g2 (middle type-arg ⇒ UNKNOWN + the reason).
+
+**Coverage map (observed):** A: the method-body shape rejects |
+WBS brace classification | cell 18d + P-k32 | green at push. A:
+the anonymous-class control keeps its `=` | same | cell 16e |
+green. B(a): the annotated dimension qualifies | isDeclaratorName
+dimension loop | cell 16f2 + P-k33 | green. B(b): the middle
+type-argument rejects | depthTrackedSegmentStart angle depth +
+the angle guard | cell 16g2 + P-k34 | green. B(b): the
+generics-typed-field fail-closed receipt unchanged | the angle
+guard | cell 16d | green.
