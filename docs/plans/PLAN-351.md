@@ -596,7 +596,9 @@ modifier gates never probed).
 
 **D3 (the six OPEN threads — the coderabbit-review-loop pass).**
 Both fields triaged per finding; every use case probed under the
-pinned javac 17.0.21.1+2 (probes21/probes22).
+pinned javac 17.0.21.1+2 (probes19/21/22/24/25 — the round-1
+citation of a probes23 was a receipt-hygiene defect, corrected by
+re-creating those receipts as probes25-t8a/t8b).
 
 - **D3-T1 (#4994040685, non-sealed + sealed superinterface) — FIX.**
   Requirement (Issue, verbatim core): "Check all applicable direct
@@ -631,7 +633,13 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   `superclassIsSealed(commentStrippedPrefix(resolvedI.file(),
   resolvedI.declarationStart()))` with the kind gate (an
   `implements SomeSealedCLASS` illegal pairing must not satisfy —
-  the entrySupertypeNamesHeader pairing rule applies). RESIDUAL
+  the entrySupertypeNamesHeader pairing rule applies). THE
+  LOAD-BEARING SITE (the round-2 review's finding 1): for the
+  probed shape (an ORDINARY extends target), the whole fix lives
+  in the `extendingDeclarationIsNonSealed` disjunct at the edge
+  gate — that disjunct's sealed check ALSO consults the resolved
+  implements superinterfaces (kind-gated), closing the WBU:2102
+  residual comment for this edge. RESIDUAL
   receipted: the superinterface's own permits list is NOT consulted
   (only its sealed modifier) — a non-sealed occurrence extending a
   sealed superinterface whose permits list excludes it is caught by
@@ -669,7 +677,10 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   the same scan rejects Other as unlisted") is a REQUIREMENT ROW:
   post-fix, the Holder.Other sibling (resolving to Holder.Base) is
   EXCLUDED from the reverse coverage and the explicit list
-  admits. The D2c item-(i) residual on #264 is CLOSED by this fix.
+  admits. The guard set threads BOTH paths: the inferred sweep
+  (`inferredPermitsAdmit`) AND the explicit reverse coverage
+  (`explicitPermitsCoverSiblings`) resolve through the walk entry's
+  set. The D2c item-(i) residual on #264 is CLOSED by this fix.
 - **D3-T3 (#4994040689, entry accessibility) — FIX.** Requirement
   (Prompt): "check whether each candidate is accessible from the
   sealed declaration's scope before accepting it... ensure an
@@ -716,8 +727,13 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   exemption EXTENDS to the permits-ENTRY slice — a boundary-clean
   `permits` token strictly AFTER the real clause keyword
   (realPermitsIndex) with a `.` follower is a qualified entry name,
-  never a keyword; the keyword-position dot follower (before any
-  entry, cell 31 arm 4) stays malformed. RED cell: the
+  never a keyword; the GUARD (the round-2 review's finding 2): the
+  entry slice EXISTS ONLY when `realPermitsIndex >= 0` — a header
+  with no real clause has no entry slice, so the keyword-position
+  dot follower (`permits.Base2`, positionalPermitsIndex -1) stays
+  malformed (cell 31 arm 4 / probes24-t5b pin it; implemented
+  literally as `index > realPermitsIndex` WITHOUT the guard, every
+  token would be exempted — the exact regression). RED cell: the
   probes24-t5 shape flips UNPROVABLE→SHADOWED; boundary probes: the
   entry at the exact clause-keyword end, a qualified FIRST entry,
   and the empty-entry slice. The probes22 receipt is corrected in
@@ -766,21 +782,36 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   clearing the cycle check: return UNPROVABLE when the target is a
   class, preserve SHADOWED for an interface target, and retain
   rejection when the resolved identity is the occurrence itself."
-  Probe R351-T8 (probes23): the bot's shape — `interface Base
+  Probe R351-T8a (probes25-t8a): the bot's shape — `interface Base
   extends Usage` with Usage an imported CLASS — javac: "interface
-  expected here" / "no interface expected here". Fix: after the
-  identity consult in `cyclicPairWithOccurrence` clears the cycle,
-  the kind pairing between the SUPERCLASS's kind and the back-edge
-  target's kind gates: incompatible ⇒ cyclic-UNPROVABLE
-  (fail-closed over the error-typed edge); compatible-and-different
-  ⇒ not cyclic (the javac-correct continue).
+  expected here" AT BASE'S EXTENDS. Probe R351-T8b (probes25-t8b):
+  the kind-compatible control (imported Usage an INTERFACE)
+  COMPILES. (The round-1 citation of a nonexistent probes23 was a
+  receipt-hygiene defect — the probes are re-created under
+  probes25/t8a-t8b and the preamble's probe list corrected.) Fix:
+  after the identity consult in `cyclicPairWithOccurrence` clears
+  the cycle, the kind pairing between the SUPERCLASS's kind
+  (typeKind(resolved) — the declaration whose extends clause fires
+  the javac error) and the back-edge target's kind (typeKind(hit))
+  gates, reusing `compatibleSuperclassKind` semantics: incompatible
+  ⇒ cyclic-UNPROVABLE (fail-closed over the error-typed edge);
+  compatible-and-different ⇒ not cyclic (the javac-correct
+  continue); record/enum pairings fail closed. SIBLING SWEEP (the
+  round-2 review's finding 4): the back-edge header read gains the
+  comment-stripping discipline (`maskStringLiterals(stripComments(
+  headerAtDeclaration(...)))` — an `/* extends Usage */` comment
+  otherwise creates a phantom back-edge name whose resolution hits
+  the occurrence and over-abstains legal input; the same
+  round-1 finding-11 discipline `sealedPermitsOccurrence` already
+  carries).
 
 **Coverage map** (location/result filled before the push):
 
 | Req | Location | Probe/evidence | Result |
 |---|---|---|---|
-| T1 extends+implements sealed consult | edgeKindPermitsAdmit | R351-T1 cell arm | (pending) |
+| T1 extends+implements sealed consult | edgeKindPermitsAdmit (the non-sealed disjunct) | R351-T1 cell arm | (pending) |
 | T1 none-sealed rejection preserved | edgeKindPermitsAdmit | cell 27 arm 1 | (pending) |
+| T1 Base.Path SHADOWED preserved (the prompt's clause) | edgeKindPermitsAdmit | R351-T1 cell arm's SHADOWED assertion | (pending) |
 | T1 comment-stripped occurrence header | edgeKindPermitsAdmit | cell 31 arm 3 (the comment-prefix discipline) | (pending) |
 | T1 qualified implements abstains fail-closed | edgeKindPermitsAdmit | #264 qualified-spelling residual row | (pending) |
 | T2 different-declaration sibling excluded | everyNamingSiblingAdmits | R351-T2 cell arm | (pending) |
@@ -795,13 +826,16 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
 | T4 direct-subtype control preserved | permitsEntryIdentity | cell 21/29 arms | (pending) |
 | T4 qualified-spelling entry over-decline receipted | permitsEntryIdentity | #264 qualified-spelling residual row | (pending) |
 | T5 `permits permits.Usage` admits | malformedPermitsIndex/inTypeNameSlice | probes24-t5 cell arm (RED) | (pending) |
-| T5 keyword-position `permits.Base2` still rejects | malformedPermitsIndex | cell 31 arm 4 | (pending) |
-| T5 entry-at-clause-end boundary | inTypeNameSlice | boundary probe arm | (pending) |
+| T5 keyword-position `permits.Base2` still rejects (the guard) | malformedPermitsIndex | cell 31 arm 4 + probes24-t5b | (pending) |
+| T5 no-real-clause header has no entry slice | inTypeNameSlice | the guard row, cell 31 arm 4 | (pending) |
+| T5 empty-entry-slice boundary | inTypeNameSlice | boundary probe arm | (pending) |
+| T5 missing-comma shape `permits Usage permits.Other` | malformedPermitsIndex/permitsListAdmits | new probe arm (javac rejects; downstream fail-closed) | (pending) |
 | T6 annotation-arg exclusion | declarationPrefix/commentStrippedPrefix | R351-T6 cell arm | (pending) |
 | T6 array-arg modifier survives (T7) | declarationPrefix | probes25-t6b cell arm | (pending) |
 | T6 multiline modifier preserved | declarationPrefix | cell 31 arms 6a/6b | (pending) |
 | T6 preceding-declaration isolation | declarationPrefix | cell 31 arm 6b | (pending) |
 | T7 `final @SuppressWarnings({...})` window | declarationPrefix | R5a cell arm (RED) | (pending) |
+| T6/T7 stale-prose fix (the declarationPrefix javadoc's 'callers mask literals only AFTER' sentence) | declarationPrefix javadoc | the same change | (pending) |
 | T8 back-edge kind validation | cyclicPairWithOccurrence | R351-T8 cell arms (class reject / interface SHADOWED / occurrence reject) | (pending) |
 
 ### C. Test-shape and documentation (items 7, 8, 9)
