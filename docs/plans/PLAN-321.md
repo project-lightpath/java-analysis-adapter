@@ -223,7 +223,15 @@ the hit, none ⇒ `noneOf()`), with the accessibility gate (JLS
 6.6.1/7.5.2: a package-private head cross-package errors the
   CU — the P-k22 gate reused, WIDENED to the head consult).
 Multiple DISTINCT candidate declarations ⇒ ABSTAIN (javac
-ambiguity — R21-5); a declared-binary-only head (the package
+ambiguity — R21-5); **the accessibility gate applied
+per-candidate is FAIL-CLOSED on the multi-candidate shape (the
+round-3 R3-7 receipt)**: with one accessible and one
+package-private candidate javac binds the accessible one and
+compiles cleanly (on-demand imports silently skip inaccessible
+types), while this tier's gate abstains — an accepted
+over-abstention receipted in §6 beside the N8 precedent, closed
+by a javac-faithful drop rule in a follow-up if a real codebase
+produces the shape; a declared-binary-only head (the package
 resolves, the type exists only as a classfile) ⇒ ABSTAIN as
 PRESENT-BUT-UNENUMERABLE (the tail cannot be walked); an
 UNREADABLE binary probe ⇒ ABSTAIN (R10-7 — never prove). All
@@ -238,17 +246,24 @@ beats a package reading, so (c) runs only after (a)/(b) miss
 cleanly. Duplicate full spellings (INCLUDING the
 duplicate-across-two-files shape `resolveDotted` conflates with
 a miss) ⇒ ABSTAIN BEFORE `WildcardBinaryLookup` is touched
-(R19-1/R21-5) — the ordering is pinned by the observable: the
-duplicate cell's verdict is UNPROVABLE with NO
-`unreadable_binary_lookup` reason even when the fixture plants
-an unreadable binary entry the miss path would have probed (the
-round-2 N1 ordering contract; a post-binary abstention cannot
-suppress the reason). A declared-universe miss falls to the
-BINARY tri-state: a FOUND binary type matching the full spelling
-⇒ ABSTAIN as present-but-unenumerable (its member tail cannot be
-walked from a classfile at this tier); UNREADABLE ⇒ ABSTAIN
-(R10-7); confirmed ABSENT ⇒ `noneOf()` (the miss is provable
-under a healthy universe — the health gate is consulted for the
+(R19-1/R21-5). **The ordering is pinned at the SEAM with the
+discrimination that exists there (the round-3 R3-1 fold)**:
+under a HEALTHY universe with the binary provably ABSENT, the
+correct `resolveDottedDistinct` answers `abstainOf()` where the
+conflating implementation (duplicates ⇒ null ⇒ binary ABSENT ⇒
+`noneOf()`) answers `noneOf()` — the cell asserts
+abstain-vs-none over `fullUniverseTypeFile`'s `TypeResolution`
+(consistent with Q5's seam discipline; the seam has NO reason
+channel — `unreadable_binary_lookup` is value-lane vocabulary
+collected only by `binaryShadowVerdict` through the explicit
+reasons parameter, so a no-reason assertion there would be
+vacuous under either implementation). A declared-universe
+miss falls to the BINARY tri-state: a FOUND binary type
+matching the full spelling ⇒ ABSTAIN as
+present-but-unenumerable (its member tail cannot be walked from
+a classfile at this tier); UNREADABLE ⇒ ABSTAIN (R10-7);
+confirmed ABSENT ⇒ `noneOf()` (the miss is provable under a
+healthy universe — the health gate is consulted for the
 ABSENT-derived verdicts exactly as rung 3's M-2 discipline; an
 unhealthy universe turns the provable miss into an ABSTAIN).
 
@@ -324,7 +339,15 @@ abstention-guard position, `WildcardBindingSuppliers` gains:
   precedent). This is what keeps the flagship production shape
   reachable: a jar-supplied canonical (jakarta.ws.rs.Path in a
   dependency) never reasons against itself, so rung 8 CAN fire
-  (pinned by the canonical-in-jar cell). A SECOND supplier —
+  (pinned by the canonical-in-jar cells — the no-reason pin
+  `canonicalInJarNeverReasonsAgainstItself` and the PROVEN pin
+  `provenBaselineCanonicalInJar`, the R3-4 fold giving the
+  no-reason shape its own cell bullet; the canonical's classfile
+  spelling in the comparison is derived through the tier's own
+  `$`-form discipline — nesting joins convert, so a NESTED
+  canonical `p.Outer.Path` probes `p/Outer$Path.class`, never
+  `p/Outer/Path.class`, the R3-5 fold, a no-op for the top-level
+  canonicals the registry actually carries). A SECOND supplier —
   canonical or not — collects (the jakarta+javax parity pair,
   both on-demand-imported, is javac-ambiguous: BOTH suppliers
   reason).
@@ -355,15 +378,17 @@ The `adjudicateRaw` stub tail (lines ~443–459) becomes:
    abstain state (`chain.abstained()`), which NEVER enter the
    slot today (`adjudicateRaw` :380-381; the arm degrades only
    its own PROVEN at :393-398 — that degradation must extend to
-   the rung-8 exit), and (iii) THE UNRESOLVED-OWNER WINDOW: a
-   non-blank owner whose `declarationChain` is EMPTY or NULL
-   returns `CONTINUE` collecting nothing
-   (`interleavedOwnerChain`'s empty-chain path — the registered
+   the rung-8 exit), and (iii) THE UNRESOLVED-OWNER WINDOW (the
+   round-2 N5 fold, its round-3 R3-2 completion): the walk
+   established NO chain for the site — a BLANK owner (the
+   `owner == null || isBlank()` CONTINUE collecting nothing), or
+   a non-blank owner whose `declarationChain` is EMPTY or NULL
+   (the interleaved walk's empty-chain path — the registered
    #264 residual that was harmless only while the guard
    abstained) — such a site's member/tp/inherited scopes were
    never established, and a PROVEN over them would violate the
    M2 principle; the window collects at the guard (or blocks the
-   PROVEN) until the chain is established. The anonymous-owner
+   PROVEN) until a chain is established. The anonymous-owner
    and implicit-class residuals become RUNG-8-RELEVANT here (see
    §6). Either condition ⇒ the existing UNPROVABLE abstention —
    the wrapper semantics are unchanged;
@@ -389,6 +414,14 @@ The `adjudicateRaw` stub tail (lines ~443–459) becomes:
    binds); an unestablishable block scope ⇒ UNPROVABLE likewise.
    At CLASS-HEADER occurrences (`method == null`) the sensor
    SKIPS — a local class is never in scope at a class header.
+   **The multi-occurrence rule (the round-3 R3-3 fold)**: the
+   adjudication is per-name-per-block while javac binds
+   per-OCCURRENCE, and occurrences can straddle a local
+   declaration — the CONSERVATIVE rule is that the sensor fires
+   (or abstains) when a shadowing local precedes ANY simple
+   occurrence in the block, and any multi-occurrence-ambiguous
+   shape abstains through the unestablishable-scope catch-all
+   (never a PROVEN over a possibly-shadowed occurrence).
    The sensor runs ONLY at this rung — definite exits and
    GROUP D hits never consult it;
 5. **the baseline**: both gate conditions clear with a HEALTHY
@@ -576,10 +609,10 @@ qualification; asserts over `fullUniverseTypeFile`, the
   block — PROVEN_CANONICAL stands (the scope boundary, JLS 6.3);
   a CLASS-HEADER occurrence beside a method-local namesake —
   PROVEN_CANONICAL (never in scope at the header).
-- Q13c **the unresolved-owner gate (N5)**: a site whose owner
-  resolves to an EMPTY/NULL declaration chain (the
-  unresolved-owner window) — UNPROVABLE at the guard, never
-  PROVEN.
+- Q13c **the unresolved-owner gate (N5/R3-2)**: a site whose
+  walk established NO chain — BOTH arms separately: the BLANK
+  owner, and a non-blank owner resolving to an EMPTY/NULL
+  declaration chain — UNPROVABLE at the guard, never PROVEN.
 - Q14 **the unhealthy-walk clear window closure** (register
   item 1): the decoy fixture — a rung-4 clear computed over a
   missing declared root that hides a second same-package namesake
@@ -611,9 +644,11 @@ qualification; asserts over `fullUniverseTypeFile`, the
   `resolveSamePackageUnique`'s `compatibleSuperclassKind` misfires
   on head consults, the abstention is the receipted safe
   direction at this tier); the duplicate-full-spelling ORDERING
-  pin (the duplicate abstains with NO `unreadable_binary_lookup`
-  reason even beside a planted unreadable entry — the N1
-  before-binary contract).
+  pin (the R3-1 seam observable: under a healthy universe with
+  the binary provably ABSENT, the duplicate answers
+  `abstainOf()` — the conflating implementation would answer
+  `noneOf()`; asserted at `fullUniverseTypeFile`'s seam, no
+  reason vocabulary involved).
 
 Method-name ownership (cell → test method, the plan's own
 numbering is the commit split):
@@ -714,9 +749,13 @@ Boundary probes for every new substring/indexOf arithmetic
 (AGENTS): empty package (default package + `import` impossible —
 the one-segment `import p.*;` cell), single-char segments,
 prefix/suffix overlap (`a.b.*` beside `a.*`), exact-boundary
-lengths, and the SUPPLIER path derivation's own boundaries
+lengths, the SUPPLIER path derivation's own boundaries
 (`other/Path.class`, the literal-`$` `a$b/Path.class`, the blank
-package's bare `Path.class` — the m10 fold).
+package's bare `Path.class` — the m10 fold), and the N4
+OCCURRENCE-OFFSET arithmetic (block base + block-relative
+offset ⇒ absolute position; the header base-0 case; an
+occurrence at the block's start/end; the multi-occurrence
+disambiguation of R3-3 — the R3-6 fold).
 
 ## 5. Gates (helios08, sequential)
 
@@ -776,7 +815,12 @@ package's bare `Path.class` — the m10 fold).
   clause abstains where javac resolves; the safe direction,
   receipted by P-q12/Q18, closed by a head-vs-tail kind-gate
   split in a follow-up if a real codebase produces the shape);
-  the ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
+  the MULTI-CANDIDATE ACCESSIBILITY over-abstention (R3-7: one
+  accessible + one package-private on-demand head candidate —
+  javac binds the accessible one and compiles cleanly, the
+  adapter's per-candidate fail-closed gate abstains; receipted
+  beside the N8 precedent, same follow-up trigger); the
+  ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
   RUNG-8-RELEVANT (N5: the unresolved-owner gate abstains them —
   the previously marker-only residuals now gate the PROVEN; the
   underlying chain-establishment fixes stay registered on #264).
@@ -957,3 +1001,54 @@ audit — the audit is a plan step with a receipt, not a
 round-3 obligation.
 
 
+
+## 10. The adversarial PLAN review ROUND 3 (subagent, at 0cc68b34) — the resolution rows
+
+Verdict of record: "8/10 round-2 folds closed; N1 and N5
+half-closed by one clause each — two new MAJORs; five fresh
+MINORs; implementable as written: NO; confidence 91%; both
+MAJORs are one-paragraph plan edits, no architectural rework."
+All R3-findings verified against the code before folding (R3-1:
+`TypeResolution`'s reason-less contract at
+`WildcardBindingUniverse:783-796` and
+`unreadable_binary_lookup`'s single collection point at
+`:267-272`/`adjudicateRaw:433-435` read; R3-2: the blank-owner
+CONTINUE at `:956-958` read).
+
+- **R3-1 (the N1 ordering pin was vacuous at the seam) —
+  FOLDED**: §2.2(c) and Q18 now pin the abstain-vs-none
+  discrimination under a healthy universe with the binary
+  provably ABSENT (the conflating implementation answers
+  `noneOf()`, the correct one `abstainOf()`); the
+  unreadable-entry/no-reason mechanism is dropped (the seam has
+  no reason channel — the pin would have passed under either
+  implementation).
+- **R3-2 (condition (iii) excluded the blank-owner path) —
+  FOLDED**: §2.4 step 3 condition (iii) now reads "the walk
+  established NO chain — a BLANK owner, or a non-blank owner
+  whose declarationChain is EMPTY or NULL"; Q13c exercises both
+  arms separately.
+- **R3-3 (multi-occurrence sensor rule) — FOLDED**: §2.4 step 4
+  gains the conservative per-block rule (a shadowing local
+  preceding ANY occurrence fires; ambiguous shapes abstain
+  through the unestablishable-scope catch-all).
+- **R3-4 (`canonicalInJarNeverReasonsAgainstItself` orphan) —
+  FOLDED**: the Q10-family bullet names the no-reason pin beside
+  the PROVEN pin.
+- **R3-5 (the FQN→classfile conversion unstated) — FOLDED**: the
+  identity comparison derives the canonical's classfile spelling
+  through the `$`-form discipline (`p/Outer$Path.class` for a
+  nested canonical; a no-op for registry top-level canonicals).
+- **R3-6 (offset-arithmetic probes missing) — FOLDED**: §4 adds
+  the N4 occurrence-offset boundary probes (base-0 header, block
+  start/end, multi-occurrence disambiguation).
+- **R3-7 (multi-candidate accessibility underspecified) —
+  FOLDED**: §2.2(b) specifies the fail-closed per-candidate rule
+  and §6 receipts the over-abstention beside the N8 precedent.
+
+Round-3's fresh-pass items (rung-8 gate completeness walk,
+Q-matrix consistency, N2 computability, AGENTS compliance) all
+verified CLEAN — no findings. Round-3's reserves (the §3
+complete pre-GREEN audit is execution-time; R3-7's javac ground
+truth probed rather than asserted) are carried as plan steps
+(§3 audit directive; P-q12-family probe extension at GREEN).
