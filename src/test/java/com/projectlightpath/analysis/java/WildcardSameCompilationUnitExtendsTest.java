@@ -2874,4 +2874,100 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " stands (a whitespace-only follower skip fails this"
             + " arm)");
   }
+
+  /**
+   * Cell 27 — the #351 item-5 family: `non-sealed` without a sealed
+   * direct supertype is error-typed (the R351-5 receipt: "non-sealed
+   * modifier not allowed here"). Pre-fix the edge gates never consult
+   * the OCCURRENCE's non-sealed modifier against the resolved
+   * superclass — the walk mints SHADOWED over the error-typed CU.
+   * Siblings swept in: the hyphen-aware sealed boundary (the
+   * R351-F7b receipt — a NON-sealed superclass is an ordinary
+   * superclass; the leak read it as sealed and abstained a legal
+   * PLAIN-subclass shape), and the hyphen-aware presence gates (the
+   * `xnon-sealed` lookalike never satisfies a modifier gate).
+   * RESIDUAL receipted: `non - sealed` (space-separated) is
+   * token-locally indistinguishable from a legal `sealed` modifier —
+   * javac rejects the CU at parse; the over-acceptance on
+   * javac-rejected source is the issue's accepted class, registered
+   * on #264.
+   */
+  @Test
+  void nonSealedWithoutSealedSuperclassRejects() throws IOException {
+    // (1) the flip: a non-sealed occurrence over an ORDINARY Base —
+    // pre-fix SHADOWED (over-accepted), post-fix UNPROVABLE.
+    Path root = root("non-sealed-ordinary");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("non-sealed-ordinary", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) `non-sealed class Usage extends Base` with an ordinary"
+            + " Base is error-typed (the R351-5 receipt) — the edge"
+            + " gate rejects (pre-fix: the occurrence's non-sealed"
+            + " modifier is never consulted and the walk mints"
+            + " SHADOWED)");
+
+    // (2) the sealed control: a non-sealed occurrence over a SEALED,
+    // permitted Base keeps its SHADOWED verdict.
+    Path controlRoot = root("non-sealed-sealed");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("non-sealed-sealed", controlRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) the sealed control: non-sealed over a SEALED permitted"
+            + " Base is legal (the R351-5ok receipt) — the gate must"
+            + " not over-reject (an over-broad non-sealed gate fails"
+            + " this arm)");
+
+    // (3) the hyphen-leak sibling (R351-F7b): a NON-sealed Base (over
+    // a sealed Top) is an ORDINARY superclass — a PLAIN subclass is
+    // legal; the leak read Base as sealed and abstained.
+    Path leakRoot = root("non-sealed-superclass-plain-subclass");
+    write(leakRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "non-sealed class Base extends Top {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "sealed class Top permits Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("non-sealed-superclass-plain-subclass", leakRoot,
+            "demo.Usage", "Path").verdict(),
+        "(3) the hyphen-leak sibling: a non-sealed Base is NOT sealed"
+            + " (the R351-F7b receipt compiles) — the superclassIsSealed"
+            + " boundary must not match the `sealed` inside"
+            + " `non-sealed` (the leak abstains this legal shape and"
+            + " fails this arm)");
+  }
 }
