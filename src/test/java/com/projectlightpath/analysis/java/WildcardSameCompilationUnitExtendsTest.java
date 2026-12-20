@@ -5672,4 +5672,111 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " superclass into Deep's enclosing scope — the guard"
             + " must not over-decline it");
   }
+
+  /**
+   * Cell 48 — #351 item 16 / B5: the compact-file depth-zero shape
+   * (a PRE-FIX FALSE DEFINITE). An implicit-class member at brace
+   * depth 0 passes every top-level filter ({@code isLocalType}
+   * returns false there — the depth-&gt;0 gate), so the WBU scans
+   * that count top-level declarations across files counted it as a
+   * same-package "top-level" Base — but a compact unit's members
+   * have NO simple-name standing in sibling compilation units
+   * (JEP 512; the i16c receipt: "cannot find symbol"). The sweep
+   * wires {@code CompactSourceFileDetection.isCompactUnit} into every
+   * WBU cross-file scan: the namesake/same-package family, the
+   * binary-collision scan, the dotted resolution, the permits-entry
+   * sources, and the qualified-token identity. Arm 1 is the RED flip
+   * (pre-fix the same-package consult HIT the compact member and the
+   * walk PROVEN'd a fabricated hierarchy over it); arm 2 the same-CU
+   * control (the member stays the only same-CU Base — the i16-sameCU
+   * javac receipt: the exclusion is CROSS-FILE only). Both arms run
+   * under the release-25 context (compact units are a Java-25
+   * feature; the cell-22 builder pattern).
+   */
+  @Test
+  void compactFileMemberNeverResolvesAcrossFiles() throws Exception {
+    // (1) RED: the unnamed-package pair — the compact X.java member
+    // beside an unnamed-package Usage.java. javac: "cannot find
+    // symbol" (i16c) — no binding exists; the pre-fix tree resolved
+    // X$Base and PROVEN'd over it.
+    Path pairRoot = root("compact-pair");
+    write(pairRoot, "X.java",
+        "void main() {}\n"
+            + "class Base { }\n");
+    write(pairRoot, "Usage.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner pairScanner = release25Scanner(
+        "compact-pair", pairRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(pairScanner,
+                pairScanner.sourceFile("Usage").orElseThrow(), "Usage",
+                pairScanner.sourceFile("Usage").orElseThrow().source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "B5 (item 16): a compact unit's depth-zero member has no"
+            + " package-level standing (JEP 512; i16c: 'cannot find"
+            + " symbol') — the same-package consult must NOT resolve"
+            + " it; the unresolvable superclass abstains the walk"
+            + " (the pre-fix tree hit X$Base and PROVEN'd a"
+            + " fabricated hierarchy)");
+
+    // (2) the same-CU control: ONE compact unit holding main, the
+    // member Base, and the Usage — the member is the only same-CU
+    // Base and STAYS the hit (the i16-sameCU receipt: the exclusion
+    // is cross-file only).
+    Path sameCuRoot = root("compact-samecu");
+    write(sameCuRoot, "X.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "void main() {}\n"
+            + "class Base { }\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner sameCuScanner = release25Scanner(
+        "compact-samecu", sameCuRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(sameCuScanner,
+                sameCuScanner.sourceFile("X").orElseThrow(), "X$Usage",
+                sameCuScanner.sourceFile("X").orElseThrow().source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the same-CU control: the compact unit's OWN member Base is"
+            + " the same-CU superclass (i16-sameCU compiles) — the"
+            + " exclusion never fires same-file; the member-free"
+            + " hierarchy clears and the arm's PROVEN stands");
+  }
+
+  /** The release-25 scanner of the cell-22 builder pattern. */
+  private SourceMetadataScanner release25Scanner(String id, Path sourceRoot)
+      throws Exception {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-363-" + id)
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(id + "/absent"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
 }
