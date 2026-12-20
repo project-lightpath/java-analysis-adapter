@@ -469,6 +469,10 @@ Thread 4994033396 — Issue field:
 > This is a new false candidate, not the unchanged R2 case. The old
 > direct comparison rejected the remaining literal `$`; the
 > package-qualified arm also rejected it from package `usage`.
+> Use actual declaration ownership to identify nesting joins.
+> Preserve the valid `Outer.He$llo` match. Update the R4 assertion
+> at `src/test/java/com/projectlightpath/analysis/java/QualifiedDeclaredTypeCandidatesTest.java:336-345`
+> to reject the unrelated namesake chain.
 
 Prompt field:
 
@@ -586,8 +590,11 @@ them through:
    `qualifiedDeclaredTypeCandidates`.
 
 Effects (all javac-probed): R4 declines (`x.M$N$Hi$lo`'s true joins
-are only the third `$`; `x.M.N.Hi$lo` requires converting the
-literal `$` inside the top-level name `M$N` — rejected, CR2-P1/P6b);
+are only the SECOND `$` — index 5, the one appended between the
+top-level `M$N` and `Hi$lo`; the `$` at index 3 lives inside the
+root name `M$N` and the one at index 8 inside `Hi$lo`, both literal
+— `x.M.N.Hi$lo` requires converting the index-3 literal, rejected,
+CR2-P1/P6b);
 R2 declines (`other.Outer$Inner` top-level has NO joins;
 `other.Outer.Inner` is javac-rejected, P10); the implicit-root R1
 STAYS an abstention (P16 refutes the bot's premise — the pre-fix
@@ -644,7 +651,11 @@ top-level `other.Outer$Inner`):
 ```java
 // rendering = pkg + "." + root, then "$" + level per nesting level;
 // joinIndexes = the positions of the APPENDED "$"s (computed by the
-// builder, never hand-written).
+// builder, never hand-written) — with ONE exception mirroring
+// production's one rule (§9.2 item 1): the implicit-class branch
+// records EMPTY joins (P16 — the implicit class's name is not
+// source-referenceable), so implicitRoot joins={} even though the
+// branch does append that "$".
 Rendering.nested("demo", "Outer", "Inner")   // demo.Outer$Inner, joins={10}
 Rendering.topLevel("x", "M$N")               // x.M$N, joins={} (literal $)
 Rendering.implicitRoot("Implicit", "Helper") // Implicit$Helper, joins={} (P16)
@@ -672,8 +683,19 @@ canonical-form-convertible but unwritable in source — a
 pre-existing harmless over-approximation, unchanged), §5.1 cell
 prose (R1/R2/R4 rows), §7 (CR-2 entry), §8 (CR-2 history),
 RESOLUTION-342 (the fix paragraph, cells count, residuals),
-#358 items 5/6/9 (close at this seam; comment on the issue), the
-test-file javadocs and the three flipped cells' messages.
+#358 items 5/6/9 (close at this seam; the item-5 closing comment
+must state the abstention is javac-correct per P16 — NOT that the
+root joined a prefix set, which the item's own body proposed and
+P16 refutes), the test-file javadocs and the flipped cells'
+messages. Also stale, enumerated: (a) §4's Residuals paragraphs —
+R1's "fails the prefix test" mechanism and R2's "converts under the
+prefix rule and matches, pinned by cell R2" prose, both of which v2
+flips to declines; (b) the CR-1 amendment's ambiguous-corner admit
+sentence ("matches BOTH … `demo.Outer.He.llo`"), false under
+canonical-or-verbatim (CR2-P12); (c) §4's ANONYMOUS-marker receipt,
+which cites "the walk's prefix test" — the invariant survives
+trivially (the marker never enters the map) but the cited mechanism
+is deleted.
 
 ### 9.6 Coverage map
 
@@ -682,6 +704,7 @@ test-file javadocs and the three flipped cells' messages.
 | R4 chain rejected (both fields, thread 4994033396) | TextLayer00.matchesNestingDotted v2 | CR2-P1 cell | (filled at push) |
 | Valid matches preserved (prompt field) | same | CR1/B6/N cells re-derived | (filled) |
 | Implicit root: cell prose corrected, expectation UNCHANGED (both fields, thread 4994033401 — REFUTED) | implicit-root renderings → empty joins | CR2-P3 cell + probe P16 | (filled) |
+| The 4994033401 consequence chain (declaredOwnerCandidates empty → resolveOwnerType abstains through the fallthrough) is deliberate, not a consumer regression | consumer cell at javaRelease(25) | CR2-P11 | (filled) |
 | R2 decline (superset closure) | walk v2 | CR2-P4 cell | (filled) |
 | javac parity for every new outcome | probes P9/P10/P14 + CR2-P6 | javac run receipts | (filled) |
 | No sibling regression | §9.3 | full gate run | (filled) |
