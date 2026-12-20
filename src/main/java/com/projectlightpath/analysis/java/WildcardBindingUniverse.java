@@ -792,37 +792,47 @@ final class WildcardBindingUniverse {
                   strippedHeader.charAt(index - 1)))) {
         continue;
       }
-      int after = index + "permits".length();
-      if (after < strippedHeader.length()
-          && Character.isJavaIdentifierPart(
-              strippedHeader.charAt(after))) {
-        // One identifier (`permitsBase`) — never the clause keyword.
-        index += "permits".length() - 1;
-        continue;
+      if (malformedPermitsFollower(strippedHeader, index)) {
+        return index;
       }
-      while (after < strippedHeader.length()
-          && Character.isWhitespace(strippedHeader.charAt(after))) {
-        after++;
-      }
-      if (after < strippedHeader.length()
-          && (Character.isJavaIdentifierStart(
-                  strippedHeader.charAt(after))
-              || strippedHeader.charAt(after) == '.')) {
-        // A real clause, or the package reference — never malformed.
-        index += "permits".length() - 1;
-        continue;
-      }
-      // Any OTHER follower — a `{` (the `permits {` shape: the header
-      // window ends at the body brace, so the follower IS the brace
-      // or the bare header end when the window truncated mid-clause),
-      // a `;`, a `)`, or NOTHING (the bare keyword at the header end)
-      // — is a malformed/unparseable explicit clause: javac rejects it
-      // ("&lt;identifier&gt; expected", R351-6; the bare-end form is
-      // the R10-8 empty-slice discipline — never a fabricated
-      // "no clause" clear).
-      return index;
+      index += "permits".length() - 1;
     }
     return -1;
+  }
+
+  /**
+   * True when the follower of one boundary-clean {@code permits}
+   * keyword makes the explicit clause MALFORMED: after whitespace,
+   * neither an identifier start (a real clause), nor a {@code .}
+   * (the {@code permits.Base2} package reference — javac-illegal
+   * clause syntax anyway, R351-A6, and never OUR clause keyword),
+   * nor the one-identifier {@code permitsBase} form — any OTHER
+   * follower (a `{` (the `permits {` shape: the header window ends
+   * at the body brace, so the follower IS the brace or the bare
+   * keyword when the window truncated mid-clause), a `;`, a `)`, or
+   * the bare header end) is javac's "&lt;identifier&gt; expected"
+   * (the R351-6 receipt); the bare-end form is the R10-8
+   * empty-slice discipline — never a fabricated "no clause" clear.
+   */
+  private static boolean malformedPermitsFollower(String header,
+      int index) {
+    int after = index + "permits".length();
+    if (after < header.length()
+        && Character.isJavaIdentifierPart(header.charAt(after))) {
+      // One identifier (`permitsBase`) — never the clause keyword.
+      return false;
+    }
+    while (after < header.length()
+        && Character.isWhitespace(header.charAt(after))) {
+      after++;
+    }
+    if (after < header.length()
+        && (Character.isJavaIdentifierStart(header.charAt(after))
+            || header.charAt(after) == '.')) {
+      // A real clause, or the package reference — never malformed.
+      return false;
+    }
+    return true;
   }
 
   /**
@@ -2012,33 +2022,46 @@ final class WildcardBindingUniverse {
             superDotted, type.kind())) {
           return false;
         }
-        if ("class".equals(type.kind())
-            && !java.util.regex.Pattern.compile(
-                "(?<![\\p{javaJavaIdentifierPart}])(final|sealed"
-                    + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
-                .matcher(SourceMetadataScanner.maskStringLiterals(
-                    declarationPrefix(candidate, type.start()))).find()) {
-          return false;
-        }
-        // The #351 item-2 gate: an INTERFACE entry must carry sealed or
-        // non-sealed (JLS 9.1.1.2; the R351-2 receipt: "sealed or
-        // non-sealed modifiers expected"). `final` is illegal on
-        // interfaces — the interface arm's modifier set excludes it
-        // (the class arm above keeps final). The lookbehind boundary
-        // lets `sealed` match inside `non-sealed` — harmless: both
-        // spellings satisfy the gate.
-        if ("interface".equals(type.kind())
-            && !java.util.regex.Pattern.compile(
-                "(?<![\\p{javaJavaIdentifierPart}])(sealed"
-                    + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
-                .matcher(SourceMetadataScanner.maskStringLiterals(
-                    declarationPrefix(candidate, type.start()))).find()) {
+        if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
           return false;
         }
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The permits-entry MODIFIER gate (the PMD-forced extraction —
+   * behavior identical, placement documented per AGENTS): a CLASS
+   * entry must carry final, sealed, or non-sealed (the r15-3
+   * receipt); an INTERFACE entry must carry sealed or non-sealed
+   * (#351 item 2 — JLS 9.1.1.2, the R351-2 receipt: "sealed or
+   * non-sealed modifiers expected"; `final` is illegal on
+   * interfaces, so the interface arm's modifier set excludes it).
+   * RECORD and ENUM entries carry implicit final (the R351-3
+   * receipts) — no prefix modifier is required of them. The
+   * lookbehind boundary lets `sealed` match inside `non-sealed` —
+   * harmless: both spellings satisfy either gate.
+   */
+  private static boolean permitsEntryCarriesRequiredModifier(
+      SourceMetadataScannerState.SourceFile candidate,
+      SourceMetadataScannerState.TypeInfo type) {
+    String prefix = SourceMetadataScanner.maskStringLiterals(
+        declarationPrefix(candidate, type.start()));
+    if ("class".equals(type.kind())) {
+      return java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}])(final|sealed"
+              + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
+          .matcher(prefix).find();
+    }
+    if ("interface".equals(type.kind())) {
+      return java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}])(sealed"
+              + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
+          .matcher(prefix).find();
+    }
+    return true;
   }
 
   /**
