@@ -1560,4 +1560,11 @@ C: the candidate inside a BEFORE-`static` annotation argument still
 rejects (the containment loop sees the group with the mask-moved
 boundary) | the containment loop on raw text | cell 17e | green.
 C: the annotation-AFTER-`static` arm unchanged | the mask is
-position-preserving | cell 17b | green.
+position-preserving | cell 17b | green. C-fresh-eyes: an
+UNTERMINATED group (`@Foo(` to EOF — reachable from a comment,
+which the literal mask does not erase) reported past the source
+and misaligned the mask | `annotationGroupEnd` clamped to the
+source length | 192/192 wildcard lane at the clamp | green (the
+group blanks to EOF, fail-closed — UNPROVABLE, same direction as
+the strip). Baseline: the WBS class-CC entry 173→177 at the fold's
+measurement; two pre-stale entries retired; entry count 42→40.
