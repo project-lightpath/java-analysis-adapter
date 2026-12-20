@@ -801,7 +801,13 @@ final class WildcardBindingSuppliers {
       }
       close++;
     }
-    return close + 1;
+    // The fresh-eyes round on the 9f fold: an UNTERMINATED group
+    // (`@Foo(` to EOF — reachable from an unterminated paren in a
+    // comment, which the literal mask does not erase) must not
+    // report past the source: clamped, the group blanks to EOF and
+    // every position stays aligned (fail-closed — the candidate
+    // degrades to UNPROVABLE, the same direction as the strip).
+    return Math.min(close + 1, prefix.length());
   }
 
   /**

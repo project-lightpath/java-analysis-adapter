@@ -23,16 +23,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
-        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -198,11 +188,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c924e6ddf47e09203704db8ffbb004065d96f0b5c95400e8679d6d6815bb8523",
-        "rationale": "#320 9e-positional refresh: the WBS class-CC entry (173) — the positional brace walk replaced the two-pass form; the T-4 WBU-entry precedent, measured at the PR head."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
       },
@@ -215,6 +200,11 @@
         "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f01627c381b078e757d1bbadae1bd31217efd10927baa6fd75ae0faf5204291c",
+        "rationale": "#320 9f refresh: the WBS class-CC entry (177) — the length-preserving annotation mask (maskAnnotationGroups, the before-static boundary fold 4987756561) joined the kind gate's consult surface; measured at the fold head, the 9e-positional precedent (replaces the 173 entry whose metric this change shifted). The two entries the measurement resolved (the #244 MavenEvidenceSteps GodClass and one #5124 ZIP-reader entry — stale since before the 9e fold; resolved entries never fail the gate) are retired in the same refresh."
       }
     ],
     "includeTests": false,
