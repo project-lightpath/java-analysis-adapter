@@ -1596,3 +1596,22 @@ INFO; confidence 88." All folded:
   spellings are unreachable (the regex requires ≥1 segment); the
   (b) mixed arm's re-resolution is a perf nit joining the R7-2
   family.
+
+## 20. The CodeRabbit round-2 follow-ups — the closure rows
+
+The bot's six follow-up comments on our round-1 replies: ALL SIX
+are thread RESOLUTIONS (the loop's 6/10), each carrying a
+learning. The one substantive note (4995276628, the R1-8 thread):
+"One clarification: if the classpath contains package `Outer`
+with class `Base`, `Outer.Base` can be valid Java. The guard
+conservatively abstains in that case." — the bot itself names the
+conservative direction; the shape (a CLASSPATH package whose
+simple name collides with a default-package declaration the
+occurrence cannot see) is the R1-8 residual's own boundary,
+receipted in §19 (the safe direction; the binary split-point
+probes downstream abstain on the classpath package's classfile,
+so the package reading's abstention composes fail-closed).
+
+Pending: threads R1-1, R1-4, R1-9, R1-10 await the bot's next
+pass (our replies quoted the pushed hash 9672f473 with
+requirement → location → probe-result lines).
