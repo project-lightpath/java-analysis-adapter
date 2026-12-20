@@ -48,18 +48,44 @@ and the `SiblingNaming` enum):
 | Matched-token extraction | `matchedClauseToken`, `entryMatchedClauseToken` |
 | Modifier-prefix reads | `permitsEntryCarriesRequiredModifier`, `declarationPrefix`, `commentStrippedPrefix`, `superclassIsSealed`, `extendingDeclarationHasSealedModifier`, `extendingDeclarationIsNonSealed` |
 | Permits boundary classification | `positionalPermitsIndex`, `malformedPermitsIndex`, `malformedPermitsFollower`, `permitsClauseFollows`, `permitsListAdmits`, `permitsEntryMatches` |
-| Sibling clause reads | `siblingNamingKind`, `classSiblingNaming`, `interfaceSiblingNaming`, `siblingClauseKindsClean`, `inferredPermitsAdmit`, `everyNamingSiblingAdmits`, `explicitPermitsCoverSiblings` |
-| Header slicing/depth | `implementsNamesOf`, `headerAtDeclaration`, `topLevelKeywordIndex`, `HeaderDepths`, `typeSlicesOf`, `inTypeNameSlice` |
-| Render matching | `qualifiedSupertypeIdentity`, `dottedFormOf`, `resolveDotted` |
+| Sibling clause reads | `siblingNamingKind`, `classSiblingNaming`, `interfaceSiblingNaming`, `siblingClauseKindsClean`, `inferredPermitsAdmit`, `everyNamingSiblingAdmits`, `explicitPermitsCoverSiblings`, `siblingResolvesTo`, `occurrenceHasSealedSuperinterface`, `enclosingRendersOf` |
+| Header slicing/depth | `implementsNamesOf`, `headerAtDeclaration`, `topLevelKeywordIndex`, `HeaderDepths`, `typeSlicesOf`, `inTypeNameSlice`, `extendsClauseOf` |
+| Render matching / dotted identity | `qualifiedSupertypeIdentity`, `dottedFormOf`, `resolveDotted`, `permitsEntryIdentity`, `entryMatchesCandidate`, `permitsEntryValidatedIdentity`, `permitsEntryExtendsSealedDeclaration`, `dropPackagePrefix` |
 | Text layer | `SourceMetadataScannerTextLayer08.extractTypeDeclarations` + the `TYPE_DECLARATION` pattern; `SourceMetadataScannerState.TYPE_DECLARATION` state; `typeKindOfDeclaration` |
 
-Cross-file consumers touched by the census (compile-dependency closure must
-be re-traced before implementation): `SpiClauseResolution`,
-`InheritedSuperclassResolution`, `WildcardBindingSuppliers`,
-`SourceMetadataScannerConfigurationLayer/FileExtracts/FragmentLayer/FrameworkLayer00/01`,
-`TextLayer12/15/22` (each matches at least one census symbol by name — the
-implementation-phase re-trace distinguishes the permits-family riders from
-unrelated same-name matches).
+In-file census completion (adversarial review round 1, finding 1): the
+render-matching and sibling rows above add `extendsClauseOf` (own clause
+slicing via `topLevelKeywordIndex`/`clauseEnd`), `permitsEntryIdentity`
+(own `$`/`.` substring arithmetic), `entryMatchesCandidate` (own
+`entry.equals(dotted)`/`"$"` joins), `permitsEntryValidatedIdentity`,
+`permitsEntryExtendsSealedDeclaration`, `enclosingRendersOf`,
+`dropPackagePrefix`, `siblingResolvesTo`, `occurrenceHasSealedSuperinterface`.
+`SourceMetadataScanner.typeNames`/`typeContaining` feed the family (the
+extends-clause reader and sibling walks) and get an explicit disposition in
+item 1: the index provides the type lists natively and the textual feeds are
+either migrated or per-site receipted (R4). Ownership contracts are cut by
+METHOD NAME (the #280 lesson), so every name above is in the contract.
+
+Cross-file SAME-PATTERN siblings (verified by line, adversarial review
+round 1, finding 2 — each does its own `permits`-clause header slicing and
+would otherwise become a second, textual source of syntax facts for the same
+headers, a divergence risk): `SourceMetadataScannerConfigurationLayer.java:81`,
+`SourceMetadataScannerFragmentLayer.java:161`,
+`SourceMetadataScannerFrameworkLayer00.java:296`,
+`SourceMetadataScannerFrameworkLayer01.java:31,79`,
+`SourceMetadataScannerTextLayer09.java:164-166`,
+`SourceMetadataScannerTextLayer10.java:24-35`,
+`SourceMetadataScannerTextLayer12.java:445-450`,
+`SourceMetadataScannerTextLayer22.java:118-124`,
+`InheritedSuperclassResolution.java:98-102`, `SpiClauseResolution.java:86-88`.
+Every sibling is dispositioned per R4: migrate to the index or a per-site
+owner receipt — none is silently left textual.
+`WildcardBindingSuppliers` is NOT a consumer (its only "permits" match is
+javadoc prose at line 1069 — false positive, removed from the list).
+`CompactSourceFileDetection` (`.java:55`) already discusses
+`permits`/`yield` as valid names in compact files and overlaps the proposed
+`compactUnit` marker: item 1 states whether the index absorbs or coexists
+with it before any behavior swap.
 
 ## 3. Feasibility probe receipts (parse-only, both pinned JDKs)
 
@@ -83,7 +109,9 @@ under Temurin 25.0.5.1+2. Never `analyze()`. Results retained in Engram
    member trees. Under `--release 17` the same sources are `ERRONEOUS` —
    compact shapes REQUIRE the JDK-25 lane (the java25 lane already pins it).
 5. **Malformed permits** (`permits {}`, `permits ;`, `A,,B`, `A B`): recovered
-   as ZERO-LENGTH `IDENTIFIER` entries with parse errors — maps onto
+   as ZERO-LENGTH `IDENTIFIER` entries with parse errors (recovery may also
+   emit `ErroneousTree`s — item 1's shadow-parity assertions pin the exact
+   recovery shape before any behavior swap) — maps onto
    `malformedPermitsIndex` semantics (an empty identifier IS the malformed
    signal); `A B` collapses to one entry plus an error.
 6. **`non - sealed` spaced / comment-split forms**: `ERRONEOUS` decls — javac
@@ -107,8 +135,8 @@ under Temurin 25.0.5.1+2. Never `analyze()`. Results retained in Engram
 One parse-only pass per source file (the family's single new source of
 syntax facts), producing an index consumed by `WildcardBindingUniverse`:
 
-- **Per compilation unit**: parse-error count (and, if needed for decline
-  fidelity, the error positions); a `compactUnit` marker when the JDK-25
+- **Per compilation unit**: parse-error count and ERROR POSITIONS (see the
+  attribution rule below); a `compactUnit` marker when the JDK-25
   implicit-class shape is seen.
 - **Per class-like tree** (`CLASS`/`INTERFACE`/`ENUM`/`RECORD`/
   `ANNOTATION_TYPE`): simple name, modifiers flags (`sealed`, `non-sealed`,
@@ -117,8 +145,15 @@ syntax facts), producing an index consumed by `WildcardBindingUniverse`:
   `{SIMPLE|QUALIFIED, rendered spelling, dotted form, start/end span}`,
   nesting path (top-level / member-of-<owner> / local-in-<method>) — the
   canonical-name discipline `inferredPermitsAdmit` needs.
-- **Permits entries**: empty identifiers and entries with parse errors are
-  flagged malformed — the structural equivalent of `malformedPermitsIndex`.
+- **Permits entries and the error-attribution rule** (adversarial review
+  round 1, finding 3): `JavacTask.parse()` errors are per-UNIT, but the
+  current `malformedPermitsIndex`/`malformedPermitsFollower` are
+  entry-LOCAL predicates. The rule: a permits entry is MALFORMED iff it is
+  an empty-identifier/`ErroneousTree` entry OR a parse-error position falls
+  INSIDE the permits-clause span. A parse error elsewhere in the unit (an
+  unrelated broken member) must NOT poison any permits read it does not
+  overlap — preserving the current local semantics. A unit whose parse
+  yields no usable trees at all keeps the R3 text-layer declines.
 
 Consumption discipline:
 
@@ -174,6 +209,19 @@ Each item: RED/GREEN/REFACTOR/EVIDENCE receipts; `make adapter-test` +
   unbalanced-paren header; compact-unit permits under the JDK-25 lane;
   annotated-permits malformed; interface-extends-multi supertype reads;
   local-class non-canonical inference declines.
+- Equivalence-class probes (adversarial review round 1, finding 4 — the
+  javac-first ruling's own named failure modes; each a NEW cell):
+  header annotations containing `permits` (`@Mark(permits = 1)` —
+  `positionalPermitsIndex`'s round-9 raison d'être must not regress);
+  type-parameter bounds (`class A<T extends B> extends C permits …` —
+  generic bounds are the failure mode the ruling names);
+  generic record headers (`record Box<T extends …>(…)` — AGENTS names them;
+  the existing probe cell covers only malformed ones);
+  kind matrix beyond class/interface: `sealed enum` and
+  `sealed @interface` (ANNOTATION_TYPE) are error-typed in javac — the
+  index records the kind and the verdict is pinned explicitly, not implied;
+  unrelated parse error elsewhere in the unit (the error-attribution rule:
+  a broken member must NOT decline the permits reads — §4).
 - Pairwise interactions (AGENTS "Interaction tests"): comment × qualified
   names; unicode-escape × literal-`$`; compact-unit × sealed members;
   malformed-permits × sibling inference.
@@ -209,7 +257,11 @@ parse-error-unit semantics question (§8 R3) and whatever §8 R1 rules out.
   separate owner-ruled change if ever wanted).
 - **R4 — retained textual sites.** If any census site proves cheaper to keep
   textual, the per-site owner receipt the ruling requires will be requested
-  explicitly rather than assumed.
+  explicitly rather than assumed. BROADENED (adversarial review round 1,
+  finding 2): the receipt requirement extends to every cross-file
+  same-pattern sibling in §2 (the ten verified permits-slicing sites) — each
+  is migrated to the index or carries a per-site owner receipt; none is
+  silently left textual.
 
 ## 9. Sequencing
 
