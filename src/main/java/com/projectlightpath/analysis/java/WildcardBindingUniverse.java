@@ -494,8 +494,13 @@ final class WildcardBindingUniverse {
       // UNPARSEABLE — never a fabricated "no hierarchy" clear.
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    // The #351 item-15 threading (round-4 recipe): the walk entry
+    // owns the recursion guard set — the cyclic back-edge's identity
+    // consult resolves through the SAME set, so re-entrant edges
+    // fail closed instead of ping-ponging (PR-2's B3 will thread it
+    // to the enclosing-edge consult too).
     return firstNameVerdict(scanner, file, level, clause.names(),
-        clause.implementsClause(), simpleName);
+        clause.implementsClause(), simpleName, new HashSet<>());
   }
 
   /**
@@ -516,7 +521,8 @@ final class WildcardBindingUniverse {
       String level,
       List<String> names,
       boolean implementsClause,
-      String simpleName) {
+      String simpleName,
+      Set<String> inProgress) {
     TypeResolution superResolution =
         fullUniverseTypeFile(scanner, file, level, names.get(0));
     if (superResolution.abstain() || superResolution.resolved() == null) {
@@ -530,7 +536,8 @@ final class WildcardBindingUniverse {
     // order receipted by P12 presumes a LEGAL hierarchy; a cyclic CU
     // has none). Direct pairs only — the deeper-cycle exposure is
     // the registered residual.
-    if (cyclicPairWithOccurrence(file, level, resolved)) {
+    if (cyclicPairWithOccurrence(scanner, file, level, resolved,
+        inProgress)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     // The KIND, SEALED-PERMITS, and NON-SEALED gates at the walk edge
@@ -2510,11 +2517,31 @@ final class WildcardBindingUniverse {
    * level's simple name is the last {@code $}-segment of its render,
    * and the pair must be same-file (a same-package namesake in
    * another file is a DIFFERENT declaration and never the cycle).
+   *
+   * <p>The #351 item-15 IDENTITY consult: only a back-edge name that
+   * EQUALS the occurrence's simple name triggers resolution (the
+   * mass-over-decline trap — every other name cannot be the
+   * occurrence declaration and stays not-cyclic, R351-A8); a
+   * matching name resolves through the same full-universe consult
+   * (recursion-guarded — the walk entry's set, the round-4
+   * threading recipe) at the SUPERCLASS's level, and the hit's
+   * (file, declarationStart) compares against the occurrence
+   * declaration's: a DIFFERENT declaration is javac-correctly
+   * not-cyclic (the imported same-named back-edge, R351-A8); an
+   * abstaining or unresolvable matching name fails CLOSED — the
+   * identity is unestablishable, never a guessed not-cyclic
+   * (R351-A8b); an unresolvable occurrence level likewise fails
+   * closed. The back edge is checked across EVERY direct name
+   * (round 11, the r11-8 receipt); qualified back-edge spellings
+   * never equal the simple name and keep the pre-fix not-cyclic
+   * answer.
    */
   private static boolean cyclicPairWithOccurrence(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      ResolvedType resolved) {
+      ResolvedType resolved,
+      Set<String> inProgress) {
     int lastDelimiter = Math.max(level.lastIndexOf('$'),
         level.lastIndexOf('.'));
     String occurrenceSimpleName =
@@ -2539,7 +2566,35 @@ final class WildcardBindingUniverse {
     // form missed it.
     List<String> names = SourceMetadataScanner.typeNames(
         superHeader.substring(extendsIndex + "extends".length(), end));
-    return names.contains(occurrenceSimpleName);
+    if (!names.contains(occurrenceSimpleName)) {
+      // The name-matched pre-check: no back-edge name equals the
+      // occurrence's simple name ⇒ no resolution, not-cyclic.
+      return false;
+    }
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+      // The occurrence declaration cannot be located — the identity
+      // is unestablishable; fail closed (the pre-fix answer).
+      return true;
+    }
+    int occurrenceStart = occurrenceChain.get(0).start();
+    for (String name : names) {
+      if (!name.equals(occurrenceSimpleName)) {
+        continue;
+      }
+      TypeResolution backEdge = fullUniverseTypeFile(scanner, file,
+          resolved.declaredName(), name, inProgress);
+      if (backEdge.abstain() || backEdge.resolved() == null) {
+        return true;
+      }
+      ResolvedType hit = backEdge.resolved();
+      if (samePhysicalFile(hit.file(), file)
+          && hit.declarationStart() == occurrenceStart) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
