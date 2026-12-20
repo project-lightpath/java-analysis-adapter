@@ -198,11 +198,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "40559da186fb456ab34c8c5e44b8579d392aa845c66b55e545bcaa8d9cef93c2",
-        "rationale": "#320 11b-merge refresh: the WBS class-CC entry (201, was the 9g-era 194) — the merge of #349 plus the qualified-name backward walk (skipWhitespaceBack/walkBackQualifiedTypeName, the P11 extraction at PMD's NPath force) joined the kind gate's consult surface; measured at the merged head, the 9e/9f/9g precedents."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "f50b21fc589008eae12d090f20af1ddb8b800d2a0e4c88ecb99d2a8c6ff31df7",
         "rationale": "#320 merge refresh: the WBU class-CC entry (386) — main's #349 universe machinery plus the T-5 single-static-type-import rung measured at the merged head; replaces both sides' superseded entries (ours at 205, main's post-#348)."
       },
@@ -210,6 +205,16 @@
         "classification": "maintainability",
         "fingerprint": "f6c3b1f6f04864738c108843a17eba3e095a178908b6a3f6b74b84b0f870ca3d",
         "rationale": "#320 merge refresh: the WBU GodClass entry (WMC=386, the degenerate TCC class, the #244 precedent) — same shape as the class-CC entry, measured at the merged head."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
+        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
+        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
       }
     ],
     "includeTests": false,
