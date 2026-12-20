@@ -13308,6 +13308,34 @@ final class FrameworkEntrypointFactsTest {
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
   }
+
+
+  /**
+   * The producer-candidate ids of one root (the #302 D4 admit-surface
+   * probe — the k143b pattern lifted to a helper: the candidate MUST
+   * NOT FORM when the shadow declines the admit).
+   */
+  private List<String> candidateIds(Path root) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    return new SourceMetadataScanner(context)
+        .beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .map(candidate -> candidate.candidateId())
+        .toList();
+  }
     // ------------------------------------------------------------------
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ------------------------------------------------------------------
@@ -18021,4 +18049,416 @@ final class FrameworkEntrypointFactsTest {
         "the retained no-row fact's certainty is asserted; facts: "
             + noRow.frameworkFacts());
   }
+
+
+  // ------------------------------------------------------------------
+  // K182 (#302 D4, the producer-admit shadow matrix): the member-scope
+  // namesake shadows a simple @Produces occurrence; the QUALIFIED
+  // spelling always names the real annotation (per-occurrence, the
+  // K196 lesson). (S1 slice #352: the K182b INHERITED-namesake arm and
+  // the K190 qualified-bypass cell ride the S2b slice with the D4
+  // scanner-param conjunct they pin.)
+  // ------------------------------------------------------------------
+
+  /**
+   * K182 (#302 D4, green pin of the existing arm): a member
+   * {@code @interface Produces} declared in the producer's OWN type
+   * shadows the canonical single-type import (JLS 6.4.1 — same-CU
+   * member types sit ABOVE a single-type import) — the simple
+   * {@code @Produces} binds the member lookalike and the candidate
+   * NEVER forms. Pins the pre-existing memberTypeShadowsImportFor arm
+   * at the producer walk (TextLayer12 {@code shadowed}).
+   */
+  @Test
+  void k182MemberScopeProducesNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k182/src/main/java");
+    write(root, "demo/Widget182.java", """
+        package demo;
+        public class Widget182 { }
+        """);
+    write(root, "demo/Host182.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host182 {
+          public \u0040interface Produces { }
+          \u0040Produces
+          Widget182 lookalike() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host182#lookalike")).count(),
+        "the member-scope namesake shadows the canonical import — the "
+            + "lookalike candidate never forms (JLS 6.4.1); candidates: "
+            + candidateIds);
+  }
+
+  // ------------------------------------------------------------------
+  // K197/K198/K201 (#302 D5, thread 4950954389): identifier-ignorable
+  // tolerance on the import matchers — EVERY segment including the
+  // FINAL one. Ignorables are ignored within identifiers (JLS 3.3/3.8;
+  // \u200C is identifier-ignorable AND identifier-part, while U+0301 is
+  // identifier-part but NOT ignorable — a substantive suffix is a
+  // DIFFERENT type and keeps declining).
+  // ------------------------------------------------------------------
+
+  /**
+   * K197 (#302 D5, RED on main — thread 4950954389 ask (i)/(ii)): the
+   * canonical import with an IGNORABLE TAIL
+   * {@code import jakarta.enterprise.inject.Produces\u200C;} is legal
+   * Java and MUST classify canonical — on main the ASCII capture class
+   * stops at \u200C, the whole line is INVISIBLE to the matcher, and
+   * every producer admit dies (the decline-direction lost fact the
+   * bot's ask named). The foreign tail
+   * {@code import other.Produces\u200C;} is a DIFFERENT type's import —
+   * visible post-fix, it declines the simple spelling (normalize-before-
+   * precedence: the identity comparison goes through
+   * normalizeAnnotationText, which strips ignorables).
+   */
+  @Test
+  void k197IgnorableTailImportsResolveCanonically() throws IOException {
+    Path root = quarkusRoot("quarkus-k197/src/main/java");
+    write(root, "demo/Widget197.java", """
+        package demo;
+        public class Widget197 { }
+        """);
+    write(root, "demo/Host197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Host197 {
+          \u0040Produces
+          Widget197 make() { return null; }
+        }
+        """);
+    write(root, "other/Produces.java", """
+        package other;
+        public \u0040interface Produces { }
+        """);
+    // CodeRabbit round 1 on #340 (thread 4980952689): the foreign
+    // negative fixture now COMPETES with a real CDI wildcard — losing
+    // the foreign import would flip the outcome from rejection to
+    // admission (the cell pins the parser's visibility of
+    // `other.Produces\u200C`, not a vacuous decline).
+    write(root, "demo/Lookalike197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import other.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Lookalike197 {
+          \u0040Produces
+          Widget197 also() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host197#make")).count(),
+        "the canonical import with an ignorable tail classifies "
+            + "CANONICAL — the producer forms; candidates: "
+            + candidateIds);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Lookalike197#also")).count(),
+        "the FOREIGN import with an ignorable tail is VISIBLE post-fix "
+            + "and declines the simple spelling (a different type's "
+            + "Produces — normalize-before-precedence); candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K198 (#302 D5, RED on main — the issue's EVERY-segment pitfall; the
+   * #340 CR1 spellings per thread 4980952702): ignorable INTERIOR
+   * spellings are legal Java ({@code import
+   * jakarta.enterprise.inject.Pro\u200Cduces;} — inside the final
+   * segment; {@code import jakarta.enter\u200Cprise.inject.Produces;} —
+   * inside a mid-segment) and MUST classify canonical. The negative
+   * control (the thread's ask): a DECLARED {@code other.Produces\u0301}
+   * type — U+0301 is identifier-part but NOT ignorable, a DIFFERENT
+   * type — still admits through the wildcard (over-tolerance never
+   * drops genuine producers).
+   */
+  @Test
+  void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
+    Path root = quarkusRoot("quarkus-k198/src/main/java");
+    write(root, "demo/Widget198.java", """
+        package demo;
+        public class Widget198 { }
+        """);
+    // CodeRabbit round 1 on #340 (thread 4980952702): U+200C INSIDE
+    // identifiers (JLS 3.3 strips ignorables before lexing —
+    // `Pro\u200Cduces` and `enter\u200Cprise` are legal spellings of the
+    // canonical names); the former `\u200CProduces` (after the dot) and
+    // `inject\u200C`-at-`.*` shapes were never inside identifiers. The
+    // substantive-suffix control uses a DECLARED `Produces\u0301` type
+    // (U+0301 is identifier-part but NOT ignorable — a DIFFERENT type
+    // that keeps declining).
+    write(root, "demo/Host198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Pro\u200Cduces;
+        \u0040ApplicationScoped
+        public class Host198 {
+          \u0040Produces
+          Widget198 make() { return null; }
+        }
+        """);
+    write(root, "demo/Mid198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enter\u200Cprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Mid198 {
+          \u0040Produces
+          Widget198 mid() { return null; }
+        }
+        """);
+    write(root, "other/Produces\u0301.java", """
+        package other;
+        public \u0040interface Produces\u0301 { }
+        """);
+    write(root, "demo/NegControl198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import other.Produces\u0301;
+        \u0040ApplicationScoped
+        public class NegControl198 {
+          \u0040Produces
+          Widget198 still() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host198#make")).count(),
+        "the ignorable-headed FINAL segment classifies canonical; "
+            + "candidates: " + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Mid198#mid")).count(),
+        "the ignorable MID segment classifies canonical; candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.NegControl198#still")).count(),
+        "the NEGATIVE CONTROL: import other.Produces\u0301 (a substantive "
+            + "suffix — U+0301 is identifier-part but NOT ignorable, a "
+            + "DIFFERENT type) still admits through the wildcard "
+            + "(over-tolerance never drops genuine producers); "
+            + "candidates: " + candidateIds);
+  }
+
+  /**
+   * K201 (#302 D5, green pin at the FACT level): the SPACED wildcard
+   * producer import {@code import jakarta . enterprise . inject . * ;}
+   * arms the producer admit exactly like the compact spelling (the
+   * #300 round-2 fold; k143b pins the candidate surface — this cell
+   * pins the full-pipeline FACT: the producer candidate forms AND the
+   * consumer's injection resolves to it).
+   */
+  @Test
+  void k201SpacedWildcardProducerAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k201/src/main/java");
+    write(root, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(root, "demo/SpacedProd201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . enterprise . inject . * ;
+        \u0040ApplicationScoped
+        public class SpacedProd201 {
+          \u0040Produces
+          Widget201 real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer201 {
+          \u0040Inject Widget201 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer201#widget"))
+            .filter(item -> item.callee().startsWith("demo.SpacedProd201#real"))
+            .count(),
+        "the spaced wildcard import binds the canonical annotation at "
+            + "the FACT level — the real producer resolves; facts: "
+            + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K205/K205b/K206 (#302 D1 registry-path gap cells): the spaced and
+  // ignorable-tailed canonical single-type Inject imports admit through
+  // the REGISTRY path, and the JLS 6.4.1 import-beats-same-package
+  // boundary holds. (S1 slice #352: the D1 wildcard-path ARBITER
+  // section — the K222 head cell onward — rides the S2b slice.)
+  // ------------------------------------------------------------------
+
+  /**
+   * K205 (#302 D1, gap cell): the SPACED canonical single-type import
+   * `import jakarta . inject . Inject ;` resolves like the compact
+   * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
+   * through the REGISTRY path (no arbiter, no marker). The no-marker
+   * assertion pins the registry path's UNMARKED admit; the
+   * {@code javacInjectionWildcard} marker mint itself rides the S2b
+   * slice of the #352 split (no production site mints the attribute
+   * in this tree).
+   */
+  @Test
+  void k205SpacedCanonicalSingleTypeInjectAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205/src/main/java");
+    write(root, "demo/Widget205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205 { }
+        """);
+    write(root, "demo/Host205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject ;
+        \u0040ApplicationScoped
+        public class Host205 {
+          \u0040Inject Widget205 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .count(),
+        "the spaced canonical single-type import admits through the "
+            + "REGISTRY path (canonical ⇒ trusted, unmarked); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacInjectionWildcard")),
+        "the canonical-path admit carries NO wildcard marker; facts: "
+            + injections);
+  }
+
+  /**
+   * K205b (#302 D1, gap cell): the spaced canonical single-type import
+   * with an IGNORABLE TAIL `import jakarta . inject . Inject\u200C;`
+   * classifies canonical (the #302 D5 ignorable-tolerant segment
+   * classes + normalize-before-precedence) and admits through the
+   * REGISTRY path unmarked.
+   */
+  @Test
+  void k205bSpacedCanonicalInjectIgnorableTailAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205b/src/main/java");
+    write(root, "demo/Widget205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205b { }
+        """);
+    write(root, "demo/Host205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject\u200C;
+        \u0040ApplicationScoped
+        public class Host205b {
+          \u0040Inject Widget205b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205b#widget"))
+            .count(),
+        "the ignorable-tailed canonical single-type import classifies "
+            + "CANONICAL (D5) and admits unmarked; facts: " + injections);
+  }
+
+  /**
+   * K206 (#302 D1, boundary tails — the two JLS readings the plan's
+   * round-1 finding 2 corrected): (1) a same-package type named Inject
+   * in ANOTHER scanned CU + a canonical SINGLE-TYPE import of the same
+   * simple name — the import SHADOWS the same-package type (JLS 6.4.1,
+   * legal Java, the import wins) → the canonical path ADMITS; no
+   * same-package conjunct belongs on the canonical path. (2) a
+   * canonical single-type import beside a single-static import of the
+   * same simple TYPE name is the COMPILE CONFLICT (JLS 7.5.1/6.4.1, the
+   * §11.2 record) — outside the compilable-input contract; the pin
+   * records that the canonical path's admit stands (the conflict shape
+   * is declined by javac itself long before any binding question).
+   */
+  @Test
+  void k206BoundaryTailsSamePackageAndConflictShapes() throws IOException {
+    Path root = quarkusRoot("quarkus-k206/src/main/java");
+    write(root, "demo/Inject.java", """
+        package demo;
+        public class Inject { }
+        """);
+    write(root, "demo/Widget206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget206 { }
+        """);
+    write(root, "demo/Host206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Host206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "demo/Conflict206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import static x.Outer206.Inject;
+        \u0040ApplicationScoped
+        public class Conflict206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "x/Outer206.java", """
+        package x;
+        public class Outer206 {
+          public static class Inject { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host206#widget"))
+            .count(),
+        "the canonical single-type import SHADOWS the same-package type "
+            + "(JLS 6.4.1 — the import wins, legal Java) → the canonical "
+            + "path admits; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Conflict206#widget"))
+            .count(),
+        "the §11.2 compile-conflict shape (single-type + single-static "
+            + "import of the same simple TYPE name — javac rejects the "
+            + "CU) is outside the compilable contract; the canonical "
+            + "path's admit stands, RECEIPTED here, never silently "
+            + "declined; facts: " + injections);
+  }
+
 }

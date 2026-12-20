@@ -606,6 +606,119 @@ final class WsQualifiedAnnotationNameTest {
     assertTrue(!literal.find() || SourceMetadataScannerState.classLiteralName(
             literal.group()) == null,
         "class literal: no-terminator tight-dot input completes, mints nothing");
+    // #340 CR3 (thread 4981861849): the SPACED hostile twins — the
+    // forward token scan must stay linear when the failing match
+    // carries inter-segment whitespace (plan-sanctioned additions to
+    // this cell: same hang class, new spellings).
+    StringBuilder hostileSpaced = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostileSpaced.append(" . b");
+    }
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hostileSpaced.toString()),
+        "explicit extractor: 2000 spaced segments, no terminator — "
+            + "completes, mints nothing");
+    StringBuilder hostileDangling = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostileDangling.append(" . ");
+    }
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hostileDangling.toString()),
+        "explicit extractor: 2000 dangling spaced dots — completes, "
+            + "mints nothing");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                hostileSpaced + ".*;")
+            .stream().anyMatch(packageName -> packageName.startsWith("a.b")),
+        "on-demand extractor: the spaced hostile input completes with "
+            + "the maximal legal package (never a hang)");
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource(hostileSpaced.toString())),
+        "CDI producer extractor: the spaced hostile import completes "
+            + "with no CDI match (and no hang)");
+  }
+
+  /**
+   * #340 CR3 (thread 4981861849): Java's identifier classes + the one
+   * forward token scan. U+203F (connector punctuation) is a legal
+   * identifier PART and U+2163 (letter number) a legal identifier
+   * START — Character.isJavaIdentifierStart/Part semantics, replacing
+   * the former hand-rolled classes that missed them. Qualified imports
+   * are recognized REGARDLESS of dot count or where whitespace sits
+   * (only the first dot spaced; compact; fully spaced), `.*` stays
+   * on-demand-only, and a substantive mark (U+0301) stays ACCEPTED in
+   * captures while never COLLAPSING with the precomposed spelling
+   * (the k198 distinctness control).
+   */
+  @Test
+  void javaIdentifierClassesAndForwardTokenScan() {
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+                "import a\u203Fb.Widget;")
+            .contains("a\u203Fb.Widget"),
+        "connector punctuation (U+203F) is a legal identifier part");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                "import \u2163bc.*;")
+            .contains("\u2163bc"),
+        "letter numbers (U+2163) are legal identifier starts");
+    StringBuilder firstDotSpaced = new StringBuilder("import a .b");
+    for (int index = 0; index < 64; index++) {
+      firstDotSpaced.append(".b");
+    }
+    firstDotSpaced.append(".Inject;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+                firstDotSpaced.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")
+                && name.endsWith(".Inject")),
+        "65 dots with only the FIRST dot spaced parse whole (one "
+            + "forward token scan, no per-dot repetition bound)");
+    StringBuilder compact65 = new StringBuilder("import a");
+    for (int index = 0; index < 65; index++) {
+      compact65.append(".b");
+    }
+    compact65.append(".Inject;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(compact65.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")
+                && name.endsWith(".Inject")),
+        "the compact 65-dot twin parses whole");
+    StringBuilder spaced65 = new StringBuilder("import a");
+    for (int index = 0; index < 65; index++) {
+      spaced65.append(" . b");
+    }
+    spaced65.append(".*;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                spaced65.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")),
+        "the on-demand extractor parses the fully spaced 65-dot twin");
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource(
+                "import jakarta . enterprise . inject . Produces;\nclass C {}\n")),
+        "the CDI producer parser keeps the fully spaced canonical "
+            + "spelling (S10's twin under the forward scan)");
+    assertEquals(
+        List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import java.util.*;"),
+        "`.*` is classified ONLY as on-demand — never an explicit name");
+    assertEquals(
+        List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import static x.Outer.Inject;"),
+        "static imports stay invisible to the explicit extractor (the "
+            + "SINGLE_STATIC_IMPORT receipt)");
+    assertEquals(
+        List.of("cafe\u0301.Inject", "café.Inject"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import cafe\u0301.Inject;\nimport café.Inject;"),
+        "a substantive combining mark (U+0301) is ACCEPTED in a "
+            + "capture and stays DISTINCT from the precomposed "
+            + "spelling (the k198 control: never collapsed, never "
+            + "dropped)");
   }
 
   /**
