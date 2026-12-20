@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import java.nio.file.Path;
-import java.util.Arrays;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ final class QualifiedDeclaredTypeCandidatesTest {
     static Rendering nested(String pkg, String root, String... levels) {
       StringBuilder name =
           new StringBuilder(pkg.isBlank() ? root : pkg + "." + root);
-      Set<Integer> joins = new HashSet<>();
+      Set<Integer> joins = new java.util.HashSet<>();
       for (String level : levels) {
         joins.add(name.length());
         name.append('$').append(level);
@@ -117,9 +117,13 @@ final class QualifiedDeclaredTypeCandidatesTest {
       String normalized,
       String packageName,
       Rendering... declared) {
+    Map<String, Set<Integer>> nestingJoins = new LinkedHashMap<>();
+    for (Rendering rendering : declared) {
+      nestingJoins.put(rendering.name(), rendering.joins());
+    }
     return SourceMetadataScannerTextLayer00.qualifiedDeclaredTypeCandidates(
         normalized, file(packageName),
-        Arrays.stream(declared).map(Rendering::name).toList());
+        List.copyOf(nestingJoins.keySet()), nestingJoins);
   }
 
   // ------------------------------------------------------------------

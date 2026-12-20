@@ -79,7 +79,8 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
-  private final Map<Integer, String> typeContaining = new HashMap<>();
+  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
+      new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
   private Map<Integer, Integer> localOrdinals;
 
@@ -231,15 +232,32 @@ final class SourceMetadataScannerFileExtracts {
 
   /** Memoized {@code typeContaining} for one offset; the computation is file-local. */
   String typeContaining(SourceFile file, int index) {
+    return containingName(file, index).name();
+  }
+
+  /**
+   * Memoized true nesting-join indexes of the containing type's
+   * rendering (CR-2, PLAN-342 §9) — the positions the construction
+   * APPENDS a {@code $}; EMPTY for the implicit-class branch (P16).
+   */
+  Set<Integer> typeContainingJoins(SourceFile file, int index) {
+    return containingName(file, index).joinIndexes();
+  }
+
+  /** The memoized rendering+joins record for one offset. */
+  private SourceMetadataScannerTextLayer16.ContainingName containingName(
+      SourceFile file, int index) {
     synchronized (this) {
-      String cached = typeContaining.get(index);
+      SourceMetadataScannerTextLayer16.ContainingName cached = typeContaining.get(index);
       if (cached != null) {
         return cached;
       }
     }
-    String value = SourceMetadataScannerTextLayer16.computeTypeContaining(file, index);
+    SourceMetadataScannerTextLayer16.ContainingName value =
+        SourceMetadataScannerTextLayer16.computeContainingName(file, index);
     synchronized (this) {
-      String previous = typeContaining.putIfAbsent(index, value);
+      SourceMetadataScannerTextLayer16.ContainingName previous =
+          typeContaining.putIfAbsent(index, value);
       return previous != null ? previous : value;
     }
   }

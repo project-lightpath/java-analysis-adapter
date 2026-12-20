@@ -84,62 +84,70 @@ static String resolveJdkTypeName(String simpleName) {
     };
   }
 
-  /**
-   * Whether the target is reachable from the declared candidate by
-   * converting a DECLARED-CONSISTENT subset of the candidate's
-   * {@code $}s to dots: a {@code $} converts only where its prefix is
-   * itself a declared type rendering (a nesting join — every nesting
-   * level of a {@code typeContaining} rendering is itself declared)
-   * AND the target carries the dot at that position. Literal
-   * {@code $}s (in package or type identifiers) are preserved, so a
-   * literal-{@code $} FQN never conflates with a purely-dotted
-   * spelling (issue #342). Subsumes verbatim equality: equal strings
-   * align trivially. Where a namesake renders identically to a
-   * genuine nesting prefix, the walk over-approximates exactly as
-   * string-level resolution must (residuals R2/R4, #358).
+    /**
+   * Whether the declared candidate matches the target spelling —
+   * CANONICAL-OR-VERBATIM (CR-2, PLAN-342 §9, actual declaration
+   * ownership): the verbatim binary rendering, or the full canonical
+   * dotted form produced by converting EVERY true nesting join (the
+   * positions the rendering's own construction appends a {@code $}).
+   * Partial conversions are javac-rejected (probes P17b/P17c) and so
+   * are declined: at a true join index the target must carry the dot,
+   * at every other index the characters must agree — so ALL true
+   * joins convert or none does. Literal {@code $}s (in package or
+   * type identifiers) are never joins, so a literal-{@code $} FQN
+   * never conflates with a purely-dotted spelling (issue #342). An
+   * unknown or conflicted rendering carries empty joins and matches
+   * verbatim only (fail-closed per the abstention doctrine); the
+   * implicit-class branch records empty joins because the implicit
+   * class's name is not source-referenceable (P16).
    *
-   * <p>The ANONYMOUS_OWNER marker never reaches the prefix test:
-   * {@code computeTypeContaining} returns the bare marker before any
-   * {@code $}-joining, so no declared candidate can be
-   * {@code marker$X} and a marker candidate carries no {@code $}.
+   * <p>The ANONYMOUS_OWNER marker never enters the joins map:
+   * {@code computeContainingName} returns the bare marker before any
+   * {@code $}-joining, and a marker candidate carries no {@code $}.
    */
   static boolean matchesNestingDotted(
-      String candidate, String target, Set<String> declaredTypeNames) {
+      String candidate, String target, Map<String, Set<Integer>> nestingJoins) {
+    if (candidate.equals(target)) {
+      return true;
+    }
+    Set<Integer> joins = nestingJoins.get(candidate);
+    if (joins == null || joins.isEmpty()) {
+      return false;
+    }
     if (candidate.length() != target.length()) {
       return false;
     }
     for (int index = 0; index < candidate.length(); index++) {
       char current = candidate.charAt(index);
       char expected = target.charAt(index);
-      if (current == expected) {
-        continue;
-      }
-      if (current == '$' && expected == '.') {
-        if (!declaredTypeNames.contains(candidate.substring(0, index))) {
-          return false;
+      if (joins.contains(index)) {
+        if (current == '$' && expected == '.') {
+          continue;
         }
-        continue;
+        return false;
       }
-      return false;
+      if (current != expected) {
+        return false;
+      }
     }
     return true;
   }
 
-  static List<String> qualifiedDeclaredTypeCandidates(
-      String normalized, SourceFile sourceFile, List<String> declared) {
+ static List<String> qualifiedDeclaredTypeCandidates(
+      String normalized, SourceFile sourceFile, List<String> declared,
+      Map<String, Set<Integer>> nestingJoins) {
     // A `$` written in a source spelling is a literal identifier
     // character (javac never resolves a dotted spelling of a
-    // literal-$ name), so the CANDIDATE side converts only its
+    // literal-$ name), so the CANDIDATE side converts only its true
     // nesting joins — never the spelling, never the package name
-    // (issue #342). The walk subsumes verbatim equality (equal
-    // strings align trivially). Arm 1's narrowing lets a case that
+    // (issue #342). matchesNestingDotted is canonical-or-verbatim and
+    // subsumes verbatim equality. Arm 1's narrowing lets a case that
     // used to early-return here reach arm 2 below; that is safe
-    // because arm 2's matches are walk alignments against the
-    // unconverted resolvedQualified — every walk match implies the
-    // old dotted-form match when arm 2 is reached.
-    Set<String> declaredTypeNames = new HashSet<>(declared);
+    // because arm 2 matches only the same predicate against the
+    // unconverted resolvedQualified.
     List<String> direct = declared.stream()
-        .filter(candidate -> matchesNestingDotted(candidate, normalized, declaredTypeNames))
+        .filter(candidate ->
+            matchesNestingDotted(candidate, normalized, nestingJoins))
         .toList();
     if (!direct.isEmpty()) {
       return direct;
@@ -152,7 +160,7 @@ static String resolveJdkTypeName(String simpleName) {
     String resolvedQualified = qualified;
     return declared.stream()
         .filter(candidate ->
-            matchesNestingDotted(candidate, resolvedQualified, declaredTypeNames))
+            matchesNestingDotted(candidate, resolvedQualified, nestingJoins))
         .toList();
   }
 }

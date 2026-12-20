@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.TypeReference;
+import com.projectlightpath.analysis.java.SourceMetadataScannerState.TypeInfo;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,6 +36,11 @@ final class DeclaredCandidateLiteralDollarTest {
 
   private SourceMetadataScanner scanner(String id, String... files)
       throws IOException {
+    return scanner(id, 17, files);
+  }
+
+  private SourceMetadataScanner scanner(String id, int javaRelease, String... files)
+      throws IOException {
     Path root = temp.resolve(id + "/src/main/java");
     for (int index = 0; index < files.length; index += 2) {
       write(root.resolve(files[index]), files[index + 1]);
@@ -44,7 +50,7 @@ final class DeclaredCandidateLiteralDollarTest {
         .framework(AnalysisContext.Framework.SPRING_BOOT)
         .frameworkVersion("2.7.18")
         .fixtureId("issue-342-consumers")
-        .javaRelease(17)
+        .javaRelease(javaRelease)
         .repositoryRoot(temp)
         .applicationClasses(temp.resolve(id + "/classes"))
         .selectedProfile("production")
@@ -191,5 +197,121 @@ final class DeclaredCandidateLiteralDollarTest {
     assertTrue(scanner.resolveParentTypes(child).contains("demo.Outer$Inner"),
         "C2-nesting: the dotted spelling of the nested parent still"
             + " resolves (the nesting $-join tolerance is javac-correct, P1)");
+  }
+
+  // ------------------------------------------------------------------
+  // CR-2 (CodeRabbit round 2; PLAN-342 §9)
+  // ------------------------------------------------------------------
+
+  /**
+   * CR2-P10 — the test-fixture drift guard: for the representative
+   * source shapes, the unit tests' structural Rendering builder must
+   * produce EXACTLY what production's rendering construction produces
+   * (name and true join indexes), so fixture drift fails a cell
+   * rather than surviving by inspection. The compact-file shape runs
+   * at javaRelease(25) — the loader gate is a builder parameter
+   * (TextLayer07: the implicit-class route requires release >= 25).
+   */
+  @Test
+  void fixtureBuilderJoinsMatchProductionConstruction() throws IOException {
+    SourceMetadataScanner scanner = scanner("cr2-p10", 25,
+        "demo/Outer.java", """
+            package demo;
+            public class Outer { public static class Inner { } }
+            """,
+        "demo/a$b.java", """
+            package demo;
+            public class a$b { public static class c$d { } }
+            """,
+        "x/M.java", """
+            package x;
+            public class M { }
+            """,
+        "x/M$N.java", """
+            package x;
+            public class M$N { public static class Hi$lo { } }
+            """,
+        "Implicit.java", """
+            class Helper { }
+            void main() { }
+            """);
+    assertRenderingAndJoins(scanner, "demo.Outer", "demo/Outer.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.topLevel("demo", "Outer"), "Outer");
+    assertRenderingAndJoins(scanner, "demo.Outer", "demo/Outer.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.nested("demo", "Outer", "Inner"),
+        "Inner");
+    assertRenderingAndJoins(scanner, "demo.a$b", "demo/a$b.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.topLevel("demo", "a$b"), "a$b");
+    assertRenderingAndJoins(scanner, "demo.a$b", "demo/a$b.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.nested("demo", "a$b", "c$d"),
+        "c$d");
+    assertRenderingAndJoins(scanner, "x.M", "x/M.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.topLevel("x", "M"), "M");
+    assertRenderingAndJoins(scanner, "x.M$N", "x/M$N.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.topLevel("x", "M$N"), "M$N");
+    assertRenderingAndJoins(scanner, "x.M$N", "x/M$N.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.nested("x", "M$N", "Hi$lo"),
+        "Hi$lo");
+    // The implicit-class shape (P16): the rendering is built with the
+    // root $, but the joins are EMPTY — the builder's one exception.
+    assertRenderingAndJoins(scanner, "Implicit", "Implicit.java",
+        QualifiedDeclaredTypeCandidatesTest.Rendering.implicitRoot("Implicit", "Helper"),
+        "Helper");
+  }
+
+  private static void assertRenderingAndJoins(
+      SourceMetadataScanner scanner,
+      String fileTypeName,
+      String displayPath,
+      QualifiedDeclaredTypeCandidatesTest.Rendering expected,
+      String declarationName) {
+    SourceFile file = scanner.files().stream()
+        .filter(candidate -> candidate.typeName().equals(fileTypeName))
+        .filter(candidate -> candidate.displayPath().endsWith(displayPath))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(scanner.files().toString()));
+    SourceMetadataScannerState.TypeInfo declaration =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(type -> type.name().equals(declarationName))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError(
+                SourceMetadataScanner.typeDeclarations(file).toString()));
+    assertEquals(expected.name(),
+        SourceMetadataScanner.typeContaining(file, declaration.start()),
+        "CR2-P10: production renders " + expected.name());
+    assertEquals(expected.joins(),
+        SourceMetadataScanner.typeContainingJoins(file, declaration.start()),
+        "CR2-P10: production's true join indexes for " + expected.name()
+            + " equal the fixture builder's");
+  }
+
+  /**
+   * CR2-P11 — the 4994033401 consequence chain, asserting the REFUTED
+   * direction's behavior is deliberate (P16) and not a consumer-path
+   * regression: a compact source file's implicit class name is not
+   * source-referenceable, so the dotted spelling `Implicit.Helper`
+   * abstains at the owner-resolution surface (empty candidates; the
+   * resolveOwnerType fallthrough through on-demand imports and
+   * knownOwnerType stays empty).
+   */
+  @Test
+  void compactFileDottedMemberSpellingAbstainsAtOwnerResolution()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("cr2-p11", 25,
+        "Implicit.java", """
+            class Helper { }
+            void main() { Implicit.Helper helper = null; }
+            """);
+    SourceFile implicit = fileNamed(scanner, "Implicit");
+    int siteOffset = implicit.source().indexOf("Implicit.Helper");
+    assertEquals(List.of(),
+        scanner.declaredOwnerCandidates("Implicit.Helper", implicit, siteOffset),
+        "CR2-P11: the declared owner candidates for Implicit.Helper are"
+            + " EMPTY — the implicit class's name is not source-referenceable"
+            + " (P16), so the abstention is javac-correct, not a regression");
+    assertEquals(Optional.empty(),
+        scanner.resolveOwnerType("Implicit.Helper", implicit, siteOffset),
+        "CR2-P11: resolveOwnerType abstains through the on-demand/knownOwner"
+            + " fallthrough — the pre-fix match was the conflation (P16)");
   }
 }
