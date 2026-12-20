@@ -193,28 +193,28 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2ddfbf9fc1e8ff9d0491e81757ba204153efcb67afe8929e72ba175e9f5dac2c",
-        "rationale": "#320 9e refresh: the WBS class-CC entry (174) — the analysis-chain folds (the initializer-= brace rule, the angle-depth segment walk, the annotated-dimension helper) grew the consult surface; the T-4 WBU-entry precedent, measured at the PR head."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "4b5d97422b0ed5a77b0bca5bc728aafbbc6646e00aabe54ed014bcaf99ab6242",
-        "rationale": "#320 9e: declaratorCandidateQualifies cognitive — the per-occurrence candidate check (the R10-5 segment split with the angle-depth walk, the R21-3/4 token boundaries, the R7-13 member depth, the P-k24/32 brace classification with the initializer-= rule, the angle guard, the P-k31 annotation-containment walk); every branch is a probe-receipted boundary class with its own cell."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "9a9b6bce36fc6ee700f5ccf884d56534ac86f55dadc64a4db98cfe13149dfcce",
-        "rationale": "#320 9e: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "397f4c885bb6d6f9d9f4fa111784028d944d356bad932a06fe16a16f8f76a843",
-        "rationale": "#320 9e: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "e392747f79e15b98e1a95ee64648906f2278e24be45a745b4650f7e10f8be175",
         "rationale": "#320 9e: depthTrackedSegmentStart CC 17 — the paren/brace/angle depth-tracked comma split (P-k34: the angle scope keeps the type-argument comma from splitting); one reviewable walk, clamped and cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c924e6ddf47e09203704db8ffbb004065d96f0b5c95400e8679d6d6815bb8523",
+        "rationale": "#320 9e-positional refresh: the WBS class-CC entry (173) — the positional brace walk replaced the two-pass form; the T-4 WBU-entry precedent, measured at the PR head."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       }
     ],
     "includeTests": false,

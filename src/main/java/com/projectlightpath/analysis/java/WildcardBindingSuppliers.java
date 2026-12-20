@@ -542,14 +542,17 @@ final class WildcardBindingSuppliers {
     // annotation-group strip first (the round-3 discipline).
     String window =
         stripAnnotationGroups(masked.substring(staticAt, nameAt));
-    // The analysis-chain follow-up (PLAN-320 §9e, P-k32): a
-    // `){`-preceded brace admits ONLY in the INITIALIZER context —
-    // a depth-zero `=` earlier in the window (`= new Object(){}`,
-    // cell 16e). The static-METHOD shape (`static void init() {}
-    // public int unused, Path;`) has no `=`: its body brace must
-    // reject, never letting the instance field's comma declarator
-    // ride the method's `static` token (javac errors the import —
-    // cannot find symbol: static Path).
+    // The analysis-chain follow-ups (PLAN-320 §9e, P-k32 + the
+    // positional fold, P-k35): a `){`-preceded brace admits ONLY
+    // in the INITIALIZER context — a depth-zero `=` EARLIER IN THE
+    // WINDOW than that brace (`= new Object(){}`, cell 16e). The
+    // walk is POSITIONAL: the method shape (`static void init() {}
+    // public int unused, Path;`) has no `=` before its body brace
+    // and rejects; the initialized-instance variant
+    // (`... init() {} public int unused = 0, Path;`) cannot rescue
+    // the method brace with the field's LATER `=` — the check runs
+    // AT the brace, never after the whole window (javac errors both
+    // imports — cannot find symbol: static Path).
     boolean sawInitializerEquals = false;
     int parenDepth = 0;
     int braceDepth = 0;
@@ -560,28 +563,24 @@ final class WildcardBindingSuppliers {
       } else if (current == ')') {
         parenDepth--;
       } else if (current == '{') {
+        int before = index - 1;
+        while (before >= 0
+            && Character.isWhitespace(window.charAt(before))) {
+          before--;
+        }
+        char predecessor = before < 0 ? ' ' : window.charAt(before);
+        if (predecessor != '='
+            && predecessor != '{'
+            && predecessor != ','
+            && predecessor != ']'
+            && (predecessor != ')' || !sawInitializerEquals)) {
+          return false;
+        }
         braceDepth++;
       } else if (current == '}') {
         braceDepth--;
       } else if (current == '=' && parenDepth == 0 && braceDepth == 0) {
         sawInitializerEquals = true;
-      }
-    }
-    for (int index = window.indexOf('{'); index >= 0;
-        index = window.indexOf('{', index + 1)) {
-      int before = index - 1;
-      while (before >= 0
-          && Character.isWhitespace(window.charAt(before))) {
-        before--;
-      }
-      if (before < 0
-          || (window.charAt(before) != '='
-              && window.charAt(before) != '{'
-              && window.charAt(before) != ','
-              && window.charAt(before) != ']'
-              && (window.charAt(before) != ')'
-                  || !sawInitializerEquals))) {
-        return false;
       }
     }
     if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)

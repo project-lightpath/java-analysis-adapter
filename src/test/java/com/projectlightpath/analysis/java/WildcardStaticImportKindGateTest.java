@@ -1616,37 +1616,63 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 18d (RED — the analysis-chain follow-up, P-k32): a static
-   * METHOD with a braceless empty body ahead of an INSTANCE field's
-   * comma declarator — the method's `static` token must not ride
-   * onto the instance field; javac errors the import (cannot find
-   * symbol: static Path) and the P-k6a discipline requires UNKNOWN.
+   * Cell 18d (RED — the analysis-chain follow-up, P-k32 + the
+   * positional fold P-k35): a static METHOD with a braceless empty
+   * body ahead of an INSTANCE field's comma declarator — the
+   * method's `static` token must not ride onto the instance field,
+   * whether the field is bare (`unused, Path;`) or INITIALIZED
+   * (`unused = 0, Path;` — the field's own `=` comes AFTER the
+   * method body and must not rescue its brace). javac errors both
+   * imports (cannot find symbol: static Path): the P-k6a
+   * discipline requires UNKNOWN.
    */
   @Test
   void staticMethodBodyBlocksTheInstanceCommaDeclarator()
       throws IOException {
-    Path root = root("method-body-comma-declarator");
-    write(root, "other/Holder.java",
+    Path bareRoot = root("method-body-comma-declarator");
+    write(bareRoot, "other/Holder.java",
         "package other;\npublic class Holder {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "  public static void init() {}\n"
             + "  public int unused, Path;\n"
             + "}\n");
-    write(root, "demo/Usage.java",
+    write(bareRoot, "demo/Usage.java",
         usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
-    WildcardBindingResolution.Adjudication adjudication =
-        seam("method-body-comma-declarator", root);
+    WildcardBindingResolution.Adjudication bare =
+        seam("method-body-comma-declarator", bareRoot);
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
-        adjudication.verdict(),
+        bare.verdict(),
         "the static token belongs to init(), not the instance"
             + " field's comma declarator: the method body's brace"
             + " rejects (no initializer `=` in the window) — the"
             + " abstention stands");
-    Assertions.assertTrue(adjudication.reasons().contains(
+    Assertions.assertTrue(bare.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: " + bare.reasons());
+    // The POSITIONAL control (P-k35): the instance field's own
+    // initializer `=` appears AFTER the method body — it must not
+    // rescue the method brace.
+    Path initializedRoot = root("method-body-initialized-declarator");
+    write(initializedRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static void init() {}\n"
+            + "  public int unused = 0, Path;\n"
+            + "}\n");
+    write(initializedRoot, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication initialized =
+        seam("method-body-initialized-declarator", initializedRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        initialized.verdict(),
+        "the field's LATER `=` never rescues the method body's"
+            + " brace: the positional walk checks AT the brace");
+    Assertions.assertTrue(initialized.reasons().contains(
             "static_import_kind_unresolved:other.Holder"),
         "the kind-unresolved vocabulary rides: "
-            + adjudication.reasons());
+            + initialized.reasons());
   }
 
   /**

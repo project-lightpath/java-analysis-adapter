@@ -1488,6 +1488,22 @@ lands in the candidate's segment prefix and the existing angle
 guard rejects (fail-closed preserved). Cells 16f2 (annotated dim ⇒
 PROVEN) and 16g2 (middle type-arg ⇒ UNKNOWN + the reason).
 
+**A-positional (the bot's analysis-chain follow-up on the fold,
+P-k35). VALID, FIXED.** Verbatim: "The reported case is covered,
+but the same boundary issue remains when the instance field has an
+initializer: `private @interface Path {} public static void
+init() {} public int unused = 0, Path;` — the check at Line 553
+scans the whole window for `=`. It therefore accepts the method
+body's brace even though `=` occurs after that body. ... Please
+add this case while retaining the anonymous-class initializer
+control." Probe P-k35: the import errors (cannot find symbol:
+static Path) ⇒ UNKNOWN. FIX: the brace walk is POSITIONAL — the
+`){`-admission test runs AT each brace against the
+`sawInitializerEquals` state AS OF THAT POSITION; a later `=` (the
+field's own initializer) never rescues an earlier method brace.
+The anonymous-class control (cell 16e, `=` before its brace)
+unchanged. Cell 18d gains the initialized-instance control arm.
+
 **Coverage map (observed):** A: the method-body shape rejects |
 WBS brace classification | cell 18d + P-k32 | green at push. A:
 the anonymous-class control keeps its `=` | same | cell 16e |
