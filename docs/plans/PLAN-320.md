@@ -1203,12 +1203,16 @@ through the annotation-group strip first (the round-3 discipline).
 Cell 18c.
 
 **R-k26 (4986101753, Minor — the modifier window loses `public`
-before a brace-carrying annotation). VALID, fixed.** `public
+before a brace-carrying annotation). VALID, fixed (and re-folded as
+§9f/4987756561 — the round-1 fix stripped the WINDOW but still
+found its BOUNDARY on raw text).** `public
 @SuppressWarnings({"unused"}) static int Path = 1;` started its
 window after the annotation's `}` and lost the `public` (javac
-imports the field cleanly — lost precision). Fix: the modifier
-window runs through the annotation-group strip. Probed by cell
-17b's family (the annotation both before and after `static`).
+imports the field cleanly — lost precision). Fix (the §9f fold):
+the boundary is found on the LENGTH-PRESERVING annotation mask
+(`maskAnnotationGroups`), so the annotation's braces cannot
+truncate the window. Cells 17c/17d (before `static`) and 17b/17e
+(after-`static` positive and the argument negative control).
 
 **R-k25 (4986101754, Minor — missed declarators leave UNKNOWN).**
 VALID, fixed. `static int Path, other;` (the comma terminator) and
@@ -1513,3 +1517,47 @@ type-argument rejects | depthTrackedSegmentStart angle depth +
 the angle guard | cell 16g2 + P-k34 | green. B(b): the
 generics-typed-field fail-closed receipt unchanged | the angle
 guard | cell 16d | green.
+
+## 9f. The bot's analysis-chain follow-up on the R-k26 thread
+
+**C (4987756561 — the BEFORE-`static` annotation defeats the
+modifier window). VALID, FIXED (RED first: cell 17c failed at head
+with UNPROVABLE over a javac-clean import).** Verbatim: "`@jordigilh`
+The reported fix does not address the before-`static` case. In
+`WildcardBindingSuppliers.java`, Line 523, the code selects the
+modifier window **before** stripping annotation groups. The
+annotation's `}` still truncates the window and removes `public`.
+Cell 17b tests the annotation after `static`; it does not cover the
+reported before-`static` form. Please find the declaration boundary
+before selecting the modifier window, and add that regression case.
+I could not run the tests in this environment. I am not marking the
+finding as addressed." The bot's diagnosis held at head: the
+boundary scan (`lastIndexOf(';','{','}')` before `staticAt` on RAW
+text) stopped INSIDE `@SuppressWarnings({"unused"})` — the argument
+list's `}` truncated the modifier window, and `public
+@Deprecated`-style accessibility was lost (lost precision: probe
+P-k26, already receipted, shows javac imports the field cleanly).
+FIX: `maskAnnotationGroups` — a LENGTH-PRESERVING per-group space
+mask; `statementStart`, the depth-tracked segment walk, the `){`
+brace window, and the R7-14 modifier window all read the MASKED
+text (indices aligned with `masked`, so `staticAt`/`nameAt`
+address the same positions). The annotation-containment loop keeps
+the RAW text (it needs the real `@` positions) with its
+`statementStart` taken from the mask. Sibling sweep: all three
+former `stripAnnotationGroups` window selections in
+`declaratorCandidateQualifies` (segment prefix, brace window,
+modifier window) now read the mask — the strip helper remains only
+for the segment-prefix belt-and-braces pass; no other method in the
+file selects a window by boundary scan.
+
+**Coverage map (observed):** C: the bot's exact before-`static`
+shape (with `= 1`) imports cleanly and now qualifies | WBS
+`maskAnnotationGroups` + the modifier window on the mask | cell 17c
++ P-k26 | green at push (RED at head: UNPROVABLE). C: the nested
+before-`static` group, the string-literal `@` inside it, and the
+no-arg marker on the previous member | same | cell 17d | green.
+C: the candidate inside a BEFORE-`static` annotation argument still
+rejects (the containment loop sees the group with the mask-moved
+boundary) | the containment loop on raw text | cell 17e | green.
+C: the annotation-AFTER-`static` arm unchanged | the mask is
+position-preserving | cell 17b | green.
