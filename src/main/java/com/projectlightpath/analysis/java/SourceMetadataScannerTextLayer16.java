@@ -46,12 +46,39 @@ static boolean declarationIsActive(
   }
 
   /** Returns the deepest declared type that contains a source offset. */
-static String typeContaining(SourceFile file, int index) {
+ static String typeContaining(SourceFile file, int index) {
     return SourceMetadataScannerFileExtracts.of(file).typeContaining(file, index);
   }
 
+  /**
+   * The true nesting-join indexes of the containing type's rendering
+   * (memoized with the rendering — CR-2, PLAN-342 §9): the positions
+   * the construction APPENDS a {@code $}; EMPTY for the
+   * implicit-class branch (P16).
+   */
+ static Set<Integer> typeContainingJoins(SourceFile file, int index) {
+    return SourceMetadataScannerFileExtracts.of(file).typeContainingJoins(file, index);
+  }
+
+  /**
+   * A containing-type rendering plus its TRUE nesting-join indexes —
+   * the positions where the construction below APPENDS a {@code $}
+   * (never the {@code $}s inside simple names or package
+   * identifiers). The implicit-class branch records EMPTY joins: the
+   * implicitly declared class's name is not source-referenceable
+   * (probe P16, PLAN-342 §9 — a dotted spelling of its members is
+   * javac-rejected even in-file), so its root {@code $} must never
+   * convert.
+   */
+  record ContainingName(String name, Set<Integer> joinIndexes) {}
+
   /** Computes the containing type for one offset without the per-file memo. */
-static String computeTypeContaining(SourceFile file, int index) {
+ static String computeTypeContaining(SourceFile file, int index) {
+    return computeContainingName(file, index).name();
+  }
+
+  /** Computes the rendering and its join indexes for one offset, no memo. */
+ static ContainingName computeContainingName(SourceFile file, int index) {
     if (anonymousTypeContaining(file, index) != null) {
       // #246 item A: the anonymous range reports the NON-COLLIDABLE
       // marker (U+E000 is not an identifier character — no real class
@@ -61,14 +88,14 @@ static String computeTypeContaining(SourceFile file, int index) {
       // DECLINE the marker; open-world renders go through
       // displayOwner (the historical "unknown" display stays
       // byte-identical); isAnonymousOwner is the sharing test.
-      return SourceMetadataScanner.ANONYMOUS_OWNER;
+      return new ContainingName(SourceMetadataScanner.ANONYMOUS_OWNER, Set.of());
     }
     List<TypeInfo> containing = typeDeclarations(file).stream()
         .filter(type -> type.start() <= index && type.end() >= index)
         .sorted(Comparator.comparingInt(TypeInfo::start))
         .toList();
     if (containing.isEmpty()) {
-      return file.typeName();
+      return new ContainingName(file.typeName(), Set.of());
     }
     StringBuilder result = new StringBuilder();
     if (!file.packageName().isBlank()) {
@@ -84,6 +111,9 @@ static String computeTypeContaining(SourceFile file, int index) {
     // the first textual type rendered FLAT (Helper), naming a type
     // that does not exist at that spelling — the wrong-owner
     // attribution risk of the primary bug class.
+    // CR-2 (PLAN-342 §9): the joins stay EMPTY for this branch — the
+    // implicit class's name is not source-referenceable (P16), so the
+    // appended root `$` must never convert in candidate matching.
     if (file.implicitClass()) {
       result.append(file.simpleTypeName());
       for (TypeInfo type : containing) {
@@ -93,18 +123,20 @@ static String computeTypeContaining(SourceFile file, int index) {
         }
         result.append(type.name());
       }
-      return result.toString();
+      return new ContainingName(result.toString(), Set.of());
     }
     result.append(containing.get(0).name());
+    Set<Integer> joins = new HashSet<>();
     for (int position = 1; position < containing.size(); position++) {
       TypeInfo type = containing.get(position);
+      joins.add(result.length());
       result.append('$');
       if (isLocalType(file, type)) {
         result.append(localTypeOrdinal(file, type));
       }
       result.append(type.name());
     }
-    return result.toString();
+    return new ContainingName(result.toString(), Set.copyOf(joins));
   }
 
 static List<String> routeAnnotations(

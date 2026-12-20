@@ -161,6 +161,33 @@ static boolean isInterfaceType(SourceFile file, String owner) {
         .toList();
   }
 
+  /**
+   * The declared universe keyed by rendering with each rendering's
+   * TRUE nesting-join indexes (CR-2, PLAN-342 §9 — actual declaration
+   * ownership): insertion-ordered by the same enumeration as
+   * {@link #allDeclaredTypeNames()}, so a candidate list derived from
+   * the key set preserves that method's distinct() first-occurrence
+   * order. The implicit-class branch contributes EMPTY joins (P16 —
+   * the implicit class's name is not source-referenceable). A
+   * conflicting-joins collision (identical rendering from different
+   * declarations) implies the P6 binary collision — javac-impossible
+   * input — and degrades FAIL-CLOSED to empty joins: the conflicted
+   * rendering then matches verbatim only, per the abstention
+   * doctrine.
+   */
+  Map<String, Set<Integer>> declaredNestingJoins() {
+    Map<String, Set<Integer>> result = new LinkedHashMap<>();
+    for (SourceFile candidate : files()) {
+      for (TypeInfo type : typeDeclarations(candidate)) {
+        String rendering = typeContaining(candidate, type.start());
+        Set<Integer> joins = typeContainingJoins(candidate, type.start());
+        result.merge(rendering, joins, (existing, incoming) ->
+            existing.equals(incoming) ? existing : Set.of());
+      }
+    }
+    return result;
+  }
+
   List<String> nestedDeclaredTypeCandidates(
       String normalized, SourceFile sourceFile, int siteOffset, List<String> declared) {
     String owner = typeContaining(sourceFile, siteOffset);
