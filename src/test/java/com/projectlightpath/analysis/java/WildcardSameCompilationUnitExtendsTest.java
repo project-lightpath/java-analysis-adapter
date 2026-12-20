@@ -2603,9 +2603,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " SHADOWED verdict (an over-broad cap fails this arm)");
 
     // (3) the malformed-order fail-closed control: `implements` BEFORE
-    // `extends` is javac-illegal text; the capped slice yields no name
-    // and the entry rejects (pre-fix: the uncapped slice reads past the
-    // keyword order and ADMITS the malformed entry).
+    // `extends` is javac-illegal text — the occurrence walk's own
+    // clauseEnd malformed-order guard dominates (UNPROVABLE either
+    // way); the arm pins that the capped slice adds a SECOND
+    // fail-closed rejection and never admits the malformed entry.
     Path malformedRoot = root("permits-implements-malformed");
     write(malformedRoot, "demo/Usage.java",
         "package demo;\n"
@@ -2824,9 +2825,11 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " the malformed clause instead of admitting the"
             + " occurrence");
 
-    // (3) the package-reference control: `permits.Base2` is not a
-    // clause keyword occurrence (the P17 discipline) — never
-    // malformed, never a clause.
+    // (3) the real-clause control: a well-formed explicit clause with
+    // an ordinary package-qualified import present — the malformed
+    // scan must not reject a legal header (the `permits.Base2`
+    // dot-follower rejection and its legal in-slice control are
+    // cell 31's arms 4/4b).
     Path packageRefRoot = root("malformed-permits-package-ref");
     write(packageRefRoot, "demo/Usage.java",
         "package demo;\n"
@@ -3208,7 +3211,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("permits-qualified-member", root, "demo.Top$Usage", "Path")
             .verdict(),
-        "(1) the FQN member entry is LEGAL (the R351-A7a-positive"
+        "(1) the FQN member entry is LEGAL (the round-4 P1 probe"
             + " receipt) — the dotted-form matcher resolves the"
             + " member candidate (pre-fix: the qualified-member arm"
             + " is gated on indexOf('.') and the r13-b rejection"
@@ -3572,5 +3575,37 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " slice is a package-qualified type name (P17) — the"
             + " positional discriminator never rejects it (an"
             + " over-broad malformed scan fails this arm)");
+
+    // (5) the anonymous-body sibling pin (the implementation round's
+    // MEDIUM-7): an anonymous-body-contained namer flips the sweep
+    // (the R351-F2 anonymous receipt) — never excluded.
+    Path anonRoot = root("inferred-anonymous-sibling");
+    write(anonRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Holder {\n"
+            + "  Object o = new Object() {\n"
+            + "    final class Other extends Base {}\n"
+            + "  };\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-anonymous-sibling", anonRoot, "demo.Usage",
+            "Path").verdict(),
+        "(5) an anonymous-body-contained sibling namer flips the"
+            + " inferred sweep regardless of modifier (the"
+            + " anonymous-body classes have no canonical name —"
+            + " never excluded, always flipped; a sweep that skips"
+            + " them mints SHADOWED over the error-typed CU and"
+            + " fails this arm)");
   }
 }

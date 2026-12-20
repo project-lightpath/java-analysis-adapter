@@ -750,22 +750,38 @@ final class WildcardBindingUniverse {
    * the COMMENT-STRIPPED, literal-masked header (the round-1
    * finding-11 discipline: {@code permits /* c *&#47;} followed by
    * {@code Usage} is a REAL clause — the comments go first, then the
-   * follower is classified), whose follower — after whitespace — is
-   * neither an identifier start (a real clause,
-   * {@link #permitsClauseFollows}) nor a {@code .} (the
-   * {@code permits.Base2} package reference — javac-illegal clause
-   * syntax anyway, R351-A6, and never OUR clause keyword) nor the
-   * HEADER END (the header window may simply stop; the reader
-   * boundary, not a user-facing shape). Any OTHER follower ({@code
-   * permits {}}, {@code permits;}, {@code permits)}) is a malformed
+   * follower is classified), positioned OUTSIDE the extends slice
+   * (the caller-side discriminator: a {@code permits.X} inside the
+   * slice is a package-qualified type name, never our keyword),
+   * whose follower — after whitespace — is neither an identifier
+   * start (a real clause, {@link #permitsClauseFollows}) nor the
+   * one-identifier {@code permitsBase} form, is a malformed
    * explicit clause: javac rejects it ("&lt;identifier&gt; expected",
    * the R351-6 receipt) — the gate must never route such a header to
    * the inferred-permits branch, on a sealed superclass OR on a
    * non-sealed one (the R351-F6 receipt: "invalid permits clause
-   * (class must be sealed)").
+   * (class must be sealed)"). The bare header end is the R10-8
+   * empty-slice discipline — malformed, never a fabricated "no
+   * clause" clear.
    */
   private static int malformedPermitsIndex(String strippedHeader,
       int from) {
+    // The fresh-eyes HIGH-4 positional discriminator: a `permits.X`
+    // occurrence INSIDE the extends slice is a package-qualified TYPE
+    // NAME (the P17 receipt — legal, skipped); OUTSIDE the slice a
+    // boundary-clean `permits` with a `.` follower is the malformed
+    // clause keyword ("&lt;identifier&gt; expected", the R351-A6
+    // receipt) — javac rejects `sealed class Base permits.Base2{}`,
+    // and the gate must never route it to the inferred branch. A
+    // malformed-order header (clauseEnd -1) skips everything past
+    // the extends keyword — those shapes abstain at the walk's own
+    // malformed-order guard.
+    int extendsIndex = topLevelKeywordIndex(strippedHeader, "extends",
+        0);
+    int extendsEnd = extendsIndex < 0
+        ? -1
+        : Math.max(clauseEnd(strippedHeader, extendsIndex),
+            extendsIndex + "extends".length());
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < strippedHeader.length(); index++) {
       depths.update(strippedHeader, index);
@@ -775,6 +791,12 @@ final class WildcardBindingUniverse {
           || (index > 0
               && Character.isJavaIdentifierPart(
                   strippedHeader.charAt(index - 1)))) {
+        continue;
+      }
+      if (extendsIndex >= 0 && index > extendsIndex
+          && index < extendsEnd) {
+        // Inside the extends slice: a package-qualified type name.
+        index += "permits".length() - 1;
         continue;
       }
       if (malformedPermitsFollower(strippedHeader, index)) {
@@ -788,16 +810,15 @@ final class WildcardBindingUniverse {
   /**
    * True when the follower of one boundary-clean {@code permits}
    * keyword makes the explicit clause MALFORMED: after whitespace,
-   * neither an identifier start (a real clause), nor a {@code .}
-   * (the {@code permits.Base2} package reference — javac-illegal
-   * clause syntax anyway, R351-A6, and never OUR clause keyword),
-   * nor the one-identifier {@code permitsBase} form — any OTHER
-   * follower (a `{` (the `permits {` shape: the header window ends
-   * at the body brace, so the follower IS the brace or the bare
-   * keyword when the window truncated mid-clause), a `;`, a `)`, or
-   * the bare header end) is javac's "&lt;identifier&gt; expected"
-   * (the R351-6 receipt); the bare-end form is the R10-8
-   * empty-slice discipline — never a fabricated "no clause" clear.
+   * neither an identifier start (a real clause) nor the
+   * one-identifier {@code permitsBase} form — any OTHER follower (a
+   * `{` (the `permits {` shape: the header window ends at the body
+   * brace, so the follower IS the brace or the bare keyword when the
+   * window truncated mid-clause), a `;`, a `)`, a `.` OUTSIDE the
+   * extends slice (the caller's discriminator), or the bare header
+   * end) is javac's "&lt;identifier&gt; expected" (the R351-6
+   * receipt); the bare-end form is the R10-8 empty-slice discipline
+   * — never a fabricated "no clause" clear.
    */
   private static boolean malformedPermitsFollower(String header,
       int index) {
@@ -811,13 +832,8 @@ final class WildcardBindingUniverse {
         && Character.isWhitespace(header.charAt(after))) {
       after++;
     }
-    if (after < header.length()
-        && (Character.isJavaIdentifierStart(header.charAt(after))
-            || header.charAt(after) == '.')) {
-      // A real clause, or the package reference — never malformed.
-      return false;
-    }
-    return true;
+    return after >= header.length()
+        || !Character.isJavaIdentifierStart(header.charAt(after));
   }
 
   /**
@@ -1848,10 +1864,14 @@ final class WildcardBindingUniverse {
    * True when the resolved superclass's SEALED permits clause admits
    * the occurrence level (CodeRabbit round 7 on #349): a sealed class
    * whose positional permits clause does not list the occurrence's
-   * simple name is error-typed (the r7-2/r7-3 receipts). No permits
-   * clause (the ordinary shapes) ⇒ always true. Same-file only — a
-   * cross-file sealed hierarchy's permits check rides the same-package
-   * consult's registered kind-gaps family.
+   * simple name is error-typed (the r7-2/r7-3 receipts). A sealed
+   * superclass OMITTING the clause infers its permitted subclasses
+   * and admits only when EVERY same-CU canonical direct subtype is
+   * legal (#351 item 1); a MALFORMED clause rejects before either
+   * branch (#351 item 6); a non-sealed superclass rejects any
+   * explicit clause (the r16-3 receipt) and otherwise flows. Same-file
+   * only — a cross-file sealed hierarchy's permits check rides the
+   * same-package consult's registered kind-gaps family.
    */
   private static boolean sealedPermitsOccurrence(
       SourceMetadataScanner scanner,
@@ -1885,13 +1905,13 @@ final class WildcardBindingUniverse {
     if (malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
-    if (!superclassIsSealed(
-        SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(resolved.file(),
-                resolved.declarationStart())))) {
+    if (!superclassIsSealed(commentStrippedPrefix(resolved.file(),
+        resolved.declarationStart()))) {
       // CodeRabbit round 16: a permits clause on a NON-sealed
       // superclass is error-typed (the r16-3 receipt: "invalid
-      // permits clause") — the explicit branch rejects.
+      // permits clause") — the explicit branch rejects. The
+      // comment-stripped prefix (the fresh-eyes HIGH-2 fix): a
+      // `/* sealed */` comment never reads as the modifier.
       return permitsIndex < 0;
     }
     if (permitsIndex < 0) {
@@ -1904,11 +1924,10 @@ final class WildcardBindingUniverse {
       // The round-12 receipt: the sealed MODIFIER lives in the
       // declaration PREFIX (headerAtDeclaration starts at the class
       // keyword and never sees it — the same lesson as the round-10
-      // modifier gate), so the prefix is checked.
-      if (!superclassIsSealed(
-          SourceMetadataScanner.maskStringLiterals(
-              declarationPrefix(resolved.file(),
-                  resolved.declarationStart())))) {
+      // modifier gate), so the prefix is checked (comment-stripped,
+      // the fresh-eyes HIGH-2 fix).
+      if (!superclassIsSealed(commentStrippedPrefix(resolved.file(),
+          resolved.declarationStart()))) {
         return true;
       }
       // CodeRabbit round 13 + the #351 item-1 sweep: the inferred
@@ -1921,7 +1940,8 @@ final class WildcardBindingUniverse {
       // validated the same way (the R351-1 receipt: a plain sibling
       // errors the whole hierarchy).
       return inferredPermitsAdmit(scanner, file, level, resolved);
-    }    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
         ? superHeader.length()
         : clauseEnd(superHeader, extendsIndex);
@@ -2023,7 +2043,12 @@ final class WildcardBindingUniverse {
       ResolvedType resolved) {
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
-    if (occurrenceChain.isEmpty()
+    // NULL on an ambiguous render (the literal-$ collision family)
+    // fails CLOSED — never a dereference (the implementation round's
+    // HIGH-2: the extraction replaced declarationKind's never-null
+    // first-match read; the pre-existing same-class sites are swept
+    // below).
+    if (occurrenceChain == null || occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             typeKind(resolved))) {
       return false;
@@ -2031,10 +2056,12 @@ final class WildcardBindingUniverse {
     if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
       return false;
     }
+    // The comment-stripped prefix (the fresh-eyes HIGH-2 fix): a
+    // `/* sealed */` comment never reads as the modifier.
     return !extendingDeclarationIsNonSealed(file, level)
-        || superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(resolved.file(),
-                resolved.declarationStart())));
+        || superclassIsSealed(
+            commentStrippedPrefix(resolved.file(),
+                resolved.declarationStart()));
   }
 
   /**
@@ -2153,7 +2180,12 @@ final class WildcardBindingUniverse {
         return superIsInterface
             ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
       }
-      return SiblingNaming.NONE;
+      // An interface sibling with an implements clause is javac
+      // parse-illegal ("'{' expected", the e1 receipt) — a naming in
+      // it flips the CU, never skips (the implementation round's
+      // LOW-12 fix: the NONE return over-accepted the error shape).
+      return namesInClause(header, "implements", superSimpleName,
+          superDotted) ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
     }
     if (!"class".equals(type.kind())
         && !"record".equals(type.kind())
@@ -2314,8 +2346,7 @@ final class WildcardBindingUniverse {
       return false;
     }
     String modifierWindow =
-        SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(file, declaration.start()));
+        commentStrippedPrefix(file, declaration.start());
     // The #351 item-5 hyphen-aware boundary: a `-` before the
     // modifier blocks the inner-`sealed` match — `xnon-sealed` never
     // satisfies the gate (the whole-token `non-sealed` alternative
@@ -2352,8 +2383,8 @@ final class WildcardBindingUniverse {
     return java.util.regex.Pattern.compile(
         "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
             + "(?![\\p{javaJavaIdentifierPart}])")
-        .matcher(SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(file, declaration.start()))).find();
+        .matcher(commentStrippedPrefix(file, declaration.start()))
+        .find();
   }
 
   /**
@@ -2412,9 +2443,10 @@ final class WildcardBindingUniverse {
           continue;
         }
         String header = SourceMetadataScanner.maskStringLiterals(
-            headerAtDeclaration(candidate, type.start()));
+            SourceMetadataScanner.stripComments(
+                headerAtDeclaration(candidate, type.start())));
         if (!entrySupertypeNamesHeader(header, superSimpleName,
-            superDotted, type.kind())) {
+            superDotted, type.kind(), typeKind(resolved))) {
           return false;
         }
         if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
@@ -2436,14 +2468,16 @@ final class WildcardBindingUniverse {
    * interfaces, so the interface arm's modifier set excludes it).
    * RECORD and ENUM entries carry implicit final (the R351-3
    * receipts) — no prefix modifier is required of them. The
-   * lookbehind boundary lets `sealed` match inside `non-sealed` —
-   * harmless: both spellings satisfy either gate.
+   * hyphen-aware boundary (item 5's sibling sweep) BLOCKS the
+   * `sealed` inside `non-sealed` and `xnon-sealed`; the whole-token
+   * `non-sealed` alternative matches its own spelling, so both
+   * legal spellings satisfy either gate. The prefix is
+   * comment-stripped (the fresh-eyes HIGH-2 fix).
    */
   private static boolean permitsEntryCarriesRequiredModifier(
       SourceMetadataScannerState.SourceFile candidate,
       SourceMetadataScannerState.TypeInfo type) {
-    String prefix = SourceMetadataScanner.maskStringLiterals(
-        declarationPrefix(candidate, type.start()));
+    String prefix = commentStrippedPrefix(candidate, type.start());
     // The hyphen-aware boundary (the #351 item-5 sibling sweep,
     // round-4 F6): a `-` before the modifier blocks the inner-`sealed`
     // match — `xnon-sealed` never satisfies a gate; the whole-token
@@ -2463,6 +2497,21 @@ final class WildcardBindingUniverse {
           .matcher(prefix).find();
     }
     return true;
+  }
+
+  /**
+   * The comment-stripped, literal-masked modifier prefix of one
+   * declaration (the fresh-eyes round's HIGH-2 fix): the raw
+   * {@link #declarationPrefix} keeps comments, and a {@code /* sealed
+   * *&#47;} comment read as the modifier admits javac-rejected source
+   * (the c1 receipt: "non-sealed modifier not allowed here"). Both
+   * masks are offset-preserving.
+   */
+  private static String commentStrippedPrefix(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    return SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            declarationPrefix(file, declarationStart)));
   }
 
   /**
@@ -2486,28 +2535,40 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when a header's supertype clause names the sealed
-   * superclass: a CLASS header checks BOTH extends and implements
-   * (the r15-2 receipt); an INTERFACE header checks extends only.
-   * The #351 item-3 widening: RECORD and ENUM entries (implicit
-   * final — the R351-3 receipts: both are legal permits entries of a
-   * sealed interface) check implements like a class — a record/enum
-   * cannot `extends` a class at all (the R351-3ctl parse receipt), so
-   * the extends arm stays unreachable for them and the modifier gate
-   * never applies (implicit final satisfies it).
+   * True when a header's supertype clause names the sealed superclass
+   * in a KIND-COMPATIBLE pairing (the round-4 F4 gate, closing a
+   * pre-existing FALSE DEFINITE): a CLASS/RECORD/ENUM entry names it
+   * in `implements` over an interface superclass (the R351-3 receipts)
+   * and in `extends` over a class one; an INTERFACE entry names it in
+   * `extends` over an interface superclass only. Every other pairing
+   * is javac error-typed and rejects: a class/record entry
+   * IMPLEMENTING a sealed class ("interface expected here" +
+   * "invalid permits clause", the R351-F4a/b receipts), an interface
+   * entry extending a sealed class ("interface expected here", the
+   * R351-F5 receipt), a class entry extending an interface ("no
+   * interface expected here"). The header is comment-stripped (the
+   * fresh-eyes HIGH-4 fix: an in-comment keyword never slices).
    */
   private static boolean entrySupertypeNamesHeader(String header,
-      String superSimpleName, String superDotted, String kind) {
-    boolean names = namesInClause(header, "extends", superSimpleName,
-        superDotted);
-    if (names) {
-      return true;
+      String superSimpleName, String superDotted, String kind,
+      String superKind) {
+    boolean superIsInterface = "interface".equals(superKind);
+    if ("interface".equals(kind)) {
+      return superIsInterface
+          && namesInClause(header, "extends", superSimpleName,
+              superDotted);
     }
-    return ("class".equals(kind)
-            || "record".equals(kind)
-            || "enum".equals(kind))
-        && namesInClause(header, "implements", superSimpleName,
-            superDotted);
+    if (!"class".equals(kind)
+        && !"record".equals(kind)
+        && !"enum".equals(kind)) {
+      return false;
+    }
+    if (superIsInterface) {
+      return namesInClause(header, "implements", superSimpleName,
+          superDotted);
+    }
+    return namesInClause(header, "extends", superSimpleName,
+        superDotted);
   }
 
   /**

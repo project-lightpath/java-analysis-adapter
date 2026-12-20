@@ -516,9 +516,12 @@ the round-2 reachability claim was wrong) and `SpiClauseResolution:74`
 — each either gets the positional discipline or is explicitly
 receipted with the collision exposure named on the #264 register (both
 receipted: their colliding-render reachability is the register's
-question, tracker-linked). RED cell: a literal-`$` collision fixture
-(the R351-15 family generalized to the header read) pins the abstention
-where the pre-fix tree reads the wrong header.
+question, tracker-linked). The sweep ALSO covers
+`extendingDeclarationIsNonSealed` (the #351 item-5 occurrence-side
+probe — a NEW first-render-match reader born in PR-1, listed here so
+PR-2's sweep does not miss it). RED cell: a literal-`$` collision
+fixture (the R351-15 family generalized to the header read) pins the
+abstention where the pre-fix tree reads the wrong header.
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
