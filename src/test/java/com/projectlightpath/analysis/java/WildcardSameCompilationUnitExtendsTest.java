@@ -5262,4 +5262,285 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " deeper-hierarchy arm keeps level-two unenumerable,"
             + " so the SHADOWED rides Base's direct member)");
   }
+
+  /**
+   * Cell 46 — #351 item 11 / B2: switch-group block scoping (JLS 6.3;
+   * javac receipts R351-11 run under the pinned Temurin 17): a local
+   * class declared in a colon-style switch group is in scope only
+   * through the remainder of THAT group — its scope ends at the next
+   * {@code case}/{@code default} label at the group's brace depth,
+   * not at the switch's closing brace. Pre-fix,
+   * {@code blockLocalShadowBetween} scoped the local to the whole
+   * switch block: a LATER group's occurrence abstained where javac
+   * binds the import (the RED arms); post-fix the label cap restores
+   * the javac binding (SHADOWED via other.Base's member). The
+   * arrow-form control pins that the colon rule must not fire there
+   * (the arrow's braces are the innermost block — block semantics,
+   * unchanged); the same-group controls pin that the cap must not
+   * over-fire (nested-brace depth shielding, string-literal masking,
+   * comment stripping).
+   */
+  @Test
+  void switchGroupScopeEndsAtTheNextLabel() throws IOException {
+    // (1) RED: the colon-form later group — javac binds the imported
+    // other.Base (R351-11: the local is out of scope past `case 2:`).
+    Path laterRoot = root("switch-later");
+    write(laterRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        class Later extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(laterRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("switch-later", laterRoot, "demo.Usage$1Later", "Path")
+            .verdict(),
+        "B2 (item 11): the case-2 occurrence is OUTSIDE the case-1"
+            + " local's scope (JLS 6.3: the group ends at the next"
+            + " label) — javac binds the imported other.Base and its"
+            + " member shadows; the pre-fix tree abstained over the"
+            + " switch block's whole span");
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-later", laterRoot),
+            file("switch-later", laterRoot, "demo.Usage"),
+            "demo.Usage$1Later", "Base"),
+        "the adapter-level channel: the later-group occurrence"
+            + " resolves other.Base, never the out-of-scope local");
+
+    // (2) the in-scope control: a SAME-group occurrence still sees the
+    // local (the cap never fires inside the declaring group).
+    Path sameRoot = root("switch-same");
+    write(sameRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        class Same extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(sameRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("switch-same", sameRoot, "demo.Usage$1Same", "Path")
+            .verdict(),
+        "the same-group occurrence stays IN the local's scope — the"
+            + " band abstains (javac binds demo.Usage$1Base, a"
+            + " member-free local ⇒ the hierarchy is unenumerable)");
+    Assertions.assertTrue(
+        abstains(sameRoot, "demo.Usage", "demo.Usage$1Same", "Base"),
+        "the in-scope control: the same-group occurrence abstains"
+            + " (the local wins, pre and post)");
+
+    // (3) the arrow-form control: the arrow's braces ARE the local's
+    // block — a later arrow-group occurrence was never in scope and
+    // stays import-bound (the colon rule must not fire).
+    Path arrowRoot = root("switch-arrow");
+    write(arrowRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1 -> {\n"
+            + "        class Base { }\n"
+            + "      }\n"
+            + "      case 2 -> {\n"
+            + "        class Arrow extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(arrowRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("switch-arrow", arrowRoot, "demo.Usage$1Arrow", "Path")
+            .verdict(),
+        "the arrow-form control: the case-2 group's block is its own"
+            + " braces — the local was never in scope there and the"
+            + " import binds (pre-existing block semantics, unchanged"
+            + " by the colon-form cap)");
+
+    // (4) RED: `default:` after the local caps the scope exactly as a
+    // case label does.
+    Path defaultLaterRoot = root("switch-default-later");
+    write(defaultLaterRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        break;\n"
+            + "      default:\n"
+            + "        class DefLater extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(defaultLaterRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("switch-default-later", defaultLaterRoot,
+            "demo.Usage$1DefLater", "Path").verdict(),
+        "`default:` caps the scope exactly as a case label does — the"
+            + " default-group occurrence is import-bound");
+
+    // (5) RED: a label ADJACENT to the declaration (no break) still
+    // caps.
+    Path adjacentRoot = root("switch-adjacent");
+    write(adjacentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "      case 2:\n"
+            + "        class Adj extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(adjacentRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("switch-adjacent", adjacentRoot, "demo.Usage$1Adj", "Path")
+            .verdict(),
+        "the adjacent `case 2:` label (no break between) caps the"
+            + " local's scope — the occurrence is import-bound");
+
+    // (6) the depth-shielding control: an inner switch's `case` token
+    // sits at depth 1 inside the group and must NEVER cap.
+    Path shieldRoot = root("switch-shield");
+    write(shieldRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        {\n"
+            + "          switch (k) { case 9: break; }\n"
+            + "        }\n"
+            + "        class Shielded extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(shieldRoot, "demo.Usage", "demo.Usage$1Shielded", "Base"),
+        "the nested switch's `case 9` is at brace depth 1 — it never"
+            + " caps; the same-group occurrence stays in the local's"
+            + " scope and abstains");
+
+    // (7) the literal-masking control: a `case`-looking STRING in the
+    // group never caps.
+    Path literalRoot = root("switch-literal");
+    write(literalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        String s = \"case 9:\";\n"
+            + "        class LitLater extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(literalRoot, "demo.Usage", "demo.Usage$1LitLater", "Base"),
+        "a `case` token inside a string literal is masked — never a"
+            + " label; the same-group occurrence stays in scope");
+
+    // (8) the comment-stripping control: a `case`-looking COMMENT in
+    // the group never caps (the mask chain strips comments).
+    Path commentRoot = root("switch-comment");
+    write(commentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        // case 9:\n"
+            + "        class ComLater extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(commentRoot, "demo.Usage", "demo.Usage$1ComLater", "Base"),
+        "a `case` token inside a comment is stripped — never a label;"
+            + " the same-group occurrence stays in scope");
+  }
 }
