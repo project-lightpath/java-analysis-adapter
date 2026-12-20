@@ -183,11 +183,17 @@ consult (both existing, unchanged):
 
 ```java
 TypeResolution sameCu =
-    resolveSameCompilationUnitUnique(scanner, file, spelling);
+    resolveSameCompilationUnitUnique(scanner, file, level, spelling);
 if (sameCu.abstain() || sameCu.resolved() != null) {
   return sameCu;
 }
 ```
+
+(§2.1 snippet corrected by #351 item 9: the implemented call carries
+`level` — the kind gate in the rung's guard tail resolves the
+OCCURRENCE LEVEL's declaration, and the rung's guard order lives in
+the committed `resolveSameCompilationUnitUnique`/`rungGuardsAbstain`
+pair; the snippet is the pointer, the code is the record.)
 
 ### 2.2 `resolveSameCompilationUnitUnique(scanner, file, spelling)`
 
@@ -300,9 +306,19 @@ preempts it — the fail-closed ordering):
 if (isNested(file, enclosingType)
     && spelling.equals(enclosingType.name())) {
   return TypeResolution.hitOf(
-      new ResolvedType(file, enclosingDeclared));
+      new ResolvedType(file, enclosingDeclared,
+          enclosingType.start()));
 }
 ```
+
+(§2.3 snippet corrected by #351 item 9: the implemented own-name hit
+uses the THREE-argument `ResolvedType` constructor — the declaration
+start is the positional identity the member/inherited consults
+consume; the two-argument render-only constructor
+(`declarationStart -1`) is the render convenience that none of the
+resolution paths use. The committed form is `ownNameResolution`,
+which also carries the round-5 DUPLICATE-encloser abstention the
+pre-fix snippet predates.)
 
 - `isNested` gates the check to NESTED enclosing levels: a TOP-LEVEL
   enclosing level's own name flows through the guarded same-CU rung
