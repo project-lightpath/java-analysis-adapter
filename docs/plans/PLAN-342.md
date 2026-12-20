@@ -280,7 +280,7 @@ the test lane itself); no cell is dispositioned by inspection.
    change; no consumer signatures touched.
 4. `REFACTOR_342_1` — only if needed (helper placement if PMD
    objects; behavior identical).
-5. `EVIDENCE_342_1` — gates run; probe receipts P1-P10 referenced;
+5. `EVIDENCE_342_1` — gates run; probe receipts P1-P13 referenced;
    residual register (R1-R3) restated in the PR description.
 
 Budget: ~1 production file + 2 test files, well under the 600-LOC
