@@ -61,14 +61,29 @@ final class SourceMetadataScannerMalformedImportScanning {
    * compact one; the T-5/#350 kind gate owns static shapes, and a
    * MALFORMED static line stays invisible HERE by design: main was
    * equally blind to it, receipted S2b/T-5 territory). Linear by
-   * construction (a single greedy class plus a literal tail).
+   * construction (a single greedy class plus a literal tail). The
+   * LEFT boundary is an identifier-part lookbehind, NOT `\b` —
+   * `\b` treats `$` as a non-word char, so a legal field
+   * {@code int $import = 1;} matched at the suffix and the presence
+   * arm falsely refused a compiling file (round-2 thread
+   * 4995031241). Residual, receipted: a garbage statement whose
+   * `import` token is identifier-preceded
+   * ({@code $import a..b;}) no longer fires the presence arm either
+   * — the same S2b-arbiter lane as the static shapes. A DOT-preceded
+   * shape ({@code foo.import a..b;}) still matches the loose pattern
+   * (a dot is not an identifier part) — no legal Java line contains
+   * `.import` (keyword after a member-select is a compile error), and
+   * the outcome is fail-closed decline-direction, receipted here.
    */
   private static final Pattern LOOSE_IMPORT_LINE = Pattern.compile(
-      "(?m)\\bimport\\s++(?!static\\b)([^;\\n]*);");
+      "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s++(?!static\\b)([^;\\n]*);");
 
   /** The malformed-body charset filter (main-parity, see the class doc). */
   private static final Pattern MALFORMED_BODY_CHARS = Pattern.compile(
       "[\\p{javaJavaIdentifierPart}.\\s]+");
+
+  /** ASCII-whitespace-only (the blank skip must not eat Unicode space). */
+  private static final Pattern ASCII_ONLY_BLANK = Pattern.compile("\\s*");
 
   private SourceMetadataScannerMalformedImportScanning() {}
 
@@ -77,7 +92,11 @@ final class SourceMetadataScannerMalformedImportScanning {
     Matcher loose = LOOSE_IMPORT_LINE.matcher(source);
     while (loose.find()) {
       String body = loose.group(1);
-      if (body.isBlank()) {
+      // Round-2 sibling of thread 4995031244: the blank skip is
+      // ASCII-only — String.isBlank() honors Character.isWhitespace
+      // (U+2003 et al.), which would silence the presence arm for a
+      // Unicode-whitespace-only body on a line that cannot compile.
+      if (ASCII_ONLY_BLANK.matcher(body).matches()) {
         continue;
       }
       if (wellFormed.matcher(loose.group()).lookingAt()) {
@@ -111,7 +130,13 @@ final class SourceMetadataScannerMalformedImportScanning {
   static List<String> malformedImportEntries(String source, Pattern wellFormed) {
     List<String> result = new ArrayList<>();
     for (String body : rawMalformedBodies(source, wellFormed)) {
-      String trimmed = body.strip();
+      // Round-2 thread 4995031244: trailing-ASCII-only trim —
+      // String.strip() removes Unicode whitespace (U+2003, U+001C)
+      // that the regex \s does not, letting a malformed body collapse
+      // into a canonical FQN. Leading ASCII \s was already consumed
+      // by the loose \s++; leading Unicode whitespace RETAINS as the
+      // defect marker.
+      String trimmed = body.replaceAll("\\s+$", "");
       if (!MALFORMED_BODY_CHARS.matcher(trimmed).matches()) {
         continue;
       }

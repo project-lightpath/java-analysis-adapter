@@ -814,6 +814,55 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of(),
         SourceMetadataScannerTextLayer06.extractImportedNames("import a.*b;"));
 
+    // Round-2 finding (4995031241): the \b before `import` treats `$`
+    // as a non-word char, so a LEGAL field `int $import = 1;` matched
+    // the loose detector at the suffix — the presence arm falsely
+    // refused an otherwise-valid producer file. The left boundary must
+    // exclude Java identifier parts (a lookbehind).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("int $import = 1;"),
+        "a $import FIELD mints no entry");
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                int $import = 1;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "a $import field NEVER refuses the wildcard producer admit "
+            + "(the legal file keeps its admit)");
+    // Round-2 finding (4995031244): String.strip() removes Unicode
+    // whitespace (U+2003, U+001C) that the regex \s does not, so a
+    // malformed body could collapse into a canonical FQN. The trim is
+    // trailing-ASCII-only now; the Unicode-whitespace defect RETAINS.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.lang.String\u2003;"),
+        "a trailing U+2003 never collapses into the canonical FQN — "
+            + "the charset REJECTS it (no entry at all)");
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import \u001Cjava.lang.String;"),
+        "a leading U+001C never collapses either — charset-rejected");
+    // The overlap cell (Unicode then trailing ASCII space): the ASCII
+    // trim removes the space, the \u2003 RETAINS, the charset rejects.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\u2003 ;"),
+        "the mixed trailing shape mints nothing (same mechanism)");
+    // Sibling-sweep companion (the blank-skip must be ASCII-only): a
+    // Unicode-whitespace-only body still fires the presence refusal
+    // (the line cannot compile — fail-closed).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import \u2003;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "a Unicode-whitespace-only body still refuses (ASCII-only "
+            + "blank skip, fail-closed)");
+
     // TL05 refusal pins (the finding's ask, at parser level):
     // the malformed foreign import + wildcard must NOT admit.
     assertFalse(
