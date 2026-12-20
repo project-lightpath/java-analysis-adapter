@@ -1329,3 +1329,15 @@ bug class), 4 MINOR, 7 INFO; confidence 82%." All dispositioned:
   parse-based occurrence-scope would subsume the shapes by
   construction. The §13 compliance receipt covers the
   import-line scans; the token scan is this flag.
+
+## 16. The helios08 gates receipt (the fold head f1acdc34)
+
+All three sequential lanes green on helios08 (`~/p264t5/gates.sh`,
+run 2026-12-20 15:00-15:15 EST, the synced tree at f1acdc34):
+- gate 1 `make adapter-test`: exit 0 (zero failures);
+- gate 2 `make java-lint`: exit 0 (the refreshed baseline, zero
+  findings outside);
+- gate 3 `make adapter-coverage`: exit 0 — "Analyzed bundle
+  'flpath-java-analysis-adapter' with 507 classes. All coverage
+  checks have been met" (the JaCoCo 85% line floor, the
+  mixed-JVM 17+25 union; the merge-blocking required check).
