@@ -774,14 +774,6 @@ final class WildcardBindingUniverse {
       String declaredName,
       int declarationStart) {
 
-    /**
-     * The render-only convenience constructor (no positional
-     * identity — none of the resolution paths use it).
-     */
-    ResolvedType(SourceMetadataScannerState.SourceFile file,
-        String declaredName) {
-      this(file, declaredName, -1);
-    }
   }
 
   /**
@@ -1658,8 +1650,12 @@ final class WildcardBindingUniverse {
    *     identifier-aware {@code singleTypeImportFqns} view —
    *     {@code $}-names captured (the legacy extractor was
    *     {@code $}-blind), static/on-demand/one-segment excluded; a
-   *     well-formed single-static entry of the spelling fires R10-9
-   *     before this rung;
+   *     well-formed single-static entry of the spelling is consumed
+   *     above this rung by the T-5 kind-aware consult (#320 - the
+   *     R10-9 interim's replacement; a TYPE entry resolves to a hit
+   *     there, UNKNOWN/malformed abstain - only an all-NON_TYPE
+   *     fall-through reaches this rung beside a same-CU type, the
+   *     javac-legal shape);
    * <li>a same-package other-CU top-level namesake ⇒ ABSTAIN (the
    *     JLS 7.6 duplicate-class error; the helper's real-path
    *     own-file exclusion keeps an aliased declared root of the

@@ -1239,6 +1239,10 @@ final class WildcardStaticImportKindGateTest {
             + " the angleDepth>0 clause keeps its comma shielded and"
             + " the segment prefix keeps the `\\u003c` — never a"
             + " false DEFINITE over a type-argument occurrence");
+    Assertions.assertTrue(adjudication.reasons().contains(
+        "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
   }
 
   /**
