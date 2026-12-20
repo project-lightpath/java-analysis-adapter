@@ -1245,10 +1245,57 @@ final class WildcardQualifiedNameResolutionTest {
             : resolution.resolved().declaredName());
   }
 
+  /**
+   * Round-3 finding 1 (the bot's inline): an INHERITED member head
+   * through a type-on-demand import (`import p.Child.*;` with Child
+   * inheriting Head from Parent) — javac binds the inherited
+   * `p.Parent.Head`; the declared-spelling search misses
+   * (`p.Child.Head` has no declaration), and the package reading
+   * must NOT mint a HIT over the unrelated package `Head`. The
+   * (b'') stage abstains.
+   */
+  @Test
+  void inheritedHeadThroughTypeOnDemandAbstains() throws IOException {
+    Path root = root("r3-inherited-head");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "}\n");
+    // The unrelated package the package reading would bind.
+    write(root, "Head/Tail.java",
+        "package Head;\n"
+            + "public class Tail {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r3-inherited-head", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Head.Tail");
+    Assertions.assertTrue(resolution.abstain(),
+        "the inherited-member head through the type-on-demand"
+            + " import abstains — never a package-reading HIT over"
+            + " the unrelated package Head");
+    Assertions.assertNull(resolution.resolved());
+  }
+
   // ------------------------------------------------------------------
   // Q6 — the tail discipline.
   // ------------------------------------------------------------------
-
   /**
    * Q6a (pin): the MISSING tail segment — the head resolves, the
    * tail does not: the CU is error-typed at the extends clause

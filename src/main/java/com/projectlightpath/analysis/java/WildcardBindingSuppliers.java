@@ -1650,10 +1650,18 @@ final class WildcardBindingSuppliers {
       return true;
     }
     SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
+    // The round-3 bot's outside-diff finding: the inherited branch
+    // gated on staticEligible unconditionally, while the
+    // direct-member branch already conditions it on
+    // staticRequired — an inherited NON-STATIC member type
+    // through a type-import-on-demand (staticRequired=false) was
+    // never recorded as a supplier. Mirror the direct branch's
+    // conditional (the static-required caller keeps its gate).
     return InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
             resolved.file(), member, prefixType.file().packageName())
         && importableToImporter(resolved.file(), member, importerPackage)
-        && staticEligible(resolved.file(), member);
+        && (!staticRequired
+            || staticEligible(resolved.file(), member));
   }
 
   /** Adds one reason unless an identical one is already collected. */

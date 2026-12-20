@@ -1247,6 +1247,33 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
     }
+    // (b'') the TYPE-ON-DEMAND INHERITED-member heads (the bot's
+    // round-3 inline finding): a DOTTED type-on-demand prefix
+    // (`import p.Child.*;`) puts ALL accessible member types —
+    // including INHERITED ones — in scope by simple name (JLS
+    // 6.5.5.1); the (b) declared-spelling search misses them
+    // (`p.Child.Head` has no declaration when Child inherits Head
+    // from p.Parent). A prefix that supplies — or may supply — the
+    // head ABSTAINS before the package reading can mint a HIT over
+    // an unrelated package named like the head.
+    for (String importedPackage
+        : WildcardBindingResolution.onDemandImportedPackages(file)) {
+      if (importedPackage.indexOf('.') < 0) {
+        // The package form (one segment) has no member types.
+        continue;
+      }
+      if (WildcardBindingUniverse.resolveDotted(scanner,
+              importedPackage) == null) {
+        // The prefix is not a declared type (a package or missing)
+        // — the (b) stage's declared-candidate search and the
+        // package consult own it.
+        continue;
+      }
+      if (WildcardBindingSuppliers.onDemandSupplierPresent(
+          scanner, file, importedPackage, head, false, inProgress)) {
+        return TypeResolution.abstainOf();
+      }
+    }
     // (b) the TYPE-IMPORT-ON-DEMAND candidates: the DECLARED side
     // first — duplicates abstain BEFORE any binary consult (R21-5).
     List<String> importedPackages =

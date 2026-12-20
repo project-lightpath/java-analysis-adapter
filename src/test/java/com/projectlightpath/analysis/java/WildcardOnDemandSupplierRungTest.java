@@ -529,6 +529,41 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertNull(resolution.resolved());
   }
 
+  /**
+   * Round-3 finding 2 (the bot's outside-diff): a NON-STATIC
+   * inherited member type through a type-on-demand import is now
+   * recorded as a supplier — the inherited branch's staticEligible
+   * gate mirrors the direct-member branch's staticRequired
+   * conditional.
+   */
+  @Test
+  void typeOnDemandInheritedNonStaticSuppliesReason() throws IOException {
+    Path root = root("r3-inherited-nonstatic");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public class Path { }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("r3-inherited-nonstatic", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a non-static inherited member type through a"
+            + " type-import-on-demand supplies — the reason rides");
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_type_supplier:p.Child"),
+        "the inherited non-static supplier is VISIBLE: "
+            + adjudication.reasons());
+  }
+
   // ------------------------------------------------------------------
   // Q9 — the type-on-demand supplier consult (JLS 7.5.2).
   // ------------------------------------------------------------------
