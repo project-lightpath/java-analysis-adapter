@@ -1809,8 +1809,7 @@ final class WildcardBindingUniverse {
       // validated the same way (the R351-1 receipt: a plain sibling
       // errors the whole hierarchy).
       return inferredPermitsAdmit(scanner, file, level, resolved);
-    }
-    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    }    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
         ? superHeader.length()
         : clauseEnd(superHeader, extendsIndex);
@@ -1860,41 +1859,12 @@ final class WildcardBindingUniverse {
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
-    String superKind = typeKind(resolved);
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (type.start() == resolved.declarationStart()
-          || SourceMetadataScanner.typeContaining(file, type.start())
-              .equals(level)) {
-        continue;
-      }
-      SiblingNaming naming = siblingNamingKind(file, type, superKind,
-          superSimpleName, superDotted);
-      if (naming == SiblingNaming.NONE) {
-        continue;
-      }
-      if (locallyEnclosed(file, type)
-          || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
-              file, type.start()) != null
-          || naming == SiblingNaming.ILLEGAL) {
-        return false;
-      }
-      String render = SourceMetadataScanner.typeContaining(file,
-          type.start());
-      boolean listed = permitted.stream().anyMatch(
-          entry -> permitsEntryMatches(render, packagePrefix,
-              enclosingRenders, entry));
-      if (!listed) {
-        return false;
-      }
-    }
-    return true;
+    return everyNamingSiblingAdmits(file, level, resolved,
+        type -> permitted.stream().anyMatch(
+            entry -> permitsEntryMatches(
+                SourceMetadataScanner.typeContaining(file,
+                    type.start()),
+                packagePrefix, enclosingRenders, entry)));
   }
 
   /**
@@ -1984,6 +1954,28 @@ final class WildcardBindingUniverse {
         || extendingDeclarationIsLocallyEnclosed(file, level)) {
       return false;
     }
+    return everyNamingSiblingAdmits(file, level, resolved,
+        type -> permitsEntryCarriesRequiredModifier(file, type));
+  }
+
+  /**
+   * The shared same-CU sibling scan of the #351 item-1 gates (the
+   * CPD-forced extraction — behavior identical): every same-CU
+   * declaration EXCLUDING the superclass and the occurrence whose
+   * clause names the superclass must pass the per-branch admission —
+   * local/anonymous-contained namers reject regardless (the
+   * r11-2/r13-c/F2 bars), kind-ILLEGAL namers reject (the R351-F5
+   * pairing), and the LEGAL namers satisfy {@code admit}. Name
+   * matching over-approximates the inferred set — the safe
+   * direction, the registered #264 residual.
+   */
+  private static boolean everyNamingSiblingAdmits(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      java.util.function.Predicate<
+              SourceMetadataScannerState.TypeInfo>
+          admit) {
     String superKind = typeKind(resolved);
     int lastDelimiter = Math.max(
         resolved.declaredName().lastIndexOf('$'),
@@ -1996,7 +1988,8 @@ final class WildcardBindingUniverse {
       if (type.start() == resolved.declarationStart()
           || SourceMetadataScanner.typeContaining(file, type.start())
               .equals(level)) {
-        // The superclass itself; the occurrence (validated above).
+        // The superclass itself; the occurrence (validated by the
+        // caller's own gate).
         continue;
       }
       SiblingNaming naming = siblingNamingKind(file, type, superKind,
@@ -2006,13 +1999,11 @@ final class WildcardBindingUniverse {
       }
       if (locallyEnclosed(file, type)
           || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
-              file, type.start()) != null) {
+              file, type.start()) != null
+          || naming == SiblingNaming.ILLEGAL) {
         return false;
       }
-      if (naming == SiblingNaming.ILLEGAL) {
-        return false;
-      }
-      if (!permitsEntryCarriesRequiredModifier(file, type)) {
+      if (!admit.test(type)) {
         return false;
       }
     }
