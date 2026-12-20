@@ -782,6 +782,14 @@ final class WildcardBindingUniverse {
         ? -1
         : Math.max(clauseEnd(strippedHeader, extendsIndex),
             extendsIndex + "extends".length());
+    // VERIFICATION-ROUND REFUTATION: the reviewer's implements-slice
+    // mirror (`class Base extends Q implements permits.X{}` claimed
+    // legal) is javac-ILLEGAL in every probed form ("interface
+    // expected here" — `permits` is a contextual keyword and never a
+    // package segment in an implements list). The slice protection
+    // stays EXTENDS-ONLY: an out-of-slice `permits.X` (including one
+    // after `implements`) is the malformed clause keyword, and the
+    // rejection is javac-correct.
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < strippedHeader.length(); index++) {
       depths.update(strippedHeader, index);
@@ -1815,6 +1823,13 @@ final class WildcardBindingUniverse {
    * names a CLASS from a class level and an INTERFACE from an
    * interface level; every other pairing, and an unresolvable
    * occurrence level, abstains).
+   *
+   * <p>NULL-CHAIN RECEIPT (the implementation round's HIGH-2 sweep,
+   * verification note): the chain dereference below is safe by
+   * CONSULT ORDER — the lexical rung abstains a null (ambiguous)
+   * chain before this rung is reached, so a null never flows here;
+   * a reordering of the consults must re-establish that or add the
+   * null check.
    */
   private static boolean rungGuardsAbstain(
       SourceMetadataScanner scanner,
@@ -2834,7 +2849,6 @@ final class WildcardBindingUniverse {
   }
 
   /**
-
    * The same-package TOP-LEVEL resolution over the DECLARED universe
    * ({@link #walkedSources} — a declared-but-unselected root
    * resolves too, the T-3 cell-8 semantic, pinned by cell 29): any
@@ -2843,6 +2857,12 @@ final class WildcardBindingUniverse {
    * own file stays EXCLUDED — the fallback BELOW the same-CU rung
    * (#346): every own-file shape the rung answers never reaches
    * here, and the exclusion keeps the two consults disjoint.
+   *
+   * <p>NULL-CHAIN RECEIPT (the implementation round's HIGH-2 sweep,
+   * verification note): the chain dereference in the kind gate below
+   * is safe by CONSULT ORDER — the lexical rung abstains a null
+   * (ambiguous) chain before this resolution runs; a consult
+   * reordering must re-establish that or add the null check.
    */
   private static TypeResolution resolveSamePackageUnique(
       SourceMetadataScanner scanner,

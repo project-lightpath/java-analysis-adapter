@@ -3576,6 +3576,36 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " positional discriminator never rejects it (an"
             + " over-broad malformed scan fails this arm)");
 
+    // (4c) the implements-position pin: `implements permits.X` is
+    // javac-ILLEGAL in every form (the probes17 receipt: "interface
+    // expected here" — `permits` is a contextual keyword, never a
+    // package segment in an implements list) — the out-of-slice
+    // malformed classification rejects it, javac-correctly.
+    Path implementsRoot = root("malformed-permits-implements-position");
+    write(implementsRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends Q implements permits.Base2 {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Q {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("malformed-permits-implements-position", implementsRoot,
+            "demo.Usage", "Path").verdict(),
+        "(4c) the implements-position pin: `implements permits.X` is"
+            + " javac-illegal (the probes17 receipt: \"interface"
+            + " expected here\") — the out-of-slice malformed"
+            + " classification rejects it (an implements-slice"
+            + " exemption admits the error-typed CU and fails this"
+            + " arm)");
+
     // (5) the anonymous-body sibling pin (the implementation round's
     // MEDIUM-7): an anonymous-body-contained namer flips the sweep
     // (the R351-F2 anonymous receipt) — never excluded.
