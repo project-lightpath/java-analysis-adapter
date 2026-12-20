@@ -1237,3 +1237,26 @@ rendering construction is unchanged), and the new
 `typeContainingJoins` accessor is the #342 lane's own — the
 tail walk's `$`-form filters keep the #349 positional
 discipline.
+
+## 14. The fault-injection incident — the methodology lesson receipt
+
+The §12 fault-injection receipts were run against a DIRTY tree
+(the fold fixes uncommitted), and each injection's cleanup used
+`git checkout -- <file>` — reverting the file to HEAD and
+SILENTLY DESTROYING the uncommitted fold fixes in the two
+injected production files (the MAJOR-3 k=0 probe, the MAJOR-10
+fail-closed sentinel, the MAJOR-4a/4b javadoc bullets, the
+MINOR-7 keyword-dot javadoc, and the INFO-12 sentence). The
+REVIEW-FOLD commit captured the reverted (broken) state; the
+post-rebase full-suite run caught it (the
+`packageReadingBinaryNestedHeadAbstains` cell failed — the
+k=0 probe missing). The fix set is re-applied in the repair
+commit with this receipt. THE RULE (added to the methodology
+for every future injection): fault injections run ONLY on a
+COMMITTED tree — commit the fold first, then inject, and
+revert with `git checkout` (which then restores the committed
+fold, not the pre-fold HEAD); never inject against a dirty
+tree. The §12 receipts remain valid for their discrimination
+claims (each injection's cell-run was against the code state
+that contained the fold fixes — the injections ran BEFORE the
+destructive cleanup).

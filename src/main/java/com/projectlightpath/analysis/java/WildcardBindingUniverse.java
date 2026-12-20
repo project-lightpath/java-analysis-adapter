@@ -28,8 +28,8 @@ import java.util.Set;
  * {@code unreadable_binary_lookup:<relative>} reason riding the
  * fact-level slot (GROUP O / R7-16 — never a PROVEN over an
  * unreadable shadow consult); all ABSENT ⇒ the lookup continues up
- * the ladder (at T-2 that is the abstention guard; the all-ABSENT
- * PROVEN exit is T-6's rung-8 baseline).
+ * the ladder (at T-2 that was the abstention guard; since T-6 (#321) the
+ * all-ABSENT fall-through is rung 8's PROVEN baseline).
  *
  * <p>The HEALTH GATE (GROUP D / CR-…954 — the M-2 rule every later
  * definite-emitting rung consults): the root-level reasons are
@@ -381,8 +381,9 @@ final class WildcardBindingUniverse {
    * enumerable (an absent input is declared-absent — §1a; an
    * UNDETERMINABLE input fails the gate — the fresh-eyes round-1
    * MAJOR 2). The M-2 consultable rule: rung 3's SHADOWED degrade
-   * (#318 — its first production consumer) and rung 8's PROVEN
-   * baseline gate (T-6, #321 — landed) wire against it; the import-based definite exits and the
+   * (#318 — its first production
+   * consumer) and rung 8's PROVEN baseline gate (T-6, #321)
+   * wire against it; the import-based definite exits and the
    * POSITIVE rung-5 hits never consult it (a hit is a hit, GROUP D).
    */
   static boolean declaredUniverseHealthy(SourceMetadataScanner scanner) {
@@ -1239,13 +1240,20 @@ final class WildcardBindingUniverse {
       return packageReading;
     }
     // The binary split-point probes: the spelling is ambiguous
-    // between package/type readings (JLS 6.5.2), so EVERY split —
-    // prefix segments as the package, the next segment as the
-    // top-level type — is probed; a FOUND at any split means a
-    // binary type the tail cannot walk (or the type itself, for a
-    // two-segment spelling) ⇒ present-but-unenumerable.
+    // between package/type/member readings (JLS 6.5.2), so EVERY
+    // reading's TOP-LEVEL type classfile is probed — split k means
+    // segments[0..k-1] are the package and segments[k] the
+    // top-level type (its nested members live in the SAME classfile
+    // — binary names join nesting with `$`, so the top-level probe
+    // covers them); k=0 is the head-as-default-package-TYPE reading
+    // (`Outer.Tail` with binary Outer — the implementation-review
+    // MAJOR-3 fold: the head-as-type reading was unprobed and a
+    // healthy-universe miss minted a false provable absence). A
+    // FOUND at any split means a binary type the tail cannot walk
+    // (or the type itself, for a two-segment spelling) ⇒
+    // present-but-unenumerable.
     String[] segments = spelling.split("\\.", -1);
-    for (int split = 1; split < segments.length; split++) {
+    for (int split = 0; split < segments.length; split++) {
       StringBuilder prefix = new StringBuilder();
       for (int index = 0; index <= split; index++) {
         if (index > 0) {
@@ -1291,6 +1299,11 @@ final class WildcardBindingUniverse {
       // SAME file renders string-equal to the member's
       // `$`-form and must never count).
       int declarationEnd = declarationEndOf(file, declarationStart);
+      if (declarationEnd < 0) {
+        // The resolved declaration's span cannot be established —
+        // fail closed (never an unbounded positional bound).
+        return TypeResolution.abstainOf();
+      }
       SourceMetadataScannerState.TypeInfo member = null;
       int matches = 0;
       for (SourceMetadataScannerState.TypeInfo type
@@ -1321,7 +1334,13 @@ final class WildcardBindingUniverse {
         new ResolvedType(file, declaredName, declarationStart));
   }
 
-  /** The end offset of the declaration starting at {@code start}. */
+  /**
+   * The end offset of the declaration starting at {@code start}, or
+   * {@code -1} when the declaration cannot be found — the
+   * FAIL-CLOSED sentinel (the implementation-review MINOR-10 fold:
+   * a missing declaration must never widen the #349 positional
+   * bound to an unbounded span; the tail walk abstains on it).
+   */
   private static int declarationEndOf(
       SourceMetadataScannerState.SourceFile file, int start) {
     for (SourceMetadataScannerState.TypeInfo type
@@ -1330,7 +1349,7 @@ final class WildcardBindingUniverse {
         return type.end();
       }
     }
-    return Integer.MAX_VALUE;
+    return -1;
   }
 
   /**

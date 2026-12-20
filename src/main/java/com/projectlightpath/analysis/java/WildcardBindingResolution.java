@@ -79,7 +79,9 @@ import java.util.regex.Pattern;
  *     walk): each containment level's single-level superclass is
  *     resolved over the declared universe (the LEXICAL rung above
  *     every import consult — P4/P6/P8/P11b; a QUALIFIED extends
- *     spelling abstains until T-6's head qualification; the extends
+ *     spelling resolves through the T-6 head qualification (#321,
+ *     JLS 6.5.2 — WildcardBindingUniverse
+ *     .qualifiedSpellingResolution); the extends
  *     name's single-static imports are KIND-CONSULTED (T-5, #320): a
  *     TYPE import resolves the member over the same-package decoy
  *     (P-k5 — R10-9 retired), a NON-type import never blocks the
@@ -923,10 +925,13 @@ final class WildcardBindingResolution {
    * SPACED static form ({@code import static P.*;}) never matches
    * (the name group cannot cross the keyword's trailing space —
    * T-5's {@code staticOnDemandSupplierReasons} owns that form);
-   * the KEYWORD-DOT form never matches ({@code static} would have
-   * to be the first identifier and the tail then fails at the
-   * space before the real package — {@code static} is a keyword,
-   * never a package); a ONE-SEGMENT package
+   * the KEYWORD-DOT form ({@code import static.P.*;}) DOES match
+   * and captures the pseudo-FQN {@code static.P} — the grammar
+   * cannot see the keyword boundary, so each consumer filters it
+   * ({@code static} is a keyword, never a package: the package
+   * consult's declared/binary probes miss on the pseudo-package
+   * and the type consult's {@code static.} exclusion drops it);
+   * a ONE-SEGMENT package
    * ({@code import p.*;}) is LEGAL single-segment-package Java and
    * IS captured (unlike the single-type one-segment error shape);
    * an explicit ({@code non-wildcard}) import never matches. The
