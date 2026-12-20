@@ -1697,6 +1697,16 @@ final class WildcardSameCompilationUnitExtendsTest {
         "(1) a class extends a same-CU INTERFACE (javac: 'no interface"
             + " expected here') — the kind gate abstains, never the"
             + " walk's member hit");
+    // (1b) the ADAPTER-level channel (#351 item 7): the seam's
+    // verdict is dominated by the WALK-level kind gate (the same
+    // pairing check at firstNameVerdict) — a rung-gate regression
+    // (rungGuardsAbstain returning a hit) would be masked there. The
+    // direct fullUniverseTypeFile call pins the RUNG's own abstention.
+    Assertions.assertTrue(
+        abstains(aRoot, "demo.Usage", "demo.Usage", "Base"),
+        "(1b) the RUNG's own kind gate abstains at the adapter level"
+            + " — the direct resolution channel a walk-level"
+            + " regression cannot mask (a rung hit fails this arm)");
 
     // (2) the control: an interface extends a same-CU interface —
     // LEGAL; the hit flows.
