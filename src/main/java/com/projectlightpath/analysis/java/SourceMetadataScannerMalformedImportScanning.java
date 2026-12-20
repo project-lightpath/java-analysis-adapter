@@ -28,7 +28,8 @@ import java.util.regex.Pattern;
  * cannot legitimize a missing semicolon).
  *
  * <p>Entries are recorded dot-adjacent-whitespace-collapsed ONLY
- * ({@code \s*\.\s*} → {@code .}): intra-segment whitespace SURVIVES as
+ * (a linear walk since round-3, thread 4995333739 — formerly the
+ * {@code \s*\.\s*} regex): intra-segment whitespace SURVIVES as
  * the defect marker, so an entry structurally can never equal a
  * well-formed FQN (its defect — an empty segment, an illegal segment
  * start, or intra-segment whitespace/ignorables — survives the
@@ -119,6 +120,79 @@ final class SourceMetadataScannerMalformedImportScanning {
     return !rawMalformedBodies(source, wellFormed).isEmpty();
   }
 
+  /** ASCII whitespace per the regex {@code \s} (space, \t, \n, \u000B, \f, \r). */
+  private static boolean isAsciiWhitespace(char character) {
+    return character == ' ' || character == '\t' || character == '\n'
+        || character == '\u000B' || character == '\f' || character == '\r';
+  }
+
+  /**
+   * Round-3 thread 4995333739: trailing-ASCII-\s trim as a backward
+   * scan — the {@code \s+$} regex starts a match at every position of
+   * a long \s run and backs off through the rest (quadratic; a
+   * 100,000-space run costs ~5e9 steps). The scan is linear and keeps
+   * the round-2 semantics, with ONE receipted corner: the regex's
+   * match-before-final-terminator quirk ({@code $} also matches
+   * before a trailing \u0085, which is not ASCII \s) is intentionally
+   * GONE — for {@code a.b \u0085} the space now RETAINS as the
+   * intra-segment defect marker (both outputs are non-canonical
+   * charset-passing garbage; main-parity decline-direction either
+   * way). U+2028/U+2029 variants are charset-rejected regardless.
+   */
+  private static String stripTrailingAsciiWhitespace(String body) {
+    int end = body.length();
+    while (end > 0 && isAsciiWhitespace(body.charAt(end - 1))) {
+      end--;
+    }
+    return end == body.length() ? body : body.substring(0, end);
+  }
+
+  /**
+   * Round-3 sibling sweep (same quadratic class as thread
+   * 4995333739): the dot-adjacent collapse as a single forward walk.
+   * The {@code \s*\.\s*} regex backtracks through a \s run whenever
+   * no dot follows it — and a charset-PASSING body can carry exactly
+   * that shape ({@code a<100k spaces>z}), so the guard order did not
+   * save it. The walk is linear and equivalent to the regex: a \s run
+   * collapses only when it ends at a dot (the dot branch then emits
+   * the dot), intra-segment whitespace RETAINS, and consecutive dots
+   * survive ({@code x . .y} → {@code x..y}).
+   */
+  private static String collapseDotAdjacentWhitespace(String body) {
+    if (!body.contains(".")) {
+      return body;
+    }
+    StringBuilder result = new StringBuilder(body.length());
+    int index = 0;
+    while (index < body.length()) {
+      char character = body.charAt(index);
+      if (isAsciiWhitespace(character)) {
+        int scan = index;
+        while (scan < body.length() && isAsciiWhitespace(body.charAt(scan))) {
+          scan++;
+        }
+        if (scan < body.length() && body.charAt(scan) == '.') {
+          index = scan;
+          continue;
+        }
+        result.append(body, index, scan);
+        index = scan;
+        continue;
+      }
+      if (character == '.') {
+        result.append('.');
+        index++;
+        while (index < body.length() && isAsciiWhitespace(body.charAt(index))) {
+          index++;
+        }
+        continue;
+      }
+      result.append(character);
+      index++;
+    }
+    return result.toString();
+  }
+
   /**
    * The raw malformed entries (dot-adjacent collapse, intra-segment
    * whitespace/ignorables retained, charset-filtered) for the
@@ -130,17 +204,18 @@ final class SourceMetadataScannerMalformedImportScanning {
   static List<String> malformedImportEntries(String source, Pattern wellFormed) {
     List<String> result = new ArrayList<>();
     for (String body : rawMalformedBodies(source, wellFormed)) {
-      // Round-2 thread 4995031244: trailing-ASCII-only trim —
+      // Round-2 thread 4995031244 (a linear walk since round-3,
+      // thread 4995333739): trailing-ASCII-only trim —
       // String.strip() removes Unicode whitespace (U+2003, U+001C)
       // that the regex \s does not, letting a malformed body collapse
       // into a canonical FQN. Leading ASCII \s was already consumed
       // by the loose \s++; leading Unicode whitespace RETAINS as the
       // defect marker.
-      String trimmed = body.replaceAll("\\s+$", "");
+      String trimmed = stripTrailingAsciiWhitespace(body);
       if (!MALFORMED_BODY_CHARS.matcher(trimmed).matches()) {
         continue;
       }
-      result.add(trimmed.replaceAll("\\s*\\.\\s*", "."));
+      result.add(collapseDotAdjacentWhitespace(trimmed));
     }
     return result;
   }

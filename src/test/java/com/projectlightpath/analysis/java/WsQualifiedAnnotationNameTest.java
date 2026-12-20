@@ -863,6 +863,64 @@ final class WsQualifiedAnnotationNameTest {
         "a Unicode-whitespace-only body still refuses (ASCII-only "
             + "blank skip, fail-closed)");
 
+    // Round-3 (thread 4995333739) + its sibling sweep: LINEARITY. The
+    // \s+$ trim and the \s*\.\s* collapse are both quadratic on a
+    // long ASCII-space run (the regex starts a match at every run
+    // position and backs off through the rest); both are manual
+    // linear scans now. 100k-scale probes under @Timeout.
+    StringBuilder hugeSpaces = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      hugeSpaces.append(' ');
+    }
+    hugeSpaces.append("@;");
+    long trimStart = System.nanoTime();
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hugeSpaces.toString()),
+        "the 100k-space trim-then-charset-reject path completes linearly");
+    StringBuilder spacedNoDot = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      spacedNoDot.append(' ');
+    }
+    spacedNoDot.append("z;");
+    long collapseStart = System.nanoTime();
+    List<String> collapseEntries = SourceMetadataScannerTextLayer06.extractImportedNames(
+        spacedNoDot.toString());
+    assertTrue(collapseEntries.stream().allMatch(name -> name.startsWith("a")),
+        "the 100k-space no-dot collapse path completes linearly; entries: "
+            + collapseEntries.stream().limit(2).toList());
+    assertTrue((System.nanoTime() - trimStart) + (System.nanoTime() - collapseStart) < 5_000_000_000L,
+        "both 100k probes together stay under 5s (linear, not quadratic)");
+    // The walk's two loops at 100k scale (finding-2 fold): run→dot
+    // and dot→run both complete linearly.
+    StringBuilder runToDot = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      runToDot.append(' ');
+    }
+    runToDot.append(".b;");
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(runToDot.toString()),
+        "a 100k-space run ending at a dot collapses in one linear pass");
+    StringBuilder dotToRun = new StringBuilder("import a.");
+    for (int index = 0; index < 100_000; index++) {
+      dotToRun.append(' ');
+    }
+    dotToRun.append("b;");
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(dotToRun.toString()),
+        "a dot followed by a 100k-space run collapses in one linear pass");
+    // The \u0085 corner (fold 1): the space before a non-\s
+    // line-terminator-class char RETAINS (the regex's $-quirk is gone).
+    assertEquals(List.of("a.b \u0085"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b \u0085;"),
+        "the space before U+0085 retains as the defect marker");
+    // Equivalence receipts: the manual walk matches the former regex.
+    assertEquals(List.of("x..y"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import x . .y;"),
+        "consecutive spaced dots collapse exactly as before");
+    assertEquals(List.of("a b.c"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a b.c;"),
+        "intra-segment space retains exactly as before");
+
     // TL05 refusal pins (the finding's ask, at parser level):
     // the malformed foreign import + wildcard must NOT admit.
     assertFalse(
