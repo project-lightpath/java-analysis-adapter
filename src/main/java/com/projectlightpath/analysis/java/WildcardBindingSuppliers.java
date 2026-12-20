@@ -782,17 +782,36 @@ final class WildcardBindingSuppliers {
     if (!Character.isJavaIdentifierPart(previous)) {
       return false;
     }
-    // walk back over the identifier (the constructor's type name)
-    while (before >= 0
-        && Character.isJavaIdentifierPart(masked.charAt(before))) {
+    // walk back over the QUALIFIED type name — each whitespace-and-
+    // dot-separated identifier segment (the fresh-eyes P24 fix:
+    // `new other.Triple<...>` walks `Triple` -> `other` -> `new`;
+    // `new a . b<` legal spacing included)
+    while (true) {
+      // consume one identifier segment (before at its last char)
+      while (before >= 0
+          && Character.isJavaIdentifierPart(masked.charAt(before))) {
+        before--;
+      }
+      // what precedes the segment — another dot, or the end?
+      while (before >= 0
+          && Character.isWhitespace(masked.charAt(before))) {
+        before--;
+      }
+      if (before < 0 || masked.charAt(before) != '.') {
+        break;
+      }
       before--;
+      while (before >= 0
+          && Character.isWhitespace(masked.charAt(before))) {
+        before--;
+      }
+      if (before < 0
+          || !Character.isJavaIdentifierPart(masked.charAt(before))) {
+        break;
+      }
     }
-    // skip whitespace before the type name, then require the
-    // `new` keyword with its own identifier boundary
-    while (before >= 0
-        && Character.isWhitespace(masked.charAt(before))) {
-      before--;
-    }
+    // require the `new` keyword with its own identifier boundary
+    // directly before the (possibly qualified) type name
     int keywordStart = before - 2;
     return keywordStart >= 0
         && masked.startsWith("new", keywordStart)
