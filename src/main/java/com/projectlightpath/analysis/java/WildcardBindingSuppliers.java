@@ -699,9 +699,12 @@ final class WildcardBindingSuppliers {
     // every later declarator of the list sits after an earlier
     // sibling's initializer, where `<` is a COMPARISON operator
     // (`earlier = 1 < 2, Path;`) unless it opens a constructor's
-    // or a method-reference's type arguments
+    // or a method invocation's explicit type arguments
     // (`new HashMap<String, Integer>()`, `this.<String>map()`).
-    boolean sawInitializerEquals = false;
+    // Method REFERENCES (`Holder<String, Path>::make`) are the
+    // receipted residual — their `::`-preceded argument list
+    // never opens here, and both readings reject fail-closed.
+    boolean sawDepthZeroEquals = false;
     int segmentStart = statementStart;
     for (int index = statementStart; index < nameAt; index++) {
       char current = masked.charAt(index);
@@ -715,10 +718,10 @@ final class WildcardBindingSuppliers {
         braceDepth--;
       } else if (parenDepth == 0 && braceDepth == 0
           && current == '=' && angleDepth == 0) {
-        sawInitializerEquals = true;
+        sawDepthZeroEquals = true;
       } else if (parenDepth == 0 && braceDepth == 0
           && current == '<'
-          && (angleDepth > 0 || !sawInitializerEquals
+          && (angleDepth > 0 || !sawDepthZeroEquals
               || opensTypeArgumentScopeInExpression(masked, index))) {
         // The analysis-chain follow-up (PLAN-320 §9e, P-k34): at
         // declarator depth a `<` opens a TYPE-ARGUMENT scope — the

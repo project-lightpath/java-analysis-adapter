@@ -1622,5 +1622,9 @@ D: `Triple<String, Path, String>` middle type-argument still
 rejects | the type-position `<` opens as before + the angle guard |
 cell 16g2 + P-k34 | green. D: nested type arguments (`Map<String, List<Integer>>`) still
 open at angle>0 while the declarator-list comma splits | the
-`angleDepth > 0` clause | cell 16j | green (control, green at head
-and after).
+`angleDepth > 0` clause | cell 16j (EMPIRICALLY pinned: deleting
+the clause turns the nested generic's mid-list sibling argument —
+`new Triple<Foo<Object>, Path, String>(), unused;` — into a FALSE
+DEFINITIVE, PROVEN_CANONICAL observed with the clause deleted;
+ground truth P-k37: javac errors `cannot find symbol: static
+Path`) | UNPROVABLE + the kind reason, green with the clause.

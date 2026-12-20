@@ -1203,32 +1203,42 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 16j (the nested-open control on the R-k27 fold): the
-   * NESTED type argument (`Map&lt;String, List&lt;Integer&gt;&gt;`) keeps
-   * every level's comma shielded while the declarator-list comma
-   * after `x` splits — the second-level `&lt;` opens at
-   * {@code angleDepth > 0} regardless of the expression-context
-   * rule. GREEN at the fold head and after.
+   * Cell 16j (the nested-open pin on the R-k27 fold, re-shaped by
+   * the adversarial round: a COMMA-LESS nested generic followed by
+   * the candidate mid-list —
+   * {@code new Triple<Foo<Object>, Path, String>(), unused}). The
+   * {@code angleDepth > 0} clause keeps {@code Foo<} open, so the
+   * sibling-argument comma stays shielded and Path's segment
+   * prefix keeps the {@code <} — the angle guard rejects it (a
+   * TYPE-ARGUMENT occurrence, javac errors the import). Without
+   * the clause the inner {@code >} closes Triple's scope early,
+   * the comma mis-splits, the prefix comes up clean AND the
+   * follower is a legal {@code ,} — the type argument reads as a
+   * declarator: a FALSE DEFINITE (the primary bug class).
+   * Expected: UNPROVABLE + the kind reason.
    */
   @Test
-  void nestedTypeArgumentsKeepTheirCommasShielded() throws IOException {
-    Path root = root("nested-type-arguments");
+  void nestedGenericSiblingArgumentIsNotAField() throws IOException {
+    Path root = root("nested-generic-sibling");
     write(root, "other/Holder.java",
         "package other;\npublic class Holder {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
-            + "  public static java.util.Map<String,"
-            + " java.util.List<Integer>> x, Path;\n"
+            + "  public static class Foo<A> { }\n"
+            + "  public static class Triple<A, B, C> { }\n"
+            + "  public static Object warm =\n"
+            + "      new Triple<Foo<Object>, Path, String>(), unused;\n"
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("nested-generic-sibling", root);
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
-        seam("nested-type-arguments", root).verdict(),
-        "the nested type argument's inner commas never split while"
-            + " the declarator-list comma after x does — the field"
-            + " qualifies (NON_TYPE)");
-    Assertions.assertEquals("", routeDiagnostics(
-        scan("nested-type-arguments", root), CALLEE));
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the nested generic's sibling argument is a TYPE position:"
+            + " the angleDepth>0 clause keeps its comma shielded and"
+            + " the segment prefix keeps the `\\u003c` — never a"
+            + " false DEFINITE over a type-argument occurrence");
   }
 
   /**
