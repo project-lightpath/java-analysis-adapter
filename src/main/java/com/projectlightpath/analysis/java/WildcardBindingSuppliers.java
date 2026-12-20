@@ -542,6 +542,31 @@ final class WildcardBindingSuppliers {
     // annotation-group strip first (the round-3 discipline).
     String window =
         stripAnnotationGroups(masked.substring(staticAt, nameAt));
+    // The analysis-chain follow-up (PLAN-320 §9e, P-k32): a
+    // `){`-preceded brace admits ONLY in the INITIALIZER context —
+    // a depth-zero `=` earlier in the window (`= new Object(){}`,
+    // cell 16e). The static-METHOD shape (`static void init() {}
+    // public int unused, Path;`) has no `=`: its body brace must
+    // reject, never letting the instance field's comma declarator
+    // ride the method's `static` token (javac errors the import —
+    // cannot find symbol: static Path).
+    boolean sawInitializerEquals = false;
+    int parenDepth = 0;
+    int braceDepth = 0;
+    for (int index = 0; index < window.length(); index++) {
+      char current = window.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '{') {
+        braceDepth++;
+      } else if (current == '}') {
+        braceDepth--;
+      } else if (current == '=' && parenDepth == 0 && braceDepth == 0) {
+        sawInitializerEquals = true;
+      }
+    }
     for (int index = window.indexOf('{'); index >= 0;
         index = window.indexOf('{', index + 1)) {
       int before = index - 1;
@@ -554,7 +579,8 @@ final class WildcardBindingSuppliers {
               && window.charAt(before) != '{'
               && window.charAt(before) != ','
               && window.charAt(before) != ']'
-              && window.charAt(before) != ')')) {
+              && (window.charAt(before) != ')'
+                  || !sawInitializerEquals))) {
         return false;
       }
     }
@@ -653,6 +679,7 @@ final class WildcardBindingSuppliers {
       String masked, int statementStart, int nameAt) {
     int parenDepth = 0;
     int braceDepth = 0;
+    int angleDepth = 0;
     int segmentStart = statementStart;
     for (int index = statementStart; index < nameAt; index++) {
       char current = masked.charAt(index);
@@ -664,7 +691,23 @@ final class WildcardBindingSuppliers {
         braceDepth++;
       } else if (current == '}') {
         braceDepth--;
-      } else if (current == ',' && parenDepth == 0 && braceDepth == 0) {
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '<') {
+        // The analysis-chain follow-up (PLAN-320 §9e, P-k34): at
+        // declarator depth a `<` opens a TYPE-ARGUMENT scope — the
+        // comma inside (`Triple<String, Path, String>`) never
+        // splits, so the `<` lands in the candidate's own segment
+        // prefix and the angle guard rejects it fail-closed.
+        // Comparisons cannot appear here at depth 0 (they need an
+        // initializer, which carries `=` and is guarded, or live
+        // inside parens/braces where this arm never runs); the
+        // clamp keeps a stray `>` from driving the depth negative.
+        angleDepth++;
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '>' && angleDepth > 0) {
+        angleDepth--;
+      } else if (current == ','
+          && parenDepth == 0 && braceDepth == 0 && angleDepth == 0) {
         segmentStart = index + 1;
       }
     }
@@ -747,6 +790,25 @@ final class WildcardBindingSuppliers {
     // occurrence carries `<`/`>`, and an annotation-argument
     // occurrence is rejected by the containment check before the
     // strip — none reaches the modifier read.
+    // The dimension walk (the analysis-chain follow-up, PLAN-320
+    // §9e, P-k33): JLS 8.3 permits ANNOTATED dimensions
+    // (`Path @Dim []`, `Path @A @B [ ]`) — each iteration skips
+    // whitespace and annotation GROUPS (`@Name` + optional balanced
+    // parens) before the next `[`, so the annotation never blocks
+    // the pair match.
+    while (after < masked.length()
+        && (Character.isWhitespace(masked.charAt(after))
+            || masked.charAt(after) == '@')) {
+      if (masked.charAt(after) == '@') {
+        int groupEnd = annotationGroupEnd(masked, after);
+        if (groupEnd <= after) {
+          break;
+        }
+        after = groupEnd;
+      } else {
+        after++;
+      }
+    }
     while (after < masked.length() && masked.charAt(after) == '[') {
       int close = after + 1;
       while (close < masked.length()
@@ -758,8 +820,17 @@ final class WildcardBindingSuppliers {
       }
       after = close + 1;
       while (after < masked.length()
-          && Character.isWhitespace(masked.charAt(after))) {
-        after++;
+          && (Character.isWhitespace(masked.charAt(after))
+              || masked.charAt(after) == '@')) {
+        if (masked.charAt(after) == '@') {
+          int groupEnd = annotationGroupEnd(masked, after);
+          if (groupEnd <= after) {
+            break;
+          }
+          after = groupEnd;
+        } else {
+          after++;
+        }
       }
     }
     if (after >= masked.length()

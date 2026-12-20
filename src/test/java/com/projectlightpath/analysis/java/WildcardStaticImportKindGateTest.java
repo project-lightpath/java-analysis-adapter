@@ -1616,6 +1616,108 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 18d (RED — the analysis-chain follow-up, P-k32): a static
+   * METHOD with a braceless empty body ahead of an INSTANCE field's
+   * comma declarator — the method's `static` token must not ride
+   * onto the instance field; javac errors the import (cannot find
+   * symbol: static Path) and the P-k6a discipline requires UNKNOWN.
+   */
+  @Test
+  void staticMethodBodyBlocksTheInstanceCommaDeclarator()
+      throws IOException {
+    Path root = root("method-body-comma-declarator");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static void init() {}\n"
+            + "  public int unused, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("method-body-comma-declarator", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the static token belongs to init(), not the instance"
+            + " field's comma declarator: the method body's brace"
+            + " rejects (no initializer `=` in the window) — the"
+            + " abstention stands");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 16f2 (RED — the analysis-chain follow-up, P-k33): the
+   * ANNOTATED dimension (`static int Path @Dim [];` with a
+   * TYPE_USE `@Dim`) — a legal field declarator (JLS 8.3); the
+   * dimension loop skips the annotation group ⇒ NON_TYPE ⇒ PROVEN.
+   */
+  @Test
+  void annotatedDimensionDeclaratorQualifies() throws IOException {
+    Path root = root("annotated-dimension");
+    write(root, "other/Dim.java",
+        "package other;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "import java.lang.annotation.Target;\n"
+            + "@Target(ElementType.TYPE_USE)\n"
+            + "public @interface Dim { }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static int Path @Dim [];\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("annotated-dimension", root).verdict(),
+        "the TYPE_USE annotation between the name and its"
+            + " dimension is legal (P-k33: compiles clean, the field"
+            + " imports) — the loop skips the group (NON_TYPE)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("annotated-dimension", root), CALLEE));
+  }
+
+  /**
+   * Cell 16g2 (RED — the analysis-chain follow-up, P-k34): the
+   * MIDDLE type-argument occurrence
+   * (`static Triple<String, Path, String> m;`) — the angle-depth
+   * segment walk keeps the type-argument comma from splitting, so
+   * the `<` lands in the candidate's prefix and the angle guard
+   * rejects; javac errors the import ⇒ UNKNOWN.
+   */
+  @Test
+  void middleTypeArgumentIsNotAFieldDeclarator()
+      throws IOException {
+    Path root = root("middle-type-argument");
+    write(root, "other/Triple.java",
+        "package other;\npublic class Triple<A, B, C> { }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static Triple<String, Path, String> m;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("middle-type-argument", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the name inside the three-argument generic is a type"
+            + " argument, never a declarator: the angle-depth walk"
+            + " keeps the `<` in the candidate's own segment —"
+            + " fail-closed UNKNOWN, never a false NON_TYPE");
+    Assertions.assertTrue(adjudication.reasons().contains(
+            "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
    * Cell 24d (RED): the branch-4 rejected-candidate path's pin — a
    * member-TYPE-free flat holder whose only name-bearing member is
    * an INSTANCE field: the candidate is ABSENT (P-k20) ⇒ NON_TYPE.
