@@ -1207,3 +1207,33 @@ round:
   binaryLookupHit/binaryLookupState consolidation left for the
   R7-2 follow-up family; the slot-inheritance over-abstention
   noted as the pre-existing wrapper semantics (safe direction).
+
+## 13. The rebase onto main (cb076fe3) — receipts
+
+origin/main advanced past the T-5 base while this tier was in
+review: d7b3cdf3 (#302 docs carrier + the AGENTS parser-selection
+ruling) and cb076fe3 (#342 — the TextLayer00 one-sided `$`-to-dot
+conflation fix, PR #364). The branch REBASED onto cb076fe3
+(clean — no conflict hunks; the #342 lanes
+(declared-type-candidate machinery) and this tier's lanes (the
+wildcard-binding ladder) are disjoint).
+
+**The AGENTS parser-selection ruling compliance (the 2026-12-18
+owner ruling):** this tier's new scans are IMPORT-LINE matching
+(`onDemandImportedPackages`, the type-on-demand prefix scan —
+the same grammar family as the landed `singleTypeImportFqns`
+and `staticOnDemandSupplierReasons` scans) and one TOKEN scan
+(`@simpleName` with an identifier boundary, in the block-local
+sensor) — import-line matching and token scans are not Java
+SYNTAX parsing and are exempt from the javac-first ruling; no
+new regex parses declarations, signatures, type parameters, or
+modifiers. The ruling's javac-first discipline governs any
+future syntax-parsing work this tier's residuals might spawn
+(the classfile-reflective tail walk, the CU-level clash sensor).
+
+The #342 `typeContaining` change is behavior-preserving for this
+tier's consumers (the ContainingName record is additive; the
+rendering construction is unchanged), and the new
+`typeContainingJoins` accessor is the #342 lane's own — the
+tail walk's `$`-form filters keep the #349 positional
+discipline.
