@@ -215,7 +215,7 @@ head consult enters with the HEAD spelling, so a cyclic
 propagation rule), every on-demand package (the §2.1 view) that
 holds a TOP-LEVEL type named head is a candidate — resolved
 against the declared universe by a COUNT-EXPOSING tri-state
-variant of the dotted consult (`resolveDottedDistinct` — the
+variant of the dotted consult (`resolveDottedResolution` — the
 round-2 N1 fold: `resolveDotted` returns `null` for BOTH
 duplicates and misses at `:2329-2332`, erasing the distinction;
 the variant returns duplicates ⇒ terminal `abstainOf()`, one ⇒
@@ -239,7 +239,7 @@ three are TERMINAL abstentions (the propagation rule).
 
 **(c) The PACKAGE reading.** If (a) and (b) are both `noneOf()`,
 the spelling may be package-qualified: resolve the FULL dotted
-spelling against the declared universe (`resolveDottedDistinct`
+spelling against the declared universe (`resolveDottedResolution`
 — the same tri-state variant; the `$`-form discipline: package
 verbatim, only nesting joins convert). JLS 6.5.2: a TYPE head
 beats a package reading, so (c) runs only after (a)/(b) miss
@@ -249,7 +249,7 @@ a miss) ⇒ ABSTAIN BEFORE `WildcardBinaryLookup` is touched
 (R19-1/R21-5). **The ordering is pinned at the SEAM with the
 discrimination that exists there (the round-3 R3-1 fold)**:
 under a HEALTHY universe with the binary provably ABSENT, the
-correct `resolveDottedDistinct` answers `abstainOf()` where the
+correct `resolveDottedResolution` answers `abstainOf()` where the
 conflating implementation (duplicates ⇒ null ⇒ binary ABSENT ⇒
 `noneOf()`) answers `noneOf()` — the cell asserts
 abstain-vs-none over `fullUniverseTypeFile`'s `TypeResolution`
@@ -841,12 +841,15 @@ disambiguation of R3-3 — the R3-6 fold).
   7.5.2 unresolvable-prefix fail-closed divergence (the M7
   receipt — the reason collects where the import would error and
   supply nothing; the safe direction, kept deliberately); the
-  block-local sensor's PRECISION band (M6: the sensor senses
-  locals positionally in the occurrence's innermost open block —
-  a local captured by a LAMBDA or anonymous class body inside
-  that band is out of the positional model and stays receipted
-  fail-closed via the band's abstention on unestablishable
-  scopes, not a new consult); the INTERFACE-head kind-gate
+  block-local sensor's PRECISION band (M6, CORRECTED at the
+  fresh-eyes fold: the plain-local scope check SENSES
+  lambda-body and anonymous-body namesakes positionally —
+  scratch-probed on the pinned JDK, both variants fire the
+  sensor (the brace-depth isLocalType classification covers
+  them; the reviewer's not-reproduced MAJOR-1); the residual
+  band is only the IMPLICIT-CLASS anonymous-body shapes where
+  isLocalType excludes AND the owner chain is unestablishable
+  — already abstained by the unresolved-owner gate); the INTERFACE-head kind-gate
   divergence (N8: `resolveSamePackageUnique`'s
   `compatibleSuperclassKind` pairs the HEAD against the
   occurrence level — a legal interface head of a class extends
@@ -880,7 +883,15 @@ disambiguation of R3-3 — the R3-6 fold).
   ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
   RUNG-8-RELEVANT (N5: the unresolved-owner gate abstains them —
   the previously marker-only residuals now gate the PROVEN; the
-  underlying chain-establishment fixes stay registered on #264).
+  underlying chain-establishment fixes stay registered on
+  #264); the STATIC-ON-DEMAND head OVER-ABSTENTION (the
+  fresh-eyes MAJOR-3 fold: the (b') stage abstains where
+  javac binds the static member type — a follow-up could
+  resolve through the T-5 kind consult's declaring-type
+  machinery); the JAVA.LANG head suppliers (INFO-3:
+  unconsulted in the qualified ladder; the miss direction
+  abstains downstream); the innermostEnclosingBlock REMASKING
+  (fresh-eyes MINOR-4 — joins the R7-2 memoization scope).
 
 ## 7. Risks / confidence
 
@@ -1017,7 +1028,7 @@ in full; N4: `AnnotationOccurrence`'s position-less record and
 `interleavedOwnerChain`'s empty-chain CONTINUE read).
 
 - **N1 (resolveDotted erases duplicate-vs-miss) — FOLDED**:
-  §2.2 (b)/(c) name the count-exposing `resolveDottedDistinct`
+  §2.2 (b)/(c) name the count-exposing `resolveDottedResolution`
   variant; Q18 pins the duplicate-across-files head and the
   before-binary ordering contract (SUPERSEDED at §10 R3-1: the
   ordering pin's original no-reason mechanism was vacuous at the
@@ -1260,3 +1271,61 @@ tree. The §12 receipts remain valid for their discrimination
 claims (each injection's cell-run was against the code state
 that contained the fold fixes — the injections ran BEFORE the
 destructive cleanup).
+
+## 15. The fresh-eyes review (subagent, at the rebase head) — the resolution rows
+
+Verdict of record: "NOT PR-ready — 4 MAJOR (all in the primary
+bug class), 4 MINOR, 7 INFO; confidence 82%." All dispositioned:
+
+- **MAJOR-1 (the lambda/anonymous sensor gap) — NOT REPRODUCED,
+  RECEIPTED**: scratch probes on the pinned JDK show the sensor
+  FIRES on both the lambda-body and the anonymous-body variants
+  (the brace-depth `isLocalType` classification covers them; the
+  Dbg2 receipt: `sensor fires: true` for the anonymous shape).
+  The reviewer's reading of the `isLocalType` exclusion applies
+  to implicit-class files (no textual enclosing type) — a shape
+  the unresolved-owner gate already abstains. The M6 receipt's
+  wording CORRECTED (§6); the `q13g` cell pins the lambda
+  variant green.
+- **MAJOR-2 (a declared on-demand candidate bypasses the other
+  packages' binary probes) — FOLDED**: stage (b)'s
+  unique-candidate arm now probes `classfileSpelling(pkg, head)`
+  for every OTHER on-demand package (any non-ABSENT ⇒ abstain);
+  `onDemandBinaryHeadAmbiguityAbstains` was RED against the
+  pre-fix tree and is green (the reviewer's javac probe
+  receipted: "reference to Outer is ambiguous").
+- **MAJOR-3 (the static-on-demand head supplier unconsulted) —
+  FOLDED**: a (b') stage consults `staticOnDemandPrefixes` ×
+  `onDemandSupplierPresent(prefix, head, staticRequired=true)`
+  between (a) and (b); a base that supplies — or may supply —
+  the head ABSTAINS (never a package-reading HIT over the
+  static supplier, never the default-package decoy's fabricated
+  HIT); the over-abstention receipted in §6;
+  `staticOnDemandHeadSupplierAbstains` RED → green.
+- **MAJOR-4 (the count-based HITs bypass the health gate) —
+  FOLDED**: both (b)'s unique-candidate HIT and (c)'s
+  package-reading HIT now require `declaredUniverseHealthy` (the
+  M-2 asymmetry closed); `qualifiedHitHealthGateAbstains` RED →
+  green.
+- **MINOR-1 (the duplicated import grammar) — FOLDED**:
+  `typeOnDemandSupplierReasons` consumes the shared
+  `onDemandImportedPackages` view; the duplicated regex deleted.
+- **MINOR-2 (the contradictory M7 javadoc) — FOLDED**: the prose
+  now matches the code (a nowhere-resolving prefix with no
+  binary classfile is a package — no reason; a binary-only
+  prefix is the supplier-UNKNOWN).
+- **MINOR-3 (the split=1 start) — ALREADY REPAIRED** at the
+  repair commit (the §14 incident; the reviewer read the
+  pre-repair tree).
+- **MINOR-4 (innermostEnclosingBlock re-masking) — RECEIPTED**
+  in §6 (joins the R7-2 memoization scope; performance, not
+  correctness).
+- **INFO-1 (regex clean)** — the reviewer's timing receipts
+  (20k-segment rejected 21 ms; possessive grammar holds).
+- **INFO-3 (java.lang head suppliers)** — RECEIPTED in §6.
+- **INFO-5 (the `@Name` token scan vs the AGENTS javac-first
+  ruling) — FLAGGED TO THE OWNER**: the sensor's token scan is a
+  hand-rolled Java-syntax probe on the ruling's spirit-border; a
+  parse-based occurrence-scope would subsume the shapes by
+  construction. The §13 compliance receipt covers the
+  import-line scans; the token scan is this flag.

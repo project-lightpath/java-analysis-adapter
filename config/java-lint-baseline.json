@@ -188,8 +188,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2cfcb64186d5a3a759f5d773bc8b88536e54dd857255893791074e4a02d910de",
-        "rationale": "#321 (T-6 of the #264 decomposition) refresh: the WBS GodClass entry (WMC=249, was the 9h-era 225) — the T-5 kind-gate machinery plus the T-6 type-on-demand and package-on-demand consults; the degenerate TCC class of an all-static seam (the #244 precedent), not god-object growth."
+        "fingerprint": "aa75890537de0a8c7797b064f33f0b7ef7c271398d93fe7fe2e06b0140057431",
+        "rationale": "#321 fresh-eyes-fold refresh: the WBS GodClass entry (WMC=250, was the first-fold 249) — the T-5 kind-gate machinery plus the T-6 consults and the staticOnDemandPrefixes view; the degenerate TCC class of an all-static seam (the #244 precedent), not god-object growth."
       },
       {
         "classification": "maintainability",
@@ -198,18 +198,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "41a8b8bf4f330ff870489b52adcf074f7c6ef22d90cf6507b301dedd6755b764",
-        "rationale": "#321 refresh: the WBU class-CC entry (446, was the T-5-merge 386) — main's #349 universe machinery plus the T-6 head qualification, the tail walk, and the block-local sensor; the merge-refresh pattern."
+        "fingerprint": "d11caabcbd4f79f753ccfcd3f255c27b6843f2d8608b9c360ebe682ca418894e",
+        "rationale": "#321 fresh-eyes-fold refresh: the WBU class-CC entry (454, was the first-fold 446) — main's #349 universe machinery plus the T-6 head qualification with its (b')/(b)/(c) stages, the tail walk, and the block-local sensor; the merge-refresh pattern."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4ec549b2bc7ded6ea61194d8a75335d433c4ad369711747c3e09955b28f1cb37",
-        "rationale": "#321: qualifiedSpellingResolution's cyclomatic complexity (18) — the JLS 6.5.2 (a)/(b)/(c) stage ladder with the M2 abstain-propagation rule; the stages are the JLS's own, the extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "c1de2b092778038135e71ccb01b574f7ae63ab869dae2ee648811e314d91876a",
+        "rationale": "#321 fresh-eyes-fold refresh: qualifiedSpellingResolution's cyclomatic complexity (25, was the first-fold 18) — the JLS 6.5.2 (a)/(b')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the fresh-eyes MAJOR-2/3/4 folds (the other-package binary probes, the static-on-demand stage, the health-gated HIT arms); the stages are the JLS's own, the extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "522ca7aad65cd04672564c720d001d50dd6ad616ab6150fa66e69c91bf6f1323",
-        "rationale": "#321 refresh: the WBS class-CC entry (249, was the 9h-era 225) — same fold as the WBS GodClass entry; the two consults ride the class."
+        "fingerprint": "5a1304c7faf7a94c648d4957e893d6b20d182bc1f50981ae5863df8bb6bb1dab",
+        "rationale": "#321 fresh-eyes-fold refresh: the WBS class-CC entry (250, was the first-fold 249) — same fold as the WBS GodClass entry; the consults and the shared prefix view ride the class."
       },
       {
         "classification": "maintainability",
@@ -218,8 +218,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "af4f4576a51eb21f31221d711897eb741b94e234b29cc3c904961d6023c31aab",
-        "rationale": "#321 refresh: the WBU GodClass entry (WMC=446, was the T-5-merge 386) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "4a84c0e97cba3bc9035670d69f83ef03b489df7625060c14d7720e1a0ad72f62",
+        "rationale": "#321 fresh-eyes-fold refresh: the WBU GodClass entry (WMC=454, was the first-fold 446) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
       },
       {
         "classification": "maintainability",
@@ -233,8 +233,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d8129debb440ddf168eac0603611cb9ec214748f8a3a8c4ce10a684a669be19b",
-        "rationale": "#321: qualifiedSpellingResolution's cognitive complexity (25) — the stage ladder's nested early-return discipline (the M2 propagation rule makes every abstention a return); the same shape as the cyclomatic entry."
+        "fingerprint": "f5586524d3305ea004eb9d9869864e29414c8a4d14bcf70f709607e07e1b0f31",
+        "rationale": "#321 fresh-eyes-fold refresh: qualifiedSpellingResolution's cognitive complexity (40, was the first-fold 25) — the stage ladder's nested early-return discipline (the M2 propagation rule makes every abstention a return) plus the fresh-eyes folds' gate conditions; the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",

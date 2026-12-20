@@ -24,7 +24,8 @@ import java.util.List;
  *     fallback, fires the per-kind marker, and carries the
  *     entry-gate abstention reasons on the fact-level
  *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
- *     the fall-through gated by rung 8's PROVEN baseline (T-6, #321);
+ *     fall-through was the stub abstention; since T-6 (#321) it is
+ *     gated by rung 8's PROVEN baseline;
  *     T-2/T-3 land definite SHADOWED rungs (the same-package
  *     binary/source namesakes — declined, unmarked); T-4 (#319)
  *     lands rungs 2b (the type-parameter clause tri-state) and 4

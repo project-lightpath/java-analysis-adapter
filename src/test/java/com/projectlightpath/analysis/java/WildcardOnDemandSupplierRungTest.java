@@ -910,6 +910,48 @@ final class WildcardOnDemandSupplierRungTest {
             + " PROVEN: " + adjudication.reasons());
   }
 
+  /**
+   * Q13g (the fresh-eyes MAJOR-1 NOT-REPRODUCED pin): a namesake
+   * class declared inside a LAMBDA (or anonymous) body within the
+   * occurrence's method — javac binds it at an occurrence after
+   * the declaration (the reviewer's pinned-JDK probe:
+   * "incompatible types: Path cannot be converted to Annotation").
+   * The plain-local scope check SENSES the shape by construction —
+   * `isLocalType`'s brace-depth classification covers lambda- and
+   * anonymous-body classes (scratch-probed on the pinned JDK, both
+   * variants fire; the PLAN-321 §6 M6 receipt corrected) — so the
+   * sensor blocks the PROVEN, never a PROVEN over a
+   * possibly-shadowed occurrence.
+   */
+  @Test
+  void blockLocalLambdaBodyNamesakeBlocksProven() throws IOException {
+    Path root = root("q13g-lambda-body");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) {\n"
+            + "    Runnable run = () -> {\n"
+            + "      class Path { }\n"
+            + "      @Path(\"/leak\") @jakarta.ws.rs.GET\n"
+            + "      public String inner() { return null; }\n"
+            + "      return;\n"
+            + "    };\n"
+            + "    return r;\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q13g-lambda-body", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a lambda-body namesake declared before an occurrence in"
+            + " the method shadows the wildcard at javac — the"
+            + " sensor's conservative arm fires (never a PROVEN"
+            + " over a possibly-shadowed occurrence)");
+  }
+
   // ------------------------------------------------------------------
   // Q14 — the unhealthy-walk clear window closure (register item 1).
   // ------------------------------------------------------------------

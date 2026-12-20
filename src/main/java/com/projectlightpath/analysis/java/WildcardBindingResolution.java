@@ -118,7 +118,7 @@ import java.util.regex.Pattern;
  *     the canonical's own classfile is not a shadow — the ladder
  *     continues, the P16 binary arm); no FOUND + any UNREADABLE ⇒
  *     UNPROVABLE with the {@code unreadable_binary_lookup:<relative>}
- *     reason; all ABSENT ⇒ continue to the guard;</li>
+ *     reason; all ABSENT ⇒ continue toward rung 8;</li>
  * <li>RUNG 6's supplier consults (T-5's static arm #320; the
  *     remaining arms T-6, #321): an {@code import static P.*;}
  *     whose base type supplies — or may supply — the name as a

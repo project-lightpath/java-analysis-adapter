@@ -1156,9 +1156,9 @@ final class WildcardBindingSuppliers {
    * the on-demand form errors nowhere, the inaccessible member
    * supplies nothing); an unresolvable prefix (binary-only,
    * missing) or an unenumerable hierarchy is a supplier-UNKNOWN ⇒
-   * the reason (fail-closed; the binary tri-state consults
-    * landed at T-6, #321
-   * consults); FIELDS and METHOD members never supply type names
+   * the reason (fail-closed; the binary
+   * tri-state consults landed at T-6, #321); FIELDS and METHOD
+   * members never supply type names
    * (P-k1b/P-k1c). The consult runs ONLY at the ladder's
    * abstention guard — a definite exit outranks an on-demand
    * supplier by JLS 6.4.1 (P-k13) and can never see these reasons.
@@ -1198,46 +1198,34 @@ final class WildcardBindingSuppliers {
    * #321 — JLS 7.5.2, PLAN-321 §2.3): one
    * {@code on_demand_type_supplier:<P.N>} per prefix whose base type
    * supplies (or may supply) the name as a type — the SAME
-   * machinery as the static arm ({@link #onDemandSupplierPresent}
+   * machinery as the static arm ({@code onDemandSupplierPresent}
    * with the {@code staticRequired} flag FALSE: 7.5.2 imports member
    * types regardless of staticness; {@code staticEligible} is
    * 7.5.3/7.5.4's static-only requirement), keeping the
    * accessibility gate and the determinate declared-member cut
-   * (JLS 8.5). The scan excludes the SPACED static form (the group
-   * cannot cross the keyword's trailing space — the static arm owns
-   * it), the KEYWORD-DOT form, and the ONE-SEGMENT package form
-   * ({@code import p.*;} — the package consult's own): a
+   * (JLS 8.5). The prefix list is the SHARED
+   * {@link WildcardBindingResolution#onDemandImportedPackages}
+   * view (the fresh-eyes MINOR-1 fold: one grammar, one
+   * consumer-side filter — the duplicated regex removed). The
+   * PACKAGE form (one segment) is the package consult's own: a
    * type-on-demand prefix has at least one dot before the
-   * {@code .*} tail. The machinery's unresolvable-prefix ⇒
-   * supplier-UNKNOWN direction stays fail-closed (the M7 receipt,
-   * PLAN-321 §6: for 7.5.2 an unresolvable prefix errors the import
-   * line and supplies nothing, but collecting the reason is the
-   * safe direction). A DOTTED prefix is disambiguated against the
-    * package reading FIRST (javac's own resolution): a prefix that
-    * resolves to no declared type AND no binary classfile is a
-    * package — the package consult owns it and no type-supplier
-    * reason collects; a BINARY-ONLY prefix is the unenumerable
-    * supplier-UNKNOWN. Consulted ONLY at the abstention guard.
+   * {@code .*} tail. A prefix that resolves to no declared type
+   * AND no binary classfile is a package (or missing) — the
+   * package consult owns it and NO type-supplier reason collects
+   * (javac's own on-demand semantics; the M7 receipt, PLAN-321
+   * §6); a BINARY-ONLY prefix is the unenumerable
+   * supplier-UNKNOWN (the reason rides — R10-7). Consulted ONLY
+   * at the abstention guard.
    */
   static List<String> typeOnDemandSupplierReasons(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
-    String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
-    Matcher matcher = Pattern
-        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
-            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
-        .matcher(masked);
-    while (matcher.find()) {
-      String prefix = matcher.group(1).replaceAll("\\s+", "");
-      // The PACKAGE form (one segment) is the package consult's;
-      // the static forms never match this grammar (the group
-      // cannot cross the keyword's space and `static` cannot be
-      // followed by the required dotted chain — the static arm's
-      // own scan owns them).
-      if (prefix.indexOf('.') < 0 || prefix.startsWith("static.")) {
+    for (String prefix
+        : WildcardBindingResolution.onDemandImportedPackages(file)) {
+      // The PACKAGE form (one segment) is the package consult's.
+      if (prefix.indexOf('.') < 0) {
         continue;
       }
       // A DOTTED prefix is grammatically ambiguous between a
@@ -1247,8 +1235,7 @@ final class WildcardBindingSuppliers {
       // prefix that resolves NOWHERE in the declared universe and
       // has no binary classfile is a package (or missing) — the
       // PACKAGE consult owns it, no type-supplier reason here; a
-      // BINARY-ONLY prefix is a supplier-UNKNOWN (the unenumerable
-      // member set — the M7 fail-closed receipt).
+      // BINARY-ONLY prefix is the unenumerable supplier-UNKNOWN.
       if (WildcardBindingUniverse.resolveDotted(scanner, prefix)
           == null) {
         String prefixClassfile = prefix.replace('.', '/') + ".class";
@@ -1419,13 +1406,42 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * The {@code import static P.*;} prefixes of one file (T-6, #321 —
+   * the fresh-eyes MAJOR-3 fold's consult surface): the
+   * whitespace-stripped base-type prefixes of every well-formed
+   * static-on-demand import, deduplicated. Consumed by the
+   * qualified head ladder's (b') stage — a base that supplies (or
+   * may supply) the simple head as a type abstains the qualified
+   * resolution ahead of every package reading (JLS 6.5.5.1).
+   */
+  static List<String> staticOnDemandPrefixes(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> prefixes = new ArrayList<>();
+    Matcher matcher = Pattern
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
+        .matcher(masked);
+    while (matcher.find()) {
+      addDeduplicated(prefixes,
+          matcher.group(1).replaceAll("\\s+", ""));
+    }
+    return prefixes;
+  }
+
+  /**
    * True when the on-demand base type supplies (or may supply) the
    * name; {@code staticRequired} selects the 7.5.3/7.5.4 static
    * gate (the static arm) or the 7.5.2 static-free twin (the
    * type-on-demand arm — behavior identical to the static arm
-   * except {@code staticEligible} is not applied).
+   * except {@code staticEligible} is not applied). Package-private
+   * (T-6, #321): the qualified head ladder's (b') stage consults
+   * it for the STATIC-ON-DEMAND head suppliers — a
+   * visibility-only widening, the placement documented per AGENTS.
    */
-  private static boolean onDemandSupplierPresent(
+  static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,

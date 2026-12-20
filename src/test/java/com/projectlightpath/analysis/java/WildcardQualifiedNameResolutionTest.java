@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
  * terminates), then the TYPE-IMPORT-ON-DEMAND candidates with the
  * accessibility gate (7.5.2, the whole dotted package captured by
  * the tier's own {@code onDemandImportedPackages} view), then the
- * package reading (the {@code resolveDottedDistinct} tri-state:
+ * package reading (the {@code resolveDottedResolution} tri-state:
  * duplicates abstain BEFORE any binary consult, R19-1/R21-5; a
  * declared-binary head abstains present-but-unenumerable); the
  * tail walks DIRECT member types positionally. The dotted form is
@@ -542,7 +542,7 @@ final class WildcardQualifiedNameResolutionTest {
         hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
             "other.Outer.Base"),
         "the package reading resolves the full dotted spelling"
-            + " (`resolveDottedDistinct`, the `$`-form discipline)");
+            + " (`resolveDottedResolution`, the `$`-form discipline)");
   }
 
   /**
@@ -771,6 +771,163 @@ final class WildcardQualifiedNameResolutionTest {
         "the head-as-type binary reading abstains"
             + " present-but-unenumerable — never a provable miss"
             + " over a classfile the tail cannot walk");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Q19a (RED, the fresh-eyes MAJOR-2 fold): a DECLARED on-demand
+   * head beside a BINARY on-demand head in another package — javac
+   * is ambiguous ("reference to Outer is ambiguous — both class
+   * b.Outer in b and class a.Outer in a match", the reviewer's
+   * pinned-JDK probe) ⇒ the adapter must ABSTAIN, never tail-walk
+   * the declared side into a HIT on an error-typed site.
+   */
+  @Test
+  void onDemandBinaryHeadAmbiguityAbstains() throws IOException {
+    Path root = root("q19-binary-ambiguity");
+    write(root, "a/Outer.java",
+        "package a;\n"
+            + "public class Outer {\n"
+            + "  public static class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    Path classes = temp.resolve("q19-binary-ambiguity/classes");
+    Files.createDirectories(classes.resolve("b"));
+    Files.writeString(classes.resolve("b/Outer.class"), "stub");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.*;\n"
+            + "import b.*;\n"
+            + "public class Usage extends Outer.Inner {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("q19-binary-ambiguity-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Inner");
+    Assertions.assertTrue(resolution.abstain(),
+        "a declared candidate never bypasses the OTHER packages'"
+            + " binary probes — javac is ambiguous on the mixed"
+            + " shape, the adapter abstains");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Q19b (RED, the fresh-eyes MAJOR-3 fold): a STATIC-ON-DEMAND
+   * base supplying the head (`import static q.X.*;` with X
+   * declaring `Outer.Inner`) — javac binds the static member type
+   * (the reviewer's probe: exit 0, `q.X.Outer$Inner`); the adapter
+   * ABSTAINS at this tier (the over-abstention receipted in §6 —
+   * never a package-reading HIT over the static supplier).
+   */
+  @Test
+  void staticOnDemandHeadSupplierAbstains() throws IOException {
+    Path root = root("q19-static-head");
+    write(root, "q/X.java",
+        "package q;\n"
+            + "public class X {\n"
+            + "  public static class Outer {\n"
+            + "    public static class Inner {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    // The decoy: a default-package Outer.Inner the package reading
+    // would fabricate a HIT on (javac: default-package types are
+    // invisible from a packaged CU — the reviewer's probe).
+    write(root, "Decoy.java",
+        "public class Outer {\n"
+            + "  public static class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import static q.X.*;\n"
+            + "public class Usage extends Outer.Inner {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "q19-static-head", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Inner");
+    Assertions.assertTrue(resolution.abstain(),
+        "a static-on-demand base supplying the head blocks the"
+            + " package reading — javac binds the static member"
+            + " type; the adapter abstains (never the decoy HIT)");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Q19c (RED, the fresh-eyes MAJOR-4 fold): the count-based HIT
+   * arms consult the health gate (the M-2 asymmetry closed): a
+   * package-reading HIT under an UNHEALTHY declared universe (a
+   * missing declared root can hide the duplicate that would
+   * abstain) degrades to the abstention.
+   */
+  @Test
+  void qualifiedHitHealthGateAbstains() throws IOException {
+    Path root = root("q19-health-gate");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Base {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("q19-health-gate-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("q19-health-gate/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/test/java",
+            temp.resolve("q19-health-gate/absent-declared-root"),
+            AnalysisContext.Scope.TEST, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "other.Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "the count-based package-reading HIT consults the health"
+            + " gate (M-2): an unhealthy universe cannot prove the"
+            + " match unique — the abstention");
     Assertions.assertNull(resolution.resolved());
   }
 

@@ -964,7 +964,7 @@ final class WildcardBindingUniverse {
    * PLAN-321 §2.2): the HEAD as a type in scope (this same
    * ladder, recursively), then the 7.5.2 on-demand candidates
    * with the accessibility gate, then the package reading
-   * (`resolveDottedDistinct`, duplicates abstaining BEFORE any
+   * (`resolveDottedResolution`, duplicates abstaining BEFORE any
    * binary consult, a declared-binary head abstaining
    * present-but-unenumerable), the tail walking DIRECT member
    * types positionally — the `$`-form is STRUCTURAL (the package
@@ -1187,11 +1187,29 @@ final class WildcardBindingUniverse {
       return tailWalk(scanner, inScope.resolved(), tail,
           file.packageName());
     }
+    // (b') the STATIC-ON-DEMAND head suppliers (the fresh-eyes
+    // MAJOR-3 fold): JLS 6.5.5.1 puts static-on-demand member
+    // types in scope for the simple head AHEAD of any package
+    // reading — javac binds them (the reviewer's probe: exit 0,
+    // q.X.Outer$Inner). This tier does not resolve THROUGH the
+    // static member (its declaring-type walk is the T-5 kind
+    // consult's own surface); a base that supplies — or may
+    // supply — the head ABSTAINS (never a package-reading HIT
+    // over the static supplier, and never a fabricated HIT on a
+    // default-package decoy invisible from a packaged CU).
+    for (String staticPrefix
+        : WildcardBindingSuppliers.staticOnDemandPrefixes(file)) {
+      if (WildcardBindingSuppliers.onDemandSupplierPresent(
+          scanner, file, staticPrefix, head, true)) {
+        return TypeResolution.abstainOf();
+      }
+    }
     // (b) the TYPE-IMPORT-ON-DEMAND candidates: the DECLARED side
     // first — duplicates abstain BEFORE any binary consult (R21-5).
+    List<String> importedPackages =
+        WildcardBindingResolution.onDemandImportedPackages(file);
     List<ResolvedType> candidates = new ArrayList<>();
-    for (String importedPackage
-        : WildcardBindingResolution.onDemandImportedPackages(file)) {
+    for (String importedPackage : importedPackages) {
       TypeResolution candidate = resolveDottedResolution(
           scanner, importedPackage + "." + head);
       if (candidate.abstain()) {
@@ -1205,6 +1223,29 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (candidates.size() == 1) {
+      // The fresh-eyes MAJOR-2 fold: a DECLARED candidate never
+      // bypasses the OTHER packages' binary probes — javac is
+      // ambiguous on the mixed declared+binary shape (the
+      // reviewer's probe: "reference to Outer is ambiguous — both
+      // class b.Outer in b and class a.Outer in a match").
+      for (String importedPackage : importedPackages) {
+        if (resolveDottedResolution(
+                scanner, importedPackage + "." + head).resolved()
+            != null) {
+          continue;
+        }
+        if (binaryLookupHit(scanner,
+                classfileSpelling(importedPackage, head))) {
+          return TypeResolution.abstainOf();
+        }
+      }
+      // The fresh-eyes MAJOR-4 fold: the count-based HIT consults
+      // the health gate (the M-2 asymmetry closed): an unhealthy
+      // universe cannot prove the match unique — a missing
+      // declared root can hide the duplicate that would abstain.
+      if (!declaredUniverseHealthy(scanner)) {
+        return TypeResolution.abstainOf();
+      }
       // The accessibility gate (JLS 6.6.1/7.5.2 — the P-k22
       // discipline; per-candidate fail-closed per the R3-7
       // receipt: one accessible + one package-private candidate
@@ -1237,6 +1278,12 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (packageReading.resolved() != null) {
+      // The fresh-eyes MAJOR-4 fold: the count-based HIT consults
+      // the health gate (the M-2 asymmetry closed) — an unhealthy
+      // universe cannot prove the match unique.
+      if (!declaredUniverseHealthy(scanner)) {
+        return TypeResolution.abstainOf();
+      }
       return packageReading;
     }
     // The binary split-point probes: the spelling is ambiguous
