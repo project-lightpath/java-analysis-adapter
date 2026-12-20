@@ -1203,6 +1203,35 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 16j (the nested-open control on the R-k27 fold): the
+   * NESTED type argument (`Map&lt;String, List&lt;Integer&gt;&gt;`) keeps
+   * every level's comma shielded while the declarator-list comma
+   * after `x` splits — the second-level `&lt;` opens at
+   * {@code angleDepth > 0} regardless of the expression-context
+   * rule. GREEN at the fold head and after.
+   */
+  @Test
+  void nestedTypeArgumentsKeepTheirCommasShielded() throws IOException {
+    Path root = root("nested-type-arguments");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static java.util.Map<String,"
+            + " java.util.List<Integer>> x, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("nested-type-arguments", root).verdict(),
+        "the nested type argument's inner commas never split while"
+            + " the declarator-list comma after x does — the field"
+            + " qualifies (NON_TYPE)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("nested-type-arguments", root), CALLEE));
+  }
+
+  /**
    * Cell 23-pre3 (RED — the round-3 segment-window pin): an
    * earlier sibling declarator's ARRAY INITIALIZER carries braces
    * (`static int[] x = {1}, Path;`) — the checks read the

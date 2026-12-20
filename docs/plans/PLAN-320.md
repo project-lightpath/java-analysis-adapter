@@ -1570,3 +1570,57 @@ source length | 192/192 wildcard lane at the clamp | green (the
 group blanks to EOF, fail-closed — UNPROVABLE, same direction as
 the strip). Baseline: the WBS class-CC entry 173→177 at the fold's
 measurement; two pre-stale entries retired; entry count 42→40.
+
+## 9g. The bot's resumed-pass finding on the angle-depth handling
+
+**D (4991132760, Minor — initializer comparisons treated as type
+arguments). VALID, FIXED (RED first: cell 16h failed at head with
+UNPROVABLE over a javac-clean field import).** Verbatim: "For
+`public static boolean earlier = 1 < 2, Path;`, `<` increases
+`angleDepth`. The following comma cannot start the `Path` segment.
+The retained `=` then rejects this valid static field. If the
+holder also declares `private @interface Path {}`, classification
+becomes `UNKNOWN` instead of `NON_TYPE`. A canonical single-type
+import consequently loses its definite verdict. Distinguish
+initializer expressions from type-argument scopes. Preserve
+rejection of `Triple<String, Path, String>`." Prompt: "Update the
+angle-depth handling in WildcardBindingSuppliers so a less-than
+sign in a field initializer comparison does not open a
+type-argument scope, allowing the following comma to start the
+Path segment and preserve the NON_TYPE verdict for a canonical
+single-type import. Keep treating commas inside genuine type
+arguments, such as `Triple<String, Path, String>`, as non-segment
+separators." The falsified round-3 claim ("Comparisons cannot
+appear here at depth 0") is retired in the code comment. FIX: a
+depth-zero `=` starts EXPRESSION context for the rest of the
+statement; a later `<` opens a scope only when (a) already nested
+(`angleDepth > 0` — `Foo<Bar<Baz>>`), (b) in type position (no
+depth-zero `=` yet — the declared type's own arguments), or (c)
+`opensTypeArgumentScopeInExpression`: the `<` follows a `.`
+(explicit-type-argument invocation,
+`Collections.<String>emptyList()`) or an identifier that follows
+the `new` keyword (generic instance creation,
+`new HashMap<String, Integer>()`); every other expression `<` is
+a comparison and the following comma splits. Residual (fail-closed
+receipt): an initializer's METHOD-ARGUMENT generics inside parens
+were already paren-shielded; a `<`-`>` pair in an initializer with
+neither the `new` nor the `.` shape (a comparison chain
+`a < b > c` — legal only as two comparisons, both correctly
+unopened; cast generics are paren-shielded) is the only
+constructible ambiguity class, and both readings reject through
+the segment's `=`/`(` guard when wrong — decline direction.
+
+**Coverage map (observed):** D: the bot's exact shape (plus the
+identifier-operand arm) — the comma after `1 < 2` starts Path's
+segment, the field qualifies NON_TYPE | depthTrackedSegmentStart
+expression-context rule | cell 16h + P-k36 (javac exit 0, javap
+shows `public static boolean Path`) | green at push (RED at head:
+UNPROVABLE). D: the initializer's GENUINE generic keeps its comma
+shielded (no precision regression) | `opensTypeArgumentScopeInExpression`
+(`new`-preceded identifier) | cell 16i | green at head and after.
+D: `Triple<String, Path, String>` middle type-argument still
+rejects | the type-position `<` opens as before + the angle guard |
+cell 16g2 + P-k34 | green. D: nested type arguments (`Map<String, List<Integer>>`) still
+open at angle>0 while the declarator-list comma splits | the
+`angleDepth > 0` clause | cell 16j | green (control, green at head
+and after).
