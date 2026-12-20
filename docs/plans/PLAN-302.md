@@ -74,10 +74,14 @@ Missing on main (the fresh-build delta):
    Both `import
    other.Produces\u200C;` (final segment) and `import
    jakarta.enterprise.inject.\u200CProduces;` (interior segment) are legal
-   Java but INVISIBLE to the matchers. Verified by run (rounds 1-2):
+   Java; at this plan's drafting both were INVISIBLE to the matchers —
+   under the R7-widened current contract the FINAL-segment example IS
+   captured (the part class includes U+200C; capture normalization strips
+   it), while the INTERIOR-segment example stays invisible (the
+   segment-start rule). Verified by run (rounds 1-2):
    `isIdentifierIgnorable('\u200C')` = true, `isJavaIdentifierPart('\u200C')`
-   = true; U+0301 is identifier-part but NOT ignorable — the ignorable-only
-   class is correct and a substantive suffix keeps declining.
+   = true; U+0301 is identifier-part but NOT ignorable — a substantive
+   suffix is a different type and keeps declining.
 6. ~24 named test cells (see cell map).
 
 ## Design items (TDD: RED → GREEN → REFACTOR per item; gates after every item)
@@ -387,6 +391,16 @@ cdiProducerAnnotation):
     with no `;` against EVERY augmented tail). NEVER
     `\p{javaJavaIdentifierPart}` — a substantive suffix is a DIFFERENT
     type and must keep declining (U+0301 receipt).
+    SUPERSEDED (#357 round-1 fold, impl-review finding 1): the R7
+    widening (PR #340 round 1, PLAN-340-CR1) landed the
+    `\p{javaJavaIdentifierStart/Part}` JLS 3.8 classes at ALL FOUR
+    import parsers — the "NEVER `\p{javaJavaIdentifierPart}`"
+    instruction above is the PRE-R7 design record, NOT the build
+    instruction; k346 pins `import café.Inject;` → decline and breaks
+    mechanically under any re-narrowing. The substantive-suffix
+    invariant survives (U+0301 keeps declining — a different name),
+    and the possessive-tail and {0,64}-bound re-probe instructions
+    remain in force.
     CONSISTENCY REQUIREMENT (REVIEW_302_3 finding 2): `wildcardCdiImporter`
     has NO capture class to widen — it matches the literal keywords
     `(?:jakarta|javax)\s*\.\s*enterprise…` (TextLayer12:341-344). After
