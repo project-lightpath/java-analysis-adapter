@@ -472,9 +472,24 @@ final class WildcardBindingSuppliers {
     // must carry no `=`/`(` outside annotation groups (an
     // assignment inside another declarator's initializer is never
     // a declarator).
-    int statementStart = Math.max(masked.lastIndexOf(';', staticAt) + 1,
-        Math.max(masked.lastIndexOf('{', staticAt) + 1,
-            masked.lastIndexOf('}', staticAt) + 1));
+    // The analysis-chain follow-up on the R-k26 thread (4987756561,
+    // PLAN-320 §9e): every boundary/window below reads
+    // ANNOTATION-MASKED text — the mask is LENGTH-PRESERVING
+    // (each annotation group becomes spaces), so the indices
+    // (staticAt, nameAt) still align. On raw text the boundary
+    // scan (last `;`/`{`/`}` before `static`) stopped INSIDE a
+    // BEFORE-`static` annotation (`public @SuppressWarnings(
+    // {"unused"}) static int Path = 1;` — the argument list's `}`
+    // truncated the modifier window and dropped the `public`,
+    // degrading a javac-clean import to UNPROVABLE — the cell 17c
+    // RED). The `){` walk and the segment checks read the same
+    // mask; only the annotation-containment loop below keeps the
+    // RAW text (it needs the real `@` positions, and its
+    // statementStart comes from the mask — the indices align).
+    String annotationMasked = maskAnnotationGroups(masked);
+    int statementStart = Math.max(annotationMasked.lastIndexOf(';', staticAt) + 1,
+        Math.max(annotationMasked.lastIndexOf('{', staticAt) + 1,
+            annotationMasked.lastIndexOf('}', staticAt) + 1));
     // The CodeRabbit round-3 fold (#350, PLAN-320 §9d; probe P-k31):
     // a candidate INSIDE an annotation group's argument list
     // (`@Flag(value = Path, other = 2) int x;` — the P-k25 comma
@@ -495,8 +510,8 @@ final class WildcardBindingSuppliers {
       }
     }
     int segmentStart =
-        depthTrackedSegmentStart(masked, statementStart, nameAt);
-    String segmentPrefix = masked.substring(segmentStart, nameAt);
+        depthTrackedSegmentStart(annotationMasked, statementStart, nameAt);
+    String segmentPrefix = annotationMasked.substring(segmentStart, nameAt);
     // REVIEW_320 (the adversarial round, refined at round 3): the
     // checks read the CANDIDATE'S OWN SEGMENT with its annotation
     // groups stripped — the whole-statement form rejected legal
@@ -539,9 +554,10 @@ final class WildcardBindingSuppliers {
     // the `){`-preceded METHOD body is guarded by the segment
     // clean check's `(` rejection — a method's parameter list
     // always carries one). The window runs through the
-    // annotation-group strip first (the round-3 discipline).
-    String window =
-        stripAnnotationGroups(masked.substring(staticAt, nameAt));
+    // annotation mask (the round-3 strip discipline, now
+    // positional — annotations between `static` and the candidate
+    // are spaces in the mask).
+    String window = annotationMasked.substring(staticAt, nameAt);
     // The analysis-chain follow-ups (PLAN-320 §9e, P-k32 + the
     // positional fold, P-k35): a `){`-preceded brace admits ONLY
     // in the INITIALIZER context — a depth-zero `=` EARLIER IN THE
@@ -598,16 +614,15 @@ final class WildcardBindingSuppliers {
     // (annotation-aware through the previous-delimiter window) —
     // `static public String Path` reads the same as
     // `public static String Path`.
-    // The CodeRabbit round on #350 (P-k26): the modifier window
-    // runs through the annotation-group strip — `public
-    // @SuppressWarnings({"unused"}) static int Path = 1;` would
-    // otherwise start its window after the annotation's `}` and
-    // lose the `public`.
-    String modifiers = stripAnnotationGroups(masked.substring(
-        Math.max(masked.lastIndexOf(';', staticAt) + 1,
-            Math.max(masked.lastIndexOf('{', staticAt) + 1,
-                masked.lastIndexOf('}', staticAt) + 1)),
-        nameAt));
+    // The CodeRabbit round on #350 (P-k26) + the analysis-chain
+    // follow-up (4987756561): the modifier window starts at the
+    // DECLARATION boundary found on the annotation mask and runs
+    // to the candidate — `public @SuppressWarnings({"unused"})
+    // static int Path = 1;` on raw text started its window after
+    // the annotation argument's `}` and lost the `public`
+    // (javac imports the field cleanly — lost precision, the cell
+    // 17c RED); on the mask the window is `public  static int `.
+    String modifiers = annotationMasked.substring(statementStart, nameAt);
     // R21-4: the accessibility modifiers read as TOKENS — a field
     // TYPE named `publicType` is not the `public` modifier, and
     // the inverse holds for identifiers containing `private`.
@@ -711,6 +726,31 @@ final class WildcardBindingSuppliers {
       }
     }
     return segmentStart;
+  }
+
+  /**
+   * The source with every annotation GROUP (its name and balanced
+   * argument list) replaced by EQUAL-LENGTH runs of spaces — unlike
+   * {@link #stripAnnotationGroups}, every index into the source
+   * addresses the same character position in the result, so boundary
+   * scans (`lastIndexOf` for the previous member's `;`/`{`/`}`)
+   * cannot stop inside an annotation's argument list
+   * (`@SuppressWarnings({"unused"})` contributes no `{`/`}`).
+   */
+  private static String maskAnnotationGroups(String source) {
+    StringBuilder maskedOut = new StringBuilder(source.length());
+    for (int index = 0; index < source.length(); index++) {
+      if (source.charAt(index) != '@') {
+        maskedOut.append(source.charAt(index));
+        continue;
+      }
+      int end = annotationGroupEnd(source, index);
+      for (int space = index; space < end; space++) {
+        maskedOut.append(' ');
+      }
+      index = end - 1;
+    }
+    return maskedOut.toString();
   }
 
   /**
