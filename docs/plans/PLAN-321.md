@@ -87,7 +87,13 @@ never consult it (a hit is a hit, GROUP D)."
   closed". Its simple-spelling ladder (tp-clause CR-1, lexical
   rung, T-5 single-static kind consult, same-CU rung #346,
   single-type import consult with the identity collapse,
-  same-package unique) is COMPLETE for the HEAD resolution reuse.
+  same-package unique) is reusable for the HEAD resolution
+  save for ONE receipted divergence (N8):
+  `resolveSamePackageUnique`'s `compatibleSuperclassKind` pairs
+  the resolved match against the OCCURRENCE level — an
+  extends-arm rule that misfires on a legal interface HEAD
+  (javac resolves it; the adapter abstains — the safe
+  direction, receipted in §6 and pinned by P-q12/Q18).
 - **The `$`-form discipline is already landed for the DOTTED
   consult** (`resolveDotted` + `dottedFormOf`, lines ~2306/~2376):
   the containment chain joins NESTING levels with dots, each
@@ -208,31 +214,43 @@ head consult enters with the HEAD spelling, so a cyclic
 `noneOf()` (a provable miss — NOT an abstention, per the
 propagation rule), every on-demand package (the §2.1 view) that
 holds a TOP-LEVEL type named head is a candidate — resolved
-against the declared universe by `resolveDotted(pkg + "." + head)`
-with the accessibility gate (JLS 6.6.1/7.5.1: a package-private
-head cross-package errors the CU — the P-k22 gate reused, WIDENED
-to the head consult). Multiple DISTINCT candidate declarations ⇒
-ABSTAIN (javac ambiguity — R21-5); a declared-binary-only head
-(the package resolves, the type exists only as a classfile) ⇒
-ABSTAIN as PRESENT-BUT-UNENUMERABLE (the tail cannot be walked);
-an UNREADABLE binary probe ⇒ ABSTAIN (R10-7 — never prove). All
+against the declared universe by a COUNT-EXPOSING tri-state
+variant of the dotted consult (`resolveDottedDistinct` — the
+round-2 N1 fold: `resolveDotted` returns `null` for BOTH
+duplicates and misses at `:2329-2332`, erasing the distinction;
+the variant returns duplicates ⇒ terminal `abstainOf()`, one ⇒
+the hit, none ⇒ `noneOf()`), with the accessibility gate (JLS
+6.6.1/7.5.2: a package-private head cross-package errors the
+  CU — the P-k22 gate reused, WIDENED to the head consult).
+Multiple DISTINCT candidate declarations ⇒ ABSTAIN (javac
+ambiguity — R21-5); a declared-binary-only head (the package
+resolves, the type exists only as a classfile) ⇒ ABSTAIN as
+PRESENT-BUT-UNENUMERABLE (the tail cannot be walked); an
+UNREADABLE binary probe ⇒ ABSTAIN (R10-7 — never prove). All
 three are TERMINAL abstentions (the propagation rule).
 
 **(c) The PACKAGE reading.** If (a) and (b) are both `noneOf()`,
 the spelling may be package-qualified: resolve the FULL dotted
-spelling against the declared universe (`resolveDotted` — the
-`$`-form discipline: package verbatim, only nesting joins
-convert). JLS 6.5.2: a TYPE head beats a package reading, so (c)
-runs only after (a)/(b) miss cleanly. Duplicate full spellings ⇒
-ABSTAIN before any binary consult (R19-1). A declared-universe
-miss falls to the BINARY tri-state: a FOUND binary type matching
-the full spelling ⇒ ABSTAIN as present-but-unenumerable (its
-member tail cannot be walked from a classfile at this tier);
-UNREADABLE ⇒ ABSTAIN (R10-7); confirmed ABSENT ⇒ `noneOf()` (the
-miss is provable under a healthy universe — the health gate is
-consulted for the ABSENT-derived verdicts exactly as rung 3's M-2
-discipline; an unhealthy universe turns the provable miss into an
-ABSTAIN).
+spelling against the declared universe (`resolveDottedDistinct`
+— the same tri-state variant; the `$`-form discipline: package
+verbatim, only nesting joins convert). JLS 6.5.2: a TYPE head
+beats a package reading, so (c) runs only after (a)/(b) miss
+cleanly. Duplicate full spellings (INCLUDING the
+duplicate-across-two-files shape `resolveDotted` conflates with
+a miss) ⇒ ABSTAIN BEFORE `WildcardBinaryLookup` is touched
+(R19-1/R21-5) — the ordering is pinned by the observable: the
+duplicate cell's verdict is UNPROVABLE with NO
+`unreadable_binary_lookup` reason even when the fixture plants
+an unreadable binary entry the miss path would have probed (the
+round-2 N1 ordering contract; a post-binary abstention cannot
+suppress the reason). A declared-universe miss falls to the
+BINARY tri-state: a FOUND binary type matching the full spelling
+⇒ ABSTAIN as present-but-unenumerable (its member tail cannot be
+walked from a classfile at this tier); UNREADABLE ⇒ ABSTAIN
+(R10-7); confirmed ABSENT ⇒ `noneOf()` (the miss is provable
+under a healthy universe — the health gate is consulted for the
+ABSENT-derived verdicts exactly as rung 3's M-2 discipline; an
+unhealthy universe turns the provable miss into an ABSTAIN).
 
 **(d) The TAIL walk.** Given a resolved head declaration, each tail
 segment must name a DIRECT member type of the previous level —
@@ -282,25 +300,34 @@ abstention-guard position, `WildcardBindingSuppliers` gains:
   unresolvable prefix errors the import line and supplies nothing
   (closer to NON_TYPE), but collecting the reason is the safe
   direction — the divergence is registered in §6, not changed.
-- **the PACKAGE-ON-DEMAND consult** (`import p.*;` — JLS 7.5.1's
-  on-demand form; every on-demand package from the §2.1 view):
-  a DECLARED top-level type of the simple name in such a package ⇒
-  `on_demand_package_supplier:<p>`; a declared-binary hit ⇒ the
-  same reason (present-but-unenumerable is still a supplier —
-  javac would bind it ambiguously against the canonical wildcard);
-  an UNREADABLE probe ⇒ the reason (R10-7 — abstain, never prove);
-  confirmed ABSENT everywhere ⇒ nothing collected. Duplicate
-  on-demand prefixes (two packages both supplying) ⇒ the reasons
-  collect for BOTH (the ambiguity is javac's, the abstention rides
-  the marker). **The canonical exclusion is IDENTITY-BASED, never
-  package-based (the review round-1 M3 fold)**: a supplier
-  collects no reason only when the declaration it supplies IS the
-  one canonical declaration the wildcard would bind — a SECOND
-  canonical supplier (the jakarta+javax parity pair, both
-  on-demand-imported) is a javac ambiguity and BOTH suppliers
-  collect; the exclusion is computed per supplier against the
-  resolved declaration's identity, not against a package-name
-  set membership.
+- **the PACKAGE-ON-DEMAND consult** (`import p.*;` — JLS
+  **7.5.2**'s on-demand form; every on-demand package from the
+  §2.1 view): a DECLARED top-level type of the simple name in
+  such a package ⇒ `on_demand_package_supplier:<p>`; a
+  declared-binary hit ⇒ the same reason (present-but-unenumerable
+  is still a supplier — javac would bind it ambiguously against
+  the canonical wildcard); an UNREADABLE probe ⇒ the reason
+  (R10-7 — abstain, never prove); confirmed ABSENT everywhere ⇒
+  nothing collected. Duplicate on-demand prefixes (two packages
+  both supplying) ⇒ the reasons collect for BOTH (the ambiguity
+  is javac's, the abstention rides the marker). **The canonical
+  exclusion is IDENTITY-BASED, never package-based (the review
+  round-1 M3 fold, completed at round 2 N2 for the binary
+  arm)**: a supplier collects no reason only when what it
+  supplies IS the one binding the wildcard would make — a
+  DECLARED supplier whose resolved declaration identity equals
+  the canonical declaration the wildcard binds (the resolved
+  identity comparison); a BINARY supplier whose derived relative
+  path equals a canonical FQN's OWN classfile spelling (the
+  rung-5 P16 mirror, `binaryShadowVerdict:276-293` — the
+  canonical's own classfile is not a competitor, the landed
+  precedent). This is what keeps the flagship production shape
+  reachable: a jar-supplied canonical (jakarta.ws.rs.Path in a
+  dependency) never reasons against itself, so rung 8 CAN fire
+  (pinned by the canonical-in-jar cell). A SECOND supplier —
+  canonical or not — collects (the jakarta+javax parity pair,
+  both on-demand-imported, is javac-ambiguous: BOTH suppliers
+  reason).
 - **the binary tri-state and path derivation**: both consults
   consume `WildcardBinaryLookup`'s tri-state directly; no new
   binary machinery. The package supplier's binary probe derives
@@ -320,30 +347,50 @@ The `adjudicateRaw` stub tail (lines ~443–459) becomes:
 
 1. the T-5 static-on-demand reasons collect (unchanged);
 2. the §2.3 type-on-demand and package-on-demand reasons collect;
-3. **the gate consults TWO independent condition sets (the
-   review round-1 M1 fold)** — the reason slot ALONE is
-   insufficient: (i) the slot non-empty (entry-gate UNKNOWN,
-   malformed imports, conflicts, rung reasons), AND (ii) the
-   `clauseAbstained` boolean and the interleaved chain's
+3. **the gate consults THREE independent condition sets (the
+   round-1 M1 fold, extended at round 2 by N5)** — the reason
+   slot ALONE is insufficient: (i) the slot non-empty (entry-gate
+   UNKNOWN, malformed imports, conflicts, rung reasons), (ii)
+   the `clauseAbstained` boolean and the interleaved chain's
    abstain state (`chain.abstained()`), which NEVER enter the
    slot today (`adjudicateRaw` :380-381; the arm degrades only
    its own PROVEN at :393-398 — that degradation must extend to
-   the rung-8 exit). Either condition ⇒ the existing UNPROVABLE
-   abstention — the wrapper semantics are unchanged;
-4. **the block-local namesake sensor (the review round-1 M6
-   fold)**: at BODY occurrences a LOCAL class of the simple name
-   declared positionally before the occurrence inside an
-   enclosing block of the occurrence's method shadows the
-   wildcard (JLS 6.3/6.4.1: a local class outranks every import)
-   and NO landed value-lane rung senses it
-   (`namesakeDeclarations`'s K90 filter excludes locals
-   wholesale). The sensor reuses the extends-lane's
-   `blockLocalShadowBetween` scope machinery keyed on the
-   OCCURRENCE position (the innermost block open at the
-   occurrence; a local declared before it, in scope): a sensed
-   namesake ⇒ UNPROVABLE (the local binds); an unestablishable
-   block scope ⇒ UNPROVABLE likewise. The sensor runs ONLY at
-   this rung — definite exits and GROUP D hits never consult it;
+   the rung-8 exit), and (iii) THE UNRESOLVED-OWNER WINDOW: a
+   non-blank owner whose `declarationChain` is EMPTY or NULL
+   returns `CONTINUE` collecting nothing
+   (`interleavedOwnerChain`'s empty-chain path — the registered
+   #264 residual that was harmless only while the guard
+   abstained) — such a site's member/tp/inherited scopes were
+   never established, and a PROVEN over them would violate the
+   M2 principle; the window collects at the guard (or blocks the
+   PROVEN) until the chain is established. The anonymous-owner
+   and implicit-class residuals become RUNG-8-RELEVANT here (see
+   §6). Either condition ⇒ the existing UNPROVABLE abstention —
+   the wrapper semantics are unchanged;
+4. **the block-local namesake sensor (the round-1 M6 fold, its
+   round-2 N4 plumbing)**: at BODY occurrences a LOCAL class of
+   the simple name declared positionally before the occurrence
+   inside an enclosing block of the occurrence's method shadows
+   the wildcard (JLS 6.3/6.4.1) and NO landed value-lane rung
+   senses it (`namesakeDeclarations`'s K90 filter excludes
+   locals wholesale). **The occurrence's FILE OFFSET is new
+   plumbing** — `AnnotationOccurrence` carries no position
+   (`SourceMetadataScannerState.java:981`) and `Site.rawBlock`
+   has no base offset; the implementation carries the
+   occurrence's block-relative offset plus the block's base
+   (`classAnnotationBlock()` is a base-0 slice of
+   `structuralSource`, `SourceMetadataScannerState.java:735-737`;
+   `MethodInfo` carries `start/end` :753-760) through the Site,
+   and the sensor then reuses the extends-lane's
+   `blockLocalShadowBetween`/`innermostEnclosingBlock` scope
+   arithmetic keyed on that absolute position: a sensed namesake
+   (a local of the simple name in the innermost block open at
+   the occurrence, declared before it) ⇒ UNPROVABLE (the local
+   binds); an unestablishable block scope ⇒ UNPROVABLE likewise.
+   At CLASS-HEADER occurrences (`method == null`) the sensor
+   SKIPS — a local class is never in scope at a class header.
+   The sensor runs ONLY at this rung — definite exits and
+   GROUP D hits never consult it;
 5. **the baseline**: both gate conditions clear with a HEALTHY
    declared universe (`declaredUniverseHealthy`) ⇒
    `PROVEN_CANONICAL` — every rung proved the absence of every
@@ -393,18 +440,41 @@ flips the T-2 receipted import-based-definite pins).
 ## 3. Acceptance cells (RED first, then minimal GREEN)
 
 New test classes; existing cells are edited ONLY where this plan
-SANCTIONS the edit explicitly (the M4 fold): rung 8 correctly
-flips interim-pin cells that assert the stub abstention —
-`WildcardStaticImportKindGateTest
-.fieldOnlyStaticImportUnpoisonsTheGuardShape` (:149-166, the
-"guard abstains until T-6's PROVEN baseline" message included —
-the bot reads assertion messages for stale prose) flips to
-PROVEN_CANONICAL with EMPTY reasons, and the
-`GeneratedRouteMediaSurfaceMatrixTest` stub-abstention reference
-(:199-201) likewise; BOTH edits are receipted in the GREEN commit
-message as sanctioned interim-pin flips. Every OTHER existing
-cell must stay green untouched — a flip outside the sanctioned
-inventory is a defect, not a stale pin.
+SANCTIONS the edit explicitly (the M4 fold, COMPLETED at round 2
+N3): rung 8 correctly flips interim-pin cells that assert the
+stub abstention — the sanctioned inventory:
+
+1. `WildcardStaticImportKindGateTest
+   .fieldOnlyStaticImportUnpoisonsTheGuardShape` (:149-166) —
+   flips to PROVEN_CANONICAL with EMPTY reasons; the
+   "until T-6's PROVEN baseline" assertion message is refreshed
+   (the bot reads messages for stale prose).
+2. `GeneratedRouteMediaSurfaceMatrixTest` (:199-201) — the
+   stub-abstention reference flips likewise.
+3. `WildcardBinaryUniverseTest.canonicalBinaryIdentityIsNotAShadow`
+   (:796-843) — the seam arm's "at T-2 the guard abstains"
+   UNPROVABLE flips to PROVEN_CANONICAL; the route-observable
+   arm's abstention-marker code assertion updates.
+4. `WildcardSamePackageNamesakeTest
+   .canonicalSamePackageNamesakeIsNotAShadowAtTheSeam`
+   (:229-233) — the "at T-3 the guard abstains" UNPROVABLE flips
+   to PROVEN_CANONICAL.
+5. `WildcardStaticImportKindGateTest:2389` — PROSE-ONLY: a
+   "the guard abstains (T-6's baseline pending)" message on a
+   cell whose verdict STAYS UNPROVABLE (the supplier reason is
+   permanent) — the message is refreshed, the verdict is not
+   (the N9 fold).
+
+BEYOND the inventory: a COMPLETE pre-GREEN audit of every
+fall-through UNPROVABLE/marker pin across the wildcard suites
+(`WildcardBinaryUniverseTest`, `WildcardSamePackageNamesakeTest`,
+`WildcardStaticImportKindGateTest`, `WildcardInheritedMemberRungTest`,
+`WildcardBindingSkeletonTest`, `GeneratedRouteMediaSurfaceMatrixTest`,
+the SpringData/Entrypoint ladder families), each cell
+dispositioned FLIPS/STAYS with its discriminating fact (a
+collected reason, an unhealthy fixture, or competitor-free).
+Cells outside the audit's flip list that flip at GREEN are
+DEFECTS — missing competitor consults, not stale pins.
 
 **`WildcardQualifiedNameResolutionTest`** (the extends-arm
 qualification; asserts over `fullUniverseTypeFile`, the
@@ -486,7 +556,10 @@ qualification; asserts over `fullUniverseTypeFile`, the
   namesake anywhere, healthy universe ⇒ PROVEN_CANONICAL, the
   wildcard-bound value TRUSTED, NO marker (the ladder's first
   fully-definite fall-through exit — the tier's ONE true RED
-  cell).
+  cell). The CANONICAL-IN-JAR variant (the N2 flagship shape: a
+  dependency-jar-supplied canonical classfile) reaches the same
+  PROVEN — the identity exclusion keeps the canonical's own
+  classfile from reasoning against itself.
 - Q13 **the rung-8 gate**: the same shape with a clause abstention
   / an inherited-set abstention / a supplier reason / an
   entry-gate UNKNOWN — UNPROVABLE, never PROVEN (each degradation
@@ -496,11 +569,17 @@ qualification; asserts over `fullUniverseTypeFile`, the
   the slot — the M1 observable contract). POST-GREEN
   anti-regression cells (m11): they ride the Q12 GREEN/EVIDENCE
   commits, not their own RED.
-- Q13b **the block-local namesake sensor (M6)**: a local class of
-  the simple name declared before the occurrence in the same
+- Q13b **the block-local namesake sensor (M6/N4)**: a local class
+  of the simple name declared before the occurrence in the same
   method — UNPROVABLE with the marker (the local binds); declared
   AFTER the occurrence, in a different method, or in a closed
-  block — PROVEN_CANONICAL stands (the scope boundary, JLS 6.3).
+  block — PROVEN_CANONICAL stands (the scope boundary, JLS 6.3);
+  a CLASS-HEADER occurrence beside a method-local namesake —
+  PROVEN_CANONICAL (never in scope at the header).
+- Q13c **the unresolved-owner gate (N5)**: a site whose owner
+  resolves to an EMPTY/NULL declaration chain (the
+  unresolved-owner window) — UNPROVABLE at the guard, never
+  PROVEN.
 - Q14 **the unhealthy-walk clear window closure** (register
   item 1): the decoy fixture — a rung-4 clear computed over a
   missing declared root that hides a second same-package namesake
@@ -524,6 +603,17 @@ qualification; asserts over `fullUniverseTypeFile`, the
   package simultaneously (JLS 6.5.2's type-beats-package rule —
   the TYPE reading wins); own package on-demand-imported × a
   same-package head (sound only under the M2 propagation rule).
+- Q18 **the round-2 cells**: the duplicate-across-two-files HEAD
+  (two files textually declaring the same dotted head — the N1
+  count-exposure shape abstains, never reads as a package-miss);
+  the INTERFACE head (a same-package interface head of a class
+  extends clause — the N8 kind-gate divergence receipt:
+  `resolveSamePackageUnique`'s `compatibleSuperclassKind` misfires
+  on head consults, the abstention is the receipted safe
+  direction at this tier); the duplicate-full-spelling ORDERING
+  pin (the duplicate abstains with NO `unreadable_binary_lookup`
+  reason even beside a planted unreadable entry — the N1
+  before-binary contract).
 
 Method-name ownership (cell → test method, the plan's own
 numbering is the commit split):
@@ -535,31 +625,38 @@ numbering is the commit split):
   samePackageHeadUnique, samePackageHeadAmbiguityAbstains,
   onDemandHeadMultiSegment, onDemandHeadPackagePrivateAbstains,
   onDemandHeadBinaryAbstains, onDemandHeadAmbiguousAbstains,
+  onDemandHeadDuplicateAcrossFilesAbstains,
+  interfaceHeadKindGateDivergenceAbstains,
   singleTypeImportHeadBeatsOnDemandHead,
   headNamingTypeAndPackageBindsType,
   ownPackageOnDemandWithSamePackageHead,
   headAbstainShortCircuitsPackageReading,
   packageReadingResolves, duplicateFullSpellingAbstains,
+  duplicateFullSpellingAbstainsBeforeBinaryLookup,
   packageReadingBinaryFoundAbstains, packageReadingBinaryUnreadableAbstains,
   packageReadingAbsentHealthyNone, packageReadingAbsentUnhealthyAbstains,
   tailMissingAbstains, tailThroughLocalAbstains, tailMultiLevelResolves,
   tailDirectMembershipCollision, literalDollarPackagePreserved,
   literalDollarSimpleOnly, p18DottedNeverNamesLiteralDollar,
   r20ReverseCollisionBindsPositionally, typeParameterHeadAbstains}`
-- Q9..Q17 → `WildcardOnDemandSupplierRungTest
+- Q9..Q18 → `WildcardOnDemandSupplierRungTest
   .{onDemandViewAgreesWithLegacyNonStatic, onDemandViewExcludesStaticForm,
   onDemandViewWhitespaceDots, onDemandViewOneSegmentPackage,
   onDemandViewDeepDotted, onDemandViewDeduplicated,
   typeOnDemandSupplierReason, typeOnDemandInaccessibleSuppliesNothing,
   typeOnDemandFieldNamesakeSuppliesNothing, packageOnDemandSupplierReason,
   identityExcludedSupplierNeverReasons, canonicalParityPairCollectsBoth,
+  canonicalInJarNeverReasonsAgainstItself,
   packageOnDemandBinarySupplierReason, packageOnDemandUnreadableReason,
   packageOnDemandAbsentNoReason, literalDollarSupplierPackagePath,
   duplicateOnDemandPrefixesCollectBoth, provenBaselineNoCompetitor,
-  gateClauseAbstentionBlocksProven, gateInheritedAbstentionBlocksProven,
-  gateSupplierReasonBlocksProven, gateEntryUnknownBlocksProven,
+  provenBaselineCanonicalInJar, gateClauseAbstentionBlocksProven,
+  gateInheritedAbstentionBlocksProven, gateSupplierReasonBlocksProven,
+  gateEntryUnknownBlocksProven, gateUnresolvedOwnerBlocksProven,
   blockLocalNamesakeBlocksProven, blockLocalOutOfScopeStillProven,
+  blockLocalOutOfScopeAtHeaderStillProven,
   unhealthyWalkDecoyBlocksProven, rungFourShadowedUnhealthyStaysDefinite,
+  rungFivePositiveShadowedUnhealthyStaysDefinite,
   importBasedDefiniteUnhealthyStaysDefinite}`
 
 The seam-level helper cells (the §2.1 view) pin
@@ -604,6 +701,14 @@ GREEN:
   deep-dotted unterminated adversarial input (the REVIEW_320
   probe discipline — possessive failure is linear; run the
   N=1000/N=2000 timing probe, not just the accept cases).
+- P-q11 the two-wildcard parity shape (the N10 fold): `import
+  jakarta.ws.rs.*; import javax.ws.rs.*;` over a `@Path` site —
+  javac errors "reference to Path is ambiguous" (the Q10 parity
+  cell's ground truth; P-q8's single-vs-wildcard shape stays).
+- P-q12 the interface-head divergence (the N8 ground truth):
+  `class U extends H.Tail` with same-package `interface H` —
+  javac RESOLVES the head (exit 0), the adapter abstains; the
+  receipt records the safe-direction divergence.
 
 Boundary probes for every new substring/indexOf arithmetic
 (AGENTS): empty package (default package + `import` impossible —
@@ -664,7 +769,17 @@ package's bare `Path.class` — the m10 fold).
   a local captured by a LAMBDA or anonymous class body inside
   that band is out of the positional model and stays receipted
   fail-closed via the band's abstention on unestablishable
-  scopes, not a new consult).
+  scopes, not a new consult); the INTERFACE-head kind-gate
+  divergence (N8: `resolveSamePackageUnique`'s
+  `compatibleSuperclassKind` pairs the HEAD against the
+  occurrence level — a legal interface head of a class extends
+  clause abstains where javac resolves; the safe direction,
+  receipted by P-q12/Q18, closed by a head-vs-tail kind-gate
+  split in a follow-up if a real codebase produces the shape);
+  the ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
+  RUNG-8-RELEVANT (N5: the unresolved-owner gate abstains them —
+  the previously marker-only residuals now gate the PROVEN; the
+  underlying chain-establishment fixes stay registered on #264).
 
 ## 7. Risks / confidence
 
@@ -787,4 +902,58 @@ the `static.P` capture).
   re-confirm at the EVIDENCE commit.
 - **i13 (Q5 pins nothing at the lane) — FOLDED**: Q5 asserts at
   the seam, stated in the cell.
+
+## 9. The adversarial PLAN review ROUND 2 (subagent, at acf69ae3) — the resolution rows
+
+Verdict of record: "9/13 folds closed; 4 half-closed hiding 3 new
+MAJORs; 5 fresh MAJORs; implementable as written: NO; confidence
+92%." All N-findings verified against the code before folding
+(N1: `resolveDotted:2329-2332` read — duplicates and misses both
+`null`; N2: the jar-canonical shape and the rung-5 P16 mirror
+`binaryShadowVerdict:276-293` read; N3: the two flip cells read
+in full; N4: `AnnotationOccurrence`'s position-less record and
+`classAnnotationBlock`'s base-0 slice read; N5:
+`interleavedOwnerChain`'s empty-chain CONTINUE read).
+
+- **N1 (resolveDotted erases duplicate-vs-miss) — FOLDED**: §2.2
+  (b)/(c) name the count-exposing `resolveDottedDistinct`
+  variant; Q18 pins the duplicate-across-files head and the
+  before-binary ordering contract (no `unreadable_binary_lookup`
+  reason beside a planted unreadable entry).
+- **N2 (identity exclusion undefined for binary suppliers) —
+  FOLDED**: §2.3's exclusion gains the binary-identity rule (the
+  rung-5 P16 mirror); the canonical-in-jar PROVEN cell lands
+  (`provenBaselineCanonicalInJar`,
+  `canonicalInJarNeverReasonsAgainstItself`).
+- **N3 (sanctioned inventory incomplete) — FOLDED**: §3's
+  inventory now carries five entries (the two confirmed flips,
+  the two round-2 flips, the :2389 prose-only refresh) plus the
+  mandatory COMPLETE pre-GREEN audit directive with the
+  flips-are-defects-outside-the-list rule.
+- **N4 (occurrence position does not exist in the inputs) —
+  FOLDED**: §2.4 step 4 specifies the plumbing (block-relative
+  offset + block base through the Site;
+  `classAnnotationBlock`'s base-0 slice, `MethodInfo`'s
+  start/end) and the header-skip rule; Q13b gains the
+  header-variant cell.
+- **N5 (unresolved-owner window reaches rung 8) — FOLDED**: §2.4
+  step 3 gains condition (iii) — the empty/NULL chain collects
+  at the guard; `gateUnresolvedOwnerBlocksProven` cell; §6
+  receipts the anonymous-owner/implicit-class rung-8 relevance.
+- **N6 (wrong JLS cites at the sibling sites) — FOLDED**: both
+  remaining 7.5.1 cites corrected to 7.5.2.
+- **N7 (Q16 rung-5 half orphan) — FOLDED**:
+  `rungFivePositiveShadowedUnhealthyStaysDefinite` added.
+- **N8 (interface-head kind-gate divergence) — FOLDED**: §1's
+  "COMPLETE" claim corrected; §6 receipt; P-q12 + Q18
+  `interfaceHeadKindGateDivergenceAbstains` cell.
+- **N9 (stale :2389 assertion message) — FOLDED**: §3 inventory
+  entry 5 (prose-only refresh).
+- **N10 (no parity probe) — FOLDED**: P-q11.
+
+Round-2's own reserve (the N3 full-flip inventory sampled, not
+completed) is discharged by §3's mandatory COMPLETE pre-GREEN
+audit — the audit is a plan step with a receipt, not a
+round-3 obligation.
+
 
