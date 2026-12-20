@@ -1174,12 +1174,12 @@ final class WildcardStaticImportKindGateTest {
 
   /**
    * Cell 16i (the no-regression pin on the R-k27 fold): the
-   * initializer's GENUINE type-argument scope —
-   * `new HashMap&lt;String, Integer&gt;()` after `=` — keeps its
-   * comma shielded (the `&lt;` follows the `new`-keyword'd type
-   * name), so Path's segment still starts at its own comma and
-   * the field qualifies ⇒ NON_TYPE ⇒ PROVEN. GREEN at the fold
-   * head and after.
+   * initializer's GENUINE type-argument scope — the QUALIFIED
+   * `new java.util.HashMap&lt;String, Integer&gt;()` after `=` — keeps
+   * its comma shielded (the `&lt;` follows the `new`-keyword'd,
+   * possibly dotted type name — the 11b backward walk), so Path's
+   * segment still starts at its own comma and the field qualifies
+   * ⇒ NON_TYPE ⇒ PROVEN. GREEN at the fold head and after.
    */
   @Test
   void initializerGenericsKeepTheirCommaShielded() throws IOException {

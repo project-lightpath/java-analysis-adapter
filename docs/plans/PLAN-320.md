@@ -1601,14 +1601,17 @@ depth-zero `=` yet — the declared type's own arguments), or (c)
 `Collections.<String>emptyList()`) or an identifier that follows
 the `new` keyword (generic instance creation,
 `new HashMap<String, Integer>()`); every other expression `<` is
-a comparison and the following comma splits. Residual (fail-closed
-receipt): an initializer's METHOD-ARGUMENT generics inside parens
-were already paren-shielded; a `<`-`>` pair in an initializer with
-neither the `new` nor the `.` shape (a comparison chain
-`a < b > c` — legal only as two comparisons, both correctly
-unopened; cast generics are paren-shielded) is the only
-constructible ambiguity class, and both readings reject through
-the segment's `=`/`(` guard when wrong — decline direction.
+a comparison and the following comma splits. Residual (re-receipted
+at the 11b fold): an initializer's METHOD-ARGUMENT generics inside
+parens were already paren-shielded; the QUALIFIED constructor's
+type arguments open through the 11b backward walk (cell 16k — the
+11-fold form was a run-verified FALSE DEFINITIVE, now closed); the
+surviving ambiguity classes are METHOD REFERENCES
+(`Holder<String, Path>::make` — the `::`-preceded argument list
+never opens; both readings reject fail-closed, adversarially
+probed) and the invalid-Java type-args-on-a-later-declarator shape
+(unreachable in compiling code — JLS 8.3, one type per declarator
+statement).
 
 **Coverage map (observed):** D: the bot's exact shape (plus the
 identifier-operand arm) — the comma after `1 < 2` starts Path's
@@ -1628,3 +1631,21 @@ the clause turns the nested generic's mid-list sibling argument —
 DEFINITIVE, PROVEN_CANONICAL observed with the clause deleted;
 ground truth P-k37: javac errors `cannot find symbol: static
 Path`) | UNPROVABLE + the kind reason, green with the clause.
+D-fresh-eyes-P24: the QUALIFIED generic constructor —
+`new other.Triple<String, Path, String>(), unused` — its
+type-argument `<` follows a dotted name the helper must walk back
+to `new`, or the mid-list comma mis-splits and the TYPE ARGUMENT
+reads as a declarator (a run-verified FALSE DEFINITE at the 11-fold
+head) | the qualified-name backward walk in
+`opensTypeArgumentScopeInExpression` | cell 16k + the 13-shape
+jshell reflection probe (qualified, spaced-dot, simple ctor,
+dot-preceded invocation open; every comparison operand class and
+the `renew`/`x.renewer` keyword boundaries do not) | UNPROVABLE +
+the kind reason, green at the fold. Residual, re-receipted: the
+11-fold's "both readings reject" claim was FALSE for the P24
+class before 11b — the surviving residual is METHOD REFERENCES
+(`Holder<String, Path>::make` — the `::`-preceded argument list
+never opens, both readings reject fail-closed per the adversarial
+round's probes) and the invalid-Java type-args-on-a-later-
+declarator shape (unreachable in compiling code — JLS 8.3, one
+type per declarator statement).
