@@ -607,13 +607,37 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   sealed. Preserve the existing SHADOWED result for Base.Path."
   Probe R351-T1 (probes21-t1, exit 0): `non-sealed class Usage
   extends Base implements I{}` + `sealed interface I permits
-  Usage{}` COMPILES. Fix: when the occurrence carries `non-sealed`
-  and the EXTENDS target is not sealed, parse the occurrence
-  header's implements clause and resolve each name (the walk entry's
-  guard set); ANY resolved sealed direct superinterface satisfies
-  the gate; none sealed (or no implements) rejects; an abstaining
-  implements name fails CLOSED (javac errors unresolvable imports
-  anyway).
+  Usage{}` COMPILES. Fix, with the round-2 review's three
+  load-bearing details: (i) the occurrence header is the
+  COMMENT-STRIPPED, literal-masked `headerAtDeclaration` read at the
+  occurrence declaration's start (the siblingNamingKind discipline —
+  an unstripped header lets an in-comment `implements` mis-slice);
+  (ii) THREADING: `edgeKindPermitsAdmit` gains the `Set<String>
+  inProgress` parameter (both callers hold one — firstNameVerdict
+  and enclosingInheritedScopeType), and the implements names resolve
+  via the FIVE-argument `fullUniverseTypeFile` — never the 4-arg
+  wrapper; the pre-existing 4-arg extends-superclass resolution at
+  firstNameVerdict is LEFT AS-IS (receipted: switching it is a
+  behavior-change beyond this finding's scope, registered on #264
+  as a follow-up); (iii) RATIONALE CORRECTED: an abstaining
+  implements name fails CLOSED not because "javac errors
+  unresolvable imports" (qualified implements names like
+  `implements Top.I` are legal, resolvable javac input — the
+  abstention is our T-4 qualified-spelling boundary, WBU's interim
+  rule) but because the sealed-ness of that supertype is
+  unestablishable — fail-closed; the over-decline is the receipted
+  manifestation of the #264 qualified-implements residual. The
+  sealed check on a resolved superinterface is
+  `superclassIsSealed(commentStrippedPrefix(resolvedI.file(),
+  resolvedI.declarationStart()))` with the kind gate (an
+  `implements SomeSealedCLASS` illegal pairing must not satisfy —
+  the entrySupertypeNamesHeader pairing rule applies). RESIDUAL
+  receipted: the superinterface's own permits list is NOT consulted
+  (only its sealed modifier) — a non-sealed occurrence extending a
+  sealed superinterface whose permits list excludes it is caught by
+  the EXTENDS-side permits gate only for the extends target; the
+  implements-side occurrence-permits check stays out of scope,
+  #264.
 - **D3-T2 (#4994040687, sibling lexical resolution) — FIX.**
   Requirement (Prompt): "resolve each sibling's superclass using
   lexical name resolution before applying either admission
@@ -621,49 +645,84 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   declaration even when the superclass spelling matches. Continue
   rejecting unmodified siblings that actually extend the sealed
   declaration." Probe R351-T2 (probes21-t2, exit 0): the Holder
-  shape COMPILES. Fix: `everyNamingSiblingAdmits` resolves the
-  sibling's matched clause name (the 5-arg fullUniverseTypeFile at
-  the sibling's level, the walk entry's guard set) and compares
-  declaration identity with the sealed superclass — SAME ⇒ apply
-  the admission predicate; a DIFFERENT declaration or an UNRESOLVABLE
-  name (a classpath Base javac binds) ⇒ EXCLUDE (the sibling does
-  not extend the sealed declaration); an ABSTAINING resolution ⇒
-  keep flipping (fail-closed, receipted). Kind-ILLEGAL namings and
-  local/anonymous-contained namers flip without resolution (javac
+  shape COMPILES. Fix with the OUTCOME TAXONOMY (the round-2
+  review's requirement): `everyNamingSiblingAdmits` resolves the
+  sibling's matched clause name via the 5-arg fullUniverseTypeFile
+  at the sibling's level (the walk entry's guard set, threaded
+  through edgeKindPermitsAdmit → sealedPermitsOccurrence → the
+  sweep) and maps: RESOLVED-SAME (identity equals the sealed
+  declaration) ⇒ apply the admission predicate;
+  RESOLVED-DIFFERENT ⇒ EXCLUDE; NONEOF (confident not-in-declared-
+  universe — the classpath shape) ⇒ EXCLUDE; ABSTAIN ⇒ keep
+  flipping (fail-closed). FACT-CITED ROW (probes25-t2q): the
+  QUALIFIED-spelling sibling (`class Other extends demo.Base{}`
+  beside the sealed demo.Base) is javac-REJECTED ("sealed,
+  non-sealed or final modifiers expected") — the qualified spelling
+  names the sealed declaration, and our resolver ABSTAINS on it
+  (the T-4 boundary), so abstain⇒flip is javac-correct: NOT a
+  residual, a pinned arm. Kind-ILLEGAL namings and local/
+  anonymous-contained namers flip WITHOUT resolution (javac
   parse/kind errors and the canonical-name bar are
-  resolution-independent); a local sibling's resolution that DOES
-  hit the sealed declaration still flips. The D2c item-(i) residual
-  registration on #264 is CLOSED by this fix.
+  resolution-independent); a local sibling whose resolution DOES
+  hit the sealed declaration still flips. The Issue's
+  explicit-permits hypothetical ("with explicit `permits Usage`,
+  the same scan rejects Other as unlisted") is a REQUIREMENT ROW:
+  post-fix, the Holder.Other sibling (resolving to Holder.Base) is
+  EXCLUDED from the reverse coverage and the explicit list
+  admits. The D2c item-(i) residual on #264 is CLOSED by this fix.
 - **D3-T3 (#4994040689, entry accessibility) — FIX.** Requirement
   (Prompt): "check whether each candidate is accessible from the
   sealed declaration's scope before accepting it... ensure an
   inaccessible private member cannot produce a SHADOWED result."
   Probe: probes19-i2 ("Top.Usage has private access"). Fix: after
-  the candidate match, `InheritedSuperclassResolution.
-  isInheritedIntoPackage` gates the entry (private ⇒ reject; the
-  plan's cited precedent). RESIDUAL receipted: a sealed declaration
-  NESTED in the same enclosing class as a private member entry is
-  javac-accessible but not modeled by the package-level consult —
-  registered on #264 (replaces D2c item (iii)).
+  the candidate match in `permitsEntryIdentity`,
+  `InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
+  candidateFile, memberType, sealedDeclarationFile.packageName())`
+  gates the entry — the CANDIDATE's file is the superclass side and
+  the SEALED DECLARATION's package the subclass side (the round-2
+  review's side-naming); private ⇒ reject (identity null rejects
+  the whole list, closing the anyMatch leak). Controls: the
+  accessible-member arms (cells 21/29) plus a PROTECTED-member
+  control arm (the round-2 review's pin). RESIDUAL receipted: a
+  sealed declaration NESTED in the same enclosing class as a
+  private member entry is javac-accessible but not modeled by the
+  package-level consult — #264 (replaces D2c item (iii)).
 - **D3-T4 (#4994040694, entry supertype resolution) — FIX.**
   Requirement (Prompt core): resolve the entry's supertype identity
   before accepting. Probe R351-T4 (probes21-t4): `permits Usage,
   Top.Other` with Top.Other extending the nested Top.Base draws
-  "invalid permits clause". Fix: `permitsEntryIdentity` resolves the
-  candidate's matched clause name at the candidate's level and
-  compares identity with the sealed superclass; SAME ⇒ admit,
-  different ⇒ reject; abstaining ⇒ reject (fail-closed, the r13-b
-  precedent). The D2c item-(ii) registration on #264 is CLOSED by
-  this fix.
-- **D3-T5 (#4994074082, `permits permits.Usage` entry) — REFUTED.**
-  The bot's claim ("The package identifier is legal") is refuted by
-  javac itself: probes22-t5 — ALL types in package `permits`, entry
-  `permits permits.Usage{}` draws "invalid permits clause" AT THE
-  ENTRY (javac's parser treats the entry-position `permits` token as
-  the contextual keyword; a permits ENTRY may not begin with the
-  identifier `permits`). Our rejection is javac-correct;
-  NOT-APPLICABLE row with the receipt. The probes19-i1 control (the
-  implements-position type name) is unaffected.
+  "invalid permits clause". Fix with the THREADING RECIPE (the
+  round-2 review's finding 4): the walk entry's guard set threads
+  edgeKindPermitsAdmit → sealedPermitsOccurrence →
+  permitsListAdmits → permitsEntryIdentity, and the candidate's
+  matched clause name resolves via the 5-arg fullUniverseTypeFile
+  at the candidate's level; identity SAME as the sealed declaration
+  ⇒ admit, different ⇒ reject, abstaining/noneOf ⇒ reject
+  (fail-closed, the r13-b precedent). The qualified-spelling entry
+  (`extends demo.Base` naming the sealed declaration directly)
+  abstains in the resolver ⇒ reject — over-decline, the SAME #264
+  qualified-spelling residual family as T1's (iii) and T2's
+  t2q fact row; receipted. The D2c item-(ii) registration on #264
+  is CLOSED by this fix.
+- **D3-T5 (#4994074082, `permits permits.Usage` entry) — FIX
+  (reclassified; the round-1 plan review refuted my refutation).**
+  My probes22-t5 "invalid permits clause" receipt was a CONFOUND: the
+  fixture's Usage did NOT extend Base, so the error was the r13-b
+  direct-subtype rejection, not the entry spelling. probes24-t5 (the
+  corrected shape — all types in package `permits`, entry
+  `permits permits.Usage`, Usage extends Base): COMPILES, exit 0;
+  the keyword-position control `permits.Base2` still rejects
+  (probes24-t5b: "<identifier> expected"). Fix: the type-name
+  exemption EXTENDS to the permits-ENTRY slice — a boundary-clean
+  `permits` token strictly AFTER the real clause keyword
+  (realPermitsIndex) with a `.` follower is a qualified entry name,
+  never a keyword; the keyword-position dot follower (before any
+  entry, cell 31 arm 4) stays malformed. RED cell: the
+  probes24-t5 shape flips UNPROVABLE→SHADOWED; boundary probes: the
+  entry at the exact clause-keyword end, a qualified FIRST entry,
+  and the empty-entry slice. The probes22 receipt is corrected in
+  this paragraph (a false receipt is a process defect — the confound
+  is named).
 - **D3-T6 (#4994074085, annotation arguments in the modifier
   window) — FIX.** Requirement (Prompt): "annotation arguments are
   excluded before modifier tokens are identified; do not restore
@@ -671,12 +730,50 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
   the window remains isolated from preceding declarations." Probe
   R351-T6 (probes22-t6, exit 0): `@interface Mark{int sealed();}` +
   `@Mark(sealed = 1)\nclass Base{}` COMPILES (Base is NOT sealed).
-  Fix: `commentStrippedPrefix` adds the annotation-argument mask
-  (maskAnnotationArguments(maskStringLiterals(stripComments(...))),
-  the AutoAddScopeTypesScanning chain order) — every modifier read
-  shares the one helper (the sibling sweep is complete by
-  construction). This also closes the round-1 reply's receipted
-  same-line-annotation exposure.
+  Boundary probe probes25-t6b: `@Mark(sealed = {1})` before a
+  MODIFIED occurrence COMPILES — the window must keep reading the
+  real modifier. Fix (merged with T7): `declarationPrefix` computes
+  its boundaries over the fully masked source — stripComments →
+  maskStringLiterals → maskAnnotationArguments (all offset-
+  preserving; TextLayer07:129 is package-private static, preserves
+  newlines inside masked args per lines 188-191, and blanks only
+  the paren region of ARG-BEARING annotations per lines 179-184, so
+  `@Deprecated final class` keeps its real modifier) — an
+  annotation-array `}` never cuts the window and the returned window
+  is the masked text (T6's arg exclusion falls out; the probes25-t6b
+  shape's `final` survives). `commentStrippedPrefix` delegates to
+  the one helper (the sibling sweep is complete by construction:
+  all six modifier reads share it). RESIDUAL receipted: an
+  annotation TYPE named `sealed` (`@sealed class X`) is
+  token-locally indistinguishable — #264.
+
+- **D3-T7 (#4994342069, annotation-array braces in the prefix window)
+  — FIX.** Requirement (Prompt): "distinguish annotation-array
+  closing delimiters from declaration boundaries, so it retains
+  preceding modifiers such as `final`, including across line
+  breaks. Preserve the plain-sibling rejection." Fix (merged with
+  T6): `declarationPrefix` computes its boundaries over the fully
+  masked source — stripComments → maskStringLiterals →
+  maskAnnotationArguments (all offset-preserving) — so an
+  annotation-array `}` never cuts the window, and the returned
+  window is the masked text (T6's arg exclusion falls out). The
+  class-body `}` of a preceding declaration stays a real boundary
+  (the bleed control holds). RESIDUAL receipted: an annotation TYPE
+  named `sealed` (`@sealed class X`) is token-locally
+  indistinguishable — #264.
+- **D3-T8 (#4994342075, back-edge kind validation) — FIX.**
+  Requirement (Prompt): "validate the resolved target kind before
+  clearing the cycle check: return UNPROVABLE when the target is a
+  class, preserve SHADOWED for an interface target, and retain
+  rejection when the resolved identity is the occurrence itself."
+  Probe R351-T8 (probes23): the bot's shape — `interface Base
+  extends Usage` with Usage an imported CLASS — javac: "interface
+  expected here" / "no interface expected here". Fix: after the
+  identity consult in `cyclicPairWithOccurrence` clears the cycle,
+  the kind pairing between the SUPERCLASS's kind and the back-edge
+  target's kind gates: incompatible ⇒ cyclic-UNPROVABLE
+  (fail-closed over the error-typed edge); compatible-and-different
+  ⇒ not cyclic (the javac-correct continue).
 
 **Coverage map** (location/result filled before the push):
 
@@ -684,17 +781,28 @@ pinned javac 17.0.21.1+2 (probes21/probes22).
 |---|---|---|---|
 | T1 extends+implements sealed consult | edgeKindPermitsAdmit | R351-T1 cell arm | (pending) |
 | T1 none-sealed rejection preserved | edgeKindPermitsAdmit | cell 27 arm 1 | (pending) |
+| T1 comment-stripped occurrence header | edgeKindPermitsAdmit | cell 31 arm 3 (the comment-prefix discipline) | (pending) |
+| T1 qualified implements abstains fail-closed | edgeKindPermitsAdmit | #264 qualified-spelling residual row | (pending) |
 | T2 different-declaration sibling excluded | everyNamingSiblingAdmits | R351-T2 cell arm | (pending) |
 | T2 same-declaration sibling still rejected | everyNamingSiblingAdmits | cell 28 arm 1 | (pending) |
-| T2 abstaining resolution flips (receipted) | everyNamingSiblingAdmits | javadoc + #264 | (pending) |
+| T2 noneOf (classpath) sibling excluded | everyNamingSiblingAdmits | taxonomy row, javadoc | (pending) |
+| T2 abstaining resolution flips | everyNamingSiblingAdmits | probes25-t2q cell arm (the qualified spelling) | (pending) |
+| T2 explicit-permits hypothetical (Other excluded, list admits) | explicitPermitsCoverSiblings | the Issue's `permits Usage` shape cell arm | (pending) |
 | T3 private entry rejects | permitsEntryIdentity | probes19-i2 cell arm | (pending) |
 | T3 accessible-member control preserved | permitsEntryIdentity | cell 29 arms 1/2 | (pending) |
+| T3 protected-member control | permitsEntryIdentity | new arm | (pending) |
 | T4 nested-Base entry rejects | permitsEntryIdentity | R351-T4 cell arm | (pending) |
 | T4 direct-subtype control preserved | permitsEntryIdentity | cell 21/29 arms | (pending) |
-| T5 `permits permits.Usage` | malformedPermitsIndex | probes22-t5 refutation | (pending) |
-| T6 annotation-arg exclusion | commentStrippedPrefix | R351-T6 cell arm | (pending) |
+| T4 qualified-spelling entry over-decline receipted | permitsEntryIdentity | #264 qualified-spelling residual row | (pending) |
+| T5 `permits permits.Usage` admits | malformedPermitsIndex/inTypeNameSlice | probes24-t5 cell arm (RED) | (pending) |
+| T5 keyword-position `permits.Base2` still rejects | malformedPermitsIndex | cell 31 arm 4 | (pending) |
+| T5 entry-at-clause-end boundary | inTypeNameSlice | boundary probe arm | (pending) |
+| T6 annotation-arg exclusion | declarationPrefix/commentStrippedPrefix | R351-T6 cell arm | (pending) |
+| T6 array-arg modifier survives (T7) | declarationPrefix | probes25-t6b cell arm | (pending) |
 | T6 multiline modifier preserved | declarationPrefix | cell 31 arms 6a/6b | (pending) |
 | T6 preceding-declaration isolation | declarationPrefix | cell 31 arm 6b | (pending) |
+| T7 `final @SuppressWarnings({...})` window | declarationPrefix | R5a cell arm (RED) | (pending) |
+| T8 back-edge kind validation | cyclicPairWithOccurrence | R351-T8 cell arms (class reject / interface SHADOWED / occurrence reject) | (pending) |
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
