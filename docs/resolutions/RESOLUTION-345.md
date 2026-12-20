@@ -12,12 +12,18 @@ first.
 
 ## Gates
 
-All three exit 0 on the final tree under the pinned JDKs (receipts in
-PLAN-345; latest: tree @ 542e862b — adapter-test 2409+1+335 zero
-failures, java-lint 0 new findings, adapter-coverage floor met with the
-java25 lane's 14 cells green). The builder ran all three; the reviewer
+HISTORICAL receipts (the pre-merge fold tree @ 542e862b): all three exit
+0 under the pinned JDKs — adapter-test 2409+1+335 zero failures,
+java-lint 0 new findings, adapter-coverage floor met with the java25
+lane's 14 cells green; the builder ran all three and the reviewer
 re-verified compilation + 12 filtered cells (k341–k363 family, k364) —
-11 run / 0 fail and 1 run / 0 fail respectively.
+11 run / 0 fail and 1 run / 0 fail respectively (receipts in PLAN-345).
+The FINAL gate receipt is the origin/main merge @ 1cfc22a3 (on the
+remote; the first validation of the #340 work with main's #343/#348
+together): adapter-test 2455+1+335 zero failures, java-lint 0 new
+findings (31 baseline findings allowed, 2 resolved), adapter-coverage
+floor met with the java25 lane's 14 cells green and both class-id
+digest guards passing.
 
 ## Review verdict (independent adversarial reviewer, GLM 5.3 high, 2026-12-18)
 
