@@ -1,0 +1,9 @@
+# CodeRabbit configuration.
+# Automatic Approvals: request changes for blocking findings, and on each
+# review of a new commit resolve only the threads the changes addressed
+# (unaddressed threads stay open). Approval additionally requires all
+# required threads resolved, the latest commit reviewed, and checks green.
+# See docs.coderabbit.ai/pr-reviews/automatic-approvals.
+reviews:
+  auto_approvals:
+    enabled: true
