@@ -743,6 +743,57 @@ final class WildcardBindingUniverse {
         && Character.isJavaIdentifierStart(header.charAt(after));
   }
 
+  /** The extends and implements clause spans of a stripped header. */
+  private record TypeSlices(int extendsEnd, int implementsEnd) {}
+
+  /**
+   * The TYPE-NAME slices of a stripped header (the CodeRabbit
+   * round-2 implements-slice exemption, the PMD-forced extraction):
+   * a {@code permits.X} occurrence INSIDE the extends slice
+   * ([extendsIndex, clauseEnd) — the P17 receipt) or the implements
+   * slice ([implementsIndex, the REAL permits clause or the header
+   * end)) is a package-qualified TYPE NAME, never our clause
+   * keyword — probes19-i1: {@code implements permits.Base2} COMPILES
+   * when Base2 is a public interface (the round-1 refutation was a
+   * class-target confound). A malformed-order header (clauseEnd -1)
+   * collapses the extends slice to the keyword span; a header
+   * without the keyword yields -1 (nothing in-slice, fail-closed).
+   */
+  private static TypeSlices typeSlicesOf(String strippedHeader) {
+    int extendsIndex = topLevelKeywordIndex(strippedHeader, "extends",
+        0);
+    int extendsEnd = extendsIndex < 0
+        ? -1
+        : Math.max(clauseEnd(strippedHeader, extendsIndex),
+            extendsIndex + "extends".length());
+    int implementsIndex = topLevelKeywordIndex(strippedHeader,
+        "implements", 0);
+    int realPermitsIndex = positionalPermitsIndex(strippedHeader, 0);
+    int implementsEnd = implementsIndex < 0
+        ? -1
+        : (realPermitsIndex >= 0 && realPermitsIndex > implementsIndex
+            ? realPermitsIndex : strippedHeader.length());
+    return new TypeSlices(extendsEnd, implementsEnd);
+  }
+
+  /**
+   * True when a header offset sits inside one of the type-name
+   * slices (a {@code permits.X} there is a package-qualified type
+   * name, never the clause keyword).
+   */
+  private static boolean inTypeNameSlice(String strippedHeader,
+      int index, TypeSlices slices) {
+    int extendsIndex = topLevelKeywordIndex(strippedHeader, "extends",
+        0);
+    int implementsIndex = topLevelKeywordIndex(strippedHeader,
+        "implements", 0);
+    return (extendsIndex >= 0 && index > extendsIndex
+            && index < slices.extendsEnd())
+        || (implementsIndex >= 0 && index > implementsIndex
+            && index < slices.implementsEnd());
+  }
+
+
   /**
    * The #351 item-6 malformed-explicit-clause index: a boundary-clean
    * top-level {@code permits} keyword (the same depth-aware
@@ -776,31 +827,7 @@ final class WildcardBindingUniverse {
     // malformed-order header (clauseEnd -1) skips everything past
     // the extends keyword — those shapes abstain at the walk's own
     // malformed-order guard.
-    int extendsIndex = topLevelKeywordIndex(strippedHeader, "extends",
-        0);
-    int extendsEnd = extendsIndex < 0
-        ? -1
-        : Math.max(clauseEnd(strippedHeader, extendsIndex),
-            extendsIndex + "extends".length());
-    // The implements-slice exemption (CodeRabbit round 2, CONFIRMED
-    // by probes19-i1: `class Base extends Q implements
-    // permits.Base2{}` COMPILES when Base2 is a public INTERFACE —
-    // the round-1 refutation was a class-target confound, the
-    // "interface expected here" diagnostic was about the KIND, not
-    // the spelling). The implements slice runs from its keyword to
-    // the REAL permits clause (a legal header may carry both:
-    // `sealed X extends A implements permits.B permits C{}`) or the
-    // header end; a `permits.X` inside either slice is a
-    // package-qualified type name, never our clause keyword. The
-    // class-target shape stays javac-rejected through the ENTRY
-    // KIND gate, not this scan.
-    int implementsIndex = topLevelKeywordIndex(strippedHeader,
-        "implements", 0);
-    int realPermitsIndex = positionalPermitsIndex(strippedHeader, 0);
-    int implementsEnd = implementsIndex < 0
-        ? -1
-        : (realPermitsIndex >= 0 && realPermitsIndex > implementsIndex
-            ? realPermitsIndex : strippedHeader.length());
+    TypeSlices slices = typeSlicesOf(strippedHeader);
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < strippedHeader.length(); index++) {
       depths.update(strippedHeader, index);
@@ -812,12 +839,9 @@ final class WildcardBindingUniverse {
                   strippedHeader.charAt(index - 1)))) {
         continue;
       }
-      if ((extendsIndex >= 0 && index > extendsIndex
-              && index < extendsEnd)
-          || (implementsIndex >= 0 && index > implementsIndex
-              && index < implementsEnd)) {
+      if (inTypeNameSlice(strippedHeader, index, slices)) {
         // Inside the extends or implements slice: a package-qualified
-        // type name.
+        // type name (the P17 / round-2 exemptions).
         index += "permits".length() - 1;
         continue;
       }
