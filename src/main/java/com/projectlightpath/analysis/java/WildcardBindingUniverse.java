@@ -1187,6 +1187,35 @@ final class WildcardBindingUniverse {
       return tailWalk(scanner, inScope.resolved(), tail,
           file.packageName());
     }
+    // The CodeRabbit round-1 R1-5 fold: a BINARY same-package head
+    // beats every on-demand candidate at javac (6.4.1: the
+    // same-package type — even classfile-only — outranks the
+    // import; the reviewer's probe: javac binds the binary
+    // demo.Outer and errors naming ITS missing Base, ignoring the
+    // declared other.Outer). After the (a) SOURCE miss, probe the
+    // occurrence package's classfile for the head: present-or-
+    // unreadable ⇒ ABSTAIN present-but-unenumerable (never the
+    // (b) HIT over the shape; binaryLookupHit semantics, R10-7).
+    if (binaryLookupHit(scanner,
+            List.of(classfileSpelling(file.packageName(), head)))) {
+      return TypeResolution.abstainOf();
+    }
+    // The CodeRabbit round-1 R1-7 fold: java.lang is an implicit
+    // on-demand import (JLS 7.5.5/6.4.1) — a java.lang type of
+    // the head's name is IN SCOPE and outranks the package
+    // reading (the reviewer's probe: `Thread.Base` with a source
+    // package `Thread` errors on java.lang.Thread's missing Base
+    // — the source package is UNREACHABLE at javac). Consult the
+    // adapter JVM's java.lang WITHOUT initialization
+    // (Class.forName(name, false, loader)); CNFE ⇒ absent; ANY
+    // other throwable ⇒ ABSTAIN (fail closed). The
+    // adapter-JVM-vs-target-JDK divergence is RECEIPTED (the
+    // first reflective self-JVM consult in the codebase — flagged
+    // to the owner, PLAN-321 §18): java.lang's classic types are
+    // stable across the supported majors.
+    if (javaLangTypePresent(head)) {
+      return TypeResolution.abstainOf();
+    }
     // (b') the STATIC-ON-DEMAND head suppliers (the fresh-eyes
     // MAJOR-3 fold): JLS 6.5.5.1 puts static-on-demand member
     // types in scope for the simple head AHEAD of any package
@@ -1196,11 +1225,15 @@ final class WildcardBindingUniverse {
     // consult's own surface); a base that supplies — or may
     // supply — the head ABSTAINS (never a package-reading HIT
     // over the static supplier, and never a fabricated HIT on a
-    // default-package decoy invisible from a packaged CU).
+    // default-package decoy invisible from a packaged CU). The
+    // recursion guard passes through VERBATIM (the CodeRabbit
+    // round-1 R1-6 fold: the cyclic shape — p.Holder importing
+    // static p.Holder.* and extending other.Base — must ABSTAIN
+    // on the guard collision, never StackOverflowError).
     for (String staticPrefix
         : WildcardBindingSuppliers.staticOnDemandPrefixes(file)) {
       if (WildcardBindingSuppliers.onDemandSupplierPresent(
-          scanner, file, staticPrefix, head, true)) {
+          scanner, file, staticPrefix, head, true, inProgress)) {
         return TypeResolution.abstainOf();
       }
     }
@@ -1234,8 +1267,13 @@ final class WildcardBindingUniverse {
             != null) {
           continue;
         }
-        if (binaryLookupHit(scanner,
-                classfileSpelling(importedPackage, head))) {
+        // The CodeRabbit round-1 R1-2 sibling sweep: the binary
+        // head readings include the TYPE-PREFIX readings (a
+        // binary type spelled by a suffix of the dotted prefix
+        // supplying the head as a member — `p/Outer$Head.class`
+        // beside `import p.Outer.*`); bounded at n+1 probes.
+        if (binaryLookupHit(scanner, WildcardBindingSuppliers
+            .memberClassfiles(importedPackage, head))) {
           return TypeResolution.abstainOf();
         }
       }
@@ -1261,11 +1299,12 @@ final class WildcardBindingUniverse {
     }
     // No declared candidate: the BINARY tri-state per on-demand
     // package (a classfile-only head is present-but-unenumerable;
-    // R10-7 — UNREADABLE abstains, never proves).
-    for (String importedPackage
-        : WildcardBindingResolution.onDemandImportedPackages(file)) {
-      String relative = classfileSpelling(importedPackage, head);
-      if (binaryLookupHit(scanner, relative)) {
+    // R10-7 — UNREADABLE abstains, never proves) — at EVERY
+    // member reading (the R1-2 sibling sweep: the type-prefix
+    // readings included).
+    for (String importedPackage : importedPackages) {
+      if (binaryLookupHit(scanner, WildcardBindingSuppliers
+          .memberClassfiles(importedPackage, head))) {
         return TypeResolution.abstainOf();
       }
     }
@@ -1277,7 +1316,30 @@ final class WildcardBindingUniverse {
     if (packageReading.abstain()) {
       return TypeResolution.abstainOf();
     }
+    // The CodeRabbit round-1 R1-8 fold: a BLANK-package
+    // declaration is INVISIBLE from a packaged CU at javac (the
+    // P-r1h probe: "package Outer does not exist") — its dotted
+    // form matches the spelling textually, but the match is a
+    // fabrication; the site is error-typed ⇒ ABSTAIN. A
+    // default-package OCCURRENCE keeps the match (the control
+    // probe: exit 0).
+    if (packageReading.resolved() != null
+        && packageReading.resolved().file().packageName().isBlank()
+        && !file.packageName().isBlank()) {
+      return TypeResolution.abstainOf();
+    }
     if (packageReading.resolved() != null) {
+      // The CodeRabbit round-1 R1-9 fold: the package-reading HIT
+      // consults the accessibility gate (the (b) arm's own
+      // `prefixAccessibleToImporter` discipline): a
+      // package-private cross-package hit is an error-typed site
+      // at javac — ABSTAIN, never a HIT.
+      if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
+              packageReading.resolved().file(),
+              packageReading.resolved().declaredName(),
+              file.packageName())) {
+        return TypeResolution.abstainOf();
+      }
       // The fresh-eyes MAJOR-4 fold: the count-based HIT consults
       // the health gate (the M-2 asymmetry closed) — an unhealthy
       // universe cannot prove the match unique.
@@ -1308,7 +1370,7 @@ final class WildcardBindingUniverse {
         }
         prefix.append(segments[index]);
       }
-      if (binaryLookupHit(scanner, prefix + ".class")) {
+      if (binaryLookupHit(scanner, List.of(prefix + ".class"))) {
         return TypeResolution.abstainOf();
       }
     }
@@ -1369,7 +1431,7 @@ final class WildcardBindingUniverse {
         member = type;
       }
       if (matches != 1 || member == null
-          || !InheritedSuperclassResolution.isInheritedIntoPackage(
+          || !qualifiedMemberAccessible(
               scanner, file, member, occurrencePackage)) {
         return TypeResolution.abstainOf();
       }
@@ -1379,6 +1441,40 @@ final class WildcardBindingUniverse {
     }
     return TypeResolution.hitOf(
         new ResolvedType(file, declaredName, declarationStart));
+  }
+
+  /**
+   * The QUALIFIED-NAME access rule for one tail segment (the
+   * CodeRabbit round-1 R1-10 fold, the r10a/r10b probes): a member
+   * type named through a qualified spelling is accessible only
+   * when PUBLIC, interface-enclosed (JLS 9.5's implicit public),
+   * or in the member's OWN package — a PROTECTED member is NOT
+   * accessible cross-package even as an extends-clause target
+   * (javac: "Base has protected access in Outer" — 6.6.2.1's
+   * subclass qualifier must be the SUBCLASS or lower, and
+   * {@code p.Outer} is the DECLARING type; the extends declaration
+   * grants nothing). The r10f subclass-qualifier shape
+   * ({@code class N extends U.Base {}} inside {@code class U
+   * extends p.Outer {}}) compiles at javac and is RECEIPTED as a
+   * false-ABSTENTION residual (PLAN-321 §18 — safe direction).
+   * {@link InheritedSuperclassResolution#isInheritedIntoPackage}
+   * is UNTOUCHED (its inherited-member callers keep the widened
+   * protected rule — a subclass DOES inherit protected members).
+   */
+  private static boolean qualifiedMemberAccessible(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile memberFile,
+      SourceMetadataScannerState.TypeInfo member,
+      String occurrencePackage) {
+    String annotations =
+        scanner.typeAnnotationBlock(memberFile, member.start());
+    if (SourceMetadataScanner.hasModifier(annotations, "private")) {
+      return false;
+    }
+    if (SourceMetadataScanner.hasModifier(annotations, "public")) {
+      return true;
+    }
+    return memberFile.packageName().equals(occurrencePackage);
   }
 
   /**
@@ -1415,23 +1511,58 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when the ADAPTER JVM's java.lang declares a type of the
+   * head's name (the CodeRabbit round-1 R1-7 fold): java.lang is
+   * an implicit on-demand import (JLS 7.5.5), so a matching
+   * java.lang type is IN SCOPE for the simple head and outranks
+   * the package reading — the qualified spelling over it is
+   * javac-error-typed (the P-r1g probe: `Thread.Base` with a
+   * source package `Thread` errors on java.lang.Thread's missing
+   * Base). {@code Class.forName(name, false, loader)} — NO
+   * initialization; {@link ClassNotFoundException} ⇒ absent; ANY
+   * other throwable ⇒ TRUE (fail closed — the caller abstains).
+   * RECEIPT (PLAN-321 §18): the adapter-JVM's java.lang stands in
+   * for the target JDK's — the first reflective self-JVM consult
+   * in the codebase, flagged to the owner; java.lang's classic
+   * types are stable across the supported majors. Head names are
+   * Java identifiers, so array/primitive-like spellings simply
+   * CNFE (pinned by cell).
+   */
+  private static boolean javaLangTypePresent(String head) {
+    try {
+      Class.forName("java.lang." + head, false,
+          WildcardBindingUniverse.class.getClassLoader());
+      return true;
+    } catch (ClassNotFoundException absent) {
+      return false;
+    } catch (RuntimeException | LinkageError unexpected) {
+      // Never prove over an undeterminable consult — abstain.
+      return true;
+    }
+  }
+
+  /**
    * True when any declared binary input holds (or fails to
-   * determine) the given relative classfile entry: a FOUND is
-   * present-but-unenumerable at this tier; an UNREADABLE probe
-   * abstains, never proves (R10-7 — the fail-closed direction for
-   * every non-ABSENT state).
+   * determine) ANY of the given relative classfile spellings: a
+   * FOUND is present-but-unenumerable at this tier; an UNREADABLE
+   * probe abstains, never proves (R10-7 — the fail-closed direction
+   * for every non-ABSENT state). List-typed since the CodeRabbit
+   * round-1 R1-2 sweep (the type-prefix `$`-join readings join the
+   * package readings).
    */
   private static boolean binaryLookupHit(
-      SourceMetadataScanner scanner, String relative) {
+      SourceMetadataScanner scanner, List<String> relatives) {
     AnalysisContext context = scanner.context;
     List<java.nio.file.Path> media = new ArrayList<>();
     media.add(context.applicationClasses());
     media.addAll(context.dependencyClasspath());
-    for (java.nio.file.Path entry : media) {
-      WildcardBinaryLookup.BinaryLookup state =
-          WildcardBinaryLookup.binaryEntryState(entry, relative);
-      if (state != WildcardBinaryLookup.BinaryLookup.ABSENT) {
-        return true;
+    for (String relative : relatives) {
+      for (java.nio.file.Path entry : media) {
+        WildcardBinaryLookup.BinaryLookup state =
+            WildcardBinaryLookup.binaryEntryState(entry, relative);
+        if (state != WildcardBinaryLookup.BinaryLookup.ABSENT) {
+          return true;
+        }
       }
     }
     return false;

@@ -1186,7 +1186,7 @@ final class WildcardBindingSuppliers {
     while (matcher.find()) {
       String prefix = matcher.group(1).replaceAll("\\s+", "");
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
-          true)) {
+          true, null)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
     }
@@ -1231,16 +1231,33 @@ final class WildcardBindingSuppliers {
       // A DOTTED prefix is grammatically ambiguous between a
       // package reading (`import a.b.*;`) and a type prefix
       // (`import a.b.Outer.*;`) — javac resolves the prefix itself.
-      // A DECLARED type prefix consults the member machinery; a
+      // A DECLARED type prefix consults the member machinery. A
       // prefix that resolves NOWHERE in the declared universe and
       // has no binary classfile is a package (or missing) — the
-      // PACKAGE consult owns it, no type-supplier reason here; a
-      // BINARY-ONLY prefix is the unenumerable supplier-UNKNOWN.
-      if (WildcardBindingUniverse.resolveDotted(scanner, prefix)
-          == null) {
-        String prefixClassfile = prefix.replace('.', '/') + ".class";
-        if (binaryLookupState(scanner, prefixClassfile)
-            == WildcardBinaryLookup.BinaryLookup.ABSENT) {
+      // PACKAGE consult owns it, no type-supplier reason here. A
+      // DECLARED DUPLICATE prefix (two files declaring the same
+      // dotted type) is the ambiguity's own supplier — the
+      // count-exposing consult abstains BEFORE the binary probe
+      // (the CodeRabbit round-1 R1-1 fold: the conflating null of
+      // the two-valued wrapper let a canonical wildcard site lose
+      // the ambiguity signal). A BINARY-ONLY prefix is the
+      // unenumerable supplier-UNKNOWN — probed at EVERY $-join
+      // split (the R1-2 fold: a nested binary prefix
+      // `p/Outer$Holder.class` is invisible to the dotted-path
+      // probe `p/Outer/Holder.class`; splits s=0..n-1, the
+      // whole-prefix-as-type reading included; bounded at n
+      // probes).
+      WildcardBindingUniverse.TypeResolution prefixResolution =
+          WildcardBindingUniverse.resolveDottedResolution(scanner, prefix);
+      if (prefixResolution.abstain()) {
+        addDeduplicated(reasons,
+            "on_demand_type_supplier:" + prefix);
+        continue;
+      }
+      if (prefixResolution.resolved() == null) {
+        BinaryProbes probes =
+            probeClassfiles(scanner, typePrefixClassfiles(prefix));
+        if (!probes.found() && !probes.unreadable()) {
           continue;
         }
         addDeduplicated(reasons,
@@ -1248,12 +1265,83 @@ final class WildcardBindingSuppliers {
         continue;
       }
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
-          false)) {
+          false, null)) {
         addDeduplicated(reasons,
             "on_demand_type_supplier:" + prefix);
       }
     }
     return reasons;
+  }
+
+  /**
+   * The classfile spellings of the TYPE readings of one dotted
+   * prefix (the CodeRabbit round-1 R1-2 fold): split s means
+   * segments[0..s-1] are the package and segments[s..n-1] the
+   * top-level type with its nested members (`$`-joined — binary
+   * names join nesting with `$`); s=0 is the
+   * whole-prefix-as-type reading (`a$b$c.class` for prefix
+   * `a.b.c`). No split-inside-a-segment readings exist for DOTTED
+   * spellings (a `$`-literal package renders `a$b`, never `a.b`).
+   * Bounded at n probes; literal `$` characters inside segments
+   * are preserved verbatim (the P18 discipline).
+   */
+  private static List<String> typePrefixClassfiles(String prefix) {
+    String[] segments = prefix.split("\\.", -1);
+    List<String> spellings = new ArrayList<>();
+    for (int split = 0; split < segments.length; split++) {
+      StringBuilder spelling = new StringBuilder();
+      for (int index = 0; index < split; index++) {
+        spelling.append(segments[index]).append('/');
+      }
+      for (int index = split; index < segments.length; index++) {
+        if (index > split) {
+          spelling.append('$');
+        }
+        spelling.append(segments[index]);
+      }
+      spelling.append(".class");
+      spellings.add(spelling.toString());
+    }
+    return spellings;
+  }
+
+  /**
+   * The classfile spellings of the MEMBER readings of one name
+   * under a dotted prefix (the R1-2 sibling sweep): the
+   * package reading {@code prefix/name.class} PLUS every
+   * type-prefix reading where the name is a member of a binary
+   * type spelled by a suffix of the prefix (splits s=0..n-1:
+   * {@code pkg/type$...$name.class}). Bounded at n+1 probes.
+   * Package-private (the CodeRabbit round-1 R1-2 sweep): the
+   * qualified head ladder's (b) arms consume it — a
+   * visibility-only widening, the placement documented per AGENTS.
+   */
+  static List<String> memberClassfiles(String prefix,
+      String name) {
+    String[] segments = prefix.split("\\.", -1);
+    List<String> spellings = new ArrayList<>();
+    for (int split = 0; split <= segments.length; split++) {
+      StringBuilder spelling = new StringBuilder();
+      for (int index = 0; index < split; index++) {
+        spelling.append(segments[index]).append('/');
+      }
+      for (int index = split; index < segments.length; index++) {
+        if (index > split) {
+          spelling.append('$');
+        }
+        spelling.append(segments[index]);
+      }
+      if (split == segments.length) {
+        // The package reading: prefix/name.class — the package
+        // loop above already appended the trailing '/'.
+        spelling.append(name);
+      } else {
+        spelling.append('$').append(name);
+      }
+      spelling.append(".class");
+      spellings.add(spelling.toString());
+    }
+    return spellings;
   }
 
   /**
@@ -1322,31 +1410,47 @@ final class WildcardBindingSuppliers {
         // Only a TOP-LEVEL declaration of the package is supplied
         // by the on-demand import (a member of a same-named class
         // renders the same dotted form but is not package content —
-        // the `$`-form render discriminates).
+        // the `$`-form render discriminates). The ACCESSIBILITY
+        // gate (the CodeRabbit round-1 R1-3 fold): javac imports
+        // only ACCESSIBLE types through the on-demand form (probe
+        // P-r1c: a package-private other.Path beside `import
+        // other.*` never enters the site — the wildcard binds the
+        // canonical); an inaccessible declaration supplies
+        // NOTHING.
         boolean topLevel =
             declared.resolved().declaredName().equals(spelling);
-        boolean canonical = topLevel
-            && canonicalFqns.contains(spelling);
+        boolean accessible = topLevel && prefixAccessibleToImporter(
+            declared.resolved().file(),
+            declared.resolved().declaredName(), file.packageName());
+        if (!accessible) {
+          continue;
+        }
+        boolean canonical = canonicalFqns.contains(spelling);
         supplierPackages.add(importedPackage);
         supplierCanonical.add(canonical);
         continue;
       }
-      // No declared supplier: the binary tri-state, supplier-relative.
-      String relative = (importedPackage.isBlank()
-          ? "" : importedPackage.replace('.', '/') + "/")
-          + simpleName + ".class";
-      WildcardBinaryLookup.BinaryLookup state =
-          binaryLookupState(scanner, relative);
-      if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
+      // No declared supplier: the binary tri-state, supplier-
+      // relative — probed at EVERY reading (the R1-2 sibling sweep:
+      // the package reading `p/Path.class` PLUS the type-prefix
+      // readings `p/Outer$Path.class` — a binary type spelled by a
+      // suffix of the dotted prefix may supply the name as a
+      // member; bounded at n+1 probes).
+      BinaryProbes probes = probeClassfiles(scanner,
+          memberClassfiles(importedPackage, simpleName));
+      if (probes.found() || probes.unreadable()) {
+        // R10-7 (the R1-4 fold): an unreadable entry can NEVER
+        // prove the canonical identity — the found-flag and the
+        // unreadable-flag are carried SEPARATELY, and the identity
+        // exclusion applies only when found AND readable (the
+        // erased-unreadable contract the bot flagged: a FOUND on
+        // one entry must not make an UNREADABLE on another
+        // vanish).
         supplierPackages.add(importedPackage);
-        supplierCanonical.add(
-            canonicalFqns.stream().anyMatch(fqn ->
-                relative.equals(classfileSpellingOf(fqn))));
-      } else if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
-        // R10-7: an unreadable probe can never prove the canonical
-        // identity — the fail-closed supplier.
-        supplierPackages.add(importedPackage);
-        supplierCanonical.add(false);
+        supplierCanonical.add(probes.found() && !probes.unreadable()
+            && canonicalFqns.stream().anyMatch(fqn ->
+                memberClassfiles(importedPackage, simpleName)
+                    .contains(classfileSpellingOf(fqn))));
       }
     }
     // Pass 2: the exclusion rule — a supplier reasons iff it is NOT
@@ -1364,30 +1468,38 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The merged binary state for one relative classfile entry over
-   * every declared binary input (a FOUND anywhere is FOUND — the
-   * supplier existence question; the rung-5 pass semantics are the
-   * value lane's own).
+   * The merged binary probe outcome for a set of relative
+   * classfile spellings over every declared binary input: the
+   * FOUND flag (any spelling found anywhere — the supplier
+   * existence question) carried SEPARATELY from the UNREADABLE
+   * flag (any entry unreadable — R10-7: an unreadable entry can
+   * never prove the canonical identity; the CodeRabbit round-1
+   * R1-4 fold: a FOUND must not erase an UNREADABLE probed on
+   * another entry).
    */
-  private static WildcardBinaryLookup.BinaryLookup binaryLookupState(
-      SourceMetadataScanner scanner, String relative) {
+  record BinaryProbes(boolean found, boolean unreadable) {}
+
+  /** Probes every spelling across every declared binary input. */
+  private static BinaryProbes probeClassfiles(SourceMetadataScanner scanner,
+      List<String> relatives) {
     AnalysisContext context = scanner.context;
     List<java.nio.file.Path> media = new ArrayList<>();
     media.add(context.applicationClasses());
     media.addAll(context.dependencyClasspath());
-    WildcardBinaryLookup.BinaryLookup result =
-        WildcardBinaryLookup.BinaryLookup.ABSENT;
-    for (java.nio.file.Path entry : media) {
-      WildcardBinaryLookup.BinaryLookup state =
-          WildcardBinaryLookup.binaryEntryState(entry, relative);
-      if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
-        return state;
-      }
-      if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
-        result = state;
+    boolean found = false;
+    boolean unreadable = false;
+    for (String relative : relatives) {
+      for (java.nio.file.Path entry : media) {
+        WildcardBinaryLookup.BinaryLookup state =
+            WildcardBinaryLookup.binaryEntryState(entry, relative);
+        if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
+          found = true;
+        } else if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
+          unreadable = true;
+        }
       }
     }
-    return result;
+    return new BinaryProbes(found, unreadable);
   }
 
   /**
@@ -1440,13 +1552,26 @@ final class WildcardBindingSuppliers {
    * (T-6, #321): the qualified head ladder's (b') stage consults
    * it for the STATIC-ON-DEMAND head suppliers — a
    * visibility-only widening, the placement documented per AGENTS.
+   *
+   * <p>The recursion guard ({@code inProgress}, the CodeRabbit
+   * round-1 R1-6 fold): the inherited consult's
+   * {@code fullUniverseTypeFile} call must receive the CALLER'S
+   * guard set VERBATIM — the entry-gate callers pass {@code null}
+   * (one persistent set per entry via the null-normalization) and
+   * the qualified ladder passes its live set; minting a fresh set
+   * here would make the cyclic shape
+   * ({@code p.Holder} importing {@code static p.Holder.*} and
+   * extending {@code other.Base}) recurse to StackOverflowError —
+   * the (b') stage is what made that cycle reachable (the
+   * pre-T-6 interim abstained at the dot-check).
    */
   static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
       String simpleName,
-      boolean staticRequired) {
+      boolean staticRequired,
+      Set<String> inProgress) {
     WildcardBindingUniverse.ResolvedType prefixType =
         WildcardBindingUniverse.resolveDotted(scanner, prefix);
     if (prefixType == null) {
@@ -1503,7 +1628,7 @@ final class WildcardBindingSuppliers {
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
             prefixType.file(), prefixType.declaredName(), names.get(0),
-            null);
+            inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }

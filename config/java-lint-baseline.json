@@ -188,8 +188,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "aa75890537de0a8c7797b064f33f0b7ef7c271398d93fe7fe2e06b0140057431",
-        "rationale": "#321 fresh-eyes-fold refresh: the WBS GodClass entry (WMC=250, was the first-fold 249) — the T-5 kind-gate machinery plus the T-6 consults and the staticOnDemandPrefixes view; the degenerate TCC class of an all-static seam (the #244 precedent), not god-object growth."
+        "fingerprint": "0e90cc901e1e833f22494130ba26e93942e6b844ec7fab39588a8da69fd6d891",
+        "rationale": "#321 CodeRabbit-round-1 refresh: the WBS GodClass entry (WMC=264, was the fold-era 250) — the T-6 consults, the shared prefix view, and the round-1 $-join helpers; the degenerate TCC class of an all-static seam (the #244 precedent), not god-object growth."
       },
       {
         "classification": "maintainability",
@@ -198,28 +198,28 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d11caabcbd4f79f753ccfcd3f255c27b6843f2d8608b9c360ebe682ca418894e",
-        "rationale": "#321 fresh-eyes-fold refresh: the WBU class-CC entry (454, was the first-fold 446) — main's #349 universe machinery plus the T-6 head qualification with its (b')/(b)/(c) stages, the tail walk, and the block-local sensor; the merge-refresh pattern."
+        "fingerprint": "ccde1650f4b2693c3ce0ded001a4e5e1fbfb744fce40c7cda1262e4a2c64ec20",
+        "rationale": "#321 CodeRabbit-round-1 refresh: the WBU class-CC entry (467, was the fold-era 454) — main's #349 universe machinery plus the T-6 head qualification with its stage ladder, the tail walk, the block-local sensor, and the round-1 java.lang consult; the merge-refresh pattern."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c1de2b092778038135e71ccb01b574f7ae63ab869dae2ee648811e314d91876a",
-        "rationale": "#321 fresh-eyes-fold refresh: qualifiedSpellingResolution's cyclomatic complexity (25, was the first-fold 18) — the JLS 6.5.2 (a)/(b')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the fresh-eyes MAJOR-2/3/4 folds (the other-package binary probes, the static-on-demand stage, the health-gated HIT arms); the stages are the JLS's own, the extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "290dbe474c9cfe80c80788c2fa6202d334a203d469ec77103f36510423428420",
+        "rationale": "#321 CodeRabbit-round-1 refresh: qualifiedSpellingResolution's cyclomatic complexity (31, was the fold-era 25) — the JLS 6.5.2 (a)/(b')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the fresh-eyes folds, and the round-1 folds (R1-5's same-package binary probe, R1-7's java.lang consult, R1-8's blank-package gate, R1-9's accessibility gate); the same shape as the cognitive entry."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5a1304c7faf7a94c648d4957e893d6b20d182bc1f50981ae5863df8bb6bb1dab",
-        "rationale": "#321 fresh-eyes-fold refresh: the WBS class-CC entry (250, was the first-fold 249) — same fold as the WBS GodClass entry; the consults and the shared prefix view ride the class."
+        "fingerprint": "3434ecbb756f81f78508c272adfe7f6fc1eaae890ee9cdb7a2ac021834109875",
+        "rationale": "#321 CodeRabbit-round-1 refresh: the WBS class-CC entry (264, was the fold-era 250) — same fold as the WBS GodClass entry; the consults, the shared view, and the $-join helpers ride the class."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9baee6f087b8219634a78b23472c7d2a6979508a09252dbe79e021957385e3ad",
-        "rationale": "#321: onDemandSupplierPresent's cyclomatic complexity (15) — the staticRequired flag fold (7.5.2's static-free twin reusing the static arm's machinery); the branches are the determinate declared-member cut's own."
+        "fingerprint": "c05e4938756b229de80fd2b3f2fa3ed65ce3f21b68589676fef1047e538ea676",
+        "rationale": "#321 CodeRabbit-round-1 refresh: onDemandSupplierPresent's cyclomatic complexity (15) — the staticRequired fold PLUS the R1-6 inProgress threading (the guard passes through verbatim); the branches are the determinate declared-member cut's own."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4a84c0e97cba3bc9035670d69f83ef03b489df7625060c14d7720e1a0ad72f62",
-        "rationale": "#321 fresh-eyes-fold refresh: the WBU GodClass entry (WMC=454, was the first-fold 446) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "49d01ee38b9c2349267011be9b29835158a954ffededa6acf3b2f0ba92fccb4b",
+        "rationale": "#321 CodeRabbit-round-1 refresh: the WBU GodClass entry (WMC=467, was the fold-era 454) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
       },
       {
         "classification": "maintainability",
@@ -233,13 +233,28 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f5586524d3305ea004eb9d9869864e29414c8a4d14bcf70f709607e07e1b0f31",
-        "rationale": "#321 fresh-eyes-fold refresh: qualifiedSpellingResolution's cognitive complexity (40, was the first-fold 25) — the stage ladder's nested early-return discipline (the M2 propagation rule makes every abstention a return) plus the fresh-eyes folds' gate conditions; the same shape as the cyclomatic entry."
+        "fingerprint": "c3ca4fdd91eff1a2745fe99fa4b684a1d2a95a19163402b404bdc66fc808d39c",
+        "rationale": "#321 CodeRabbit-round-1 refresh: qualifiedSpellingResolution's cognitive complexity (46, was the fold-era 40) — the JLS 6.5.2 stage ladder with its nested early-return discipline plus the round-1 folds (the same-package binary head, the java.lang consult, the blank-package and accessibility gates); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
         "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) — the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d3055d01cd1377866e9e5053d701217d4b3c5c8eae07667d12621226ff81302c",
+        "rationale": "#321 CodeRabbit-round-1: qualifiedSpellingResolution's NPath (607) — the JLS 6.5.2 stage ladder's composition matrix with the round-1 folds' gates; the interaction-matrix shape (the T-5 receipt: the cells pin every branch)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "02ef02e670e92c7792da70b541d8291bc500644bbea490d0631f416ce582d3ed",
+        "rationale": "#321 CodeRabbit-round-1: packageOnDemandSupplierReasons's cognitive complexity (21, AT the threshold) — the declared/binary supplier pass with the R1-3 accessibility gate and the R1-4 found/unreadable flags; the two-pass exclusion structure is the M3/N2 rule's own."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "0f12aa014428c822f0d1d746a084bf8573b43263bd8d493f93fa29d45b80ca94",
+        "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) — deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash — the opposite of the fail-closed contract."
       }
     ],
     "includeTests": false,

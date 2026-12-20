@@ -307,6 +307,89 @@ final class WildcardOnDemandSupplierRungTest {
             + " observable contract): " + adjudication.reasons());
   }
 
+  /**
+   * R1-1 (the CodeRabbit round-1 fold): a DECLARED DUPLICATE import
+   * prefix (two files declaring `a.Outer`) is the ambiguity's own
+   * supplier — the type consult abstains BEFORE the binary probe
+   * (the conflating null of the two-valued wrapper let a canonical
+   * wildcard site lose the signal).
+   */
+  @Test
+  void typeOnDemandDuplicatePrefixReasons() throws IOException {
+    Path root = root("r1-duplicate-prefix");
+    write(root, "a/Outer.java",
+        "package a;\npublic class Outer {\n"
+            + "  public static class Path { }\n"
+            + "}\n");
+    write(root, "a/Second.java",
+        "package a;\npublic class Outer {\n"
+            + "  public static class Path { }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import a.Outer.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("r1-duplicate-prefix", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_type_supplier:a.Outer"),
+        "the duplicate prefix is the ambiguity's own supplier: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * R1-2 (the type-consult site): a NESTED BINARY type prefix —
+   * `import p.Outer.Holder.*;` with a binary-only
+   * `p/Outer$Holder.class` — the $-join split probes find it; the
+   * supplier-UNKNOWN reason rides (the dotted-path probe
+   * `p/Outer/Holder.class` was ABSENT).
+   */
+  @Test
+  void typeOnDemandBinaryNestedPrefixReasons() throws IOException {
+    Path root = root("r1-nested-prefix");
+    Path classes = temp.resolve("r1-nested-prefix/classes");
+    Files.createDirectories(classes.resolve("p"));
+    Files.writeString(classes.resolve("p/Outer$Holder.class"), "stub");
+    write(root, "demo/Usage.java",
+        usage("import p.Outer.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("r1-nested-prefix", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_type_supplier:p.Outer.Holder"),
+        "the nested binary prefix reasons through the $-join"
+            + " probes: " + adjudication.reasons());
+  }
+
+  /**
+   * R1-3 (the package consult's declared arm): a PACKAGE-PRIVATE
+   * cross-package type is never imported by the on-demand form
+   * (P-r1c: javac compiles and binds the canonical) — no supplier,
+   * the rung-8 baseline trusts the wildcard.
+   */
+  @Test
+  void packageOnDemandInaccessibleSuppliesNothing() throws IOException {
+    Path root = root("r1-inaccessible-supplier");
+    write(root, "other/Path.java",
+        "package other;\n"
+            + "@interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("r1-inaccessible-supplier", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "an inaccessible declared type supplies nothing (P-r1c)"
+            + " — the wildcard binds the canonical");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
   // ------------------------------------------------------------------
   // Q9 — the type-on-demand supplier consult (JLS 7.5.2).
   // ------------------------------------------------------------------

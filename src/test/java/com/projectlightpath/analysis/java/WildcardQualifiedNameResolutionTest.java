@@ -932,6 +932,248 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
+  // The CodeRabbit round-1 cells (PLAN-321 §17/§18) — one per fold,
+  // each RED against the pre-fold tree.
+  // ------------------------------------------------------------------
+
+  /**
+   * R1-5: a BINARY same-package head beats the on-demand declared
+   * candidate at javac — the (a) miss probes the occurrence
+   * package's classfile; present ⇒ ABSTAIN
+   * present-but-unenumerable, never the (b) HIT over the wrong
+   * hierarchy.
+   */
+  @Test
+  void samePackageBinaryHeadAbstains() throws IOException {
+    Path root = root("r1-same-package-binary");
+    Path classes = temp.resolve("r1-same-package-binary/classes");
+    Files.createDirectories(classes.resolve("demo"));
+    Files.writeString(classes.resolve("demo/Outer.class"), "stub");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.*;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("r1-same-package-binary-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "the binary same-package head outranks the on-demand"
+            + " declared candidate at javac — present-but-"
+            + "unenumerable, never the wrong-hierarchy HIT");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-6: the cyclic shape — `p.Holder` importing
+   * `static p.Holder.*` and extending `other.Base` — must ABSTAIN
+   * on the guard collision, never StackOverflowError (the bot's
+   * exact shape; the fresh guard per recursion was the crash).
+   */
+  @Test
+  void staticOnDemandSelfImportCycleAbstains() throws IOException {
+    Path root = root("r1-cycle");
+    write(root, "other/Base.java",
+        "package other;\npublic class Base { }\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import static p.Holder.*;\n"
+            + "public class Holder extends other.Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends p.Holder {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-cycle", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("p.Holder").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "p.Holder", "other.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "the cyclic static-on-demand shape abstains on the guard"
+            + " collision — never the StackOverflowError");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-7: a source package named like a java.lang type —
+   * `Thread.Base` with declared package Thread — javac binds
+   * java.lang.Thread (P-r1g: the source package is UNREACHABLE);
+   * the adapter ABSTAINS at the java.lang consult.
+   */
+  @Test
+  void javaLangHeadAbstains() throws IOException {
+    Path root = root("r1-java-lang");
+    write(root, "Thread/Base.java",
+        "package Thread;\npublic class Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Thread.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-java-lang", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Thread.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "java.lang is an implicit on-demand import — a matching"
+            + " java.lang type outranks the package reading (the"
+            + " P-r1g probe); the site is javac-error-typed and"
+            + " the adapter abstains");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-8: a BLANK-package declaration is invisible from a packaged
+   * CU (P-r1h: "package Outer does not exist") — the textual
+   * dotted-form match is a fabrication; the site abstains.
+   */
+  @Test
+  void blankPackageMatchInvisibleFromPackagedCu() throws IOException {
+    Path root = root("r1-blank-package");
+    write(root, "Outer.java",
+        "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-blank-package", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "a default-package type is invisible from a packaged CU —"
+            + " the P-r1h probe; the site is javac-error-typed and"
+            + " the adapter abstains");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-9: the package-reading HIT consults the accessibility gate
+   * — a package-private cross-package hit is an error-typed site
+   * at javac; ABSTAIN, never a HIT.
+   */
+  @Test
+  void packageReadingInaccessibleHitAbstains() throws IOException {
+    Path root = root("r1-inaccessible-hit");
+    write(root, "other/Base.java",
+        "package other;\nclass Base { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-inaccessible-hit", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "other.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "a package-private cross-package hit is javac-error-typed"
+            + " — the accessibility gate abstains");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-10: a PROTECTED member type cross-package is NOT accessible
+   * through a qualified spelling — even as an extends-clause
+   * target (the r10a probe: "Base has protected access in Outer";
+   * 6.6.2.1's subclass qualifier must be the SUBCLASS or lower);
+   * ABSTAIN. The same-package control keeps the HIT.
+   */
+  @Test
+  void tailProtectedCrossPackageAbstains() throws IOException {
+    Path root = root("r1-protected");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  protected static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-protected", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "a protected member type is not accessible through a"
+            + " qualified name cross-package (the r10a probe) —"
+            + " abstain, never a HIT over an error-typed site");
+    Assertions.assertNull(resolution.resolved());
+
+    // The same-package control: protected within the member's own
+    // package resolves.
+    Path sameRoot = root("r1-protected-same");
+    write(sameRoot, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  protected static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(sameRoot, "p/Usage.java",
+        "package p;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner sameScanner = WildcardTestHarness.scanner(
+        "r1-protected-same", sameRoot, temp);
+    SourceMetadataScannerState.SourceFile sameFile =
+        sameScanner.sourceFile("p.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution sameResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            sameScanner, sameFile, "p.Usage", "Outer.Base");
+    Assertions.assertEquals("p.Outer$Base",
+        sameResolution.resolved() == null ? null
+            : sameResolution.resolved().declaredName(),
+        "protected within the member's own package is accessible");
+    Assertions.assertFalse(sameResolution.abstain());
+  }
+
+  // ------------------------------------------------------------------
   // Q6 — the tail discipline.
   // ------------------------------------------------------------------
 
