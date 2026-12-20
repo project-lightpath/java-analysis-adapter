@@ -1,0 +1,12 @@
+# CodeRabbit configuration.
+# Automatic Approvals: request changes for blocking findings, and on each
+# review of a new commit resolve only the threads the changes addressed
+# (unaddressed threads stay open). Approval additionally requires all
+# required threads resolved, the latest commit reviewed, and CodeRabbit's
+# own pre-merge checks in error mode passing. A failed GitHub Check Run
+# does NOT by itself prevent CodeRabbit approval — approval is not proof
+# that CI is green; the repo's required GitHub checks gate the merge.
+# See docs.coderabbit.ai/pr-reviews/automatic-approvals.
+reviews:
+  auto_approvals:
+    enabled: true

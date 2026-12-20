@@ -23,16 +23,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1cd21604e6d5e93818e7ecbb7e67ac8d96138daf70f2193f279c47e007ddb993",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "312ccfd59417eb3f2544c64bde113a6fe9b278fb28bc9fc7344a68f2536f3c97",
-        "rationale": "#244 MavenEvidenceSteps: the GodClass metric fires on this all-static generated-step validator solely through its degenerate TCC term (WMC 54, TCC 3.571%); it was extracted from MavenEvidenceRequest per REFACTOR_244 exactly to shrink that class, and is the complete recovered shape-rule set - splitting the four allowlist families apart would separate one protocol rule into shards."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -132,44 +122,99 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "58442ecd5b9fdf6d5d1431f290c9004446e6a30084febfdc04385c0c2db08d5e",
-        "rationale": "#319 (T-4): enclosingInheritedScopeType - the P8/P11b lexical inherited-member consult with the uniform empty-slice rule, the deeper-hierarchy abstention, and the duplicate-member abstention (the deliberate fail-closed divergences receipted in PLAN-319 §6). One cohesive resolution pass over one enclosing level; pinned by the lexical-rung cells."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d8105181b2a2ec0019af64c64f3f318e4ce0c3ad09972dfb08c3ac22df093b21",
-        "rationale": "#319 (T-4): enclosingInheritedScopeType's cognitive complexity at the threshold - the consult's five verdict arms (paren-shielded extends, the uniform empty-slice abstain, the multi-name/implements abstain, the member hit, the deeper-hierarchy abstain) mirror firstNameVerdict's per-level composition by design (ONE resolution pass, no re-derivation); pinned by the P8/P11b cells."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "1074b944c015e59ca47192304508e837554502a14e0995692a40ed2efdfea0f2",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "3d7d70a05af32addb319b09babe80a27514760365041ee2cdc5715c521971d12",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "bfeb16c83bed83e5f3fc9f333275b84eb94a7457ebdbc5f148757588bb4419c7",
-        "rationale": "#347: adjudicateRaw is the ladder of record — the interleaved composition (PLAN-347 §2.1) is the plan's own branch structure, each branch JLS 6.4.1-ordered and probe-receipted (P1-P5, Pm); splitting it would hide the documented ladder order. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
       },
       {
-        "classification": "intentional",
-        "fingerprint": "fc9e150ce90da8942f45c3f809b7ada5a5228a62e52539b1ac98fcbd0557d750",
-        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+        "classification": "maintainability",
+        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
       },
       {
-        "classification": "intentional",
-        "fingerprint": "f71119193fa7e623f81751752531d894e83041a582151758aeaffbca6aef3a63",
-        "rationale": "#347 (CodeRabbit CR-1 fold): the rung-3/4/5 universe machinery; the CR-1 in-scope type-parameter abstain (spellingNamesLevelTypeParameter + the per-level interleave, PLAN-347 §8) grew the class metric from its #347-green value; the tri-state lookup split already lives in WildcardBinaryLookup (the PMD-forced precedent)."
+        "classification": "maintainability",
+        "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
+        "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "4b658c19ad3938819615e17f72e21c07f862c7f771671aebb22325122c0ccd54",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
+        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
+        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
+        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
+        "rationale": "#319/#349: enclosingInheritedScopeType — the P8/P11b consult carrying the round-8 enclosing-edge kind and sealed-permits gates; one cohesive resolution pass over one enclosing level, reviewed at the #349 round-8 metrics (the PMD-forced extraction attempts documented in the commit; the method-level complexity is the gates' cost)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ea77f99d5458042dcbdd4e1786ad236b603c59968b9fcedeab6add0b30d993a5",
+        "rationale": "#349: permitsListAdmits — the round-13/15 permits-list validation (identity, duplicates, cross-file resolution, per-entry modifiers, interface implementors); one cohesive list pass, the cognitive complexity is the entry loop's cost."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f50b21fc589008eae12d090f20af1ddb8b800d2a0e4c88ecb99d2a8c6ff31df7",
+        "rationale": "#320 merge refresh: the WBU class-CC entry (386) — main's #349 universe machinery plus the T-5 single-static-type-import rung measured at the merged head; replaces both sides' superseded entries (ours at 205, main's post-#348)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f6c3b1f6f04864738c108843a17eba3e095a178908b6a3f6b74b84b0f870ca3d",
+        "rationale": "#320 merge refresh: the WBU GodClass entry (WMC=386, the degenerate TCC class, the #244 precedent) — same shape as the class-CC entry, measured at the merged head."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
+        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
+        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
       }
     ],
     "includeTests": false,

@@ -140,6 +140,29 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
     List<String> matches = new ArrayList<>();
+    for (DeclarationMatch match
+        : samePackageTopLevelDeclarations(scanner, file, simpleName)) {
+      matches.add(match.declaredName());
+    }
+    return matches;
+  }
+
+  /**
+   * The same-package TOP-LEVEL declarations of {@code simpleName}
+   * across the declared universe, EXCLUDING the occurrence's own
+   * file (real-path identity — an aliased declared root cannot
+   * double-count) and every non-top-level shape: positionally
+   * nested declarations, method-local classes (the round-14
+   * receipt), and compact-file members of the implicit class (the
+   * round-16 receipt) alike. One shared scan for the rung's 7.6
+   * namesake guard and the same-package resolution (the CPD-forced
+   * extraction of the two identical loops).
+   */
+  static List<DeclarationMatch> samePackageTopLevelDeclarations(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    List<DeclarationMatch> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile candidate
         : walkedSources(scanner)) {
       if (samePhysicalFile(candidate, file)
@@ -148,14 +171,23 @@ final class WildcardBindingUniverse {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (simpleName.equals(type.name()) && !isNested(candidate, type)) {
-          matches.add(SourceMetadataScanner.typeContaining(
-              candidate, type.start()));
+        if (simpleName.equals(type.name()) && !isNested(candidate, type)
+            && !SourceMetadataScannerTextLayer13.isLocalType(candidate,
+                type)) {
+          matches.add(new DeclarationMatch(candidate,
+              SourceMetadataScanner.typeContaining(candidate,
+                  type.start()), type.start()));
         }
       }
     }
     return matches;
   }
+
+  /** One same-package top-level declaration hit. */
+  record DeclarationMatch(
+      SourceMetadataScannerState.SourceFile file,
+      String declaredName,
+      int declarationStart) {}
 
   /**
    * The flattened declared-universe sources (the walk's every
@@ -502,23 +534,66 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     ResolvedType resolved = superResolution.resolved();
+    // The CYCLIC-PAIR guard (CodeRabbit round 6 on #349): the
+    // resolved superclass's header extending the occurrence level
+    // back makes the pair error-typed ("cyclic inheritance", the
+    // r6-1 receipt) — checked BEFORE the member hit (the 4-before-4b
+    // order receipted by P12 presumes a LEGAL hierarchy; a cyclic CU
+    // has none). Direct pairs only — the deeper-cycle exposure is
+    // the registered residual.
+    if (cyclicPairWithOccurrence(file, level, resolved)) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
+    // The KIND gate at the WALK (CodeRabbit round 7 on #349): the
+    // member/inherited/own-name consults resolve targets with no kind
+    // check — an INTERFACE member resolved for a CLASS occurrence's
+    // extends clause is error-typed ("no interface expected here",
+    // the same pairing rule as the rung's gate); an unresolvable
+    // occurrence level abstains.
+    List<SourceMetadataScannerState.TypeInfo> walkOccurrenceChain =
+        declarationChain(scanner, file, level);
+    if (walkOccurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(walkOccurrenceChain.get(0).kind(),
+            typeKind(resolved))) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
+    // The SEALED-PERMITS gate (CodeRabbit round 7 on #349): a sealed
+    // superclass whose permits clause does not list the occurrence
+    // level is error-typed ("class is not allowed to extend sealed
+    // class ... as it is not listed in its permits clause", the
+    // r7-2 receipt; the permitted shape compiles, the r7-3
+    // receipt). The permits check rides the positionally-read
+    // header; the non-sealed and final-superclass shapes are legal
+    // (no permits clause) and never abstain.
+    if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
+    // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
+    // positional check proves ownership, not uniqueness — duplicate
+    // direct members of the name are an ambiguous declaration
+    // (the R11-2 discipline, as enclosingInheritedScopeType already
+    // applies) and abstain before the first-match hit.
+    List<SourceMetadataScannerState.TypeInfo> directMembers =
+        directMembersOf(resolved.file(), resolved.declaredName(),
+            resolved.declarationStart(), simpleName);
+    if (directMembers.size() > 1) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
-            simpleName, file.packageName())) {
+            simpleName, file.packageName(),
+            resolved.declarationStart())) {
       return WildcardBindingResolution.Verdict.SHADOWED;
     }
     if (names.size() > 1 || implementsClause) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    boolean declaredMember = SourceMetadataScanner
-        .typeDeclarations(resolved.file()).stream()
-        .anyMatch(member -> simpleName.equals(member.name())
-            && SourceMetadataScanner.typeContaining(
-                resolved.file(), member.start())
-                .equals(resolved.declaredName() + "$" + simpleName));
+    boolean declaredMember = !directMembersOf(resolved.file(),
+        resolved.declaredName(), resolved.declarationStart(), simpleName)
+        .isEmpty();
     if (!declaredMember) {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.typeHeader(
-              resolved.file(), resolved.declaredName()));
+          headerAtDeclaration(resolved.file(),
+              resolved.declarationStart()));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return WildcardBindingResolution.Verdict.UNPROVABLE;
@@ -537,7 +612,14 @@ final class WildcardBindingUniverse {
    * boundary and followed, after whitespace, by an identifier start,
    * never a {@code .}).
    */
-  private static int clauseEnd(String header, int extendsIndex) {
+  /**
+   * The extends-clause slice END (the first top-level {@code
+   * implements} or the first POSITIONAL {@code permits} after the
+   * extends keyword, whichever comes first) — package-private for
+   * the kind gate's hierarchy consult (T-5, #320; visibility-only,
+   * behavior identical, placement documented per AGENTS).
+   */
+  static int clauseEnd(String header, int extendsIndex) {
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int permitsIndex = positionalPermitsIndex(header, extendsIndex);
     if (implementsIndex >= 0 && implementsIndex <= extendsIndex) {
@@ -588,7 +670,7 @@ final class WildcardBindingUniverse {
    * and its legacy callers are UNTOUCHED (the #283 byte-identity
    * pins; the divergence is the rung-4 readers' own).
    */
-  private static int topLevelKeywordIndex(String header, String keyword,
+  static int topLevelKeywordIndex(String header, String keyword,
       int from) {
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < header.length(); index++) {
@@ -688,7 +770,11 @@ final class WildcardBindingUniverse {
    * {@code $}-form declared name.
    */
   record ResolvedType(
-      SourceMetadataScannerState.SourceFile file, String declaredName) {}
+      SourceMetadataScannerState.SourceFile file,
+      String declaredName,
+      int declarationStart) {
+
+  }
 
   /**
    * The tri-state superclass resolution: a hit, an abstention, or
@@ -711,22 +797,32 @@ final class WildcardBindingUniverse {
 
   /**
    * Resolves one extends-clause spelling over the full universe (the
-   * T-4 subset, #319), JLS 6.4.1 precedence with the round-4 GROUP E
+   * T-4 subset, #319; the same-CU rung and the nested own-name
+   * check, #346), JLS 6.4.1 precedence with the round-4 GROUP E
    * LEXICAL rung above every import consult: for a SIMPLE spelling
    * the in-scope member types of the declaring level's ENCLOSING
-   * CHAIN — their declared members and their single-level inherited
-   * members (the P4/P6/P8/P11b javap receipts) — resolve FIRST; an
-   * in-scope hit wins outright, an UNESTABLISHABLE lexical scope
-   * ABSTAINS (never falls back to a package namesake or an imported
-   * type); the level's OWN body members are NOT in scope at its own
-   * extends clause (P6). A QUALIFIED spelling (a dot) ABSTAINS at
-   * this tier — the head qualification is T-6's (the interim
-   * boundary receipted in the class javadoc). The R10-9 interim
-   * clause: an extends SIMPLE name with any single-static import of
-   * that name ⇒ ABSTAIN until T-5's kind gate lands (resolving the
-   * same-package decoy would mint a false shadow). The in-progress
-   * guard set keyed by (file, spelling) turns a revisit into the
-   * ABSTENTION (the recursion edge — a crash never reaches a
+   * CHAIN — their declared members, their single-level inherited
+   * members (the P4/P6/P8/P11b javap receipts), and, for a NESTED
+   * enclosing level, the level's own simple name (P4/P6a/P6b) —
+   * resolve FIRST; an in-scope hit wins outright, an UNESTABLISHABLE
+   * lexical scope ABSTAINS (never falls back to a package namesake
+   * or an imported type); the level's OWN body members are NOT in
+   * scope at its own extends clause (P6). A QUALIFIED spelling (a
+   * dot) ABSTAINS at this tier — the head qualification is T-6's
+   * (the interim boundary receipted in the class javadoc). The T-5
+   * kind-aware clause (#320): a single-static TYPE import of the
+   * spelling resolves the member's actual declaring type over the
+   * same-package decoy (P-k5 — R10-9 retired); a NON-type import
+   * never blocks the resolution (P-k12); an UNKNOWN kind or any
+   * malformed static import ABSTAINS. The SAME-CU rung (#346,
+   * after the static-import consult, before the single-type-import
+   * consult): the occurrence file's own top-level declarations of
+   * the spelling resolve above the imports (the #346 residual
+   * closure; the co-presence guards keep the 7.5.1/7.6 error shapes
+   * fail-closed — see
+   * {@link #resolveSameCompilationUnitUnique}). The in-progress
+   * guard set keyed by (file, level, spelling) turns a revisit into
+   * the ABSTENTION (the recursion edge — a crash never reaches a
    * verdict).
    */
   static TypeResolution fullUniverseTypeFile(
@@ -738,25 +834,30 @@ final class WildcardBindingUniverse {
     return fullUniverseTypeFile(scanner, file, level, spelling, guard);
   }
 
-  private static TypeResolution fullUniverseTypeFile(
+  static TypeResolution fullUniverseTypeFile(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
       Set<String> inProgress) {
+    // T-5 (#320): the kind gate's guard-less entry points pass NULL
+    // — a fresh set bounds their recursion (visibility-only,
+    // behavior identical, placement documented per AGENTS).
+    Set<String> guard = inProgress == null
+        ? new HashSet<>() : inProgress;
     // NIT-1 fold: the declaring LEVEL joins the key — the same
     // spelling at two levels of one file is a legal non-cyclic shape
     // (Outer extends Q; Inner extends Q) and must not collide into a
     // spurious abstention.
     String key = file.path() + "::" + level + "::" + spelling;
-    if (!inProgress.add(key)) {
+    if (!guard.add(key)) {
       return TypeResolution.abstainOf();
     }
     try {
       return fullUniverseTypeFileInner(scanner, file, level, spelling,
-          inProgress);
+          guard);
     } finally {
-      inProgress.remove(key);
+      guard.remove(key);
     }
   }
 
@@ -787,16 +888,37 @@ final class WildcardBindingUniverse {
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
     }
-    // R10-9 (the T-4 interim form): a single-static import of the
-    // extends name makes the binding unverifiable until T-5's kind
-    // gate — the well-formed form naming the spelling OR the
-    // one-segment malformed shape naming it (the CU is error-typed
-    // either way).
-    if (fileHasSingleStaticImportOf(file, spelling)) {
-      return TypeResolution.abstainOf();
+    // T-5 (#320): the SINGLE-STATIC TYPE import ranks with
+    // single-type imports (JLS 6.4.1) — `import static
+    // other.Holder.Base;` puts the accessible static member TYPE in
+    // scope ahead of the same-package decoy (P-k5). A FIELD or
+    // names-nothing import never displaces a type (P-k12 — the
+    // resolution proceeds); an UNKNOWN kind (inaccessible,
+    // static-ineligible, unenumerable) ABSTAINS — never a
+    // NON_TYPE fall-through past a live uncertainty (the P2c-4
+    // discipline); a malformed static import anywhere in the file
+    // leaves the CU error-typed ⇒ ABSTAIN (the R18-5
+    // name-independent discipline preserved from the T-4 interim).
+    TypeResolution staticImport =
+        singleStaticTypeImportResolution(scanner, file, spelling,
+            inProgress);
+    if (staticImport.abstain() || staticImport.resolved() != null) {
+      return staticImport;
+    }
+    // The SAME-CU rung (#346): the occurrence file's own top-level
+    // declarations resolve ABOVE the single-type imports (JLS 6.4.1)
+    // — the miss was the registered residual (a same-CU top-level
+    // superclass never resolved). The co-presence guards keep the
+    // error-typed shapes fail-closed (never resolve either side).
+    TypeResolution sameCompilationUnit =
+        resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+    if (sameCompilationUnit.abstain()
+        || sameCompilationUnit.resolved() != null) {
+      return sameCompilationUnit;
     }
     List<String> importedNames =
-        new ArrayList<>(SourceMetadataScanner.importedTypes(spelling, file));
+        new ArrayList<>(WildcardBindingResolution.singleTypeImportFqns(
+            file, spelling));
     // R18-fold7: DISTINCT duplicate imports of the SAME type are
     // legal (JLS 7.5.1) and collapse; DISTINCT types are a
     // non-compilable ambiguity — ABSTAIN, never a first-match
@@ -811,19 +933,324 @@ final class WildcardBindingUniverse {
       return resolved == null
           ? TypeResolution.abstainOf() : TypeResolution.hitOf(resolved);
     }
-    return resolveSamePackageUnique(scanner, file, spelling);
+    return resolveSamePackageUnique(scanner, file, level, spelling);
   }
 
   /**
-   * The LEXICAL rung (P4/P6/P8/P11b): the declaring level's
-   * ENCLOSING chain's in-scope member types — each enclosing level's
-   * declared members (unique; duplicates ABSTAIN — the deliberate
-   * fail-closed divergence from the reference, PLAN-319 §2.3(ii)),
-   * then its single-level inherited members. The level itself is
-   * never consulted (P6 — the own-body members are not in scope at
-   * the extends clause; the cyclic shape abstains through the
-   * unresolvable superclass arm below).
+   * True when a LOCAL class named the spelling shadows the candidates
+   * BELOW the inner level at the occurrence's extends clause (the
+   * block-local shadow, CodeRabbit rounds 1+3 on #349): declared
+   * positionally before the occurrence (nothing can be declared
+   * between a type's start and its extends clause), positioned in the
+   * band between the outer and inner chain levels (the scope order
+   * javac consults at the transition), and IN SCOPE — its immediately
+   * enclosing block (JLS 6.3) still open at the occurrence. A local
+   * in a different method, a closed block, or below the occurrence
+   * never fires; chain levels are excluded (a chain level named the
+   * spelling is the own-name candidate, never a sibling shadow — the
+   * cell-8a receipt). The block-span form is scope-kind-blind: method,
+   * constructor, and initializer-block locals all model through their
+   * enclosing braces.
    */
+  private static boolean blockLocalShadowBetween(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      String spelling,
+      List<SourceMetadataScannerState.TypeInfo> chain) {
+    int occurrence = innerLevel.start();
+    Set<Integer> chainStarts = new HashSet<>();
+    for (SourceMetadataScannerState.TypeInfo level : chain) {
+      chainStarts.add(level.start());
+    }
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!spelling.equals(type.name())
+          || chainStarts.contains(type.start())
+          || !SourceMetadataScannerTextLayer13.isLocalType(file, type)
+          || type.start() >= occurrence
+          || !(outerLevel.start() < type.start()
+              && type.start() < outerLevel.end())
+          || (innerLevel.start() < type.start()
+              && type.start() < innerLevel.end())) {
+        continue;
+      }
+      int[] block = innermostEnclosingBlock(file, type.start());
+      if (block != null && block[0] < occurrence && occurrence < block[1]) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The type-parameter clause span of a declaration header (the
+   * R22-fallback word-check scope): the first PAREN-SHIELDED
+   * top-level {@code <...>} — an angle bracket inside an annotation
+   * argument ({@code @Mark(value = 1 < 2)}) never opens or closes
+   * the clause, the HeaderDepths discipline.
+   */
+  private static String typeClauseSpan(String header) {
+    HeaderDepths depths = new HeaderDepths();
+    int open = -1;
+    for (int index = 0; index < header.length(); index++) {
+      depths.update(header, index);
+      char character = header.charAt(index);
+      if (open < 0) {
+        if (depths.paren == 0 && character == '<') {
+          open = index;
+        }
+      } else if (depths.paren == 0 && depths.angle == 0
+          && character == '>') {
+        return header.substring(open, index + 1);
+      }
+    }
+    return "";
+  }
+
+  /**
+   * The resolved declaration's header text, read at its POSITIONAL
+   * identity (CodeRabbit round 4 on #349): the name-resolved
+   * {@code typeHeader} picks the FIRST declaration rendering to the
+   * name — a local type's {@code $}-ordinal render can collide with
+   * a literal-{@code $} top-level name and yield the LOCAL's
+   * (clause-less) header, fabricating a clear over a superclass that
+   * has its own extends clause.
+   */
+  private static String headerAtDeclaration(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    if (declarationStart < 0) {
+      return "";
+    }
+    String source = file.structuralSource();
+    int bodyStart = SourceMetadataScannerTextLayer03.typeHeaderBodyStart(
+        source, declarationStart);
+    return source.substring(declarationStart, bodyStart);
+  }
+
+  /**
+   * The lexical rung's GUARD STACK (the error-typed-CU and
+   * first-transition families; the PMD-forced extraction of the
+   * guard block from {@code lexicalScopeType} — behavior identical,
+   * placement documented per AGENTS): the generalized cyclic guard
+   * (probes D/E/F — the level's own name binds ITSELF at its own
+   * extends clause), the 8.1/14.3 positional clash guard (probes
+   * A/B/C, the round-5/6 probes — a declared type inside a
+   * same-named declared type, any enclosure path), and the FIRST
+   * block-local transition (CodeRabbit round 4 on #349 — locals
+   * between the occurrence level and its first enclosing level are
+   * in scope at the occurrence and INNER to the enclosing level's
+   * members, checked before the enclosing consults run).
+   */
+  private static boolean guardStackAbstains(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      String spelling) {
+    if (chain.isEmpty()) {
+      // The unresolvable-owner window (CodeRabbit round 8 on #349):
+      // an empty chain (an anonymous body's undeclared owner) falls
+      // through to the lower consults — the pre-change loop skipped
+      // identically; chain.get(0) below never runs.
+      return false;
+    }
+    if (spelling.equals(chain.get(0).name())) {
+      return true;
+    }
+    if (fileDeclaresEnclosedNameClash(file)) {
+      return true;
+    }
+    // The round-5 fold: only the OWN type-parameter clause checks
+    // here (the innermost scope); the enclosing levels' clauses and
+    // the band method parameters check at their lexical boundaries
+    // (the per-level loop and the transition bands) so a NEARER
+    // member preempts them.
+    return chain.size() > 1
+        && bandShadows(file, chain.get(1), chain.get(0),
+            chain.get(0).start(), spelling);
+  }
+
+
+  /**
+   * The enclosing level's OWN-SIMPLE-NAME resolution (nested levels
+   * only — a top-level level's own name flows through the guarded
+   * same-CU rung), with the DUPLICATE-encloser discipline
+   * (CodeRabbit round 5 on #349): duplicate same-named members under
+   * the encloser's owner make the CU error-typed ("already defined",
+   * the r5-5 receipt) — the own-name hit never resolves a duplicate.
+   * NULL ⇒ the spelling is not the level's own name (the loop
+   * continues).
+   */
+  private static TypeResolution ownNameResolution(
+      SourceMetadataScannerState.SourceFile file,
+      List<SourceMetadataScannerState.TypeInfo> chain,
+      int index,
+      SourceMetadataScannerState.TypeInfo enclosingType,
+      String enclosingDeclared,
+      String spelling) {
+    if (!isNested(file, enclosingType)
+        || !spelling.equals(enclosingType.name())) {
+      return null;
+    }
+    if (index + 1 < chain.size()
+        && declaredMemberAmbiguous(file,
+            SourceMetadataScanner.typeContaining(file,
+                chain.get(index + 1).start()), spelling)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(
+        new ResolvedType(file, enclosingDeclared,
+            enclosingType.start()));
+  }
+
+
+  /**
+   * One transition band (between the inner and outer chain levels):
+   * the BLOCK-LOCAL shadows (the round-3 form) plus the TYPE
+   * PARAMETERS of any method/constructor in the band whose span
+   * contains the occurrence (both are declared between the levels
+   * and are INNER to the outer level's members — the round-5 fold).
+   */
+  private static boolean bandShadows(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      int occurrence,
+      String spelling) {
+    if (blockLocalShadowBetween(file, outerLevel, innerLevel, spelling,
+        List.of(innerLevel, outerLevel))) {
+      return true;
+    }
+    return bandMethodParamsShadow(file, outerLevel, innerLevel,
+        occurrence, spelling);
+  }
+
+  /**
+   * The TYPE-PARAMETER half of a transition band: any
+   * method/constructor positioned in the band whose span contains
+   * the occurrence — its parameters are in scope at the occurrence
+   * and inner to the outer level's members. An UNPARSEABLE clause
+   * abstains only when the spelling appears as a word in the
+   * clause's paren-shielded span (the R22 fallback).
+   */
+  private static boolean bandMethodParamsShadow(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo outerLevel,
+      SourceMetadataScannerState.TypeInfo innerLevel,
+      int occurrence,
+      String spelling) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
+    List<SourceMetadataScannerState.MethodInfo> scopes =
+        new ArrayList<>(SourceMetadataScanner.methods(file));
+    scopes.addAll(SourceMetadataScannerTextLayer11.extractConstructors(
+        file, masked));
+    for (SourceMetadataScannerState.MethodInfo scope : scopes) {
+      if (!SourceMetadataScanner.methodContains(file, scope, occurrence)
+          || !(outerLevel.start() < scope.start()
+              && scope.start() < outerLevel.end())
+          || (innerLevel.start() < scope.start()
+              && scope.start() < innerLevel.end())) {
+        continue;
+      }
+      JavacTypeParameterClause clause =
+          SourceMetadataScanner.stripComments(scope.parameters()).isBlank()
+              ? JavacTypeParameterClause.parseNoArgument(
+                  masked, scope, scope.name())
+              : JavacTypeParameterClause.parse(
+                  masked, scope, scope.name());
+      if (clause.names().contains(spelling)) {
+        return true;
+      }
+      if (clause.abstain() && clauseSpanNamesSpelling(
+          typeClauseSpan(masked.substring(scope.start(),
+              Math.min(scope.end(), masked.length()))), spelling)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The R22-fallback word check over a raw clause span
+   * (CodeRabbit round 7 on #349: the broken-backspace form — Java's
+   * backslash-b string escape is a BACKSPACE, never a regex word
+   * boundary; the compiled pattern must carry backslash-b twice).
+   * IDENTIFIER-PART boundaries: {@code Base} and {@code $Base} match
+   * as complete identifiers, {@code BaseX} and a clause containing
+   * only {@code T} do not.
+   */
+  private static boolean clauseSpanNamesSpelling(String span,
+      String spelling) {
+    if (span.isEmpty()) {
+      return false;
+    }
+    // CodeRabbit round 11: identifier-part boundaries on BOTH
+    // sides — a `$` before the match is an identifier part (the
+    // spelling `Base` inside a declared `$Base` is a DIFFERENT
+    // identifier and must not match; the spelling `$Base` still
+    // matches itself, the char before its `$` being a boundary).
+    String boundary = "(?<![\\p{javaJavaIdentifierPart}])"
+        + java.util.regex.Pattern.quote(spelling)
+        + "(?![\\p{javaJavaIdentifierPart}])";
+    return java.util.regex.Pattern.compile(boundary).matcher(span).find();
+  }
+
+
+
+  /**
+   * The immediately enclosing block span of an offset (JLS 6.3 — the
+   * local class's scope is the remainder of this block): the
+   * innermost unclosed {@code {} opener before the offset, brace
+   * matched on the comment-stripped, literal-masked source.
+   */
+  private static int[] innermostEnclosingBlock(
+      SourceMetadataScannerState.SourceFile file, int offset) {
+    String source = SourceMetadataScanner.maskStringLiterals(
+        file.structuralSource());
+    java.util.ArrayDeque<Integer> openers = new java.util.ArrayDeque<>();
+    for (int index = 0; index < offset && index < source.length(); index++) {
+      char character = source.charAt(index);
+      if (character == '{') {
+        openers.push(index);
+      } else if (character == '}' && !openers.isEmpty()) {
+        openers.pop();
+      }
+    }
+    if (openers.isEmpty()) {
+      return null;
+    }
+    int open = openers.peek();
+    int close = SourceMetadataScannerTextLayer05.matchingDelimiter(
+        source, open, '{', '}');
+    if (close < 0) {
+      return null;
+    }
+    return new int[] {open, close};
+  }
+
+  /**
+   * True when ANY declared type in the file sits positionally inside
+   * a SAME-NAMED declared type (the 8.1/14.3 clash — javac: "already
+   * defined" — for member, local, transitive, interface-member,
+   * enum-member, and ANONYMOUS-BODY-enclosed shapes alike, the
+   * round-6 probe family; sibling duplicates have disjoint spans and
+   * stay legal). Such a file is wholly error-typed: every
+   * extends-spelling resolution through it abstains.
+   */
+  private static boolean fileDeclaresEnclosedNameClash(
+      SourceMetadataScannerState.SourceFile file) {
+    List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    for (SourceMetadataScannerState.TypeInfo outer : declarations) {
+      for (SourceMetadataScannerState.TypeInfo inner : declarations) {
+        if (outer != inner && outer.name().equals(inner.name())
+            && outer.start() < inner.start() && inner.end() < outer.end()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   private static TypeResolution lexicalScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -833,6 +1260,9 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(scanner, file, level);
     if (chain == null) {
+      return TypeResolution.abstainOf();
+    }
+    if (guardStackAbstains(file, chain, spelling)) {
       return TypeResolution.abstainOf();
     }
     for (int index = 1; index < chain.size(); index++) {
@@ -858,12 +1288,43 @@ final class WildcardBindingUniverse {
       // over the error-typed site.
       if (spellingNamesLevelTypeParameter(
               file, enclosingDeclared, spelling)) {
+
         return TypeResolution.abstainOf();
       }
       TypeResolution inherited = enclosingInheritedScopeType(scanner, file,
           enclosingDeclared, spelling, inProgress);
       if (inherited.abstain() || inherited.resolved() != null) {
         return inherited;
+      }
+      // The enclosing level's OWN SIMPLE NAME (#346, nested levels
+      // only — a top-level level's own name flows through the
+      // guarded same-CU rung): consulted AFTER the inherited member
+      // (P6a/P6b inner-scope-first), with no import guard (P12/P14).
+      // The DUPLICATE-encloser discipline (CodeRabbit round 5 on
+      // #349) rides inside (the PMD-forced extraction — behavior
+      // identical, placement documented per AGENTS).
+      TypeResolution ownName =
+          ownNameResolution(file, chain, index, enclosingType,
+              enclosingDeclared, spelling);
+      if (ownName != null) {
+        return ownName;
+      }
+      // The BLOCK-LOCAL SHADOW at the scope TRANSITION (CodeRabbit
+      // rounds 1+3 on #349): a local class named the spelling,
+      // declared positionally before the occurrence, positioned
+      // between this level and the next enclosing one, and IN SCOPE
+      // at the occurrence (its immediately enclosing block still
+      // open there — JLS 6.3), shadows the next level's members and
+      // everything below (the imports and the same-CU rung). The
+      // per-transition placement preserves the inner-scope order:
+      // this level's members, inherited members, and own name were
+      // all consulted FIRST (a nearer member preempts the outer
+      // local — the round-3 finding; a closed-block local is out of
+      // scope and never fires — likewise).
+      if (index + 1 < chain.size()
+          && bandShadows(file, chain.get(index + 1), enclosingType,
+              chain.get(0).start(), spelling)) {
+        return TypeResolution.abstainOf();
       }
     }
     return TypeResolution.noneOf();
@@ -891,7 +1352,8 @@ final class WildcardBindingUniverse {
     if (matches.size() != 1) {
       return null;
     }
-    return new ResolvedType(file, enclosingDeclared + "$" + spelling);
+    return new ResolvedType(file, enclosingDeclared + "$" + spelling,
+        matches.get(0).start());
   }
 
   /** True when the enclosing level declares DUPLICATE members of the name. */
@@ -914,12 +1376,14 @@ final class WildcardBindingUniverse {
   /**
    * The ENCLOSING level's single-level inherited member of the
    * spelling (P8/P11b): the enclosing level's superclass is resolved
-   * through the same full-universe consult (recursion-guarded) and
-   * its DIRECT members of the spelling checked; the deeper-hierarchy
-   * abstention applies when the resolved superclass has its own
-   * clauses and no declared member of the name; the empty-slice rule
-   * is UNIFORM (an extends clause slicing to no name abstains — the
-   * deliberate divergence from the reference's noneOf-continue).
+   * through the same full-universe consult (recursion-guarded — the
+   * same-CU rung and the nested own-name check, #346, apply to it
+   * alike) and its DIRECT members of the spelling checked; the
+   * deeper-hierarchy abstention applies when the resolved superclass
+   * has its own clauses and no declared member of the name; the
+   * empty-slice rule is UNIFORM (an extends clause slicing to no
+   * name abstains — the deliberate divergence from the reference's
+   * noneOf-continue).
    */
   private static TypeResolution enclosingInheritedScopeType(
       SourceMetadataScanner scanner,
@@ -955,24 +1419,30 @@ final class WildcardBindingUniverse {
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return TypeResolution.abstainOf();
     }
-    ResolvedType resolved = superResolution.resolved();
-    List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
-    for (SourceMetadataScannerState.TypeInfo member
-        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
-      if (spelling.equals(member.name())
-          && SourceMetadataScanner.typeContaining(
-              resolved.file(), member.start())
-              .equals(resolved.declaredName() + "$" + spelling)) {
-        members.add(member);
-      }
+    // The ENCLOSING-EDGE kind and sealed-permits gates (CodeRabbit
+    // round 8 on #349): the enclosing level's superclass edge obeys
+    // the same rules as the walk's occurrence edge — an incompatible
+    // kind pairing, or a sealed superclass whose permits clause does
+    // not list the ENCLOSING level, makes the enclosing hierarchy
+    // error-typed and the inherited member unverifiable.
+    if (!compatibleSuperclassKind(
+            declarationKind(file, enclosingDeclared),
+            typeKind(superResolution.resolved()))
+        || !sealedPermitsOccurrence(scanner, file, enclosingDeclared,
+            superResolution.resolved())) {
+      return TypeResolution.abstainOf();
     }
+    ResolvedType resolved = superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(resolved.file(), resolved.declaredName(),
+            resolved.declarationStart(), spelling);
     if (members.size() > 1) {
       return TypeResolution.abstainOf();
     }
     if (members.isEmpty()) {
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.typeHeader(
-              resolved.file(), resolved.declaredName()));
+          headerAtDeclaration(resolved.file(),
+              resolved.declarationStart()));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return TypeResolution.abstainOf();
@@ -984,18 +1454,104 @@ final class WildcardBindingUniverse {
       return TypeResolution.noneOf();
     }
     return TypeResolution.hitOf(new ResolvedType(resolved.file(),
-        resolved.declaredName() + "$" + spelling));
+        resolved.declaredName() + "$" + spelling,
+        members.get(0).start()));
   }
 
   /**
-   * True when the file carries any single-static import naming the
-   * spelling — the well-formed form or the one-segment malformed
-   * shape (the R10-9 interim check; the kind gate is T-5's).
+   * The T-5 single-static TYPE import consult for one extends
+   * spelling: every name-matched well-formed prefix is
+   * kind-consulted (the in-progress guard threaded — the recursion
+   * edge becomes the abstention); ANY malformed static import in
+   * the file (name-independent, R18-5) or ANY UNKNOWN kind
+   * ABSTAINS — order-independent fail-closed, a deliberate
+   * divergence from the reference's first-match form (an UNKNOWN
+   * sibling makes the CU unverifiable: either it names a member
+   * (legal) or its line errors (uncompilable) — the binding cannot
+   * be proven over it); TWO TYPE decisions ABSTAIN when their
+   * carried DECLARATION identities are DISTINCT (the P-k15
+   * ambiguity) and COLLAPSE when EQUAL (the round-2 fold,
+   * P-k28-extends); the surviving TYPE decision runs the
+   * co-presence conflict checks (the SENSOR MANDATE: the ladder's
+   * whitespace-tolerant {@code singleTypeImportFqns} and
+   * {@code sameFileTopLevelNamesake}, never the legacy space-blind
+   * scans) — every single-type import of the spelling must resolve
+   * to the SAME declaration identity as the decision's member
+   * (P-k18/probe G: the LEGAL duplicate, extended at round 2 to
+   * the different-qualifier mixed pair, P-k29), else ABSTAIN
+   * (P-k2a's class — DIFFERENT types); a same-CU top-level
+   * namesake ABSTAINS (P-k3: a top-level namesake can never be the
+   * member type); the CARRIED declaration answers the hit (the
+   * R11-6 actual-declaring-type semantics, computed once inside
+   * the kind consult — the round-1 perf fold deleted the former
+   * second lookup); all NON_TYPE ⇒ the fall-through (noneOf).
    */
-  private static boolean fileHasSingleStaticImportOf(
-      SourceMetadataScannerState.SourceFile file, String spelling) {
-    return !WildcardBindingResolution.singleStaticImportReasons(
-            file, spelling).isEmpty();
+  private static TypeResolution singleStaticTypeImportResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String spelling,
+      Set<String> inProgress) {
+    if (!WildcardBindingResolution.malformedStaticImportReasons(file)
+        .isEmpty()) {
+      return TypeResolution.abstainOf();
+    }
+    boolean unknown = false;
+    List<WildcardBindingSuppliers.KindDecision> typeDecisions =
+        new ArrayList<>();
+    for (String prefix : WildcardBindingResolution
+        .wellFormedSingleStaticPrefixes(file, spelling)) {
+      WildcardBindingSuppliers.KindDecision decision =
+          WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+              scanner, file, prefix, spelling, inProgress);
+      if (decision.kind() == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+        unknown = true;
+      } else if (decision.kind()
+          == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+        typeDecisions.add(decision);
+      }
+    }
+    if (unknown) {
+      return TypeResolution.abstainOf();
+    }
+    // The CodeRabbit round-2 fold (#350, PLAN-320 §9c): TWO TYPE
+    // decisions collapse when they carry the SAME declaration
+    // identity (P-k28-extends: `import static p.Parent.Base;` +
+    // `import static p.Child.Base;` name the one member); DISTINCT
+    // identities abstain (the P-k15 ambiguity).
+    long distinctDeclarations = typeDecisions.stream()
+        .map(WildcardBindingSuppliers.KindDecision::declaration)
+        .distinct().count();
+    if (typeDecisions.size() > 1 && distinctDeclarations > 1) {
+      return TypeResolution.abstainOf();
+    }
+    if (typeDecisions.size() >= 1) {
+      WildcardBindingSuppliers.KindDecision decision = typeDecisions.get(0);
+      // The co-presence conflict check (the SENSOR MANDATE), now
+      // identity-based: every scanned single-type import of the
+      // spelling must resolve to the SAME declaration as the kind
+      // decision's member (P-k29: the mixed pair naming the one
+      // inherited member proceeds); a null resolution or a distinct
+      // identity abstains fail-closed (P-k2a's class — DIFFERENT
+      // types).
+      List<String> scanned = WildcardBindingResolution
+          .singleTypeImportFqns(file, spelling);
+      for (String fqn : scanned) {
+        if (!decision.declaration()
+            .equals(resolveDotted(scanner, fqn))) {
+          return TypeResolution.abstainOf();
+        }
+      }
+      if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
+          file, spelling)) {
+        return TypeResolution.abstainOf();
+      }
+      // The carried declaration REPLACES the former
+      // staticImportMemberResolution lookup (the round-1 perf
+      // finding: the kind decision already resolved the superclass
+      // — the extends arm consumes it, never re-resolving).
+      return TypeResolution.hitOf(decision.declaration());
+    }
+    return TypeResolution.noneOf();
   }
 
   /**
@@ -1024,12 +1580,472 @@ final class WildcardBindingUniverse {
           .equals(level)) {
         continue;
       }
-      if (SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
-        return true;
-      }
+      // Merge of #348 + #349: the blanket LOCAL abstain is NARROWED.
+      // #349's cells pin javac-correct HITs for local levels whose
+      // in-scope type parameters do NOT name the spelling (the
+      // different-method control r4c-4: javac binds the top-level;
+      // the local own-name shape CR-1a: javac binds the local). The
+      // local level's own clause is checked the same as any level's;
+      // the METHOD-scope parameters and the enclosing chain are
+      // covered by #349's guard stack (ownClauseShadows /
+      // bandMethodParamsShadow) and the per-level interleave. The
+      // LADDER's local-class guard (PLAN-347 2.1, #348's loop) still
+      // collects the walk-level abstention, so #348's local-extends
+      // seam cell is unaffected.
       Set<String> names =
           JavacTypeParameterClause.typeClauseNames(masked, type);
       if (names == null || names.contains(spelling)) {
+        return true;
+
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The SAME-CU rung (#346): the occurrence file's own TOP-LEVEL
+   * declarations of the spelling resolve ABOVE the single-type
+   * imports (JLS 6.4.1 — same-CU types and inherited members outrank
+   * single-type imports; the P1/P9 javap receipts), closing the
+   * registered residual that a same-CU top-level superclass never
+   * resolved. Nested declarations never match ({@link #isNested} —
+   * the level's own members are P6-out-of-scope at its extends
+   * clause; enclosing members are the lexical rung's, which runs
+   * FIRST and wins per the P9 inner-scope receipt).
+   *
+   * <p>Self-matches are structurally UNREACHABLE: the lexical rung's
+   * GENERALIZED CYCLIC guard (upstream, probes D/E/F) abstains every
+   * spelling equal to the occurrence level's own simple name before
+   * this rung runs. The LITERAL-${@code $} BINARY-NAME COLLISION is
+   * its own error shape (round-5 probe): a top-level type literally
+   * named {@code Top$Usage} renders string-equal to a NESTED
+   * {@code Top.Usage}'s {@code $}-form render — javac rejects the
+   * pair ("duplicate class", the binary names coincide) — so the
+   * rung ABSTAINS when the match FQN equals a NESTED MEMBER
+   * declaration's rendered containment; a LOCAL declaration's
+   * {@code $}-ordinal render carries no binary-name identity (javac
+   * renames the local's binary form, the round-6 probe — the pair is
+   * LEGAL), so local and locally-enclosed declarations are skipped;
+   * with no nested namesake the hit is javac-correct and flows.
+   *
+   * <p>The guard order:
+   * <ol>
+   * <li>empty ⇒ noneOf (fall through to the import consult);
+   * <li>duplicates ⇒ ABSTAIN (illegal Java, the R11-2 count
+   *     discipline — every match renders the same package-qualified
+   *     FQN, so the comparisons below stay well-defined);
+   * <li>a single-type import of the spelling naming a type OTHER
+   *     than the match FQN ⇒ ABSTAIN (the JLS 7.5.1 clash makes the
+   *     CU error-typed — javac: "already defined in this compilation
+   *     unit"; imports EQUAL to the match FQN are the P13 self-import
+   *     exemption, legal). A blank-package matchFqn is bare while
+   *     every {@code importedTypes} entry is dotted (the
+   *     {@code endsWith("." + simpleType)} filter excludes
+   *     one-segment captures), so the exemption cannot fire there —
+   *     the fail-closed direction holds by construction, and the
+   *     javac-illegal one-segment {@code import Base;} line is
+   *     invisible to the guard (the registered #346 residual, the
+   *     safe direction). Extractor (CodeRabbit round 1 on #349,
+   *     superseding the round-2 legacy-view receipt): the
+   *     identifier-aware {@code singleTypeImportFqns} view —
+   *     {@code $}-names captured (the legacy extractor was
+   *     {@code $}-blind), static/on-demand/one-segment excluded; a
+   *     well-formed single-static entry of the spelling is consumed
+   *     above this rung by the T-5 kind-aware consult (#320 - the
+   *     R10-9 interim's replacement; a TYPE entry resolves to a hit
+   *     there, UNKNOWN/malformed abstain - only an all-NON_TYPE
+   *     fall-through reaches this rung beside a same-CU type, the
+   *     javac-legal shape);
+   * <li>a same-package other-CU top-level namesake ⇒ ABSTAIN (the
+   *     JLS 7.6 duplicate-class error; the helper's real-path
+   *     own-file exclusion keeps an aliased declared root of the
+   *     own file from firing);
+   * <li>else HIT.
+   * </ol>
+   *
+   * <p>NO static-on-demand guard (P15): same-CU types are never
+   * displaced by an import — the single forms clash error-typed
+   * (JLS 7.5.1/7.5.3, TYPE-kind scoped) and the on-demand forms
+   * never shadow a same-CU type (JLS 6.4.1 with 7.5.2/7.5.4); the
+   * hit is javac-correct for both type-kind and value-kind on-demand
+   * holders.
+   */
+  private static TypeResolution resolveSameCompilationUnitUnique(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      // CodeRabbit round 11: a LOCAL class is never a top-level
+      // type — in an implicit-class file a method-local namesake has
+      // no enclosing declaration span (isNested false) and would
+      // count as the top-level match, abstaining a valid imported
+      // superclass (the local is out of scope at any other
+      // top-level extends clause).
+      if (spelling.equals(type.name()) && !isNested(file, type)
+          && !SourceMetadataScannerTextLayer13.isLocalType(file, type)) {
+        matches.add(type);
+      }
+    }
+    if (matches.isEmpty()) {
+      return TypeResolution.noneOf();
+    }
+    String matchFqn = SourceMetadataScanner.typeContaining(
+        file, matches.get(0).start());
+    if (matches.size() > 1) {
+      return TypeResolution.abstainOf();
+    }
+    // The guard tail (the PMD-forced extraction — behavior
+    // identical, placement documented per AGENTS).
+    if (rungGuardsAbstain(scanner, file, level, spelling, matches,
+        matchFqn)) {
+      return TypeResolution.abstainOf();
+    }
+    return TypeResolution.hitOf(new ResolvedType(file, matchFqn,
+        matches.get(0).start()));
+  }
+
+  /**
+   * The rung's post-match guard tail: the identifier-aware
+   * single-type-import clash view (CodeRabbit round 1 on #349 — the
+   * legacy extractor was $-blind), the same-package namesake
+   * co-presence (7.6), the literal-$ binary-name collision (locals
+   * skipped — javac renames their binary forms), the M-2 health gate
+   * on the uniqueness-dependent hit (round 2 — the #318 precedent;
+   * the import-based definite exits are untouched per the PLAN-319
+   * round-2 ruling), and the KIND gate (round 5 — an extends clause
+   * names a CLASS from a class level and an INTERFACE from an
+   * interface level; every other pairing, and an unresolvable
+   * occurrence level, abstains).
+   */
+  private static boolean rungGuardsAbstain(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      List<SourceMetadataScannerState.TypeInfo> matches,
+      String matchFqn) {
+    for (String importedName :
+        WildcardBindingResolution.singleTypeImportFqns(file, spelling)) {
+      if (!importedName.equals(matchFqn)) {
+        return true;
+      }
+    }
+    if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
+      return true;
+    }
+    // The CROSS-CU binary-name collision (CodeRabbit round 6 on
+    // #349, promoting the registered residual): a same-package
+    // declaration in ANOTHER file rendering to the match FQN
+    // collides in binary names ("duplicate class", the r6-2
+    // receipt) — never legal, always abstains. The own file's
+    // nested collision is the guard above; locals are skipped
+    // (javac renames their binary forms).
+    if (crossCuBinaryCollision(scanner, file, matchFqn)) {
+      return true;
+    }
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (isNested(file, type) && !locallyEnclosed(file, type)
+          && matchFqn.equals(SourceMetadataScanner.typeContaining(
+              file, type.start()))) {
+        return true;
+      }
+    }
+    if (!declaredUniverseHealthy(scanner)) {
+      return true;
+    }
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    return occurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+            matches.get(0).kind());
+  }
+
+  /**
+   * True when the resolved superclass's SEALED permits clause admits
+   * the occurrence level (CodeRabbit round 7 on #349): a sealed class
+   * whose positional permits clause does not list the occurrence's
+   * simple name is error-typed (the r7-2/r7-3 receipts). No permits
+   * clause (the ordinary shapes) ⇒ always true. Same-file only — a
+   * cross-file sealed hierarchy's permits check rides the same-package
+   * consult's registered kind-gaps family.
+   */
+  private static boolean sealedPermitsOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+    int permitsIndex = positionalPermitsIndex(superHeader, 0);
+    if (!samePhysicalFile(resolved.file(), file)) {
+      return true;
+    }
+    if (!superclassIsSealed(
+        SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(resolved.file(),
+                resolved.declarationStart())))) {
+      // CodeRabbit round 16: a permits clause on a NON-sealed
+      // superclass is error-typed (the r16-3 receipt: "invalid
+      // permits clause") — the explicit branch rejects.
+      return permitsIndex < 0;
+    }
+    if (permitsIndex < 0) {
+      // A sealed superclass OMITTING the permits clause infers its
+      // permitted subclasses from the same-file CANONICAL
+      // declarations (JLS 8.1.6, the r11-2 javac receipt: "local
+      // classes must not extend sealed classes") — a LOCAL class is
+      // never a canonical subclass and never inferred-permitted.
+      // A NON-sealed header (no permits, no sealed modifier) flows.
+      // The round-12 receipt: the sealed MODIFIER lives in the
+      // declaration PREFIX (headerAtDeclaration starts at the class
+      // keyword and never sees it — the same lesson as the round-10
+      // modifier gate), so the prefix is checked.
+      if (!superclassIsSealed(
+          SourceMetadataScanner.maskStringLiterals(
+              declarationPrefix(resolved.file(),
+                  resolved.declarationStart())))) {
+        return true;
+      }
+      // CodeRabbit round 13: the inferred permits admit only
+      // CANONICAL subclasses — the extending declaration must carry
+      // the sealed-hierarchy modifier (the r13-a receipt: "sealed,
+      // non-sealed or final modifiers expected") and must not be
+      // local or LOCALLY ENCLOSED (the r13-c receipt: a member of a
+      // local class has no canonical name — "local classes must not
+      // extend sealed classes").
+      return extendingDeclarationHasSealedModifier(file, level)
+          && !extendingDeclarationIsLocallyEnclosed(file, level);
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    int close = Math.min(end, superHeader.length());
+    if (permitsIndex >= close) {
+      return true;
+    }
+    // The SEALED-SUBCLASS MODIFIER requirement (CodeRabbit round 10
+    // on #349, javac receipt: "sealed, non-sealed or final modifiers
+    // expected"): a permitted edge still requires the extending
+    // declaration to carry final, sealed, or non-sealed — a plain
+    // class extending a sealed superclass is error-typed even when
+    // listed. The extending declaration's header is the occurrence
+    // level's own.
+    if (!extendingDeclarationHasSealedModifier(file, level)) {
+      return false;
+    }
+    return permitsListAdmits(scanner, superHeader, permitsIndex, close,
+        level, file, resolved);
+  }
+
+  /**
+   * The EXPLICIT permits clause (the PMD-forced extraction — behavior
+   * identical, placement documented per AGENTS): the entries match by
+   * DECLARATION IDENTITY (CodeRabbit round 8 — each entry resolved in
+   * the SUPERCLASS's scope: the top-level reading, the members of the
+   * superclass itself, and the members of its enclosing declarations)
+   * and the list rejects DUPLICATE entries by resolved identity
+   * (round 11 — `permits Usage, demo.Usage` is "invalid permits
+   * clause").
+   */
+  private static boolean permitsListAdmits(SourceMetadataScanner scanner,
+      String superHeader, int permitsIndex, int close, String level,
+      SourceMetadataScannerState.SourceFile file, ResolvedType resolved) {
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    String pkg = file.packageName();
+    String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
+    String baseRender = SourceMetadataScanner.typeContaining(
+        resolved.file(), resolved.declarationStart());
+    List<String> enclosingRenders = new ArrayList<>();
+    enclosingRenders.add(baseRender);
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() < resolved.declarationStart()
+          && resolved.declarationStart() < type.end()) {
+        enclosingRenders.add(
+            SourceMetadataScanner.typeContaining(resolved.file(),
+                type.start()));
+      }
+    }
+    Set<String> resolvedCandidates = new HashSet<>();
+    boolean anyMatch = false;
+    for (String entry : permitted) {
+      if (permitsEntryMatches(level, packagePrefix, enclosingRenders,
+          entry)) {
+        anyMatch = true;
+      }
+      String topLevel = entry.indexOf('.') >= 0
+          ? entry : packagePrefix + entry;
+      if (!resolvedCandidates.add(topLevel)) {
+        return false;
+      }
+      // CodeRabbit round 13: every entry must resolve to a DIRECT
+      // SUBTYPE of the sealed superclass (the r13-b receipt:
+      // "invalid permits clause" — an entry naming an unrelated
+      // class rejects the whole list); an unresolvable entry
+      // likewise rejects (fail-closed).
+      if (!permitsEntryExtends(scanner, file, resolved, topLevel,
+          enclosingRenders, entry)) {
+        return false;
+      }
+      for (String enclosingRender : enclosingRenders) {
+        if (entry.indexOf('.') < 0
+            && !resolvedCandidates.add(enclosingRender + "$" + entry)) {
+          return false;
+        }
+      }
+    }
+    return anyMatch;
+  }
+
+  /**
+   * The bounded modifier PREFIX before a declaration start (the
+   * round-10/12 receipt: the modifiers live before the class
+   * keyword; headerAtDeclaration never sees them). Offset-preserving
+   * on the structural source.
+   */
+  private static String declarationPrefix(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    String source = file.structuralSource();
+    int boundary = Math.max(
+        source.lastIndexOf('}', declarationStart),
+        Math.max(source.lastIndexOf('{', declarationStart),
+            Math.max(source.lastIndexOf(';', declarationStart),
+                source.lastIndexOf('\n', declarationStart))));
+    return source.substring(boundary + 1, declarationStart);
+  }
+
+  /** True when the header declares a sealed type (the modifier). */
+  private static boolean superclassIsSealed(String superHeader) {
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{javaJavaIdentifierPart}])sealed"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(superHeader).find();
+  }
+
+  /**
+   * True when the extending declaration is LOCAL or locally
+   * enclosed (a member of a local class — no canonical name, JLS
+   * 6.7; the CodeRabbit round-13 receipt: both are barred from
+   * extending a sealed class).
+   */
+  private static boolean extendingDeclarationIsLocallyEnclosed(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        return locallyEnclosed(file, type);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the extending declaration carries the sealed-hierarchy
+   * modifier (final, sealed, or non-sealed) required of every direct
+   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
+   * receipt: "sealed, non-sealed or final modifiers expected"). The
+   * declaration is located by its render; unresolvable levels
+   * abstain (fail-closed).
+   */
+    /**
+   * True when the extending declaration carries the sealed-hierarchy
+   * modifier (final, sealed, or non-sealed) required of every direct
+   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
+   * receipt: "sealed, non-sealed or final modifiers expected"). The
+   * declaration's start is the class KEYWORD — the modifiers live in
+   * the bounded PREFIX before it (the round-10 debug receipt:
+   * typeHeader yields "class Usage extends Base" with no "final");
+   * the masked source is offset-preserving. Unresolvable levels
+   * abstain (fail-closed).
+   */
+  private static boolean extendingDeclarationHasSealedModifier(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    SourceMetadataScannerState.TypeInfo declaration = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        declaration = type;
+        break;
+      }
+    }
+    if (declaration == null) {
+      return false;
+    }
+    String modifierWindow =
+        SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(file, declaration.start()));
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{N}])(final|sealed|non-sealed)"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(modifierWindow).find();
+  }
+
+  /**
+   * True when one permits entry resolves to a declaration whose
+   * supertype clause names the sealed superclass (a direct subtype —
+   * CodeRabbit rounds 13-15): a CLASS entry's header checks BOTH
+   * extends and implements (a sealed INTERFACE's permits list admits
+   * class implementors, the r15-2 receipt); an INTERFACE entry
+   * checks extends. The entry resolves against the DECLARED
+   * universe — the same file first, then the same-package walked
+   * sources (explicit permits are cross-file, the r15-1 receipt;
+   * only the inferred form is same-file). Each resolved permitted
+   * CLASS must also carry the sealed-hierarchy modifier (the
+   * r15-3 receipt). Fail-closed: an unresolvable entry rejects.
+   */
+  private static boolean permitsEntryExtends(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      String topLevelReading,
+      List<String> enclosingRenders,
+      String entry) {
+    int lastDelimiter = Math.max(
+        resolved.declaredName().lastIndexOf('$'),
+        resolved.declaredName().lastIndexOf('.'));
+    String superSimpleName =
+        resolved.declaredName().substring(lastDelimiter + 1);
+    String superDotted = resolved.declaredName().replace('$', '.');
+    for (SourceMetadataScannerState.SourceFile candidate
+        : permitsEntrySources(scanner, file)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String render = SourceMetadataScanner.typeContaining(candidate,
+            type.start());
+        boolean matches = render.equals(topLevelReading)
+            || (entry.indexOf('.') < 0
+                && enclosingRenders.stream().anyMatch(
+                    enclosing -> render.equals(enclosing + "$" + entry)));
+        if (!matches || locallyEnclosed(candidate, type)) {
+          continue;
+        }
+        String header = SourceMetadataScanner.maskStringLiterals(
+            headerAtDeclaration(candidate, type.start()));
+        if (!entrySupertypeNamesHeader(header, superSimpleName,
+            superDotted, type.kind())) {
+          return false;
+        }
+        if ("class".equals(type.kind())
+            && !java.util.regex.Pattern.compile(
+                "(?<![\\p{javaJavaIdentifierPart}])(final|sealed"
+                    + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
+                .matcher(SourceMetadataScanner.maskStringLiterals(
+                    declarationPrefix(candidate, type.start()))).find()) {
+          return false;
+        }
         return true;
       }
     }
@@ -1037,38 +2053,245 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The entry-resolution sources (round 15): the occurrence's own
+   * file first, then the same-package walked sources.
+   */
+  private static List<SourceMetadataScannerState.SourceFile> permitsEntrySources(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    List<SourceMetadataScannerState.SourceFile> sources =
+        new ArrayList<>();
+    sources.add(file);
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (!samePhysicalFile(walked, file)
+          && walked.packageName().equals(file.packageName())) {
+        sources.add(walked);
+      }
+    }
+    return sources;
+  }
+
+  /**
+   * True when a header's supertype clause names the sealed
+   * superclass: a CLASS header checks BOTH extends and implements
+   * (the r15-2 receipt); an INTERFACE header checks extends only.
+   */
+  private static boolean entrySupertypeNamesHeader(String header,
+      String superSimpleName, String superDotted, String kind) {
+    boolean names = namesInClause(header, "extends", superSimpleName,
+        superDotted);
+    if (names) {
+      return true;
+    }
+    return "class".equals(kind)
+        && namesInClause(header, "implements", superSimpleName,
+            superDotted);
+  }
+
+  /**
+   * True when one keyword clause's names contain either spelling.
+   * The clause end is the body brace, a positional permits clause,
+   * or the header end — the EXTENDS-only malformed-order logic of
+   * {@link #clauseEnd} does not apply to the implements clause (an
+   * implements-before-extends check inside clauseEnd would reject
+   * every legal class-implements read, the round-15 debug receipt).
+   */
+  private static boolean namesInClause(String header, String keyword,
+      String simpleName, String dottedName) {
+    int keywordIndex = topLevelKeywordIndex(header, keyword, 0);
+    if (keywordIndex < 0) {
+      return false;
+    }
+    int permitsIndex = positionalPermitsIndex(header, keywordIndex);
+    int end = header.length();
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = keywordIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = index;
+        break;
+      }
+    }
+    if (permitsIndex >= 0 && permitsIndex < end) {
+      end = permitsIndex;
+    }
+    if (end <= keywordIndex + keyword.length()) {
+      return false;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(keywordIndex + keyword.length(), end));
+    return names.contains(simpleName) || names.contains(dottedName);
+  }
+
+  /**
+   * One permits entry's declaration-identity match. A QUALIFIED
+   * entry (CodeRabbit round 9 on #349: the clause permits qualified
+   * type names, JLS 8.1.6 — `permits demo.Usage` must not
+   * double-prefix to demo.demo.Usage) compares against the full
+   * render directly, with the member {@code $}-join also read in
+   * its dotted spelling (`permits demo.Top.Usage`).
+   */
+  private static boolean permitsEntryMatches(String level,
+      String packagePrefix, List<String> enclosingRenders, String entry) {
+    if (entry.indexOf('.') >= 0) {
+      return level.equals(entry)
+          || level.replace('$', '.').equals(entry);
+    }
+    if (level.equals(packagePrefix + entry)) {
+      return true;
+    }
+    for (String enclosingRender : enclosingRenders) {
+      if (level.equals(enclosingRender + "$" + entry)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the resolved superclass's header extends the occurrence
+   * level back (the DIRECT cyclic pair — CodeRabbit round 6 on #349;
+   * javac: "cyclic inheritance", the r6-1 receipt): the occurrence
+   * level's simple name is the last {@code $}-segment of its render,
+   * and the pair must be same-file (a same-package namesake in
+   * another file is a DIFFERENT declaration and never the cycle).
+   */
+  private static boolean cyclicPairWithOccurrence(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    int lastDelimiter = Math.max(level.lastIndexOf('$'),
+        level.lastIndexOf('.'));
+    String occurrenceSimpleName =
+        level.substring(lastDelimiter + 1);
+    if (!samePhysicalFile(resolved.file(), file)) {
+      return false;
+    }
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    if (extendsIndex < 0) {
+      return false;
+    }
+    int end = clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return false;
+    }
+    // CodeRabbit round 11: the back edge is checked across EVERY
+    // direct name — `interface Base extends Extra, Usage` is cyclic
+    // for `interface Usage extends Base` (the r11-8 javac receipt:
+    // "cyclic inheritance involving Usage"), the first-name-only
+    // form missed it.
+    List<String> names = SourceMetadataScanner.typeNames(
+        superHeader.substring(extendsIndex + "extends".length(), end));
+    return names.contains(occurrenceSimpleName);
+  }
+
+  /**
+   * The CROSS-CU binary-name collision (CodeRabbit rounds 6+8 on
+   * #349): a same-package declaration in ANOTHER file rendering to
+   * the match FQN ("duplicate class", the r6-2 receipt) — never
+   * legal, always abstains. The round-8 perf shape: other packages
+   * skip the walk entirely; the render comparison prunes before the
+   * O(declarations) locallyEnclosed scan; locals are skipped (javac
+   * renames their binary forms).
+   */
+  private static boolean crossCuBinaryCollision(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String matchFqn) {
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (samePhysicalFile(walked, file)
+          || !walked.packageName().equals(file.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (matchFqn.equals(SourceMetadataScanner.typeContaining(
+                walked, type.start()))
+            && !locallyEnclosed(walked, type)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The extends-clause kind pairing: class-extends-class and
+   * interface-extends-interface are legal; every other pairing is
+   * error-typed (CodeRabbit round 5 on #349).
+   */
+  private static boolean compatibleSuperclassKind(
+      String occurrenceKind, String matchKind) {
+    return occurrenceKind.equals(matchKind)
+        && ("class".equals(occurrenceKind)
+            || "interface".equals(occurrenceKind));
+  }
+
+  /**
+
    * The same-package TOP-LEVEL resolution over the DECLARED universe
    * ({@link #walkedSources} — a declared-but-unselected root
    * resolves too, the T-3 cell-8 semantic, pinned by cell 29): any
    * declaration position, unique match (duplicates ABSTAIN — the
-   * R11-2 count discipline, never a first-match).
+   * R11-2 count discipline, never a first-match). The occurrence's
+   * own file stays EXCLUDED — the fallback BELOW the same-CU rung
+   * (#346): every own-file shape the rung answers never reaches
+   * here, and the exclusion keeps the two consults disjoint.
    */
   private static TypeResolution resolveSamePackageUnique(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      String level,
       String simpleName) {
     List<ResolvedType> matches = new ArrayList<>();
-    for (SourceMetadataScannerState.SourceFile candidate
-        : walkedSources(scanner)) {
-      if (samePhysicalFile(candidate, file)
-          || !candidate.packageName().equals(file.packageName())) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (simpleName.equals(type.name())
-            && !isNested(candidate, type)) {
-          matches.add(new ResolvedType(candidate,
-              SourceMetadataScanner.typeContaining(candidate,
-                  type.start())));
-        }
-      }
+    for (DeclarationMatch match
+        : samePackageTopLevelDeclarations(scanner, file, simpleName)) {
+      matches.add(new ResolvedType(match.file(), match.declaredName(),
+          match.declarationStart()));
     }
     if (matches.size() != 1) {
       return matches.isEmpty()
           ? TypeResolution.noneOf() : TypeResolution.abstainOf();
     }
+    // The KIND gate (the CodeRabbit round-5 sibling sweep): the same
+    // class/interface pairing rule as the same-CU rung.
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+            typeKind(matches.get(0)))) {
+      return TypeResolution.abstainOf();
+    }
     return TypeResolution.hitOf(matches.get(0));
+  }
+
+  /** The declared kind of a level's declaration (by its render). */
+  private static String declarationKind(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        return type.kind();
+      }
+    }
+    return "";
+  }
+
+  /** The declared kind of one resolved type's declaration. */
+  private static String typeKind(ResolvedType resolved) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() == resolved.declarationStart()) {
+        return type.kind();
+      }
+    }
+    return "";
   }
 
   /**
@@ -1080,7 +2303,7 @@ final class WildcardBindingUniverse {
    * abstain (R11-2); none ⇒ null (the caller abstains — an
    * unresolvable import is never trusted).
    */
-  private static ResolvedType resolveDotted(
+  static ResolvedType resolveDotted(
       SourceMetadataScanner scanner, String dotted) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
@@ -1098,7 +2321,8 @@ final class WildcardBindingUniverse {
         }
         if (dottedFormOf(walked, type).equals(dotted)) {
           matches.add(new ResolvedType(walked,
-              SourceMetadataScanner.typeContaining(walked, type.start())));
+              SourceMetadataScanner.typeContaining(walked, type.start()),
+              type.start()));
         }
       }
     }
@@ -1194,7 +2418,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile superclass,
       String superTypeName,
       String simpleName,
-      String subclassPackage) {
+      String subclassPackage,
+      int ownerDeclarationStart) {
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(superclass)) {
       if (!simpleName.equals(member.name())) {
@@ -1205,12 +2430,78 @@ final class WildcardBindingUniverse {
           .equals(superTypeName + "$" + simpleName)) {
         continue;
       }
+      // The DIRECT-MEMBERSHIP requirement (CodeRabbit round 2 on
+      // #349): a LOCAL class's member can render string-equal to
+      // <superTypeName>$<simpleName> when a literal-$ top-level name
+      // collides with the local's $-ordinal render — the member must
+      // sit positionally inside the RESOLVED declaration (the local
+      // L's member is not a member of the top-level Top$1L; the
+      // local-resolved own-name shape keeps its legitimate members —
+      // the member's innermost enclosing declaration IS the
+      // resolved type).
+      if (!isDirectMemberOf(superclass, member, superTypeName,
+          ownerDeclarationStart)) {
+        continue;
+      }
       if (InheritedSuperclassResolution.isInheritedIntoPackage(
           scanner, superclass, member, subclassPackage)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The DIRECT members of the spelling on the resolved declaration
+   * (the render equality PLUS the resolved-declaration positional
+   * identity — the CodeRabbit round-2 sibling sweep on #349).
+   */
+  private static List<SourceMetadataScannerState.TypeInfo> directMembersOf(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerRender,
+      int ownerDeclarationStart,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> members = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (spelling.equals(member.name())
+          && SourceMetadataScanner.typeContaining(
+              file, member.start()).equals(ownerRender + "$" + spelling)
+          && isDirectMemberOf(file, member, ownerRender,
+              ownerDeclarationStart)) {
+        members.add(member);
+      }
+    }
+    return members;
+  }
+
+  /**
+   * True when the member's INNERMOST enclosing declaration is the
+   * type rendering {@code ownerRender} — the member is a DIRECT
+   * member of the resolved declaration, not a render-collision
+   * match from a sibling local class (CodeRabbit round 2 on #349:
+   * a local class's {@code $}-ordinal render can string-equal a
+   * literal-{@code $} top-level name; the local's members are not
+   * the top-level type's members).
+   */
+  private static boolean isDirectMemberOf(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member,
+      String ownerRender,
+      int ownerDeclarationStart) {
+    SourceMetadataScannerState.TypeInfo innermost = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() < member.start()
+          && member.start() < type.end()
+          && (innermost == null || type.start() > innermost.start())) {
+        innermost = type;
+      }
+    }
+    return innermost != null
+        && innermost.start() == ownerDeclarationStart
+        && SourceMetadataScanner.typeContaining(
+            file, innermost.start()).equals(ownerRender);
   }
 
   private WildcardBindingUniverse() {}
