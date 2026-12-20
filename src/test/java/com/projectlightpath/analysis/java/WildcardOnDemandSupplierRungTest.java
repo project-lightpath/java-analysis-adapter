@@ -1,0 +1,945 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Issue #321 — T-6's acceptance cells for the value-lane rungs
+ * (PLAN-321 §3 Q9-Q18): rung 6's remaining supplier consults (the
+ * TYPE-ON-DEMAND {@code import p.Outer.*;} arm, JLS 7.5.2, and the
+ * PACKAGE-ON-DEMAND {@code import other.*;} arm with the
+ * IDENTITY-BASED canonical exclusion — a supplier reasons only when
+ * it is NOT the one binding the wildcard would make, or when a
+ * SECOND supplier exists: the jakarta+javax parity pair is
+ * javac-ambiguous and BOTH reason, while a jar-supplied canonical
+ * never reasons against itself, keeping rung 8 reachable on the
+ * flagship production shape), and RUNG 8 — the PROVEN BASELINE: a
+ * wildcard-bound site that every rung cleared, with an established
+ * owner chain, no collected reason, no block-local namesake in
+ * scope, and a HEALTHY declared universe, is javac's binding —
+ * PROVEN_CANONICAL, no marker. Every degradation source blocks it:
+ * the slot, the clause/chain abstentions, the unresolved-owner
+ * window (blank owner or empty chain), the block-local sensor, and
+ * the health gate (the unhealthy-walk clear-window closure, the
+ * #264 register item 1). GROUP D stays: import-based definites and
+ * positive rung-5 hits never consult the gate.
+ *
+ * <p>RED discipline (PLAN-321 §7): the PROVEN-expecting and
+ * reason-expecting cells are the true REDs (the head's stub
+ * abstains with empty reasons); the abstention pins are post-GREEN
+ * anti-regression cells whose discrimination is fault-injection,
+ * receipted at the EVIDENCE commit.
+ *
+ * <p>Every cell is deterministic and fires under any user. Zero
+ * edits to existing cells; the PLAN-321 §3 sanctioned inventory is
+ * receipted in the GREEN commits.
+ */
+final class WildcardOnDemandSupplierRungTest {
+
+  @TempDir
+  Path temp;
+
+  private static final String CALLEE = "demo.Usage#h";
+
+  /** The standard wildcard-route fixture body with custom imports. */
+  private String usage(String imports) {
+    return "package demo;\n"
+        + imports
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n";
+  }
+
+  private Path root(String name) {
+    return temp.resolve(name + "/src/main/java");
+  }
+
+  // ------------------------------------------------------------------
+  // The seam harness (the T-5 kind-gate pattern, with the BODY-site
+  // MethodInfo and the binary inputs).
+  // ------------------------------------------------------------------
+
+  /** The seam-level adjudication for the standard BODY site. */
+  private WildcardBindingResolution.Adjudication seam(String id,
+      Path sourceRoot) throws IOException {
+    return seam(id, sourceRoot, "demo.Usage", "Path", false, null,
+        null);
+  }
+
+  /**
+   * The seam-level adjudication: BODY or CLASS-HEADER site, optional
+   * extra DECLARED test root (an ABSENT path yields the
+   * missing-declared-root health reason — the unhealthy-walk
+   * fixture), optional binary inputs.
+   */
+  private WildcardBindingResolution.Adjudication seam(String id,
+      Path sourceRoot, String owner, String simpleName,
+      boolean header, Path extraDeclaredRoot,
+      List<Path> dependencies) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(
+            temp.resolve(id + "/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    if (extraDeclaredRoot != null) {
+      builder.sourceRoot("src/test/java", extraDeclaredRoot,
+          AnalysisContext.Scope.TEST, true);
+    }
+    if (dependencies != null) {
+      builder.dependencyClasspath(dependencies);
+    }
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    // The unresolved-owner cells pass the UNRESOLVED owner string
+    // while keeping the occurrence's real file (the production
+    // shape — the owner failed to resolve, the file did not).
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile(owner)
+            .or(() -> scanner.sourceFile("demo.Usage"))
+            .orElseThrow();
+    SourceMetadataScannerState.MethodInfo method = header
+        ? null
+        : SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, owner, file.source(), header, header,
+            method),
+        simpleName, registryCanonicals(simpleName));
+  }
+
+  /** The registry canonical set for one simple name's method-value row. */
+  private static Set<String> registryCanonicals(String simpleName) {
+    return AnnotationSurfaceRegistry.canonicalSet(
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE,
+            simpleName));
+  }
+
+  /**
+   * The seam-level adjudication for one METHOD site (the
+   * WildcardTypeParameterClauseTest harness pattern): the occurrence's
+   * MethodInfo looked up by name, the raw block its annotation block.
+   */
+  private WildcardBindingResolution.Adjudication seamWithMethod(
+      String id, Path sourceRoot, String owner, String methodName,
+      String simpleName, Path extraDeclaredRoot,
+      List<Path> dependencies) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(
+            temp.resolve(id + "/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    if (extraDeclaredRoot != null) {
+      builder.sourceRoot("src/test/java", extraDeclaredRoot,
+          AnalysisContext.Scope.TEST, true);
+    }
+    if (dependencies != null) {
+      builder.dependencyClasspath(dependencies);
+    }
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    String fileOwner = owner.contains("$")
+        ? owner.substring(0, owner.indexOf('$')) : owner;
+    SourceMetadataScannerState.SourceFile ownerFile =
+        scanner.sourceFile(fileOwner).orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(ownerFile).stream()
+            .filter(candidate -> candidate.name().equals(methodName))
+            .findFirst().orElseThrow();
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, ownerFile, owner, method.annotationBlock(), false,
+            false, method),
+        simpleName, registryCanonicals(simpleName));
+  }
+
+  // ------------------------------------------------------------------
+  // Q9 — the type-on-demand supplier consult (JLS 7.5.2).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q9a (RED): {@code import other.Holder.*;} with a declared member
+   * type of the simple name — javac is ambiguous against the
+   * canonical wildcard ⇒ UNPROVABLE with the
+   * {@code on_demand_type_supplier:other.Holder} reason.
+   */
+  @Test
+  void typeOnDemandSupplierReason() throws IOException {
+    Path root = root("q9-type-supplier");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  public static class Path {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q9-type-supplier", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_type_supplier:other.Holder"),
+        "the on-demand type supplier reason rides the marker:"
+            + " " + adjudication.reasons());
+  }
+
+  /**
+   * Q9b (RED): a PACKAGE-PRIVATE member cross-package supplies
+   * NOTHING (JLS 7.5.2 imports only accessible types) — the wildcard
+   * binds the canonical ⇒ PROVEN, no reason.
+   */
+  @Test
+  void typeOnDemandInaccessibleSuppliesNothing() throws IOException {
+    Path root = root("q9-inaccessible");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  static class Path {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q9-inaccessible", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "an inaccessible member type is not imported by the"
+            + " on-demand form — the wildcard binds the canonical");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q9c (RED): a FIELD namesake never supplies a type name (the
+   * P-k1b carry-over) ⇒ PROVEN, no reason.
+   */
+  @Test
+  void typeOnDemandFieldNamesakeSuppliesNothing() throws IOException {
+    Path root = root("q9-field");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  public static final Object Path = new Object();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q9-field", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "a field never supplies a type name (P-k1b)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
+  // Q10 — the package-on-demand supplier consult, the identity
+  // exclusion, the parity pair, and the binary arms.
+  // ------------------------------------------------------------------
+
+  /**
+   * Q10a (RED): {@code import other.*;} with a declared
+   * {@code other.Path} — javac is ambiguous ⇒ UNPROVABLE with the
+   * {@code on_demand_package_supplier:other} reason.
+   */
+  @Test
+  void packageOnDemandSupplierReason() throws IOException {
+    Path root = root("q10-package-supplier");
+    write(root, "other/Path.java",
+        "package other;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q10-package-supplier", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:other"),
+        "the on-demand package supplier reason rides the marker:"
+            + " " + adjudication.reasons());
+  }
+
+  /**
+   * Q10b (RED, the identity exclusion's declared arm): the supplier
+   * declaration that IS the bound canonical — a SOURCE-TREE
+   * jakarta.ws.rs.Path beside {@code import jakarta.ws.rs.*;} —
+   * never reasons against itself ⇒ PROVEN.
+   */
+  @Test
+  void identityExcludedSupplierNeverReasons() throws IOException {
+    Path root = root("q10-identity");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q10-identity", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the canonical's own declaration is the binding, not a"
+            + " competitor — the identity exclusion (never a"
+            + " package-based drop)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q10c (RED, the M3 parity cell): the jakarta+javax parity pair
+   * BOTH on-demand-imported, both supplying — javac is ambiguous
+   * ("reference to Path is ambiguous", P-q11) ⇒ UNPROVABLE with BOTH
+   * suppliers' reasons (a second supplier — canonical or not —
+   * reasons).
+   */
+  @Test
+  void canonicalParityPairCollectsBoth() throws IOException {
+    Path root = root("q10-parity");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "javax/ws/rs/Path.java",
+        "package javax.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport javax.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q10-parity", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "two on-demand suppliers both canonical are still javac"
+            + " ambiguity — the identity exclusion never drops a"
+            + " SECOND supplier");
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:jakarta.ws.rs")
+            && adjudication.reasons().contains(
+                "on_demand_package_supplier:javax.ws.rs"),
+        "BOTH parity suppliers reason: " + adjudication.reasons());
+  }
+
+  /**
+   * Q10d (RED, the N2 flagship): a JAR-SUPPLIED canonical classfile
+   * — the production shape — never reasons against itself (the
+   * binary-identity exclusion, the rung-5 P16 mirror) ⇒ PROVEN, no
+   * reason.
+   */
+  @Test
+  void canonicalInJarNeverReasonsAgainstItself() throws IOException {
+    Path root = root("q10-jar-canonical");
+    Path classes = temp.resolve("q10-jar-canonical/classes");
+    Files.createDirectories(classes.resolve("jakarta/ws/rs"));
+    Files.writeString(classes.resolve("jakarta/ws/rs/Path.class"),
+        "stub");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q10-jar-canonical", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the canonical's own jar classfile is not a competitor"
+            + " (the P16 binary mirror) — rung 8 stays reachable on"
+            + " the flagship production shape");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q10e (RED): a declared-BINARY non-canonical supplier —
+   * present-but-unenumerable is still a supplier ⇒ UNPROVABLE with
+   * the reason.
+   */
+  @Test
+  void packageOnDemandBinarySupplierReason() throws IOException {
+    Path root = root("q10-binary-supplier");
+    Path classes = temp.resolve("q10-binary-supplier/classes");
+    Files.createDirectories(classes.resolve("other"));
+    Files.writeString(classes.resolve("other/Path.class"), "stub");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q10-binary-supplier", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:other"),
+        "a binary supplier is present-but-unenumerable — the reason"
+            + " rides: " + adjudication.reasons());
+  }
+
+  /**
+   * Q10f (RED): an UNREADABLE probe at {@code other/Path.class} —
+   * R10-7: UNREADABLE abstains, never proves ⇒ the reason rides
+   * beside the health reason.
+   */
+  @Test
+  void packageOnDemandUnreadableReason() throws IOException {
+    Path root = root("q10-unreadable");
+    Files.createDirectories(temp.resolve("q10-unreadable"));
+    Path broken = temp.resolve("q10-unreadable/broken.jar");
+    Files.writeString(broken, "not a jar");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q10-unreadable", root,
+            temp.resolve("q10-unreadable/absent-classes"),
+            List.of(broken));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:other"),
+        "the UNREADABLE probe collects the supplier reason"
+            + " (R10-7 — abstain, never prove): "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Q10g (RED): confirmed ABSENT everywhere ⇒ no reason ⇒ the
+   * baseline PROVEN.
+   */
+  @Test
+  void packageOnDemandAbsentNoReason() throws IOException {
+    Path root = root("q10-absent");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q10-absent", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict());
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q10h (RED): the literal-`$` supplier package — the probe path is
+   * {@code a$b/Path.class}, verbatim (never {@code a/b}).
+   */
+  @Test
+  void literalDollarSupplierPackagePath() throws IOException {
+    Path root = root("q10-dollar-supplier");
+    Path classes = temp.resolve("q10-dollar-supplier/classes");
+    Files.createDirectories(classes.resolve("a$b"));
+    Files.writeString(classes.resolve("a$b/Path.class"), "stub");
+    write(root, "demo/Usage.java",
+        usage("import a$b.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q10-dollar-supplier", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:a$b"),
+        "the literal-`$` package probes a$b/Path.class verbatim:"
+            + " " + adjudication.reasons());
+  }
+
+  /**
+   * Q11 (RED): TWO on-demand packages both supplying ⇒ BOTH reasons
+   * collect (the ambiguity is javac's, the abstention rides the
+   * marker).
+   */
+  @Test
+  void duplicateOnDemandPrefixesCollectBoth() throws IOException {
+    Path root = root("q11-both-supply");
+    write(root, "other/Path.java",
+        "package other;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "second/Path.java",
+        "package second;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport second.*;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q11-both-supply", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:other")
+            && adjudication.reasons().contains(
+                "on_demand_package_supplier:second"),
+        "both supplier reasons collect: " + adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
+  // Q12 — the rung-8 PROVEN baseline (the tier's ONE true RED).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q12a (THE RED): the minimal wildcard-bound site — canonical
+   * on-demand import, simple occurrence, no competitor anywhere, a
+   * healthy universe ⇒ PROVEN_CANONICAL, the wildcard-bound value
+   * TRUSTED, NO marker (the ladder's first fully-definite
+   * fall-through exit).
+   */
+  @Test
+  void provenBaselineNoCompetitor() throws IOException {
+    Path root = root("q12-baseline");
+    write(root, "demo/Usage.java", usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q12-baseline", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "no competitor anywhere on a healthy universe — the wildcard"
+            + " is javac's binding (the rung-8 PROVEN baseline)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q12b (RED): the CANONICAL-IN-JAR variant — the flagship
+   * production shape reaches the same PROVEN.
+   */
+  @Test
+  void provenBaselineCanonicalInJar() throws IOException {
+    Path root = root("q12-baseline-jar");
+    Path classes = temp.resolve("q12-baseline-jar/classes");
+    Files.createDirectories(classes.resolve("jakarta/ws/rs"));
+    Files.writeString(classes.resolve("jakarta/ws/rs/Path.class"),
+        "stub");
+    write(root, "demo/Usage.java", usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q12-baseline-jar", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict());
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
+  // Q13 — the rung-8 gate (each degradation source separately).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q13a (pin): a clause/chain abstention (a local-class owner level
+   * — its chain cannot be proven) blocks the PROVEN — verdict
+   * UNPROVABLE, marker present, and NO slot reason is required (the
+   * chain abstention never enters the slot — the M1 observable
+   * contract).
+   */
+  @Test
+  void gateClauseAbstentionBlocksProven() throws IOException {
+    Path localRoot = root("q13-clause-local");
+    write(localRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void outer() {\n"
+            + "    class Local {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamWithMethod("q13-clause-local", localRoot,
+            "demo.Usage$1Local", "h", "Path", null, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a local-class owner level keeps the chain unprovable —"
+            + " never a PROVEN over an unestablishable scope");
+    Assertions.assertFalse(adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand_")),
+        "the chain abstention never enters the slot (the M1"
+            + " observable contract): " + adjudication.reasons());
+  }
+
+  /**
+   * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
+   * out of scope (declared AFTER the occurrence, a closed block, a
+   * different method, or a class-header site) the PROVEN stands —
+   * the JLS 6.3 scope boundary, all four arms.
+   */
+  @Test
+  void blockLocalNamesakeBlocksProven() throws IOException {
+    // In scope: declared before the occurrence in the same method.
+    Path shadowRoot = root("q13b-in-scope");
+    write(shadowRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    class Path { }\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q13b-in-scope", shadowRoot).verdict(),
+        "a local class named like the annotation, declared before"
+            + " the occurrence in the same method, shadows the"
+            + " wildcard (JLS 6.4.1) — the sensor blocks the PROVEN");
+
+    // Out of scope arm 1: declared AFTER the occurrence.
+    Path afterRoot = root("q13b-after");
+    write(afterRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "    class Path { }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q13b-after", afterRoot).verdict(),
+        "a local declared after the occurrence is out of scope"
+            + " (JLS 6.3) — the PROVEN stands");
+
+    // Out of scope arm 2: a closed block.
+    Path closedRoot = root("q13b-closed");
+    write(closedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    {\n"
+            + "      class Path { }\n"
+            + "    }\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q13b-closed", closedRoot).verdict(),
+        "a local whose block closed before the occurrence is out"
+            + " of scope (JLS 6.3) — the PROVEN stands");
+
+    // Out of scope arm 3: a different method.
+    Path otherRoot = root("q13b-other-method");
+    write(otherRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void other() {\n"
+            + "    class Path { }\n"
+            + "  }\n"
+            + "  void h() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q13b-other-method", otherRoot).verdict(),
+        "a local in a different method never reaches the"
+            + " occurrence — the PROVEN stands");
+  }
+
+  /** Q13b arm 4: a CLASS-HEADER site never consults the sensor. */
+  @Test
+  void blockLocalOutOfScopeAtHeaderStillProven() throws IOException {
+    Path root = root("q13b-header");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  void other() {\n"
+            + "    class Path { }\n"
+            + "  }\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q13b-header", root, "demo.Usage", "Path", true,
+            null, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "a local class is never in scope at a class header — the"
+            + " header-site sensor skip (the method==null sentinel)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q13c (pin): the unresolved-owner gate — BOTH arms: a BLANK
+   * owner, and a non-blank owner resolving to an EMPTY chain —
+   * block the PROVEN (the walk established no chain; a PROVEN over
+   * never-walked scopes violates the M2 principle).
+   */
+  @Test
+  void gateUnresolvedOwnerBlocksProven() throws IOException {
+    Path root = root("q13c-unresolved");
+    write(root, "demo/Usage.java", usage("import jakarta.ws.rs.*;\n"));
+    // Arm 1: the blank owner.
+    WildcardBindingResolution.Adjudication blank =
+        seam("q13c-unresolved", root, "", "Path", false, null, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        blank.verdict(),
+        "a blank owner never established a chain — the gate"
+            + " blocks the PROVEN (the R3-2 arm)");
+    // Arm 2: the non-blank owner with no declaration match.
+    WildcardBindingResolution.Adjudication empty =
+        seam("q13c-unresolved", root, "demo.NoSuch", "Path", false,
+            null, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        empty.verdict(),
+        "an owner with an empty declaration chain never walked the"
+            + " scopes — the gate blocks the PROVEN");
+  }
+
+  /**
+   * Q13d (pin): a supplier reason blocks the PROVEN — the Q10a
+   * shape's verdict/reason contract (RED on the reason at head).
+   */
+  @Test
+  void gateSupplierReasonBlocksProven() throws IOException {
+    Path root = root("q13d-supplier-gate");
+    write(root, "other/Path.java",
+        "package other;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q13d-supplier-gate", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a collected supplier reason blocks the rung-8 PROVEN");
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:other"),
+        "the blocking reason is observable: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Q13e (pin): an entry-gate UNKNOWN (a kind-unresolved static
+   * import) blocks the PROVEN through the slot — the reason rides
+   * the marker.
+   */
+  @Test
+  void gateEntryUnknownBlocksProven() throws IOException {
+    Path root = root("q13e-entry-unknown");
+    write(root, "demo/Usage.java",
+        usage("import static absent.Holder.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q13e-entry-unknown", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict());
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved:")),
+        "the entry-gate UNKNOWN rides the marker and blocks the"
+            + " PROVEN: " + adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
+  // Q14 — the unhealthy-walk clear window closure (register item 1).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q14 (pin): the rung-8 health gate — a declared root that is
+   * MISSING (the walk cannot prove absence; a decoy unique match may
+   * hide a second namesake behind it) blocks the PROVEN: UNPROVABLE
+   * with the health reason riding the marker (the register's
+   * closure — never a clear-path health consult, per the PLAN-319
+   * §6 warning).
+   */
+  @Test
+  void unhealthyWalkDecoyBlocksProven() throws IOException {
+    Path root = root("q14-decoy");
+    write(root, "demo/Usage.java", usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q14-decoy", root, "demo.Usage", "Path", false,
+            temp.resolve("q14-decoy/absent-declared-root"), null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "an unhealthy declared universe cannot prove the absence a"
+            + " PROVEN needs — the rung-8 gate blocks (the"
+            + " unhealthy-walk clear window closure)");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason ->
+                reason.startsWith("missing_declared_root:")),
+        "the health reason rides the abstaining marker: "
+            + adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
+  // Q15/Q16 — the GROUP D carry-overs (anti-regression for the
+  // PLAN-319 §6 warning).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q15 (pin): a rung-4 SHADOWED on an UNHEALTHY walk stays
+   * definite, marker-free (GROUP D — "a hit is a hit"; the rung-8
+   * gate fires only on the fall-through, never over a definite).
+   */
+  @Test
+  void rungFourShadowedUnhealthyStaysDefinite() throws IOException {
+    Path root = root("q15-rung-four");
+    write(root, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base {\n"
+            + "  public static class Path { }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q15-rung-four", root, "demo.Usage", "Path", false,
+            temp.resolve("q15-rung-four/absent-declared-root"), null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "a proven inherited member is definite on an unhealthy walk"
+            + " — the rung-8 gate never touches a definite");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q16a (pin): an import-based PROVEN on an UNHEALTHY universe
+   * stays definite, marker-free.
+   */
+  @Test
+  void importBasedDefiniteUnhealthyStaysDefinite() throws IOException {
+    Path root = root("q16-import-definite");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q16-import-definite", root, "demo.Usage", "Path",
+            false, temp.resolve("q16-import-definite/absent-root"),
+            null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the import-based definite never consults the health gate"
+            + " (GROUP D — the PLAN-319 §6 warning)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /**
+   * Q16b (pin): a positive rung-5 SHADOWED on an UNHEALTHY universe
+   * stays definite, marker-free (a hit is a hit).
+   */
+  @Test
+  void rungFivePositiveShadowedUnhealthyStaysDefinite()
+      throws IOException {
+    Path root = root("q16-rung-five");
+    Path classes = temp.resolve("q16-rung-five/classes");
+    Files.createDirectories(classes.resolve("demo"));
+    Files.writeString(classes.resolve("demo/Path.class"), "stub");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q16-rung-five", root, classes,
+            List.of(temp.resolve("q16-rung-five/broken.jar")));
+    // The broken declared dependency makes the walk unhealthy; the
+    // FOUND same-package classfile on applicationClasses answers
+    // rung 5 definite BEFORE the unreadable entry is probed.
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "a positive rung-5 hit is definite on an unhealthy walk"
+            + " (R18-11 — definite before any later entry's"
+            + " UNREADABLE)");
+    Assertions.assertEquals(List.of(), adjudication.reasons());
+  }
+
+  /** The seam with planted binary inputs (the T-2 pattern). */
+  private WildcardBindingResolution.Adjudication seamBinary(String id,
+      Path sourceRoot, Path applicationClasses,
+      List<Path> dependencies) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(applicationClasses)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    if (dependencies != null) {
+      builder.dependencyClasspath(dependencies);
+    }
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, "demo.Usage", file.source(), false, false,
+            method),
+        "Path", registryCanonicals("Path"));
+  }
+}
