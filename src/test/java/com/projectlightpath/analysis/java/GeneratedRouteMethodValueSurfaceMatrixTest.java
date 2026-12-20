@@ -144,15 +144,13 @@ final class GeneratedRouteMethodValueSurfaceMatrixTest {
             + " { return r; }\n"
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // The T-1 interim of the #264 rebuild (#316, PLAN-316 §5): the
-        // wildcard-bound method @Path routes through the adjudication
-        // seam, whose remaining rungs stub ABSTAIN until T-6's PROVEN
-        // baseline — the value is NEVER trusted at this tier, the route
-        // keeps the class-only path, and the
-        // route_values_wildcard_ambiguous marker stays.
-        assertRoutePaths(facts, CALLEE, List.of("/api"));
-        assertEquals("route_values_wildcard_ambiguous",
-            routeAbstentionCode(facts, CALLEE));
+        // The T-6 fold (#321, PLAN-321 §3's sanctioned inventory —
+        // the T-1 interim closes): the wildcard-bound method @Path
+        // routes through the adjudication seam and rung 8's PROVEN
+        // BASELINE trusts it (every rung cleared the site) — the
+        // route carries the full path with NO marker.
+        assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+        assertEquals("", routeAbstentionCode(facts, CALLEE));
         // Control 1 (CodeRabbit round 3, the mirror-answer refinement):
         // with the jakarta.ws.rs.Path stub in the fixture root, the
         // mirror answers the wildcard binding authoritatively — the

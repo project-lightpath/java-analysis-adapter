@@ -381,8 +381,8 @@ final class WildcardBindingUniverse {
    * enumerable (an absent input is declared-absent — §1a; an
    * UNDETERMINABLE input fails the gate — the fresh-eyes round-1
    * MAJOR 2). The M-2 consultable rule: rung 3's SHADOWED degrade
-   * (#318 — its first production consumer) and T-6's rung-8 PROVEN
-   * block wire against it; the import-based definite exits and the
+   * (#318 — its first production consumer) and rung 8's PROVEN
+   * baseline gate (T-6, #321 — landed) wire against it; the import-based definite exits and the
    * POSITIVE rung-5 hits never consult it (a hit is a hit, GROUP D).
    */
   static boolean declaredUniverseHealthy(SourceMetadataScanner scanner) {
@@ -958,9 +958,18 @@ final class WildcardBindingUniverse {
    * resolve FIRST; an in-scope hit wins outright, an UNESTABLISHABLE
    * lexical scope ABSTAINS (never falls back to a package namesake
    * or an imported type); the level's OWN body members are NOT in
-   * scope at its own extends clause (P6). A QUALIFIED spelling (a
-   * dot) ABSTAINS at this tier — the head qualification is T-6's
-   * (the interim boundary receipted in the class javadoc). The T-5
+   * scope at its own extends clause (P6). A QUALIFIED spelling
+   * resolves through the T-6 head qualification (#321,
+   * PLAN-321 §2.2): the HEAD as a type in scope (this same
+   * ladder, recursively), then the 7.5.2 on-demand candidates
+   * with the accessibility gate, then the package reading
+   * (`resolveDottedDistinct`, duplicates abstaining BEFORE any
+   * binary consult, a declared-binary head abstaining
+   * present-but-unenumerable), the tail walking DIRECT member
+   * types positionally — the `$`-form is STRUCTURAL (the package
+   * verbatim, only nesting joins convert; a literal `$` never
+   * converts; the P18 receipt), and any abstention TERMINATES
+   * (only a provable miss proceeds — the M2 propagation rule). The T-5
    * kind-aware clause (#320): a single-static TYPE import of the
    * spelling resolves the member's actual declaring type over the
    * same-package decoy (P-k5 — R10-9 retired); a NON-type import
@@ -1405,6 +1414,102 @@ final class WildcardBindingUniverse {
       if (block != null && block[0] < occurrence && occurrence < block[1]) {
         return true;
       }
+    }
+    return false;
+  }
+
+  /**
+   * The rung-8 BLOCK-LOCAL namesake sensor (T-6, #321 — the M6/N4
+   * fold, PLAN-321 §2.4 step 4): true when a LOCAL class of the
+   * simple name is IN SCOPE before a simple annotation occurrence in
+   * the occurrence's own method — javac binds the local (JLS 6.3/
+   * 6.4.1: a local class outranks every import) while NO landed
+   * value-lane rung senses it ({@code namesakeDeclarations}'s K90
+   * filter excludes locals wholesale; prior tiers never faced this
+   * because every fall-through abstained). Runs ONLY at the rung-8
+   * gate — definite exits and GROUP D hits never consult it.
+   *
+   * <p>SCOPE: the local's immediately enclosing block
+   * ({@link #innermostEnclosingBlock}) must still be open at a
+   * simple occurrence AFTER the local's declaration — a local
+   * declared after the occurrence, in a closed block, or in a
+   * different method never fires (JLS 6.3). The CONSERVATIVE
+   * multi-occurrence rule (the R3-3 fold): the sensor fires when a
+   * shadowing local precedes ANY simple occurrence in the block —
+   * the adjudication is per-name-per-block while javac binds
+   * per-occurrence, so any shadowed occurrence blocks the PROVEN.
+   * A CLASS-HEADER site ({@code method == null}, the sentinel rule)
+   * NEVER consults the sensor — a local class is never in scope at
+   * a class header. An UNESTABLISHABLE method-body scope abstains
+   * fail-closed (the sensor's own window: never a PROVEN over a
+   * scope it cannot see).
+   */
+  static boolean blockLocalNamesakeShadows(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String simpleName) {
+    if (method == null) {
+      return false;
+    }
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    int opening = SourceMetadataScannerTextLayer02.methodBodyOpening(
+        masked, method.start());
+    if (opening < 0) {
+      // Unestablishable scope — fail closed (never a PROVEN over a
+      // scope the sensor cannot see).
+      return true;
+    }
+    int close = SourceMetadataScannerTextLayer05.matchingDelimiter(
+        masked, opening, '{', '}');
+    int bodyEnd = close >= 0 ? close : method.end();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!simpleName.equals(type.name())
+          || !SourceMetadataScannerTextLayer13.isLocalType(file, type)
+          || type.start() <= opening
+          || type.start() >= bodyEnd) {
+        continue;
+      }
+      int[] block = innermostEnclosingBlock(file, type.start());
+      if (block == null) {
+        return true;
+      }
+      if (blockLocalInScopeAtOccurrence(
+          masked, block[0], block[1], type.start(), simpleName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when a simple {@code @<simpleName>} occurrence sits inside
+   * the block span AFTER the local's declaration — the javac scope
+   * test (JLS 6.3: the local spans declaration-to-block-end). The
+   * scan runs on the LITERAL-MASKED source (a string literal's
+   * {@code @Path} never matches) with the identifier boundary after
+   * the name (a prefix namesake never matches).
+   */
+  private static boolean blockLocalInScopeAtOccurrence(
+      String masked, int blockStart, int blockEnd,
+      int localStart, String simpleName) {
+    String token = "@" + simpleName;
+    int occurrence = blockStart;
+    while (occurrence < blockEnd) {
+      int found = masked.indexOf(token, occurrence);
+      if (found < 0 || found >= blockEnd) {
+        return false;
+      }
+      int after = found + token.length();
+      if (found > localStart
+          && (after >= masked.length()
+              || !Character.isJavaIdentifierPart(masked.charAt(after)))) {
+        return true;
+      }
+      // Not in scope (before the local) or a prefix namesake —
+      // keep scanning the block.
+      occurrence = found + 1;
     }
     return false;
   }

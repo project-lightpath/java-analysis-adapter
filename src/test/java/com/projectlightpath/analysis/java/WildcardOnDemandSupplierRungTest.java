@@ -414,21 +414,30 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Q10f (RED): an UNREADABLE probe at {@code other/Path.class} —
-   * R10-7: UNREADABLE abstains, never proves ⇒ the reason rides
-   * beside the health reason.
+   * R10-7: UNREADABLE abstains, never proves ⇒ the reason rides.
+   * The unreadable entry is a zip DIRECTORY entry named exactly
+   * like the supplier classfile (the T-2 cell-2b pattern): the
+   * rung-5 probe of {@code demo/Path.class} stays a confirmed
+   * ABSENT (the ladder reaches the guard), only the supplier's
+   * relative is the lookup FAILURE.
    */
   @Test
   void packageOnDemandUnreadableReason() throws IOException {
     Path root = root("q10-unreadable");
     Files.createDirectories(temp.resolve("q10-unreadable"));
-    Path broken = temp.resolve("q10-unreadable/broken.jar");
-    Files.writeString(broken, "not a jar");
+    Path zip = temp.resolve("q10-unreadable/deps.zip");
+    java.net.URI uri = java.net.URI.create("jar:" + zip.toUri());
+    try (java.nio.file.FileSystem zipfs =
+        java.nio.file.FileSystems.newFileSystem(
+            uri, java.util.Map.of("create", "true"))) {
+      Files.createDirectories(zipfs.getPath("other/Path.class"));
+    }
     write(root, "demo/Usage.java",
         usage("import other.*;\nimport jakarta.ws.rs.*;\n"));
     WildcardBindingResolution.Adjudication adjudication =
         seamBinary("q10-unreadable", root,
             temp.resolve("q10-unreadable/absent-classes"),
-            List.of(broken));
+            List.of(zip));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict());
@@ -887,20 +896,22 @@ final class WildcardOnDemandSupplierRungTest {
     Path classes = temp.resolve("q16-rung-five/classes");
     Files.createDirectories(classes.resolve("demo"));
     Files.writeString(classes.resolve("demo/Path.class"), "stub");
+    Path broken = temp.resolve("q16-rung-five/broken.jar");
+    Files.writeString(broken, "not a jar");
     write(root, "demo/Usage.java",
         usage("import jakarta.ws.rs.*;\n"));
     WildcardBindingResolution.Adjudication adjudication =
-        seamBinary("q16-rung-five", root, classes,
-            List.of(temp.resolve("q16-rung-five/broken.jar")));
+        seamBinary("q16-rung-five", root, classes, List.of(broken));
     // The broken declared dependency makes the walk unhealthy; the
     // FOUND same-package classfile on applicationClasses answers
-    // rung 5 definite BEFORE the unreadable entry is probed.
+    // rung 5 definite BEFORE the broken entry is probed (R18-11 —
+    // definite before any later entry's UNREADABLE).
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         adjudication.verdict(),
         "a positive rung-5 hit is definite on an unhealthy walk"
-            + " (R18-11 — definite before any later entry's"
-            + " UNREADABLE)");
+            + " — marker-free, the health reasons never merge onto a"
+            + " definite");
     Assertions.assertEquals(List.of(), adjudication.reasons());
   }
 

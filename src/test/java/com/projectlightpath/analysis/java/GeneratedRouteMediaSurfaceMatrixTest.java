@@ -196,15 +196,13 @@ final class GeneratedRouteMediaSurfaceMatrixTest {
                     + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n")
             + "}\n");
         SemanticCallFacts facts = quarkusRoutes(temp, root);
-        // The T-1 interim of the #264 rebuild (#316, PLAN-316 §5): the
-        // wildcard-bound media value routes through the adjudication
-        // seam, whose remaining rungs stub ABSTAIN until T-6's PROVEN
-        // baseline — the value is NEVER trusted at this tier, the route
-        // carries no media value, and the
-        // route_values_wildcard_ambiguous marker stays.
-        assertValues.accept(facts, CALLEE, List.of());
-        assertEquals("route_values_wildcard_ambiguous",
-            AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
+        // The T-6 fold (#321, PLAN-321 §3's sanctioned inventory —
+        // the T-1 interim closes): the wildcard-bound media value
+        // routes through the adjudication seam and rung 8's PROVEN
+        // BASELINE trusts it (every rung cleared the site) — the
+        // route carries the media value with NO marker.
+        assertValues.accept(facts, CALLEE, List.of("text/csv"));
+        assertEquals("", AnnotationSurfaceMatrixSupport.routeAbstentionCode(facts, CALLEE));
         // Control (CodeRabbit round 3, the explicit-import refinement):
         // a NONCANONICAL single-type import of the simple name provably
         // wins the binding over the wildcard (JLS 6.4.1) — the value is

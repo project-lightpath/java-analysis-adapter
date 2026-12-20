@@ -764,9 +764,13 @@ final class WildcardBinaryUniverseTest {
   // ------------------------------------------------------------------
 
   /**
-   * Cell 16 (the atomicity guard): all entries ABSENT on an EXISTING
-   * classes dir — the T-1 abstention stands; rung 5 does NOT rebuild
-   * the all-ABSENT PROVEN exit at T-2 (that is T-6's rung 8).
+   * Cell 16 (the T-6 flip, #321 — PLAN-321 §3's audit): all entries
+   * ABSENT on an EXISTING classes dir — rung 5 continues to the
+   * guard and rung 8's PROVEN baseline trusts the wildcard binding
+   * (every rung cleared; the route carries the wildcard-bound value
+   * with NO marker — the T-2 interim-pin flip receipted in the
+   * GREEN commit; the cell name keeps the T-2 anchor, the §3
+   * receipt documents it).
    */
   @Test
   void allAbsentNeverMintsProven() throws IOException {
@@ -776,13 +780,12 @@ final class WildcardBinaryUniverseTest {
     write(root, "demo/Usage.java", usage());
     SemanticCallFacts facts =
         scan("all-absent", root, classes, null, null);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
-        "an all-ABSENT lookup continues to the abstention guard");
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an all-ABSENT lookup continues to rung 8: the PROVEN"
+            + " baseline trusts the wildcard-bound value");
     Assertions.assertEquals("", routeDiagnostics(facts, CALLEE),
-        "a shape abstention under a HEALTHY universe is not a gap:"
-            + " empty diagnostics");
+        "the PROVEN baseline mints no marker and no diagnostics");
   }
 
   /**
@@ -806,39 +809,38 @@ final class WildcardBinaryUniverseTest {
         + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
         + " { return r; }\n"
         + "}\n");
-    // Seam pin (the primary): the canonical's own classfile never
-    // shadows — the ladder continues past rung 5 and the abstention
-    // guard answers UNPROVABLE (a wrong rung 5 mints SHADOWED here).
+    // Seam pin (the primary, the T-6 flip #321 — PLAN-321 §3's
+    // sanctioned inventory): the canonical's own classfile never
+    // shadows (P16), the identity exclusion keeps the canonical
+    // package's binary supplier from reasoning against itself, and
+    // rung 8's PROVEN baseline trusts the wildcard binding (a wrong
+    // rung 5 mints SHADOWED here; the T-2 interim pin flipped).
     WildcardBindingResolution.Adjudication adjudication = seam(
         "canonical-identity", root, classes, null, "jakarta.ws.rs");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         adjudication.verdict(),
-        "the canonical's OWN classfile is not a shadow (P16): the"
-            + " ladder continues — at T-2 the guard abstains");
+        "the canonical's OWN classfile is not a shadow (P16) and not"
+            + " a supplier reason (the identity exclusion): the"
+            + " rung-8 PROVEN baseline trusts the wildcard binding");
     // Route-observable reachability receipt: the conditional pins the
-    // marker when the harness scans the site; an empty route set is
-    // the T-3 recorded harness limitation (registered on the parent
-    // #264) — the seam pin above is the load-bearing assertion.
+    // TRUSTED output when the harness scans the site; an empty route
+    // set is the T-3 recorded harness limitation (registered on the
+    // parent #264) — the seam pin above is the load-bearing
+    // assertion (this arm is the reachability receipt).
     SemanticCallFacts facts = scan("canonical-identity", root,
         classes, null, null);
     if (!routes(facts, "jakarta.ws.rs.Usage#h").isEmpty()) {
-      // The #343 gate-flake receipt (PLAN-319 §9b R2-7): the marker
-      // must STAY (the canonical's own classfile never shadows) but
-      // its CODE is lane-dependent — under the full parallel run the
-      // mirror lane's javac stub synthesis races and the
-      // mirror-unattributed abstention code wins firstPresent over
-      // the ladder's; in isolation (and on main's lighter suite) the
-      // ladder's wildcard_ambiguous wins. Both are abstention codes
-      // — the seam pin above is the load-bearing assertion (this
-      // arm is the reachability receipt).
+      // The T-6 fold (#321): the PROVEN baseline trusts the
+      // wildcard-bound value — no marker (the mirror lane's
+      // authoritative answer bypasses the ladder entirely; an
+      // empty code is the ladder's own).
       String code = routeAbstentionCode(facts, "jakarta.ws.rs.Usage#h");
       Assertions.assertTrue(
-          code.equals("route_values_wildcard_ambiguous")
-              || code.equals("route_values_mirror_unattributed"),
-          "route-observable arm: the canonical's own classfile never"
-              + " shadows — an abstention marker stays (the ladder's or"
-              + " the mirror lane's); got " + code);
+          code.equals("") || code.equals("route_values_mirror_unattributed"),
+          "route-observable arm: the PROVEN baseline trusts the"
+              + " value with no marker (the ladder's), or the mirror"
+              + " lane answers authoritatively; got " + code);
     }
   }
 
@@ -1001,18 +1003,21 @@ final class WildcardBinaryUniverseTest {
     Assertions.assertTrue(unreadable.reasons().stream().anyMatch(
             reason -> reason.equals("unreadable_binary_lookup:demo/Path.class")),
         "the rung reason rides the snapshot; got " + unreadable.reasons());
-    // ABSENT ⇒ continue to the abstention guard, EMPTY reasons.
+    // ABSENT ⇒ continue to rung 8 — the PROVEN baseline (the T-6
+    // flip, #321), EMPTY reasons.
     Path emptyClasses = temp.resolve("seam-tri-state/empty-classes");
     Files.createDirectories(emptyClasses);
     WildcardBindingResolution.Adjudication absent = seam(
         "seam-tri-state", root, emptyClasses, null, "demo");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         absent.verdict(),
-        "all ABSENT ⇒ continue to the abstention guard at T-2");
+        "all ABSENT ⇒ continue to rung 8: the PROVEN baseline"
+            + " trusts the wildcard binding (the T-2 interim-pin"
+            + " flip)");
     Assertions.assertTrue(absent.reasons().isEmpty(),
-        "a shape abstention under a healthy universe carries no"
-            + " reasons; got " + absent.reasons());
+        "the PROVEN baseline carries no reasons; got "
+            + absent.reasons());
   }
 
   /**

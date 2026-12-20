@@ -389,11 +389,16 @@ final class WildcardBindingSkeletonTest {
     write(root, "demo/Usage.java",
         usage("// import static other.Holder.Path;\nimport jakarta.ws.rs.*;\n"));
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "the plain-wildcard abstention still fires the marker");
+    // The T-6 flip (#321, PLAN-321 §3's audit): the commented import
+    // never fires, every rung clears, and rung 8's PROVEN baseline
+    // trusts the wildcard-bound value — the comment-masking claim
+    // (no reason) is the surviving discriminator.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the PROVEN baseline mints no marker");
     assertEquals("", routeDiagnostics(facts, CALLEE),
-        "import-like text inside comments is masked — no entry-gate reason");
+        "import-like text inside comments is masked — no entry-gate"
+            + " reason and no supplier reason");
   }
 
   @Test
@@ -404,10 +409,14 @@ final class WildcardBindingSkeletonTest {
     write(root, "demo/Usage.java",
         usage("import static other.Holder.Get;\nimport jakarta.ws.rs.*;\n"));
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    // The T-6 flip (#321): an import of a different name never enters
+    // the site's adjudication — every rung clears, the baseline
+    // trusts; the no-reason claim is the surviving discriminator.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
     assertEquals("", routeDiagnostics(facts, CALLEE),
-        "an import of a different name never enters the site's adjudication");
+        "an import of a different name never enters the site's"
+            + " adjudication");
   }
 
   @Test
@@ -552,15 +561,21 @@ final class WildcardBindingSkeletonTest {
     // reason must not be dropped: same-code wildcard markers merge
     // their reason snapshots, class-first identity kept. (The T-5
     // fold: the kind RESOLVES TYPE — the static-type × single-type
-    // conflict carries the abstention.)
+    // conflict carries the abstention.) The T-6 fold (#321): the
+    // class @Produces arm now answers rung 8's PROVEN (competitor-
+    // free, its value trusted, NO marker) — the method arm's
+    // conflict marker is the SOLE marker and carries the METHOD
+    // member identity (the class-first selection no longer applies
+    // to a marker that no longer exists).
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
     assertTrue(routeDiagnostics(facts, CALLEE)
             .contains("duplicate_single_type_import:Path"),
-        "the method arm's reason survives the class-first selection: "
+        "the method arm's reason survives the selection: "
             + routeDiagnostics(facts, CALLEE));
-    assertEquals("demo.Usage", routeAbstentionMember(facts, CALLEE),
-        "the class-first identity is pinned — a method-first flip would"
-            + " render the method member here: "
+    assertEquals("demo.Usage#h(1)", routeAbstentionMember(facts, CALLEE),
+        "the class @Produces arm's PROVEN mints no marker: the"
+            + " method arm's conflict marker is the sole marker and"
+            + " carries the method member identity: "
             + routeAbstentionMember(facts, CALLEE));
   }
 
@@ -605,9 +620,15 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "the class-arm leak declines under the T-1 abstention guard");
+    // The T-6 flip (#321, PLAN-321 §3's audit — the leak family's
+    // PLAN-316 §5 interim closes): the full ladder PROVENs the
+    // wildcard-bound nested occurrence (no competitor anywhere),
+    // so the leak value is TRUSTED — javac binds the canonical and
+    // the route carries both class-level paths, NO marker.
+    assertRoutePaths(facts, CALLEE, List.of("/api", "/leak"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the class-arm leak is PROVEN-trusted: the nested"
+            + " wildcard-bound occurrence binds the canonical");
   }
 
   @Test
@@ -627,9 +648,13 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
-        "the method-arm leak declines under the T-1 abstention guard");
+    // The T-6 flip (#321): the method-arm leak is PROVEN-trusted —
+    // the wildcard-bound nested value joins the class path, NO
+    // marker.
+    assertRoutePaths(facts, CALLEE, List.of("/api/leak"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the method-arm leak is PROVEN-trusted: the nested"
+            + " wildcard-bound occurrence binds the canonical");
   }
 
   @Test
@@ -649,8 +674,12 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRouteProduces(facts, CALLEE, List.of());
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    // The T-6 flip (#321): the class-arm media leak is
+    // PROVEN-trusted — the wildcard-bound media value extracts, NO
+    // marker.
+    assertRouteProduces(facts, CALLEE, List.of("text/csv"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the class-arm media leak is PROVEN-trusted");
   }
 
   @Test
@@ -670,8 +699,12 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRouteConsumes(facts, CALLEE, List.of());
-    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    // The T-6 flip (#321): the method-arm media leak is
+    // PROVEN-trusted — the wildcard-bound media value extracts, NO
+    // marker.
+    assertRouteConsumes(facts, CALLEE, List.of("text/csv"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the method-arm media leak is PROVEN-trusted");
   }
 
   // ------------------------------------------------------------------

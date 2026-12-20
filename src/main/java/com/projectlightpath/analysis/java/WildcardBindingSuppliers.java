@@ -1138,9 +1138,9 @@ final class WildcardBindingSuppliers {
   }
 
   // ------------------------------------------------------------------
-  // Rung 6 — the static-on-demand supplier consult (T-5's charter
-  // arm; the type-on-demand/package-on-demand/binary consults are
-  // T-6's).
+  // Rung 6 — the on-demand supplier consults (T-5's static arm,
+  // #320; the type-on-demand and package-on-demand arms and the
+  // binary tri-state, T-6 #321 — all landed).
   // ------------------------------------------------------------------
 
   /**
@@ -1184,19 +1184,250 @@ final class WildcardBindingSuppliers {
         .matcher(masked);
     while (matcher.find()) {
       String prefix = matcher.group(1).replaceAll("\\s+", "");
-      if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+      if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
+          true)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
     }
     return reasons;
   }
 
-  /** True when the on-demand base type supplies (or may supply) the name. */
+  /**
+   * The {@code import P.N.*;} TYPE-ON-DEMAND supplier reasons (T-6,
+   * #321 — JLS 7.5.2, PLAN-321 §2.3): one
+   * {@code on_demand_type_supplier:<P.N>} per prefix whose base type
+   * supplies (or may supply) the name as a type — the SAME
+   * machinery as the static arm ({@link #onDemandSupplierPresent}
+   * with the {@code staticRequired} flag FALSE: 7.5.2 imports member
+   * types regardless of staticness; {@code staticEligible} is
+   * 7.5.3/7.5.4's static-only requirement), keeping the
+   * accessibility gate and the determinate declared-member cut
+   * (JLS 8.5). The scan excludes the SPACED static form (the group
+   * cannot cross the keyword's trailing space — the static arm owns
+   * it), the KEYWORD-DOT form, and the ONE-SEGMENT package form
+   * ({@code import p.*;} — the package consult's own): a
+   * type-on-demand prefix has at least one dot before the
+   * {@code .*} tail. The machinery's unresolvable-prefix ⇒
+   * supplier-UNKNOWN direction stays fail-closed (the M7 receipt,
+   * PLAN-321 §6: for 7.5.2 an unresolvable prefix errors the import
+   * line and supplies nothing, but collecting the reason is the
+   * safe direction). A DOTTED prefix is disambiguated against the
+    * package reading FIRST (javac's own resolution): a prefix that
+    * resolves to no declared type AND no binary classfile is a
+    * package — the package consult owns it and no type-supplier
+    * reason collects; a BINARY-ONLY prefix is the unenumerable
+    * supplier-UNKNOWN. Consulted ONLY at the abstention guard.
+   */
+  static List<String> typeOnDemandSupplierReasons(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> reasons = new ArrayList<>();
+    Matcher matcher = Pattern
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
+        .matcher(masked);
+    while (matcher.find()) {
+      String prefix = matcher.group(1).replaceAll("\\s+", "");
+      // The PACKAGE form (one segment) is the package consult's;
+      // the static forms never match this grammar (the group
+      // cannot cross the keyword's space and `static` cannot be
+      // followed by the required dotted chain — the static arm's
+      // own scan owns them).
+      if (prefix.indexOf('.') < 0 || prefix.startsWith("static.")) {
+        continue;
+      }
+      // A DOTTED prefix is grammatically ambiguous between a
+      // package reading (`import a.b.*;`) and a type prefix
+      // (`import a.b.Outer.*;`) — javac resolves the prefix itself.
+      // A DECLARED type prefix consults the member machinery; a
+      // prefix that resolves NOWHERE in the declared universe and
+      // has no binary classfile is a package (or missing) — the
+      // PACKAGE consult owns it, no type-supplier reason here; a
+      // BINARY-ONLY prefix is a supplier-UNKNOWN (the unenumerable
+      // member set — the M7 fail-closed receipt).
+      if (WildcardBindingUniverse.resolveDotted(scanner, prefix)
+          == null) {
+        String prefixClassfile = prefix.replace('.', '/') + ".class";
+        if (binaryLookupState(scanner, prefixClassfile)
+            == WildcardBinaryLookup.BinaryLookup.ABSENT) {
+          continue;
+        }
+        addDeduplicated(reasons,
+            "on_demand_type_supplier:" + prefix);
+        continue;
+      }
+      if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
+          false)) {
+        addDeduplicated(reasons,
+            "on_demand_type_supplier:" + prefix);
+      }
+    }
+    return reasons;
+  }
+
+  /**
+   * The {@code import p.*;} PACKAGE-ON-DEMAND supplier reasons (T-6,
+   * #321 — JLS 7.5.2's on-demand package form, PLAN-321 §2.3): one
+   * {@code on_demand_package_supplier:<p>} per package supplying (or
+   * possibly supplying) the simple name — a DECLARED top-level type
+   * (the count-exposing {@link WildcardBindingUniverse
+   * .resolveDottedResolution}; duplicates in the package are the
+   * ambiguity's own supplier), a BINARY classfile
+   * (present-but-unenumerable is still a supplier — javac would bind
+   * it ambiguously against the canonical wildcard), or an UNREADABLE
+   * probe (R10-7 — abstain, never prove; an unreadable entry can
+   * never prove the canonical identity). The IDENTITY-BASED canonical
+   * exclusion (the M3/N2 folds): a supplier collects NO reason only
+   * when what it supplies IS the one binding the wildcard would make
+   * AND no OTHER supplier exists — a declared hit whose probed
+   * dotted spelling is a canonical FQN (the declaration's own dotted
+   * form), a binary hit at the canonical's OWN classfile spelling
+   * (the rung-5 P16 mirror; the spelling derived through the
+   * `$`-form discipline — a no-op for the registry's top-level
+   * canonicals), and the SOLE supplier: the jakarta+javax parity
+   * pair both supplying is javac ambiguity and BOTH reason, while a
+   * jar-supplied canonical never reasons against itself (the
+   * flagship production shape keeps rung 8 reachable). The probe
+   * path is supplier-relative ({@code p/Path.class}, a literal
+   * {@code $} preserved verbatim — {@code a$b/Path.class}; a blank
+   * package yields the bare {@code Name.class}) — NEVER the
+   * occurrence-relative rung-5 derivation. Consulted ONLY at the
+   * abstention guard.
+   */
+  static List<String> packageOnDemandSupplierReasons(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      Set<String> canonicalFqns) {
+    List<String> packages =
+        WildcardBindingResolution.onDemandImportedPackages(file);
+    // Pass 1: the supplier set, each with its canonical-identity
+    // flag (a supplier is "canonical" when what it supplies IS the
+    // binding the wildcard would make).
+    List<String> supplierPackages = new ArrayList<>();
+    List<Boolean> supplierCanonical = new ArrayList<>();
+    for (String importedPackage : packages) {
+      // A name that RESOLVES AS A DECLARED TYPE is a
+      // type-import-on-demand prefix (javac's own reading — a
+      // package and a type cannot both own the import): the TYPE
+      // consult owns it; its members are never package content.
+      if (WildcardBindingUniverse.resolveDotted(scanner, importedPackage)
+          != null) {
+        continue;
+      }
+      String spelling = importedPackage.isBlank()
+          ? simpleName : importedPackage + "." + simpleName;
+      WildcardBindingUniverse.TypeResolution declared =
+          WildcardBindingUniverse.resolveDottedResolution(
+              scanner, spelling);
+      if (declared.abstain()) {
+        // Duplicates in the package: the ambiguity's own supplier,
+        // never provably canonical.
+        supplierPackages.add(importedPackage);
+        supplierCanonical.add(false);
+        continue;
+      }
+      if (declared.resolved() != null) {
+        // Only a TOP-LEVEL declaration of the package is supplied
+        // by the on-demand import (a member of a same-named class
+        // renders the same dotted form but is not package content —
+        // the `$`-form render discriminates).
+        boolean topLevel =
+            declared.resolved().declaredName().equals(spelling);
+        boolean canonical = topLevel
+            && canonicalFqns.contains(spelling);
+        supplierPackages.add(importedPackage);
+        supplierCanonical.add(canonical);
+        continue;
+      }
+      // No declared supplier: the binary tri-state, supplier-relative.
+      String relative = (importedPackage.isBlank()
+          ? "" : importedPackage.replace('.', '/') + "/")
+          + simpleName + ".class";
+      WildcardBinaryLookup.BinaryLookup state =
+          binaryLookupState(scanner, relative);
+      if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
+        supplierPackages.add(importedPackage);
+        supplierCanonical.add(
+            canonicalFqns.stream().anyMatch(fqn ->
+                relative.equals(classfileSpellingOf(fqn))));
+      } else if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
+        // R10-7: an unreadable probe can never prove the canonical
+        // identity — the fail-closed supplier.
+        supplierPackages.add(importedPackage);
+        supplierCanonical.add(false);
+      }
+    }
+    // Pass 2: the exclusion rule — a supplier reasons iff it is NOT
+    // the canonical binding OR another supplier exists (the M3/N2
+    // second-supplier rule).
+    List<String> reasons = new ArrayList<>();
+    for (int index = 0; index < supplierPackages.size(); index++) {
+      boolean otherSupplier = supplierPackages.size() > 1;
+      if (!supplierCanonical.get(index) || otherSupplier) {
+        addDeduplicated(reasons,
+            "on_demand_package_supplier:" + supplierPackages.get(index));
+      }
+    }
+    return reasons;
+  }
+
+  /**
+   * The merged binary state for one relative classfile entry over
+   * every declared binary input (a FOUND anywhere is FOUND — the
+   * supplier existence question; the rung-5 pass semantics are the
+   * value lane's own).
+   */
+  private static WildcardBinaryLookup.BinaryLookup binaryLookupState(
+      SourceMetadataScanner scanner, String relative) {
+    AnalysisContext context = scanner.context;
+    List<java.nio.file.Path> media = new ArrayList<>();
+    media.add(context.applicationClasses());
+    media.addAll(context.dependencyClasspath());
+    WildcardBinaryLookup.BinaryLookup result =
+        WildcardBinaryLookup.BinaryLookup.ABSENT;
+    for (java.nio.file.Path entry : media) {
+      WildcardBinaryLookup.BinaryLookup state =
+          WildcardBinaryLookup.binaryEntryState(entry, relative);
+      if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
+        return state;
+      }
+      if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
+        result = state;
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The canonical FQN's own classfile spelling (the R3-5 fold): the
+   * dotted FQN's segments join with slashes — the TOP-LEVEL reading,
+   * exact for the top-level canonicals the registry actually
+   * carries. A NESTED canonical's classfile (`p/Outer$Path.class`)
+   * is NOT derivable from its dotted FQN without resolution — that
+   * shape over-abstains (the reason rides instead of the exclusion),
+   * the safe direction, receipted in PLAN-321 §6.
+   */
+  private static String classfileSpellingOf(String canonicalFqn) {
+    return canonicalFqn.replace('.', '/') + ".class";
+  }
+
+  /**
+   * True when the on-demand base type supplies (or may supply) the
+   * name; {@code staticRequired} selects the 7.5.3/7.5.4 static
+   * gate (the static arm) or the 7.5.2 static-free twin (the
+   * type-on-demand arm — behavior identical to the static arm
+   * except {@code staticEligible} is not applied).
+   */
   private static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
-      String simpleName) {
+      String simpleName,
+      boolean staticRequired) {
     WildcardBindingUniverse.ResolvedType prefixType =
         WildcardBindingUniverse.resolveDotted(scanner, prefix);
     if (prefixType == null) {
@@ -1225,7 +1456,8 @@ final class WildcardBindingSuppliers {
       }
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
       return importableToImporter(prefixType.file(), member, importerPackage)
-          && staticEligible(prefixType.file(), member);
+          && (!staticRequired
+              || staticEligible(prefixType.file(), member));
     }
     // No direct member type: the single-level inherited consult,
     // both directions; fields never supply type names.

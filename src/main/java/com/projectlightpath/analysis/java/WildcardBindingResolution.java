@@ -117,19 +117,40 @@ import java.util.regex.Pattern;
  *     continues, the P16 binary arm); no FOUND + any UNREADABLE ⇒
  *     UNPROVABLE with the {@code unreadable_binary_lookup:<relative>}
  *     reason; all ABSENT ⇒ continue to the guard;</li>
- * <li>RUNG 6's STATIC-ON-DEMAND arm (T-5, #320 — the tier's charter
- *     arm of the competing-supplier consult): an {@code import
- *     static P.*;} whose base type supplies — or may supply — the
- *     name as a type collects
- *     {@code static_on_demand_supplier:<P>} at the ABSTENTION GUARD
- *     (a definite exit outranks an on-demand supplier by JLS 6.4.1
- *     and can never see these reasons); the remaining supplier
- *     consults (the type-on-demand and package-on-demand flavors,
- *     the binary tri-state) and the PROVEN baseline are T-6's;</li>
+ * <li>RUNG 6's supplier consults (T-5's static arm #320; the
+ *     remaining arms T-6, #321): an {@code import static P.*;}
+ *     whose base type supplies — or may supply — the name as a
+ *     type collects {@code static_on_demand_supplier:<P>}; the
+ *     TYPE-ON-DEMAND {@code import p.Outer.*;} arm (JLS 7.5.2,
+ *     static-free) collects {@code on_demand_type_supplier:<p.N>};
+ *     the PACKAGE-ON-DEMAND {@code import other.*;} arm collects
+ *     {@code on_demand_package_supplier:<p>} with the
+ *     IDENTITY-BASED canonical exclusion (a supplier reasons only
+ *     when it is NOT the binding the wildcard would make or when
+ *     a second supplier exists — the parity pair BOTH reason; a
+ *     jar-supplied canonical never reasons against itself), every
+ *     consult consuming the binary tri-state (R10-7: UNREADABLE
+ *     abstains, never prove) — all at the ABSTENTION GUARD (a
+ *     definite exit outranks an on-demand supplier by JLS 6.4.1
+ *     and can never see these reasons);</li>
+ * <li>RUNG 8 — the PROVEN BASELINE (T-6, #321): a wildcard-bound
+ *     site that every rung cleared is javac's binding —
+ *     PROVEN_CANONICAL, the wildcard-bound occurrences TRUSTED
+ *     with NO marker — PROVIDED the gate clears on every
+ *     degradation source: the reason slot, the clause/chain
+ *     abstentions (never in the slot), the unresolved-owner
+ *     window (no chain established), the BLOCK-LOCAL namesake
+ *     sensor (a local class in scope before the occurrence), and
+ *     a HEALTHY declared universe (the unhealthy-walk clear-window
+ *     closure); GROUP D is untouched — import-based definites and
+ *     positive rung-5 hits never consult the gate ("a hit is a
+ *     hit");</li>
  * </ol>
  *
- * <p>The abstention guard: a wildcard-bound site that reaches the
- * fall-through abstains — UNPROVABLE. The {@link Verdict}→behavior
+ * <p>The abstention guard and the baseline: a wildcard-bound site
+ * that reaches the fall-through with ANY gate condition failing
+ * abstains — UNPROVABLE; a fully-cleared fall-through is rung 8's
+ * PROVEN (above). The {@link Verdict}→behavior
  * mapping is the caller's: PROVEN_CANONICAL trusts the wildcard-bound
  * occurrences with NO marker; SHADOWED and NOT_WILDCARD_BOUND keep the
  * canonical-only fallback with NO marker; UNPROVABLE keeps the fallback
@@ -451,11 +472,49 @@ final class WildcardBindingResolution {
       scanner.wildcardEntryGateAbstentionReasons.addAll(
           WildcardBindingSuppliers.staticOnDemandSupplierReasons(
               scanner, file, simpleName));
-      // Rungs 6–8 stub ABSTAIN (T-6 owns them) — the abstention
-      // guard. The PROVEN no-competitor baseline is T-6's rung 8;
-      // until then every wildcard-bound shape that the 2b tri-state,
-      // the in-file namesake rung, rung 4, the single-type arm, rung
-      // 3, and rung 5 cannot answer abstains.
+      // T-6 (#321): rung 6's REMAINING supplier consults — the
+      // type-on-demand (`import p.Outer.*;`, JLS 7.5.2) and the
+      // package-on-demand (`import other.*;`) arms with the
+      // IDENTITY-BASED canonical exclusion (PLAN-321 §2.3). Same
+      // guard position, same definite-outranks-supplier rule.
+      scanner.wildcardEntryGateAbstentionReasons.addAll(
+          WildcardBindingSuppliers.typeOnDemandSupplierReasons(
+              scanner, file, simpleName));
+      scanner.wildcardEntryGateAbstentionReasons.addAll(
+          WildcardBindingSuppliers.packageOnDemandSupplierReasons(
+              scanner, file, simpleName, canonicalFqns));
+      // RUNG 8 — the PROVEN baseline (T-6, #321, PLAN-321 §2.4):
+      // the wildcard-bound site that every rung cleared — no
+      // competitor anywhere — is javac's binding, PROVIDED the gate
+      // clears on every degradation source: (i) the reason slot
+      // (entry-gate UNKNOWN, malformed imports, conflicts, rung
+      // reasons — the slot emptiness the poison wrapper would
+      // check); (ii) the clause/chain abstentions (the M1 fold:
+      // `clauseAbstained` — method-clause ABSTAIN or the walk's
+      // collected flag — NEVER enter the slot); (iii) the
+      // unresolved-owner window (the N5/R3-2 fold: a blank owner or
+      // an empty chain — the scopes were never walked); (iv) the
+      // block-local namesake sensor (the M6/N4 fold: a local class
+      // in scope before the occurrence shadows the wildcard and no
+      // landed rung senses it); and (v) a HEALTHY declared universe
+      // (the register's unhealthy-walk clear-window closure: an
+      // unhealthy walk cannot prove the ABSENCE a PROVEN needs —
+      // never a clear-path health consult, per the PLAN-319 §6
+      // warning; the health reasons ride the abstaining marker
+      // through the existing T-2 wrapper merge). GROUP D is
+      // untouched: import-based definites and positive rung-5 hits
+      // exited above and never reach this block.
+      boolean gateClear =
+          scanner.wildcardEntryGateAbstentionReasons.isEmpty()
+              && !clauseAbstained
+              && chain.chainEstablished()
+              && !WildcardBindingUniverse.blockLocalNamesakeShadows(
+                  file, site.method(), simpleName)
+              && WildcardBindingUniverse.declaredUniverseHealthy(
+                  scanner);
+      if (gateClear) {
+        return Verdict.PROVEN_CANONICAL;
+      }
       return Verdict.UNPROVABLE;
     }
     // The poison wrapper: an entry-gate UNKNOWN degrades EVERY
@@ -923,13 +982,23 @@ final class WildcardBindingResolution {
    * ladder answers UNPROVABLE with the marker), a COLLECTED
    * abstention (degrades only the PROVEN exits), and/or a definite
    * member/inherited SHADOWED (the DEFINITE channel — flows to the
-   * poison wrapper).
+   * poison wrapper). {@code chainEstablished} is the rung-8 gate's
+   * third condition (T-6, #321 — the N5/R3-2 fold): false when the
+   * walk established NO chain (a blank owner, or a non-blank owner
+   * whose declaration chain is EMPTY) — the member/tp/inherited
+   * scopes were never walked and a PROVEN over them would violate
+   * the M2 principle; the AMBIGUOUS chain (null) already collects
+   * the abstention above.
    */
   private record InterleavedState(
-      boolean namesake, boolean abstained, boolean shadowed) {
+      boolean namesake, boolean abstained, boolean shadowed,
+      boolean chainEstablished) {
 
     static final InterleavedState CONTINUE =
-        new InterleavedState(false, false, false);
+        new InterleavedState(false, false, false, true);
+
+    static final InterleavedState NO_CHAIN =
+        new InterleavedState(false, false, false, false);
   }
 
   /**
@@ -999,19 +1068,25 @@ final class WildcardBindingResolution {
       boolean headerScoped,
       boolean inheritedHeaderScoped) {
     if (owner == null || owner.isBlank()) {
-      return InterleavedState.CONTINUE;
+      // The blank-owner window (the R3-2 arm): the walk established
+      // NO chain — rung 8's gate consults the flag (all other rungs
+      // keep the CONTINUE behavior; only the PROVEN baseline is
+      // blocked).
+      return InterleavedState.NO_CHAIN;
     }
     List<SourceMetadataScannerState.TypeInfo> chain =
         WildcardBindingUniverse.declarationChain(scanner, file, owner);
     if (chain == null) {
       // Ambiguous declaration (multiple matches) — fail closed.
-      return new InterleavedState(false, true, false);
+      return new InterleavedState(false, true, false, true);
     }
     if (chain.isEmpty()) {
       // The unresolved-owner window (the registered #264 residual):
       // the fallback consult in namesakeOrArmVerdict stays the only
-      // member sensor, exactly as on main.
-      return InterleavedState.CONTINUE;
+      // member sensor, exactly as on main — but the rung-8 PROVEN
+      // baseline is blocked (the scopes were never walked; the
+      // N5/R3-2 fold).
+      return InterleavedState.NO_CHAIN;
     }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
@@ -1029,17 +1104,17 @@ final class WildcardBindingResolution {
           scanner, file, masked, levelType, levelIndex, simpleName,
           headerScoped, inheritedHeaderScoped);
       if (level.namesake()) {
-        return new InterleavedState(true, false, false);
+        return new InterleavedState(true, false, false, true);
       }
       if (level.shadowed()) {
         // Definite beats abstention: the member/inherited SHADOWED
         // stands over any flag collected so far (only PROVEN
         // degrades), and every weaker scope is outranked — stop.
-        return new InterleavedState(false, abstained, true);
+        return new InterleavedState(false, abstained, true, true);
       }
       abstained |= level.abstained();
     }
-    return new InterleavedState(false, abstained, false);
+    return new InterleavedState(false, abstained, false, true);
   }
 
   /**
@@ -1069,14 +1144,14 @@ final class WildcardBindingResolution {
     if (!(headerScoped && levelIndex == 0)
         && SourceMetadataScannerTextLayer12
             .levelDeclaresMemberType(file, level, simpleName)) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, true);
     }
     Set<String> names = classTypeParameterNames(file, masked, level);
     if (names == null) {
-      return new InterleavedState(false, true, false);
+      return new InterleavedState(false, true, false, true);
     }
     if (names.contains(simpleName)) {
-      return new InterleavedState(true, false, false);
+      return new InterleavedState(true, false, false, true);
     }
     if (inheritedHeaderScoped && levelIndex == 0) {
       return InterleavedState.CONTINUE;
@@ -1084,10 +1159,10 @@ final class WildcardBindingResolution {
     Verdict inherited = WildcardBindingUniverse.levelInheritedVerdict(
         scanner, file, level, simpleName);
     if (inherited == Verdict.SHADOWED) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, true);
     }
     return new InterleavedState(
-        false, inherited == Verdict.UNPROVABLE, false);
+        false, inherited == Verdict.UNPROVABLE, false, true);
   }
 
   /**

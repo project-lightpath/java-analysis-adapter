@@ -221,16 +221,19 @@ final class WildcardSamePackageNamesakeTest {
     write(root, "custom/Path.java",
         "package custom;\npublic @interface Path { String value() default \"\"; }\n");
     write(root, "custom/Usage.java", customUsage());
-    // PRIMARY half: the namesake's resolved FQN IS the canonical —
-    // the ladder CONTINUES past rung 3 and the guard abstains (a
-    // wrong rung 3 mints SHADOWED here).
+    // PRIMARY half (the T-6 flip, #321 — PLAN-321 §3's sanctioned
+    // inventory): the namesake's resolved FQN IS the canonical —
+    // the ladder CONTINUES past rung 3 and rung 8's PROVEN baseline
+    // trusts the wildcard (a wrong rung 3 mints SHADOWED here; the
+    // T-3 interim pin flipped).
     WildcardBindingResolution.Adjudication canonical = seamCustom(
         "canonical-identity", root, Set.of("custom.Path"), null);
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         canonical.verdict(),
-        "the canonical same-package namesake is not a shadow (P16):"
-            + " the ladder continues — at T-3 the guard abstains");
+        "the canonical same-package namesake is not a shadow (P16)"
+            + " and not a supplier reason (the identity exclusion):"
+            + " the rung-8 PROVEN baseline trusts the wildcard");
     // CONTROL half (the RED arm): the same namesake against the
     // REGISTRY canonical set is a plain non-canonical shadow.
     WildcardBindingResolution.Adjudication registry = seamCustom(
@@ -563,9 +566,11 @@ final class WildcardSamePackageNamesakeTest {
   }
 
   /**
-   * Cell 11 (GREEN regression pin): a MEMBER namesake ALONE (no
-   * top-level namesake anywhere) never shadows from another CU —
-   * the abstention stands, pinning that rung 3 does not over-reach.
+   * Cell 11 (the T-6 flip, #321 — PLAN-321 §3's audit): a MEMBER
+   * namesake ALONE (no top-level namesake anywhere) never shadows
+   * from another CU — rung 3 does not over-reach, every rung
+   * clears, and rung 8's PROVEN baseline trusts the wildcard
+   * binding (the interim-pin flip receipted in the GREEN commit).
    */
   @Test
   void nestedOnlyNamesakeDoesNotShadow() throws IOException {
@@ -576,13 +581,12 @@ final class WildcardSamePackageNamesakeTest {
             + "}\n");
     write(root, "demo/Usage.java", usage());
     SemanticCallFacts facts = scan("nested-only", root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
-    Assertions.assertEquals("route_values_wildcard_ambiguous",
-        routeAbstentionCode(facts, CALLEE),
-        "a member type of another CU is not in scope by simple name:"
-            + " the rung abstains rather than over-reaching");
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a member type of another CU is not in scope by simple"
+            + " name: rung 3 does not over-reach and the rung-8"
+            + " PROVEN baseline trusts the wildcard");
     Assertions.assertEquals("", routeDiagnostics(facts, CALLEE),
-        "a shape abstention under a HEALTHY universe carries no"
-            + " reasons");
+        "the PROVEN baseline carries no reasons");
   }
 }

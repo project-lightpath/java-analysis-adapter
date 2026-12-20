@@ -142,9 +142,12 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 3 (RED): the wildcard-only shape with a field import — the
-   * guard still abstains (T-6's baseline pending) but EMPTY
-   * diagnostics: the kind reason is gone.
+   * Cell 3 (the T-6 flip, #321 — PLAN-321 §3's sanctioned inventory):
+   * the wildcard-only shape with a field import — the NON_TYPE kind
+   * resolves, nothing supplies, every rung clears, and rung 8's
+   * PROVEN baseline stands: EMPTY diagnostics, the wildcard-bound
+   * value TRUSTED (javac binds the canonical — the interim-pin
+   * flip receipted in the GREEN commit).
    */
   @Test
   void fieldOnlyStaticImportUnpoisonsTheGuardShape() throws IOException {
@@ -158,9 +161,12 @@ final class WildcardStaticImportKindGateTest {
     WildcardBindingResolution.Adjudication adjudication =
         seam("field-only-guard", root);
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         adjudication.verdict(),
-        "the guard abstains until T-6's PROVEN baseline");
+        "a field import displaces no type: the kind resolved"
+            + " NON_TYPE, every rung cleared, and the rung-8 PROVEN"
+            + " baseline trusts the wildcard binding (the T-6"
+            + " interim-pin flip)");
     Assertions.assertEquals(List.of(), adjudication.reasons(),
         "no kind reason rides — the kind resolved NON_TYPE");
   }
@@ -2386,8 +2392,9 @@ final class WildcardStaticImportKindGateTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
-        "the guard abstains (T-6's baseline pending) — with the"
-            + " supplier reason riding the marker");
+        "the rung-8 gate blocks on the collected supplier reason"
+            + " (the T-6 baseline, #321) — the reason rides the"
+            + " marker");
     Assertions.assertTrue(adjudication.reasons().contains(
             "static_on_demand_supplier:other.Holder"),
         "the competing supplier is VISIBLE: "
@@ -2522,8 +2529,9 @@ final class WildcardStaticImportKindGateTest {
 
   /**
    * Cell 33 (GREEN-guard — born green; the reason-absence assertion
-   * guards a spurious-supplier regression): a FIELD-only base never
-   * supplies type names.
+   * guards a spurious-supplier regression; the T-6 flip, #321): a
+   * FIELD-only base never supplies type names, so with every rung
+   * clear the rung-8 PROVEN baseline stands.
    */
   @Test
   void staticOnDemandFieldOnlyNeverSupplies() throws IOException {
@@ -2537,8 +2545,11 @@ final class WildcardStaticImportKindGateTest {
     WildcardBindingResolution.Adjudication adjudication =
         seam("on-demand-field-only", root);
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
-        adjudication.verdict());
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "a field never supplies a type name: every rung clears and"
+            + " the rung-8 baseline trusts the wildcard (the T-6"
+            + " interim-pin flip)");
     Assertions.assertFalse(adjudication.reasons().stream()
             .anyMatch(reason ->
                 reason.startsWith("static_on_demand_supplier:")),
