@@ -1242,6 +1242,41 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 16k (RED — the fresh-eyes P24 shape on the R-k27 fold): a
+   * QUALIFIED generic constructor in the initializer —
+   * {@code new other.Triple<String, Path, String>(), unused} — its
+   * genuine type-argument {@code <} must stay a scope open (the
+   * helper walks the qualified name back to {@code new}), or the
+   * mid-list comma mis-splits, Path's segment prefix comes up
+   * clean, the follower is a legal {@code ,}, and the TYPE
+   * ARGUMENT reads as a declarator — a FALSE DEFINITE (observed
+   * PROVEN_CANONICAL at the fold head; javac errors the import:
+   * the private member type is the only Path). Expected:
+   * UNPROVABLE.
+   */
+  @Test
+  void qualifiedConstructorTypeArgumentIsNotAField() throws IOException {
+    Path root = root("qualified-ctor-type-arg");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static class Triple<A, B, C> { }\n"
+            + "  public static Object warm =\n"
+            + "      new other.Triple<String, Path, String>(), unused;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("qualified-ctor-type-arg", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the qualified constructor's type argument is a TYPE position:"
+            + " the helper walks the qualified name back to new — never"
+            + " a false DEFINITE over a type-argument occurrence");
+  }
+
+  /**
    * Cell 23-pre3 (RED — the round-3 segment-window pin): an
    * earlier sibling declarator's ARRAY INITIALIZER carries braces
    * (`static int[] x = {1}, Path;`) — the checks read the
