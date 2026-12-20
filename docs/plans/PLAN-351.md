@@ -72,6 +72,40 @@ operatively in §2 and cites the JLS basis:
     regress.
 - Java-25 probes (pinned Temurin 25.0.5.1+2) cover items 8/16/19 (compact
   units are a Java-25 feature, JEP 512); they run per-cell below.
+- Follow-up probes (same discipline, run during plan review):
+  - **R351-1b** the sealed-INTERFACE analog: a permits-omitting sealed
+    interface errors on EVERY same-CU direct subtype — a plain
+    IMPLEMENTOR (`class B implements Base{}`) draws "sealed, non-sealed
+    or final modifiers expected" exactly as a plain extends-subclass
+    does (R351-1i), and a plain subinterface draws the interface form
+    (R351-1if). The A1 sweep therefore covers BOTH the extends and the
+    implements clause when the sealed superclass is an interface.
+  - **R351-11** switch-group scoping: a local `Base` in `case 1:` with
+    an imported `final class Base` — the SAME-group extends compiles
+    (binds the local); a `case 2:` extends fails "cannot inherit from
+    final Base" (binds the import — the local is out of scope past the
+    next label).
+  - **R351-17** the anonymous-body shape: `new Holder(){ class Usage
+    extends Base{} }` with a FINAL top-level Base and Holder declaring
+    member Base COMPILES (javac binds the inherited Holder.Base); the
+    same extends OUTSIDE the body fails "cannot inherit from final
+    Base" — the two worlds disagree, so the pre-fix same-CU rung hit is
+    a wrong selection on the anonymous-body shape.
+  - **R351-16/19** (Temurin 25): a compact unit's depth-zero member
+    beside `demo/Base.java` — `demo.Usage extends Base` COMPILES (the
+    member has no package standing, r16-1 mirror); with no demo.Base it
+    fails "cannot find symbol". The block-local shadow: `void main(){
+    class Base{} class Usage extends Base{} } final class Base{}` in a
+    compact unit COMPILES (the local wins); the no-local control
+    (`class Usage extends Base{}` with the final member) fails "cannot
+    inherit from final Holder.Base" (the member wins).
+  - **R351-A4b** `final class Other extends Base implements Flag{}` in
+    a sealed class's permits list COMPILES — the valid entry the
+    pre-fix slice rejects.
+  - **R351-A6** `permits.Base2` as a bare clause is javac-illegal
+    syntax ("<identifier> expected") — the `.` follower stays the
+    never-a-clause package form, and `permits{` / `permits\n{` both
+    draw "<identifier> expected" (the malformed explicit clause).
 
 ## 2. Design (per item, with the acceptance cell and RED expectation)
 
@@ -85,7 +119,9 @@ SWEEP: every same-CU declaration D (excluding the superclass itself and
 local/locally-enclosed declarations — they are barred separately, r13-c)
 whose extends clause NAMES the superclass (simple last-segment match,
 dotted or plain — the superclass's own simple name and its dotted form)
-must carry final/sealed/non-sealed. Name-matching over-approximates the
+must carry final/sealed/non-sealed; when the sealed superclass is an
+INTERFACE the sweep also covers the implements clause (R351-1b: plain
+implementors draw the same error). Name-matching over-approximates the
 inferred set (an extends of a same-named IMPORTED type counts too) — the
 safe direction (over-abstain), receipted as the residual. RED cell: the
 R351-1 fixture at the seam — `Other` plain beside a valid final `Usage`
