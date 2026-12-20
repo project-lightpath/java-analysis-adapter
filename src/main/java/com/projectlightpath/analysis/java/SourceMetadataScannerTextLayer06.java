@@ -98,10 +98,11 @@ static List<String> extractImportedNames(String source) {
     // the former \p{L}\p{N}_$\p{Sc}\p{M} superset: No (other numbers)
     // and Me (enclosing marks) drop out — never legal identifier
     // parts, so such a line is a compile error anyway — the drop now
-    // fails closed IN-TREE for the explicit-name and producer paths
-    // (the PR #366 CR1 malformed-visibility arm below; the arbiter's
-    // own unparsedImportMentions consult still rides the S2b slice of
-    // the #352 split for its lane). `*`
+    // fails closed IN-TREE for the producer path (the PR #366 CR1
+    // presence arm) and for charset-passing bodies on the explicit
+    // -name path (the entries append below); charset-rejected bodies
+    // and the count-mint resolver surfaces stay the S2b arbiter's
+    // lane (receipted). `*`
     // STAYS OUT of every segment class: the on-demand `.*` line fails
     // the `\s*;` tail exactly as before (an on-demand line must never
     // become an explicit import name), and

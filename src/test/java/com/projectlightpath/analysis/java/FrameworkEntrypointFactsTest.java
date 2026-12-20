@@ -18501,6 +18501,33 @@ final class FrameworkEntrypointFactsTest {
         "the malformed foreign import blocks the wildcard producer "
             + "admit (main-parity fail-closed); candidates: "
             + candidateIds);
+    // Blast-radius pin: the BEAN candidate itself still forms (the
+    // over-decline is the producer admit, never the bean surface).
+    assertTrue(candidateIds.contains("demo.Host366"),
+        "the bean candidate still forms; candidates: " + candidateIds);
+    // Blast-radius pin: a file with BOTH the malformed line and a
+    // LEGAL canonical explicit import declines the producer too (the
+    // presence arm outranks explicitCdi — a non-compiling file's
+    // bindings are unprovable).
+    write(root, "demo/Blast366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        import foreign..Produces;
+        \u0040ApplicationScoped
+        public class Blast366 {
+          \u0040Produces
+          Widget366 blast() { return null; }
+        }
+        """);
+    List<String> blastIds = candidateIds(root);
+    assertEquals(0, blastIds.stream()
+            .filter(id -> id.startsWith("demo.Blast366#blast")).count(),
+        "the malformed line declines the producer even beside a LEGAL "
+            + "canonical import (receipted fail-closed blast radius); "
+            + "candidates: " + blastIds);
+    assertTrue(blastIds.contains("demo.Blast366"),
+        "and the Blast366 bean still forms; candidates: " + blastIds);
   }
 
 

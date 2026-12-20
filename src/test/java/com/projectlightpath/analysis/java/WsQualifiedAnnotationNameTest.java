@@ -706,10 +706,19 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of("a.b.Inject"),
         SourceMetadataScannerTextLayer06.extractImportedNames(
             "import a . b . Inject;"));
-    // 7: static lines stay invisible (T-5/#350 kind gate owns them).
+    // 7: static lines stay invisible (T-5/#350 kind gate owns them)
+    // — at EVERY spacing: the possessive \s++ cannot backtrack past
+    // the static gate (a multi-space spelling is excluded too; a
+    // MALFORMED static line is main-parity-blind here, receipted
+    // S2b/T-5 territory).
     assertEquals(List.of(),
         SourceMetadataScannerTextLayer06.extractImportedNames(
             "import static x..y;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import   static a..b;"),
+        "the multi-space static spelling is excluded like the compact "
+            + "one (no `static a..b` entry)");
     // 8: `import ;` and `import;` are noise — skipped, main-parity.
     assertEquals(List.of(),
         SourceMetadataScannerTextLayer06.extractImportedNames("import ;"));
@@ -816,6 +825,19 @@ final class WsQualifiedAnnotationNameTest {
                 """)),
         "the malformed foreign import BLOCKS the wildcard producer "
             + "admit (main-parity; the RED fix)");
+    // presence-vs-entries asymmetry pin: charset-REJECTED garbage
+    // (`a@b`) mints NO entry but still fires the presence refusal.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a@b;"));
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import a@b;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the charset-rejected body still refuses the producer admit "
+            + "(presence is unfiltered — receipted fail-closed)");
     // the missing-semicolon line is MALFORMED and refuses the
     // producer path (presence arm; the embedded second import cannot
     // legitimize it).

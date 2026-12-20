@@ -78,11 +78,16 @@ static boolean importsCdiProducer(SourceFile file) {
    * missing-semicolon import followed by code is INVISIBLE here, a
    * receipted S2b-arbiter residual), `\s+` after the keyword may cross
    * newlines (legal `import\na.b;`), and STATIC lines are excluded
-   * (the T-5/#350 kind gate owns them). Linear by construction (a
-   * single greedy class plus a literal tail).
+   * at EVERY spacing (the `\s++` possessive cannot backtrack past
+   * the `(?!static\b)` gate — a multi-space
+   * `import   static x..y;` spelling is excluded exactly like the
+   * compact one; the T-5/#350 kind gate owns static shapes, and a
+   * MALFORMED static line stays invisible HERE by design: main was
+   * equally blind to it, receipted S2b/T-5 territory). Linear by
+   * construction (a single greedy class plus a literal tail).
    */
   private static final Pattern LOOSE_IMPORT_LINE = Pattern.compile(
-      "(?m)\\bimport\\s+(?!static\\b)([^;\\n]*);");
+      "(?m)\\bimport\\s++(?!static\\b)([^;\\n]*);");
 
   /** The malformed-body charset filter (main-parity, see below). */
   private static final Pattern MALFORMED_BODY_CHARS = Pattern.compile(
@@ -113,9 +118,17 @@ static boolean importsCdiProducer(SourceFile file) {
    * equal a well-formed FQN (its defect — an empty segment, an
    * illegal segment start, or intra-segment whitespace/ignorables —
    * survives the collapse; ignorables are retained, never stripped).
-   * Admit-side consumers comparing by raw equality (TL16 Resource,
-   * FMM String/Quarkus, TL14, JavacFrameworkQualifierTable,
+   * Admit-side consumers comparing by raw EQUALITY (TL16 Resource,
+   * FMM String/Quarkus, JavacFrameworkQualifierTable,
    * FrameworkLayer00) are therefore unreachable from malformed data.
+   * Two consumers mint by COUNT, not equality — TL14's and TL21's
+   * `size()==1` resolvers can return a malformed entry (e.g.
+   * `my..Widget`) as a resolved type FQN. That mint is MAIN-PARITY
+   * pre-existing (main's dot-in-class capture fed them the same
+   * garbage; the S1 forward scan had accidentally closed it), never
+   * canonical, and stays the S2b unparsedImportMentions arbiter's
+   * territory — receipted, not fixed here (out of the thread's
+   * producer-path ask).
    * Punctuation garbage fails the charset filter and stays invisible
    * (main-parity); {@code import ;} is skipped (noise, main-parity).
    * The one superset entry ({@code a.A import b.B} → the space
