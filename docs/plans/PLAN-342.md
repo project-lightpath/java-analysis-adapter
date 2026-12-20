@@ -552,15 +552,27 @@ them through:
    (empty joins) matches verbatim only. The prefix-declaredness rule
    and the per-call `HashSet` build are DELETED. Arm 2 unchanged in
    shape (walk against the unconverted `resolvedQualified`).
+   Renderings whose construction took the implicit-class branch
+   (`file.implicitClass()`) contribute EMPTY joins: the implicitly
+   declared class's name is not source-referenceable (probe P16),
+   so no valid source can write a dotted spelling of its members —
+   converting those joins would admit unresolvable spellings.
 
 Effects (all javac-probed): R4 declines (`x.M$N$Hi$lo`'s true joins
 are only the third `$`; `x.M.N.Hi$lo` requires converting the
-literal `$` inside the top-level name `M$N` — rejected); R2 declines
-(`other.Outer$Inner` top-level has NO joins; `other.Outer.Inner` is
-javac-rejected, P10); R1 resolves (`Implicit$Helper`'s implicit-root
-`$` IS a join — `Implicit.Helper` matches, as the blanket replace
-did); CR1/B6/L3/N/V/L/B cells re-derived — unchanged outcomes except
-the three residuals.
+literal `$` inside the top-level name `M$N` — rejected, CR2-P1/P6b);
+R2 declines (`other.Outer$Inner` top-level has NO joins;
+`other.Outer.Inner` is javac-rejected, P10); the implicit-root R1
+STAYS an abstention (P16 refutes the bot's premise — the pre-fix
+match was the conflation); CR1/B6/L3/N/V/L/B cells re-derived —
+unchanged outcomes except the R2/R4 flips.
+
+Probe P16 (javac 25.0.5.1+2, the java25 lane JDK): a compact source
+file `class Helper {} void main() { Implicit.Helper h = null; }`
+FAILS — "package Implicit does not exist"; the unqualified `Helper`
+compiles; the binary name is `Implicit$Helper` (javap-verified); a
+second CU also fails. The implicitly declared class's name is not
+source-referenceable (JEP 512).
 
 ### 9.3 Sibling sweep (the mechanism change)
 
@@ -581,7 +593,7 @@ the three residuals.
 |---|-------|----------|
 | CR2-P1 | The R4 chain: declared M, M$N (top-level), M$N$Hi$lo (nested); spelling `x.M.N.Hi$lo` (the bot's own fixture) | EMPTY (RED at current branch) |
 | CR2-P2 | The true canonical of the same chain: `x.M$N.Hi$lo` | [x.M$N$Hi$lo] |
-| CR2-P3 | In-file implicit root: `Implicit$Helper` (implicit-root join), spelling `Implicit.Helper` | [Implicit$Helper] (RED — flips the R1 cell per the bot) |
+| CR2-P3 | Implicit-class root (AMENDED after probe P16): the implicit class's name is NOT source-referenceable — `Implicit.Helper` is javac-REJECTED even in-file (P16: "package Implicit does not exist"; the unqualified `Helper` compiles; binary `Implicit$Helper` javap-verified; a second CU also fails). Finding 4994033401's premise is REFUTED: the pre-fix match was itself a conflation. The R1 cell STAYS an abstention pin, its prose rewritten to cite P16; implicit-root renderings contribute EMPTY joins to the map | EMPTY (unchanged at the branch HEAD — the cell's message is corrected, not its expectation) |
 | CR2-P4 | R2 shape: top-level `other.Outer$Inner` (no joins), spelling `other.Outer.Inner` (javac-rejected, P10) | EMPTY (flips the R2 residual pin to a decline) |
 | CR2-P5 | "Preserve valid matches such as `Outer.He$llo`": the CR1 cell under walk v2 | unchanged [demo.Outer$He$llo] |
 | CR2-P6 | javac empirical: the M/M$N/M$N$Hi$lo fixture compiles; `x.M.N.Hi$lo` does not resolve; `x.M$N.Hi$lo` does; a compact-file implicit class member's dotted spelling resolves | run before GREEN |
@@ -609,7 +621,7 @@ test-file javadocs and the three flipped cells' messages.
 |---|---|---|---|
 | R4 chain rejected (both fields, thread 4994033396) | TextLayer00.matchesNestingDotted v2 | CR2-P1 cell | (filled at push) |
 | Valid matches preserved (prompt field) | same | CR1/B6/N cells re-derived | (filled) |
-| Implicit root resolves, test flipped (both fields, 4994033401) | TextLayer16 join tracking + walk v2 | CR2-P3 cell | (filled) |
+| Implicit root: cell prose corrected, expectation UNCHANGED (both fields, thread 4994033401 — REFUTED) | implicit-root renderings → empty joins | CR2-P3 cell + probe P16 | (filled) |
 | R2 decline (superset closure) | walk v2 | CR2-P4 cell | (filled) |
 | javac parity for every new outcome | probes P9/P10/P14 + CR2-P6 | javac run receipts | (filled) |
 | No sibling regression | §9.3 | full gate run | (filled) |
