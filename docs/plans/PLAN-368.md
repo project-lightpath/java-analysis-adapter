@@ -146,13 +146,17 @@ syntax facts), producing an index consumed by `WildcardBindingUniverse`:
   nesting path (top-level / member-of-<owner> / local-in-<method>) — the
   canonical-name discipline `inferredPermitsAdmit` needs.
 - **Permits entries and the error-attribution rule** (adversarial review
-  round 1, finding 3): `JavacTask.parse()` errors are per-UNIT, but the
-  current `malformedPermitsIndex`/`malformedPermitsFollower` are
-  entry-LOCAL predicates. The rule: a permits entry is MALFORMED iff it is
-  an empty-identifier/`ErroneousTree` entry OR a parse-error position falls
-  INSIDE the permits-clause span. A parse error elsewhere in the unit (an
-  unrelated broken member) must NOT poison any permits read it does not
-  overlap — preserving the current local semantics. A unit whose parse
+  rounds 1-2): `JavacTask.parse()` errors are per-UNIT, but the current
+  `malformedPermitsIndex`/`malformedPermitsFollower` are entry-LOCAL
+  predicates. The rule generalizes over ALL header clauses (round-2 finding
+  1 — the unbalanced-paren closure needs it on the EXTENDS clause, where no
+  permits span exists): a clause read (extends/implements/permits) is
+  MALFORMED iff it contains an empty-identifier/`ErroneousTree` entry OR a
+  parse-error position falls INSIDE THAT CLAUSE's span. A parse error
+  elsewhere in the unit (an unrelated broken member) must NOT poison any
+  clause read it does not overlap — preserving the current local semantics.
+  The unbalanced-paren decline therefore rides the parse-error position
+  landing inside the extends-clause span (probe fact 8). A unit whose parse
   yields no usable trees at all keeps the R3 text-layer declines.
 
 Consumption discipline:
@@ -208,7 +212,10 @@ Each item: RED/GREEN/REFACTOR/EVIDENCE receipts; `make adapter-test` +
   shapes (`permits {}`, `permits ;`, `A,,B`, `A B`, `permits {`);
   unbalanced-paren header; compact-unit permits under the JDK-25 lane;
   annotated-permits malformed; interface-extends-multi supertype reads;
-  local-class non-canonical inference declines.
+  local-class non-canonical inference declines. The compact-unit permits
+  cell is TAGGED into the java25-tests execution (the #206 lane
+  discipline, round-2 finding 3): un-tagged, the JDK-17 default lane runs
+  it against `ERRONEOUS` trees (probe fact 4) and fails `make adapter-test`.
 - Equivalence-class probes (adversarial review round 1, finding 4 — the
   javac-first ruling's own named failure modes; each a NEW cell):
   header annotations containing `permits` (`@Mark(permits = 1)` —
@@ -240,7 +247,7 @@ literal-`$` cell), member-shadow render pair (the index's dotted-form +
 nesting-path facts; cell re-probe). NOT closed (documented, kept): the
 parse-error-unit semantics question (§8 R3) and whatever §8 R1 rules out.
 
-## 8. Owner rulings (jordigilh, 2026-12-20 — ALL RULED)
+## 8. Owner rulings (jordigilh, 2026-12-20 — R1-R3 RULED; R4 STANDING POLICY)
 
 - **R1 — JDK strategy: RULED (a).** Parse under the lane JVM (JDK 17);
   compact-unit shapes ride the existing java25-lane discipline (the index
