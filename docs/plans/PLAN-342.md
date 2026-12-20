@@ -191,12 +191,14 @@ enumerated examples — every cell one bounded assertion:
   (`jakarta$ws.rs.Path` → itself); V2 mixed verbatim (`demo.a$b$c$d`
   → itself).
 - **BOUNDARY**: B1 single-char join (`p.A$b` ↔ `p.A.b`);
-  B2 trailing-`$` (`p.C$` verbatim only; `p.C.` never asked — the
-  exact-boundary probe is that `substring` arithmetic never fires on
-  an out-of-range index); B3 empty declared list; B4 `$` at index 0
-  impossible — guarded by construction (empty prefix never declared);
-  B5 arm-2 `startsWith(packageName+".")` guard: spelling already
-  qualified stays unqualified; B6 join-THEN-literal mirror order
+  B2 trailing-`$` (`p.C$` verbatim only) AND its exact-boundary probe
+  (`p.C.` — the dangling-dot spelling — is RED at HEAD: the blanket
+  replace turns `p.C$` into `p.C.`); B3 empty declared list; B4 `$`
+  at index 0 (the unwritable dotted `.Helper` shape is RED at HEAD —
+  the blanket replace converts the leading `$`; post-fix the empty
+  prefix is never declared so the join rule cannot fire); B5 arm-2
+  `startsWith(packageName+".")` guard: spelling already qualified
+  stays unqualified; B6 join-THEN-literal mirror order
   (`demo.Outer$He$llo` with `demo.Outer` declared and no
   `demo.Outer$He` type: joins to `demo.Outer.He$llo` — matches the
   verbatim-`$` dotted spelling, declines `demo.Outer.Hello`).
@@ -268,11 +270,12 @@ the test lane itself); no cell is dispositioned by inspection.
    registered BEFORE the RED commit (the residual pins cite it).
 2. `RED_342_1` — `QualifiedDeclaredTypeCandidatesTest` (all 5.1 cells)
    + `DeclaredCandidateLiteralDollarTest` (5.2 cells); the RED set
-   fails at HEAD: L1/L2/L4/L5 (literal-`$` conflation), R1 (the
-   abstain-direction behavior change), and the 5.2 consumer cells
-   (probe receipts in the commit message: L1 currently returns
+   fails at HEAD: L1/L2/L4/L5, R1, B2-boundary, and the 5.2 consumer
+   cells (probe receipts in the commit message: L1 currently returns
    `[jakarta$ws.rs.Path]`). L3/B6/V/N cells are the green
-   preservation pins and pass at HEAD.
+   preservation pins and pass at HEAD. (Review-loop addition: the B4
+   leading-`$` cell joined the RED set with a simulated at-HEAD
+   receipt — the blanket replace converts the leading `$`.)
 3. `GREEN_342_1` — `nestingDottedName` + both filter arms; minimal
    change; no consumer signatures touched.
 4. `REFACTOR_342_1` — only if needed (helper placement if PMD

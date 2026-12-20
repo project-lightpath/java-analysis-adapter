@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
  * discriminator is the declared set: a nesting-join `$` has a prefix
  * that is itself a declared rendering, a literal `$` never does.
  *
- * <p>Every literal-`$` cell is RED at HEAD (the one-sided
+ * <p>The conflation cells are RED at HEAD (the one-sided
  * {@code candidate.replace('$','.')} conflates); the nesting and
  * verbatim cells pin the tolerance that must survive the fix. Direct
  * static calls; production reaches this method only through the
@@ -99,7 +99,8 @@ final class QualifiedDeclaredTypeCandidatesTest {
   }
 
   // ------------------------------------------------------------------
-  // LITERAL-$ — the #342 conflation; every cell RED at HEAD
+  // LITERAL-$ conflation — every cell in this section is RED at HEAD
+  // (the V1 verbatim control lives with the verbatim pins below)
   // ------------------------------------------------------------------
 
   /**
@@ -114,15 +115,6 @@ final class QualifiedDeclaredTypeCandidatesTest {
         "L1: a declared top-level jakarta$ws.rs.Path must NOT resolve the"
             + " dotted spelling jakarta.ws.rs.Path (P4: the dotted spelling"
             + " does not exist against the literal-$ package)");
-  }
-
-  /** L1 control: the verbatim `$` spelling resolves (P3). */
-  @Test
-  void literalDollarPackageMatchesVerbatim() {
-    assertEquals(List.of("jakarta$ws.rs.Path"),
-        candidates("jakarta$ws.rs.Path", "demo", "jakarta$ws.rs.Path"),
-        "V1: the verbatim spelling with its literal $ resolves (P3: javac"
-            + " accepts the verbatim spelling)");
   }
 
   /**
@@ -204,6 +196,15 @@ final class QualifiedDeclaredTypeCandidatesTest {
         "B6-empty: dropping the literal $ resolves nothing (P12b)");
   }
 
+  /** V1 control: the verbatim `$` spelling of a literal-`$` package resolves (P3). */
+  @Test
+  void literalDollarPackageMatchesVerbatim() {
+    assertEquals(List.of("jakarta$ws.rs.Path"),
+        candidates("jakarta$ws.rs.Path", "demo", "jakarta$ws.rs.Path"),
+        "V1: the verbatim spelling with its literal $ resolves (P3: javac"
+            + " accepts the verbatim spelling)");
+  }
+
   /** V2: a mixed verbatim spelling resolves itself. */
   @Test
   void mixedVerbatimSpellingMatches() {
@@ -240,6 +241,21 @@ final class QualifiedDeclaredTypeCandidatesTest {
         "B2-boundary: the dangling-dot spelling p.C. resolves nothing —"
             + " the trailing $ is a literal identifier character, and the"
             + " substring arithmetic of the join rule never fires on it");
+  }
+
+  /**
+   * B4: `$` at index 0 — the empty prefix is never a declared rendering,
+   * so the join rule cannot fire and the (unwritable) dotted shape
+   * resolves nothing. RED at HEAD (the blanket replace converts the
+   * leading `$` to a dot); the guard is by construction, probed here
+   * empirically rather than dispositioned by inspection.
+   */
+  @Test
+  void leadingDollarStaysLiteral() {
+    assertEquals(List.of(),
+        candidates(".Helper", "", "$Helper"),
+        "B4: a leading-$ candidate resolves nothing — the empty prefix is"
+            + " never in the declared set, so no join converts it");
   }
 
   /** B3: an empty declared universe resolves nothing (both arms). */
