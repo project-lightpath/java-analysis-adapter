@@ -17,36 +17,45 @@ DEFINITE feeding the javac-correlation owner resolution
 (`declaredOwnerCandidates`) and the inheritance surfaces
 (`resolveParentType`/`resolveParentTypes`).
 
-The fix converts the CANDIDATE side only, and only its nesting joins:
-`matchesNestingDotted` aligns the candidate against the target
-position-by-position — a `$` converts to a dot only where its prefix
-`candidate.substring(0, i)` is itself a declared type rendering (the
-`typeContaining` invariant — every nesting level of a declared
-candidate is itself declared) AND the target carries the dot there;
-any other mismatch fails, so a literal-`$` FQN never conflates with
-a purely-dotted spelling. The walk subsumes verbatim equality. Arm
-2's target-side `dotted` conversion is deleted: both of
-`resolvedQualified`'s parts carry only literal `$`s, so the walk
-aligns against the unconverted target. This admits javac's own
-canonical-name conversion among the declared-consistent
-segmentations (probe P5d: a nested type in a literal-`$` outer
-canonicalizes to `demo.a$b.c$d`). Narrowing scope (CR-1 corrected
-claim): arm 2 admits nothing new versus HEAD, and arm 1's new
-matches are bounded by the R2 namesake condition on every converted
-`$` — either javac-correct (the `other.Outer.He$llo` shape HEAD's
-blanket replace destroyed) or the combined cross-package
-namesake-chain corner registered as R4 (#358 item 9), pinned as a
-residual cell.
+The fix converts the CANDIDATE side only, with ACTUAL DECLARATION
+OWNERSHIP (the CR-2 fold): `matchesNestingDotted` is
+CANONICAL-OR-VERBATIM — a declared candidate matches its verbatim
+binary rendering, or the full canonical dotted form produced by
+converting EVERY true nesting join, where the true joins are the
+positions the rendering's own `typeContaining` construction APPENDS
+a `$` (threaded through a record-valued memo into
+`declaredNestingJoins()`). Literal `$`s in package or type
+identifiers are never joins, so they never conflate with dotted
+spellings; partial join conversions are javac-rejected (P17a-d) and
+declined; an unknown or conflicted rendering matches verbatim only
+(fail-closed). Arm 2's target-side `dotted` conversion is deleted:
+the same predicate runs against the unconverted `resolvedQualified`.
+The implicit-class branch records EMPTY joins: the implicitly
+declared class's name is not source-referenceable (P16), so the
+pre-fix match of `Implicit.Helper` was itself a conflation and the
+abstention is javac-correct.
+
+Scope of new behavior versus pre-fix HEAD (the corrected narrowing
+claim, superseding the withdrawn pure-narrowing claim): the fix
+DECLINES the javac-rejected spellings HEAD's blanket replace
+admitted (the #342 conflation: literal-`$` packages/types, the
+partial-conversion shapes, the namesake chains R2/R4) and ADMITS the
+canonical spellings of nested members with literal-`$` simple names
+that HEAD's blanket replace destroyed (P12/P14b — javac-correct),
+bounded at every converted `$` by actual declaration ownership.
 
 ## Cells
 
-28 cells (23 unit + 5 consumer): nesting tolerance preserved
+33 cells (26 unit + 7 consumer): nesting tolerance preserved
 (N1-N4), literal-`$` conflation declines (L1/L2/L4/L5, B2-boundary,
 B4, C1/C2), verbatim spellings keep resolving (V1/V2, consumer
 controls), mixed literal+join and join+literal orders pinned (L3/B6),
 the CR-1 coexistence and cross-package cells (P14/P15), the
-positional/length boundary companions, and residual pins R1/R2/R4
-anchored to #358.
+canonical-or-verbatim cells (CR2-P1/P2/P4/P12/P13, probes P6/P9/P10/
+P17), the positional/length boundary companions, the CR2-P10 fixture
+drift guard (builder==production joins, including the compact-file
+shape at release 25), the CR2-P11 compact-file consumer cell, and
+the R1 abstention pin with its corrected P16 message.
 
 ## Probe receipts (javac, pinned Temurin 17.0.21.1+2)
 
@@ -59,13 +68,18 @@ legally (P9/P10 — residual R2); join-then-literal canonical form
 
 ## Residuals (registered in #358)
 
-R1 implicit-class root (false abstention, safe direction, #358
-item 5); R2 prefix-declared literal namesake (#358 item 6); the
-sibling sites TextLayer18 `qualifiedThisOwner`,
+R1 — REFUTED, not a defect (P16: the implicit class's name is not
+source-referenceable; the abstention is javac-correct; #358 item 5
+closes). R2 and R4 — CLOSED at this seam by canonical-or-verbatim
+with actual declaration ownership (#358 items 6/9; both cells now
+pin the declines). Still open in #358: the cross-file sibling sites
+(TextLayer18 `qualifiedThisOwner`,
 AttestationReverseChainComposition `normalize`, TextLayer00
-`sourceFile`, TextLayer01 `normalizeDeclaredTypeName`, and the
-Quartz `jobNameMatches` type-name arm (#358 items 1-4, 7); the
-pre-existing both-spellings coexistence (#358 item 8).
+`sourceFile`, TextLayer01 `normalizeDeclaredTypeName`, the Quartz
+`jobNameMatches` type-name arm — items 1-4, 7) and the pre-existing
+both-spellings coexistence (item 8). R3 (local-ordinal joins
+converting to unwritable `Outer.1Local` spellings) is pre-existing
+and harmless, unchanged.
 
 ## Gates (final tree, HEAD 308fe543)
 
@@ -91,5 +105,15 @@ over-converts when an unrelated prefix-declared namesake coexists
 with a literal-`$` nested name (probes P14/P15) — replaced by the
 alignment walk; the corrected-narrowing draft was falsified by the
 review's cross-package R2-namesake counterexample and re-claimed
-with the R4 residual registered (#358 item 9). All folds verified
-green (28/28) before the final-tree gate run.
+with the R4 residual registered (#358 item 9).
+
+CodeRabbit round 2 (threads 4994033396/4994033401) + the CR-2 plan
+loop (rounds 1-4: 0.85/0.88/0.84/READY 0.92): the prefix-declaredness
+heuristic replaced by ACTUAL DECLARATION OWNERSHIP — true join
+positions threaded from the rendering's own construction;
+canonical-or-verbatim per probes P17a-d (partial conversions
+javac-rejected); probe P16 REFUTED the implicit-class finding
+(the implicit class's name is not source-referenceable — the
+pre-fix match was the conflation); R2/R4 close at this seam, R1
+closes as refuted (#358 items 5/6/9). All folds verified green
+(33/33) before the final-tree gate run.
