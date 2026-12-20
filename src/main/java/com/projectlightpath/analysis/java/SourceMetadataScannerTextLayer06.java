@@ -122,8 +122,8 @@ static List<String> extractImportedNames(String source) {
     // intra-segment whitespace retained, never an FQN). Restores
     // MAIN's visibility so every importedTypes consumer's
     // emptiness/size semantics hold again.
-    result.addAll(SourceMetadataScannerTextLayer05.malformedImportEntries(
-        source, ON_DEMAND_IMPORT_LINE));
+    result.addAll(SourceMetadataScannerMalformedImportScanning
+        .malformedImportEntries(source, ON_DEMAND_IMPORT_LINE));
     return List.copyOf(result);
   }
 

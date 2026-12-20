@@ -18495,12 +18495,40 @@ final class FrameworkEntrypointFactsTest {
           Widget366 make() { return null; }
         }
         """);
+    write(root, "demo/Consumer366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer366 {
+          \u0040Inject Widget366 widget;
+        }
+        """);
     List<String> candidateIds = candidateIds(root);
     assertEquals(0, candidateIds.stream()
             .filter(id -> id.startsWith("demo.Host366#make")).count(),
         "the malformed foreign import blocks the wildcard producer "
             + "admit (main-parity fail-closed); candidates: "
             + candidateIds);
+    // The finding's harm chain, pinned at the FACT level: the
+    // candidate must not feed injection facts (synthesis finding 6 —
+    // the derivation is pinned, not assumed).
+    SemanticCallFacts facts366 = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections366 = facts366.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections366.stream()
+            .filter(item -> item.callee().startsWith("demo.Host366#make")).count(),
+        "no injection fact RESOLVES to the blocked producer; facts: "
+            + injections366);
+    assertEquals(1, injections366.stream()
+            .filter(item -> item.caller().contains("Consumer366#widget"))
+            .filter(item -> item.certainty() == SemanticCallFacts.Certainty.UNRESOLVED)
+            .count(),
+        "the consumer's unmatched injection stays UNRESOLVED (the safe "
+            + "half of the polarity — abstained, never a fabricated "
+            + "binding); facts: " + injections366);
     // Blast-radius pin: the BEAN candidate itself still forms (the
     // over-decline is the producer admit, never the bean surface).
     assertTrue(candidateIds.contains("demo.Host366"),
