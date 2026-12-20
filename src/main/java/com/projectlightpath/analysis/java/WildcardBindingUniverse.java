@@ -2166,6 +2166,13 @@ final class WildcardBindingUniverse {
    * ABSTAINING implements name fails CLOSED (the T-4 qualified
    * family); the superinterface's own permits list is not
    * consulted.
+   * <p>The D3-T1 disjunct sentence, restated for the round-7 D5-1
+   * whole-clause gate: a sealed direct superinterface satisfies the
+   * disjunct only when the occurrence's ENTIRE implements clause
+   * validates — every entry resolved to an interface-kind
+   * declaration (a class anywhere in the clause is javac "interface
+   * expected here", the probes30 R351-R7-1/1b receipts) and no
+   * entry abstained or resolved to nothing (fail-closed).
    */
   private static boolean edgeKindPermitsAdmit(
       SourceMetadataScanner scanner,
@@ -2211,15 +2218,21 @@ final class WildcardBindingUniverse {
   /**
    * The D3-T1 implements consult (CodeRabbit thread #4994040685):
    * true when the occurrence's implements clause names a RESOLVED,
-   * KIND-COMPATIBLE, SEALED direct superinterface. The occurrence
-   * header is the comment-stripped, literal-masked
-   * {@code headerAtDeclaration} read (the siblingNamingKind
-   * discipline — an in-comment `implements` never mis-slices); the
-   * names resolve via the FIVE-argument consult (the walk entry's
-   * guard set — never the 4-arg wrapper); an ABSTAINING name fails
-   * CLOSED (the #264 qualified-implements residual); a sealed CLASS
-   * named in an implements clause is kind-INCOMPATIBLE with the
-   * occurrence and must not satisfy (the pairing rule).
+   * KIND-COMPATIBLE, SEALED direct superinterface — and, since the
+   * round-7 D5-1 gate (#4994754618), EVERY clause entry must
+   * validate first: a CLASS anywhere in the clause is javac
+   * "interface expected here" (the probes30 R351-R7-1/1b receipts,
+   * order-independent) and rejects the whole consult; an abstaining
+   * or unresolvable name fails CLOSED even after a sealed interface
+   * validated (the R351-R7-3 receipt — javac "cannot find symbol";
+   * the classpath-shape over-decline is the registered #264 T-1
+   * residual family). The occurrence header is the comment-stripped,
+   * literal-masked {@code headerAtDeclaration} read (the
+   * siblingNamingKind discipline — an in-comment `implements` never
+   * mis-slices); the names resolve via the FIVE-argument consult
+   * (the walk entry's guard set — never the 4-arg wrapper); a sealed
+   * CLASS named in an implements clause is kind-INCOMPATIBLE with
+   * the occurrence and must not satisfy (the pairing rule).
    */
   private static boolean occurrenceHasSealedSuperinterface(
       SourceMetadataScanner scanner,
@@ -2231,6 +2244,10 @@ final class WildcardBindingUniverse {
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(file, occurrence.start())));
     List<String> names = implementsNamesOf(header);
+    // The D5-1 whole-clause validation: hasSealed is computed but
+    // returned only after EVERY entry validated — never an early
+    // true.
+    boolean hasSealed = false;
     for (String name : names) {
       // The D3 implements-context resolution: the rung's kind gate is
       // extends-specific; the 6-arg variant skips only that gate.
@@ -2242,15 +2259,16 @@ final class WildcardBindingUniverse {
       ResolvedType hit = resolution.resolved();
       if (!"interface".equals(typeKind(hit))) {
         // A class in an implements clause is a kind-incompatible
-        // edge (javac errors the CU); it never satisfies.
+        // edge (javac errors the CU); it never satisfies — at ANY
+        // position (the order-independence receipts).
         return false;
       }
       if (superclassIsSealed(commentStrippedPrefix(hit.file(),
           hit.declarationStart()))) {
-        return true;
+        hasSealed = true;
       }
     }
-    return false;
+    return hasSealed;
   }
 
   /**
@@ -2386,7 +2404,60 @@ final class WildcardBindingUniverse {
         // hierarchy's set.
         continue;
       }
+      // The round-7 sibling-side kind gate (the D5-1 class closure,
+      // the plan review's finding 1): a sibling whose OWN supertype
+      // clause names a RESOLVED class where an interface is
+      // required is javac error-typed ("interface expected here",
+      // the probes30 P1/P2 receipts) and rejects the sweep; the
+      // classpath shape (unresolvable names) stays UNCHECKED — the
+      // registered #264 sibling-side residual.
+      if (!siblingClauseKindsClean(scanner, file, type, inProgress)) {
+        return false;
+      }
       if (!admit.test(type)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The round-7 sibling-side clause-kind check: every UNQUALIFIED
+   * name in the sibling's kind-paired supertype clause (the
+   * implements clause of a class/record/enum sibling; the extends
+   * clause of an interface sibling) that RESOLVES in the declared
+   * universe must be an INTERFACE — a resolved class is javac
+   * "interface expected here" (the probes30 P1/P2 receipts) and
+   * errors the whole CU. ABSTAINING or unresolvable names are
+   * IGNORED: they may be legal classpath interfaces (the
+   * classpath-blindness over-decline guard — an over-broad
+   * fail-closed gate would over-decline every {@code implements
+   * Serializable} sibling; the registered #264 sibling-side
+   * residual). QUALIFIED and `$`-spelled names abstain in the
+   * resolver (the T-4 boundary) and are ignored with them.
+   */
+  private static boolean siblingClauseKindsClean(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo sibling,
+      Set<String> inProgress) {
+    String clause = "interface".equals(sibling.kind())
+        ? "extends" : "implements";
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(file, sibling.start())));
+    String siblingLevel = SourceMetadataScanner.typeContaining(file,
+        sibling.start());
+    for (String name : namesInClauseTokens(header, clause)) {
+      if (name.indexOf('.') >= 0 || name.indexOf('$') >= 0) {
+        continue;
+      }
+      TypeResolution resolution = fullUniverseTypeFile(scanner, file,
+          siblingLevel, name, inProgress, true);
+      if (resolution.abstain() || resolution.resolved() == null) {
+        continue;
+      }
+      if (!"interface".equals(typeKind(resolution.resolved()))) {
         return false;
       }
     }
@@ -2641,7 +2712,10 @@ final class WildcardBindingUniverse {
    * superclass itself, and the members of its enclosing declarations)
    * and the list rejects DUPLICATE entries by resolved identity
    * (round 11 — `permits Usage, demo.Usage` is "invalid permits
-   * clause").
+   * clause") — the ENTRY-level string/identity dedup, DISTINCT
+   * from the round-7 D5-2 CANDIDATE-level uniqueness (two
+   * declarations rendering one entry inside
+   * {@code permitsEntryIdentity}).
    */
   private static boolean permitsListAdmits(SourceMetadataScanner scanner,
       String superHeader, int permitsIndex, int close, String level,
@@ -2876,6 +2950,17 @@ final class WildcardBindingUniverse {
     String superSimpleName =
         resolved.declaredName().substring(lastDelimiter + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
+    // The D5-2 candidate discipline (CodeRabbit round 7,
+    // #4994754622): a MATCHED candidate that fails validation
+    // REJECTS the entry — never skipped in favor of a later match —
+    // and a SECOND render-matching candidate rejects too (a
+    // duplicate render is javac "duplicate class", the probes30
+    // R351-R7-2 receipt). The top-level/member render pair (legal
+    // javac — the enclosing member shadows the top-level, JLS
+    // 6.4.1) is not scope-resolved: two matches fail CLOSED, the
+    // receipted #264 member-shadow residual.
+    String identity = null;
+    int matched = 0;
     for (SourceMetadataScannerState.SourceFile candidate
         : permitsEntrySources(scanner, file)) {
       for (SourceMetadataScannerState.TypeInfo type
@@ -2885,15 +2970,20 @@ final class WildcardBindingUniverse {
             || locallyEnclosed(candidate, type)) {
           continue;
         }
-        String identity = permitsEntryValidatedIdentity(scanner, file,
+        matched++;
+        if (matched > 1) {
+          return null;
+        }
+        String validated = permitsEntryValidatedIdentity(scanner, file,
             resolved, candidate, type, superSimpleName, superDotted,
             inProgress);
-        if (identity != null) {
-          return identity;
+        if (validated == null) {
+          return null;
         }
+        identity = validated;
       }
     }
-    return null;
+    return identity;
   }
 
   /**
@@ -2928,7 +3018,10 @@ final class WildcardBindingUniverse {
    * extraction — behavior identical): the kind-paired supertype
    * read, the modifier gate, the D3-T4 identity resolution, and the
    * D3-T3 accessibility gate; NULL rejects (fail-closed — the
-   * caller's duplicate/unresolvable discipline).
+   * round-7 D5-2 candidate discipline now lives in the caller's
+   * LOOP: a null here rejects the whole entry, never skipped in
+   * favor of a later match, and a second render-matching candidate
+   * rejects as a duplicate).
    */
   private static String permitsEntryValidatedIdentity(
       SourceMetadataScanner scanner,
@@ -2942,15 +3035,27 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(candidate, type.start())));
+    // The round-7 D5-3 spelling set: the package-relative form of
+    // the dotted name in the CANDIDATE's package, and the declared
+    // literal-`$` spelling itself.
+    String superPackageRelative = dropPackagePrefix(superDotted,
+        candidate.packageName());
+    String declaredName = resolved.declaredName();
     if (!entrySupertypeNamesHeader(header, superSimpleName,
-        superDotted, type.kind(), typeKind(resolved))) {
+        superDotted, superPackageRelative, declaredName, type.kind(),
+        typeKind(resolved))) {
       return null;
     }
     if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
       return null;
     }
+    // The D5-3 matched-token carry: resolve the token the clause
+    // ACTUALLY used, never a synthesized simple name.
+    String matchedToken = entryMatchedClauseToken(header,
+        type.kind(), typeKind(resolved), superSimpleName, superDotted,
+        superPackageRelative, declaredName);
     if (!permitsEntryExtendsSealedDeclaration(scanner, candidate,
-        resolved, type, superSimpleName, inProgress)) {
+        resolved, type, superSimpleName, matchedToken, inProgress)) {
       return null;
     }
     // The D3-T3 accessibility gate (the probes19-i2 receipt: a
@@ -2972,14 +3077,22 @@ final class WildcardBindingUniverse {
   /**
    * The D3-T4 identity gate (the probes21-t4 receipt; the
    * PMD-forced extraction from {@code permitsEntryIdentity} —
-   * behavior identical): the candidate's matched supertype name
-   * resolves at the CANDIDATE's level (the walk entry's guard set)
-   * and the hit must BE the sealed declaration — `Top.Other extends
-   * Base` binding the NESTED Top.Base is javac "invalid permits
-   * clause"; ABSTAINING or NONEOF rejects (fail-closed, the r13-b
-   * precedent; the qualified-spelling over-decline is the registered
-   * #264 T-4 family residual). The resolution context matches the
-   * clause the candidate used: an implements naming (a
+   * behavior identical): the candidate's MATCHED CLAUSE TOKEN
+   * (the round-7 D5-3 carry, #4994754626 — never a synthesized
+   * simple name) resolves and the hit must BE the sealed
+   * declaration. An UNQUALIFIED token keeps the
+   * {@code fullUniverseTypeFile} consult at the CANDIDATE's level
+   * (the walk entry's guard set) — the member-binding rejection of
+   * `extends Base` is preserved (the probes30 R351-R7-3b receipt); a
+   * QUALIFIED token (`extends demo.Base`, the R351-R7-3 receipt)
+   * resolves through the two-form render walk
+   * ({@link #qualifiedSupertypeIdentity}) — the dotted form or its
+   * package-relative form, the literal `$` preserved — over the
+   * walked universe; zero or ambiguous matches reject (fail-closed,
+   * the r13-b precedent). The registered #264 T-4 qualified-spelling
+   * family residual narrows to the walk-edge consults: this gate
+   * resolves the qualified token itself. The resolution context
+   * matches the clause the candidate used: an implements naming (a
    * class/record/enum entry over an interface superclass) resolves
    * through the implements-context variant — the extends-specific
    * kind gate must not abstain the LEGAL class↔interface binding.
@@ -2990,17 +3103,93 @@ final class WildcardBindingUniverse {
       ResolvedType resolved,
       SourceMetadataScannerState.TypeInfo type,
       String superSimpleName,
+      String matchedToken,
       Set<String> inProgress) {
     boolean entryImplementsContext =
         "interface".equals(typeKind(resolved))
         && !"interface".equals(type.kind());
-    TypeResolution supertype = fullUniverseTypeFile(scanner, candidate,
-        SourceMetadataScanner.typeContaining(candidate, type.start()),
-        superSimpleName, inProgress, entryImplementsContext);
-    return !supertype.abstain() && supertype.resolved() != null
-        && samePhysicalFile(supertype.resolved().file(), resolved.file())
-        && supertype.resolved().declarationStart()
-            == resolved.declarationStart();
+    ResolvedType target;
+    if (matchedToken.equals(superSimpleName)) {
+      TypeResolution supertype = fullUniverseTypeFile(scanner,
+          candidate,
+          SourceMetadataScanner.typeContaining(candidate, type.start()),
+          matchedToken, inProgress, entryImplementsContext);
+      if (supertype.abstain() || supertype.resolved() == null) {
+        return false;
+      }
+      target = supertype.resolved();
+    } else {
+      target = qualifiedSupertypeIdentity(scanner, matchedToken);
+      if (target == null) {
+        return false;
+      }
+    }
+    return samePhysicalFile(target.file(), resolved.file())
+        && target.declarationStart() == resolved.declarationStart();
+  }
+
+  /**
+   * The round-7 D5-3 qualified-token identity: the entry matcher's
+   * own two-form render rule over the WALKED universe — a
+   * declaration matches the token iff the token equals its DOTTED
+   * FORM (nesting joins become dots, the literal `$` preserved) or
+   * that form minus its package prefix; a UNIQUE match resolves
+   * (with its (file, declarationStart) identity), zero or two
+   * matches reject (fail-closed — two renders of one spelling are
+   * javac "duplicate class"). Locally-enclosed and
+   * anonymous-body-contained declarations never resolve a
+   * qualified token (no package standing).
+   */
+  private static ResolvedType qualifiedSupertypeIdentity(
+      SourceMetadataScanner scanner, String token) {
+    List<ResolvedType> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.SourceFile source
+        : walkedSources(scanner)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(source)) {
+        if (locallyEnclosed(source, type)
+            || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                source, type.start()) != null) {
+          continue;
+        }
+        String dotted = dottedFormOf(source, type);
+        if (token.equals(dotted)
+            || token.equals(dropPackagePrefix(dotted,
+                source.packageName()))) {
+          matches.add(new ResolvedType(source,
+              SourceMetadataScanner.typeContaining(source,
+                  type.start()),
+              type.start()));
+        }
+      }
+    }
+    return matches.size() == 1 ? matches.get(0) : null;
+  }
+
+  /**
+   * The round-7 D5-3 matched-token extract: the clause token that
+   * named the sealed declaration in the kind-paired clause — the
+   * simple, dotted, package-relative, or declared literal-`$`
+   * spelling, whichever appears; the simple name is the defensive
+   * fallback (the header gate already passed, so some spelling
+   * matched).
+   */
+  private static String entryMatchedClauseToken(String header,
+      String kind, String superKind, String superSimpleName,
+      String superDotted, String superPackageRelative,
+      String declaredName) {
+    String clause = supertypeClauseKeyword(kind, superKind);
+    if (clause == null) {
+      return superSimpleName;
+    }
+    for (String token : namesInClauseTokens(header, clause)) {
+      if (token.equals(superSimpleName) || token.equals(superDotted)
+          || token.equals(superPackageRelative)
+          || token.equals(declaredName)) {
+        return token;
+      }
+    }
+    return superSimpleName;
   }
 
   /**
@@ -3103,32 +3292,50 @@ final class WildcardBindingUniverse {
    * false), so this gate is the kind-paired closure the finding
    * requested, not the sole preventer — cell 40 pins the
    * fail-closed behavior across both gates.
+   *
+   * <p>The round-7 D5-3 spelling set (#4994754626): the clause token
+   * may name the sealed declaration by its SIMPLE name, its DOTTED
+   * form, its PACKAGE-RELATIVE form (`Top.Base` over a nested
+   * member, the probes30 P4 receipt), or its DECLARED literal-`$`
+   * spelling (`demo.Top$Usage` over a literal-`$` top-level, the
+   * probes30 P5 receipt) — the matched token is carried into the
+   * identity resolution; the clause keyword is the single-source
+   * {@link #supertypeClauseKeyword} pairing.
    */
   private static boolean entrySupertypeNamesHeader(String header,
-      String superSimpleName, String superDotted, String kind,
+      String superSimpleName, String superDotted,
+      String superPackageRelative, String declaredName, String kind,
       String superKind) {
-    boolean superIsInterface = "interface".equals(superKind);
-    if ("interface".equals(kind)) {
-      return superIsInterface
-          && namesInClause(header, "extends", superSimpleName,
-              superDotted);
-    }
-    if ("record".equals(kind) || "enum".equals(kind)) {
-      // A record/enum implements its supertypes; `extends` in a
-      // record/enum header is a parse error (R351-3ctl).
-      return superIsInterface
-          && namesInClause(header, "implements", superSimpleName,
-              superDotted);
-    }
-    if (!"class".equals(kind)) {
+    String clause = supertypeClauseKeyword(kind, superKind);
+    if (clause == null) {
       return false;
     }
-    if (superIsInterface) {
-      return namesInClause(header, "implements", superSimpleName,
-          superDotted);
+    return namesInClauseAny(header, clause, superSimpleName,
+        superDotted, superPackageRelative, declaredName);
+  }
+
+  /**
+   * The kind-paired supertype clause keyword of one permits entry
+   * (the round-7 D5-3 single source): an INTERFACE entry reads
+   * `extends` over an interface superclass; a RECORD/ENUM entry
+   * reads `implements` over an interface superclass (a superclass
+   * `extends` is parse-illegal, the R351-3ctl receipts); a CLASS
+   * entry reads `implements` over an interface superclass and
+   * `extends` over a class one. Every other pairing is javac
+   * error-typed (the round-4 F4 receipts) and returns NULL.
+   */
+  private static String supertypeClauseKeyword(String kind,
+      String superKind) {
+    if ("interface".equals(kind)) {
+      return "interface".equals(superKind) ? "extends" : null;
     }
-    return namesInClause(header, "extends", superSimpleName,
-        superDotted);
+    if ("record".equals(kind) || "enum".equals(kind)) {
+      return "interface".equals(superKind) ? "implements" : null;
+    }
+    if ("class".equals(kind)) {
+      return "interface".equals(superKind) ? "implements" : "extends";
+    }
+    return null;
   }
 
   /**
@@ -3152,8 +3359,24 @@ final class WildcardBindingUniverse {
    */
   private static boolean namesInClause(String header, String keyword,
       String simpleName, String dottedName) {
+    return namesInClauseAny(header, keyword, simpleName, dottedName);
+  }
+
+  /**
+   * True when one keyword clause's names contain ANY of the given
+   * spellings (the round-7 D5-3 reader: the permits-entry header
+   * gate accepts the simple, dotted, package-relative, and declared
+   * literal-`$` spellings of the sealed declaration).
+   */
+  private static boolean namesInClauseAny(String header, String keyword,
+      String... spellings) {
     List<String> names = namesInClauseTokens(header, keyword);
-    return names.contains(simpleName) || names.contains(dottedName);
+    for (String spelling : spellings) {
+      if (names.contains(spelling)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

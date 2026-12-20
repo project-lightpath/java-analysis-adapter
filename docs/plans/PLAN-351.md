@@ -929,6 +929,177 @@ explicit-permits validation."
 | enum `extends` header rejects (sibling kind) | entrySupertypeNamesHeader | cell 40 arm 2 (probes29 R351-3ctl-e) | green pre- AND post-fix |
 | valid cross-file record-implements preserved | entrySupertypeNamesHeader | cell 40 arm 3 (R351-3r) | green (SHADOWED) |
 
+**D5 (CodeRabbit round 7 on #365 — three Minors, all three CONFIRMED by
+probe before the fix).**
+
+- **D5-1 (#4994754618, implements-clause completeness) — FIX.**
+  Requirement, verbatim (Issue): "With `non-sealed class Usage extends
+  Base implements I, ClassX`, let `Base` be ordinary, `I` be sealed
+  and permit `Usage`, and `ClassX` be a class. This return accepts `I`
+  before checking `ClassX`. The walk can return `SHADOWED` for
+  `Base.Path`. Reversing the entries correctly rejects the class.
+  Every implements entry must name an interface. Validate the complete
+  clause, then return whether it contains an eligible sealed
+  interface. Preserve the single-interface control." Prompt: "Update
+  the logic around `superclassIsSealed` so it validates every entry in
+  the `implements` clause as an interface before returning whether the
+  clause contains an eligible sealed interface. Do not return early
+  when a sealed interface is found; preserve the single-interface
+  control and reject a clause containing a class regardless of entry
+  order." Probes (probes30, pinned Temurin 17.0.21.1+2):
+  R351-R7-1 `implements I, ClassX` ⇒ "interface expected here" at
+  ClassX; R351-R7-1b reversed `implements ClassX, I` ⇒ the same error
+  at ClassX (order-independence); R351-R7-1c the single-interface
+  control COMPILES. Fix: `occurrenceHasSealedSuperinterface` becomes a
+  single pass validating EVERY name (abstain/null ⇒ false;
+  non-interface kind ⇒ false) and returns hasSealed — never an early
+  true. Sibling sweep: `implementsNamesOf` has exactly one consumer
+  (this consult); the OTHER multi-name clause loops already validate
+  per-name (the cell-39 clause-tail kind check; the D3-T2 sweep's
+  resolution-gated flip; namesInClauseTokens is boolean any-match at
+  the header layer where a kind check would be premature — the
+  entry-side kind pairing is entrySupertypeNamesHeader's job). RED
+  cell 41: the mixed-clause fixture flips SHADOWED→UNPROVABLE; the
+  reversed-order arm pins order-independence; the single-interface
+  control stays SHADOWED.
+- **D5-2 (#4994754622, matched-invalid candidate is skipped) — FIX.**
+  Requirement, verbatim (Issue): "Suppose `Usage.java` contains
+  `sealed Base permits Usage, Other` and unrelated `class Other {}`.
+  Another same-package file contains `final class Other extends
+  Base {}`. Previously, the first matched `Other` failed its supertype
+  check and returned `null`. Now validation returns `null`, but this
+  loop continues and accepts the second declaration. The
+  occurrence-file sibling sweep skips the unrelated first declaration,
+  so `Base.Path` can produce `SHADOWED`. Reject an invalid matched
+  declaration and establish candidate uniqueness. Duplicate top-level
+  declarations must not become an accepted permits entry. A unique
+  valid cross-file entry must remain eligible." Prompt: "Update the
+  permits-entry candidate loop in WildcardBindingUniverse so a matched
+  declaration that fails validation is rejected rather than skipped in
+  favor of a later match. Establish candidate uniqueness so duplicate
+  top-level declarations cannot be accepted as the permits entry,
+  while preserving eligibility for a unique valid cross-file entry."
+  Probe (probes30): R351-R7-2 ⇒ "duplicate class: demo.Other" +
+  "invalid permits clause" — the whole compilation is error-typed, so
+  the first match's rejection must stand. Fix:
+  `permitsEntryIdentity`'s candidate loop counts matches: a SECOND
+  render-matching candidate rejects (duplicate ⇒ javac error-typed),
+  and a matched candidate that fails validation rejects the entry
+  immediately (no fall-through to a later match). Uniqueness is by the
+  same render the matcher uses (a second declaration rendering the
+  same top-level/member join is a binary collision — never legal).
+  The unique-valid-cross-file control (cell 30 arm 11) must stay
+  SHADOWED. RED cell 42: the duplicate-Other fixture flips
+  SHADOWED→UNPROVABLE; the unique-valid control stays SHADOWED.
+- **D5-3 (#4994754626, the entry's supertype token resolution) —
+  FIX.** Requirement, verbatim (Issue): "Change cell 34's `Top.Other`
+  to `extends demo.Base`, while retaining the unrelated `Top.Base`.
+  This qualified superclass names the sealed top-level declaration,
+  not `Top.Base`. ... The header check accepts `demo.Base`. This call
+  then resolves synthesized `Base` in `Top.Other`'s scope, finds
+  `Top.Base`, and rejects the valid entry. The previous header/modifier
+  checks accepted this input. Carry the matched clause token into this
+  check and support its qualified identity resolution. Preserve
+  rejection for the original unqualified `extends Base` case." Prompt:
+  "Update the check in WildcardBindingUniverse that receives
+  superSimpleName so it uses the matched superclass clause token and
+  resolves its qualified identity, allowing cell 34's extends
+  demo.Base to match the sealed top-level declaration despite the
+  unrelated Top.Base. Preserve rejection of the unqualified extends
+  Base case." Probes (probes30): R351-R7-3 `static final class Other
+  extends demo.Base` (unrelated member Top.Base retained) COMPILES;
+  R351-R7-3b the UNQUALIFIED control rejects ("no enclosing
+  instance" + "invalid permits clause" — the member binding). Fix:
+  the kind-paired clause keyword is extracted once
+  (`supertypeClauseKeyword`) and the MATCHED clause token
+  (`demo.Base`, `Base`, ...) is carried into
+  `permitsEntryExtendsSealedDeclaration`; a QUALIFIED token
+  (`.`-carrying) resolves by the entry matcher's own two-form render
+  rule over the walked universe (dotted form or its package-relative
+  form; unique match ⇒ identity, zero/two ⇒ reject, fail-closed) and
+  the identity must equal the sealed declaration; an UNQUALIFIED
+  token keeps today's fullUniverseTypeFile resolution (the
+  Top.Base-binding rejection of cell 34 is preserved). The `$`-spelled
+  and unresolvable-qualified shapes keep the registered #264 T-4
+  residual family over-decline (fail-closed). RED cell 43: the
+  qualified `extends demo.Base` entry flips UNPROVABLE→SHADOWED; the
+  unqualified cell-34 arm keeps its UNPROVABLE verdict; a qualified
+  token naming a DIFFERENT resolvable declaration (the nested
+  Top.Base spelled `Top.Base`) rejects.
+- **D5 stale-prose audit:** the occurrenceHasSealedSuperinterface
+  javadoc gains the completeness rule; permitsEntryIdentity's
+  duplicate/unresolvable-discipline comment is rewritten (the caller's
+  discipline is now in the loop itself); permitsEntryExtends-
+  SealedDeclaration's javadoc's "qualified-spelling over-decline is
+  the registered #264 T-4 family residual" sentence is qualified to
+  the UNQUALIFIED-only resolution path (the qualified token now
+  resolves); entrySupertypeNamesHeader's javadoc notes the token
+  carry-through.
+
+**D5 adversarial plan review (one round, confidence 80% pre-fix →
+dispositioned):** six findings, all dispositioned in the
+implementation round.
+- Review finding 1 (Medium — the T2 sibling sweep has the same
+  clause-completeness class) — CLOSED IN CODE (the AGENTS
+  same-change rule): the new `siblingClauseKindsClean` gate applies
+  the resolved-kind check to the naming sibling's OWN clause (the
+  implements clause of a class/record/enum sibling, the extends
+  clause of an interface sibling — the probes30 P1/P2 receipts);
+  classpath-shaped (unresolvable) names are IGNORED — a fail-closed
+  gate there would over-decline every `implements Serializable`
+  sibling; receipted on #264 as the sibling-side classpath residual.
+  Cell 44 pins both flips and the classpath ignore.
+- Review finding 2 (the top-level/member render pair is LEGAL —
+  JLS 6.4.1 shadowing): RECEIPTED on #264 (the member-shadow
+  residual) — two render matches fail CLOSED; the probes30 P7
+  receipt proves the shape compiles, and cell 42 arm 3 pins the
+  UNPROVABLE (visible residual).
+- Review finding 3 (the `$`-and-dot contradiction): RESOLVED by
+  probes30 P5/P6 — the two-form render walk resolves the declared
+  literal-`$` spelling naturally; but the EXPLICIT-permits path over
+  a literal-`$` sealed declaration over-declines the LEGAL list
+  (pre-existing, walk-side — the inferred-permits form admits, cell
+  43 arm 4 pin); RECEIPTED on #264 (explicit-permits literal-`$`
+  residual), pinned by cell 43 arm 5.
+- Review finding 4 (reuse matchedClauseToken / the package-relative
+  header gap): the permits-ENTRY side mints its own kind-paired
+  keyword helper (`supertypeClauseKeyword`, the single source the
+  entry header gate shares) because `matchedClauseToken`'s pairing
+  keys on the SIBLING's kind, not the sealed super's; the
+  package-relative spelling is CLOSED (the header gate's four-spelling
+  set, the probes30 P4b receipt, cell 43 arm 3).
+- Review finding 5 (the sealed-first-then-unresolvable order and the
+  empty-clause boundary): probed (P3: "cannot find symbol") and
+  pinned as cell 41 arm 4 (fails CLOSED); the empty-clause shape is
+  malformed javac and the reader returns an empty list (hasSealed
+  false) — unchanged.
+- Review finding 6 (three javadoc sites): all updated
+  (edgeKindPermitsAdmit's disjunct sentence, the
+  permitsEntryValidatedIdentity caller-discipline note, the
+  permitsListAdmits entry-level/candidate-level dedup distinction).
+
+RED receipts (the pre-fix tree at 234041ae): cell 41 arm 1 (expected
+UNPROVABLE, was SHADOWED), cell 42 arm 1 (expected UNPROVABLE, was
+SHADOWED), cell 43 arm 1 (expected SHADOWED, was UNPROVABLE), cell
+44 arm 1 (expected UNPROVABLE, was SHADOWED) — one discriminating
+flip per cell, controls passing pre-fix. GREEN receipts (post-fix):
+all four cells' arms green; `make adapter-test` zero failures
+(WildcardSameCompilationUnitExtendsTest 44/44), `make java-lint`
+PASS (the WBU GodClass/CC entries re-derived at 548 — highest
+method 14, no new method-level findings, no CPD),
+`make adapter-coverage` floor met.
+
+| D5 coverage row | production site | cell | expected |
+| --- | --- | --- | --- |
+| implements clause with a class rejects (order-independent) | occurrenceHasSealedSuperinterface | cell 41 arms 1-2 (probes30 R351-R7-1/1b) | UNPROVABLE pre-fix SHADOWED → post-fix UNPROVABLE (RED) |
+| single-interface control preserved | occurrenceHasSealedSuperinterface | cell 41 arm 3 (R351-R7-1c) | SHADOWED |
+| duplicate-render matched-invalid candidate rejects | permitsEntryIdentity | cell 42 arm 1 (probes30 R351-R7-2) | RED: pre-fix SHADOWED → post-fix UNPROVABLE |
+| unique valid cross-file entry preserved | permitsEntryIdentity | cell 42 arm 2 (cell-30 arm-11 shape) | SHADOWED |
+| qualified supertype token resolves the sealed declaration | permitsEntryExtendsSealedDeclaration | cell 43 arm 1 (probes30 R351-R7-3) | RED receipt: expected SHADOWED, was UNPROVABLE; green |
+| unqualified token's member binding preserved | permitsEntryExtendsSealedDeclaration | cell 43 arm 2 (R351-R7-3b) | UNPROVABLE |
+| sibling-side clause-kind flips (class implements / interface extends tail) | siblingClauseKindsClean | cell 44 arms 1-2 (probes30 P1/P2) | RED receipts: expected UNPROVABLE, was SHADOWED; green |
+| classpath-shape sibling ignored (#264 residual) | siblingClauseKindsClean | cell 44 arm 3 | green (SHADOWED — the ignore pin) |
+
 ### C. Test-shape and documentation (items 7, 8, 9)
 
 **C1 (item 7) — cell 18(1) adapter-level reach.** The same-CU kind
