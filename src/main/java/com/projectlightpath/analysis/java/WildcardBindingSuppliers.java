@@ -1156,7 +1156,8 @@ final class WildcardBindingSuppliers {
    * the on-demand form errors nowhere, the inaccessible member
    * supplies nothing); an unresolvable prefix (binary-only,
    * missing) or an unenumerable hierarchy is a supplier-UNKNOWN ⇒
-   * the reason (fail-closed; T-6 owns the binary tri-state
+   * the reason (fail-closed; the binary tri-state consults
+    * landed at T-6, #321
    * consults); FIELDS and METHOD members never supply type names
    * (P-k1b/P-k1c). The consult runs ONLY at the ladder's
    * abstention guard — a definite exit outranks an on-demand
@@ -1408,8 +1409,10 @@ final class WildcardBindingSuppliers {
    * exact for the top-level canonicals the registry actually
    * carries. A NESTED canonical's classfile (`p/Outer$Path.class`)
    * is NOT derivable from its dotted FQN without resolution — that
-   * shape over-abstains (the reason rides instead of the exclusion),
-   * the safe direction, receipted in PLAN-321 §6.
+   * shape over-abstains (the reason rides instead of the
+   * exclusion), the safe direction; the residual is RECEIPTED in
+   * PLAN-321 §6 (the nested-canonical classfile-spelling
+   * residual, added at the implementation-review fold).
    */
   private static String classfileSpellingOf(String canonicalFqn) {
     return canonicalFqn.replace('.', '/') + ".class";

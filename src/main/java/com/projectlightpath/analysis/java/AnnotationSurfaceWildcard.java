@@ -24,12 +24,13 @@ import java.util.List;
  *     fallback, fires the per-kind marker, and carries the
  *     entry-gate abstention reasons on the fact-level
  *     {@code javacRouteAbstentionDiagnostics} slot. At T-1 the
- *     not-yet-landed rungs stub ABSTAIN (the atomicity principle);
+ *     the fall-through gated by rung 8's PROVEN baseline (T-6, #321);
  *     T-2/T-3 land definite SHADOWED rungs (the same-package
  *     binary/source namesakes — declined, unmarked); T-4 (#319)
  *     lands rungs 2b (the type-parameter clause tri-state) and 4
  *     (the enclosing-chain inherited-member walk — the seam now
- *     answers the inherited shadow itself); T-6's PROVEN baseline
+ *     answers the inherited shadow itself); rung 8's PROVEN baseline
+ *     (T-6, #321)
  *     restores the wildcard trust.</li>
  * <li>the LEGACY channel (the #268 condition/profile lanes): the
  *     fragment-scoped probe of PR #263, preserved byte-identical by
@@ -90,7 +91,7 @@ final class AnnotationSurfaceWildcard {
    * {@code static_on_demand_supplier:<P>} at the guard when the
    * on-demand base supplies — or may supply — the name (the
    * type-on-demand/package-on-demand flavors and the PROVEN
-   * baseline stay T-6's).
+   * baseline landed at T-6, #321).
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,

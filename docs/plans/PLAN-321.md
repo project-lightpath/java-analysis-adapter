@@ -858,10 +858,18 @@ disambiguation of R3-3 — the R3-6 fold).
   javac binds the accessible one and compiles cleanly, the
   adapter's per-candidate fail-closed gate abstains; receipted
   beside the N8 precedent, same follow-up trigger; the javac
-  ground truth of this receipt is PROBED AT GREEN — a §4
-  P-q12-family probe extension, never dispositioned by
-  inspection — RUN: exit 0 binding `c.d.Head$Tail`); the
-  R20-2 CO-PRESENCE residual (P-q7d: a literal-`$` top-level
+  ground truth of this receipt is PROBED — exit 0 binding
+  `c.d.Head$Tail`); the NESTED-CANONICAL CLASSFILE-SPELLING
+  residual (the implementation-review MAJOR-2 fold:
+  `classfileSpellingOf` derives only the TOP-LEVEL reading of
+  a canonical FQN — a nested canonical's
+  `p/Outer$Path.class` is not derivable from its dotted FQN
+  without resolution, so a nested canonical's own jar
+  classfile REASONS against itself instead of being excluded —
+  over-abstention, the safe direction, a no-op for the
+  top-level canonicals the registry actually carries; closed by
+  resolving the canonical through the declared universe in a
+  follow-up); the R20-2 CO-PRESENCE residual (P-q7d: a literal-`$` top-level
   `Outer$Base` beside a real nested `Outer.Base` in one
   compilation is error-typed at javac — the duplicate binary
   name `demo.Outer$Base`; the adapter's positional binding
@@ -1118,3 +1126,84 @@ round 4 CLEAN) and the 93% verdict satisfy the standing loop's
 termination condition. Execution-time obligations the plan now
 owns: the §3 COMPLETE pre-GREEN flip audit, and the GREEN-time
 probes (P-q1..P-q12 family + the R3-7 extension).
+
+## 12. The implementation-review round 1 (subagent, at 4f3e242e) — the resolution rows
+
+Verdict of record: "implementation-aligns-with-plan: NO — 5 MAJOR,
+5 MINOR, 4 INFO; confidence 88%." All findings folded at this
+round:
+
+- **MAJOR-1 (seven promised cells missing)** — FOLDED: the six
+  §2.1 view cells (`onDemandView*`) and
+  `gateInheritedAbstentionBlocksProven` ADDED to
+  `WildcardOnDemandSupplierRungTest`; the §3 ownership list's
+  `blockLocalOutOfScopeStillProven` reconciled by receipt (its
+  four arms live inside `blockLocalNamesakeBlocksProven` —
+  the fold is receipted here rather than a duplicate method
+  minted).
+- **MAJOR-2 (the R3-5 fold not implemented, a false receipt
+  citation)** — FOLDED: the honest receipt ADDED to §6 (the
+  nested-canonical classfile-spelling residual); the
+  `classfileSpellingOf` javadoc now cites the real location.
+  The §2.3/§10 R3-5 wording is corrected by this receipt: the
+  top-level reading is exact for the registry's canonicals and
+  the nested shape over-abstains (the safe direction).
+- **MAJOR-3 (the head-as-type binary reading unprobed ⇒ a false
+  provable miss)** — FOLDED: the split-point probe loop now
+  starts at k=0 (the head-as-default-package-TYPE reading —
+  `Outer.Tail` with a binary `Outer.class` abstains
+  present-but-unenumerable); the $-form members live in the
+  top-level classfile, so the k=0..n-1 top-level probes cover
+  every reading; pinned by the new
+  `packageReadingBinaryNestedHeadAbstains` cell.
+- **MAJOR-4 (stale future-tense "T-6" prose the §2.5 fold
+  promised replaced)** — FOLDED: the three sites refreshed (the
+  WBR rung-4 bullet, the WBU class-javadoc T-2 boundary
+  sentence, the WBS staticOnDemandSupplierReasons tail).
+- **MAJOR-5 (EVIDENCE obligations)** — the coverage lane
+  re-runs at the fold head (the 14:41 helios08 run covered the
+  pre-fold tree and is receipted as the dry run). The
+  FAULT-INJECTION RECEIPTS are RUN at the fold head (each gate
+  condition deleted in turn, its discriminating cell re-run):
+  injection 1 (drop the slot-emptiness condition) makes
+  `gateSupplierReasonBlocksProven` fail; injection 2 (drop
+  `clauseAbstained`) makes `gateClauseAbstentionBlocksProven`
+  fail; injection 3 (drop `chainEstablished`) makes
+  `gateUnresolvedOwnerBlocksProven` fail; injection 4 (drop the
+  block-local sensor) makes `blockLocalNamesakeBlocksProven`
+  fail; injection 5 (drop the health gate) makes
+  `unhealthyWalkDecoyBlocksProven` fail; injection 6 (revert the
+  k=0 split probe) makes `packageReadingBinaryNestedHeadAbstains`
+  fail. The Q14 register-closure receipt is injection 5 (the
+  decoy cell pins the gate's degrade — the unhealthy-walk
+  clear-window closure); the Q15 receipt is structural (the gate
+  sits inside the `definite == null` block and can never touch a
+  definite — the rung-4 SHADOWED cell stays green under every
+  injection).
+- **MINOR-6 (the flip audit ran AT GREEN, not pre-GREEN)** —
+  RECEIPTED: the deviation is this §12 row; the audit's purpose
+  (FLIPS/STAYS with discriminators preserved) was served at
+  GREEN — every observed flip was dispositioned before the
+  push, and the stale-pin-vs-missing-consult discrimination was
+  exercised on the 19 observed flips (13 outside the
+  inventory, all javac-faithful).
+- **MINOR-7 (the false keyword-dot javadoc)** — FOLDED: the
+  `onDemandImportedPackages` javadoc now states the
+  `static.P` capture and the per-consumer filters.
+- **MINOR-8 (stale prose in untouched production files)** —
+  FOLDED: the EntrySurfaceCoverageLedger runtime string,
+  FrameworkRouteScanning, AnnotationSurfaceWildcard (three
+  sites), and WildcardBinaryLookup refreshed.
+- **MINOR-9 (stale assertion messages)** — FOLDED: the two
+  WildcardInheritedMemberRungTest messages now carry the
+  current rationale (the binary-only superclass's
+  present-but-unenumerable abstention).
+- **MINOR-10 (`declarationEndOf` fail-open)** — FOLDED: the
+  sentinel is -1 and the tail walk ABSTAINS on it (never an
+  unbounded positional bound).
+- **INFO-11..14** — noted: the sensor's textual-scan divergence
+  from §2.4's plumbing sketch is receipted by the M6 precision
+  band (§6); INFO-12's sentence flow fixed with MAJOR-4;
+  binaryLookupHit/binaryLookupState consolidation left for the
+  R7-2 follow-up family; the slot-inheritance over-abstention
+  noted as the pre-existing wrapper semantics (safe direction).

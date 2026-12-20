@@ -724,6 +724,56 @@ final class WildcardQualifiedNameResolutionTest {
         "Head.Base");
   }
 
+  /**
+   * Q5h (pin, the implementation-review MAJOR-3 fold): the
+   * HEAD-AS-TYPE binary reading — a default-package binary
+   * `Outer.class` with the spelling `Outer.Tail` (no declared
+   * Outer anywhere, no on-demand import): the k=0 split probe
+   * finds the classfile and the resolution ABSTAINS
+   * present-but-unenumerable (the pre-fix probe set started at
+   * k=1 and minted a false provable miss — the cell pins the
+   * closed channel).
+   */
+  @Test
+  void packageReadingBinaryNestedHeadAbstains() throws IOException {
+    Path root = root("q5-nested-binary");
+    Path classes = temp.resolve("q5-nested-binary/classes");
+    Files.createDirectories(classes);
+    Files.writeString(classes.resolve("Outer.class"), "stub");
+    write(root, "Usage.java",
+        "class Usage extends Outer.Tail {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("q5-nested-binary-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "Usage", "Outer.Tail");
+    Assertions.assertTrue(resolution.abstain(),
+        "the head-as-type binary reading abstains"
+            + " present-but-unenumerable — never a provable miss"
+            + " over a classfile the tail cannot walk");
+    Assertions.assertNull(resolution.resolved());
+  }
+
   // ------------------------------------------------------------------
   // Q6 — the tail discipline.
   // ------------------------------------------------------------------

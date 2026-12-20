@@ -365,9 +365,11 @@ final class WildcardInheritedMemberRungTest {
    * (binary-only — the tier's most common real shape) ⇒ noneOf ⇒
    * UNPROVABLE, marker (RED on main: the arm's PROVEN trusts; a
    * wrong noneOf⇒CLEAR implementation mints the false DEFINITE).
-   * SECOND half, labeled: the QUALIFIED shape abstains at §2.3(i)
-   * (the T-6 interim boundary, independently pinned by cell 19's
-   * permits.Base arm).
+   * SECOND half, labeled: the QUALIFIED shape abstains through
+   * the binary-only superclass (the classfile is
+   * present-but-unenumerable since T-6, #321 — the head
+   * resolves the declared miss, the binary probe abstains;
+   * independently pinned by cell 19's permits.Base arm).
    */
   @Test
   void simpleUnresolvableSuperclassAbstains() throws IOException {
@@ -391,8 +393,9 @@ final class WildcardInheritedMemberRungTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         qualified.verdict(),
-        "a QUALIFIED extends spelling abstains at the T-4 interim"
-            + " boundary (§2.3(i)): the head qualification is T-6's");
+        "the QUALIFIED extends spelling resolves through the T-6 head"
+            + " qualification (#321) and abstains on the BINARY-ONLY"
+            + " superclass — present-but-unenumerable");
   }
 
   // ------------------------------------------------------------------

@@ -304,7 +304,7 @@ final class FrameworkRouteScanning {
         // The ladder channel (#316, the T-1 tier of #264): the
         // wildcard-bound method @Path routes through the adjudication
         // seam — PROVEN trusts (the single-type-import arm at this
-        // tier; the not-yet-landed rungs stub ABSTAIN until T-6's
+        // tier; rung 8's PROVEN baseline landed at T-6 (#321) with its
         // PROVEN baseline), every other verdict keeps the canonical
         // fallback, and the marker below fires only on UNPROVABLE.
         // Since T-3 (#318) the landed rungs also answer definite

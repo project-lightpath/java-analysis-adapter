@@ -45,7 +45,7 @@ import java.util.zip.ZipFile;
  *
  * <p>KNOWN ARCHIVE BLINDNESS, registered on the parent #264 (both
  * degrade safely to abstention at T-2 and become false-PROVEN inputs
- * at T-6's rung-8 baseline): plain {@code ZipFile.getEntry} does not
+ * at rung 8's baseline, T-6 #321): plain {@code ZipFile.getEntry} does not
  * see {@code META-INF/versions/N/...} entries (the MR-jar residual)
  * and does not find entries stored with a leading slash
  * ({@code /demo/Path.class} — probed). The legacy

@@ -191,6 +191,123 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
+  // The §2.1 view cells (the implementation-review MAJOR-1 fold) —
+  // the ladder's on-demand package scan pinned at the seam.
+  // ------------------------------------------------------------------
+
+  /**
+   * The view cells (the §2.1 seam pins, the implementation-review
+   * MAJOR-1 fold): the ladder's {@code onDemandImportedPackages}
+   * scan — the whole dotted package captured, whitespace-tolerant,
+   * one-segment legal, deduplicated, the static forms excluded —
+   * and the m8 cross-check against the LEGACY extractor on the
+   * non-static shapes (defense-in-depth for the entryDecline
+   * consumption; the deliberate {@code static.P} divergence
+   * pinned).
+   */
+  @Test
+  void onDemandViewCells() throws IOException {
+    Path root = root("view-cells");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a . b . *;\n"
+            + "import p.*;\n"
+            + "import a.b.c.d.*;\n"
+            + "import a.b.*;\n"
+            + "import a.b.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "view-cells", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    java.util.List<String> view =
+        WildcardBindingResolution.onDemandImportedPackages(file);
+    Assertions.assertEquals(
+        java.util.List.of("a.b", "p", "a.b.c.d", "jakarta.ws.rs"),
+        view,
+        "the whole dotted package captured verbatim, "
+            + "whitespace-tolerant, the one-segment package legal, "
+            + "deduplicated: " + view);
+    // The m8 cross-check: the LEGACY extractor agrees on the
+    // non-static shapes (entryDecline's consumption surface).
+    Set<String> legacy =
+        SourceMetadataScanner.onDemandImportPackages(file);
+    Assertions.assertTrue(
+        legacy.containsAll(java.util.List.of("a.b", "p", "a.b.c.d",
+            "jakarta.ws.rs")),
+        "the legacy view agrees on the non-static shapes: " + legacy);
+
+    // The static-form divergence (the receipted m8 pin): the
+    // KEYWORD-BOUNDARY shape is invisible to the ladder's grammar
+    // (the name group cannot cross the keyword's trailing space),
+    // while the legacy extractor captures the pseudo-package.
+    Path staticRoot = root("view-static");
+    write(staticRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public static class Path { }\n"
+            + "}\n");
+    write(staticRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import static other.Holder.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "}\n");
+    SourceMetadataScanner staticScanner = WildcardTestHarness.scanner(
+        "view-static", staticRoot, temp);
+    SourceMetadataScannerState.SourceFile staticFile =
+        staticScanner.sourceFile("demo.Usage").orElseThrow();
+    java.util.List<String> staticView =
+        WildcardBindingResolution.onDemandImportedPackages(staticFile);
+    Assertions.assertEquals(java.util.List.of("jakarta.ws.rs"),
+        staticView,
+        "the SPACED static form never enters the ladder's package"
+            + " view (T-5's staticOnDemandSupplierReasons owns it): "
+            + staticView);
+  }
+
+  /**
+   * Q13f (the implementation-review MAJOR-1 fold): an
+   * UNENUMERABLE INHERITED SET (a same-package superclass with its
+   * own extends clause — level-two-plus unenumerable, the AGENTS
+   * multi-level residual) blocks the PROVEN through the chain's
+   * collected abstention — verdict UNPROVABLE, marker present, NO
+   * slot reason required (the M1 observable contract).
+   */
+  @Test
+  void gateInheritedAbstentionBlocksProven() throws IOException {
+    Path root = root("q13f-inherited");
+    write(root, "demo/Base.java",
+        "package demo;\n"
+            + "public class Base extends Grand {\n"
+            + "}\n"
+            + "class Grand {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q13f-inherited", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the inherited set beyond Base's own extends clause is"
+            + " unenumerable — the collected abstention blocks the"
+            + " rung-8 PROVEN (never a PROVEN over an"
+            + " unestablishable competitor set)");
+    Assertions.assertFalse(adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand_")),
+        "the chain abstention never enters the slot (the M1"
+            + " observable contract): " + adjudication.reasons());
+  }
+
+  // ------------------------------------------------------------------
   // Q9 — the type-on-demand supplier consult (JLS 7.5.2).
   // ------------------------------------------------------------------
 
