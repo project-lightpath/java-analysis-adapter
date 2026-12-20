@@ -759,6 +759,73 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The #351 item-6 malformed-explicit-clause index: a boundary-clean
+   * top-level {@code permits} keyword (the same depth-aware
+   * paren/angle discipline as {@link #positionalPermitsIndex}) over
+   * the COMMENT-STRIPPED, literal-masked header (the round-1
+   * finding-11 discipline: {@code permits /* c *&#47;} followed by
+   * {@code Usage} is a REAL clause — the comments go first, then the
+   * follower is classified), whose follower — after whitespace — is
+   * neither an identifier start (a real clause,
+   * {@link #permitsClauseFollows}) nor a {@code .} (the
+   * {@code permits.Base2} package reference — javac-illegal clause
+   * syntax anyway, R351-A6, and never OUR clause keyword) nor the
+   * HEADER END (the header window may simply stop; the reader
+   * boundary, not a user-facing shape). Any OTHER follower ({@code
+   * permits {}}, {@code permits;}, {@code permits)}) is a malformed
+   * explicit clause: javac rejects it ("&lt;identifier&gt; expected",
+   * the R351-6 receipt) — the gate must never route such a header to
+   * the inferred-permits branch, on a sealed superclass OR on a
+   * non-sealed one (the R351-F6 receipt: "invalid permits clause
+   * (class must be sealed)").
+   */
+  private static int malformedPermitsIndex(String strippedHeader,
+      int from) {
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = 0; index < strippedHeader.length(); index++) {
+      depths.update(strippedHeader, index);
+      if (depths.paren != 0 || depths.angle != 0
+          || index < from
+          || !strippedHeader.startsWith("permits", index)
+          || (index > 0
+              && Character.isJavaIdentifierPart(
+                  strippedHeader.charAt(index - 1)))) {
+        continue;
+      }
+      int after = index + "permits".length();
+      if (after < strippedHeader.length()
+          && Character.isJavaIdentifierPart(
+              strippedHeader.charAt(after))) {
+        // One identifier (`permitsBase`) — never the clause keyword.
+        index += "permits".length() - 1;
+        continue;
+      }
+      while (after < strippedHeader.length()
+          && Character.isWhitespace(strippedHeader.charAt(after))) {
+        after++;
+      }
+      if (after < strippedHeader.length()
+          && (Character.isJavaIdentifierStart(
+                  strippedHeader.charAt(after))
+              || strippedHeader.charAt(after) == '.')) {
+        // A real clause, or the package reference — never malformed.
+        index += "permits".length() - 1;
+        continue;
+      }
+      // Any OTHER follower — a `{` (the `permits {` shape: the header
+      // window ends at the body brace, so the follower IS the brace
+      // or the bare header end when the window truncated mid-clause),
+      // a `;`, a `)`, or NOTHING (the bare keyword at the header end)
+      // — is a malformed/unparseable explicit clause: javac rejects it
+      // ("&lt;identifier&gt; expected", R351-6; the bare-end form is
+      // the R10-8 empty-slice discipline — never a fabricated
+      // "no clause" clear).
+      return index;
+    }
+    return -1;
+  }
+
+  /**
    * One resolved full-universe type: the file and its
    * {@code $}-form declared name.
    */
@@ -1678,6 +1745,18 @@ final class WildcardBindingUniverse {
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
     if (!samePhysicalFile(resolved.file(), file)) {
       return true;
+    }
+    // The #351 item-6 malformed-explicit-clause gate: a boundary-clean
+    // `permits` whose stripped follower is neither a name, a package
+    // reference, nor the header end (`permits {`) is a MALFORMED
+    // explicit clause — javac rejects it on a sealed superclass (the
+    // R351-6 receipt: "<identifier> expected") AND on a non-sealed one
+    // (the R351-F6 receipt: "invalid permits clause (class must be
+    // sealed)") — the gate rejects BEFORE either branch, never
+    // inferring permits from it.
+    if (malformedPermitsIndex(SourceMetadataScanner.stripComments(
+            superHeader), 0) >= 0) {
+      return false;
     }
     if (!superclassIsSealed(
         SourceMetadataScanner.maskStringLiterals(
