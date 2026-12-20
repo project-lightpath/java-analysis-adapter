@@ -80,13 +80,19 @@ resolved.declarationStart())`. Applied where the RESOLVED OCCURRENCE
 SUPERCLASS is admitted:
 - in `edgeKindPermitsAdmit` after the kind gate (covers walk + enclosing
   edges — extends-only by reachability: the consult is reached only when
-  an extends clause parsed present);
+  an extends clause parsed present; an extends target that is final is
+  error-typed regardless of a co-present implements clause, so no
+  implements-context mirroring is needed there — round-2 Q2);
 - in `rungGuardsAbstain` beside the kind gate, NOT in the
   implements-context variant (mirrors the kind-gate skip; javac's
   implements-over-final-class is the registered kind-gaps family);
 - in `resolveSamePackageUnique` beside the kind gate, same
   implements-context mirroring.
-The cyclic-guard sites are receipted out (§1.1). RED cells: final-class
+The cyclic-guard sites are receipted out (§1.1). STALE-PROSE AUDIT
+(round-2 finding 6): the kind-gate-skip comments at WBU:1976-1979
+(`rungGuardsAbstain`) and WBU:3678-3682 (`resolveSamePackageUnique`)
+describe a kind-gate-only skip — the final check sharing the skip must
+update both. RED cells: final-class
 superclass flips SHADOWED→UNPROVABLE at the seam; plain control stays;
 record/enum superclass arms pin the existing kind rejection (born-green
 regression). javac receipts R351-10 (class/record/enum, already run §1).
@@ -99,7 +105,14 @@ brace depth (relative to `block[0]`) between the local's declaration and
 (the established `maskStringLiterals(stripComments(...))` discipline —
 the D3-T8 precedent; round-1 review finding F3: a `/* case */` comment
 must not cap the scope); occurrence at or
-after that label ⇒ the local is out of scope (no shadow). Arrow-form
+after that label ⇒ the local is out of scope (no shadow). MASKING
+DIVERGENCE (round-2 finding 3): `block[0]`/`block[1]` come from
+`innermostEnclosingBlock`, which masks literals ONLY — a brace inside a
+comment corrupts the block bounds PRE-EXISTINGLY; do NOT change
+`innermostEnclosingBlock`'s masking in this PR (B8 and cells 8/12/13
+consume it — a masking change is a full sibling sweep of its own);
+receipt the divergence on #264 with the §4 probe demonstrating the
+pre-existing behavior. Arrow-form
 groups (`case A -> {}`): the local's innermost enclosing block IS the
 arrow's braces, and no label can sit between at that depth — the cap
 must not fire (control). Boundary probes per §4 (arrow form, default:
@@ -158,33 +171,43 @@ compact claim to audit (round-1 review finding F8: confirm, don't
 rewrite).
 
 ### B6 (item 17) — anonymous-body inherited-member shadow (pre-fix FALSE DEFINITE)
-FIX SITE (round-1 review finding F1 — the rung is UNREACHABLE for this
-defect): an anonymous-body site's owner is the `ANONYMOUS_OWNER` marker
-(minted exactly when containment passes through an anonymous-class body
-— TextLayer16:82-92, the `anonymousTypes()` ranges one seam up), so
-`declarationChain` matches nothing, `interleavedOwnerChain` returns
-CONTINUE collecting nothing (WBR:965-970), and the false DEFINITE flows
-through the single-type arm: `namesakeOrArmVerdict` PROVENs at
-WBR:601-605 with `clauseAbstained == false`. The fix rides the EXISTING
-degradation seam: at the `clauseAbstained` computation (WBR:380-381),
-`clauseAbstained |= SourceMetadataScanner.isAnonymousOwner(site.owner())`
-— the arm's PROVEN degrades to UNPROVABLE at WBR:393-399 (the
-established safe-direction channel; a definite SHADOWED from the
-fallback member consult still stands — the RED cell must verify it does
-not fire on the fixture). This re-sites the plan-of-record's
-"anonymousTypes() ranges" detection one seam up onto the marker those
-ranges mint — same discipline, reachable site. javac receipt R351-17
-(re-run §4, both arms). OVER-ABSTENTION RESIDUAL (receipted): a holder
-declaring NO member Base binds the top-level/same-CU Base in javac —
-the blanket abstain turns that javac-correct PROVEN into UNPROVABLE;
-safe direction, pinned by a no-member-holder control cell. ADAPTER-SIDE
+FIX SITE (round-1 F1 re-sited, round-2 finding 1 refined): an
+anonymous-body site's owner is the `ANONYMOUS_OWNER` marker (minted
+exactly when containment passes through an anonymous-class body —
+TextLayer16:82-92), and `declarationChain(marker)` matches ONLY types
+declared inside an anonymous body — so the walk either collects
+nothing (CONTINUE, WBR:965-970) or, when the file declares a type in
+ANY anonymous body, walks UNRELATED anonymous bodies' levels and can
+fabricate a SHADOWED (WBR:989-993→382-383) that BYPASSES the
+clauseAbstained degrade. The fix short-circuits BOTH at the top of
+`interleavedOwnerChain` (WBR:956-958 region):
+`if (SourceMetadataScanner.isAnonymousOwner(owner)) return new
+InterleavedState(false, true, false);` — collect-abstain, skip the
+walk; the bit flows through `chain.abstained()` into `clauseAbstained`
+(WBR:380-381) and degrades the arm's PROVEN at WBR:393-399 (a definite
+SHADOWED from the fallback member consult still stands — the RED cell
+must verify it does not fire on the fixture). Round-2 verified: no
+wildcard-ladder site declines on the marker today (the four existing
+declines are outside the ladder); the arm at WBR:601-605 is the
+ladder's only PROVEN producer; no pinned cell drives an
+anonymous-body PROVEN (probe I pins abstain; cell 21(1) is
+assertDoesNotThrow, unpinned). javac receipt R351-17 (re-run §4, both
+arms). OVER-ABSTENTION RESIDUAL (receipted): a holder declaring NO
+member Base binds the top-level/same-CU Base in javac — the blanket
+abstain turns that javac-correct PROVEN into UNPROVABLE; safe
+direction, pinned by a no-member-holder control cell. ADAPTER-SIDE
 PROBE (§4, the #301 reachability lesson): confirm pre-fix that the
 empty-chain window is reached and the arm PROVENs on the fixture (RED);
 the no-anonymous-body control keeps its PROVEN. RED cell at the SEAM
 channel (ladder-level verdict PROVEN_CANONICAL → UNPROVABLE), not the
 rung channel — the rung abstains pre-fix on every render an
 anonymous-body occurrence can have (cell 13 probe I pins
-`occurrenceChain.isEmpty()`), so no rung-level flip exists.
+`occurrenceChain.isEmpty()`). STALE-PROSE AUDIT (round-2 finding 5):
+the degrade comment at WBR:393-397 (enumerates two reasons — the B6
+abstain is the third), `interleavedOwnerChain`'s javadoc (WBR:942-947,
+"EMPTY chain … collects nothing"), and `declarationChain`'s javadoc
+(WBU:416, "the anonymous-owner window is registered on parent #264")
+all describe the window B6 changes — update each.
 
 ### B7 (item 18) — cell 17 fixture reach (issue-sanctioned test edit)
 Cell 17 (`typeParameterShadowsSuperclassSpelling`): arms 1-3 gain a
@@ -209,7 +232,15 @@ Retarget the two name-render header readers to POSITIONAL reads:
 - `levelInheritedVerdict:482` and `enclosingInheritedScopeType:1601`:
   locate the level via `declarationChain` (unique render match;
   NULL/empty ⇒ abstain, fail-closed) and read
-  `headerAtDeclaration(file, chain.get(0).start())`.
+  `headerAtDeclaration(file, chain.get(0).start())`, PRESERVING the
+  existing `maskStringLiterals` wrapper at the retarget (round-2
+  finding 2: `headerAtDeclaration` returns a raw substring — without
+  the mask, a string literal in the header fabricates a clause). The
+  retarget is behavior-identical masking-wise to today's reads
+  (literals masked, comments NOT stripped); the comment-stripping
+  divergence from the D3-T8 sites (WBU:1647-1650) is RECEIPTED on #264
+  (a `/* extends X */` comment fabricates a clause pre-existing at
+  these sites — the probe demonstrates it pre-fix).
 Sibling sweep over the remaining first-render-match readers, each
 unique-render-match with per-reader fail-closed polarity:
 - `extendingDeclarationHasSealedModifier` — ambiguous/missing ⇒ false
@@ -223,8 +254,12 @@ unique-render-match with per-reader fail-closed polarity:
   (round-1 review finding F4 — the static-import prefix hierarchy kind
   resolution and the inherited-member consults; each reads by
   `declaredName()` render where the resolved `(file, declarationStart)`
-  is already in hand): positional discipline with per-reader polarity
-  derived at implementation (fail toward the rejecting value);
+  is already in hand, and each keeps its existing `maskStringLiterals`
+  wrapper): positional discipline with the polarities fixed NOW
+  (round-2 finding 4): 195 and 255 feed `KindDecision` — missing or
+  ambiguous render ⇒ `UNKNOWN` (the existing abstain value); 1228 and
+  1261 are boolean supplier-abstain consults — missing or ambiguous ⇒
+  `true` (rejecting; never the empty-header clear at 1236-1237);
 - outside WBU: `InheritedSuperclassResolution.firstSuperclassSpelling`
   (ISR:87-90) and `SpiClauseResolution:74` — positional discipline or
   explicit #264 receipt with the collision exposure named (both
@@ -271,7 +306,14 @@ per item:
 - B2's label-scan boundary set: arrow form; `default:` before and
   after the local; empty group; label adjacent to the declaration;
   `case` tokens inside nested braces, string literals, and comments
-  (depth shielding, literal masking);
+  (depth shielding, literal masking); PLUS the block-bounds masking
+  divergence probe (round-2 finding 3): a brace inside a comment
+  before/after the local demonstrates the pre-existing
+  `innermostEnclosingBlock` behavior (receipt, not fix);
+- B9's masking-parity probes (round-2 finding 2): a `"extends"` string
+  literal in a header (masked — no clause) and a `/* extends X */`
+  comment (pre-existing fabrication, receipted to #264), run at the
+  retarget sites;
 - B1's prefix boundary probes: `final` adjacent to the declaration
   (no whitespace), `finalx`/`xfinal` lookalikes, `final` inside an
   annotation argument (mask), `final` inside a comment (strip),
@@ -310,6 +352,14 @@ applies.
 - B9 outside-WBU `typeHeader` callers (ISR:87-90, SpiClauseResolution:74)
   if receipted rather than fixed.
 - The cyclic-guard sites' final-ness out-of-scope receipt (§1.1).
+- B9's comment-stripping divergence (a `/* extends X */` comment
+  fabricates a clause at the retarget sites — pre-existing, round-2
+  finding 2).
+- B2's `innermostEnclosingBlock` brace-in-comment block-bounds
+  divergence (pre-existing, round-2 finding 3).
+(The B6 wrong-chain window is CLOSED by the walk short-circuit — no
+separate residual; the no-member-holder over-abstention remains, cell
+49 arm 3.)
 
 ## 7. Review rounds
 
@@ -327,4 +377,21 @@ applies.
   cell numbering. javac probe receipts R351-10/-11/-12/-15/-17 and
   i16c/i16-sameCU/i19b/i19c re-run on this tree (scratch, session temp)
   — all confirmed verbatim.
-- Round 2: pending.
+- Round 2 (adversarial subagent, 2026-12-20, HEAD adfad525): 6 findings
+  (1 MAJOR, 3 MINOR, 2 NIT), confidence 86. All 12 round-1 folds
+  verified landed correctly. Folded: finding 1 MAJOR refined B6's fix
+  to the `interleavedOwnerChain` walk short-circuit (`isAnonymousOwner`
+  ⇒ collect-abstain, skip the walk — closes BOTH the PROVEN degrade
+  path and the wrong-chain fabricated-SHADOWED exit that bypassed it);
+  finding 2 MINOR: B9 retargets preserve the `maskStringLiterals`
+  wrapper (raw `headerAtDeclaration` would let a string literal
+  fabricate a clause), comment-stripping divergence receipted; finding
+  3 MINOR: B2's block-bounds masking divergence receipted with a probe
+  (no `innermostEnclosingBlock` masking change in this PR);
+  finding 4 MINOR: the four WildcardBindingSuppliers polarities fixed
+  in §2.B9 (195/255 ⇒ UNKNOWN; 1228/1261 ⇒ true); findings 5/6 NIT:
+  B6/B1 stale-prose audit items named. Round-2 questions 1a/1b/1c and
+  Q2-Q5 all verified clean (B6's RED cell can flip; the arm at
+  WBR:601-605 is the only PROVEN producer; no pinned cell drives an
+  anonymous-body PROVEN). Baseline `make adapter-test` green on the
+  untouched tree (2554 + 1 + 335, zero failures).
