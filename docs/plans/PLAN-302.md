@@ -201,7 +201,16 @@ conjunct of the full six shadows it:
     the comment-stripping fix): the capture and the dropout guard
     must either decode Java Unicode escapes before matching or treat
     any import line containing `\u` as DROPPED (fail closed — the
-    veto withholds). ORDERING (#357 round-6, thread 4993956518): the
+    veto withholds). DETECTION RULE (#357 round-7, thread 4993985597): a
+    literal-prefix matcher cannot find escaped forms —
+    `\u0069mport static x.Outer.Inject;` decodes to a legal import
+    but never starts with the literal `import` — so the fail-closed
+    branch must either (a) run a FILE-WIDE check for `\u` in the
+    raw source BEFORE import matching and treat the file's import
+    lines as unmatchable-raw (decode-then-match, or drop-on-`\u`),
+    or (b) match against the DECODED text throughout; the rule must
+    catch both escaped KEYWORDS (`\u0069mport`) and escaped BODIES
+    (`x.Outer.\u0049nject`). ORDERING (#357 round-6, thread 4993956518): the
     translation must occur BEFORE comment stripping —
     `import static x.Outer.\u002f\u002ac\u002a\u002fInject;`
     decodes to a comment-interleaved body (`/*c*/`), so stripping

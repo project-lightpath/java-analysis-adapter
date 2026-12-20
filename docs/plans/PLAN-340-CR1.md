@@ -806,8 +806,11 @@ registry admission unchanged).
 - k352b control: the same nested class's `@Inject void setX(Store v)`
   → minted (the wildcard arbiter still serves genuine methods). PIN.
 - k352c control: explicit `import jakarta.inject.Inject;` + the
-  constructor → minted THROUGH THE REGISTRY (unchanged; the K119
-  registry-only constructor mint). PIN.
+  constructor → the REGISTRY-PATH METHOD-SHAPED fact
+  `Inner352c#Inner352c` (injectionKind=method — the R26e probe found
+  NO nested `<init>` fact; the control pins the registry-path
+  method-shaped mint, not a constructor mint; the #344 escalation
+  carries the nested-constructor mint). PIN.
 - Boundary: owner without `$`/`.` in the simple cut (top-level owner)
   — covered by k352c's shape; no-arg constructor `@Inject public
   Inner()` — parameters empty → the mint requires non-empty
@@ -898,7 +901,7 @@ explicit-authoritative gate.
 | R15i | unqualified spelling → helper false | `indexOf('.')<=0` guard | scratch cut probe (deleted): "Produces"→false, ".x"→false, "j.x"→true (member arm), nullOwner/nullScanner→false | observed run 2026-12-18, all as designed |
 | R16a | wildcard nested-constructor shape not minted | InjectionMemberScanning.methodInjectionPoints skip guard | k352 RED→GREEN | GREEN: Inner352#Inner352 0 (was 1, carrying injection_wildcard_ambiguous — the bot's exact mechanism) |
 | R16b | genuine nested method still minted | arbiter unchanged for methods | k352b PIN | GREEN: Inner352#setValue 1 pre- and post-fix |
-| R16c | registry constructor mint unchanged | declared path untouched | k352c PIN | GREEN: Inner352c#Inner352c ≥1 pre- and post-fix |
+| R16c | registry-path METHOD-SHAPED mint unchanged (no nested <init> fact exists — the R26e probe; #344 carries the constructor mint) | declared path untouched | k352c PIN | GREEN: Inner352c#Inner352c ≥1 pre- and post-fix (injectionKind=method) |
 | R17a | \u200C wildcard + cross-file namesake → no evidence | TextLayer05.explicitCdiProducerImport + cdiProducerAnnotation shadow conjunct | k353u helper-level RED→GREEN | GREEN: wildcardCdiImporter PIN true; cdiProducerAnnotation false post-fix (was true) |
 | R17b | plain wildcard + namesake → no evidence | same | k353 RED→GREEN | GREEN: Host353b#dep 0 post-fix (minted pre-fix) |
 | R17c | wildcard, no namesake → admits | existing arms untouched | k353c PIN | GREEN pre- and post-fix: Host353c#dep 1 |
