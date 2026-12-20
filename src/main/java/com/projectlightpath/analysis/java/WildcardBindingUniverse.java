@@ -778,8 +778,14 @@ final class WildcardBindingUniverse {
 
   /**
    * True when a header offset sits inside one of the type-name
-   * slices (a {@code permits.X} there is a package-qualified type
-   * name, never the clause keyword).
+   * slices AND reads as a TYPE NAME: a {@code permits.X} occurrence
+   * inside the extends or implements clause is a package-qualified
+   * type name ONLY when the token's post-whitespace follower is a
+   * {@code .} (the CodeRabbit round-3 discriminator: a boundary-clean
+   * {@code permits} inside a slice with any OTHER follower — the
+   * {@code implements Flag permits {}} and {@code extends Q permits
+   * {}} shapes — is the CLAUSE KEYWORD position, malformed or real,
+   * and is NEVER skipped; the probes20 receipts).
    */
   private static boolean inTypeNameSlice(String strippedHeader,
       int index, TypeSlices slices) {
@@ -787,10 +793,20 @@ final class WildcardBindingUniverse {
         0);
     int implementsIndex = topLevelKeywordIndex(strippedHeader,
         "implements", 0);
-    return (extendsIndex >= 0 && index > extendsIndex
+    boolean inSlice = (extendsIndex >= 0 && index > extendsIndex
             && index < slices.extendsEnd())
         || (implementsIndex >= 0 && index > implementsIndex
             && index < slices.implementsEnd());
+    if (!inSlice) {
+      return false;
+    }
+    int after = index + "permits".length();
+    while (after < strippedHeader.length()
+        && Character.isWhitespace(strippedHeader.charAt(after))) {
+      after++;
+    }
+    return after < strippedHeader.length()
+        && strippedHeader.charAt(after) == '.';
   }
 
 
