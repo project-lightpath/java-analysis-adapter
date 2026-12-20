@@ -767,11 +767,7 @@ final class WildcardBindingSuppliers {
    */
   private static boolean opensTypeArgumentScopeInExpression(
       String masked, int at) {
-    int before = at - 1;
-    while (before >= 0
-        && Character.isWhitespace(masked.charAt(before))) {
-      before--;
-    }
+    int before = skipWhitespaceBack(masked, at - 1);
     if (before < 0) {
       return false;
     }
@@ -782,34 +778,7 @@ final class WildcardBindingSuppliers {
     if (!Character.isJavaIdentifierPart(previous)) {
       return false;
     }
-    // walk back over the QUALIFIED type name — each whitespace-and-
-    // dot-separated identifier segment (the fresh-eyes P24 fix:
-    // `new other.Triple<...>` walks `Triple` -> `other` -> `new`;
-    // `new a . b<` legal spacing included)
-    while (true) {
-      // consume one identifier segment (before at its last char)
-      while (before >= 0
-          && Character.isJavaIdentifierPart(masked.charAt(before))) {
-        before--;
-      }
-      // what precedes the segment — another dot, or the end?
-      while (before >= 0
-          && Character.isWhitespace(masked.charAt(before))) {
-        before--;
-      }
-      if (before < 0 || masked.charAt(before) != '.') {
-        break;
-      }
-      before--;
-      while (before >= 0
-          && Character.isWhitespace(masked.charAt(before))) {
-        before--;
-      }
-      if (before < 0
-          || !Character.isJavaIdentifierPart(masked.charAt(before))) {
-        break;
-      }
-    }
+    before = walkBackQualifiedTypeName(masked, before);
     // require the `new` keyword with its own identifier boundary
     // directly before the (possibly qualified) type name
     int keywordStart = before - 2;
@@ -818,6 +787,40 @@ final class WildcardBindingSuppliers {
         && (keywordStart == 0
             || !Character.isJavaIdentifierPart(
                 masked.charAt(keywordStart - 1)));
+  }
+
+  /** Skips whitespace backwards; stops at {@code -1}. */
+  private static int skipWhitespaceBack(String masked, int from) {
+    while (from >= 0 && Character.isWhitespace(masked.charAt(from))) {
+      from--;
+    }
+    return from;
+  }
+
+  /**
+   * Walks back over a QUALIFIED type name — each whitespace-and-
+   * dot-separated identifier segment (the fresh-eyes P24 fix:
+   * {@code new other.Triple<...>} walks {@code Triple} ->
+   * {@code other} and lands on the {@code new} keyword; the legal
+   * spaced form {@code new a . b<} included) — returning the
+   * index of the token's last character BEFORE the name.
+   */
+  private static int walkBackQualifiedTypeName(String masked, int before) {
+    while (true) {
+      while (before >= 0
+          && Character.isJavaIdentifierPart(masked.charAt(before))) {
+        before--;
+      }
+      before = skipWhitespaceBack(masked, before);
+      if (before < 0 || masked.charAt(before) != '.') {
+        return before;
+      }
+      before = skipWhitespaceBack(masked, before - 1);
+      if (before < 0
+          || !Character.isJavaIdentifierPart(masked.charAt(before))) {
+        return before;
+      }
+    }
   }
 
   /**
