@@ -1986,6 +1986,12 @@ final class WildcardBindingUniverse {
    * True when a header's supertype clause names the sealed
    * superclass: a CLASS header checks BOTH extends and implements
    * (the r15-2 receipt); an INTERFACE header checks extends only.
+   * The #351 item-3 widening: RECORD and ENUM entries (implicit
+   * final — the R351-3 receipts: both are legal permits entries of a
+   * sealed interface) check implements like a class — a record/enum
+   * cannot `extends` a class at all (the R351-3ctl parse receipt), so
+   * the extends arm stays unreachable for them and the modifier gate
+   * never applies (implicit final satisfies it).
    */
   private static boolean entrySupertypeNamesHeader(String header,
       String superSimpleName, String superDotted, String kind) {
@@ -1994,7 +2000,9 @@ final class WildcardBindingUniverse {
     if (names) {
       return true;
     }
-    return "class".equals(kind)
+    return ("class".equals(kind)
+            || "record".equals(kind)
+            || "enum".equals(kind))
         && namesInClause(header, "implements", superSimpleName,
             superDotted);
   }
