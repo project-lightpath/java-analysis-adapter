@@ -86,6 +86,9 @@ Missing on main (the fresh-build delta):
    R7-widened current contract the LEGAL final-segment form IS captured
    (the part class includes U+200C; capture normalization strips it),
    while the MALFORMED segment-leading form drops and fails closed.
+   The LEGAL trailing counterpart `jakarta.enterprise.inject.Produces\u200C;`
+   (also FINAL-segment) is captured, normalized to the canonical name
+   → ADMIT — the Interior-shapes list below names both keepers' outcomes.
    Verified by run (rounds 1-2):
    `isIdentifierIgnorable('\u200C')` = true, `isJavaIdentifierPart('\u200C')`
    = true; U+0301 is identifier-part but NOT ignorable — a substantive
