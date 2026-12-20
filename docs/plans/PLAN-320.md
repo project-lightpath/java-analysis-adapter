@@ -1611,7 +1611,9 @@ surviving ambiguity classes are METHOD REFERENCES
 never opens; both readings reject fail-closed, adversarially
 probed) and the invalid-Java type-args-on-a-later-declarator shape
 (unreachable in compiling code — JLS 8.3, one type per declarator
-statement).
+statement). [SUPERSEDED at §9h: the method-reference claim was
+FALSE for the mid-list argument — see §9h F; the §9h fold opens
+all four `::`/`new` forms.]
 
 **Coverage map (observed):** D: the bot's exact shape (plus the
 identifier-operand arm) — the comma after `1 < 2` starts Path's
@@ -1648,7 +1650,13 @@ class before 11b — the surviving residual is METHOD REFERENCES
 never opens, both readings reject fail-closed per the adversarial
 round's probes) and the invalid-Java type-args-on-a-later-
 declarator shape (unreachable in compiling code — JLS 8.3, one
-type per declarator statement).
+type per declarator statement). [SUPERSEDED at §9h (4991316023):
+the method-reference claim was FALSE for the mid-list argument —
+cell 16l's RED was a FALSE DEFINITE; the §9h fold opens all four
+`::`/`new` forms, and the surviving residual is only the
+invalid-Java shapes (JLS 8.3, and the bare-diamond `new <>(1)`
+JLS 15.9 error form — both unreachable in compiling code,
+decline-direction either way).]
 
 ## 9h. The bot's pass on the merged head (97e5f3a5) — two findings
 

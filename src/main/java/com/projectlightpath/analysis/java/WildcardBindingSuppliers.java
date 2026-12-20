@@ -715,12 +715,16 @@ final class WildcardBindingSuppliers {
     // starts EXPRESSION context for the rest of the statement —
     // every later declarator of the list sits after an earlier
     // sibling's initializer, where `<` is a COMPARISON operator
-    // (`earlier = 1 < 2, Path;`) unless it opens a constructor's
-    // or a method invocation's explicit type arguments
-    // (`new HashMap<String, Integer>()`, `this.<String>map()`).
-    // Method REFERENCES (`Holder<String, Path>::make`) are the
-    // receipted residual — their `::`-preceded argument list
-    // never opens here, and both readings reject fail-closed.
+    // (`earlier = 1 < 2, Path;`) unless it opens a genuine type
+    // argument scope (the 9h completion, 4991316023, PLAN-320
+    // §9h): a constructor's — possibly qualified — type name after
+    // `new`, the explicit constructor type arguments
+    // (`new <T, U> Box()`), a method invocation's `.`-preceded
+    // list (`this.<String>map()`), and the method-reference forms
+    // (`Triple<String, Path, String>::new`,
+    // `Triple::<String, Path, String>make`) — the 9g
+    // "method references reject fail-closed" receipt was FALSE for
+    // the mid-list argument (cell 16l's RED) and is retired.
     boolean sawDepthZeroEquals = false;
     int segmentStart = statementStart;
     for (int index = statementStart; index < nameAt; index++) {
@@ -767,12 +771,21 @@ final class WildcardBindingSuppliers {
 
   /**
    * True when the `&lt;` at {@code at} — inside an initializer
-   * expression — opens a genuine TYPE-ARGUMENT scope: the token
+   * expression — opens a genuine TYPE-ARGUMENT scope. The opener
+   * forms (the 9h completion, 4991316023, PLAN-320 §9h): the token
    * immediately before it is `.` (an explicit-type-argument method
-   * invocation, `Collections.&lt;String&gt;emptyList()`) or an
-   * identifier that itself follows the `new` keyword (a generic
-   * class instance creation, `new HashMap&lt;String, Integer&gt;()`).
-   * Every other expression-context `&lt;` is a comparison operator.
+   * invocation, `Collections.&lt;String&gt;emptyList()`); it directly
+   * follows the `new` keyword (the explicit constructor type
+   * arguments, `new &lt;String, Path, String&gt; Box()`, JLS 15.9) or
+   * follows a — possibly qualified — type name that follows `new`
+   * (a generic class instance creation,
+   * `new java.util.HashMap&lt;String, Integer&gt;()`); it directly
+   * follows a method reference's `::`
+   * (`Triple::&lt;String, Path, String&gt;make`); or its matching
+   * paren-shielded, angle-depth-tracked `&gt;` is followed by `::`
+   * (the parameterized constructor reference,
+   * `Triple&lt;String, Path, String&gt;::new`, JLS 15.13). Every other
+   * expression-context `&lt;` is a comparison operator.
    */
   private static boolean opensTypeArgumentScopeInExpression(
       String masked, int at) {
