@@ -133,12 +133,17 @@ prefix sealed, same file), the current single-occurrence check
 SWEEP: every same-CU declaration D (excluding the superclass itself) whose
 extends clause — and, when the sealed superclass
 is an INTERFACE, whose implements clause too (R351-1b: a plain
-implementor draws the same error) — NAMES the superclass (simple
-last-segment match, dotted or plain) must carry
+implementor draws the same error) — NAMES the superclass in a
+KIND-COMPATIBLE pairing (round-3 finding 5: a `non-sealed interface
+Other extends Base{}` beside a sealed CLASS Base is error-typed
+("interface expected here" + "invalid permits clause", the R351-F5
+receipt) — the sweep's clause reading is kind-aware: an interface
+sibling must extend (Base interface), a class/record/enum sibling must
+extend (Base class) or implement (Base interface); every other pairing
+flips to UNPROVABLE) must carry
 final/sealed/non-sealed (the interface-entry form of the modifier is
-sealed/non-sealed, but the sweep reuses the class|interface-tolerant
-prefix regex — over-matching a `final interface` is javac-illegal anyway,
-fail-closed). LOCAL, LOCALLY-ENCLOSED, and ANONYMOUS-BODY-CONTAINED
+sealed/non-sealed; the kind-aware pairing already rejects the
+`final interface` javac-illegal, fail-closed). LOCAL, LOCALLY-ENCLOSED, and ANONYMOUS-BODY-CONTAINED
 same-CU declarations naming the superclass in their extends (implements)
 clause make the CU error-typed TOO ("local classes must not extend
 sealed classes", regardless of modifier — the round-2 F2 probes) — the
@@ -197,13 +202,19 @@ regex's `(?<![\p{L}\p{N}])` boundary lets a hyphen through, so `sealed`
 matches inside `non-sealed`) — the A5 check matches `non-sealed`
 specifically (alternation with the hyphen-aware boundary, probed for the
 rejected-shape timing and the `nonsealed`/`non - sealed` lookalikes).
-RESIDUAL (receipted): the check consults the EXTENDS target only — the
-legal `non-sealed class C extends OrdinaryBase implements
-SealedInterface` (non-sealed satisfied by a sealed superINTERFACE, not
-the extends superclass) over-declines; closing it needs the implements
-clause, which the extends-resolution edge does not parse today. RED
-cell: the R351-5 fixture flips SHADOWED→UNPROVABLE at the seam; the
-sealed control stays.
+THE SIBLING SWEEP (round-3 finding 7): `superclassIsSealed` carries the
+same hyphen leak — a NON-sealed superclass (`non-sealed class Base
+extends SealedTop{}`) reads as sealed and misfires the inferred-branch
+gate over a LEGAL hierarchy (the R351-F7b receipt: the shape compiles;
+over-decline). The superclass-side sealed check gets the same
+hyphen-aware boundary. RESIDUAL (receipted): the check consults the
+EXTENDS target only — the legal `non-sealed class C extends
+OrdinaryBase implements SealedInterface` (non-sealed satisfied by a
+sealed superINTERFACE, not the extends superclass) over-declines;
+closing it needs the implements clause, which the extends-resolution
+edge does not parse today. RED cell: the R351-5 fixture flips
+SHADOWED→UNPROVABLE at the seam; the sealed control stays; the
+R351-F7b non-sealed-superclass control keeps its SHADOWED verdict.
 
 **A6 (item 6) — a malformed explicit permits clause never infers.**
 `permitsClauseFollows` requires an identifier start after the keyword; a
@@ -215,11 +226,18 @@ anyway, R351-A6), and a COMMENT-separated follower
 (`permits /* c */ Usage`, round-1 review finding 11) is a REAL clause —
 the malformed scan strips comments (the mask discipline) before
 classifying, with the empty-comment and `//`-line-comment boundary
-probes. Implementation: a new `malformedPermitsIndex` scan beside
-`positionalPermitsIndex`, consulted in `sealedPermitsOccurrence` before
-the inferred branch. RED cell: `sealed class Base permits {` flips
-SHADOWED→UNPROVABLE; the `permits.Base` package-reference control stays
-SHADOWED (P17); the comment-separated clause control stays SHADOWED.
+probes. THE SIBLING (round-3 finding 6): the malformed consult ALSO
+covers the NON-sealed early-return branch (`return permitsIndex < 0`
+today keeps admitting `permits {` on a non-sealed class — javac:
+"invalid permits clause (class must be sealed)", the R351-F6 receipt).
+Implementation: a new `malformedPermitsIndex` scan beside
+`positionalPermitsIndex` (inheriting its depth-aware paren/angle
+discipline, round-2 F8c), consulted in `sealedPermitsOccurrence` BEFORE
+BOTH the non-sealed early return and the inferred branch. RED cells:
+`sealed class Base permits {` flips SHADOWED→UNPROVABLE; `class Base
+permits {` (non-sealed, the R351-F6 shape) flips likewise; the
+`permits.Base` package-reference control stays SHADOWED (P17); the
+comment-separated clause control stays SHADOWED.
 
 **A7 (item 14) — QUALIFIED MEMBER permits entries resolve by identity.**
 The actual defect (round-1 review, finding 4): `permitsEntryMatches`
@@ -231,26 +249,47 @@ rejects a LEGAL hierarchy (over-decline). (The plan's earlier
 packagePrefix theory was wrong: `enclosingRenders` is already built from
 `resolved.file()`, and a cross-file sealed superclass never reaches
 `permitsListAdmits` — the same-file early return; the cross-file family
-is the pre-registered residual the #351 body carries separately.) Fix:
-the member-match arm in `permitsEntryExtends` also admits the DOTTED
-member spelling — a candidate whose render's dotted form
-(`render.replace('$','.')` against the qualified entry, plus the
-enclosing-render dotted joins) equals the entry counts as the entry's
-resolution, keeping the unqualified arm untouched. The match compares the
-identifier-VERBATIM dotted form (`dottedFormOf`, the literal-`$`
-discipline — round-2 review F1: a blanket `render.replace('$','.')` would
-conflate a top-level `Top$Usage` with the member `Top.Usage` and ADMIT
-the javac-rejected literal-$ entry — a false DEFINITE), for both the
-direct and the enclosing-join readings. RED cells: `sealed class Base
-permits demo.Top.Usage {} class Top { final class Usage extends Base {}
-}` with the occurrence `Usage extends Base` — the admission stays
-SHADOWED where the pre-fix tree rejects (UNPROVABLE); and the literal-`$`
-negative — `permits demo.Top.Usage` with a top-level `final class
-Top$Usage extends Base{}` and NO class `Top` (javac: "invalid permits
-clause", round-2 probe) must ABSTAIN. The unqualified `permits
-Top.Usage` package-relative spelling is javac-illegal ("invalid permits
-clause", round-2 probe) — that arm is a fail-closed abstention,
-receipted.
+is the pre-registered residual the #351 body carries separately.)
+
+The round-3 probe war, resolved by MY clean receipts (round-3's
+finding-1 "compiles" claim is unreproducible — three clean shapes all
+reject; the round-2 "invalid permits clause" receipt was a public-class
+confound, but the direction stands):
+- **R351-A7a** `sealed class Base permits demo.Top.Usage{}` + top-level
+  `final class Top$Usage extends Base{}` (no class Top): REJECTED in
+  every probe shape — separate files/default package ("package Top does
+  not exist" + "not listed"), own-file/public ("not visible"), same-file
+  secondary ("not public in demo; cannot be accessed"). The dotted entry
+  does NOT legally name the literal-`$` top-level.
+- **R351-A7b** `permits demo.Top$Usage{}` against a member `Top.Usage`:
+  "cannot find symbol" — a `$`-spelled entry never names a member.
+- **R351-A7c** `permits Top.Usage{}` (PACKAGE-RELATIVE) naming a
+  same-package member: COMPILES — the entry admits without the package
+  prefix.
+
+The matcher rule (both the admission side `permitsEntryMatches` and the
+resolution side `permitsEntryExtends`), replacing the flat
+`replace('$','.')` readings: a candidate matches a QUALIFIED entry iff
+the candidate's DOTTED FORM (`dottedFormOf` — nesting joins become
+dots, literal `$` inside identifiers preserved) equals the entry, its
+package-prefixed form, or (for a `$`-FREE dotted entry) the flat member
+reading is NEVER used alone... precisely: for a dot-only entry the
+match set is {dottedFormOf(candidate), packagePrefix +
+dottedFormOf(candidate)} ∋ entry; for a `$`-carrying entry the match set
+is {dottedFormOf(candidate)} ∋ entry (the literal-`$` top-level's
+dotted form keeps its `$` and matches its own spelling — the R351-A7b
+rejection falls out since a member's dotted form never contains `$`).
+The level side (admission) compares the occurrence's declared dotted
+form the same way (the render string alone cannot distinguish a member
+join from a literal `$` — the declaration is located by
+unique-render-match, ambiguous ⇒ abstain, fail-closed). The UNQUALIFIED
+entry arm keeps the existing simple-name + enclosing-render join logic.
+RED cells: (a) `permits demo.Top.Usage` + member `Top.Usage` — stays
+SHADOWED where the pre-fix tree rejects; (b) `permits Top.Usage`
+package-relative member — same flip; (c) the literal-`$` negatives both
+ways — entry `demo.Top.Usage` with only a top-level `Top$Usage`
+ABSTAINS (R351-A7a), entry `demo.Top$Usage` with a member `Top.Usage`
+ABSTAINS (R351-A7b).
 
 **A8 (item 15) — the cyclic back-edge compares DECLARATION IDENTITIES —
 but only for name-matching back-edges.** `cyclicPairWithOccurrence`
@@ -414,17 +453,19 @@ and `declarationKind` fail CLOSED by returning the rejecting value
 inside an ADMIT condition (`hasModifier && !locallyEnclosed`) — must
 return TRUE on ambiguity (treated as enclosed ⇒ rejects), never false.
 (`spellingNamesLevelTypeParameter` is already fail-closed across all
-matches — verified, untouched.) The sweep ALSO covers the two remaining
-`typeHeader(file, name)` first-render-match CALLERS outside WBU (round-2
-F3): `InheritedSuperclassResolution.firstSuperclassSpelling` (ISR:87-90 —
-consumed by the WBU enclosing edge via `isInheritedIntoPackage`, on the
-sealed path) and `SpiClauseResolution:74` — each either gets the
-positional discipline or is explicitly receipted with the collision
-exposure named on the #264 register (ISR: receipted residual with a
-tracker-issue link — its colliding-render reachability is not obviously
-empty; SpiClauseResolution: receipt likewise). RED cell: a literal-`$`
-collision fixture (the R351-15 family generalized to the header read)
-pins the abstention where the pre-fix tree reads the wrong header.
+matches — verified, untouched.) The sweep ALSO covers the remaining
+`typeHeader(file, name)` first-render-match CALLERS outside WBU (the
+round-2 F3 census, corrected by round-3 finding 4):
+`InheritedSuperclassResolution.firstSuperclassSpelling` (ISR:87-90 —
+consumed by `ISR.levelInheritedMemberNames`→`extendedSuperclass` and
+`InheritedObserverScanning.childIndex`, NOT by the WBU enclosing edge —
+the round-2 reachability claim was wrong) and `SpiClauseResolution:74`
+— each either gets the positional discipline or is explicitly
+receipted with the collision exposure named on the #264 register (both
+receipted: their colliding-render reachability is the register's
+question, tracker-linked). RED cell: a literal-`$` collision fixture
+(the R351-15 family generalized to the header read) pins the abstention
+where the pre-fix tree reads the wrong header.
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
@@ -510,7 +551,11 @@ mid-flight trigger: **PR-1 (sealed-permits matrix): §2.A items 1-6, 14,
 items 10-13, 16-20**, stacked on merged PR-1, each registered under
 #351. The shared-file boundary (WBU; the test file) is hunk-level:
 PR-1 touches the permits family and its readers; PR-2 the scoping/walk
-readers — no method overlap. Never split mid-review-loop.
+readers — no method overlap. Never split mid-review-loop. LOC (the
+round-3 sanity, updated for the A7 rework): cell 23 landed at 92+15
+lines; the remaining ~9 cells at the observed ~90-115 lines + ~250-350
+production ⇒ ~1.3-1.5k — over the nominal per-PR budget, comfortably
+under the 2k hard threshold; no re-split.
 
 ## 7. Risks / confidence
 
