@@ -81,7 +81,7 @@ both-spellings coexistence (item 8). R3 (local-ordinal joins
 converting to unwritable `Outer.1Local` spellings) is pre-existing
 and harmless, unchanged.
 
-## Gates (final tree, HEAD 308fe543)
+## Gates (final tree, HEAD 5cc88800 — the CR-2 fold head)
 
 - `make adapter-test` (ADAPTER_TEST_PARALLELISM=8): EXIT 0, zero
   failures across the default, large-archive, and sootup lanes.
