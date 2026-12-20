@@ -1245,7 +1245,7 @@ extension with e2e blast radius — the K119 load-bearing over-approximation
 | R26b | k345 @Inject ctor necessary | k345 InjectCtor345 +2 plain overloads | helper assertTrue | GREEN: eligible post-fix; a lost @Inject recognition flips it to 3-plain ineligible |
 | R26c | k347 recognition pin (fails when dropped) | MintArbitration.staticImportShadowsSimpleName direct | k347 helper pins (TRUE for Dots347, FALSE for Spaced347) | GREEN: both pinned |
 | R26d | k350n accessible field | Holder350n +public static int Inject | Host350n 1-fact pin | GREEN: the import binds the field; the package-private annotation stays non-shadowing |
-| R26e | k352c `<init>` constructor fact | k352c assertion | RED PROBE (run 2026-12-18): ZERO `demo.Outer352c$Inner352c#<init>` facts exist — only the method-shaped `Inner352c#Inner352c` double-mint fact (injectionKind=method); the nested-constructor mint keys on file.simpleTypeName() and does not fire for nested owners. **ESCALATED to the owner** (the bot's ask requires the PLAN-340-CR1-receipted latent-defect fix; not built mid-round per the loop-shape rule). The method-shaped assertion kept green with the probe receipted inline |
+| R26e | k352c `<init>` constructor fact | k352c assertion | RED PROBE (run 2026-12-18): ZERO `demo.Outer352c$Inner352c#<init>` facts exist — only the method-shaped `Inner352c#Inner352c` double-mint fact (injectionKind=method); the nested-constructor mint keys on file.simpleTypeName() and does not fire for nested owners | **ESCALATED to the owner** (the bot's ask requires the nested-constructor mint extension; not built mid-round per the loop-shape rule — **#344 carries it**). The method-shaped assertion kept green with the probe receipted inline |
 
 Stale-prose audit list: ArcVetoScanning.arcConstructorEligible javadoc
 (Inject-only + constructor shape), MintArbitration
@@ -1453,6 +1453,14 @@ normalized-equal parameter text nor a compact form is found
 (implicit). Normalization: stripComments + string-literal mask +
 annotation-token strip + whitespace collapse, applied identically to
 both sides; empty components → no-arg.
+ #357 round-3 boundary note
+(owner-ruled, the round-1 4A card): "normalized-equal" is EXACT
+spelling equality after the normalization above — QUALIFIED-vs-SIMPLE
+spellings do NOT match (`String` vs `java.lang.String`): such a record
+counts the explicit constructor AND the implicit canonical →
+over-count → the gate DECLINES it. This is the receipted over-decline
+residual (PLAN-345's residual list; decline-direction, never a false
+DEFINITE), not a rule the doc promises to close.
 
 **Probes:** k360 RED cell — `record RecP(String name)` + `RecP(int
 n)` overload → ineligible (pre-fix eligible); `SoloP(String name)`
