@@ -1293,6 +1293,142 @@ final class WildcardQualifiedNameResolutionTest {
     Assertions.assertNull(resolution.resolved());
   }
 
+  /**
+   * Round-4 MAJOR-1: a DUPLICATE type-on-demand prefix (two files
+   * declaring `p.Child`) must ABSTAIN — the conflating null of
+   * the two-valued wrapper let the (b'') stage skip the consult
+   * and the (b) stage HIT over a javac-ambiguous site.
+   */
+  @Test
+  void typeOnDemandDuplicatePrefixHeadAbstains() throws IOException {
+    Path root = root("r4-duplicate-prefix");
+    write(root, "p/Child.java",
+        "package p;\npublic class Child extends Parent {\n"
+            + "}\n"
+            + "class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Second.java",
+        "package p;\npublic class Child {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r4-duplicate-prefix", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Head.Tail");
+    Assertions.assertTrue(resolution.abstain(),
+        "a duplicate type-on-demand prefix abstains — never a HIT"
+            + " over a javac-ambiguous site");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Round-4 MAJOR-2: a BINARY-ONLY type prefix inheriting the
+   * head — `p/Child.class` (a classfile, not a declared source)
+   * inheriting `Head` from `p.Parent` — the binary type spellings
+   * of the prefix are probed; found ⇒ ABSTAIN
+   * present-but-unenumerable (the inherited members cannot be
+   * walked from the classfile at this tier).
+   */
+  @Test
+  void binaryTypePrefixInheritedHeadAbstains() throws IOException {
+    Path root = root("r4-binary-prefix");
+    Path classes = temp.resolve("r4-binary-prefix/classes");
+    Files.createDirectories(classes.resolve("p"));
+    Files.writeString(classes.resolve("p/Child.class"), "stub");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("r4-binary-prefix-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Head.Tail");
+    Assertions.assertTrue(resolution.abstain(),
+        "a binary-only type prefix inheriting the head abstains"
+            + " present-but-unenumerable — never a package-reading"
+            + " HIT over the shape");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Round-4 MINOR-3: a DIRECT declaration of the head as a member
+   * type of the type-on-demand prefix must reach the (b)
+   * candidate stage and RESOLVE — only inherited or unenumerable
+   * suppliers abstain at the (b'') stage.
+   */
+  @Test
+  void directHeadThroughTypeOnDemandResolves() throws IOException {
+    Path root = root("r4-direct-head");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Holder.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r4-direct-head", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Head.Tail");
+    Assertions.assertEquals("p.Holder$Head$Tail",
+        resolution.resolved() == null ? null
+            : resolution.resolved().declaredName(),
+        "a directly-declared member head through the"
+            + " type-on-demand import RESOLVES through the (b)"
+            + " candidate stage (only inherited or unenumerable"
+            + " suppliers abstain)");
+    Assertions.assertFalse(resolution.abstain());
+  }
+
   // ------------------------------------------------------------------
   // Q6 — the tail discipline.
   // ------------------------------------------------------------------

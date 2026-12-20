@@ -1262,11 +1262,41 @@ final class WildcardBindingUniverse {
         // The package form (one segment) has no member types.
         continue;
       }
-      if (WildcardBindingUniverse.resolveDotted(scanner,
-              importedPackage) == null) {
-        // The prefix is not a declared type (a package or missing)
-        // — the (b) stage's declared-candidate search and the
-        // package consult own it.
+      // The round-4 MAJOR-1 fold: resolveDottedResolution, never
+      // the conflating null wrapper — a DUPLICATE prefix
+      // declaration (two files declaring p.Child) must ABSTAIN,
+      // never read as a miss and fall through to the (b) stage's
+      // candidate HIT over a javac-ambiguous site.
+      WildcardBindingUniverse.TypeResolution prefixResolution =
+          resolveDottedResolution(scanner, importedPackage);
+      if (prefixResolution.abstain()) {
+        return TypeResolution.abstainOf();
+      }
+      if (prefixResolution.resolved() == null) {
+        // The round-4 MAJOR-2 fold: a BINARY-ONLY type prefix
+        // (a classfile, not a declared source) inheriting the
+        // head from its superclass is invisible to the source
+        // lookup — probe the binary type spellings of the prefix
+        // itself; found or unreadable ⇒ the inherited members are
+        // unenumerable ⇒ ABSTAIN.
+        if (binaryLookupHit(scanner, WildcardBindingSuppliers
+                .typePrefixClassfiles(importedPackage))) {
+          return TypeResolution.abstainOf();
+        }
+        // A genuine miss (not a type at all — a package or
+        // missing): the (b) stage and the package consult own it.
+        continue;
+      }
+      // The round-4 MINOR-3 fold: a DIRECT declaration of the
+      // head as a member type of the resolved prefix must reach
+      // the (b) candidate stage (which handles accessibility,
+      // competing imports, and the health gate) — only INHERITED
+      // or unenumerable suppliers abstain here.
+      WildcardBindingUniverse.TypeResolution directHead =
+          resolveDottedResolution(scanner, importedPackage + "." + head);
+      if (directHead.resolved() != null) {
+        // The head is DIRECTLY declared (the declared-spelling
+        // search finds it) — the (b) stage resolves it.
         continue;
       }
       if (WildcardBindingSuppliers.onDemandSupplierPresent(

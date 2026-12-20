@@ -198,13 +198,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9992703f5c234d4ae79f57a2bdca41b107fb1f077cd41b4ec1dd2bd95015ef1d",
-        "rationale": "#321 round-3 fold refresh: the WBU class-CC entry (478, was the round-2 fold's 474) — the (b'') type-on-demand inherited-member stage joined the ladder; the merge-refresh pattern continues."
+        "fingerprint": "99aec1fa4aa2412f3bd070b757c43a604b2b83fd56e2b37861d2fffc46b76134",
+        "rationale": "#321 round-4 fold refresh: the WBU class-CC entry (478, was the round-2 fold's 474) — the (b'') type-on-demand inherited-member stage joined the ladder; the merge-refresh pattern continues."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "574b846a358ce05f45b624a3d30e8a2d1f0149f319130774d1c1657b8246c0fd",
-        "rationale": "#321 round-3 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (35, was the round-1 fold's 31) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule and all the round-1/2/3 folds (the same-package binary head, the java.lang consult, the static-on-demand stage, the type-on-demand inherited-member stage, the blank-package and accessibility gates); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "77c328bf2ad8e4f8e4744a6d38717373896c64a04b284e3a69f74c6f3459a4e8",
+        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (35, was the round-1 fold's 31) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule and all the round-1/2/3 folds (the same-package binary head, the java.lang consult, the static-on-demand stage, the type-on-demand inherited-member stage, the blank-package and accessibility gates); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
@@ -218,8 +218,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0ac4106032fdda84e671ec2f9157717df54b596a7c55cad62e4f9f5d00a0bef9",
-        "rationale": "#321 round-3 fold refresh: the WBU GodClass entry (WMC=478, was the round-2 fold's 474) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "a2820ab3c25d29b0fcf092290cd1242015c219318170dbe9293b9453881fbec8",
+        "rationale": "#321 round-4 fold refresh: the WBU GodClass entry (WMC=478, was the round-2 fold's 474) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
       },
       {
         "classification": "maintainability",
@@ -233,8 +233,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2eb0ea5922ebcff98ac68de80fd43ad3c9943a7678e317263e087e00126198c4",
-        "rationale": "#321 round-3 fold refresh: qualifiedSpellingResolution's cognitive complexity (53, was the round-1 fold's 46) — the JLS 6.5.2 stage ladder with the (b'') type-on-demand inherited-member stage; the same shape as the cyclomatic entry."
+        "fingerprint": "5ba313d5ad18854b7529a84d828b44c8cd6c385f9fca388558b14bc7b09111ba",
+        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's cognitive complexity (53, was the round-1 fold's 46) — the JLS 6.5.2 stage ladder with the (b'') type-on-demand inherited-member stage; the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",
@@ -243,8 +243,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2b00b37c33a36f95ffdb474801637ce73117e29b48c0a3e7ce101b4669223b5b",
-        "rationale": "#321 round-3 fold refresh: qualifiedSpellingResolution's NPath (2415, was the round-1 fold's 607) — the JLS 6.5.2 stage ladder's composition matrix with the (b'') type-on-demand inherited-member stage added; the interaction-matrix shape (the T-5 receipt: the cells pin every branch)."
+        "fingerprint": "e654be5a89fd08b1682addcffdee21c4bc546bf3101f32cf049ce80038dced23",
+        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's NPath (2415, was the round-1 fold's 607) — the JLS 6.5.2 stage ladder's composition matrix with the (b'') type-on-demand inherited-member stage added; the interaction-matrix shape (the T-5 receipt: the cells pin every branch)."
       },
       {
         "classification": "maintainability",
