@@ -1142,6 +1142,67 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 16h (RED — the R-k27 fold, 4991132760): an initializer
+   * COMPARISON's `&lt;` is not a type-argument open —
+   * `public static boolean earlier = 1 &lt; 2, other &lt; 3, Path;`
+   * (the bot's shape plus an identifier-operand arm). The
+   * comparison's `&lt;` must not shield the following comma, or
+   * Path's segment prefix keeps `=` and the valid static field
+   * degrades to UNKNOWN (javac imports it cleanly — probe P-k36).
+   */
+  @Test
+  void initializerComparisonCommaStartsTheSegment() throws IOException {
+    Path root = root("initializer-comparison");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static boolean earlier = 1 < 2,"
+            + " other = 3 < 4, Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("initializer-comparison", root).verdict(),
+        "the initializer comparison's `\\u003c` is expression"
+            + " context, not a type-argument open: the following comma"
+            + " starts Path's segment — the field qualifies"
+            + " (NON_TYPE), never an UNKNOWN over a verifiable site");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("initializer-comparison", root), CALLEE));
+  }
+
+  /**
+   * Cell 16i (the no-regression pin on the R-k27 fold): the
+   * initializer's GENUINE type-argument scope —
+   * `new HashMap&lt;String, Integer&gt;()` after `=` — keeps its
+   * comma shielded (the `&lt;` follows the `new`-keyword'd type
+   * name), so Path's segment still starts at its own comma and
+   * the field qualifies ⇒ NON_TYPE ⇒ PROVEN. GREEN at the fold
+   * head and after.
+   */
+  @Test
+  void initializerGenericsKeepTheirCommaShielded() throws IOException {
+    Path root = root("initializer-generics");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static java.util.Map<String, Integer> warm ="
+            + " new java.util.HashMap<String, Integer>(), Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("initializer-generics", root).verdict(),
+        "the `new`-preceded type-argument open in an initializer"
+            + " still shields its comma — only comparison `\\u003c`"
+            + " stops opening; the field qualifies (NON_TYPE)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("initializer-generics", root), CALLEE));
+  }
+
+  /**
    * Cell 23-pre3 (RED — the round-3 segment-window pin): an
    * earlier sibling declarator's ARRAY INITIALIZER carries braces
    * (`static int[] x = {1}, Path;`) — the checks read the
