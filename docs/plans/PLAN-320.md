@@ -1649,3 +1649,67 @@ never opens, both readings reject fail-closed per the adversarial
 round's probes) and the invalid-Java type-args-on-a-later-
 declarator shape (unreachable in compiling code — JLS 8.3, one
 type per declarator statement).
+
+## 9h. The bot's pass on the merged head (97e5f3a5) — two findings
+
+**E (4991316015 — the modifier window reads initializer bodies).
+VALID, FIXED (RED first: both cell-18e arms failed at head).**
+Verbatim: "The window includes earlier declarators and their
+initializer bodies. An anonymous-class method can therefore
+supply a modifier that does not belong to the field. With
+`private @interface Path {}` already declared, this
+package-private field list passes the public check:
+`static Object warm = new Object() { public void m() {} },
+Path;` ... The gate returns `NON_TYPE` instead of `UNKNOWN`.
+Limit the modifier window to the declaration modifiers. Check
+the inverse case too: a `private` anonymous-class method must
+not reject a genuinely `public static` field list." FIX: the
+R7-14 window keeps only the DEPTH-0 text
+(`outsideBraceBodies` — every brace body dropped); the
+declaration's own modifiers sit at depth 0. Probes: P-k38 (the
+package-private shape errors `cannot find symbol` ⇒ UNKNOWN),
+P-k38b (the inverse compiles, javap shows
+`public static java.lang.Object Path` ⇒ NON_TYPE).
+
+**F (4991316023 — method-reference and explicit-constructor type
+arguments). VALID, FIXED (RED first: cells 16l/16m failed at
+head with PROVEN_CANONICAL over javac-erroring imports — the
+9g/11b "method references reject fail-closed" receipt was FALSE
+for the MID-LIST argument: its `,` follower passes
+isDeclaratorName).** Verbatim: "Java 17 permits parameterized
+constructor references and explicit constructor arguments
+immediately after `new`. Neither form requires the type name to
+follow `new` ... `Triple<String, Path, String>::new` ... The
+helper returns `false` for `Triple<`. The comma before `Path`
+then starts a clean segment ... Handle both this form and
+`new <String, Path, String> Box()` before accepting declarator
+commas. Keep `earlier = 1 < 2, Path` working. Also update the
+method-reference safe-abstention claim in
+`docs/plans/PLAN-320.md`." FIX: `opensTypeArgumentScopeInExpression`
+gains (a) the forward `::` lookahead (the matching `>`,
+paren-shielded and angle-depth-tracked, followed by `::` — the
+scan stops at the statement's `;`/`{` so an unclosed comparison
+never misreads), (b) `isNewKeywordEndingAt` (the `<` directly
+after the `new` keyword — JLS 15.9 explicit constructor type
+arguments), and (c) the `<`-after-`::` form
+(`Triple::<String, Path, String>make`). Probes: P-k39 (the
+constructor-reference shape errors `cannot find symbol` ⇒
+UNKNOWN), P-k40 (the explicit-args shape likewise).
+
+**Coverage map (observed):** E: the anonymous `public` no longer
+admits the package-private list | `outsideBraceBodies` on the
+R7-14 window | cell 18e arm 1 + P-k38 | UNPROVABLE + the kind
+reason, green. E: the anonymous `private` no longer rejects the
+genuinely public list | same | cell 18e arm 2 + P-k38b |
+PROVEN_CANONICAL, green. F: the parameterized constructor
+reference's mid-list argument rejects |
+`methodReferenceTypeArgumentsFollow` | cell 16l + P-k39 |
+UNPROVABLE + the kind reason, green. F: the explicit constructor
+type arguments reject | `isNewKeywordEndingAt` | cell 16m + P-k40
+| UNPROVABLE + the kind reason, green. F: the `::`-explicit-args
+form opens | the `<`-after-`::` entry check | the 21-shape
+reflection probe | true. F: every comparison class stays closed
+(digit, identifier, qualified, ternary, unclosed, the
+`a < b, v = c > d` pair) | the lookahead's stop conditions | the
+21-shape probe + cell 16h re-run | false, green. F: the 9g
+method-reference residual claim retired (this row replaces it).
