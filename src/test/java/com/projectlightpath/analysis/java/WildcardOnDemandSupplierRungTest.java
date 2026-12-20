@@ -390,6 +390,145 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertEquals(List.of(), adjudication.reasons());
   }
 
+  /**
+   * R1-4's DISCRIMINATOR (the §18 probe-list gap the verification
+   * review flagged): a FOUND on one entry must NOT erase an
+   * UNREADABLE on another — the canonical jakarta classfile FOUND
+   * on applicationClasses beside a BROKEN declared dependency
+   * whose probes run UNREADABLE: the canonical identity is
+   * UNPROVABLE (the reason rides), never silently excluded.
+   */
+  @Test
+  void packageOnDemandUnreadableNotErasedByCanonicalFound()
+      throws IOException {
+    Path root = root("r1-unreadable-erase");
+    Path classes = temp.resolve("r1-unreadable-erase/classes");
+    Files.createDirectories(classes.resolve("jakarta/ws/rs"));
+    Files.writeString(classes.resolve("jakarta/ws/rs/Path.class"),
+        "stub");
+    // The bot's exact trigger: a dependency archive with a
+    // DIRECTORY entry at the canonical classfile path — UNREADABLE
+    // for that relative only (rung 5's occurrence-package probe
+    // stays a clean ABSENT, so the ladder reaches rung 6).
+    Files.createDirectories(temp.resolve("r1-unreadable-erase"));
+    Path zip = temp.resolve("r1-unreadable-erase/deps.zip");
+    java.net.URI uri = java.net.URI.create("jar:" + zip.toUri());
+    try (java.nio.file.FileSystem zipfs =
+        java.nio.file.FileSystems.newFileSystem(
+            uri, java.util.Map.of("create", "true"))) {
+      Files.createDirectories(zipfs.getPath("jakarta/ws/rs/Path.class"));
+    }
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("r1-unreadable-erase", root, classes,
+            List.of(zip));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the unreadable entry makes the canonical identity"
+            + " unprovable — the reason rides, rung 8 blocked (the"
+            + " R1-4 blast-radius receipt)");
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:jakarta.ws.rs"),
+        "the supplier reason survives the FOUND on the other"
+            + " entry: " + adjudication.reasons());
+  }
+
+  /**
+   * R1-8's CONTROL (the §18 probe-list gap): a DEFAULT-PACKAGE
+   * occurrence keeps the blank-package match — javac binds the
+   * default-package Outer (the P-r1h control: exit 0).
+   */
+  @Test
+  void blankPackageMatchBindsForDefaultPackageOccurrence()
+      throws IOException {
+    Path root = root("r1-blank-control");
+    write(root, "Outer.java",
+        "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "Usage.java",
+        "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r1-blank-control", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "Usage", "Outer.Base");
+    Assertions.assertEquals("Outer$Base",
+        resolution.resolved() == null ? null
+            : resolution.resolved().declaredName(),
+        "a default-package occurrence binds the default-package"
+            + " declaration (the P-r1h control)");
+    Assertions.assertFalse(resolution.abstain());
+  }
+
+  /**
+   * R1-2's (b)-arm cells (the §18 sweep sites 3-4): a NESTED
+   * BINARY head beside a DECLARED on-demand candidate (the mixed
+   * arm), and alone (the no-candidate arm) — the `$`-join probes
+   * abstain where the dotted-path probe was ABSENT.
+   */
+  @Test
+  void onDemandBinaryNestedHeadAmbiguityAbstains() throws IOException {
+    // Site 4 (the no-candidate arm): import a.* with a binary
+    // a/Outer$Base.class — wait: the head is top-level in the
+    // package reading; the $-join reading makes the head a MEMBER
+    // of a binary type spelled by the package's suffix. Shape:
+    // import a.*; extends Outer.Base with a binary `a/Outer.class`
+    // is the simple top-level probe; the $-join probe covers a
+    // binary type `a` (package) with member Outer... which is the
+    // same classfile. The distinguishing shape for the (b) arms:
+    // import p.*; extends Outer.Base where a binary `p$Outer.class`
+    // exists — the s=0 whole-prefix-as-type reading.
+    Path root = root("r1-nested-head");
+    Path classes = temp.resolve("r1-nested-head/classes");
+    Files.createDirectories(classes);
+    Files.writeString(classes.resolve("p$Outer.class"), "stub");
+    write(root, "p/Decoy.java",
+        "package p;\npublic class Decoy { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.*;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("r1-nested-head-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(classes)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "the s=0 whole-prefix-as-type binary reading (p$Outer.class)"
+            + " makes the head a member of an unenumerable binary"
+            + " type — the (b) no-candidate arm abstains through"
+            + " the $-join probes, never a provable miss");
+    Assertions.assertNull(resolution.resolved());
+  }
+
   // ------------------------------------------------------------------
   // Q9 — the type-on-demand supplier consult (JLS 7.5.2).
   // ------------------------------------------------------------------

@@ -1312,9 +1312,9 @@ final class WildcardBindingSuppliers {
    * type-prefix reading where the name is a member of a binary
    * type spelled by a suffix of the prefix (splits s=0..n-1:
    * {@code pkg/type$...$name.class}). Bounded at n+1 probes.
-   * Package-private (the CodeRabbit round-1 R1-2 sweep): the
-   * qualified head ladder's (b) arms consume it — a
-   * visibility-only widening, the placement documented per AGENTS.
+   * Package-private: the qualified head ladder's (b) arms (the
+   * WildcardBindingUniverse consults) consume it — the placement
+   * documented per AGENTS.
    */
   static List<String> memberClassfiles(String prefix,
       String name) {

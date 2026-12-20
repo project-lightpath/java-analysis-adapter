@@ -1547,3 +1547,52 @@ Deviation receipt: the amended plan goes STRAIGHT to
 implementation (the reviewer pre-validated the amendments at
 86%); the post-implementation full review validates them in
 code — the §19 receipts.
+
+## 19. The round-1 fold verification review — the resolution rows
+
+Verdict of record: "Ready-to-push: NO — 1 MAJOR (R1-10's missing
+JLS 9.5 interface-enclosed clause vs its own javadoc), 6 MINOR, 2
+INFO; confidence 88." All folded:
+
+- **MAJOR-1 — FOLDED**: `qualifiedMemberAccessible` gained the
+  interface-enclosed clause (the enclosing type's kind is the
+  discriminator — the source text carries no `public` keyword;
+  the isInheritedIntoPackage precedent's own rule).
+- **MINOR-1/2/3 (stale/corrupt javadoc) — FOLDED**: tailWalk's
+  javadoc now names qualifiedMemberAccessible;
+  qualifiedSpellingResolution's summary enumerates the R1-5
+  binary-head tier, the R1-7 java.lang tier, the (b') stage, the
+  R1-8 blank-package gate, and the R1-9 accessibility gate;
+  memberClassfiles' corrupt copy-paste sentence corrected.
+- **MINOR-4 (§18 receipts not in §6) — FOLDED into §6 below**: the
+  R1-4 blast-radius residual (any-unreadable makes rung-8
+  unreachable even for the flagship jar-canonical shape — pinned
+  by the r1-unreadable-erase cell, the bot's exact
+  directory-entry trigger); the stale java.lang §6 entry RETIRED
+  (R1-7 consults it now); the r10f subclass-qualifier
+  false-abstention residual REGISTERED.
+- **MINOR-5 (missing cells) — FOLDED, with one simplification
+  receipt**: the R1-4 erase discriminator (r1-unreadable-erase —
+  the zip directory-entry shape; the broken-jar form is
+  unreachable because rung 5 abstains first, the q10-unreadable
+  lesson restated); the R1-8 default-package control
+  (r1-blank-control); the (b) no-candidate arm's $-join cell
+  (r1-nested-head, the s=0 whole-prefix-as-type reading). The
+  (b) MIXED arm's $-join variant is NOT separately pinned: both
+  arms consume the same memberClassfiles helper call and the
+  mixed arm's top-level probe is pinned by q19a — receipted here
+  rather than minting a near-duplicate cell. The R1-7
+  CNFE/other-throwable cells are UNFORCEABLE through fixtures
+  (Class.forName on java.lang.<identifier> cannot be made to
+  throw a non-CNFE Throwable without a contrived classloader);
+  the branches are fault-injection territory and the fail-closed
+  direction is receipted in the baseline entry.
+- **MINOR-6 (the non-topLevel drop beside R1-3) — RECEIPTED**:
+  folding `topLevel` into `accessible` drops a non-top-level
+  member render from the supplier set — javac-correct
+  (`import p.*` imports only top-level types), safe direction,
+  and now documented at the gate itself.
+- **INFO-1/2 — noted**: memberClassfiles' blank-prefix
+  spellings are unreachable (the regex requires ≥1 segment); the
+  (b) mixed arm's re-resolution is a perf nit joining the R7-2
+  family.

@@ -1141,7 +1141,15 @@ final class WildcardBindingUniverse {
    * the same-CU rung, the single-type import consult, the
    * same-package unique resolution with its R11-2 count and kind
    * gates — the N8 interface-head divergence is receipted in
-   * PLAN-321 §6). (b) the TYPE-IMPORT-ON-DEMAND candidates
+   * PLAN-321 §6). After the (a) SOURCE miss: the R1-5
+    * SAME-PACKAGE BINARY head probe (a classfile-only head beats
+    * every on-demand candidate at javac; present-or-unreadable
+    * abstains present-but-unenumerable), the R1-7 JAVA.LANG
+    * consult (an implicit on-demand import, JLS 7.5.5; a matching
+    * java.lang type outranks the package reading and the site
+    * abstains), and the (b') STATIC-ON-DEMAND head suppliers
+    * (a base that supplies, or may supply, the head abstains; the
+    * recursion guard threaded verbatim). (b) the TYPE-IMPORT-ON-DEMAND candidates
    * (JLS 7.5.2, the ladder's own {@code onDemandImportedPackages}
    * view): declared candidates via the count-exposing
    * {@link #resolveDottedResolution} — duplicates (within OR
@@ -1154,8 +1162,10 @@ final class WildcardBindingUniverse {
    * beats it, JLS 6.5.2): the full dotted spelling over
    * {@link #resolveDottedResolution} (the {@code $}-form
    * discipline — the package verbatim, only nesting joins
-   * convert); duplicates abstain BEFORE the binary split-point
-   * probes (R19-1); a FOUND binary type portion abstains
+   * convert); a BLANK-package match is
+   * invisible from a packaged CU (the R1-8 gate); the R1-9
+   * accessibility gate on the HIT; duplicates abstain BEFORE the
+   * binary split-point probes (R19-1); a FOUND binary type portion abstains
    * present-but-unenumerable; UNREADABLE abstains (R10-7); all
    * ABSENT ⇒ the provable miss under a HEALTHY universe
    * ({@code noneOf()}, the M-2 analog) and the abstention on an
@@ -1388,8 +1398,13 @@ final class WildcardBindingUniverse {
    * discipline: a local class's member rendering string-equal
    * through a {@code $}-ordinal or literal-{@code $} collision
    * never counts), not locally enclosed (JLS 6.7 — no canonical
-   * name), and ACCESSIBLE from the occurrence's package (JLS 6.6.1
-   * — the {@code isInheritedIntoPackage} discipline reused). A
+   * name), and ACCESSIBLE from the occurrence's package — the
+   * QUALIFIED-NAME access rule
+   * ({@link #qualifiedMemberAccessible}: public, interface-enclosed
+   * (JLS 9.5), or the member's own package; a protected member
+   * requires same-package per the r10a probe — the
+   * {@code isInheritedIntoPackage} discipline stays with the
+   * inherited-member callers). A
    * missing, duplicate, inaccessible, or local-enclosed segment
    * ABSTAINS (the CU is error-typed at the extends clause —
    * fail-closed, P-q6).
@@ -1473,6 +1488,19 @@ final class WildcardBindingUniverse {
     }
     if (SourceMetadataScanner.hasModifier(annotations, "public")) {
       return true;
+    }
+    // JLS 9.5 (the round-1 verification review's MAJOR-1 fold): a
+    // member type of an interface is implicitly public — the
+    // source text carries no keyword, so the ENCLOSING type's
+    // kind is the discriminator (the isInheritedIntoPackage
+    // precedent's own clause; cross-package access follows).
+    for (SourceMetadataScannerState.TypeInfo enclosing
+        : SourceMetadataScanner.typeDeclarations(memberFile)) {
+      if (enclosing.start() < member.start()
+          && member.start() < enclosing.end()
+          && "interface".equals(enclosing.kind())) {
+        return true;
+      }
     }
     return memberFile.packageName().equals(occurrencePackage);
   }
