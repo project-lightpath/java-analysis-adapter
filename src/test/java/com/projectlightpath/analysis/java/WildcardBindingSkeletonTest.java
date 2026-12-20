@@ -230,14 +230,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   // ------------------------------------------------------------------
-  // Cell 3b — the PROVEN-poisoned exit (the round-4 P-receipt 2: a
+  // Cell 3b — the PROVEN-poisoned exit (the P-k2a conflict: a
   // name-matching single-static-TYPE import beside a single-type
-  // import is a compile error — the abstention is DURABLE, even after
-  // T-5's kind resolution). The VALUE keeps the canonical policy's
-  // canonicalSimple admission (upstream of the fold — the visibility-
-  // only contract: the marked fact keeps its textual value); the
-  // poison discriminates on the MARKER + reason (a ladder without the
-  // poison wrapper mints no marker).
+  // import is a compile error — the abstention is DURABLE; the T-5
+  // kind gate RESOLVES the import TYPE and the merged view's conflict
+  // machinery carries the abstention). The VALUE keeps the canonical
+  // policy's canonicalSimple admission (upstream of the fold — the
+  // visibility-only contract: the marked fact keeps its textual
+  // value); the poison discriminates on the MARKER + reason (a
+  // ladder without the poison wrapper mints no marker).
   // ------------------------------------------------------------------
 
   @Test
@@ -255,8 +256,10 @@ final class WildcardBindingSkeletonTest {
         "the definite PROVEN is degraded over the error-typed site — the"
             + " UNKNOWN is loud, the value keeps its textual admission");
     assertTrue(routeDiagnostics(facts, CALLEE)
-            .contains("static_import_kind_unresolved:other.Holder"),
-        "the kind-unresolved reason rides the fact-level slot");
+            .contains("duplicate_single_type_import:Path"),
+        "the static-type × single-type conflict reason rides the"
+            + " fact-level slot (the T-5 kind resolution retired the"
+            + " kind-unresolved vocabulary for this shape)");
   }
 
   // ------------------------------------------------------------------
@@ -279,8 +282,13 @@ final class WildcardBindingSkeletonTest {
     Path root = root("mirror-answered");
     write(root, "jakarta/ws/rs/Path.java",
         "package jakarta.ws.rs;\npublic @interface Path { String value() default \"\"; }\n");
+    // The T-5 re-base (round-1 review, finding 4): the FIELD fixture
+    // resolves NON_TYPE under the kind gate and the entry-gate
+    // UNKNOWN disappears — the private member type keeps the
+    // kind-unresolved pin DURABLE (P-k6a's class).
     write(root, "other/Consts.java",
-        "package other;\npublic class Consts { public static final Object Path = new Object(); }\n");
+        "package other;\npublic class Consts {\n"
+            + "  private @interface Path { String value() default \"\"; }\n}\n");
     write(root, "demo/Usage.java",
         usage("import static other.Consts.Path;\nimport jakarta.ws.rs.*;\n"));
     SemanticCallFacts facts = quarkusRoutes(temp, root);
@@ -405,8 +413,13 @@ final class WildcardBindingSkeletonTest {
   @Test
   void multipleMatchingStaticImportsCollectOneReasonEach() throws IOException {
     Path root = root("boundary-multiple");
-    write(root, "other/Holder.java", "package other;\npublic class Holder {}\n");
-    write(root, "third/Pkg.java", "package third;\npublic class Pkg {}\n");
+    // The T-5 re-base: member-free holders resolve NON_TYPE (no kind
+    // reason); a private member type keeps the kinds UNKNOWN so the
+    // one-reason-per-import pin stays live (P-k6a's class).
+    write(root, "other/Holder.java", "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "third/Pkg.java", "package third;\npublic class Pkg {\n"
+        + "  private @interface Path { String value() default \"\"; }\n}\n");
     write(root, "demo/Usage.java",
         usage("import static other.Holder.Path;\nimport static third.Pkg.Path;\n"
             + "import jakarta.ws.rs.*;\n"));
@@ -535,12 +548,14 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     // CodeRabbit round 4 on PR #329: the class @Produces arm's marker
     // (empty reasons — its own adjudication names Produces, not Path)
-    // wins the class-first selection, but the METHOD arm's
-    // kind-unresolved reason must not be dropped: same-code wildcard
-    // markers merge their reason snapshots, class-first identity kept.
+    // wins the class-first selection, but the METHOD arm's conflict
+    // reason must not be dropped: same-code wildcard markers merge
+    // their reason snapshots, class-first identity kept. (The T-5
+    // fold: the kind RESOLVES TYPE — the static-type × single-type
+    // conflict carries the abstention.)
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
     assertTrue(routeDiagnostics(facts, CALLEE)
-            .contains("static_import_kind_unresolved:other.Holder"),
+            .contains("duplicate_single_type_import:Path"),
         "the method arm's reason survives the class-first selection: "
             + routeDiagnostics(facts, CALLEE));
     assertEquals("demo.Usage", routeAbstentionMember(facts, CALLEE),
