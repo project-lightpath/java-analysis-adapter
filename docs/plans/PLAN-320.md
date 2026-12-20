@@ -1211,8 +1211,10 @@ window after the annotation's `}` and lost the `public` (javac
 imports the field cleanly — lost precision). Fix (the §9f fold):
 the boundary is found on the LENGTH-PRESERVING annotation mask
 (`maskAnnotationGroups`), so the annotation's braces cannot
-truncate the window. Cells 17c/17d (before `static`) and 17b/17e
-(after-`static` positive and the argument negative control).
+truncate the window. Cells 17c2/17d2 (before `static`) and
+17b/17e2 (after-`static` positive and the argument negative
+control); the 17c2/17d2/17e2 labels follow the 16f2/16g2
+convention — the round-3 P-k31 cells own the 17c/17d/17e labels.
 
 **R-k25 (4986101754, Minor — missed declarators leave UNKNOWN).**
 VALID, fixed. `static int Path, other;` (the comma terminator) and
@@ -1521,7 +1523,7 @@ guard | cell 16d | green.
 ## 9f. The bot's analysis-chain follow-up on the R-k26 thread
 
 **C (4987756561 — the BEFORE-`static` annotation defeats the
-modifier window). VALID, FIXED (RED first: cell 17c failed at head
+modifier window). VALID, FIXED (RED first: cell 17c2 failed at head
 with UNPROVABLE over a javac-clean import).** Verbatim: "`@jordigilh`
 The reported fix does not address the before-`static` case. In
 `WildcardBindingSuppliers.java`, Line 523, the code selects the
@@ -1552,13 +1554,13 @@ file selects a window by boundary scan.
 
 **Coverage map (observed):** C: the bot's exact before-`static`
 shape (with `= 1`) imports cleanly and now qualifies | WBS
-`maskAnnotationGroups` + the modifier window on the mask | cell 17c
+`maskAnnotationGroups` + the modifier window on the mask | cell 17c2
 + P-k26 | green at push (RED at head: UNPROVABLE). C: the nested
 before-`static` group, the string-literal `@` inside it, and the
-no-arg marker on the previous member | same | cell 17d | green.
+no-arg marker on the previous member | same | cell 17d2 | green.
 C: the candidate inside a BEFORE-`static` annotation argument still
 rejects (the containment loop sees the group with the mask-moved
-boundary) | the containment loop on raw text | cell 17e | green.
+boundary) | the containment loop on raw text | cell 17e2 | green.
 C: the annotation-AFTER-`static` arm unchanged | the mask is
 position-preserving | cell 17b | green. C-fresh-eyes: an
 UNTERMINATED group (`@Foo(` to EOF — reachable from a comment,

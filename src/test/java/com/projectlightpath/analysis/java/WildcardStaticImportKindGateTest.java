@@ -1032,7 +1032,7 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 17c (the analysis-chain pin on the R-k26 thread,
+   * Cell 17c2 (the analysis-chain pin on the R-k26 thread,
    * 4987756561): the annotation BEFORE `static` — the bot's exact
    * shape (`public @SuppressWarnings({"unused"}) static int
    * Path = 1;`, probe P-k26 under the pinned 17.0.21.1+2 — javac
@@ -1040,7 +1040,10 @@ final class WildcardStaticImportKindGateTest {
    * the DECLARATION boundary (the previous member's `;`), never
    * after the annotation's `}`, or `public` is lost and the field
    * degrades to UNKNOWN. Cell 17b pins the annotation-after-
-   * `static` arm; this cell pins the before-`static` arm.
+   * `static` arm; this cell pins the before-`static` arm. (The
+   * 17c2/17d2/17e2 labels follow the 16f2/16g2 convention — the
+   * round-3 P-k31 cells later in this file own the 17c/17d/17e
+   * labels.)
    */
   @Test
   void annotationBeforeStaticKeepsPublicInTheModifierWindow()
@@ -1059,8 +1062,8 @@ final class WildcardStaticImportKindGateTest {
         seam("annotation-before-static", root).verdict(),
         "the annotation before `static` carries braces inside its"
             + " array argument: the modifier window starts at the"
-            + " declaration boundary and runs through the"
-            + " annotation-group strip, so `public` survives — the"
+            + " declaration boundary and reads the ANNOTATION MASK, so"
+            + " `public` survives — the"
             + " field qualifies (NON_TYPE), never an UNKNOWN over a"
             + " verifiable site");
     Assertions.assertEquals("", routeDiagnostics(
@@ -1068,7 +1071,7 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 17d (the boundary-class sweep on the cell 17c fold): the
+   * Cell 17d2 (the boundary-class sweep on the cell 17c2 fold): the
    * BEFORE-`static` annotation in its harder forms — a
    * NO-ARGUMENT marker on the previous member (the boundary scan
    * runs over its masked name), a NESTED annotation group
@@ -1107,7 +1110,7 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 17e (the negative control on the cell 17c fold): the
+   * Cell 17e2 (the negative control on the cell 17c2 fold): the
    * candidate INSIDE a BEFORE-`static` annotation's argument list
    * (`public @Flag(value = Path) static int x;`) — with the
    * boundary now found before the annotation, the containment
