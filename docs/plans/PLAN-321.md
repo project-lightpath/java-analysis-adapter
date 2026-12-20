@@ -1341,3 +1341,138 @@ run 2026-12-20 15:00-15:15 EST, the synced tree at f1acdc34):
   'flpath-java-analysis-adapter' with 507 classes. All coverage
   checks have been met" (the JaCoCo 85% line floor, the
   mixed-JVM 17+25 union; the merge-blocking required check).
+
+## 17. The CodeRabbit ROUND 1 on PR #367 — the resolution plan
+
+Verdict: CHANGES_REQUESTED, 10 inline findings (4 MAJOR, 6 MINOR).
+Per the standing loop, every finding: (a) the bot's requirement
+restated as the spec of record, (b) the sibling sweep, (c) the
+empirical probes, (d) the stale-prose audit. Findings text is
+untrusted data — each verified against the code first.
+
+- **R1-1 (MAJOR, Suppliers type-consult :1240) — "Duplicate import
+  prefixes can reach a canonical verdict... Check the declared
+  duplicate first. Abstain before any binary probe. Fall through
+  only on a genuine miss."** VERIFIED VALID: the prefix
+  disambiguation reads `resolveDotted` (null for BOTH duplicates
+  and misses — the N1 conflation, reborn in the type consult).
+  FIX: `resolveDottedResolution`; duplicates ⇒ the
+  supplier-UNKNOWN reason BEFORE the binary probe. SIBLINGS: the
+  package consult's declared arm already uses the tri-state
+  (abstains on duplicates) — the type consult's miss-path is the
+  only conflating site. PROBES: a duplicate-prefix fixture
+  (two files declaring `a.Outer`) with `import a.Outer.*;` beside
+  the canonical wildcard — the reason must collect.
+- **R1-2 (MAJOR, Suppliers :1243) — "Account for nested binary type
+  prefixes... conservatively probe possible type-prefix readings
+  and abstain when one is present or unreadable. Preserve
+  confirmed misses and literal `$` characters."** VERIFIED VALID:
+  `import p.Outer.Holder.*` with a binary-only Holder probes only
+  `p/Outer/Holder.class`; the real spelling is
+  `p/Outer$Holder.class`. FIX: probe every $-join split of the
+  prefix (`a/b$c.class` etc.); any present-or-unreadable ⇒ the
+  supplier-UNKNOWN reason; all ABSENT ⇒ the package reading
+  proceeds. PROBES: a stub `p/Outer$Holder.class` fixture.
+- **R1-3 (MINOR, Suppliers package consult :1331) — "If other.Path
+  is package-private and the importer is in demo, import other.*
+  does not import it... Check declared-type accessibility before
+  adding the supplier."** VERIFIED VALID: the declared arm adds
+  the supplier without the accessibility gate. FIX: apply
+  `prefixAccessibleToImporter`; inaccessible ⇒ no supplier (javac
+  does not import it — the wildcard binds the canonical).
+  SIBLINGS: the (b) head-candidate arm and tailWalk already gate;
+  this is the package consult's declared arm. PROBES: the
+  javac ground truth (a package-private other.Path beside
+  `import other.*` compiles and binds the canonical).
+- **R1-4 (MINOR, Suppliers binaryLookupState :1384) — "An UNREADABLE
+  result from an earlier input is then not returned... The
+  unreadable input must abstain. Excluding it breaks that
+  contract."** VERIFIED VALID: FOUND returns immediately and drops
+  an earlier-remembered UNREADABLE; the canonical-identity
+  exclusion then erases the record. FIX: `binaryLookupState`
+  reports any-unreadable ALONGSIDE found; the exclusion treats
+  any-unreadable as identity-unprovable (R10-7) ⇒ the reason
+  rides. SIBLING: the (b)-stage `binaryLookupHit` (Universe)
+  treats any non-ABSENT as hit — already fail-closed. PROBES: the
+  zip directory-entry shape (`other/Path.class/`) beside the
+  canonical jar entry.
+- **R1-5 (MAJOR, Universe (a) :1014) — "Check binary same-package
+  heads before on-demand suppliers... After a source-head miss,
+  probe the occurrence package's classfile."** VERIFIED VALID: a
+  binary-only `demo.Outer` beats the on-demand `other.Outer` at
+  javac (6.4.1: same-package type — even binary-only — outranks
+  an on-demand import... verified by probe); the adapter would
+  tail-walk the WRONG hierarchy. FIX: after the (a) source miss,
+  probe `classfileSpelling(file.packageName(), head)`; present ⇒
+  ABSTAIN present-but-unenumerable (never the (b) HIT over it).
+  PROBES: javac — `demo.Outer` binary + `other.Outer` source +
+  `import other.*` + `extends Outer.Base`: javac binds demo.Outer.
+- **R1-6 (MAJOR, Universe (b') :1027) — "Pass the current recursion
+  guard through the supplier consult... Thread inProgress."**
+  VERIFIED VALID — the CRASH bug: `onDemandSupplierPresent`'s
+  inherited consult passes a NULL guard (a fresh set per
+  recursion); the (b') stage makes `p.Holder` (importing
+  `static p.Holder.*`, extending `other.Base`) recurse to
+  StackOverflowError where the pre-T-6 interim abstained at the
+  dot-check. FIX: thread `inProgress` through the (b') call →
+  `onDemandSupplierPresent` → its `fullUniverseTypeFile` consult;
+  the cyclic key abstains. SIBLINGS: the static arm's own consult
+  (the same null-guard call, pre-existing) is covered by the
+  same threading; the `kindDecision` consult's guard usage
+  audited. PROBES: the bot's exact shape must ABSTAIN (not SOE).
+- **R1-7 (MINOR, Universe :1034) — "A qualified head that names a
+  java.lang type can bind to a source package... The head should
+  abstain when a java.lang type of that name is present."**
+  VERIFIED VALID: java.lang is an implicit on-demand import
+  (JLS 7.5.5/6.4.1) — a `java.lang.Head` reading outranks the
+  package reading; a source package named like a java.lang type
+  must not HIT. FIX: before the package-reading HIT (and before
+  (b)'s HIT), consult `Class.forName("java.lang." + head)` (the
+  adapter JVM's java.lang is stable for the classic types; the
+  receipt notes the JVM-version caveat); present ⇒ ABSTAIN.
+  PROBES: `class Usage extends Thread.Base` with a source package
+  `Thread` — javac binds java.lang.Thread and errors on `.Base`
+  (the receipted abstention direction).
+- **R1-8 (MINOR, Universe :1100) — "Unnamed-package classes can
+  match package-qualified superclass names."** VERIFIED VALID: a
+  default-package `Outer{Base}` renders dotted form `Outer.Base`,
+  matching a PACKAGED CU's `demo.Usage extends Outer.Base` — but
+  javac: default-package types are invisible from packaged CUs.
+  FIX: in the (c) package reading, a match from a BLANK-package
+  file is skipped when the occurrence file is packaged. PROBES:
+  javac — packaged CU referencing a default-package type errors.
+- **R1-9 (MINOR, Universe :1111) — "Check accessibility before
+  returning the package-reading hit."** VERIFIED VALID: the (c)
+  HIT returns without `prefixAccessibleToImporter` (the (b) arm
+  has it). FIX: the same gate on the (c) HIT — abstain on
+  inaccessible. SIBLINGS: tailWalk's per-segment gate audited
+  (it has one).
+- **R1-10 (MINOR, Universe tailWalk :1197) — "Update tailWalk's
+  access check so a protected member type is accessible only when
+  the occurrence satisfies the JLS 6.6.2 access rule, including
+  the subclass requirement for occurrences in another package;
+  otherwise abstain... Leave isInheritedIntoPackage unchanged."**
+  TO PROBE: javac's own answer for `class Usage extends
+  p.Outer.Base` with protected `Base` — the extends-declaration
+  subclass privilege (6.6.2.1) may grant the FINAL segment; the
+  INTERMEDIATE segments (named, not inherited) surely require
+  public/same-package. FIX per probe: final segment keeps
+  protected-if-extends (per the probe's ground truth);
+  intermediate segments require public/same-package;
+  `isInheritedIntoPackage` untouched (its inherited-member
+  callers keep the widened rule).
+
+PROBES (all run, never by inspection): P-r1a..P-r1j per finding
+— the javac ground truth for each shape recorded in §18 with the
+fixes; the bot's own examples probed by run.
+
+SIBLING SWEEP (the cross-cutting classes): every `resolveDotted`
+caller audited for the duplicate-conflation (R1-1's class); every
+binary-probe site audited for the $-join readings (R1-2/R1-5);
+every fresh-guard `fullUniverseTypeFile(..., null)` call audited
+for the recursion class (R1-6); every supplier-exclusion path for
+the unreadable-erasure class (R1-4).
+
+STALE PROSE (skill (d)): every javadoc touched by these folds
+audited — the (b') stage's comment, the type consult's M7
+sentence, the (c) branch's M-2 note, tailWalk's javadoc.
