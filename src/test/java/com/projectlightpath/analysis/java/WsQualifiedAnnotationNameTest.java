@@ -873,6 +873,7 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of(),
         SourceMetadataScannerTextLayer06.extractImportedNames(hugeSpaces.toString()),
         "the 100k-space trim-then-charset-reject path completes linearly");
+    long trimDuration = System.nanoTime() - trimStart;
     StringBuilder spacedNoDot = new StringBuilder("import a");
     for (int index = 0; index < 100_000; index++) {
       spacedNoDot.append(' ');
@@ -881,14 +882,16 @@ final class WsQualifiedAnnotationNameTest {
     long collapseStart = System.nanoTime();
     List<String> collapseEntries = SourceMetadataScannerTextLayer06.extractImportedNames(
         spacedNoDot.toString());
+    long collapseDuration = System.nanoTime() - collapseStart;
     assertEquals(
         List.of(spacedNoDot.substring("import ".length(), spacedNoDot.length() - 1)),
         collapseEntries,
         "the 100k-space no-dot entry is RETAINED WHOLE (all 100,000 "
             + "spaces; thread 4995468982 — exact-entry comparison, "
             + "never a vacuous allMatch on an empty list)");
-    assertTrue((System.nanoTime() - trimStart) + (System.nanoTime() - collapseStart) < 5_000_000_000L,
-        "both 100k probes together stay under 5s (linear, not quadratic)");
+    assertTrue(trimDuration + collapseDuration < 5_000_000_000L,
+        "both 100k probes together stay under 5s (each measured ONCE, "
+            + "fixture construction excluded — thread 4995510830)");
     // The walk's two loops at 100k scale (finding-2 fold): run→dot
     // and dot→run both complete linearly.
     StringBuilder runToDot = new StringBuilder("import a");
