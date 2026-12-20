@@ -1991,6 +1991,15 @@ final class WildcardBindingUniverse {
    * {@link #clauseEnd} does not apply to the implements clause (an
    * implements-before-extends check inside clauseEnd would reject
    * every legal class-implements read, the round-15 debug receipt).
+   * The #351 item-4 cap: the EXTENDS slice ALSO ends at the top-level
+   * `implements` keyword (`final class Other extends Base implements
+   * Flag{}` — the extends slice would swallow "Base implements Flag"
+   * as one comma-free token and miss `Base`, the R351-A4b
+   * over-decline receipt). EXTENDS-ARM-ONLY (the round-1 finding-9
+   * guard): the implements read must NOT self-cap — an unconditional
+   * cap breaks every class-implements check; and the malformed order
+   * (implements before extends) yields an empty capped slice — the
+   * entry rejects fail-closed.
    */
   private static boolean namesInClause(String header, String keyword,
       String simpleName, String dottedName) {
@@ -2000,6 +2009,12 @@ final class WildcardBindingUniverse {
     }
     int permitsIndex = positionalPermitsIndex(header, keywordIndex);
     int end = header.length();
+    if ("extends".equals(keyword)) {
+      int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
+      if (implementsIndex >= 0 && implementsIndex < end) {
+        end = implementsIndex;
+      }
+    }
     HeaderDepths depths = new HeaderDepths();
     for (int index = keywordIndex; index < header.length(); index++) {
       depths.update(header, index);
