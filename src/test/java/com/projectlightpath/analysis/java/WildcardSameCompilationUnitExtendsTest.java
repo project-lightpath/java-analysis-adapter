@@ -3296,6 +3296,35 @@ final class WildcardSameCompilationUnitExtendsTest {
         "(4) a $-spelled entry never names a member (the R351-A7b"
             + " receipt: \"cannot find symbol\") — the member's dotted"
             + " form carries no $ and never matches");
+
+    // (5) the duplicate-aliases flip (CodeRabbit round 2, the
+    // probes19-i3 receipt): `permits Top.Usage, demo.Top.Usage` both
+    // resolve to ONE declaration — javac rejects ("must not contain
+    // duplicates"); the identity-keyed dedup rejects, the string-keyed
+    // form admitted.
+    Path dupRoot = root("permits-duplicate-aliases");
+    write(dupRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits Top.Usage, demo.Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-duplicate-aliases", dupRoot, "demo.Top$Usage",
+            "Path").verdict(),
+        "(5) two spellings naming ONE declaration are DUPLICATES (the"
+            + " probes19-i3 receipt: \"must not contain duplicates:"
+            + " Top.Usage\") — the identity-keyed dedup rejects (the"
+            + " string-keyed form admits both spellings and mints"
+            + " SHADOWED over the error-typed CU)");
   }
 
   /**
@@ -3576,11 +3605,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " positional discriminator never rejects it (an"
             + " over-broad malformed scan fails this arm)");
 
-    // (4c) the implements-position pin: `implements permits.X` is
-    // javac-ILLEGAL in every form (the probes17 receipt: "interface
-    // expected here" — `permits` is a contextual keyword, never a
-    // package segment in an implements list) — the out-of-slice
-    // malformed classification rejects it, javac-correctly.
+    // (4c) the implements-position LEGAL control (CodeRabbit round 2,
+    // probes19-i1): `implements permits.Base2` COMPILES when Base2 is
+    // a public interface — the implements-slice exemption protects
+    // the package-qualified type name. (The class-target shape is
+    // javac-rejected through the ENTRY KIND gate — arm 1a's family —
+    // not the malformed scan.)
     Path implementsRoot = root("malformed-permits-implements-position");
     write(implementsRoot, "demo/Usage.java",
         "package demo;\n"
@@ -3595,16 +3625,20 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n"
             + "class Q {}\n");
+    write(implementsRoot, "permits/Base2.java",
+        "package permits;\n"
+            + "public interface Base2 {}\n");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.SHADOWED,
         seam("malformed-permits-implements-position", implementsRoot,
             "demo.Usage", "Path").verdict(),
-        "(4c) the implements-position pin: `implements permits.X` is"
-            + " javac-illegal (the probes17 receipt: \"interface"
-            + " expected here\") — the out-of-slice malformed"
-            + " classification rejects it (an implements-slice"
-            + " exemption admits the error-typed CU and fails this"
-            + " arm)");
+        "(4c) the implements-position LEGAL control: `implements"
+            + " permits.Base2` with Base2 a public interface COMPILES"
+            + " (the probes19-i1 receipt) — the implements-slice"
+            + " exemption protects the package-qualified type name"
+            + " (a scan that classifies it malformed abstains the"
+            + " legal hierarchy and fails this arm; the round-1"
+            + " refutation was a class-target confound)");
 
     // (5) the anonymous-body sibling pin (the implementation round's
     // MEDIUM-7): an anonymous-body-contained namer flips the sweep

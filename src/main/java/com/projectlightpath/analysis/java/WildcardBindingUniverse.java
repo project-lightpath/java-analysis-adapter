@@ -782,14 +782,25 @@ final class WildcardBindingUniverse {
         ? -1
         : Math.max(clauseEnd(strippedHeader, extendsIndex),
             extendsIndex + "extends".length());
-    // VERIFICATION-ROUND REFUTATION: the reviewer's implements-slice
-    // mirror (`class Base extends Q implements permits.X{}` claimed
-    // legal) is javac-ILLEGAL in every probed form ("interface
-    // expected here" — `permits` is a contextual keyword and never a
-    // package segment in an implements list). The slice protection
-    // stays EXTENDS-ONLY: an out-of-slice `permits.X` (including one
-    // after `implements`) is the malformed clause keyword, and the
-    // rejection is javac-correct.
+    // The implements-slice exemption (CodeRabbit round 2, CONFIRMED
+    // by probes19-i1: `class Base extends Q implements
+    // permits.Base2{}` COMPILES when Base2 is a public INTERFACE —
+    // the round-1 refutation was a class-target confound, the
+    // "interface expected here" diagnostic was about the KIND, not
+    // the spelling). The implements slice runs from its keyword to
+    // the REAL permits clause (a legal header may carry both:
+    // `sealed X extends A implements permits.B permits C{}`) or the
+    // header end; a `permits.X` inside either slice is a
+    // package-qualified type name, never our clause keyword. The
+    // class-target shape stays javac-rejected through the ENTRY
+    // KIND gate, not this scan.
+    int implementsIndex = topLevelKeywordIndex(strippedHeader,
+        "implements", 0);
+    int realPermitsIndex = positionalPermitsIndex(strippedHeader, 0);
+    int implementsEnd = implementsIndex < 0
+        ? -1
+        : (realPermitsIndex >= 0 && realPermitsIndex > implementsIndex
+            ? realPermitsIndex : strippedHeader.length());
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < strippedHeader.length(); index++) {
       depths.update(strippedHeader, index);
@@ -801,9 +812,12 @@ final class WildcardBindingUniverse {
                   strippedHeader.charAt(index - 1)))) {
         continue;
       }
-      if (extendsIndex >= 0 && index > extendsIndex
-          && index < extendsEnd) {
-        // Inside the extends slice: a package-qualified type name.
+      if ((extendsIndex >= 0 && index > extendsIndex
+              && index < extendsEnd)
+          || (implementsIndex >= 0 && index > implementsIndex
+              && index < implementsEnd)) {
+        // Inside the extends or implements slice: a package-qualified
+        // type name.
         index += "permits".length() - 1;
         continue;
       }
@@ -2271,7 +2285,12 @@ final class WildcardBindingUniverse {
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
-    Set<String> resolvedCandidates = new HashSet<>();
+    // The r11 duplicate discipline, by DECLARATION IDENTITY
+    // (CodeRabbit round 2, the probes19-i3 receipt: `permits
+    // Top.Usage, demo.Top.Usage` both resolve to ONE declaration and
+    // javac rejects — "must not contain duplicates"); the string-keyed
+    // form missed the package-relative alias.
+    Set<String> resolvedIdentities = new HashSet<>();
     boolean anyMatch = false;
     for (String entry : permitted) {
       if (permitsEntryMatches(file, level, packagePrefix,
@@ -2280,23 +2299,15 @@ final class WildcardBindingUniverse {
       }
       String topLevel = entry.indexOf('.') >= 0
           ? entry : packagePrefix + entry;
-      if (!resolvedCandidates.add(topLevel)) {
-        return false;
-      }
       // CodeRabbit round 13: every entry must resolve to a DIRECT
       // SUBTYPE of the sealed superclass (the r13-b receipt:
       // "invalid permits clause" — an entry naming an unrelated
       // class rejects the whole list); an unresolvable entry
       // likewise rejects (fail-closed).
-      if (!permitsEntryExtends(scanner, file, resolved, topLevel,
-          enclosingRenders, entry)) {
+      String identity = permitsEntryIdentity(scanner, file, resolved,
+          topLevel, enclosingRenders, entry);
+      if (identity == null || !resolvedIdentities.add(identity)) {
         return false;
-      }
-      for (String enclosingRender : enclosingRenders) {
-        if (entry.indexOf('.') < 0
-            && !resolvedCandidates.add(enclosingRender + "$" + entry)) {
-          return false;
-        }
       }
     }
     return anyMatch;
@@ -2452,7 +2463,25 @@ final class WildcardBindingUniverse {
    * CLASS must also carry the sealed-hierarchy modifier (the
    * r15-3 receipt). Fail-closed: an unresolvable entry rejects.
    */
-  private static boolean permitsEntryExtends(
+  /**
+   * The DECLARATION IDENTITY one permits entry resolves to (the
+   * round-2 rework of the boolean form, the probes19-i3 receipt): a
+   * direct subtype of the sealed superclass — a CLASS entry's header
+   * checks BOTH extends and implements (a sealed INTERFACE's permits
+   * list admits class implementors, the r15-2 receipt); an INTERFACE
+   * entry checks extends, with the KIND PAIRING of the superclass
+   * (the R351-F4 receipts). The entry resolves against the DECLARED
+   * universe — the same file first, then the same-package walked
+   * sources (explicit permits are cross-file, the r15-1 receipt;
+   * only the inferred form is same-file). Each resolved permitted
+   * CLASS must also carry the sealed-hierarchy modifier (the
+   * r15-3 receipt). Returns the matched declaration's identity key
+   * (file path + start), or NULL — an unresolvable entry or a
+   * rejected direct-subtype check fails closed, and the caller also
+   * rejects DUPLICATE identities (one declaration named twice,
+   * whatever the spelling).
+   */
+  private static String permitsEntryIdentity(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       ResolvedType resolved,
@@ -2499,15 +2528,15 @@ final class WildcardBindingUniverse {
                 headerAtDeclaration(candidate, type.start())));
         if (!entrySupertypeNamesHeader(header, superSimpleName,
             superDotted, type.kind(), typeKind(resolved))) {
-          return false;
+          return null;
         }
         if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
-          return false;
+          return null;
         }
-        return true;
+        return candidate.path() + "#" + type.start();
       }
     }
-    return false;
+    return null;
   }
 
   /**
