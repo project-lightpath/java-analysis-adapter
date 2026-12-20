@@ -1696,11 +1696,13 @@ method-reference safe-abstention claim in
 `docs/plans/PLAN-320.md`." FIX: `opensTypeArgumentScopeInExpression`
 gains (a) the forward `::` lookahead (the matching `>`,
 paren-shielded and angle-depth-tracked, followed by `::` — the
-scan stops at the statement's `;`/`{` so an unclosed comparison
-never misreads), (b) `isNewKeywordEndingAt` (the `<` directly
-after the `new` keyword — JLS 15.9 explicit constructor type
-arguments), and (c) the `<`-after-`::` form
-(`Triple::<String, Path, String>make`). Probes: P-k39 (the
+scan stops at the statement's `;`/`{` and at a bare `)` so an
+unclosed comparison or a paren-drift never misreads), (b)
+`isNewKeywordEndingAt` (the `<` directly after the `new` keyword —
+JLS 15.9 explicit constructor type arguments), and (c) the
+`<`-after-`::` form (`Triple::<String, Path, String>make`). The
+lookahead's probes are reproduced in-tree by the cells and the
+independent 24-shape review probe. Probes: P-k39 (the
 constructor-reference shape errors `cannot find symbol` ⇒
 UNKNOWN), P-k40 (the explicit-args shape likewise).
 
