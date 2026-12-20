@@ -3726,5 +3726,59 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " prefix window that bleeds across the structural"
             + " boundary reads Foo's modifier and admits the"
             + " error-typed CU, failing this arm)");
+
+    // (7) the CodeRabbit round-3 finding: a MALFORMED clause keyword
+    // INSIDE a type-name slice — `implements Flag permits {` (the
+    // bot's shape) and its pre-existing extends-side twin `extends Q
+    // permits {` are javac "<identifier> expected" (the probes20
+    // receipts); the slice exemption must protect only the
+    // DOT-FOLLOWER type-name reading, never the malformed keyword.
+    Path malformedInSliceRoot = root("malformed-permits-in-slice");
+    write(malformedInSliceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base implements Flag permits {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Flag {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("malformed-permits-in-slice", malformedInSliceRoot,
+            "demo.Usage", "Path").verdict(),
+        "(7a) `implements Flag permits {` is a MALFORMED explicit"
+            + " clause (the probes20 receipt: \"<identifier"
+            + " expected\") — the slice exemption must not protect"
+            + " the brace follower (pre-fix: the token sits inside the"
+            + " implements slice, is skipped, and the inferred branch"
+            + " mints SHADOWED over the error-typed CU)");
+
+    Path malformedInSliceExtendsRoot =
+        root("malformed-permits-in-slice-extends");
+    write(malformedInSliceExtendsRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base extends Q permits {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Q {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("malformed-permits-in-slice-extends",
+            malformedInSliceExtendsRoot, "demo.Usage", "Path").verdict(),
+        "(7b) the extends-side twin `extends Q permits {` — same"
+            + " javac rejection (the probes20 receipt), same"
+            + " discriminator requirement");
   }
 }
