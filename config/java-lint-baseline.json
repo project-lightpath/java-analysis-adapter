@@ -183,11 +183,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "e392747f79e15b98e1a95ee64648906f2278e24be45a745b4650f7e10f8be175",
-        "rationale": "#320 9e: depthTrackedSegmentStart CC 17 — the paren/brace/angle depth-tracked comma split (P-k34: the angle scope keeps the type-argument comma from splitting); one reviewable walk, clamped and cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
       },
@@ -203,8 +198,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f01627c381b078e757d1bbadae1bd31217efd10927baa6fd75ae0faf5204291c",
-        "rationale": "#320 9f refresh: the WBS class-CC entry (177) — the length-preserving annotation mask (maskAnnotationGroups, the before-static boundary fold 4987756561) joined the kind gate's consult surface; measured at the fold head, the 9e-positional precedent (replaces the 173 entry whose metric this change shifted). The two entries the measurement resolved (the #244 MavenEvidenceSteps GodClass and one #5124 ZIP-reader entry — stale since before the 9e fold; resolved entries never fail the gate) are retired in the same refresh."
+        "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
+        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
+        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "90abde8953987f22ec994cd8a777144bb6351e641de7e449bba26e0aa2b4e7ca",
+        "rationale": "#320 9g refresh: the WBS class-CC entry (194, was the 9f-era 177) — opensTypeArgumentScopeInExpression joined the kind gate's consult surface at the R-k27 fold; measured at the fold head, the 9e/9f precedents."
       }
     ],
     "includeTests": false,
