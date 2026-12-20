@@ -630,7 +630,16 @@ final class WildcardBindingSuppliers {
     // the annotation argument's `}` and lost the `public`
     // (javac imports the field cleanly — lost precision, the cell
     // 17c RED); on the mask the window is `public  static int `.
-    String modifiers = annotationMasked.substring(statementStart, nameAt);
+    // The analysis chain on the 97e5f3a5 pass (4991316015): the
+    // window crosses EARLIER declarators' initializer bodies —
+    // an anonymous-class method's `public`/`private` inside
+    // `= new Object() { ... }` is NOT the field's modifier (cell
+    // 18e, probes P-k38/P-k38b: the package-private list errors
+    // the import, the genuinely public one compiles). The window
+    // drops every BRACE BODY (depth-0 text only — the declaration's
+    // own modifiers sit at depth 0).
+    String modifiers =
+        outsideBraceBodies(annotationMasked, statementStart, nameAt);
     // R21-4: the accessibility modifiers read as TOKENS — a field
     // TYPE named `publicType` is not the `public` modifier, and
     // the inverse holds for identifiers containing `private`.
@@ -775,8 +784,31 @@ final class WildcardBindingSuppliers {
     if (previous == '.') {
       return true;
     }
+    // The analysis chain on the 97e5f3a5 pass (4991316023): the
+    // two `::`-forms — a method reference's EXPLICIT type
+    // arguments (`Triple::<String, Path, String>make`) — the `<`
+    // directly follows the reference's `::`.
+    if (previous == ':'
+        && before >= 1 && masked.charAt(before - 1) == ':') {
+      return true;
+    }
     if (!Character.isJavaIdentifierPart(previous)) {
       return false;
+    }
+    // The second `::`-form: a PARAMETERIZED constructor reference
+    // (`Triple<String, Path, String>::new`) — the `<` follows an
+    // ordinary identifier (comparison-shaped), but the matching
+    // `>` is followed by `::` (the forward lookahead; a comparison
+    // never pairs with `::`, and the scan stops at the statement's
+    // `;`/`{` before any `>` closes).
+    if (methodReferenceTypeArgumentsFollow(masked, at)) {
+      return true;
+    }
+    // The explicit constructor type arguments (`new <String, Path,
+    // String> Box()`, JLS 15.9) — the `<` directly follows the
+    // `new` keyword.
+    if (isNewKeywordEndingAt(masked, before)) {
+      return true;
     }
     before = walkBackQualifiedTypeName(masked, before);
     // require the `new` keyword with its own identifier boundary
@@ -789,12 +821,103 @@ final class WildcardBindingSuppliers {
                 masked.charAt(keywordStart - 1)));
   }
 
+  /**
+   * True when the token ending at {@code before} is the {@code new}
+   * keyword with its own identifier boundary — the explicit
+   * constructor type arguments ({@code new <T, U> Box()}) and the
+   * ordinary {@code new Name<...>} forms alike.
+   */
+  private static boolean isNewKeywordEndingAt(String masked, int before) {
+    return before >= 2
+        && masked.startsWith("new", before - 2)
+        && (before - 2 == 0
+            || !Character.isJavaIdentifierPart(
+                masked.charAt(before - 3)));
+  }
+
+  /**
+   * True when this {@code <} opens a METHOD-REFERENCE's type
+   * argument list — the matching {@code >} (angle-depth tracked,
+   * paren-shielded) is followed by {@code ::}. The scan stops at
+   * the statement's {@code ;} or a body-opening {@code {} (a
+   * comparison's unclosed {@code <} never reaches a spurious
+   * close before them; a comparison never pairs with
+   * {@code ::}).
+   */
+  private static boolean methodReferenceTypeArgumentsFollow(
+      String masked, int at) {
+    int angleDepth = 0;
+    int parenDepth = 0;
+    for (int index = at; index < masked.length(); index++) {
+      char current = masked.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        if (parenDepth == 0) {
+          return false;
+        }
+        parenDepth--;
+      } else if (parenDepth == 0) {
+        if (current == ';') {
+          return false;
+        }
+        if (current == '{') {
+          return false;
+        }
+        if (current == '<') {
+          angleDepth++;
+        } else if (current == '>') {
+          angleDepth--;
+          if (angleDepth == 0) {
+            int after = skipWhitespaceForward(masked, index + 1);
+            return masked.startsWith("::", after);
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Skips whitespace forwards; stops at the string's end. */
+  private static int skipWhitespaceForward(String masked, int from) {
+    while (from < masked.length()
+        && Character.isWhitespace(masked.charAt(from))) {
+      from++;
+    }
+    return from;
+  }
+
   /** Skips whitespace backwards; stops at {@code -1}. */
   private static int skipWhitespaceBack(String masked, int from) {
     while (from >= 0 && Character.isWhitespace(masked.charAt(from))) {
       from--;
     }
     return from;
+  }
+
+  /**
+   * The depth-0 text of one window — every BRACE BODY (an
+   * initializer's array braces, an anonymous-class body) is
+   * dropped, keeping the declaration's own modifiers and the
+   * declarator structure (the 4991316015 fold: an inner method's
+   * modifiers never read as the field's).
+   */
+  private static String outsideBraceBodies(String masked, int from, int to) {
+    StringBuilder outside = new StringBuilder();
+    int braceDepth = 0;
+    for (int index = from; index < to; index++) {
+      char current = masked.charAt(index);
+      if (current == '{') {
+        braceDepth++;
+      } else if (current == '}') {
+        if (braceDepth > 0) {
+          braceDepth--;
+        }
+      } else if (braceDepth == 0) {
+        outside.append(current);
+      }
+    }
+    return outside.toString();
   }
 
   /**
