@@ -177,7 +177,21 @@ conjunct of the full six shadows it:
     and it ADOPTS THE FAMILY'S inter-segment `\s*\.\s*` alternation
     (REVIEW_302_3 finding 3: `import static x . Outer . Inject ;` is
     legal Java; a bare `\.Inject` misses the spaced form → vacuous ADMIT
-    of a shadowed `@Inject`, the primary bug class). The member-static
+    of a shadowed `@Inject`, the primary bug class). #357 round-4
+    (thread 4993529245, probed by run): Java also allows COMMENTS
+    between tokens — `import static x.Outer./*c*/Inject;` legally
+    binds x.Outer.Inject above the jakarta wildcard, but the capture
+    classes drop the line AND the dropout guard's endsWith misses the
+    comment-interleaved body → the wildcard path ADMITS a FALSE
+    `@Inject` fact. REQUIRED (spec for the owning slice #353): the
+    probe AND the dropout guard must read a comment-stripped view
+    (stripComments before the capture classes and before the guard's
+    endsWith/normalize — matching the mask-chain discipline), so the
+    comment form is CAPTURED (vetoes) or, if still dropped, FAILS
+    CLOSED (declines). The probe list gains
+    `import static x.Outer./*c*/Inject;` + `import jakarta.inject.*;`
+    + simple `@Inject` → DECLINE as a named decline case. The
+    member-static
     form (`import static x.Inject.REGION;` — imports the name REGION, not
     the type) and the static-on-demand form (`import static x.Inject.*;`
     — never shadows, JLS 6.4.1) are EXCLUDED and ADMIT VACUOUSLY

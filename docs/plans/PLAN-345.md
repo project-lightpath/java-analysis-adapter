@@ -236,9 +236,14 @@ input, decline-direction, never a false DEFINITE.
 ## TDD (assertions code-scoped — plan-review finding 5)
 
 - RED k365: TWO unparseable files (trailing garbage after the class
-  body) — file A carrying TWO producer owners, file B carrying one,
-  each owner with two plain parameterized constructors and NO
-  bean-defining annotation (finding 6: a bean-defining annotation
+  body) — file A carrying THREE owners (TWO with two plain
+  parameterized constructors AND ONE eligible-shaped owner — the
+  #345 Q5 fresh-eyes fold's ImplicitNoArgBroken365: an implicit-no-arg
+  producer owner that would ADMIT on a parsed file, pinning the
+  fail-closed arm against a future policy that consults javac's
+  recovered AST), file B carrying one owner, no bean-defining
+  annotation on any owner
+  (finding 6: a bean-defining annotation
   would route the injections through ordinary candidacy and the
   zero-facts assertion would pin nothing — the k345
   `demo.Outer345$TwoPlainCtors345` shapes are the model). Assert:

@@ -1360,6 +1360,20 @@ masked, "VetoedProducer", Set.of("io.quarkus.arc.VetoedProducer"))`
 explicit-import precedence, same-CU top-level namesake, member
 namesake scope-aware, inherited namesake, same-package cross-file
 candidates, single-static shadow, unparsed-import fail-closed — the
+#357 round-4 POLARITY note (thread 4993529252, probed by run): the
+fail-closed conjunct is ADMIT-safe but VETO-UNSAFE — a dropped line
+ENDING in `.VetoedProducer` (e.g. the malformed
+`import x.9a.VetoedProducer;`, digit-start segment) fires the guard,
+the shared predicate returns false, and the veto arm DISARMS the veto
+→ the vetoed method KEEPS producer evidence — a false-DEFINITE class.
+REQUIRED (spec for the owning slice #356, the veto half): the veto
+consult must WITHHOLD producer evidence on a dropout (abstain — the
+evidence-granting side of the polarity fail-closes, mirroring the
+admit side). A dropped line that would bind a DIFFERENT
+`VetoedProducer` type means the annotation is NOT canonical — no veto
+is the correct outcome there; the abstain-on-dropout rule covers the
+ambiguous case, and the R26 same-named-type rule's outcome rides this
+statement. The
 drift rule: one shared implementation, refactored from
 `wildcardMarkerAdmitted` which keeps its row-based delegate).
 
