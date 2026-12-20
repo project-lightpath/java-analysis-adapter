@@ -2529,4 +2529,96 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " stands — the registered one-segment blindness"
             + " residual, the safe direction");
   }
+
+  /**
+   * Cell 23 — the #351 item-4 family: the permits-entry supertype
+   * read's EXTENDS slice ends at the top-level `implements` keyword
+   * (the R351-A4b receipt: `final class Usage extends Base implements
+   * Flag{}` is a LEGAL entry — javac compiles it). Pre-fix the slice
+   * swallows "Base implements Flag" as one comma-free token (typeNames
+   * splits on commas only), the entry's supertype check misses `Base`,
+   * and the r13-b direct-subtype rejection abstains a valid hierarchy
+   * (the over-decline). The cap is EXTENDS-ARM-ONLY (the round-1
+   * finding-9 guard: an unconditional cap makes the implements read
+   * self-cap and breaks every class-implements check).
+   */
+  @Test
+  void permitsEntryExtendsSliceEndsAtImplements() throws IOException {
+    // (1) the flip: a permitted entry carrying an implements clause —
+    // pre-fix UNPROVABLE (the over-decline), post-fix SHADOWED.
+    Path root = root("permits-implements-slice");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base implements Flag {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Flag {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-implements-slice", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) the entry `Usage extends Base implements Flag` names Base"
+            + " in its extends clause — the slice ends at implements"
+            + " and the entry resolves (pre-fix: the slice swallows"
+            + " \"Base implements Flag\" as one token and the r13-b"
+            + " rejection abstains the valid hierarchy)");
+
+    // (2) the plain control: the cap never touches the implements-free
+    // entry.
+    Path plainRoot = root("permits-implements-plain");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-implements-plain", plainRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) the plain control: the implements-free entry keeps its"
+            + " SHADOWED verdict (an over-broad cap fails this arm)");
+
+    // (3) the malformed-order fail-closed control: `implements` BEFORE
+    // `extends` is javac-illegal text; the capped slice yields no name
+    // and the entry rejects (pre-fix: the uncapped slice reads past the
+    // keyword order and ADMITS the malformed entry).
+    Path malformedRoot = root("permits-implements-malformed");
+    write(malformedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage implements Flag extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Flag {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-implements-malformed", malformedRoot, "demo.Usage",
+            "Path").verdict(),
+        "(3) the malformed-order control: UNPROVABLE either way — the"
+            + " existing clauseEnd malformed-order guard dominates"
+            + " (implements-before-extends abstains the occurrence"
+            + " walk); the arm pins that the new cap never opens the"
+            + " malformed shape through the permits read either (the"
+            + " capped slice yields no name past the boundary)");
+  }
 }
