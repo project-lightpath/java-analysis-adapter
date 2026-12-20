@@ -254,9 +254,15 @@ static List<Parameter> parameters(SourceFile file, String source) {
         return local;
       }
     }
-    List<String> declared = allDeclaredTypeNames();
+    // CR-2 (PLAN-342 §9): the joins map is the single enumeration —
+    // the candidate list derives from its key set, so candidate/join
+    // divergence is structurally impossible and the order matches
+    // allDeclaredTypeNames()'s distinct() first-occurrence order.
+    Map<String, Set<Integer>> nestingJoins = declaredNestingJoins();
+    List<String> declared = List.copyOf(nestingJoins.keySet());
     return normalized.contains(".")
-        ? qualifiedDeclaredTypeCandidates(normalized, sourceFile, declared)
+        ? qualifiedDeclaredTypeCandidates(
+            normalized, sourceFile, declared, nestingJoins)
         : nestedDeclaredTypeCandidates(normalized, sourceFile, siteOffset, declared);
   }
 }
