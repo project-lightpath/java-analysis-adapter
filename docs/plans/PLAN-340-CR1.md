@@ -509,7 +509,7 @@ K148b WIP assertion duplication is cleaned to the exact-name form).
 | R7c | 65-dot compact recognized | `.` in possessive FIRST class | k347 Dots347 | 0 facts (unresolved-holder veto); probe 0ms (a733998d) |
 | R7d | over-limit spaced import → fail-closed decline | MintArbitration.unparsedImportMentions | k347 Spaced347 + clean-import control | 0 facts; Control347 admits 1 (d1bd4cca, a733998d) |
 | R7e | `.*` distinction preserved | `*` stays out of single/static classes | k202/k202b/k222 cells | all green (adapter-test exit 0) |
-| R7f | Produces\u0301 substantive suffix declines | `\p{M}` captured, normalize keeps it | k198 NegControl (declared Produces\u0301) | admits through the wildcard — the different type never vetoes |
+| R7f | Produces\u0301 (substantive suffix) is a DIFFERENT type — the namesake veto declines to fire and the wildcard ADMITS | `\p{M}` captured, normalize keeps it | k198 NegControl (declared Produces\u0301) | admits through the wildcard — the different type never vetoes |
 | R8a | `p$tools` top-level namesake vetoes | TextLayer17.samePackageTypeCandidates | k348 Bean348 | 0 facts (658cc0e0) |
 | R8b | `p.tools.Inject` not vetoed | exact package equality | k348 Bean348b | 1 fact (658cc0e0) |
 | R8c | nested namesake not vetoed | nesting-from-declaration | k348 Bean348c | 1 fact (658cc0e0) |

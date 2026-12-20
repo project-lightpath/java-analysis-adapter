@@ -201,8 +201,16 @@ conjunct of the full six shadows it:
     the comment-stripping fix): the capture and the dropout guard
     must either decode Java Unicode escapes before matching or treat
     any import line containing `\u` as DROPPED (fail closed — the
-    veto withholds). A test cell for the escaped form joins the cell
-    set. The
+    veto withholds). ORDERING (#357 round-6, thread 4993956518): the
+    translation must occur BEFORE comment stripping —
+    `import static x.Outer.\u002f\u002ac\u002a\u002fInject;`
+    decodes to a comment-interleaved body (`/*c*/`), so stripping
+    comments FIRST would reintroduce the comment after the strip
+    pass (JLS 3.3 translation precedes comment recognition — that is
+    exactly javac's order); a fail-closed `\u`-drop covers the same
+    shape. Test cells for BOTH the plain escaped form and the
+    escape-formed-comment form join the cell set as decline cases.
+    The
     member-static
     form (`import static x.Inject.REGION;` — imports the name REGION, not
     the type) and the static-on-demand form (`import static x.Inject.*;`
