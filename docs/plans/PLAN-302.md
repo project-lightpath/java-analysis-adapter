@@ -190,7 +190,19 @@ conjunct of the full six shadows it:
     comment form is CAPTURED (vetoes) or, if still dropped, FAILS
     CLOSED (declines). The probe list gains
     `import static x.Outer./*c*/Inject;` + `import jakarta.inject.*;`
-    + simple `@Inject` → DECLINE as a named decline case. The
+    + simple `@Inject` → DECLINE as a named decline case. #357
+    round-5 (thread 4993905309): Java translates `\uXXXX` escapes
+    BEFORE tokenization (JLS 3.3 — the same translation the repo's
+    own k-cell receipts cite), so `import static
+    x.Outer.\u0049nject;` legally binds `Inject`; the raw-text
+    capture and guard miss the backslash (outside every class) AND
+    the guard's endsWith misses the escaped body — the same
+    false-ADMIT class. REQUIRED (spec for #353, the same slice as
+    the comment-stripping fix): the capture and the dropout guard
+    must either decode Java Unicode escapes before matching or treat
+    any import line containing `\u` as DROPPED (fail closed — the
+    veto withholds). A test cell for the escaped form joins the cell
+    set. The
     member-static
     form (`import static x.Inject.REGION;` — imports the name REGION, not
     the type) and the static-on-demand form (`import static x.Inject.*;`

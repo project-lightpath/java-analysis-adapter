@@ -185,9 +185,14 @@ PMD-forced sibling class, placement receipted) `arcConstructorEligible(
 scanner, file, ownerType)`: resolve the owner type's declaration
 (`typeDeclaration`/`typeHeader`), collect its constructor-shaped members
 (method name equals the type's simple name, blank return type), and
-apply the ArC rule: eligible iff (no constructor-shaped member with
-parameters — implicit or explicit no-arg) OR (≥1 ctor carrying a
-canonical `@Inject`) OR (exactly 1 ctor, unannotated). Consulted in
+apply the ArC rule: eligible iff (NO declared constructors — the
+implicit no-arg — OR a declared NO-ARG constructor, which wins even
+beside parameterized overloads; #357 round-5 correction, thread
+4993905313: the former "no constructor-shaped member with parameters"
+wording wrongly failed the no-arg+parameterized shape that the probes
+below and the k345 NoArgPlusPlain345 cell pin as ADMITTED) OR (≥1
+ctor carrying a canonical `@Inject`) OR (exactly 1 ctor,
+unannotated). Consulted in
 `producerEvidenceOwners` after the veto gate, before the add.
 **Probes (RED cells):** two parameterized ctors, neither `@Inject` →
 owner not admitted (its `@Inject` members do not mint); implicit no-arg
@@ -979,8 +984,14 @@ Self-review findings (all folded):
    fix is a site where the qualified spelling was never the canonical
    annotation (javac binds it to the member type): ArcVetoScanning's
    qualified arm, the registry's surface rows, the Spring stereotype
-   wrapper, the value collectors. All flips are decline-direction.
-   Existing PIN cells are unaffected unless a fixture declares a
+   wrapper, the value collectors. All flips are decline-direction
+   EXCEPT the VETO arm (#357 round-5 correction, thread 4993905318):
+   there a qualified `@VetoedProducer` resolving to a member type
+   removes a FALSE veto — a valid producer can now GRANT evidence —
+   an admission-direction flip, and the correct one (javac binds the
+   qualified spelling to the member type; the method was never
+   canonically vetoed). Existing PIN cells are unaffected unless a
+   fixture declares a
    top-level/member type named `jakarta`/`javax`/`org`/`io` (none does
    — the K-cell fixtures are name-suffixed; the gates watch).
 6. Verdict: the map holds a row for every discrete requirement in both
