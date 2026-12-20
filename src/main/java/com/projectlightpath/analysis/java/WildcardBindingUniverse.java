@@ -2306,7 +2306,18 @@ final class WildcardBindingUniverse {
    * The bounded modifier PREFIX before a declaration start (the
    * round-10/12 receipt: the modifiers live before the class
    * keyword; headerAtDeclaration never sees them). Offset-preserving
-   * on the structural source.
+   * on the structural source. The boundary set is the STRUCTURAL
+   * delimiters ONLY (`}`, `{`, `;`) — the newline candidate was
+   * DROPPED (CodeRabbit round 1 on #365): a legal modifier may span
+   * a line break (`final\nclass X` compiles, the probes18 receipt),
+   * and the newline boundary dropped it (the inferred sweep
+   * abstained the legal hierarchy). The previous declaration's own
+   * closing brace bounds its modifiers, so no bleed
+   * (`final class Foo{} class Bar{}` reads Bar's window as the
+   * blank inter-declaration span, the probes18 control); a
+   * string-literal delimiter inside the window cuts it early
+   * (under-capture, the safe direction — the callers mask literals
+   * only AFTER the window is taken).
    */
   private static String declarationPrefix(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
@@ -2314,8 +2325,7 @@ final class WildcardBindingUniverse {
     int boundary = Math.max(
         source.lastIndexOf('}', declarationStart),
         Math.max(source.lastIndexOf('{', declarationStart),
-            Math.max(source.lastIndexOf(';', declarationStart),
-                source.lastIndexOf('\n', declarationStart))));
+            source.lastIndexOf(';', declarationStart)));
     return source.substring(boundary + 1, declarationStart);
   }
 
