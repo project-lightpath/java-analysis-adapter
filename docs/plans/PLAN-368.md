@@ -192,34 +192,29 @@ literal-`$` cell), member-shadow render pair (the index's dotted-form +
 nesting-path facts; cell re-probe). NOT closed (documented, kept): the
 parse-error-unit semantics question (§8 R3) and whatever §8 R1 rules out.
 
-## 8. Open rulings needed from the owner
+## 8. Owner rulings (jordigilh, 2026-12-20 — ALL RULED)
 
-- **R1 — JDK strategy for the in-process parse.** The adapter-test lane runs
-  under JDK 17, where compact units are `ERRONEOUS` (probe fact 4). Options:
-  (a) parse under the lane JVM; compact-unit shapes ride the existing
-  java25-lane discipline (a second index pass under the pinned JDK 25,
-  mirroring the coverage lane's two-invocation design); (b) parse everything
-  under a pinned JDK 25 in-process (release 25 accepts all earlier syntax —
-  but that puts a JDK-25 dependency on the 17 lane). Recommendation: (a).
-- **R2 — sequencing vs #363.** The issue says the migration lands AFTER #363
-  merges. #363 has no PR yet. This plan's pre-implementation phases are
-  complete; implementation is parked until the owner confirms (wait for
-  #363's merge and rebase, or reorder).
-- **R3 — parse-error units.** The text layer produces answers for files
-  javac cannot parse (unbalanced parens: mask decline). Options: (a) preserve
-  the current declines exactly (decline-direction, no new diagnostics);
-  (b) fail-closed with a diagnostic — but diagnostics are SCAN-GLOBAL (a
-  certainty downgrade for the whole scan, not one file). Recommendation: (a)
-  for this migration; (b) only as a separate owner-ruled change.
+- **R1 — JDK strategy: RULED (a).** Parse under the lane JVM (JDK 17);
+  compact-unit shapes ride the existing java25-lane discipline (the index
+  pass under the pinned JDK 25, mirroring the coverage lane's
+  two-invocation design).
+- **R2 — sequencing vs #363: RULED "wait".** Implementation starts only
+  after #363 merges; the branch then rebases onto the post-#363 main and the
+  census/compile-dependency closure (§2) is re-verified against the merged
+  tree before item 1. Pre-implementation phases (this document, probe
+  receipts, adversarial plan review) proceed now.
+- **R3 — parse-error units: RULED "preserve declines".** Files javac cannot
+  parse keep the current text-layer declines exactly; NO new scan-global
+  diagnostics in this migration (the fail-closed-with-diagnostic option is a
+  separate owner-ruled change if ever wanted).
 - **R4 — retained textual sites.** If any census site proves cheaper to keep
-  textual (e.g. `commentStrippedPrefix` where the tree already answers), the
-  per-site owner receipt the ruling requires will be requested explicitly
-  rather than assumed.
+  textual, the per-site owner receipt the ruling requires will be requested
+  explicitly rather than assumed.
 
 ## 9. Sequencing
 
 Pre-implementation (this document, the probe receipts, the adversarial plan
-review) — done now, no conflict with #363. Implementation phases start only
-after R2 is ruled; if "after #363", the branch rebases onto the post-#363
-main and the census/compile-dependency closure (§2) is re-verified against
-the merged tree before item 1.
+review) — done now, no conflict with #363. Implementation is PARKED per the
+R2 ruling: it starts only after #363 merges; the branch rebases onto the
+post-#363 main and the census/compile-dependency closure (§2) is re-verified
+against the merged tree before item 1.
