@@ -481,32 +481,21 @@ final class WildcardBindingUniverse {
       String simpleName) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, level));
-    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
-    boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
-        >= 0;
-    if (extendsIndex < 0) {
-      return implementsClause
-          ? WildcardBindingResolution.Verdict.UNPROVABLE
-          : null;
+    // The shared extends-clause prologue (the PMD-forced extraction —
+    // behavior identical, shared with the enclosing consult).
+    ExtendsClause clause = extendsClauseOf(header);
+    if (!clause.present()) {
+      return clause.implementsClause()
+          ? WildcardBindingResolution.Verdict.UNPROVABLE : null;
     }
-    int end = clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      // The malformed order (clauseEnd's -1) or an empty slice: the
-      // clause is UNPARSEABLE — never a fabricated "no hierarchy"
-      // clear (R10-8) and never a negative-width substring (the
-      // fresh-eyes round's crash probe).
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty()) {
+    if (clause.names().isEmpty()) {
       // R10-8: an extends clause that slices to NO name (the
       // positional permits boundary, a malformed clause) is
       // UNPARSEABLE — never a fabricated "no hierarchy" clear.
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    return firstNameVerdict(scanner, file, level, names, implementsClause,
-        simpleName);
+    return firstNameVerdict(scanner, file, level, clause.names(),
+        clause.implementsClause(), simpleName);
   }
 
   /**
@@ -544,43 +533,10 @@ final class WildcardBindingUniverse {
     if (cyclicPairWithOccurrence(file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    // The KIND gate at the WALK (CodeRabbit round 7 on #349): the
-    // member/inherited/own-name consults resolve targets with no kind
-    // check — an INTERFACE member resolved for a CLASS occurrence's
-    // extends clause is error-typed ("no interface expected here",
-    // the same pairing rule as the rung's gate); an unresolvable
-    // occurrence level abstains.
-    List<SourceMetadataScannerState.TypeInfo> walkOccurrenceChain =
-        declarationChain(scanner, file, level);
-    if (walkOccurrenceChain.isEmpty()
-        || !compatibleSuperclassKind(walkOccurrenceChain.get(0).kind(),
-            typeKind(resolved))) {
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    // The SEALED-PERMITS gate (CodeRabbit round 7 on #349): a sealed
-    // superclass whose permits clause does not list the occurrence
-    // level is error-typed ("class is not allowed to extend sealed
-    // class ... as it is not listed in its permits clause", the
-    // r7-2 receipt; the permitted shape compiles, the r7-3
-    // receipt). The permits check rides the positionally-read
-    // header; the non-sealed and final-superclass shapes are legal
-    // (no permits clause) and never abstain.
-    if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
-      return WildcardBindingResolution.Verdict.UNPROVABLE;
-    }
-    // The #351 item-5 NON-SEALED gate: an occurrence carrying
-    // `non-sealed` over a superclass that is NOT sealed is
-    // error-typed (the R351-5 receipt: "non-sealed modifier not
-    // allowed here — does not have any sealed supertypes"). RESIDUAL
-    // (registered on #264): the check consults the EXTENDS target
-    // only — the legal `non-sealed class C extends OrdinaryBase
-    // implements SealedInterface` (non-sealed satisfied by a sealed
-    // superINTERFACE) over-declines; the implements clause is not
-    // parsed at this edge today.
-    if (extendingDeclarationIsNonSealed(file, level)
-        && !superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(resolved.file(),
-                resolved.declarationStart())))) {
+    // The KIND, SEALED-PERMITS, and NON-SEALED gates at the walk edge
+    // (the PMD-forced extraction — behavior identical, shared with
+    // the enclosing edge; placement documented per AGENTS).
+    if (!edgeKindPermitsAdmit(scanner, file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
@@ -1449,6 +1405,37 @@ final class WildcardBindingUniverse {
     return count > 1;
   }
 
+  /** One extends-clause parse: presence, implements co-clause, names. */
+  private record ExtendsClause(
+      boolean present, boolean implementsClause, List<String> names) {}
+
+  /**
+   * The extends-clause parse shared by the walk entry and the
+   * enclosing consult (the PMD-forced extraction — behavior
+   * identical): an ABSENT clause (present=false) with the implements
+   * flag rides to the caller's continue-or-abstain choice; a
+   * MALFORMED order or an empty slice parses present with NO names
+   * (the UNIFORM empty-slice rule, PLAN-319 §2.3 — never a
+   * fabricated "no hierarchy" clear); multi-name clauses flow
+   * through with every name (the caller's set-beyond-first-name
+   * abstention governs).
+   */
+  private static ExtendsClause extendsClauseOf(String header) {
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
+        >= 0;
+    if (extendsIndex < 0) {
+      return new ExtendsClause(false, implementsClause, List.of());
+    }
+    int end = clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return new ExtendsClause(true, implementsClause, List.of());
+    }
+    return new ExtendsClause(true, implementsClause,
+        SourceMetadataScanner.typeNames(
+            header.substring(extendsIndex + "extends".length(), end)));
+  }
+
   /**
    * The ENCLOSING level's single-level inherited member of the
    * spelling (P8/P11b): the enclosing level's superclass is resolved
@@ -1469,58 +1456,40 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(file, enclosingDeclared));
-    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
-    boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
-        >= 0;
-    if (extendsIndex < 0) {
-      return implementsClause
+    // The shared extends-clause prologue (the PMD-forced extraction —
+    // behavior identical, shared with the walk entry; placement
+    // documented per AGENTS): an ABSENT clause continues when the
+    // header is implements-free; the empty/malformed/multi-name and
+    // implements-clause shapes all abstain (the UNIFORM empty-slice
+    // rule, PLAN-319 §2.3).
+    ExtendsClause clause = extendsClauseOf(header);
+    if (!clause.present()) {
+      return clause.implementsClause()
           ? TypeResolution.abstainOf() : TypeResolution.noneOf();
     }
-    int end = clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      // The malformed order (clauseEnd's -1) or an empty slice: the
-      // UNIFORM empty-slice rule abstains (PLAN-319 §2.3).
-      return TypeResolution.abstainOf();
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty()) {
-      return TypeResolution.abstainOf();
-    }
-    if (names.size() > 1 || implementsClause) {
+    if (clause.names().isEmpty() || clause.names().size() > 1
+        || clause.implementsClause()) {
       return TypeResolution.abstainOf();
     }
     TypeResolution superResolution = fullUniverseTypeFile(scanner, file,
-        enclosingDeclared, names.get(0), inProgress);
+        enclosingDeclared, clause.names().get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return TypeResolution.abstainOf();
     }
-    // The ENCLOSING-EDGE kind and sealed-permits gates (CodeRabbit
-    // round 8 on #349): the enclosing level's superclass edge obeys
-    // the same rules as the walk's occurrence edge — an incompatible
-    // kind pairing, or a sealed superclass whose permits clause does
-    // not list the ENCLOSING level, makes the enclosing hierarchy
-    // error-typed and the inherited member unverifiable.
-    if (!compatibleSuperclassKind(
-            declarationKind(file, enclosingDeclared),
-            typeKind(superResolution.resolved()))
-        || !sealedPermitsOccurrence(scanner, file, enclosingDeclared,
-            superResolution.resolved())) {
-      return TypeResolution.abstainOf();
-    }
-    // The #351 item-5 NON-SEALED gate at the ENCLOSING edge: the
-    // enclosing level carrying `non-sealed` over a non-sealed
-    // superclass makes the enclosing hierarchy error-typed (the
-    // R351-5 receipt) — the inherited member is unverifiable. Same
-    // registered residual as the walk edge (the sealed-superinterface
-    // satisfaction is invisible at this edge).
-    if (extendingDeclarationIsNonSealed(file, enclosingDeclared)
-        && !superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
-            declarationPrefix(superResolution.resolved().file(),
-                superResolution.resolved().declarationStart())))) {
-      return TypeResolution.abstainOf();
-    }
     ResolvedType resolved = superResolution.resolved();
+    // The ENCLOSING-EDGE kind and sealed-permits gates (CodeRabbit
+    // round 8 on #349) plus the #351 item-5 non-sealed gate: the
+    // enclosing level's superclass edge obeys the same rules as the
+    // walk's occurrence edge — an incompatible kind pairing, a sealed
+    // superclass whose permits clause does not list the ENCLOSING
+    // level, or a non-sealed enclosing level over a non-sealed
+    // superclass, makes the enclosing hierarchy error-typed and the
+    // inherited member unverifiable (the PMD-forced extraction —
+    // behavior identical, shared with the walk edge).
+    if (!edgeKindPermitsAdmit(scanner, file, enclosingDeclared,
+        resolved)) {
+      return TypeResolution.abstainOf();
+    }
     List<SourceMetadataScannerState.TypeInfo> members =
         directMembersOf(resolved.file(), resolved.declaredName(),
             resolved.declarationStart(), spelling);
@@ -1830,15 +1799,16 @@ final class WildcardBindingUniverse {
                   resolved.declarationStart())))) {
         return true;
       }
-      // CodeRabbit round 13: the inferred permits admit only
-      // CANONICAL subclasses — the extending declaration must carry
-      // the sealed-hierarchy modifier (the r13-a receipt: "sealed,
-      // non-sealed or final modifiers expected") and must not be
-      // local or LOCALLY ENCLOSED (the r13-c receipt: a member of a
-      // local class has no canonical name — "local classes must not
-      // extend sealed classes").
-      return extendingDeclarationHasSealedModifier(file, level)
-          && !extendingDeclarationIsLocallyEnclosed(file, level);
+      // CodeRabbit round 13 + the #351 item-1 sweep: the inferred
+      // permits admit only CANONICAL subclasses — the extending
+      // declaration must carry the sealed-hierarchy modifier (the
+      // r13-a receipt: "sealed, non-sealed or final modifiers
+      // expected") and must not be local or LOCALLY ENCLOSED (the
+      // r13-c receipt: a member of a local class has no canonical
+      // name), and EVERY other same-CU canonical direct subtype is
+      // validated the same way (the R351-1 receipt: a plain sibling
+      // errors the whole hierarchy).
+      return inferredPermitsAdmit(scanner, file, level, resolved);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
@@ -1862,7 +1832,248 @@ final class WildcardBindingUniverse {
       return false;
     }
     return permitsListAdmits(scanner, superHeader, permitsIndex, close,
-        level, file, resolved);
+        level, file, resolved)
+        && explicitPermitsCoverSiblings(file, level, resolved,
+            superHeader, permitsIndex, close);
+  }
+
+  /**
+   * The #351 item-1 EXPLICIT-branch reverse check: every same-CU
+   * canonical direct subtype must be LISTED — JLS 8.1.6 is
+   * bidirectional (javac rejects an unlisted extender: "class is not
+   * allowed to extend sealed class ... as it is not listed in its
+   * permits clause"). The sibling enumeration mirrors the inferred
+   * sweep: local/anonymous-contained namers reject regardless of
+   * listing (the r11-2/r13-c bars), kind-ILLEGAL namers reject (the
+   * R351-F5 pairing), and every LEGAL namer must be admitted by some
+   * entry (`permitsEntryMatches`).
+   */
+  private static boolean explicitPermitsCoverSiblings(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      String superHeader,
+      int permitsIndex,
+      int close) {
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    String pkg = file.packageName();
+    String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
+    List<String> enclosingRenders = enclosingRendersOf(resolved);
+    String superKind = typeKind(resolved);
+    int lastDelimiter = Math.max(
+        resolved.declaredName().lastIndexOf('$'),
+        resolved.declaredName().lastIndexOf('.'));
+    String superSimpleName =
+        resolved.declaredName().substring(lastDelimiter + 1);
+    String superDotted = resolved.declaredName().replace('$', '.');
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == resolved.declarationStart()
+          || SourceMetadataScanner.typeContaining(file, type.start())
+              .equals(level)) {
+        continue;
+      }
+      SiblingNaming naming = siblingNamingKind(file, type, superKind,
+          superSimpleName, superDotted);
+      if (naming == SiblingNaming.NONE) {
+        continue;
+      }
+      if (locallyEnclosed(file, type)
+          || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+              file, type.start()) != null
+          || naming == SiblingNaming.ILLEGAL) {
+        return false;
+      }
+      String render = SourceMetadataScanner.typeContaining(file,
+          type.start());
+      boolean listed = permitted.stream().anyMatch(
+          entry -> permitsEntryMatches(render, packagePrefix,
+              enclosingRenders, entry));
+      if (!listed) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The enclosing-declaration renders of one resolved superclass (the
+   * member-entry resolution readings; the PMD-forced extraction from
+   * {@link #permitsListAdmits} — behavior identical).
+   */
+  private static List<String> enclosingRendersOf(ResolvedType resolved) {
+    List<String> enclosingRenders = new ArrayList<>();
+    enclosingRenders.add(SourceMetadataScanner.typeContaining(
+        resolved.file(), resolved.declarationStart()));
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() < resolved.declarationStart()
+          && resolved.declarationStart() < type.end()) {
+        enclosingRenders.add(
+            SourceMetadataScanner.typeContaining(resolved.file(),
+                type.start()));
+      }
+    }
+    return enclosingRenders;
+  }
+
+  /**
+   * The shared edge gates (the PMD-forced extraction from the walk
+   * edge's {@code firstNameVerdict} and the enclosing edge's {@code
+   * enclosingInheritedScopeType} — behavior identical): the KIND
+   * pairing (an unresolvable occurrence level, or a
+   * class/interface pairing javac rejects — CodeRabbit round 5/7 on
+   * #349), the SEALED-PERMITS admission (round 7 — a sealed
+   * superclass whose permits clause does not list the occurrence
+   * level), and the #351 item-5 NON-SEALED gate (an occurrence
+   * carrying `non-sealed` over a superclass that is NOT sealed — the
+   * R351-5 receipt). RESIDUAL (registered on #264): the non-sealed
+   * check consults the EXTENDS target only — the legal `non-sealed
+   * class C extends OrdinaryBase implements SealedInterface`
+   * (non-sealed satisfied by a sealed superINTERFACE) over-declines;
+   * the implements clause is not parsed at this edge today.
+   */
+  private static boolean edgeKindPermitsAdmit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain.isEmpty()
+        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+            typeKind(resolved))) {
+      return false;
+    }
+    if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
+      return false;
+    }
+    return !extendingDeclarationIsNonSealed(file, level)
+        || superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(resolved.file(),
+                resolved.declarationStart())));
+  }
+
+  /**
+   * The #351 item-1 INFERRED-PERMITS SWEEP: a permits-omitting sealed
+   * superclass admits the occurrence only when EVERY same-CU
+   * canonical direct subtype is legal — the occurrence carries the
+   * sealed-hierarchy modifier and is not locally enclosed (the
+   * r13-a/r13-c receipts), and every OTHER same-CU declaration whose
+   * kind-compatible clause names the superclass (extends for a class
+   * superclass, implements for an interface one — the R351-1b
+   * receipt) carries its required modifier too (the R351-1 receipt:
+   * javac errors on the SIBLING), with the local/anonymous-contained
+   * subclasses rejecting regardless of modifier (the R351-F2
+   * receipt: "local classes must not extend sealed classes" — they
+   * have no canonical name, never excluded, always flipped on), the
+   * kind-inadmissible namings rejecting in both directions (the
+   * R351-F5 receipt: "interface expected here"), and the
+   * record/enum siblings exempt from the modifier (implicit final,
+   * the R351-F3 receipts). Name-matching over-approximates the
+   * inferred set (an extends of a same-named IMPORTED type counts
+   * too) — the safe direction, the registered #264 residual.
+   */
+  private static boolean inferredPermitsAdmit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved) {
+    if (!extendingDeclarationHasSealedModifier(file, level)
+        || extendingDeclarationIsLocallyEnclosed(file, level)) {
+      return false;
+    }
+    String superKind = typeKind(resolved);
+    int lastDelimiter = Math.max(
+        resolved.declaredName().lastIndexOf('$'),
+        resolved.declaredName().lastIndexOf('.'));
+    String superSimpleName =
+        resolved.declaredName().substring(lastDelimiter + 1);
+    String superDotted = resolved.declaredName().replace('$', '.');
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == resolved.declarationStart()
+          || SourceMetadataScanner.typeContaining(file, type.start())
+              .equals(level)) {
+        // The superclass itself; the occurrence (validated above).
+        continue;
+      }
+      SiblingNaming naming = siblingNamingKind(file, type, superKind,
+          superSimpleName, superDotted);
+      if (naming == SiblingNaming.NONE) {
+        continue;
+      }
+      if (locallyEnclosed(file, type)
+          || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+              file, type.start()) != null) {
+        return false;
+      }
+      if (naming == SiblingNaming.ILLEGAL) {
+        return false;
+      }
+      if (!permitsEntryCarriesRequiredModifier(file, type)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** One sibling's clause naming of the sealed superclass. */
+  private enum SiblingNaming { NONE, LEGAL, ILLEGAL }
+
+  /**
+   * How one same-CU declaration's supertype clause names the sealed
+   * superclass, kind-paired both ways (the round-3 F5 rule): an
+   * INTERFACE sibling naming it in `extends` is LEGAL over an
+   * interface superclass and ILLEGAL over a class one ("interface
+   * expected here"); a CLASS sibling naming it in `extends` is LEGAL
+   * over a class superclass and ILLEGAL over an interface one ("no
+   * interface expected here"), and in `implements` the reverse; a
+   * RECORD/ENUM sibling behaves like a class for the pairing (it
+   * cannot `extends` a class at all — javac parse error — so the
+   * extends naming over a class superclass is ILLEGAL) but is
+   * modifier-exempt (implicit final, handled by the caller). An
+   * ANNOTATION type never names a superclass (NONE).
+   */
+  private static SiblingNaming siblingNamingKind(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      String superKind, String superSimpleName, String superDotted) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(file, type.start())));
+    boolean superIsInterface = "interface".equals(superKind);
+    if ("interface".equals(type.kind())) {
+      if (namesInClause(header, "extends", superSimpleName,
+          superDotted)) {
+        return superIsInterface
+            ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
+      }
+      return SiblingNaming.NONE;
+    }
+    if (!"class".equals(type.kind())
+        && !"record".equals(type.kind())
+        && !"enum".equals(type.kind())) {
+      return SiblingNaming.NONE;
+    }
+    boolean implicitFinal =
+        "record".equals(type.kind()) || "enum".equals(type.kind());
+    if (superIsInterface) {
+      if (namesInClause(header, "extends", superSimpleName,
+          superDotted)) {
+        return SiblingNaming.ILLEGAL;
+      }
+      return namesInClause(header, "implements", superSimpleName,
+          superDotted) ? SiblingNaming.LEGAL : SiblingNaming.NONE;
+    }
+    if (namesInClause(header, "extends", superSimpleName,
+        superDotted)) {
+      return implicitFinal
+          ? SiblingNaming.ILLEGAL : SiblingNaming.LEGAL;
+    }
+    return namesInClause(header, "implements", superSimpleName,
+        superDotted) ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
   }
 
   /**
@@ -1882,19 +2093,7 @@ final class WildcardBindingUniverse {
         superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
-    String baseRender = SourceMetadataScanner.typeContaining(
-        resolved.file(), resolved.declarationStart());
-    List<String> enclosingRenders = new ArrayList<>();
-    enclosingRenders.add(baseRender);
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
-      if (type.start() < resolved.declarationStart()
-          && resolved.declarationStart() < type.end()) {
-        enclosingRenders.add(
-            SourceMetadataScanner.typeContaining(resolved.file(),
-                type.start()));
-      }
-    }
+    List<String> enclosingRenders = enclosingRendersOf(resolved);
     Set<String> resolvedCandidates = new HashSet<>();
     boolean anyMatch = false;
     for (String entry : permitted) {
@@ -2386,19 +2585,6 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(matches.get(0));
-  }
-
-  /** The declared kind of a level's declaration (by its render). */
-  private static String declarationKind(
-      SourceMetadataScannerState.SourceFile file, String level) {
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (SourceMetadataScanner.typeContaining(file, type.start())
-          .equals(level)) {
-        return type.kind();
-      }
-    }
-    return "";
   }
 
   /** The declared kind of one resolved type's declaration. */

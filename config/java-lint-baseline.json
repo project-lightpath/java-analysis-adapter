@@ -173,13 +173,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b9a9b7950ee0cdc7bf7926619602c2d61ee986b4066f2cd7d2263bde310e150f",
-        "rationale": "#319/#349/#351-PR1 (value drift, refreshed after the #351 item-2/3/4/6 gates landed with the PMD-forced extractions): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates \u2014 one seam, reviewed at WMC=396 after the permitsEntryCarriesRequiredModifier/malformedPermitsFollower extractions."
+        "fingerprint": "9d153c6d4652cb5d315ddde4e330b81f406bd339017297f938acea7e2452c04b",
+        "rationale": "#319/#349/#351-PR1 (value drift, refreshed after the #351 item-1/5 gates landed with the shared edgeKindPermitsAdmit/extendsClauseOf extractions): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate) \u2014 one seam, reviewed at WMC=433."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "90e8cd4e090c55047c3083fdd00a79a0aa79eb7b5f10b8cc8c3b69a7b1ef6f1e",
-        "rationale": "#319/#349/#351-PR1 (value drift, refreshed after the #351 item-2/3/4/6 gates landed with the PMD-forced extractions): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates \u2014 one seam, reviewed at total CC=396 after the permitsEntryCarriesRequiredModifier/malformedPermitsFollower extractions."
+        "fingerprint": "f46c0b2d6f64a3542b4ba7085a43e39b5b194833ef9a443cf778d94658b75b58",
+        "rationale": "#319/#349/#351-PR1 (value drift, refreshed after the #351 item-1/5 gates landed with the shared edgeKindPermitsAdmit/extendsClauseOf extractions): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate) \u2014 one seam, reviewed at total CC=433."
       }
     ],
     "includeTests": false,
