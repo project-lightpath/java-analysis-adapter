@@ -1,0 +1,1073 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Issue #321 — T-6's acceptance cells for the QUALIFIED-spelling
+ * head qualification (PLAN-321 §3 Q1-Q8/Q17/Q18): the
+ * {@code indexOf('.') >= 0} interim abstain in
+ * {@code WildcardBindingUniverse.fullUniverseTypeFileInner} is
+ * replaced by the JLS 6.5.2 ladder — the head resolves as a type
+ * in scope (the landed simple-spelling rungs, the M2 propagation
+ * rule: only {@code noneOf()} proceeds, any abstention
+ * terminates), then the TYPE-IMPORT-ON-DEMAND candidates with the
+ * accessibility gate (7.5.2, the whole dotted package captured by
+ * the tier's own {@code onDemandImportedPackages} view), then the
+ * package reading (the {@code resolveDottedDistinct} tri-state:
+ * duplicates abstain BEFORE any binary consult, R19-1/R21-5; a
+ * declared-binary head abstains present-but-unenumerable); the
+ * tail walks DIRECT member types positionally. The dotted form is
+ * STRUCTURAL: the package verbatim, only nesting joins convert, a
+ * literal {@code $} in one identifier never converts (the P18
+ * receipt), and the R20-2 reverse collision discriminates
+ * positionally — the source-spelling match is the DOTTED FORM
+ * ONLY; internal binary-name lookups never route through it.
+ *
+ * <p>CHANNEL DISCIPLINE: every cell asserts at the
+ * {@code fullUniverseTypeFile} SEAM (the {@code TypeResolution}
+ * tri-state — hit identity, abstain, or provable none; the seam
+ * has NO reason channel, the PLAN-321 §10 R3-1 receipt). The
+ * javac ground truth is probed separately (P-q1..P-q12, the
+ * pinned 17.0.21.1+2) — never dispositioned by inspection.
+ *
+ * <p>Every cell is deterministic and fires under any user. Zero
+ * edits to existing cells; the PLAN-321 §3 sanctioned inventory
+ * is receipted in the GREEN commits.
+ */
+final class WildcardQualifiedNameResolutionTest {
+
+  @TempDir
+  Path temp;
+
+  // ------------------------------------------------------------------
+  // The seam harness (the PLAN-346 cell-7/8 pattern).
+  // ------------------------------------------------------------------
+
+  private SourceMetadataScanner scanner(String id, Path sourceRoot) {
+    return WildcardTestHarness.scanner(id, sourceRoot, temp);
+  }
+
+  /** The scanner with planted binary inputs (the T-2 seam pattern). */
+  private SourceMetadataScanner binaryScanner(
+      String id, Path sourceRoot, Path applicationClasses,
+      List<Path> dependencies) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(applicationClasses)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    if (dependencies != null) {
+      builder.dependencyClasspath(dependencies);
+    }
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  private SourceMetadataScannerState.SourceFile file(
+      SourceMetadataScanner scanner, String owner) {
+    return scanner.sourceFile(owner).orElseThrow();
+  }
+
+  private Path root(String name) {
+    return temp.resolve(name + "/src/main/java");
+  }
+
+  /** The HIT assertion: the resolution's declared identity. */
+  private static String hit(SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String level,
+      String spelling) {
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, level, spelling);
+    Assertions.assertFalse(resolution.abstain(),
+        "expected a HIT, got the abstention, for level=" + level
+            + " spelling=" + spelling);
+    Assertions.assertNotNull(resolution.resolved(),
+        "expected a HIT, got noneOf, for level=" + level
+            + " spelling=" + spelling);
+    return resolution.resolved().declaredName();
+  }
+
+  /** The ABSTAIN assertion (fail-closed, never a fabricated binding). */
+  private static void abstains(SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String level,
+      String spelling) {
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, level, spelling);
+    Assertions.assertTrue(resolution.abstain(),
+        "expected the ABSTENTION, got " + (resolution.resolved() != null
+            ? "the hit " + resolution.resolved().declaredName()
+                : "noneOf")
+            + ", for level=" + level + " spelling=" + spelling);
+  }
+
+  /** The provable-MISS assertion (healthy universe, the R3-1 seam pin). */
+  private static void none(SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String level,
+      String spelling) {
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, level, spelling);
+    Assertions.assertFalse(resolution.abstain(),
+        "expected the provable miss, got the abstention, for level="
+            + level + " spelling=" + spelling);
+    Assertions.assertNull(resolution.resolved(),
+        "expected the provable miss, got the hit "
+            + resolution.resolved().declaredName()
+            + ", for level=" + level + " spelling=" + spelling);
+  }
+
+  // ------------------------------------------------------------------
+  // Q1 — the imported-qualifier pair.
+  // ------------------------------------------------------------------
+
+  /**
+   * Q1a (RED on main): the head via a single-type import, the tail a
+   * direct member — the HIT pins the tail's `$`-form identity
+   * (javac binds other/Outer$Base, P-q1).
+   */
+  @Test
+  void importedQualifierPairHeadResolves() throws IOException {
+    Path root = root("q1-single-type");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q1-single-type", root);
+    Assertions.assertEquals("other.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the single-type-import head resolves and the tail walks the"
+            + " direct member — the `$`-form identity (P-q1)");
+  }
+
+  /**
+   * Q1b (RED on main): the head via a single-STATIC TYPE import (the
+   * T-5 kind consult feeding the head, P-k5's family).
+   */
+  @Test
+  void singleStaticTypeImportHead() throws IOException {
+    Path root = root("q1-static-type");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  public static class Outer {\n"
+            + "    public static class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import static other.Holder.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q1-static-type", root);
+    Assertions.assertEquals("other.Holder$Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the single-static TYPE import head resolves above the"
+            + " same-package decoy (P-k5) and the tail walks");
+  }
+
+  // ------------------------------------------------------------------
+  // Q2 — the lexical/same-CU head family.
+  // ------------------------------------------------------------------
+
+  /** Q2a (RED on main): the head as an enclosing-level member type. */
+  @Test
+  void lexicalHeadMemberResolves() throws IOException {
+    Path root = root("q2-lexical");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  public static class Outer {\n"
+            + "    public static class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  public class In extends Outer.Base {\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q2-lexical", root);
+    Assertions.assertEquals("demo.Usage$Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage$In"), "demo.Usage$In",
+            "Outer.Base"),
+        "the enclosing level's member type head resolves through the"
+            + " lexical rung and the tail walks");
+  }
+
+  /** Q2b (RED on main): the head as a same-CU top-level type (#346). */
+  @Test
+  void sameCompilationUnitHeadResolves() throws IOException {
+    Path root = root("q2-samecu");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n"
+            + "class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q2-samecu", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the same-CU top-level head resolves (#346 rung) and the"
+            + " tail walks");
+  }
+
+  /**
+   * Q2c (pin): a BLOCK-LOCAL head shadows the candidates below the
+   * inner level — the lexical abstention carries into the qualified
+   * path (never a package-reading fallback over the shadow).
+   */
+  @Test
+  void blockLocalHeadAbstains() throws IOException {
+    Path root = root("q2-block-local");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage {\n"
+            + "  void m() {\n"
+            + "    class Outer {\n"
+            + "    }\n"
+            + "    class In extends Outer.Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q2-block-local", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  /**
+   * Q2d (RED on main): the head as an INHERITED member of an
+   * enclosing level (the m9 interaction cell — the lexical rung's
+   * single-level inherited consult feeding the qualification).
+   */
+  @Test
+  void inheritedHeadResolves() throws IOException {
+    Path root = root("q2-inherited");
+    write(root, "demo/Sup.java",
+        "package demo;\n"
+            + "public class Sup {\n"
+            + "  public static class Outer {\n"
+            + "    public static class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Sup {\n"
+            + "  public class In extends Outer.Base {\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q2-inherited", root);
+    Assertions.assertEquals("demo.Sup$Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage$In"), "demo.Usage$In",
+            "Outer.Base"),
+        "the enclosing level's INHERITED member head resolves"
+            + " (single-level walk) and the tail walks");
+  }
+
+  // ------------------------------------------------------------------
+  // Q3 — the same-package head family.
+  // ------------------------------------------------------------------
+
+  /** Q3a (RED on main): the unique same-package head. */
+  @Test
+  void samePackageHeadUnique() throws IOException {
+    Path root = root("q3-unique");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-unique", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the unique same-package head resolves (R11-2 count) and the"
+            + " tail walks");
+  }
+
+  /**
+   * Q3b (pin): TWO same-package heads in different files — the javac
+   * ambiguity abstains BEFORE the tail walk (the R11-2 count
+   * discipline carried into the qualified path).
+   */
+  @Test
+  void samePackageHeadAmbiguityAbstains() throws IOException {
+    Path root = root("q3-ambiguity");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Second.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-ambiguity", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  // ------------------------------------------------------------------
+  // Q4 — the on-demand head family.
+  // ------------------------------------------------------------------
+
+  /** Q4a (RED on main): the multi-segment on-demand head. */
+  @Test
+  void onDemandHeadMultiSegment() throws IOException {
+    Path root = root("q4-multi");
+    write(root, "a/b/Head.java",
+        "package a.b;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-multi", root);
+    Assertions.assertEquals("a.b.Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the on-demand-imported head (the whole dotted package"
+            + " captured) resolves and the tail walks (P-q5)");
+  }
+
+  /**
+   * Q4b (pin): the PACKAGE-PRIVATE head cross-package — the
+   * accessibility gate abstains (javac errors the use, P-q3).
+   */
+  @Test
+  void onDemandHeadPackagePrivateAbstains() throws IOException {
+    Path root = root("q4-private");
+    write(root, "a/b/Head.java",
+        "package a.b;\n"
+            + "class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-private", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * Q4c (pin): the DECLARED-BINARY head — the package resolves, the
+   * type exists only as a classfile ⇒ present-but-unenumerable
+   * (the tail cannot be walked).
+   */
+  @Test
+  void onDemandHeadBinaryAbstains() throws IOException {
+    Path root = root("q4-binary");
+    Path classes = temp.resolve("q4-binary/classes");
+    Files.createDirectories(classes.resolve("a/b"));
+    Files.writeString(classes.resolve("a/b/Head.class"), "stub");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        binaryScanner("q4-binary", root, classes, null);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * Q4d (pin): TWO on-demand packages supplying DISTINCT heads —
+   * the javac ambiguity abstains (R21-5, before any binary
+   * consult).
+   */
+  @Test
+  void onDemandHeadAmbiguousAbstains() throws IOException {
+    Path root = root("q4-ambiguous");
+    write(root, "a/b/Head.java",
+        "package a.b;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "c/d/Head.java",
+        "package c.d;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.b.*;\n"
+            + "import c.d.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-ambiguous", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * Q18a (pin): the DUPLICATE-ACROSS-FILES head — two files
+   * textually declaring the same dotted head inside one on-demand
+   * package: the count-exposing consult abstains, never reads the
+   * shape as a package miss (the N1 fold).
+   */
+  @Test
+  void onDemandHeadDuplicateAcrossFilesAbstains() throws IOException {
+    Path root = root("q4-duplicate");
+    write(root, "a/b/Head.java",
+        "package a.b;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "a/b/Second.java",
+        "package a.b;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-duplicate", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * Q18b (pin): the INTERFACE head — the receipted N8 divergence:
+   * `resolveSamePackageUnique`'s `compatibleSuperclassKind` pairs
+   * the HEAD against the occurrence level, so a legal interface
+   * head of a class extends clause ABSTAINS where javac resolves
+   * (P-q12 grounds the divergence; the safe direction).
+   */
+  @Test
+  void interfaceHeadKindGateDivergenceAbstains() throws IOException {
+    Path root = root("q4-interface");
+    write(root, "demo/Head.java",
+        "package demo;\n"
+            + "public interface Head {\n"
+            + "  public class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Head.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-interface", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Base");
+  }
+
+  // ------------------------------------------------------------------
+  // Q5 — the package reading.
+  // ------------------------------------------------------------------
+
+  /** Q5a (RED on main): the package-qualified full spelling. */
+  @Test
+  void packageReadingResolves() throws IOException {
+    Path root = root("q5-package");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-package", root);
+    Assertions.assertEquals("other.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "other.Outer.Base"),
+        "the package reading resolves the full dotted spelling"
+            + " (`resolveDottedDistinct`, the `$`-form discipline)");
+  }
+
+  /**
+   * Q5b (pin): the duplicate FULL spelling — two declarations
+   * rendering the same dotted form abstain (R19-1) BEFORE any
+   * binary consult.
+   */
+  @Test
+  void duplicateFullSpellingAbstains() throws IOException {
+    Path root = root("q5-duplicate");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Second.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-duplicate", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Outer.Base");
+  }
+
+  /**
+   * Q18c (pin): the R3-1 SEAM ordering pin — the duplicate full
+   * spelling under a HEALTHY universe with the binary provably
+   * ABSENT answers the ABSTENTION where the conflating
+   * implementation (duplicates ⇒ miss ⇒ binary ABSENT ⇒
+   * {@code noneOf()}) would answer the provable miss: the
+   * abstain-vs-none discrimination that exists at the seam.
+   */
+  @Test
+  void duplicateFullSpellingAbstainsBeforeBinaryLookup() throws IOException {
+    Path root = root("q5-ordering");
+    Path classes = temp.resolve("q5-ordering/absent-classes");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Second.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        binaryScanner("q5-ordering", root, classes, null);
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "other.Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "the duplicate abstains BEFORE the binary consult — the"
+            + " conflating implementation answers noneOf here"
+            + " (the R3-1 seam pin)");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * Q5c (pin): the BINARY-FOUND full spelling — a top-level
+   * classfile matching the package reading's type portion abstains
+   * present-but-unenumerable.
+   */
+  @Test
+  void packageReadingBinaryFoundAbstains() throws IOException {
+    Path root = root("q5-binary-found");
+    Path classes = temp.resolve("q5-binary-found/classes");
+    Files.createDirectories(classes.resolve("other"));
+    Files.writeString(classes.resolve("other/Remote.class"), "stub");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Remote {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        binaryScanner("q5-binary-found", root, classes, null);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Remote");
+  }
+
+  /**
+   * Q5d (pin): the UNREADABLE binary probe — a broken declared
+   * archive abstains (R10-7 — never prove over an unreadable
+   * lookup).
+   */
+  @Test
+  void packageReadingBinaryUnreadableAbstains() throws IOException {
+    Path root = root("q5-unreadable");
+    Files.createDirectories(temp.resolve("q5-unreadable"));
+    Path broken = temp.resolve("q5-unreadable/broken.jar");
+    Files.writeString(broken, "not a jar");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Remote {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        binaryScanner("q5-unreadable", root,
+            temp.resolve("q5-unreadable/absent-classes"),
+            List.of(broken));
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Remote");
+  }
+
+  /**
+   * Q5e (RED on main): the provable MISS — a healthy universe, the
+   * binary confirmed ABSENT: the miss is provable ({@code noneOf()},
+   * the M-2 analog; asserted at the SEAM per the i13 fold).
+   */
+  @Test
+  void packageReadingAbsentHealthyNone() throws IOException {
+    Path root = root("q5-absent");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Remote {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-absent", root);
+    none(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Remote");
+  }
+
+  /**
+   * Q5f (pin): the miss on an UNHEALTHY universe — a missing
+   * declared root can hide a declaration, so the miss is not
+   * provable and the resolution abstains (the M-2 discipline's
+   * package-reading arm).
+   */
+  @Test
+  void packageReadingAbsentUnhealthyAbstains() throws IOException {
+    Path root = root("q5-unhealthy");
+    Files.createDirectories(temp.resolve("q5-unhealthy"));
+    Path broken = temp.resolve("q5-unhealthy/broken.jar");
+    Files.writeString(broken, "not a jar");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Remote {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        binaryScanner("q5-unhealthy", root,
+            temp.resolve("q5-unhealthy/absent-classes"),
+            List.of(broken));
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Remote");
+  }
+
+  /**
+   * Q5g (pin, the M2 propagation rule): a HEAD whose (a) consult
+   * ABSTAINS (the N8 interface-head divergence) while the package
+   * reading WOULD hit — the whole resolution ABSTAINS, never a
+   * package-reading HIT over an abstaining head.
+   */
+  @Test
+  void headAbstainShortCircuitsPackageReading() throws IOException {
+    Path root = root("q5-shortcircuit");
+    write(root, "demo/Head.java",
+        "package demo;\n"
+            + "public interface Head {\n"
+            + "  public class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Head.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-shortcircuit", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Base");
+  }
+
+  // ------------------------------------------------------------------
+  // Q6 — the tail discipline.
+  // ------------------------------------------------------------------
+
+  /**
+   * Q6a (pin): the MISSING tail segment — the head resolves, the
+   * tail does not: the CU is error-typed at the extends clause
+   * (javac "cannot find symbol", P-q6) — ABSTAIN, never a miss.
+   */
+  @Test
+  void tailMissingAbstains() throws IOException {
+    Path root = root("q6-missing");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q6-missing", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  /**
+   * Q6b (pin): the tail through a LOCAL class — a member declared
+   * inside a method-local class of the head has NO canonical name
+   * (JLS 6.7) and the dotted spelling can never name it — ABSTAIN.
+   */
+  @Test
+  void tailThroughLocalAbstains() throws IOException {
+    Path root = root("q6-local");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public class Base {\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q6-local", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  /** Q6c (RED on main): the multi-level tail walk. */
+  @Test
+  void tailMultiLevelResolves() throws IOException {
+    Path root = root("q6-multi");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Mid {\n"
+            + "    public static class Leaf {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage extends Outer.Mid.Leaf {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q6-multi", root);
+    Assertions.assertEquals("other.Outer$Mid$Leaf",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Mid.Leaf"),
+        "each tail segment walks the DIRECT member of the previous"
+            + " level positionally");
+  }
+
+  /**
+   * Q6d (pin): the DIRECT-MEMBERSHIP collision — a method-local
+   * namesake inside the head never counts as the member (the #349
+   * positional discipline carried into the tail walk); the REAL
+   * member resolves.
+   */
+  @Test
+  void tailDirectMembershipCollision() throws IOException {
+    Path root = root("q6-collision");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "  void m() {\n"
+            + "    class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q6-collision", root);
+    Assertions.assertEquals("other.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the local's `$`-ordinal render never collides with the"
+            + " real member — the DIRECT-membership walk");
+  }
+
+  // ------------------------------------------------------------------
+  // Q7 — the literal-`$` family.
+  // ------------------------------------------------------------------
+
+  /**
+   * Q7a (RED on main): the literal-`$` PACKAGE — the directory
+   * `a$b` is the package `a$b`, preserved verbatim end-to-end
+   * (never `a.b`).
+   */
+  @Test
+  void literalDollarPackagePreserved() throws IOException {
+    Path root = root("q7-dollar-package");
+    write(root, "a$b/Head.java",
+        "package a$b;\n"
+            + "public class Head {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends a$b.Head {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q7-dollar-package", root);
+    Assertions.assertEquals("a$b.Head",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "a$b.Head"),
+        "the literal-`$` package is preserved verbatim — only the"
+            + " NESTING joins convert");
+  }
+
+  /**
+   * Q7b (RED on main): the literal-`$` SIMPLE spelling — a
+   * top-level `Outer$Base` is ONE identifier; the simple spelling
+   * resolves it through the same-package rung.
+   */
+  @Test
+  void literalDollarSimpleOnly() throws IOException {
+    Path root = root("q7-dollar-simple");
+    write(root, "demo/OuterBase.java",
+        "package demo;\n"
+            + "public class Outer$Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer$Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q7-dollar-simple", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer$Base"),
+        "the literal-`$` top-level name is one identifier — the"
+            + " simple spelling resolves it");
+  }
+
+  /**
+   * Q7c (pin, the P18 receipt): the DOTTED spelling NEVER names the
+   * literal-`$` top-level — `Outer.Base` misses where
+   * `Outer$Base` is declared (javac "cannot find symbol Outer";
+   * the `$`-form is internal, never a source-spelling match).
+   */
+  @Test
+  void p18DottedNeverNamesLiteralDollar() throws IOException {
+    Path root = root("q7-p18");
+    write(root, "demo/OuterBase.java",
+        "package demo;\n"
+            + "public class Outer$Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q7-p18", root);
+    none(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  /**
+   * Q7d (pin, the R20-2 reverse collision): a REAL nested
+   * `Outer.Base` beside a literal-`$` top-level `Outer$Base` —
+   * both render the `$`-form `demo.Outer$Base`, so the identity is
+   * POSITIONAL: the dotted spelling binds the NESTED declaration.
+   */
+  @Test
+  void r20ReverseCollisionBindsPositionally() throws IOException {
+    Path root = root("q7-r20");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Literal.java",
+        "package demo;\n"
+            + "public class Outer$Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q7-r20", root);
+    SourceMetadataScannerState.SourceFile usage =
+        file(scanner, "demo.Usage");
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, usage, "demo.Usage", "Outer.Base");
+    Assertions.assertFalse(resolution.abstain());
+    Assertions.assertNotNull(resolution.resolved());
+    // The NESTED Base sits positionally inside Outer's span; the
+    // literal-$ top-level sits in a DIFFERENT file — the resolved
+    // declaration's file is the discriminator.
+    Assertions.assertEquals("demo/Outer.java",
+        resolution.resolved().file().path().getFileName().toString(),
+        "the R20-2 reverse collision binds the NESTED declaration"
+            + " positionally — never the literal-`$` top-level");
+  }
+
+  // ------------------------------------------------------------------
+  // Q8 — the type-parameter head guard.
+  // ------------------------------------------------------------------
+
+  /**
+   * Q8 (pin): the head naming the level's OWN type parameter —
+   * `class U<T> extends T.Member` error-types the site (a type
+   * variable is not a qualifier, the CR-1 discipline carried into
+   * the qualified path) — ABSTAIN, never a package-reading HIT.
+   */
+  @Test
+  void typeParameterHeadAbstains() throws IOException {
+    Path root = root("q8-tp");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage<T> extends T.Member {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q8-tp", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "T.Member");
+  }
+
+  // ------------------------------------------------------------------
+  // Q17 — the interaction matrix (m9).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q17a (RED on main): the single-type-import head BEATS the
+   * on-demand head (JLS 6.4.1 — the (a)-beats-(b) precedence).
+   */
+  @Test
+  void singleTypeImportHeadBeatsOnDemandHead() throws IOException {
+    Path root = root("q17a-precedence");
+    write(root, "other/Head.java",
+        "package other;\n"
+            + "public class Head {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "a/b/Head.java",
+        "package a.b;\n"
+            + "public class Head {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Head;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Head.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q17a-precedence", root);
+    Assertions.assertEquals("other.Head$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Base"),
+        "the single-type import outranks the on-demand candidate"
+            + " (JLS 6.4.1)");
+  }
+
+  /**
+   * Q17b (pin): the head naming a TYPE AND a PACKAGE
+   * simultaneously — JLS 6.5.2's type-beats-package rule: the
+   * same-package type reading wins.
+   */
+  @Test
+  void headNamingTypeAndPackageBindsType() throws IOException {
+    Path root = root("q17b-type-beats-package");
+    write(root, "demo/Other.java",
+        "package demo;\n"
+            + "public class other {\n"
+            + "  public static class Head {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Head.java",
+        "package other;\n"
+            + "public class Head {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Head {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17b-type-beats-package", root);
+    Assertions.assertEquals("demo.other$Head",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "other.Head"),
+        "JLS 6.5.2: a TYPE head beats the package reading — the"
+            + " same-package class `other` binds, not the package");
+  }
+
+  /**
+   * Q17c (pin): the OWN package on-demand-imported beside a
+   * same-package head — the (a) same-package rung resolves the
+   * head (sound only under the M2 propagation rule: the on-demand
+   * consult never runs).
+   */
+  @Test
+  void ownPackageOnDemandWithSamePackageHead() throws IOException {
+    Path root = root("q17c-own-package");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "a/b/Outer.java",
+        "package a.b;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import demo.*;\n"
+            + "import a.b.*;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q17c-own-package", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the same-package head resolves at (a) — the on-demand"
+            + " candidates never run (M2)");
+  }
+}
