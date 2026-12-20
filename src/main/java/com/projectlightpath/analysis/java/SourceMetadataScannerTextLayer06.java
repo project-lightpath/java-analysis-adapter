@@ -97,9 +97,11 @@ static List<String> extractImportedNames(String source) {
     // normalizeAnnotationText strips them post-capture. NARROWING vs
     // the former \p{L}\p{N}_$\p{Sc}\p{M} superset: No (other numbers)
     // and Me (enclosing marks) drop out — never legal identifier
-    // parts, so such a line is a compile error anyway — the drop
-    // fails closed (the arbiter's unparsedImportMentions guard that
-    // formalizes this rides the S2b slice of the #352 split). `*`
+    // parts, so such a line is a compile error anyway — the drop now
+    // fails closed IN-TREE for the explicit-name and producer paths
+    // (the PR #366 CR1 malformed-visibility arm below; the arbiter's
+    // own unparsedImportMentions consult still rides the S2b slice of
+    // the #352 split for its lane). `*`
     // STAYS OUT of every segment class: the on-demand `.*` line fails
     // the `\s*;` tail exactly as before (an on-demand line must never
     // become an explicit import name), and
@@ -113,26 +115,41 @@ static List<String> extractImportedNames(String source) {
     while (matcher.find()) {
       result.add(SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1)));
     }
+    // PR #366 CR1 (thread 4994833894): the malformed-visibility arm —
+    // raw entries for malformed explicit lines (see TL05 for the
+    // receipts; dot-adjacent-only collapse, ignorables and
+    // intra-segment whitespace retained, never an FQN). Restores
+    // MAIN's visibility so every importedTypes consumer's
+    // emptiness/size semantics hold again.
+    result.addAll(SourceMetadataScannerTextLayer05.malformedImportEntries(
+        source, ON_DEMAND_IMPORT_LINE));
     return List.copyOf(result);
   }
 
+  /**
+   * The on-demand twin of the forward token scan (see
+   * extractImportedNames for the class receipts) — the segment classes
+   * carry `*` because the on-demand body REQUIRES it: the maximal
+   * capture spans the whole `package.*` body, validated by the
+   * required `;` and the endsWith(".*") check (an explicit import in
+   * the same capture is skipped, the pre-#300 semantics). Possessive
+   * segments + possessive inter-segment alternation, dot in NO
+   * segment class, unbounded repetitions — compact, spaced, and
+   * first-dot-spaced bodies of ANY dot count parse whole, and the
+   * failing match is linear (the tightDot spaced probes). Textually
+   * IDENTICAL to TL05's CDI_PRODUCER_IMPORT (the #302 D5 one-parser
+   * discipline; the identity is the drift receipt for the malformed
+   * arm's well-formedness test) and the well-formedness pattern the
+   * malformed-visibility arm consults (PR #366 CR1).
+   */
+  private static final Pattern ON_DEMAND_IMPORT_LINE = Pattern.compile(
+      "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
+          + "(?:\\s*+\\.\\s*+"
+          + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;");
+
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
-    Matcher matcher = Pattern.compile(// #340 CR3 (thread 4981861849): the
-    // on-demand twin of the forward token scan (see
-    // extractImportedNames for the class receipts) — the segment
-    // classes carry `*` because the on-demand body REQUIRES it: the
-    // maximal capture spans the whole `package.*` body, validated by
-    // the required `;` and the endsWith(".*") check (an explicit
-    // import in the same capture is skipped, the pre-#300 semantics).
-    // Possessive segments + possessive inter-segment alternation, dot
-    // in NO segment class, unbounded repetitions — compact, spaced,
-    // and first-dot-spaced bodies of ANY dot count parse whole, and
-    // the failing match is linear (the tightDot spaced probes).
-    "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
-        + "(?:\\s*+\\.\\s*+"
-        + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;")
-        .matcher(source);
+    Matcher matcher = ON_DEMAND_IMPORT_LINE.matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
       // REVIEW_300_01: the maximal capture includes the `.*` suffix;

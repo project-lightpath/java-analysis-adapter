@@ -73,6 +73,101 @@ static boolean importsCdiProducer(SourceFile file) {
       boolean explicitCdi, boolean explicitOther, boolean cdiWildcard) {}
 
   /**
+   * PR #366 CR1 (thread 4994833894): the loose import-line shape for
+   * the MALFORMED-visibility arm. Line-bounded body (`[^;\n]` — a
+   * missing-semicolon import followed by code is INVISIBLE here, a
+   * receipted S2b-arbiter residual), `\s+` after the keyword may cross
+   * newlines (legal `import\na.b;`), and STATIC lines are excluded
+   * (the T-5/#350 kind gate owns them). Linear by construction (a
+   * single greedy class plus a literal tail).
+   */
+  private static final Pattern LOOSE_IMPORT_LINE = Pattern.compile(
+      "(?m)\\bimport\\s+(?!static\\b)([^;\\n]*);");
+
+  /** The malformed-body charset filter (main-parity, see below). */
+  private static final Pattern MALFORMED_BODY_CHARS = Pattern.compile(
+      "[\\p{javaJavaIdentifierPart}.\\s]+");
+
+  /**
+   * PR #366 CR1 (thread 4994833894) — the malformed-explicit-import
+   * visibility arm. MAIN's dot-in-class capture saw a malformed
+   * explicit line such as {@code import foreign..Produces;} whole and
+   * armed the explicit-foreign refusal; the #340 forward token scan
+   * (dot in NO segment class) drops the line entirely, so a CDI
+   * wildcard could false-admit a producer on a non-compiling file
+   * (RED receipt: {@code demo.Host#make()} formed pre-fix; main
+   * declined). PLAN-302 :513-521 rules the direction: malformed
+   * import lines yield DECLINE, never admit.
+   *
+   * <p>The arm re-derives the malformed set from the SAME view both
+   * parses read (the literal-masked structural source): a loose line
+   * is MALFORMED when the well-formed pattern (passed by the caller —
+   * TL05 passes {@link #CDI_PRODUCER_IMPORT}, textually identical to
+   * TL06's on-demand pattern; the identity is the drift receipt) does
+   * not match at the loose match's start ({@code lookingAt} — an
+   * embedded second import cannot legitimize a missing semicolon).
+   *
+   * <p>Entries are recorded dot-adjacent-whitespace-collapsed ONLY
+   * ({@code \s*\.\s*} → {@code .}): intra-segment whitespace
+   * SURVIVES as the defect marker, so an entry structurally can never
+   * equal a well-formed FQN (its defect — an empty segment, an
+   * illegal segment start, or intra-segment whitespace/ignorables —
+   * survives the collapse; ignorables are retained, never stripped).
+   * Admit-side consumers comparing by raw equality (TL16 Resource,
+   * FMM String/Quarkus, TL14, JavacFrameworkQualifierTable,
+   * FrameworkLayer00) are therefore unreachable from malformed data.
+   * Punctuation garbage fails the charset filter and stays invisible
+   * (main-parity); {@code import ;} is skipped (noise, main-parity).
+   * The one superset entry ({@code a.A import b.B} → the space
+   * retained, never an FQN) is decline-direction only.
+   */
+  private static List<String> rawMalformedBodies(String source, Pattern wellFormed) {
+    List<String> bodies = new ArrayList<>();
+    Matcher loose = LOOSE_IMPORT_LINE.matcher(source);
+    while (loose.find()) {
+      String body = loose.group(1);
+      if (body.isBlank()) {
+        continue;
+      }
+      if (wellFormed.matcher(loose.group()).lookingAt()) {
+        continue;
+      }
+      bodies.add(body);
+    }
+    return bodies;
+  }
+
+  /** Whether ANY malformed (non-blank-body) import line exists in the view. */
+  static boolean malformedImportPresent(String source, Pattern wellFormed) {
+    return !rawMalformedBodies(source, wellFormed).isEmpty();
+  }
+
+  /**
+   * The raw malformed entries (dot-adjacent collapse, intra-segment
+   * whitespace/ignorables retained, charset-filtered) for the
+   * explicit-import name set — restoring MAIN's visibility so the
+   * emptiness/size semantics of every {@code importedTypes} consumer
+   * (ASW's isEmpty-as-PROOF, FrameworkLayer00/TL21 size gates,
+   * InheritedSuperclassResolution's same-package gate) hold again.
+   * NOT subject to the charset filter: {@link #malformedImportPresent}
+   * refuses the producer path on ANY malformed line (a broader
+   * over-decline surface than the entry set, receipted fail-closed
+   * per PLAN-302 :513-521 — a non-compiling file declines ALL its
+   * {@code @Produces} producers, including legally-imported ones).
+   */
+  static List<String> malformedImportEntries(String source, Pattern wellFormed) {
+    List<String> result = new ArrayList<>();
+    for (String body : rawMalformedBodies(source, wellFormed)) {
+      String trimmed = body.strip();
+      if (!MALFORMED_BODY_CHARS.matcher(trimmed).matches()) {
+        continue;
+      }
+      result.add(trimmed.replaceAll("\\s*\\.\\s*", "."));
+    }
+    return result;
+  }
+
+  /**
    * The ONE tolerant parse of the file's import lines for both CDI
    * producer decisions (#302 D5 — the #246 §CR1 P4 "one import parser
    * for both decisions" discipline completed): explicit-canonical,
@@ -81,8 +176,16 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
-    Matcher matcher = CDI_PRODUCER_IMPORT.matcher(
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
+    // any malformed import line refuses the producer admit (never
+    // explicitCdi, never cdiWildcard: a non-compiling file's bindings
+    // are unprovable, PLAN-302 :513-521). Main saw these lines
+    // (dot-in-class capture); the arbiter's unparsedImportMentions
+    // guard that formalizes this file-wide rides the S2b slice.
+    boolean malformedPresent =
+        malformedImportPresent(masked, CDI_PRODUCER_IMPORT);
+    Matcher matcher = CDI_PRODUCER_IMPORT.matcher(masked);
     boolean explicitCdi = false;
     boolean explicitOther = false;
     boolean cdiWildcard = false;
@@ -99,7 +202,8 @@ static boolean importsCdiProducer(SourceFile file) {
         cdiWildcard = true;
       }
     }
-    return new CdiProducerImports(explicitCdi, explicitOther, cdiWildcard);
+    return new CdiProducerImports(
+        explicitCdi, explicitOther || malformedPresent, cdiWildcard);
   }
 
   /**
