@@ -152,11 +152,20 @@ syntax facts), producing an index consumed by `WildcardBindingUniverse`:
   1 — the unbalanced-paren closure needs it on the EXTENDS clause, where no
   permits span exists): a clause read (extends/implements/permits) is
   MALFORMED iff it contains an empty-identifier/`ErroneousTree` entry OR a
-  parse-error position falls INSIDE THAT CLAUSE's span. A parse error
-  elsewhere in the unit (an unrelated broken member) must NOT poison any
+  parse-error position falls INSIDE THAT CLAUSE's span, where "clause span"
+  is the HEADER WINDOW (declaration start to clause end, matching the
+  current `clauseEnd` discipline) — NOT the `SourcePositions` tree extent.
+  Round-3 probe receipt (PosProbe, both pinned JDKs, identical): for
+  `class U extends B) {}` javac reports `{' expected` at position 17; the
+  extends tree extent is `[16..17]` (the error sits exactly AT the
+  boundary), while the header window `[0..19)` contains it — the
+  tree-extent definition would NOT decline (the round-3 contradiction), the
+  window definition does. §6's span arithmetic keeps `SourcePositions` for
+  slicing; the ATTRIBUTION span is the header window.
+  A parse error elsewhere in the unit (an
+  unrelated broken member) must NOT poison any
   clause read it does not overlap — preserving the current local semantics.
-  The unbalanced-paren decline therefore rides the parse-error position
-  landing inside the extends-clause span (probe fact 8). A unit whose parse
+  A unit whose parse
   yields no usable trees at all keeps the R3 text-layer declines.
 
 Consumption discipline:
