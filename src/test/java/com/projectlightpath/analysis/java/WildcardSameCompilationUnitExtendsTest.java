@@ -5188,5 +5188,78 @@ final class WildcardSameCompilationUnitExtendsTest {
         "an ENUM superclass is kind-rejected (born-green pin — the"
             + " implicit-final enum never reaches the final check;"
             + " the kind gate rejects first)");
+
+    // (5) the comment-strip boundary probe: a `/* final */` comment
+    // in the prefix never reads as the modifier (the
+    // declarationPrefix chain strips comments — the D3-T8
+    // discipline); the plain Base keeps its member SHADOWED.
+    Path commentRoot = root("final-superclass-comment");
+    write(commentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "/* final */ class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-comment", commentRoot, "demo.Usage", "Path")
+            .verdict(),
+        "a `/* final */` comment in the prefix never reads as the"
+            + " modifier (comments stripped) — the plain Base keeps"
+            + " its member SHADOWED");
+
+    // (6) the annotation-argument mask probe: `final` inside an
+    // annotation argument never reads as the modifier.
+    Path argRoot = root("final-superclass-arg");
+    write(argRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "@SuppressWarnings(\"final\")\nclass Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-arg", argRoot, "demo.Usage", "Path").verdict(),
+        "`final` inside an annotation argument is masked — never the"
+            + " modifier; the plain Base keeps its member SHADOWED");
+
+    // (7) the lookalike boundary probe: a type named `Final` beside
+    // the plain Base — case-sensitivity and the identifier boundary
+    // keep the final check off (the prefix window holds only Base's
+    // own modifiers).
+    Path lookalikeRoot = root("final-superclass-lookalike");
+    write(lookalikeRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Final {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base extends Final {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-lookalike", lookalikeRoot,
+            "demo.Usage", "Path").verdict(),
+        "a type named `Final` never trips the case-sensitive final"
+            + " check — the plain Base keeps its member SHADOWED"
+            + " (and Base's own extends Final composes: the"
+            + " deeper-hierarchy arm keeps level-two unenumerable,"
+            + " so the SHADOWED rides Base's direct member)");
   }
 }

@@ -1921,10 +1921,12 @@ final class WildcardBindingUniverse {
    * skipped — javac renames their binary forms), the M-2 health gate
    * on the uniqueness-dependent hit (round 2 — the #318 precedent;
    * the import-based definite exits are untouched per the PLAN-319
-   * round-2 ruling), and the KIND gate (round 5 — an extends clause
+   * round-2 ruling), the KIND gate (round 5 — an extends clause
    * names a CLASS from a class level and an INTERFACE from an
    * interface level; every other pairing, and an unresolvable
-   * occurrence level, abstains).
+   * occurrence level, abstains), and the FINAL gate (#351 item 10 —
+   * the resolved match's prefix carrying {@code final} is error-typed,
+   * sharing the kind gate's implements-context skip).
    *
    * <p>NULL-CHAIN RECEIPT (the implementation round's HIGH-2 sweep,
    * verification note): the chain dereference below is safe by
@@ -1980,9 +1982,15 @@ final class WildcardBindingUniverse {
     if (implementsContext) {
       return occurrenceChain.isEmpty();
     }
+    // The #351 item-10 final gate (B1) rides the kind gate's
+    // implements-context skip (a final target of an implements clause
+    // is the registered kind-gaps family; javac rejects the CU on the
+    // kind pairing first).
     return occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
-            matches.get(0).kind());
+            matches.get(0).kind())
+        || superclassIsFinal(commentStrippedPrefix(file,
+            matches.get(0).start()));
   }
 
   /**
@@ -2190,6 +2198,17 @@ final class WildcardBindingUniverse {
     if (occurrenceChain == null || occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             typeKind(resolved))) {
+      return false;
+    }
+    // The #351 item-10 final gate (B1): a final CLASS superclass is
+    // error-typed ("cannot inherit from final Base", R351-10) — the
+    // modifier read from the RESOLVED superclass's declaration prefix
+    // (the same comment-stripped, masked window the sealed read uses);
+    // covers BOTH edges this consult serves (the walk entry and the
+    // enclosing edge — an extends target that is final is error-typed
+    // regardless of a co-present implements clause).
+    if (superclassIsFinal(commentStrippedPrefix(resolved.file(),
+            resolved.declarationStart()))) {
       return false;
     }
     if (!sealedPermitsOccurrence(scanner, file, level, resolved,
@@ -2808,6 +2827,33 @@ final class WildcardBindingUniverse {
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
             "(?<![\\p{javaJavaIdentifierPart}-])sealed"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(superHeader).find();
+  }
+
+  /**
+   * True when the resolved superclass's declaration prefix carries
+   * the {@code final} modifier (#351 item 10 / B1): a final CLASS
+   * superclass makes every extends clause over it error-typed (javac:
+   * "cannot inherit from final Base", the R351-10 receipt) — the
+   * binding must reject, never a member SHADOWED over the error-typed
+   * CU. The same declarationPrefix + mask discipline as
+   * {@link #superclassIsSealed}: comments stripped, literals and
+   * annotation arguments masked (a {@code /* final *\/} comment or an
+   * {@code @Mark("final")} argument never reads as the modifier),
+   * identifier boundaries on both sides ({@code finalx} and
+   * {@code xfinal} never match; the modifier is case-sensitive — a
+   * type named {@code Final} never trips it). RECEIPTED over-accept
+   * (round-3 finding 3): the walk-edge consult also sees
+   * implements-ONLY first names (extendsClauseOf folds them into
+   * present) — a final target there is javac-rejected source anyway
+   * ("no interface expected here" / a final interface is illegal), so
+   * the abstention is the safe direction.
+   */
+  private static boolean superclassIsFinal(String superHeader) {
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{javaJavaIdentifierPart}])final"
                 + "(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(superHeader).find();
   }
@@ -3679,13 +3725,19 @@ final class WildcardBindingUniverse {
     // class/interface pairing rule as the same-CU rung — skipped in
     // the D3 implements-context variant (an implements clause
     // legally binds the class↔interface pairing); an unresolvable
-    // occurrence level still abstains.
+    // occurrence level still abstains. The FINAL gate (#351 item 10)
+    // shares the skip.
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     if (occurrenceChain.isEmpty()
         || (!implementsContext
-            && !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
-                typeKind(matches.get(0))))) {
+            && (!compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+                    typeKind(matches.get(0)))
+                // The #351 item-10 final gate (B1), sharing the kind
+                // gate's implements-context skip.
+                || superclassIsFinal(commentStrippedPrefix(
+                    matches.get(0).file(),
+                    matches.get(0).declarationStart()))))) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(matches.get(0));
