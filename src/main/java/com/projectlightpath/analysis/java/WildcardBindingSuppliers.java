@@ -694,6 +694,14 @@ final class WildcardBindingSuppliers {
     int parenDepth = 0;
     int braceDepth = 0;
     int angleDepth = 0;
+    // The R-k27 fold (4991132760, PLAN-320 §9g): a depth-zero `=`
+    // starts EXPRESSION context for the rest of the statement —
+    // every later declarator of the list sits after an earlier
+    // sibling's initializer, where `<` is a COMPARISON operator
+    // (`earlier = 1 < 2, Path;`) unless it opens a constructor's
+    // or a method-reference's type arguments
+    // (`new HashMap<String, Integer>()`, `this.<String>map()`).
+    boolean sawInitializerEquals = false;
     int segmentStart = statementStart;
     for (int index = statementStart; index < nameAt; index++) {
       char current = masked.charAt(index);
@@ -706,16 +714,25 @@ final class WildcardBindingSuppliers {
       } else if (current == '}') {
         braceDepth--;
       } else if (parenDepth == 0 && braceDepth == 0
-          && current == '<') {
+          && current == '=' && angleDepth == 0) {
+        sawInitializerEquals = true;
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '<'
+          && (angleDepth > 0 || !sawInitializerEquals
+              || opensTypeArgumentScopeInExpression(masked, index))) {
         // The analysis-chain follow-up (PLAN-320 §9e, P-k34): at
         // declarator depth a `<` opens a TYPE-ARGUMENT scope — the
         // comma inside (`Triple<String, Path, String>`) never
         // splits, so the `<` lands in the candidate's own segment
-        // prefix and the angle guard rejects it fail-closed.
-        // Comparisons cannot appear here at depth 0 (they need an
-        // initializer, which carries `=` and is guarded, or live
-        // inside parens/braces where this arm never runs); the
-        // clamp keeps a stray `>` from driving the depth negative.
+        // prefix and the angle guard rejects it fail-closed. The
+        // R-k27 refinement (PLAN-320 §9g): before the statement's
+        // first depth-zero `=` that is the whole story (the type
+        // position); AFTER it (an earlier sibling's initializer)
+        // only a `new`-preceded or `.`-preceded `<` opens the
+        // scope — every other expression `<` is a comparison
+        // (`1 < 2`, `other < 3`), and the following comma starts
+        // the next declarator's segment. The clamp keeps a stray
+        // `>` from driving the depth negative.
         angleDepth++;
       } else if (parenDepth == 0 && braceDepth == 0
           && current == '>' && angleDepth > 0) {
@@ -726,6 +743,51 @@ final class WildcardBindingSuppliers {
       }
     }
     return segmentStart;
+  }
+
+  /**
+   * True when the `&lt;` at {@code at} — inside an initializer
+   * expression — opens a genuine TYPE-ARGUMENT scope: the token
+   * immediately before it is `.` (an explicit-type-argument method
+   * invocation, `Collections.&lt;String&gt;emptyList()`) or an
+   * identifier that itself follows the `new` keyword (a generic
+   * class instance creation, `new HashMap&lt;String, Integer&gt;()`).
+   * Every other expression-context `&lt;` is a comparison operator.
+   */
+  private static boolean opensTypeArgumentScopeInExpression(
+      String masked, int at) {
+    int before = at - 1;
+    while (before >= 0
+        && Character.isWhitespace(masked.charAt(before))) {
+      before--;
+    }
+    if (before < 0) {
+      return false;
+    }
+    char previous = masked.charAt(before);
+    if (previous == '.') {
+      return true;
+    }
+    if (!Character.isJavaIdentifierPart(previous)) {
+      return false;
+    }
+    // walk back over the identifier (the constructor's type name)
+    while (before >= 0
+        && Character.isJavaIdentifierPart(masked.charAt(before))) {
+      before--;
+    }
+    // skip whitespace before the type name, then require the
+    // `new` keyword with its own identifier boundary
+    while (before >= 0
+        && Character.isWhitespace(masked.charAt(before))) {
+      before--;
+    }
+    int keywordStart = before - 2;
+    return keywordStart >= 0
+        && masked.startsWith("new", keywordStart)
+        && (keywordStart == 0
+            || !Character.isJavaIdentifierPart(
+                masked.charAt(keywordStart - 1)));
   }
 
   /**
