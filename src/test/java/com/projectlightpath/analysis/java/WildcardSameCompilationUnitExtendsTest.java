@@ -2686,4 +2686,66 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " flows and the walk stays SHADOWED (an over-broad"
             + " interface gate fails this arm)");
   }
+
+  /**
+   * Cell 25 — the #351 item-3 family: RECORD and ENUM entries of a
+   * sealed interface's permits list are VALID (implicit final/sealed
+   * status; the R351-3 receipts: both compile) — pre-fix the kind-keyed
+   * implements check is CLASS-only, the record/enum entry's supertype
+   * read finds no clause, and the r13-b direct-subtype rejection
+   * abstains the legal hierarchy (the over-decline). The modifier gate
+   * does NOT apply to them (implicit final satisfies it; an explicit
+   * modifier is javac-illegal on records/enums anyway).
+   */
+  @Test
+  void permitsRecordAndEnumEntriesAreValid() throws IOException {
+    // (1) the record-entry flip: pre-fix UNPROVABLE (over-declined),
+    // post-fix SHADOWED.
+    Path recordRoot = root("permits-record-entry");
+    write(recordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "public record Other() implements Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-record-entry", recordRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(1) a record entry implements the sealed interface (the"
+            + " R351-3r receipt: legal) — the implements read admits it"
+            + " (pre-fix: the class-only implements arm finds no clause"
+            + " and the r13-b rejection abstains the legal hierarchy)");
+
+    // (2) the enum-entry flip: same shape, enum kind.
+    Path enumRoot = root("permits-enum-entry");
+    write(enumRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "public enum Other implements Base { A }\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-enum-entry", enumRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) an enum entry implements the sealed interface (the"
+            + " R351-3e receipt: legal) — same implements read, same"
+            + " flip (the implicit-final kinds never draw the modifier"
+            + " gate)");
+  }
 }
