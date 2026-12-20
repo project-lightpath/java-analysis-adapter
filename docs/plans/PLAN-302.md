@@ -66,7 +66,12 @@ Missing on main (the fresh-build delta):
 5. Identifier-ignorable tolerance on the import matchers — EVERY segment
    including the FINAL segment (thread 4950954389): `normalizeAnnotationText`
    (State:122) already strips `\s` + `\p{javaIdentifierIgnorable}`; the
-   import CAPTURE classes are ASCII `\w` — both `import
+   import CAPTURE classes were ASCII `\w` at this plan's drafting —
+   SUPERSEDED by the R7 widening (PR #340 round 1, receipted in
+   PLAN-340-CR1's R7 sibling-sweep table): all four import parsers carry
+   widened JLS 3.8 classes, and `k346NonAsciiImportsShadowTheWildcardAdmit`
+   pins `import café.Inject;` + `import jakarta.inject.*;` → DECLINE.
+   Both `import
    other.Produces\u200C;` (final segment) and `import
    jakarta.enterprise.inject.\u200CProduces;` (interior segment) are legal
    Java but INVISIBLE to the matchers. Verified by run (rounds 1-2):
@@ -161,6 +166,14 @@ conjunct of the full six shadows it:
     consumer. The probe's tail joins the D5(i) sweep (a SIXTH tail) with
     the same ignorable-tolerant segment classes and the same
     rejected-shape timing probe.
+    PER-MARKER COVERAGE (#357 round-1 receipt): the veto is consultED
+    PER MARKER — `MintArbitration.arbitratedSimpleInjectAdmit` loops
+    `INJECTION_MARKERS` (Inject/Autowired/Resource) and conjunct (e)
+    receives the CURRENT marker's simple name, so `import static
+    x.Outer.Autowired;` vetoes a wildcard-admitted `@Autowired` by
+    construction. Existing cells pin Inject-named forms (k203/k203u,
+    the single-static TYPE-form vetoes); the explicit Autowired/Resource
+    -named static-import cell question is noted in #354.
 (f) foreign single-type import (importedTypes non-empty and non-canonical →
     provably NOT canonical — no admit, no marker).
 
@@ -198,9 +211,14 @@ the marker never enters the cap slot. Same unprovable shape as the route
 lanes' trust-and-mark (simple present, canonical on-demand present, no
 explicit import, no in-file namesake; same-package/unscanned-CU and
 foreign-on-demand bindings unprovable), same "make the manifestation
-loud" principle (AnnotationSurfaceWildcard:244-247). The foreign on-demand
-ambiguity (`import jakarta.inject.*; import com.foo.*;` with a
-`com.foo.Inject` — REVIEW_302_2 finding 6) is covered by this marker
+loud" principle (AnnotationSurfaceWildcard:244-247). The same-package
+SCAN-COVERAGE bound (a same-package `Inject` in an UNSCANNED CU binds
+above the wildcard → a false DEFINITE in that shape) is the receipted
+residual — see Residuals, "SAME-PACKAGE SCAN-COVERAGE BOUND";
+visibility-marked through this channel, never silent, with the
+entry-surface-diagnostic follow-up candidate named there. The foreign
+on-demand ambiguity (`import jakarta.inject.*; import com.foo.*;` with
+a `com.foo.Inject` — REVIEW_302_2 finding 6) is covered by this marker
 (bounded under a compilable-input contract; receipted in Residuals),
 never a seventh conjunct.
 
@@ -418,8 +436,10 @@ cdiProducerAnnotation):
 (iii) negative control: `import other.ProducesX;` still ADMITS through the
     wildcard (over-tolerance silently drops genuine producers).
 Walk-local arms use `javaJavaIdentifierStart/Part` (JLS 3.8 — `import
-café.Produces;` is legal Java); the shared seams staying ASCII is the #246
-receipt — cite it, never silently widen.
+café.Produces;` is legal Java); the shared seams' ASCII shape was the
+#246 receipt — SUPERSEDED by the owner-receipted R7 widening (PR #340
+round 1, PLAN-340-CR1): the widened JLS 3.8 classes are the CURRENT
+contract, pinned by k346/k347; never silently re-narrow.
 
 ### D5 cells
 
@@ -444,7 +464,10 @@ k209Unit, k210, k210Unit, k218, k222, k225 (compact units — JEP 512; probe
 the samePackageTypeCandidates compact-unit behavior by run and satisfy all
 three isCompactUnit gates with the fixture), k230. Existing cells are NEVER
 edited (zero-edit rule) except the SANCTIONED additions this plan receipts
-explicitly: the `staticImportShadows` harness (D1 cells).
+explicitly: the `staticImportShadows` harness (D1 cells) and the two
+direct `cdiProducerAnnotation` caller edits in
+`WsQualifiedAnnotationNameTest` (D4, the lines-989/998 call-site updates
+receipted at the D4 section).
 
 ## Routed-thread dispositions (no silent residuals)
 
@@ -534,7 +557,12 @@ Fix or explicitly receipt each.
   inherited from the engine and unchanged here.
 - Multi-level inheritance / implements-clause namesakes: the #301-documented
   false-attribution residual stays (FLPATH-5124); D4's inherited conjunct
-  is SINGLE-LEVEL, matching the #301 arm.
+  is SINGLE-LEVEL, matching the #301 arm. The consequence extends through
+  D2: a multi-level inherited `@Produces` namesake (a nested owner whose
+  indirect superclass declares `@interface Produces`) can admit that owner
+  into the producer-evidence set and its injection points as false
+  DEFINITEs — the same false-attribution class the AGENTS residual names
+  (the owner-ruled binding rules doc, FLPATH-5124 follow-up candidate).
 - 4950954399 top-level producer evidence: follow-up filed — #338 (D2 ruling).
 - Wildcard trust at the mint admits with DEFINITE mint but the FACT
   certainty path is unchanged (exactBinding/exactCandidate ceilings) and

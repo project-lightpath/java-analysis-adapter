@@ -29,9 +29,11 @@ DELETE: the seven gate-dedicated regex helpers and the flag-holder's
 regex normalization (parametersMatchComponents /
 normalizeConstructorParameters).
 
-BUILD: `ConstructorAstGate` — parse-only `JavacTask.parse()` (the
+BUILD: `ConstructorAstGate` — parse-only `JavacTask.parse()` (the in-repo
 `AdvisoryJavacGroupCompiler` / `JavacRegistrationCallSiteResolver`
-in-repo pattern; never `task.analyze()`), memoized per (scanner, file) in
+AST-access precedent — both parse and then `analyze()`; the GATE keeps
+the parse-ONLY discipline, never `task.analyze()`), memoized per
+(scanner, file) in
 `ConstructorAstUnits`. Constructors are METHOD trees named `<init>` with
 null return and a body (probe: javac names constructors `<init>` at
 parse). Record canonical form matched by component arity + normalized
@@ -146,7 +148,9 @@ per the plan review's weakness-disposition audit — the three
 already-documented per-member over-decline residuals
 (qualified-vs-simple component spelling, type-use annotation
 inside type arguments, illegal compact+explicit pair
-over-count). Disposition: the AGENTS incomplete-scan-visibility rule is
+over-count). Disposition (the owner's Channel A ruling, 2026-12-18 —
+the RESOLUTION-345 finding-3 decision trail): the AGENTS
+incomplete-scan-visibility rule is
 about skipped INPUTS; these are gate limitations on a fully parsed
 input, decline-direction, never a false DEFINITE.
 

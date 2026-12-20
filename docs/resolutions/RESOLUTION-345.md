@@ -2,8 +2,13 @@
 
 Branch `javac-ctor-gate` (off `243-c-fresh-build @ 979502f3`), commits
 2950f4cb (RED) → dd6e99ca (GREEN) → 1323c155 (REFACTOR_1) → bb0c1544
-(REFACTOR_2), plus the post-review documentation/prose fold. Not pushed
-pending the split slices' merge (S3 is the base).
+(REFACTOR_2), plus the post-review documentation/prose fold, the Q5
+follow-up (RED_345_2 → EVIDENCE_345_2 → the review folds through
+4bbedefb), and the origin/main merge (1cfc22a3 — on the remote, all
+gates green). LANDING ORDER SUPERSEDED (owner rulings 2026-12-19; see
+PLAN-345's landing-order note): the gate rides S3b (#355, which closes
+#345); S3a (#356, producer evidence) lands AFTER it; PR-D (#357) merges
+first.
 
 ## Gates
 

@@ -106,8 +106,11 @@ edge findings before the bot does.
 When any analysis needs to understand Java SYNTAX (declarations, signatures,
 type parameters, record headers, modifiers, comments), the FIRST option is an
 existing tool that parses Java — javac above all. Use `JavacTask.parse()`
-(the parse-only `com.sun.source` AST already exercised in-process by
-`AdvisoryJavacGroupCompiler`): it handles generics, records, `$` names,
+(the `com.sun.source` AST access already exercised in-process by
+`AdvisoryJavacGroupCompiler` and `JavacRegistrationCallSiteResolver` —
+both of which parse and then call `task.analyze()`; the parse-ONLY
+discipline, never `task.analyze()`, is the GATE's requirement): it
+handles generics, records, `$` names,
 column-zero declarations, whitespace spellings, and comments by construction.
 Hand-rolled regex for Java code is the failure class that consumed PR #340's
 rounds 3-5 (the `arcConstructorEligible` gate's scan spawned edge findings
