@@ -5078,4 +5078,115 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " an over-broad fail-closed gate would over-decline"
             + " every `implements Serializable` sibling)");
   }
+
+  /**
+   * Cell 45 — #351 item 10 / B1: a FINAL class superclass is
+   * error-typed (javac: "cannot inherit from final Base", the
+   * R351-10 receipt) — the final modifier sits in the resolved
+   * superclass's declaration prefix (the declarationPrefix + mask
+   * discipline, mirroring superclassIsSealed), and the check applies
+   * at every site that admits an occurrence superclass: the shared
+   * walk/enclosing edge consult (edgeKindPermitsAdmit), the same-CU
+   * rung tail, and the same-package resolution. Arm 1 is the RED flip
+   * (pre-fix SHADOWED — the rung hit the final Base and its member
+   * shadowed over an error-typed CU); arm 2 the plain control; arms
+   * 3-4 the record/enum born-green regression pins (the kind gate
+   * already rejects those pairings at every site — a final-check
+   * regression would not move them, but the pins keep the kind gate's
+   * rejection visible beside the new one).
+   */
+  @Test
+  void finalSuperclassIsErrorTyped() throws IOException {
+    // (1) RED: the final same-CU superclass — the extends is
+    // error-typed; the pre-fix tree SHADOWEDs over it.
+    Path finalRoot = root("final-superclass");
+    write(finalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass", finalRoot, "demo.Usage", "Path").verdict(),
+        "B1 (item 10): a final CLASS superclass is error-typed"
+            + " (javac: 'cannot inherit from final Base', R351-10) —"
+            + " the final modifier in the resolved superclass's"
+            + " declaration prefix rejects at the walk edge and the"
+            + " rung tail; never a member SHADOWED over the"
+            + " error-typed CU");
+
+    // (2) the plain control: the non-final Base keeps its member
+    // SHADOWED (a boundary-overreach in the final scan would
+    // over-decline this).
+    Path plainRoot = root("final-superclass-plain");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + BASE_MEMBER_PATH);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-plain", plainRoot, "demo.Usage", "Path")
+            .verdict(),
+        "the plain (non-final) superclass keeps the member SHADOWED —"
+            + " the final check must not over-decline legal shapes");
+
+    // (3) born-green record regression: a record superclass is
+    // kind-rejected at every site (compatibleSuperclassKind
+    // "record"/"class" — R351-3: a record cannot declare a
+    // superclass).
+    Path recordRoot = root("final-superclass-record");
+    write(recordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "record Base() {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass-record", recordRoot, "demo.Usage", "Path")
+            .verdict(),
+        "a RECORD superclass is kind-rejected (born-green pin — the"
+            + " implicit-final record never reaches the final check;"
+            + " the kind gate rejects first)");
+
+    // (4) born-green enum regression: an enum superclass is
+    // kind-rejected likewise (R351-10: "enum types are not
+    // extensible").
+    Path enumRoot = root("final-superclass-enum");
+    write(enumRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "enum Base {\n"
+            + "  ONE;\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass-enum", enumRoot, "demo.Usage", "Path")
+            .verdict(),
+        "an ENUM superclass is kind-rejected (born-green pin — the"
+            + " implicit-final enum never reaches the final check;"
+            + " the kind gate rejects first)");
+  }
 }
