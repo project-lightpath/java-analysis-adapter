@@ -142,8 +142,9 @@ sibling must extend (Base interface), a class/record/enum sibling must
 extend (Base class) or implement (Base interface); every other pairing
 flips to UNPROVABLE) must carry
 final/sealed/non-sealed (the interface-entry form of the modifier is
-sealed/non-sealed; the kind-aware pairing already rejects the
-`final interface` javac-illegal, fail-closed). LOCAL, LOCALLY-ENCLOSED, and ANONYMOUS-BODY-CONTAINED
+sealed/non-sealed; RECORD and ENUM siblings are EXEMPT — implicit
+final, legal with no modifier, the round-4 F3 receipts P19/P20 —
+mirroring the explicit-side gate of A3). LOCAL, LOCALLY-ENCLOSED, and ANONYMOUS-BODY-CONTAINED
 same-CU declarations naming the superclass in their extends (implements)
 clause make the CU error-typed TOO ("local classes must not extend
 sealed classes", regardless of modifier — the round-2 F2 probes) — the
@@ -172,9 +173,18 @@ SHADOWED→UNPROVABLE; the sealed-subinterface control stays SHADOWED.
 enum kinds (extends for interface); the modifier check applies to class
 entries ONLY (records/enums are implicit-final; an explicit `final` or
 `sealed`/`non-sealed` on them is javac-illegal but not our gate's
-question). RED cells: the R351-3 record and enum fixtures must stay
-SHADOWED where the pre-fix tree rejects them (over-decline fix — the RED
-here is the pre-fix UNPROVABLE, GREEN is SHADOWED).
+question). THE KIND PAIRING (round-4 F4 — the sibling sweep of A1's
+kind rule to the EXPLICIT side, closing a PRE-EXISTING false-DEFINITE):
+the implements read requires the resolved SUPERCLASS kind ==
+interface, and the extends read requires a kind-compatible superclass
+— `sealed class Base permits Other {} final class Other implements
+Base{}` is javac error-typed ("interface expected here" + "invalid
+permits clause", the R351-F4a receipt; the record analog R351-F4b),
+yet the pre-fix adapter admits the list; the pairing gate rejects it.
+RED cells: the R351-3 receipts (record/enum entries of a sealed
+interface — pre-fix UNPROVABLE over-decline, post-fix SHADOWED) plus
+the F4 negatives (class/record entries IMPLEMENTING a sealed CLASS —
+pre-fix SHADOWED over-acceptance, post-fix UNPROVABLE).
 
 **A4 (item 4) — the extends slice ends at top-level `implements`.** In
 `namesInClause` the EXTENDS read caps at a positional permits clause and
@@ -207,7 +217,16 @@ same hyphen leak — a NON-sealed superclass (`non-sealed class Base
 extends SealedTop{}`) reads as sealed and misfires the inferred-branch
 gate over a LEGAL hierarchy (the R351-F7b receipt: the shape compiles;
 over-decline). The superclass-side sealed check gets the same
-hyphen-aware boundary. RESIDUAL (receipted): the check consults the
+hyphen-aware boundary. THE PRESENCE-GATE SWEEP (round-4 F6): the four
+modifier-PRESENCE gates (`extendingDeclarationHasSealedModifier`,
+`permitsEntryExtends`' class and interface arms, and the A1 sweep's
+modifier check) have the OPPOSITE exposure — in `non - sealed` and
+`xnon-sealed` the `sealed` substring is preceded by `-`, which passes
+the `(?<![\p{javaJavaIdentifierPart}])` lookbehind, so a javac-illegal
+prefix satisfies the gate and admits an error-typed CU; the hyphen-aware
+boundary applies to ALL FOUR gates (`nonsealed` alone is already
+correctly blocked — the preceding `n` fails the lookbehind), and the
+lookalike probe set runs against each gate, not just the A5 check. RESIDUAL (receipted): the check consults the
 EXTENDS target only — the legal `non-sealed class C extends
 OrdinaryBase implements SealedInterface` (non-sealed satisfied by a
 sealed superINTERFACE, not the extends superclass) over-declines;
@@ -233,11 +252,25 @@ today keeps admitting `permits {` on a non-sealed class — javac:
 Implementation: a new `malformedPermitsIndex` scan beside
 `positionalPermitsIndex` (inheriting its depth-aware paren/angle
 discipline, round-2 F8c), consulted in `sealedPermitsOccurrence` BEFORE
-BOTH the non-sealed early return and the inferred branch. RED cells:
+BOTH the non-sealed early return and the inferred branch. THE COMMENT
+ROUTING (round-4 F5): comment-stripping applies to BOTH permits scans
+AND the clause slice — `positionalPermitsIndex`/`permitsClauseFollows`
+still scan the raw header and return -1 at the `/` of `permits /* c */
+Usage`, so a REAL comment-separated clause routes to the inferred
+branch and mints a false DEFINITE over an unlisted sibling (the
+R351-F5 divergence shape); `sealedPermitsOccurrence` reads ONE
+comment-stripped, literal-masked header and slices
+`permitsListAdmits` from the same stripped string so the entry
+indices stay consistent. RED cells:
 `sealed class Base permits {` flips SHADOWED→UNPROVABLE; `class Base
 permits {` (non-sealed, the R351-F6 shape) flips likewise; the
 `permits.Base` package-reference control stays SHADOWED (P17); the
-comment-separated clause control stays SHADOWED.
+comment-separated clause control stays SHADOWED **through the explicit
+branch** — plus the divergence arm (`permits /* c */ Usage` with an
+unlisted modifier-carrying sibling `final class Other extends
+Base{}` — javac: "class is not allowed to extend sealed class";
+pre-fix the inferred branch admits, post-fix the explicit list
+rejects it as unlisted).
 
 **A7 (item 14) — QUALIFIED MEMBER permits entries resolve by identity.**
 The actual defect (round-1 review, finding 4): `permitsEntryMatches`
@@ -269,27 +302,35 @@ confound, but the direction stands):
 
 The matcher rule (both the admission side `permitsEntryMatches` and the
 resolution side `permitsEntryExtends`), replacing the flat
-`replace('$','.')` readings: a candidate matches a QUALIFIED entry iff
-the candidate's DOTTED FORM (`dottedFormOf` — nesting joins become
-dots, literal `$` inside identifiers preserved) equals the entry, its
-package-prefixed form, or (for a `$`-FREE dotted entry) the flat member
-reading is NEVER used alone... precisely: for a dot-only entry the
-match set is {dottedFormOf(candidate), packagePrefix +
-dottedFormOf(candidate)} ∋ entry; for a `$`-carrying entry the match set
-is {dottedFormOf(candidate)} ∋ entry (the literal-`$` top-level's
-dotted form keeps its `$` and matches its own spelling — the R351-A7b
-rejection falls out since a member's dotted form never contains `$`).
-The level side (admission) compares the occurrence's declared dotted
-form the same way (the render string alone cannot distinguish a member
-join from a literal `$` — the declaration is located by
-unique-render-match, ambiguous ⇒ abstain, fail-closed). The UNQUALIFIED
-entry arm keeps the existing simple-name + enclosing-render join logic.
-RED cells: (a) `permits demo.Top.Usage` + member `Top.Usage` — stays
-SHADOWED where the pre-fix tree rejects; (b) `permits Top.Usage`
-package-relative member — same flip; (c) the literal-`$` negatives both
-ways — entry `demo.Top.Usage` with only a top-level `Top$Usage`
-ABSTAINS (R351-A7a), entry `demo.Top$Usage` with a member `Top.Usage`
-ABSTAINS (R351-A7b).
+`replace('$','.')` readings — the round-4 verified two-form rule: for
+EVERY qualified entry (dot-only or `$`-carrying alike), a candidate
+matches iff the entry equals the candidate's DOTTED FORM
+(`dottedFormOf` — nesting joins become dots, literal `$` inside
+identifiers preserved) OR that form minus its package prefix (the
+package-relative spelling `Top.Usage`, the R351-A7c receipt). The
+round-4 probe matrix (all seven cells, package-private fixtures):
+P1 dotted+member ✓, P2 package-relative+member ✓, P3 dotted+literal-$
+abstains ✓, P4 $-entry+member abstains ✓, P5 $-entry+literal-$ admits
+✓ (dottedFormOf keeps the literal `$`, which matches its own spelling),
+P6 top-level dotted ✓, P7 unqualified+literal-$ (the existing
+unqualified arm) ✓. The level side (admission) compares the
+occurrence's declared dotted form the same way (the render string
+alone cannot distinguish a member join from a literal `$` — the
+declaration is located by unique-render-match, ambiguous ⇒ abstain,
+fail-closed). The UNQUALIFIED entry arm keeps the existing simple-name
++ enclosing-render join logic. RESIDUAL (round-4 F7): the superclass
+side still flattens `superDotted = declaredName.replace('$','.')` — an
+entry extending a member `Top.Usage` passes the direct-subtype check
+for a literal-`$` sealed superclass; the exposure requires both
+spellings in one file, which javac rejects as "duplicate class" (the
+R351-15 family, already abstained by the rung's collision guard) —
+receipted with that guard as the cover. RED cells: (a) `permits
+demo.Top.Usage` + member `Top.Usage` — stays SHADOWED where the
+pre-fix tree rejects; (b) `permits Top.Usage` package-relative member —
+same flip; (c) the literal-`$` negatives both ways — entry
+`demo.Top.Usage` with only a top-level `Top$Usage` ABSTAINS
+(R351-A7a), entry `demo.Top$Usage` with a member `Top.Usage` ABSTAINS
+(R351-A7b).
 
 **A8 (item 15) — the cyclic back-edge compares DECLARATION IDENTITIES —
 but only for name-matching back-edges.** `cyclicPairWithOccurrence`
@@ -311,10 +352,22 @@ declaration ⇒ not cyclic (the javac-correct continue); an abstaining or
 unresolvable matching name ⇒ cyclic UNPROVABLE (fail-closed — the
 identity is unestablishable, never a guessed verdict). The occurrence
 level's own declaration start comes from `declarationChain`'s innermost
-match. RED cells: a same-file shape whose back-edge name binds an
-IMPORTED same-named type stays SHADOWED where the pre-fix tree abstains
-(over-decline fix), and the R351-15 duplicate-class shape keeps
-abstaining (regression pin).
+match. THE THREADING RECIPE (round-4 verified): `levelInheritedVerdict`
+creates the `HashSet` and passes it to `firstNameVerdict` (new
+parameter) → `cyclicPairWithOccurrence` (new parameter) → each matching
+back-edge name resolves via the FIVE-argument
+`fullUniverseTypeFile(scanner, file, resolved.declaredName(),
+backEdgeName, inProgress)` — never the 4-arg wrapper, whose fresh set
+cannot see the outer edge keys once PR-2's B3 adds the enclosing-edge
+cyclic consult (ping-pong recursion); the name-matched-only pre-check
+(no back-edge name matching the occurrence's simple name/render ⇒
+false, no resolution) precedes the consult — that is the
+mass-over-decline fix. RED cells: a same-file shape whose back-edge
+name binds an IMPORTED same-named type stays SHADOWED where the
+pre-fix tree abstains (over-decline fix — the R351-A8 receipt: the
+fixture compiles), and the R351-15 duplicate-class shape keeps
+abstaining (regression pin; the R351-A8c receipt: "cyclic inheritance
+involving Top.Usage").
 
 ### B. The lexical/compact residuals (items 10-13, 16-20)
 
@@ -518,8 +571,9 @@ discipline, round-2 F8c); A8's RED-fixture compiles-receipt (the
 imported same-named back-edge shape must compile); A1's local and
 anonymous-body subclass receipts (F2); A7's javac legality baselines for
 the qualified member entry, the literal-`$` negative, and the
-package-relative spelling (round-2 probes: FQN member entry compiles;
-literal-$ and package-relative forms draw "invalid permits clause"); B2's label-scan boundary
+package-relative spelling (the round-4 probe matrix: FQN member entry
+compiles; package-relative member entry compiles; the literal-$ and
+member cross-shapes reject — receipts R351-A7a/b/c); B2's label-scan boundary
 set (arrow form, `default:` both sides, empty group, adjacent label,
 nested/quoted `case`); B5's Java-25 compact-unit probes (pinned Temurin
 25.0.5.1+2): the unnamed-package sibling pair, the i16c negative, the
