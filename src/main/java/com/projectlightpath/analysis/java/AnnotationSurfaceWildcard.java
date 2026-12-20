@@ -85,7 +85,12 @@ final class AnnotationSurfaceWildcard {
    * itself (rung 4) — a shadowed site answers SHADOWED and this
    * loop-level drop is DEFENSE-IN-DEPTH (behaviorally equivalent;
    * the ISR walk's fail-open prefix divergence is the registered
-   * disposition, PLAN-319 §6).
+   * disposition, PLAN-319 §6). Since T-5 (#320) rung 6's
+   * STATIC-ON-DEMAND arm collects
+   * {@code static_on_demand_supplier:<P>} at the guard when the
+   * on-demand base supplies — or may supply — the name (the
+   * type-on-demand/package-on-demand flavors and the PROVEN
+   * baseline stay T-6's).
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,

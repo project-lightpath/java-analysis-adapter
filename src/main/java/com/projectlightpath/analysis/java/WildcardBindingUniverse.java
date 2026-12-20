@@ -612,7 +612,14 @@ final class WildcardBindingUniverse {
    * boundary and followed, after whitespace, by an identifier start,
    * never a {@code .}).
    */
-  private static int clauseEnd(String header, int extendsIndex) {
+  /**
+   * The extends-clause slice END (the first top-level {@code
+   * implements} or the first POSITIONAL {@code permits} after the
+   * extends keyword, whichever comes first) — package-private for
+   * the kind gate's hierarchy consult (T-5, #320; visibility-only,
+   * behavior identical, placement documented per AGENTS).
+   */
+  static int clauseEnd(String header, int extendsIndex) {
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int permitsIndex = positionalPermitsIndex(header, extendsIndex);
     if (implementsIndex >= 0 && implementsIndex <= extendsIndex) {
@@ -663,7 +670,7 @@ final class WildcardBindingUniverse {
    * and its legacy callers are UNTOUCHED (the #283 byte-identity
    * pins; the divergence is the rung-4 readers' own).
    */
-  private static int topLevelKeywordIndex(String header, String keyword,
+  static int topLevelKeywordIndex(String header, String keyword,
       int from) {
     HeaderDepths depths = new HeaderDepths();
     for (int index = 0; index < header.length(); index++) {
@@ -767,14 +774,6 @@ final class WildcardBindingUniverse {
       String declaredName,
       int declarationStart) {
 
-    /**
-     * The render-only convenience constructor (no positional
-     * identity — none of the resolution paths use it).
-     */
-    ResolvedType(SourceMetadataScannerState.SourceFile file,
-        String declaredName) {
-      this(file, declaredName, -1);
-    }
   }
 
   /**
@@ -810,11 +809,13 @@ final class WildcardBindingUniverse {
    * or an imported type); the level's OWN body members are NOT in
    * scope at its own extends clause (P6). A QUALIFIED spelling (a
    * dot) ABSTAINS at this tier — the head qualification is T-6's
-   * (the interim boundary receipted in the class javadoc). The R10-9
-   * interim clause: an extends SIMPLE name with any single-static
-   * import of that name ⇒ ABSTAIN until T-5's kind gate lands
-   * (resolving the same-package decoy would mint a false shadow).
-   * The SAME-CU rung (after R10-9, before the single-type-import
+   * (the interim boundary receipted in the class javadoc). The T-5
+   * kind-aware clause (#320): a single-static TYPE import of the
+   * spelling resolves the member's actual declaring type over the
+   * same-package decoy (P-k5 — R10-9 retired); a NON-type import
+   * never blocks the resolution (P-k12); an UNKNOWN kind or any
+   * malformed static import ABSTAINS. The SAME-CU rung (#346,
+   * after the static-import consult, before the single-type-import
    * consult): the occurrence file's own top-level declarations of
    * the spelling resolve above the imports (the #346 residual
    * closure; the co-presence guards keep the 7.5.1/7.6 error shapes
@@ -833,25 +834,30 @@ final class WildcardBindingUniverse {
     return fullUniverseTypeFile(scanner, file, level, spelling, guard);
   }
 
-  private static TypeResolution fullUniverseTypeFile(
+  static TypeResolution fullUniverseTypeFile(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
       Set<String> inProgress) {
+    // T-5 (#320): the kind gate's guard-less entry points pass NULL
+    // — a fresh set bounds their recursion (visibility-only,
+    // behavior identical, placement documented per AGENTS).
+    Set<String> guard = inProgress == null
+        ? new HashSet<>() : inProgress;
     // NIT-1 fold: the declaring LEVEL joins the key — the same
     // spelling at two levels of one file is a legal non-cyclic shape
     // (Outer extends Q; Inner extends Q) and must not collide into a
     // spurious abstention.
     String key = file.path() + "::" + level + "::" + spelling;
-    if (!inProgress.add(key)) {
+    if (!guard.add(key)) {
       return TypeResolution.abstainOf();
     }
     try {
       return fullUniverseTypeFileInner(scanner, file, level, spelling,
-          inProgress);
+          guard);
     } finally {
-      inProgress.remove(key);
+      guard.remove(key);
     }
   }
 
@@ -882,13 +888,22 @@ final class WildcardBindingUniverse {
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
     }
-    // R10-9 (the T-4 interim form): a single-static import of the
-    // extends name makes the binding unverifiable until T-5's kind
-    // gate — the well-formed form naming the spelling OR the
-    // one-segment malformed shape naming it (the CU is error-typed
-    // either way).
-    if (fileHasSingleStaticImportOf(file, spelling)) {
-      return TypeResolution.abstainOf();
+    // T-5 (#320): the SINGLE-STATIC TYPE import ranks with
+    // single-type imports (JLS 6.4.1) — `import static
+    // other.Holder.Base;` puts the accessible static member TYPE in
+    // scope ahead of the same-package decoy (P-k5). A FIELD or
+    // names-nothing import never displaces a type (P-k12 — the
+    // resolution proceeds); an UNKNOWN kind (inaccessible,
+    // static-ineligible, unenumerable) ABSTAINS — never a
+    // NON_TYPE fall-through past a live uncertainty (the P2c-4
+    // discipline); a malformed static import anywhere in the file
+    // leaves the CU error-typed ⇒ ABSTAIN (the R18-5
+    // name-independent discipline preserved from the T-4 interim).
+    TypeResolution staticImport =
+        singleStaticTypeImportResolution(scanner, file, spelling,
+            inProgress);
+    if (staticImport.abstain() || staticImport.resolved() != null) {
+      return staticImport;
     }
     // The SAME-CU rung (#346): the occurrence file's own top-level
     // declarations resolve ABOVE the single-type imports (JLS 6.4.1)
@@ -902,7 +917,8 @@ final class WildcardBindingUniverse {
       return sameCompilationUnit;
     }
     List<String> importedNames =
-        new ArrayList<>(SourceMetadataScanner.importedTypes(spelling, file));
+        new ArrayList<>(WildcardBindingResolution.singleTypeImportFqns(
+            file, spelling));
     // R18-fold7: DISTINCT duplicate imports of the SAME type are
     // legal (JLS 7.5.1) and collapse; DISTINCT types are a
     // non-compilable ambiguity — ABSTAIN, never a first-match
@@ -920,7 +936,7 @@ final class WildcardBindingUniverse {
     return resolveSamePackageUnique(scanner, file, level, spelling);
   }
 
-          /**
+  /**
    * True when a LOCAL class named the spelling shadows the candidates
    * BELOW the inner level at the occurrence's extends clause (the
    * block-local shadow, CodeRabbit rounds 1+3 on #349): declared
@@ -1443,14 +1459,99 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when the file carries any single-static import naming the
-   * spelling — the well-formed form or the one-segment malformed
-   * shape (the R10-9 interim check; the kind gate is T-5's).
+   * The T-5 single-static TYPE import consult for one extends
+   * spelling: every name-matched well-formed prefix is
+   * kind-consulted (the in-progress guard threaded — the recursion
+   * edge becomes the abstention); ANY malformed static import in
+   * the file (name-independent, R18-5) or ANY UNKNOWN kind
+   * ABSTAINS — order-independent fail-closed, a deliberate
+   * divergence from the reference's first-match form (an UNKNOWN
+   * sibling makes the CU unverifiable: either it names a member
+   * (legal) or its line errors (uncompilable) — the binding cannot
+   * be proven over it); TWO TYPE decisions ABSTAIN when their
+   * carried DECLARATION identities are DISTINCT (the P-k15
+   * ambiguity) and COLLAPSE when EQUAL (the round-2 fold,
+   * P-k28-extends); the surviving TYPE decision runs the
+   * co-presence conflict checks (the SENSOR MANDATE: the ladder's
+   * whitespace-tolerant {@code singleTypeImportFqns} and
+   * {@code sameFileTopLevelNamesake}, never the legacy space-blind
+   * scans) — every single-type import of the spelling must resolve
+   * to the SAME declaration identity as the decision's member
+   * (P-k18/probe G: the LEGAL duplicate, extended at round 2 to
+   * the different-qualifier mixed pair, P-k29), else ABSTAIN
+   * (P-k2a's class — DIFFERENT types); a same-CU top-level
+   * namesake ABSTAINS (P-k3: a top-level namesake can never be the
+   * member type); the CARRIED declaration answers the hit (the
+   * R11-6 actual-declaring-type semantics, computed once inside
+   * the kind consult — the round-1 perf fold deleted the former
+   * second lookup); all NON_TYPE ⇒ the fall-through (noneOf).
    */
-  private static boolean fileHasSingleStaticImportOf(
-      SourceMetadataScannerState.SourceFile file, String spelling) {
-    return !WildcardBindingResolution.singleStaticImportReasons(
-            file, spelling).isEmpty();
+  private static TypeResolution singleStaticTypeImportResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String spelling,
+      Set<String> inProgress) {
+    if (!WildcardBindingResolution.malformedStaticImportReasons(file)
+        .isEmpty()) {
+      return TypeResolution.abstainOf();
+    }
+    boolean unknown = false;
+    List<WildcardBindingSuppliers.KindDecision> typeDecisions =
+        new ArrayList<>();
+    for (String prefix : WildcardBindingResolution
+        .wellFormedSingleStaticPrefixes(file, spelling)) {
+      WildcardBindingSuppliers.KindDecision decision =
+          WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+              scanner, file, prefix, spelling, inProgress);
+      if (decision.kind() == WildcardBindingSuppliers.StaticImportKind.UNKNOWN) {
+        unknown = true;
+      } else if (decision.kind()
+          == WildcardBindingSuppliers.StaticImportKind.TYPE) {
+        typeDecisions.add(decision);
+      }
+    }
+    if (unknown) {
+      return TypeResolution.abstainOf();
+    }
+    // The CodeRabbit round-2 fold (#350, PLAN-320 §9c): TWO TYPE
+    // decisions collapse when they carry the SAME declaration
+    // identity (P-k28-extends: `import static p.Parent.Base;` +
+    // `import static p.Child.Base;` name the one member); DISTINCT
+    // identities abstain (the P-k15 ambiguity).
+    long distinctDeclarations = typeDecisions.stream()
+        .map(WildcardBindingSuppliers.KindDecision::declaration)
+        .distinct().count();
+    if (typeDecisions.size() > 1 && distinctDeclarations > 1) {
+      return TypeResolution.abstainOf();
+    }
+    if (typeDecisions.size() >= 1) {
+      WildcardBindingSuppliers.KindDecision decision = typeDecisions.get(0);
+      // The co-presence conflict check (the SENSOR MANDATE), now
+      // identity-based: every scanned single-type import of the
+      // spelling must resolve to the SAME declaration as the kind
+      // decision's member (P-k29: the mixed pair naming the one
+      // inherited member proceeds); a null resolution or a distinct
+      // identity abstains fail-closed (P-k2a's class — DIFFERENT
+      // types).
+      List<String> scanned = WildcardBindingResolution
+          .singleTypeImportFqns(file, spelling);
+      for (String fqn : scanned) {
+        if (!decision.declaration()
+            .equals(resolveDotted(scanner, fqn))) {
+          return TypeResolution.abstainOf();
+        }
+      }
+      if (RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(
+          file, spelling)) {
+        return TypeResolution.abstainOf();
+      }
+      // The carried declaration REPLACES the former
+      // staticImportMemberResolution lookup (the round-1 perf
+      // finding: the kind decision already resolved the superclass
+      // — the extends arm consumes it, never re-resolving).
+      return TypeResolution.hitOf(decision.declaration());
+    }
+    return TypeResolution.noneOf();
   }
 
   /**
@@ -1549,8 +1650,12 @@ final class WildcardBindingUniverse {
    *     identifier-aware {@code singleTypeImportFqns} view —
    *     {@code $}-names captured (the legacy extractor was
    *     {@code $}-blind), static/on-demand/one-segment excluded; a
-   *     well-formed single-static entry of the spelling fires R10-9
-   *     before this rung;
+   *     well-formed single-static entry of the spelling is consumed
+   *     above this rung by the T-5 kind-aware consult (#320 - the
+   *     R10-9 interim's replacement; a TYPE entry resolves to a hit
+   *     there, UNKNOWN/malformed abstain - only an all-NON_TYPE
+   *     fall-through reaches this rung beside a same-CU type, the
+   *     javac-legal shape);
    * <li>a same-package other-CU top-level namesake ⇒ ABSTAIN (the
    *     JLS 7.6 duplicate-class error; the helper's real-path
    *     own-file exclusion keeps an aliased declared root of the
@@ -2198,7 +2303,7 @@ final class WildcardBindingUniverse {
    * abstain (R11-2); none ⇒ null (the caller abstains — an
    * unresolvable import is never trusted).
    */
-  private static ResolvedType resolveDotted(
+  static ResolvedType resolveDotted(
       SourceMetadataScanner scanner, String dotted) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
