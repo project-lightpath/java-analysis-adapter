@@ -1036,6 +1036,58 @@ probe before the fix).**
   resolves); entrySupertypeNamesHeader's javadoc notes the token
   carry-through.
 
+**D5-4 (#4994754629, the back-edge tail's kind-guard abstention)
+— FIX.** Requirement, verbatim (Issue): "In cell 39, remove the
+`ClassX` import and declare `class ClassX {}` in the same
+compilation unit. Resolving `ClassX` at interface `Base` triggers
+the incompatible-kind guard at Lines 1983–1985. `backEdgeResolution`
+converts that abstention to `null`, which this condition skips. The
+imported interface `Usage` then clears the cycle check, allowing
+`SHADOWED` for `Base.Path`. The tail is not validated: an interface
+cannot extend a class. Preserve the abstention, or distinguish kind
+rejection from absence before clearing the edge. The compatible
+imported-interface control must remain eligible." Prompt: "Update
+the tail handling in the cycle-check path identified by
+`compatibleSuperclassKind`: preserve resolver abstention caused by
+the incompatible-kind guard, or distinguish that rejection from a
+genuinely absent tail before clearing the edge." Probes (probes30):
+P8 the same-CU class tail ⇒ "interface expected here"; P8b the
+compatible imported-interface control COMPILES. Fix: the tail loop
+resolves through the IMPLEMENTS-CONTEXT consult (the rung's kind
+gate skipped) and kind-checks the hit itself — a kind-incompatible
+RESOLVED tail rejects the whole edge; the classpath shape
+(abstain/noneOf) stays ignored (the registered #264 residual,
+unchanged). The identity loop's backEdgeResolution keeps the
+5-arg consult: a kind-incompatible MATCHING back edge abstains to
+null and fails CLOSED (the safe direction, unchanged). Cell 39
+gains arm 2 (the same-CU class tail, UNPROVABLE). Sibling sweep:
+the cell-39 tail loop was the only consumer reading a
+kind-guard abstention as absence; occurrenceBackEdgeResolvesTo-
+Occurrence fails closed on null by design.
+
+**D5-5 (#4994754631, the cell 35 positive fixture legality) — FIX
+(test hygiene).** Requirement, verbatim (Issue): "This source is
+written to `Base.java`, but it declares both public `Usage` and
+public `Base`. The pinned javac workflow rejects public `Usage` in
+that file. The `SHADOWED` assertion therefore does not represent
+the claimed compiling control." Prompt: "Update the positive fixture
+in WildcardSameCompilationUnitExtendsTest so Usage is not public
+while Base remains public in Base.java; retain the permits
+permits.Usage declaration." Fix: `public` dropped from the fixture's
+Usage. No production change.
+
+| D5-4/D5-5 coverage row | production site | cell | observed |
+| --- | --- | --- | --- |
+| same-CU class tail rejects the back edge | cyclicPairWithOccurrence tail loop | cell 39 arm 2 (probes30 P8) | green (UNPROVABLE; the pre-fix abstention-read-as-absence documented in the arm message) |
+| imported-interface control preserved | cyclicPairWithOccurrence tail loop | cell 37 arm 2 / cell 39 arm 1 | green (SHADOWED/UNPROVABLE as pinned) |
+| cell 35 fixture legality | test fixture | cell 35 arm 1 | green (SHADOWED; Usage not public) |
+
+Gate receipts on the final round-7 tree (including D5-4/D5-5):
+adapter-test zero failures (the wildcard class 44/44; cell 39's
+arm 2 lives inside the existing method), java-lint
+PASS (the WBU GodClass/CC entries re-derived at 549), adapter-
+coverage floor met.
+
 **D5 adversarial plan review (one round, confidence 80% pre-fix →
 dispositioned):** six findings, all dispositioned in the
 implementation round.

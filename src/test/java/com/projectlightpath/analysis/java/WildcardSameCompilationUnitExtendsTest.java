@@ -4056,7 +4056,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "@jakarta.ws.rs.Path(\"/api\")"
-            + " public final class Usage extends Base {\n"
+            + " final class Usage extends Base {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n"
@@ -4359,6 +4359,43 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " occurrence-named Usage is kind-checked, the"
             + " identity-different hit clears the cycle, and the"
             + " walk mints SHADOWED over the error-typed CU)");
+
+    // (2) the SAME-CU class tail (the round-7 #4994754629 gate): the
+    // tail resolves through the kind-guard-FREE consult and the kind
+    // is checked here — pre-fix the rung's kind guard abstained the
+    // resolution, backEdgeResolution read the abstention as absence,
+    // and the imported interface Usage cleared the cycle over the
+    // error-typed CU.
+    Path sameCuTailRoot = root("back-edge-tail-kind-same-cu");
+    write(sameCuTailRoot, "imp/Usage.java",
+        "package imp;\n"
+            + "public interface Usage {}\n");
+    write(sameCuTailRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends Usage, ClassX {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class ClassX {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("back-edge-tail-kind-same-cu", sameCuTailRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(2) the SAME-CU class tail is error-typed the same way (the"
+            + " probes30 P8 receipt: \"interface expected here\" at"
+            + " ClassX) — the kind-guard abstention must not read as"
+            + " the classpath shape (pre-fix: the abstention became"
+            + " null, the tail was skipped, and the imported"
+            + " interface Usage cleared the cycle over the"
+            + " error-typed CU)");
   }
 
   /**

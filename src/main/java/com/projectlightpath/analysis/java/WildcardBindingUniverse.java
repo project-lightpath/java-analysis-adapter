@@ -3507,18 +3507,24 @@ final class WildcardBindingUniverse {
     // The fresh-eyes round's finding 2: the kind gate must validate
     // EVERY resolved name on the back-edge clause, not only the
     // occurrence-named one — `interface Base extends Usage, ClassX`
-    // (an imported class in the tail) is javac "interface expected
-    // here" even though the occurrence-named Usage resolves
-    // kind-compatibly elsewhere; a kind-incompatible RESOLVED tail
-    // name rejects the whole edge. Unresolvable tail names (the
-    // classpath shape) stay unchecked — the registered #264
-    // residual.
+    // is javac "interface expected here" even though the
+    // occurrence-named Usage resolves kind-compatibly elsewhere; a
+    // kind-incompatible RESOLVED tail name rejects the whole edge.
+    // The round-7 #4994754629 gate: the tail resolves through the
+    // IMPLEMENTS-CONTEXT consult (the kind gate skipped there) and
+    // the kind is checked HERE — a SAME-CU class tail would
+    // otherwise abstain at the rung's kind guard, read as the
+    // classpath shape, and be skipped (the probes30 P8 receipt).
+    // Unresolvable tail names (the classpath shape) stay unchecked
+    // — the registered #264 residual.
     for (String name : names) {
-      ResolvedType tail = backEdgeResolution(scanner, file, resolved,
-          name, inProgress);
-      if (tail != null
-          && !compatibleSuperclassKind(typeKind(resolved),
-              typeKind(tail))) {
+      TypeResolution tail = fullUniverseTypeFile(scanner, file,
+          resolved.declaredName(), name, inProgress, true);
+      if (tail.abstain() || tail.resolved() == null) {
+        continue;
+      }
+      if (!compatibleSuperclassKind(typeKind(resolved),
+          typeKind(tail.resolved()))) {
         return true;
       }
     }
