@@ -490,7 +490,12 @@ Thread 4994033401 — Issue field:
 > prefix `Implicit` in the declared set before it converts `$` to
 > `.`. As a result, `Implicit.Helper` does not match `Implicit$Helper`
 > in either filter arm. The previous blanket replacement matched it.
-> … The matcher must accept the compact unit's implicit class as a
+> For an in-file reference such as `Implicit.Helper`,
+> `declaredOwnerCandidates` returns an empty list. Owner resolution
+> then tries on-demand imports and `knownOwnerType`. `knownOwnerType`
+> resolves only a fixed set of JDK names, so the owner is not
+> resolved.
+> The matcher must accept the compact unit's implicit class as a
 > valid nesting prefix. Member types of the implicit class must match
 > their dotted spelling as they did before this change. The test
 > `implicitRootDottedSpellingAbstains` asserts `List.of()` for this
@@ -542,9 +547,11 @@ them through:
    enumeration as `allDeclaredTypeNames()` (:156-162), returning
    `Map<String, Set<Integer>>` (rendering → true join indexes).
    Identical renderings from different declarations imply the P6
-   binary collision (javac-illegal); a conflicting-joins merge is
-   receipted as broken-input-tolerant (union — fail-open only for
-   javac-impossible input).
+   binary collision (javac-illegal input). On a conflicting-joins
+   collision the entry is kept with EMPTY joins — FAIL-CLOSED per
+   the abstention-is-safer doctrine (an unknown/conflicted rendering
+   matches verbatim only); the union alternative would be fail-open
+   and is rejected on that doctrine, not on reachability.
 4. **TextLayer00**: `matchesNestingDotted(candidate, target,
    declaredTypeNames)` becomes `(candidate, target, Map<String,
    Set<Integer>> nestingJoins)` — a `$` converts ONLY at a TRUE join
@@ -557,6 +564,16 @@ them through:
    declared class's name is not source-referenceable (probe P16),
    so no valid source can write a dotted spelling of its members —
    converting those joins would admit unresolvable spellings.
+   Walk v2 also narrows walk v1's ambiguous-corner admit
+   (`demo.Outer.He.llo` with `demo.Outer$He` declared now declines —
+   the second `$` is not a true join; expected flip, subsumed by the
+   R4 mechanism).
+5. **TextLayer19**: `declaredTypeCandidates` obtains the map
+   (`declaredNestingJoins()`) and derives the candidate LIST from
+   the map's key set — one enumeration, so candidate/join divergence
+   is structurally impossible; the map (not `allDeclaredTypeNames()`)
+   becomes the single source passed to
+   `qualifiedDeclaredTypeCandidates`.
 
 Effects (all javac-probed): R4 declines (`x.M$N$Hi$lo`'s true joins
 are only the third `$`; `x.M.N.Hi$lo` requires converting the
@@ -580,10 +597,11 @@ source-referenceable (JEP 512).
   the #358-registered sibling sites are untouched (their receipts
   stand; #358 items 5/6/9 — the seam-local residuals — CLOSE with
   this fix; the cross-file sites stay open).
-- The walk's only production caller is unchanged
-  (TextLayer19:258-260); the `declared` list still enumerates the
-  candidates, so `nestedDeclaredTypeCandidates` and
-  `enclosingDeclaredTypes` are untouched.
+- The walk's production caller TextLayer19:257-260 DOES change (it
+  obtains the map and derives the candidate list from its key set —
+  §9.2 item 5); `nestedDeclaredTypeCandidates` and
+  `enclosingDeclaredTypes` are untouched (they receive the derived
+  list, same renderings as `allDeclaredTypeNames()` produced).
 - `sourceFile.typeName()`/`allDeclaredTypeNames()` behavior is
   UNCHANGED (the record refactor is internal to the memo).
 
@@ -596,10 +614,35 @@ source-referenceable (JEP 512).
 | CR2-P3 | Implicit-class root (AMENDED after probe P16): the implicit class's name is NOT source-referenceable — `Implicit.Helper` is javac-REJECTED even in-file (P16: "package Implicit does not exist"; the unqualified `Helper` compiles; binary `Implicit$Helper` javap-verified; a second CU also fails). Finding 4994033401's premise is REFUTED: the pre-fix match was itself a conflation. The R1 cell STAYS an abstention pin, its prose rewritten to cite P16; implicit-root renderings contribute EMPTY joins to the map | EMPTY (unchanged at the branch HEAD — the cell's message is corrected, not its expectation) |
 | CR2-P4 | R2 shape: top-level `other.Outer$Inner` (no joins), spelling `other.Outer.Inner` (javac-rejected, P10) | EMPTY (flips the R2 residual pin to a decline) |
 | CR2-P5 | "Preserve valid matches such as `Outer.He$llo`": the CR1 cell under walk v2 | unchanged [demo.Outer$He$llo] |
-| CR2-P6 | javac empirical: the M/M$N/M$N$Hi$lo fixture compiles; `x.M.N.Hi$lo` does not resolve; `x.M$N.Hi$lo` does; a compact-file implicit class member's dotted spelling resolves | run before GREEN |
-| CR2-P7 | Full §5.1 matrix re-derivation under walk v2 (the plan-review subagent must simulate every cell) | only R1/R2/R4 flip |
+| CR2-P6 | javac empirical (ALL RUN): the M/M$N/M$N$Hi$lo fixture compiles (P6a), `x.M.N.Hi$lo` does not resolve (P6b), `x.M$N.Hi$lo` does (P6c), the compact-file probes (P16, run under the java25 lane JDK 25.0.5.1+2) | receipts in §3/§9 |
+| CR2-P7 | Full §5.1 matrix re-derivation under walk v2 (the plan-review subagent must simulate every cell) | only R2/R4 flip to declines, plus the ambiguous-corner admit narrowing (§9.2 item 4); R1 stays an abstention with corrected prose |
 | CR2-P8 | Unknown-candidate default: a rendering absent from the joins map matches verbatim only | decline for dotted spellings |
-| CR2-P9 | Broken-input joins conflict (identical rendering, different joins) | union, receipted |
+| CR2-P9 | Conflicting-joins collision (identical rendering, different joins — javac-impossible input) | EMPTY joins, fail-closed (§9.2 item 3) |
+| CR2-P10 | Test-fixture drift guard: for representative source shapes (normal nesting, literal-`$` top-level, nested-in-literal-`$`, the R4 chain), the test builder's stated joins must EQUAL production `computeTypeContainingJoins` over the same fixture — a scanner-level cell (the consumer harness) asserting builder==production | equal |
+| CR2-P11 | Consumer direction for the implicit root (the 4994033401 field's own consequence chain): a scanner-level compact fixture — `declaredOwnerCandidates` returns empty for `Implicit.Helper` and `resolveOwnerType` abstains through the on-demand/knownOwnerType fallthrough — asserting the REFUTED direction's current behavior is deliberate (P16) and not a consumer-path regression. If the scanner harness cannot load a compact fixture at the cell's release, the not-applicable row cites the loader constraint and the walk-level CR2-P3 cell + P16 receipt stand as the closure | empty / abstain |
+
+### 9.4a Test fixture model (the unit cells' join source)
+
+The unit cells' fixtures use a STRUCTURAL builder mirroring
+production's construction rule — NOT the prefix heuristic (a
+prefix-derived builder inverts the R1 and R2 cells: it would record
+no join for `Implicit$Helper`'s root but a false join for the
+top-level `other.Outer$Inner`):
+
+```java
+// rendering = pkg + "." + root, then "$" + level per nesting level;
+// joinIndexes = the positions of the APPENDED "$"s (computed by the
+// builder, never hand-written).
+Rendering.nested("demo", "Outer", "Inner")   // demo.Outer$Inner, joins={10}
+Rendering.topLevel("x", "M$N")               // x.M$N, joins={} (literal $)
+Rendering.implicitRoot("Implicit", "Helper") // Implicit$Helper, joins={} (P16)
+```
+
+The builder's construction rule is the same one
+`computeTypeContaining` follows (TextLayer16:87-107), and the
+CR2-P10 drift guard asserts the equality empirically for the
+representative shapes, so fixture drift is caught by a failing cell
+rather than by inspection.
 
 ### 9.5 Stale-prose audit
 
@@ -609,7 +652,10 @@ Everything describing the prefix-declaredness rule goes stale: the
 the CR-1 amendment's "declared-consistent" framing — the corrected
 narrowing claim is superseded by an EXACTNESS claim: the walk
 converts only true joins, so arm 1 now admits exactly the
-javac-resolvable dotted spellings of declared candidates), §5.1 cell
+javac-resolvable dotted spellings of declared candidates, with the
+R3 carve-out: local-ordinal joins (`Outer$1Local` → `Outer.1Local`)
+remain convertible but unwritable in source — a pre-existing
+harmless over-approximation, unchanged), §5.1 cell
 prose (R1/R2/R4 rows), §7 (CR-2 entry), §8 (CR-2 history),
 RESOLUTION-342 (the fix paragraph, cells count, residuals),
 #358 items 5/6/9 (close at this seam; comment on the issue), the
