@@ -73,14 +73,20 @@ Missing on main (the fresh-build delta):
    PLAN-340-CR1's R7 sibling-sweep table): all four import parsers carry
    widened JLS 3.8 classes, and `k346NonAsciiImportsShadowTheWildcardAdmit`
    pins `import café.Inject;` + `import jakarta.inject.*;` → DECLINE.
-   Both `import
-   other.Produces\u200C;` (final segment) and `import
-   jakarta.enterprise.inject.\u200CProduces;` (interior segment) are legal
-   Java; at this plan's drafting both were INVISIBLE to the matchers —
-   under the R7-widened current contract the FINAL-segment example IS
-   captured (the part class includes U+200C; capture normalization strips
-   it), while the INTERIOR-segment example stays invisible (the
-   segment-start rule). Verified by run (rounds 1-2):
+   Of the two `\u200C` shapes here, only `import
+   other.Produces\u200C;` (FINAL segment) is legal Java; `import
+   jakarta.enterprise.inject.\u200CProduces;` (SEGMENT-LEADING) is
+   MALFORMED — U+200C is identifier-PART but never identifier-START
+   (probed by run: `isJavaIdentifierStart('\u200C')` = false), so the
+   segment cannot begin with it and the line cannot compile; it is out
+   of the compilable-input contract, and in the current tree the line
+   DROPS from every capture (the segment-start class) and the
+   unparsedImportMentions guard fails closed → DECLINE. At this plan's
+   drafting both shapes were INVISIBLE to the matchers — under the
+   R7-widened current contract the LEGAL final-segment form IS captured
+   (the part class includes U+200C; capture normalization strips it),
+   while the MALFORMED segment-leading form drops and fails closed.
+   Verified by run (rounds 1-2):
    `isIdentifierIgnorable('\u200C')` = true, `isJavaIdentifierPart('\u200C')`
    = true; U+0301 is identifier-part but NOT ignorable — a substantive
    suffix is a different type and keeps declining.
@@ -100,7 +106,11 @@ incomplete before D3); and D1's conjunct (f) is only sound post-D5
 vacuously ADMITS with marker — receipt the intermediate window only if
 the order is forced, never silently). The probe `import
 other.\u200CInject;` + `import jakarta.inject.*;` + `@Inject` → DECLINE
-(post-D5) joins the probe list.
+(post-D5) joins the probe list. #357 round-2 note: this
+intermediate-window premise is #302-build history — the line is
+MALFORMED input (segment-leading U+200C cannot start an identifier);
+in the current tree it drops from every capture and the fail-closed
+guard yields the DECLINE (see the Probes section's corrected entry).
 
 ### D1 — MintArbitration seam + the wildcard-path simple-admit arbiter (the mint disjunction)
 
@@ -409,14 +419,15 @@ cdiProducerAnnotation):
     would hide (k347). The substantive-suffix invariant survives (U+0301
     keeps declining — a different name), and the possessive-tail
     re-probe instructions remain in force. The same supersession
-    applies to the intermediate-window premises below ("pre-D5,
+    applies to the pre-D5 \u200C premises above ("pre-D5,
     `import other.\u200CInject;` is invisible" — under the current
     classes the FINAL-segment \u200C form is CAPTURED and normalizes to
-    the foreign name → decline; only INTERIOR pre-segment \u200C stays
-    invisible, and its dropped line fails closed) and to the D5
+    the foreign name → decline; the SEGMENT-LEADING form is MALFORMED
+    input — see the Probes section's #357 round-2 correction — and its
+    dropped line fails closed) and to the D5
     shapes-by-run list ("admit — interior segments, post-D5(i)" was the
-    pre-R7 expectation; interior \u200C now breaks the segment-start
-    rule → the line drops → fail-closed decline).
+    pre-R7 expectation; segment-leading \u200C cannot start an identifier
+    → the line drops → fail-closed decline).
     CONSISTENCY REQUIREMENT (REVIEW_302_3 finding 2): `wildcardCdiImporter`
     has NO capture class to widen — it matches the literal keywords
     `(?:jakarta|javax)\s*\.\s*enterprise…` (TextLayer12:341-344). After
@@ -436,10 +447,24 @@ cdiProducerAnnotation):
     "safe" (REVIEW_302_4 finding 4: it has NO capture class; the
   tight-dot quote form MISSES a spaced or non-ASCII package name — a
     decline-direction miss receipted here, never silently widened).
-    Interior shapes are probed by run: `import
-    jakarta.enterprise.inject.\u200CProduces;` (admits — canonical),
-    `import jakarta.\u200Centerprise.inject.Produces;` (admits),
-    `import other.Produces\u200C;` (declines — foreign).
+    The `\u200C` shapes, corrected (#357 round-2 receipt — the two
+    segment-leading entries are MALFORMED input, not legal imports:
+    U+200C is identifier-PART but never identifier-START, so a segment
+    cannot begin with it and the line cannot compile; in the current
+    tree the line drops from every capture and the
+    unparsedImportMentions guard fails closed → DECLINE):
+    `import jakarta.enterprise.inject.\u200CProduces;` (malformed →
+    fail-closed decline), `import
+    jakarta.\u200Centerprise.inject.Produces;` (malformed → fail-closed
+    decline). The LEGAL forms and their probed outcomes:
+    `import other.Produces\u200C;` (trailing — captured, normalizes to
+    the foreign name, declines via conjunct (f));
+    `import jakarta.enterprise.inject.Produces\u200C;` (trailing —
+    captured, normalizes to the canonical name, admits);
+    `import jakarta.enter\u200Cprise.inject.Produces;` (mid-identifier —
+    legal, normalizes to the canonical name, admits; k198's own shape);
+    `import jakarta.inject\u200C.*;` (mid-identifier on-demand — legal,
+    arms per its cell receipts; k204's own shape).
 (ii) normalize-before-precedence — a per-site verification sweep with
     receipts: the three `CDI_PRODUCER_ANNOTATIONS.contains` sites on main
     are ALREADY normalize-covered (TextLayer05:37-38 capture-then-normalize;
@@ -520,11 +545,16 @@ receipted at the D4 section).
 
 - Boundary matrix per changed matcher: empty component, single char,
   prefix/suffix OVERLAP, exact-boundary lengths.
-- The bot's exact shapes by run: `import other.Produces\u200C;` (declines —
-  foreign), `import jakarta.enterprise.inject.Produces\u200C;` (admits —
-  canonical), `import jakarta.enterprise.inject.\u200CProduces;` and
-  `import jakarta.\u200Centerprise.inject.Produces;` (admit — interior
-  segments, post-D5(i)), `import other.ProducesX;` (wildcard admits),
+- The bot's exact shapes by run, corrected (#357 round-2): `import
+  other.Produces\u200C;` (trailing, legal — declines, foreign),
+  `import jakarta.enterprise.inject.Produces\u200C;` (trailing, legal —
+  admits, canonical), `import
+  jakarta.enterprise.inject.\u200CProduces;` and `import
+  jakarta.\u200Centerprise.inject.Produces;` (MALFORMED input —
+  segment-leading U+200C cannot start an identifier, the line cannot
+  compile; it drops from every capture and the fail-closed guard
+  yields DECLINE, never the pre-R7 "admit — interior segments"
+  expectation), `import other.ProducesX;` (wildcard admits),
   `import café.Produces;` (walk-local arm),
   `import jakart\u200Ca.enterprise.inject.*;` + top-level `Produces` +
   `@Produces` method (DECLINE — the wildcardCdiImporter consistency pin,
@@ -537,6 +567,15 @@ receipted at the D4 section).
   `import static x.Inject.*;` (ADMIT — vacuous, JLS 6.4.1),
   `import other.\u200CInject;` + `import jakarta.inject.*;` + `@Inject`
   (DECLINE — post-D5, conjunct (f) soundness, REVIEW_302_4 finding 2).
+  #357 round-2 correction (the current mechanism; the historical
+  receipt above stands as #302-build history): the line is MALFORMED
+  input — segment-leading U+200C cannot start an identifier, so the
+  line cannot compile; in the current tree it drops from every capture
+  and the DECLINE comes from the unparsedImportMentions fail-closed
+  guard, not from the legal-foreign-import reading of conjunct (f).
+  The LEGAL form of the finding-2 premise is `import
+  other.Inject\u200C;` (trailing): captured, normalizes to the foreign
+  name `other.Inject`, and declines through conjunct (f) legitimately.
 - Rejected-shape timing for the regex changes (hostile 2000-`.a` chains
   with no `;`, against EVERY augmented tail — the WsQualified precedent;
   re-run against the {0,64} iteration bound with the widened classes).
@@ -665,7 +704,10 @@ second surefire execution with EXIT=1 — known, not a test failure.
   signature change; both edits sanctioned and receipted, reworked through
   the file's quarkusContext helper at :671); F2 MAJOR (build order stated:
   D4 → D3 → D2, D5 before/with D1's arbiter GREEN — conjunct (f) is only
-  sound post-D5; the other.\u200CInject probe added); F3 MINOR (the
+  sound post-D5; the other.\u200CInject probe added — #357 round-2 note:
+  that probe's line is malformed input and the current-tree DECLINE
+  comes from the fail-closed drop guard, see the Probes section's
+  corrected entry); F3 MINOR (the
   five-file marker wiring list named); F4 MINOR (the Resource site
   TextLayer16:330-331 receipted safe-by-construction; hasOnDemandImport's
   Pattern.quote fallback receipted, not "safe"). All folded. Verdict:
