@@ -454,3 +454,170 @@ New cells: CR1 coexistence, the cross-package new-match pin, R4,
 and the two boundary companions. The walk's full §5.1 matrix
 simulation, the arm-2 impossibility argument, and the ambiguous-
 corner statement were verified in that review.
+
+## 9. CR-2 plan (CodeRabbit round 2, threads 4994033396 / 4994033401):
+the structured declared set — actual declaration ownership
+
+### 9.1 Spec of record (both fields, verbatim)
+
+Thread 4994033396 — Issue field:
+
+> **Do not treat a declared namesake as nesting evidence.**
+> For `class M {}` and `class M$N { static class Hi$lo {} }` in package
+> `x`, this check accepts `x.M.N.Hi$lo` as `x.M$N$Hi$lo`. Both
+> prefixes exist, but `M` has no nested `N`.
+> This is a new false candidate, not the unchanged R2 case. The old
+> direct comparison rejected the remaining literal `$`; the
+> package-qualified arm also rejected it from package `usage`.
+
+Prompt field:
+
+> Update the candidate-matching logic in
+> `SourceMetadataScannerTextLayer00` to use actual declaration
+> ownership when identifying nesting joins, rather than accepting a
+> join merely because its prefix matches a declared type name.
+> Preserve valid matches such as `Outer.He$llo`, and update the R4
+> assertion in `QualifiedDeclaredTypeCandidatesTest` to reject the
+> unrelated `M`/`M$N` namesake chain.
+
+Thread 4994033401 — Issue field:
+
+> **Compact-file dotted references lose their owner.**
+> In a compact source file, a member type of the implicit class has
+> the declared rendering `Implicit$Helper`. The implicit class
+> `Implicit` has no type declaration, so `allDeclaredTypeNames()`
+> never produces `Implicit`. `matchesNestingDotted` requires the
+> prefix `Implicit` in the declared set before it converts `$` to
+> `.`. As a result, `Implicit.Helper` does not match `Implicit$Helper`
+> in either filter arm. The previous blanket replacement matched it.
+> … The matcher must accept the compact unit's implicit class as a
+> valid nesting prefix. Member types of the implicit class must match
+> their dotted spelling as they did before this change. The test
+> `implicitRootDottedSpellingAbstains` asserts `List.of()` for this
+> case, so it locks in the regression. Its expectation must change to
+> the resolved candidate.
+
+Prompt field:
+
+> Update matchesNestingDotted to accept the compact source unit's
+> implicit class as a valid nesting prefix, so an in-file reference
+> such as Implicit.Helper matches the declared member type
+> Implicit$Helper and produces the resolved candidate. Update the
+> implicitRootDottedSpellingAbstains test expectation to assert that
+> candidate instead of an empty list.
+
+Field agreement: both threads' fields agree on the requirement; the
+R4 prompt field prescribes the mechanism ("actual declaration
+ownership") and the implicit-class prompt field prescribes a
+mechanism (accept the implicit class as a prefix). The implemented
+mechanism — join positions taken from the rendering's OWN
+construction — satisfies both requirements and both use cases; the
+implicit-class mechanism difference is that no prefix-declaredness
+is consulted at all (the join is simply known), which is strictly
+more precise than accepting the root as a prefix. Surfaced to the
+owner in the PR reply.
+
+### 9.2 The fix
+
+The prefix-declaredness heuristic is replaced by ACTUAL DECLARATION
+OWNERSHIP: `typeContaining` inserts a `$` exactly at the nesting
+boundaries it builds (TextLayer16:87-107 — the `$`s inside simple
+names and package identifiers are never inserted), so the TRUE join
+positions of every rendering are known at construction time. Thread
+them through:
+
+1. **TextLayer16**: `computeTypeContaining` builds a
+   `record ContainingName(String name, Set<Integer> joinIndexes)`
+   (the `$` positions it appends — including the implicit-class root
+   join and local-ordinal joins); the existing method keeps its
+   signature (returns `.name()`); new
+   `computeTypeContainingJoins(file, index)` returns `.joinIndexes()`.
+   The ANONYMOUS-marker early return yields empty joins (the marker
+   carries no `$`).
+2. **FileExtracts**: the `typeContaining` memo becomes record-valued
+   (one memo map, no drift, no double computation);
+   `typeContaining(file, index)` returns `.name()`; new
+   `typeContainingJoins(file, index)` returns `.joinIndexes()`.
+3. **TextLayer17**: new `declaredNestingJoins()` — the same
+   enumeration as `allDeclaredTypeNames()` (:156-162), returning
+   `Map<String, Set<Integer>>` (rendering → true join indexes).
+   Identical renderings from different declarations imply the P6
+   binary collision (javac-illegal); a conflicting-joins merge is
+   receipted as broken-input-tolerant (union — fail-open only for
+   javac-impossible input).
+4. **TextLayer00**: `matchesNestingDotted(candidate, target,
+   declaredTypeNames)` becomes `(candidate, target, Map<String,
+   Set<Integer>> nestingJoins)` — a `$` converts ONLY at a TRUE join
+   index of the candidate's own rendering; an unknown candidate
+   (empty joins) matches verbatim only. The prefix-declaredness rule
+   and the per-call `HashSet` build are DELETED. Arm 2 unchanged in
+   shape (walk against the unconverted `resolvedQualified`).
+
+Effects (all javac-probed): R4 declines (`x.M$N$Hi$lo`'s true joins
+are only the third `$`; `x.M.N.Hi$lo` requires converting the
+literal `$` inside the top-level name `M$N` — rejected); R2 declines
+(`other.Outer$Inner` top-level has NO joins; `other.Outer.Inner` is
+javac-rejected, P10); R1 resolves (`Implicit$Helper`'s implicit-root
+`$` IS a join — `Implicit.Helper` matches, as the blanket replace
+did); CR1/B6/L3/N/V/L/B cells re-derived — unchanged outcomes except
+the three residuals.
+
+### 9.3 Sibling sweep (the mechanism change)
+
+- No new `replace('$','.')` or `.replace('.','$')` site is introduced;
+  the #358-registered sibling sites are untouched (their receipts
+  stand; #358 items 5/6/9 — the seam-local residuals — CLOSE with
+  this fix; the cross-file sites stay open).
+- The walk's only production caller is unchanged
+  (TextLayer19:258-260); the `declared` list still enumerates the
+  candidates, so `nestedDeclaredTypeCandidates` and
+  `enclosingDeclaredTypes` are untouched.
+- `sourceFile.typeName()`/`allDeclaredTypeNames()` behavior is
+  UNCHANGED (the record refactor is internal to the memo).
+
+### 9.4 Probes (every use case / hypothetical in either field)
+
+| # | Probe | Expected |
+|---|-------|----------|
+| CR2-P1 | The R4 chain: declared M, M$N (top-level), M$N$Hi$lo (nested); spelling `x.M.N.Hi$lo` (the bot's own fixture) | EMPTY (RED at current branch) |
+| CR2-P2 | The true canonical of the same chain: `x.M$N.Hi$lo` | [x.M$N$Hi$lo] |
+| CR2-P3 | In-file implicit root: `Implicit$Helper` (implicit-root join), spelling `Implicit.Helper` | [Implicit$Helper] (RED — flips the R1 cell per the bot) |
+| CR2-P4 | R2 shape: top-level `other.Outer$Inner` (no joins), spelling `other.Outer.Inner` (javac-rejected, P10) | EMPTY (flips the R2 residual pin to a decline) |
+| CR2-P5 | "Preserve valid matches such as `Outer.He$llo`": the CR1 cell under walk v2 | unchanged [demo.Outer$He$llo] |
+| CR2-P6 | javac empirical: the M/M$N/M$N$Hi$lo fixture compiles; `x.M.N.Hi$lo` does not resolve; `x.M$N.Hi$lo` does; a compact-file implicit class member's dotted spelling resolves | run before GREEN |
+| CR2-P7 | Full §5.1 matrix re-derivation under walk v2 (the plan-review subagent must simulate every cell) | only R1/R2/R4 flip |
+| CR2-P8 | Unknown-candidate default: a rendering absent from the joins map matches verbatim only | decline for dotted spellings |
+| CR2-P9 | Broken-input joins conflict (identical rendering, different joins) | union, receipted |
+
+### 9.5 Stale-prose audit
+
+Everything describing the prefix-declaredness rule goes stale: the
+`matchesNestingDotted` javadoc, the inline arm comment in
+`qualifiedDeclaredTypeCandidates`, PLAN-342 §4 (the walk sketch and
+the CR-1 amendment's "declared-consistent" framing — the corrected
+narrowing claim is superseded by an EXACTNESS claim: the walk
+converts only true joins, so arm 1 now admits exactly the
+javac-resolvable dotted spellings of declared candidates), §5.1 cell
+prose (R1/R2/R4 rows), §7 (CR-2 entry), §8 (CR-2 history),
+RESOLUTION-342 (the fix paragraph, cells count, residuals),
+#358 items 5/6/9 (close at this seam; comment on the issue), the
+test-file javadocs and the three flipped cells' messages.
+
+### 9.6 Coverage map
+
+| Requirement | Code location | Probe/evidence | Observed |
+|---|---|---|---|
+| R4 chain rejected (both fields, thread 4994033396) | TextLayer00.matchesNestingDotted v2 | CR2-P1 cell | (filled at push) |
+| Valid matches preserved (prompt field) | same | CR1/B6/N cells re-derived | (filled) |
+| Implicit root resolves, test flipped (both fields, 4994033401) | TextLayer16 join tracking + walk v2 | CR2-P3 cell | (filled) |
+| R2 decline (superset closure) | walk v2 | CR2-P4 cell | (filled) |
+| javac parity for every new outcome | probes P9/P10/P14 + CR2-P6 | javac run receipts | (filled) |
+| No sibling regression | §9.3 | full gate run | (filled) |
+| Stale prose | §9.5 | fresh-eyes pass | (filled) |
+
+### 9.7 Commit plan
+
+`RED_CR2_1` (the three flipped cells, failing at the branch HEAD)
+→ `GREEN_CR2_1` (the structured walk) → doc folds → gates →
+post-implementation reviews (plan-alignment + fresh-eyes on the raw
+findings) → push → inline replies quoting pushed hashes.
