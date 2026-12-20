@@ -2868,8 +2868,10 @@ final class WildcardSameCompilationUnitExtendsTest {
         seam("malformed-permits-comment", commentRoot, "demo.Usage",
             "Path").verdict(),
         "(4) the comment-separated control: the clause is REAL — the"
-            + " comment-stripped classification keeps the SHADOWED"
-            + " verdict (a whitespace-only follower skip fails this"
+            + " comment-stripped header routes it through the EXPLICIT"
+            + " branch (positionalPermitsIndex sees the stripped"
+            + " follower), never the inferred one; the SHADOWED verdict"
+            + " stands (a whitespace-only follower skip fails this"
             + " arm)");
   }
 }

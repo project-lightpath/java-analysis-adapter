@@ -1750,22 +1750,31 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved) {
+    // The #351 item-6 comment-routing fix (round-4 F5): ONE header,
+    // comment-stripped FIRST then literal-masked (both offset-
+    // preserving), feeds EVERY permits read below — the positional
+    // index, the malformed scan, and the permitsListAdmits slice stay
+    // consistent, and a REAL comment-separated clause
+    // (`permits /* c */ Usage`) routes through the EXPLICIT branch
+    // instead of falling to the inferred one over an unlisted sibling
+    // (the false-DEFINITE divergence the round-4 probe exposed).
     String superHeader = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(resolved.file(),
+                resolved.declarationStart())));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
     if (!samePhysicalFile(resolved.file(), file)) {
       return true;
     }
     // The #351 item-6 malformed-explicit-clause gate: a boundary-clean
     // `permits` whose stripped follower is neither a name, a package
-    // reference, nor the header end (`permits {`) is a MALFORMED
+    // reference, nor a real clause (`permits {`) is a MALFORMED
     // explicit clause — javac rejects it on a sealed superclass (the
     // R351-6 receipt: "<identifier> expected") AND on a non-sealed one
     // (the R351-F6 receipt: "invalid permits clause (class must be
     // sealed)") — the gate rejects BEFORE either branch, never
     // inferring permits from it.
-    if (malformedPermitsIndex(SourceMetadataScanner.stripComments(
-            superHeader), 0) >= 0) {
+    if (malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
     if (!superclassIsSealed(
