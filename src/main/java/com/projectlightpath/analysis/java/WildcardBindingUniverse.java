@@ -1152,9 +1152,82 @@ final class WildcardBindingUniverse {
         continue;
       }
       int[] block = innermostEnclosingBlock(file, type.start());
-      if (block != null && block[0] < occurrence && occurrence < block[1]) {
+      if (block != null && block[0] < occurrence
+          && occurrence < switchGroupScopeEnd(file, type.start(), block)) {
         return true;
       }
+    }
+    return false;
+  }
+
+  /**
+   * The effective scope END of a block-local class (#351 item 11 /
+   * B2): JLS 6.3 scopes a local declared in a colon-style switch group
+   * to the remainder of THAT group — the next {@code case}/{@code
+   * default} label at the local's brace depth, not the switch's
+   * closing brace (the R351-11 receipt: a later group's extends binds
+   * the import; a same-group occurrence still binds the local). The
+   * label scan runs over the comment-stripped, literal-masked source
+   * (the D3-T8 discipline: a {@code // case} comment or a {@code
+   * "case 9:"} string literal never caps); labels inside nested braces
+   * sit at depth &gt; 0 and never cap (the local's own body included —
+   * its braces raise the depth); the ARROW form needs no special
+   * case: an arrow-group local's innermost block IS the arrow's
+   * braces, whose interior holds no depth-0 label, so the cap never
+   * fires and the pre-existing block semantics stand. MASKING
+   * DIVERGENCE (registered on #264): the block bounds themselves come
+   * from {@link #innermostEnclosingBlock}, which masks literals only —
+   * a brace inside a comment corrupts the bounds pre-existingly; that
+   * masking is NOT changed here (B8 and cells 8/12/13 consume it).
+   */
+  private static int switchGroupScopeEnd(
+      SourceMetadataScannerState.SourceFile file, int localStart,
+      int[] block) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(file.structuralSource()));
+    int depth = 0;
+    for (int index = localStart; index < block[1]
+        && index < masked.length(); index++) {
+      char character = masked.charAt(index);
+      if (character == '{') {
+        depth++;
+      } else if (character == '}') {
+        if (depth == 0) {
+          return block[1];
+        }
+        depth--;
+      } else if (depth == 0 && isSwitchLabelAt(masked, index)) {
+        return index;
+      }
+    }
+    return block[1];
+  }
+
+  /**
+   * True when the masked source has a {@code case} or {@code default}
+   * label keyword starting at the offset: identifier boundaries on both
+   * sides (a preceding {@code .} also blocks — a qualified name never
+   * reads as a label), so {@code caseX}/{@code xcase}/{@code
+   * defaultCase} never match.
+   */
+  private static boolean isSwitchLabelAt(String masked, int index) {
+    for (String keyword : new String[] {"case", "default"}) {
+      int end = index + keyword.length();
+      if (end > masked.length()
+          || !masked.regionMatches(index, keyword, 0, keyword.length())) {
+        continue;
+      }
+      if (end < masked.length()
+          && Character.isJavaIdentifierPart(masked.charAt(end))) {
+        continue;
+      }
+      if (index > 0) {
+        char before = masked.charAt(index - 1);
+        if (Character.isJavaIdentifierPart(before) || before == '.') {
+          continue;
+        }
+      }
+      return true;
     }
     return false;
   }

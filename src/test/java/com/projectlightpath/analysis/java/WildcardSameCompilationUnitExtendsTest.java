@@ -5272,8 +5272,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * not at the switch's closing brace. Pre-fix,
    * {@code blockLocalShadowBetween} scoped the local to the whole
    * switch block: a LATER group's occurrence abstained where javac
-   * binds the import (the RED arms); post-fix the label cap restores
-   * the javac binding (SHADOWED via other.Base's member). The
+   * binds the import (the RED arms — the ADAPTER-level resolution
+   * channel is B2's observable: pre-fix abstain, post-fix the
+   * other.Base hit; the LADDER verdict for a local-in-switch
+   * occurrence is UNPROVABLE pre AND post — the local-class guard's
+   * blanket degrade, probe-verified with a local-free fixture). The
    * arrow-form control pins that the colon rule must not fire there
    * (the arrow's braces are the innermost block — block semantics,
    * unchanged); the same-group controls pin that the cap must not
@@ -5310,21 +5313,20 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
-        seam("switch-later", laterRoot, "demo.Usage$1Later", "Path")
-            .verdict(),
-        "B2 (item 11): the case-2 occurrence is OUTSIDE the case-1"
-            + " local's scope (JLS 6.3: the group ends at the next"
-            + " label) — javac binds the imported other.Base and its"
-            + " member shadows; the pre-fix tree abstained over the"
-            + " switch block's whole span");
     Assertions.assertEquals("other.Base",
         resolvedDeclaredName(scanner("switch-later", laterRoot),
             file("switch-later", laterRoot, "demo.Usage"),
             "demo.Usage$1Later", "Base"),
-        "the adapter-level channel: the later-group occurrence"
-            + " resolves other.Base, never the out-of-scope local");
+        "B2 (item 11): the case-2 occurrence is OUTSIDE the case-1"
+            + " local's scope (JLS 6.3: the group ends at the next"
+            + " label) — javac binds the imported other.Base (the"
+            + " R351-11 receipt); the pre-fix tree abstained over the"
+            + " switch block's whole span. SEAM-CHANNEL RECEIPT"
+            + " (probe-verified): the ladder verdict for a"
+            + " local-in-switch occurrence is UNPROVABLE pre AND post"
+            + " (the local-class guard's blanket degrade, with or"
+            + " without the band) — the adapter-level resolution is"
+            + " B2's discriminating channel");
 
     // (2) the in-scope control: a SAME-group occurrence still sees the
     // local (the cap never fires inside the declaring group).
@@ -5395,10 +5397,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
-        seam("switch-arrow", arrowRoot, "demo.Usage$1Arrow", "Path")
-            .verdict(),
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-arrow", arrowRoot),
+            file("switch-arrow", arrowRoot, "demo.Usage"),
+            "demo.Usage$1Arrow", "Base"),
         "the arrow-form control: the case-2 group's block is its own"
             + " braces — the local was never in scope there and the"
             + " import binds (pre-existing block semantics, unchanged"
@@ -5431,10 +5433,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
-        seam("switch-default-later", defaultLaterRoot,
-            "demo.Usage$1DefLater", "Path").verdict(),
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-default-later", defaultLaterRoot),
+            file("switch-default-later", defaultLaterRoot, "demo.Usage"),
+            "demo.Usage$1DefLater", "Base"),
         "`default:` caps the scope exactly as a case label does — the"
             + " default-group occurrence is import-bound");
 
@@ -5464,10 +5466,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "public class Base {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
-        seam("switch-adjacent", adjacentRoot, "demo.Usage$1Adj", "Path")
-            .verdict(),
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-adjacent", adjacentRoot),
+            file("switch-adjacent", adjacentRoot, "demo.Usage"),
+            "demo.Usage$1Adj", "Base"),
         "the adjacent `case 2:` label (no break between) caps the"
             + " local's scope — the occurrence is import-bound");
 

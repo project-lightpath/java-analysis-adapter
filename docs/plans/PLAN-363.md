@@ -130,9 +130,17 @@ arrow's braces, and no label can sit between at that depth — the cap
 must not fire (control). Boundary probes per §4 (arrow form, default:
 before/after, empty group, adjacent label, `case` in nested braces /
 string literals / comments). javac receipts R351-11 (already run §1).
-RED cell: the case-B occurrence stays SHADOWED (import-bound) where the
-pre-fix tree abstains; same-group occurrence still abstains; arrow-form
-control keeps block semantics.
+RED cell (IMPLEMENTATION AMENDMENT, probe-verified): the observable is
+the ADAPTER-level resolution channel — pre-fix the band abstains (RED
+receipt: "the resolution must be a HIT, never an abstention, for
+level=demo.Usage$1Later spelling=Base"); post-fix the other.Base hit.
+The LADDER verdict for a local-in-switch occurrence is UNPROVABLE pre
+AND post (the local-class guard's blanket degrade, probe-verified with
+a local-free fixture) — the plan-of-record's "stays SHADOWED"
+described the javac binding, not the seam channel. Controls:
+same-group (abstain), arrow-form (other.Base, unchanged), `default:`
+both sides, adjacent label, depth shielding, literal and comment
+masking.
 
 ### B3 (item 12) — cyclic-pair guard before the enclosing member hit
 In `enclosingInheritedScopeType`, insert
