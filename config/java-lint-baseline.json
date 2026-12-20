@@ -198,13 +198,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a76be4524b0320da58b0374520ad198bf82dc78f796bdd9cf82e9b1f31f056b3",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) \u2014 one seam, reviewed at WMC=468 after the CodeRabbit round-3 dot-follower discriminator."
+        "fingerprint": "355e69ea50790651163d3bc3f782c143c875584c8a4068a34b4e3b24200ad47d",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) \u2014 one seam, reviewed at WMC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3ff377495c2e1fed62ff3270659a2730a61bc220dd3d7bfed478508cfabfac15",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) \u2014 one seam, reviewed at total CC=468 after the CodeRabbit round-3 dot-follower discriminator."
+        "fingerprint": "cc85b73be9dbe821c18485c0d61918b1e131e988c66303f9f4d197ce2ba60ad7",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) \u2014 one seam, reviewed at total CC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix)."
       },
       {
         "classification": "maintainability",

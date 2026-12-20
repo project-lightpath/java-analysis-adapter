@@ -542,8 +542,12 @@ final class WildcardBindingUniverse {
     }
     // The KIND, SEALED-PERMITS, and NON-SEALED gates at the walk edge
     // (the PMD-forced extraction — behavior identical, shared with
-    // the enclosing edge; placement documented per AGENTS).
-    if (!edgeKindPermitsAdmit(scanner, file, level, resolved)) {
+    // the enclosing edge; placement documented per AGENTS). The D3
+    // threading: the walk entry's guard set rides through the whole
+    // permits family (the implements consult, the sibling sweeps,
+    // and the entry resolution all resolve through the SAME set).
+    if (!edgeKindPermitsAdmit(scanner, file, level, resolved,
+        inProgress)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
@@ -569,9 +573,13 @@ final class WildcardBindingUniverse {
         resolved.declaredName(), resolved.declarationStart(), simpleName)
         .isEmpty();
     if (!declaredMember) {
+      // The D3-T8 comment-stripping sweep (the round-3 review's
+      // finding 1): an `/* extends X */` comment in the superclass
+      // header must not fabricate a phantom deeper-hierarchy clause.
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          headerAtDeclaration(resolved.file(),
-              resolved.declarationStart()));
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(resolved.file(),
+                  resolved.declarationStart())));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return WildcardBindingResolution.Verdict.UNPROVABLE;
@@ -785,7 +793,15 @@ final class WildcardBindingUniverse {
    * {@code permits} inside a slice with any OTHER follower — the
    * {@code implements Flag permits {}} and {@code extends Q permits
    * {}} shapes — is the CLAUSE KEYWORD position, malformed or real,
-   * and is NEVER skipped; the probes20 receipts).
+   * and is NEVER skipped; the probes20 receipts). The D3-T5
+   * ENTRY slice: a {@code permits.X} token strictly AFTER the real
+   * clause keyword is a QUALIFIED ENTRY NAME (the probes24-t5
+   * receipt: `permits permits.Usage` COMPILES when the entry is a
+   * real direct subtype), never a keyword — the slice exists ONLY
+   * when {@code realPermitsIndex >= 0} (the round-2 review's guard:
+   * without it, every token would be exempted and the
+   * keyword-position `permits.Base2` regression returns — cell 31
+   * arm 4 / probes24-t5b pin it).
    */
   private static boolean inTypeNameSlice(String strippedHeader,
       int index, TypeSlices slices) {
@@ -793,10 +809,12 @@ final class WildcardBindingUniverse {
         0);
     int implementsIndex = topLevelKeywordIndex(strippedHeader,
         "implements", 0);
+    int realPermitsIndex = positionalPermitsIndex(strippedHeader, 0);
     boolean inSlice = (extendsIndex >= 0 && index > extendsIndex
             && index < slices.extendsEnd())
         || (implementsIndex >= 0 && index > implementsIndex
-            && index < slices.implementsEnd());
+            && index < slices.implementsEnd())
+        || (realPermitsIndex >= 0 && index > realPermitsIndex);
     if (!inSlice) {
       return false;
     }
@@ -973,6 +991,28 @@ final class WildcardBindingUniverse {
       String level,
       String spelling,
       Set<String> inProgress) {
+    return fullUniverseTypeFile(scanner, file, level, spelling,
+        inProgress, false);
+  }
+
+  /**
+   * The IMPLEMENTS-CONTEXT variant (the D3-T1/T4 consults): the
+   * same-CU rung's and same-package resolution's kind gate is
+   * EXTENDS-specific (a class occurrence resolving an INTERFACE
+   * abstains — the javac "no interface expected here" class), but
+   * in an implements clause that pairing is the LEGAL binding. The
+   * consults that resolve implements-clause names pass
+   * {@code implementsContext=true} to skip ONLY that gate — every
+   * other guard (the lexical rung, the cyclic/clash/import guards,
+   * uniqueness) runs unchanged.
+   */
+  static TypeResolution fullUniverseTypeFile(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      Set<String> inProgress,
+      boolean implementsContext) {
     // T-5 (#320): the kind gate's guard-less entry points pass NULL
     // — a fresh set bounds their recursion (visibility-only,
     // behavior identical, placement documented per AGENTS).
@@ -988,7 +1028,7 @@ final class WildcardBindingUniverse {
     }
     try {
       return fullUniverseTypeFileInner(scanner, file, level, spelling,
-          guard);
+          guard, implementsContext);
     } finally {
       guard.remove(key);
     }
@@ -999,7 +1039,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling,
-      Set<String> inProgress) {
+      Set<String> inProgress,
+      boolean implementsContext) {
     if (spelling.indexOf('.') >= 0) {
       // The T-4 interim boundary: the QUALIFIED head qualification
       // is T-6's (PLAN-319 §2.3(i)); fail closed.
@@ -1044,7 +1085,8 @@ final class WildcardBindingUniverse {
     // superclass never resolved). The co-presence guards keep the
     // error-typed shapes fail-closed (never resolve either side).
     TypeResolution sameCompilationUnit =
-        resolveSameCompilationUnitUnique(scanner, file, level, spelling);
+        resolveSameCompilationUnitUnique(scanner, file, level, spelling,
+            implementsContext);
     if (sameCompilationUnit.abstain()
         || sameCompilationUnit.resolved() != null) {
       return sameCompilationUnit;
@@ -1066,7 +1108,8 @@ final class WildcardBindingUniverse {
       return resolved == null
           ? TypeResolution.abstainOf() : TypeResolution.hitOf(resolved);
     }
-    return resolveSamePackageUnique(scanner, file, level, spelling);
+    return resolveSamePackageUnique(scanner, file, level, spelling,
+        implementsContext);
   }
 
   /**
@@ -1588,7 +1631,7 @@ final class WildcardBindingUniverse {
     // inherited member unverifiable (the PMD-forced extraction —
     // behavior identical, shared with the walk edge).
     if (!edgeKindPermitsAdmit(scanner, file, enclosingDeclared,
-        resolved)) {
+        resolved, inProgress)) {
       return TypeResolution.abstainOf();
     }
     List<SourceMetadataScannerState.TypeInfo> members =
@@ -1598,9 +1641,13 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (members.isEmpty()) {
+      // The D3-T8 comment-stripping sweep (the round-3 review's
+      // finding 1): an `/* extends X */` comment in the superclass
+      // header must not fabricate a phantom deeper-hierarchy clause.
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          headerAtDeclaration(resolved.file(),
-              resolved.declarationStart()));
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(resolved.file(),
+                  resolved.declarationStart())));
       if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
           || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
         return TypeResolution.abstainOf();
@@ -1832,7 +1879,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      String spelling) {
+      String spelling,
+      boolean implementsContext) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
@@ -1858,7 +1906,7 @@ final class WildcardBindingUniverse {
     // The guard tail (the PMD-forced extraction — behavior
     // identical, placement documented per AGENTS).
     if (rungGuardsAbstain(scanner, file, level, spelling, matches,
-        matchFqn)) {
+        matchFqn, implementsContext)) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(new ResolvedType(file, matchFqn,
@@ -1891,7 +1939,8 @@ final class WildcardBindingUniverse {
       String level,
       String spelling,
       List<SourceMetadataScannerState.TypeInfo> matches,
-      String matchFqn) {
+      String matchFqn,
+      boolean implementsContext) {
     for (String importedName :
         WildcardBindingResolution.singleTypeImportFqns(file, spelling)) {
       if (!importedName.equals(matchFqn)) {
@@ -1924,6 +1973,13 @@ final class WildcardBindingUniverse {
     }
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
+    // The D3 implements-context variant: the kind gate is
+    // EXTENDS-specific; an implements clause legally binds the
+    // class↔interface pairing, so the consult skips ONLY this gate
+    // (an unresolvable occurrence level still abstains).
+    if (implementsContext) {
+      return occurrenceChain.isEmpty();
+    }
     return occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             matches.get(0).kind());
@@ -1946,7 +2002,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      ResolvedType resolved) {
+      ResolvedType resolved,
+      Set<String> inProgress) {
     // The #351 item-6 comment-routing fix (round-4 F5): ONE header,
     // comment-stripped FIRST then literal-masked (both offset-
     // preserving), feeds EVERY permits read below — the positional
@@ -2008,7 +2065,8 @@ final class WildcardBindingUniverse {
       // name), and EVERY other same-CU canonical direct subtype is
       // validated the same way (the R351-1 receipt: a plain sibling
       // errors the whole hierarchy).
-      return inferredPermitsAdmit(scanner, file, level, resolved);
+      return inferredPermitsAdmit(scanner, file, level, resolved,
+          inProgress);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     int end = extendsIndex < 0
@@ -2032,9 +2090,9 @@ final class WildcardBindingUniverse {
       return false;
     }
     return permitsListAdmits(scanner, superHeader, permitsIndex, close,
-        level, file, resolved)
-        && explicitPermitsCoverSiblings(file, level, resolved,
-            superHeader, permitsIndex, close);
+        level, file, resolved, inProgress)
+        && explicitPermitsCoverSiblings(scanner, file, level, resolved,
+            superHeader, permitsIndex, close, inProgress);
   }
 
   /**
@@ -2049,18 +2107,21 @@ final class WildcardBindingUniverse {
    * entry (`permitsEntryMatches`).
    */
   private static boolean explicitPermitsCoverSiblings(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved,
       String superHeader,
       int permitsIndex,
-      int close) {
+      int close,
+      Set<String> inProgress) {
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
-    return everyNamingSiblingAdmits(file, level, resolved,
+    return everyNamingSiblingAdmits(scanner, file, level, resolved,
+        inProgress,
         type -> permitted.stream().anyMatch(
             entry -> permitsEntryMatches(file,
                 SourceMetadataScanner.typeContaining(file,
@@ -2099,17 +2160,19 @@ final class WildcardBindingUniverse {
    * superclass whose permits clause does not list the occurrence
    * level), and the #351 item-5 NON-SEALED gate (an occurrence
    * carrying `non-sealed` over a superclass that is NOT sealed — the
-   * R351-5 receipt). RESIDUAL (registered on #264): the non-sealed
-   * check consults the EXTENDS target only — the legal `non-sealed
-   * class C extends OrdinaryBase implements SealedInterface`
-   * (non-sealed satisfied by a sealed superINTERFACE) over-declines;
-   * the implements clause is not parsed at this edge today.
+   * R351-5 receipt), with the D3-T1 consult: a kind-gated resolved
+   * SEALED implements superinterface satisfies it too (the
+   * probes21-t1 receipt). RESIDUALS (registered on #264): an
+   * ABSTAINING implements name fails CLOSED (the T-4 qualified
+   * family); the superinterface's own permits list is not
+   * consulted.
    */
   private static boolean edgeKindPermitsAdmit(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      ResolvedType resolved) {
+      ResolvedType resolved,
+      Set<String> inProgress) {
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     // NULL on an ambiguous render (the literal-$ collision family)
@@ -2122,15 +2185,107 @@ final class WildcardBindingUniverse {
             typeKind(resolved))) {
       return false;
     }
-    if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
+    if (!sealedPermitsOccurrence(scanner, file, level, resolved,
+        inProgress)) {
       return false;
     }
     // The comment-stripped prefix (the fresh-eyes HIGH-2 fix): a
-    // `/* sealed */` comment never reads as the modifier.
+    // `/* sealed */` comment never reads as the modifier. The D3-T1
+    // consult (the probes21-t1 receipt): an occurrence carrying
+    // `non-sealed` is satisfied by a sealed direct supertype of ANY
+    // clause — the EXTENDS target OR a kind-gated resolved
+    // implements superinterface (the round-2 review's load-bearing
+    // disjunct). RESIDUAL (registered on #264, the T-4 qualified
+    // family): an ABSTAINING implements name fails CLOSED — the
+    // sealed-ness of that supertype is unestablishable; a
+    // qualified `implements Top.I` over-declines. The
+    // superinterface's own permits list is not consulted.
     return !extendingDeclarationIsNonSealed(file, level)
         || superclassIsSealed(
             commentStrippedPrefix(resolved.file(),
-                resolved.declarationStart()));
+                resolved.declarationStart()))
+        || occurrenceHasSealedSuperinterface(scanner, file, level,
+            occurrenceChain.get(0), inProgress);
+  }
+
+  /**
+   * The D3-T1 implements consult (CodeRabbit thread #4994040685):
+   * true when the occurrence's implements clause names a RESOLVED,
+   * KIND-COMPATIBLE, SEALED direct superinterface. The occurrence
+   * header is the comment-stripped, literal-masked
+   * {@code headerAtDeclaration} read (the siblingNamingKind
+   * discipline — an in-comment `implements` never mis-slices); the
+   * names resolve via the FIVE-argument consult (the walk entry's
+   * guard set — never the 4-arg wrapper); an ABSTAINING name fails
+   * CLOSED (the #264 qualified-implements residual); a sealed CLASS
+   * named in an implements clause is kind-INCOMPATIBLE with the
+   * occurrence and must not satisfy (the pairing rule).
+   */
+  private static boolean occurrenceHasSealedSuperinterface(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      SourceMetadataScannerState.TypeInfo occurrence,
+      Set<String> inProgress) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(file, occurrence.start())));
+    List<String> names = implementsNamesOf(header);
+    for (String name : names) {
+      // The D3 implements-context resolution: the rung's kind gate is
+      // extends-specific; the 6-arg variant skips only that gate.
+      TypeResolution resolution = fullUniverseTypeFile(scanner, file,
+          level, name, inProgress, true);
+      if (resolution.abstain() || resolution.resolved() == null) {
+        return false;
+      }
+      ResolvedType hit = resolution.resolved();
+      if (!"interface".equals(typeKind(hit))) {
+        // A class in an implements clause is a kind-incompatible
+        // edge (javac errors the CU); it never satisfies.
+        return false;
+      }
+      if (superclassIsSealed(commentStrippedPrefix(hit.file(),
+          hit.declarationStart()))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The top-level implements-clause names of a stripped, masked
+   * header (the D3-T1 reader): the clause runs from its keyword to
+   * the body brace or the positional permits clause; the
+   * paren/angle shielding of {@link HeaderDepths} applies.
+   */
+  private static List<String> implementsNamesOf(String header) {
+    int implementsIndex = topLevelKeywordIndex(header, "implements",
+        0);
+    if (implementsIndex < 0) {
+      return List.of();
+    }
+    int permitsIndex = positionalPermitsIndex(header, implementsIndex);
+    int end = header.length();
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = implementsIndex; index < header.length();
+        index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = index;
+        break;
+      }
+    }
+    if (permitsIndex >= 0 && permitsIndex < end) {
+      end = permitsIndex;
+    }
+    if (end <= implementsIndex + "implements".length()) {
+      return List.of();
+    }
+    return SourceMetadataScanner.typeNames(
+        header.substring(implementsIndex + "implements".length(),
+            end));
   }
 
   /**
@@ -2157,12 +2312,14 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      ResolvedType resolved) {
+      ResolvedType resolved,
+      Set<String> inProgress) {
     if (!extendingDeclarationHasSealedModifier(file, level)
         || extendingDeclarationIsLocallyEnclosed(file, level)) {
       return false;
     }
-    return everyNamingSiblingAdmits(file, level, resolved,
+    return everyNamingSiblingAdmits(scanner, file, level, resolved,
+        inProgress,
         type -> permitsEntryCarriesRequiredModifier(file, type));
   }
 
@@ -2173,14 +2330,25 @@ final class WildcardBindingUniverse {
    * clause names the superclass must pass the per-branch admission —
    * local/anonymous-contained namers reject regardless (the
    * r11-2/r13-c/F2 bars), kind-ILLEGAL namers reject (the R351-F5
-   * pairing), and the LEGAL namers satisfy {@code admit}. Name
-   * matching over-approximates the inferred set — the safe
-   * direction, the registered #264 residual.
+   * pairing), and the LEGAL namers must name THE SEALED DECLARATION
+   * ITSELF (the D3-T2 resolution gate, the probes21-t2 receipt): the
+   * sibling's matched clause name resolves via the 5-argument consult
+   * at the sibling's level and the hit's declaration identity
+   * compares with the sealed superclass — RESOLVED-SAME ⇒ apply the
+   * admission predicate; RESOLVED-DIFFERENT or NONEOF (the classpath
+   * shape — a Base javac binds elsewhere) ⇒ EXCLUDE (the sibling
+   * does not extend the sealed declaration); ABSTAIN ⇒ keep flipping
+   * (fail-closed — the probes25-t2q fact row: a QUALIFIED spelling
+   * names the sealed declaration and our resolver abstains on it, so
+   * abstain⇒flip is javac-correct; the general over-approximation is
+   * the registered #264 residual).
    */
   private static boolean everyNamingSiblingAdmits(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved,
+      Set<String> inProgress,
       java.util.function.Predicate<
               SourceMetadataScannerState.TypeInfo>
           admit) {
@@ -2211,11 +2379,57 @@ final class WildcardBindingUniverse {
           || naming == SiblingNaming.ILLEGAL) {
         return false;
       }
+      if (!siblingResolvesTo(scanner, file, type, resolved,
+          inProgress)) {
+        // RESOLVED-DIFFERENT or NONEOF: the sibling's supertype is
+        // another declaration — excluded from this sealed
+        // hierarchy's set.
+        continue;
+      }
       if (!admit.test(type)) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * The D3-T2 resolution gate: true when the sibling's matched
+   * supertype name resolves (through the 5-argument consult at the
+   * sibling's level, the walk entry's guard set) to THE SEALED
+   * DECLARATION, or ABSTAINS (fail-closed — keep flipping). False
+   * when it resolves to a DIFFERENT declaration or confidently to
+   * nothing in the declared universe (the classpath shape).
+   */
+  private static boolean siblingResolvesTo(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo sibling,
+      ResolvedType resolved,
+      Set<String> inProgress) {
+    String siblingLevel = SourceMetadataScanner.typeContaining(file,
+        sibling.start());
+    String superSimpleName = resolved.declaredName().substring(
+        Math.max(resolved.declaredName().lastIndexOf('$'),
+            resolved.declaredName().lastIndexOf('.')) + 1);
+    // The resolution context matches the clause the sibling used
+    // (the siblingNamingKind pairing): a class/record/enum sibling
+    // IMPLEMENTING an interface superclass resolves through the
+    // implements-context variant — the extends-specific kind gate
+    // must not abstain the LEGAL class↔interface binding.
+    boolean implementsContext = "interface".equals(typeKind(resolved))
+        && !"interface".equals(sibling.kind());
+    TypeResolution resolution = fullUniverseTypeFile(scanner, file,
+        siblingLevel, superSimpleName, inProgress, implementsContext);
+    if (resolution.abstain()) {
+      return true;
+    }
+    if (resolution.resolved() == null) {
+      return false;
+    }
+    ResolvedType hit = resolution.resolved();
+    return samePhysicalFile(hit.file(), resolved.file())
+        && hit.declarationStart() == resolved.declarationStart();
   }
 
   /** One sibling's clause naming of the sealed superclass. */
@@ -2319,7 +2533,8 @@ final class WildcardBindingUniverse {
    */
   private static boolean permitsListAdmits(SourceMetadataScanner scanner,
       String superHeader, int permitsIndex, int close, String level,
-      SourceMetadataScannerState.SourceFile file, ResolvedType resolved) {
+      SourceMetadataScannerState.SourceFile file, ResolvedType resolved,
+      Set<String> inProgress) {
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
@@ -2345,7 +2560,7 @@ final class WildcardBindingUniverse {
       // class rejects the whole list); an unresolvable entry
       // likewise rejects (fail-closed).
       String identity = permitsEntryIdentity(scanner, file, resolved,
-          topLevel, enclosingRenders, entry);
+          topLevel, enclosingRenders, entry, inProgress);
       if (identity == null || !resolvedIdentities.add(identity)) {
         return false;
       }
@@ -2365,14 +2580,28 @@ final class WildcardBindingUniverse {
    * abstained the legal hierarchy). The previous declaration's own
    * closing brace bounds its modifiers, so no bleed
    * (`final class Foo{} class Bar{}` reads Bar's window as the
-   * blank inter-declaration span, the probes18 control); a
-   * string-literal delimiter inside the window cuts it early
-   * (under-capture, the safe direction — the callers mask literals
-   * only AFTER the window is taken).
+   * blank inter-declaration span, the probes18 control).
+   *
+   * <p>The D3-T6/T7 fix: the boundaries are computed over the FULLY
+   * MASKED source — stripComments, then maskStringLiterals, then
+   * maskAnnotationArguments (all offset-preserving; the
+   * AutoAddScopeTypesScanning chain order) — so (i) an annotation
+   * ARGUMENT naming a contextual keyword (`@Mark(sealed = 1)` before
+   * a plain Base, the probes22-t6 receipt) never reads as a
+   * modifier, and (ii) an annotation-ARRAY brace
+   * (`final @SuppressWarnings({"unchecked"}) class Other`, the
+   * probes25-t6b receipt) never cuts the window — the array's
+   * interior braces are blanked while a preceding class-body `}`
+   * (outside any arg region) survives as a boundary. The returned
+   * window is the masked text (the callers' modifier regexes read
+   * it directly; the arg names inside are blanked).
    */
   private static String declarationPrefix(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    String source = file.structuralSource();
+    String source = SourceMetadataScannerTextLayer07.maskAnnotationArguments(
+        SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(
+                file.structuralSource())));
     int boundary = Math.max(
         source.lastIndexOf('}', declarationStart),
         Math.max(source.lastIndexOf('{', declarationStart),
@@ -2527,7 +2756,8 @@ final class WildcardBindingUniverse {
       ResolvedType resolved,
       String topLevelReading,
       List<String> enclosingRenders,
-      String entry) {
+      String entry,
+      Set<String> inProgress) {
     int lastDelimiter = Math.max(
         resolved.declaredName().lastIndexOf('$'),
         resolved.declaredName().lastIndexOf('.'));
@@ -2538,45 +2768,127 @@ final class WildcardBindingUniverse {
         : permitsEntrySources(scanner, file)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        String render = SourceMetadataScanner.typeContaining(candidate,
-            type.start());
-        boolean matches;
-        if (entry.indexOf('.') >= 0) {
-          // The #351 item-14 two-form matcher (the round-4 probe
-          // matrix): a QUALIFIED entry matches a candidate iff it
-          // equals the candidate's DOTTED FORM — the nesting joins
-          // become dots, a literal `$` inside one identifier is
-          // PRESERVED (dottedFormOf) — or that form minus its
-          // package prefix (the package-relative spelling,
-          // R351-A7c). A dotted entry never names a literal-`$`
-          // top-level (R351-A7a); a `$`-spelled entry never names a
-          // member (R351-A7b).
-          String dotted = dottedFormOf(candidate, type);
-          matches = entry.equals(dotted)
-              || entry.equals(dropPackagePrefix(dotted,
-                  candidate.packageName()));
-        } else {
-          matches = render.equals(topLevelReading)
-              || enclosingRenders.stream().anyMatch(
-                  enclosing -> render.equals(enclosing + "$" + entry));
-        }
-        if (!matches || locallyEnclosed(candidate, type)) {
+        if (!entryMatchesCandidate(entry, topLevelReading,
+            enclosingRenders, candidate, type)
+            || locallyEnclosed(candidate, type)) {
           continue;
         }
-        String header = SourceMetadataScanner.maskStringLiterals(
-            SourceMetadataScanner.stripComments(
-                headerAtDeclaration(candidate, type.start())));
-        if (!entrySupertypeNamesHeader(header, superSimpleName,
-            superDotted, type.kind(), typeKind(resolved))) {
-          return null;
+        String identity = permitsEntryValidatedIdentity(scanner, file,
+            resolved, candidate, type, superSimpleName, superDotted,
+            inProgress);
+        if (identity != null) {
+          return identity;
         }
-        if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
-          return null;
-        }
-        return candidate.path() + "#" + type.start();
       }
     }
     return null;
+  }
+
+  /**
+   * One permits entry's candidate SPELLING match (the PMD-forced
+   * extraction — behavior identical): the qualified two-form rule
+   * (the round-4 probe matrix — the candidate's DOTTED FORM or that
+   * form minus its package prefix; a literal `$` inside one
+   * identifier preserved, R351-A7a/b/c) or the unqualified
+   * top-level/member-join readings.
+   */
+  private static boolean entryMatchesCandidate(
+      String entry,
+      String topLevelReading,
+      List<String> enclosingRenders,
+      SourceMetadataScannerState.SourceFile candidate,
+      SourceMetadataScannerState.TypeInfo type) {
+    String render = SourceMetadataScanner.typeContaining(candidate,
+        type.start());
+    if (entry.indexOf('.') >= 0) {
+      String dotted = dottedFormOf(candidate, type);
+      return entry.equals(dotted)
+          || entry.equals(dropPackagePrefix(dotted,
+              candidate.packageName()));
+    }
+    return render.equals(topLevelReading)
+        || enclosingRenders.stream().anyMatch(
+            enclosing -> render.equals(enclosing + "$" + entry));
+  }
+
+  /**
+   * One MATCHED permits entry's VALIDATED identity (the PMD-forced
+   * extraction — behavior identical): the kind-paired supertype
+   * read, the modifier gate, the D3-T4 identity resolution, and the
+   * D3-T3 accessibility gate; NULL rejects (fail-closed — the
+   * caller's duplicate/unresolvable discipline).
+   */
+  private static String permitsEntryValidatedIdentity(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      SourceMetadataScannerState.SourceFile candidate,
+      SourceMetadataScannerState.TypeInfo type,
+      String superSimpleName,
+      String superDotted,
+      Set<String> inProgress) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(candidate, type.start())));
+    if (!entrySupertypeNamesHeader(header, superSimpleName,
+        superDotted, type.kind(), typeKind(resolved))) {
+      return null;
+    }
+    if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
+      return null;
+    }
+    if (!permitsEntryExtendsSealedDeclaration(scanner, candidate,
+        resolved, type, superSimpleName, inProgress)) {
+      return null;
+    }
+    // The D3-T3 accessibility gate (the probes19-i2 receipt: a
+    // PRIVATE member entry draws "Top.Usage has private access"):
+    // the entry must be accessible from the sealed declaration's
+    // package — the candidate's file is the member side, the
+    // sealed declaration's package the subclass side. RESIDUAL
+    // (registered on #264): a sealed declaration NESTED in the
+    // same enclosing class as a private member entry is
+    // javac-accessible but not modeled by the package-level
+    // consult.
+    if (!InheritedSuperclassResolution.isInheritedIntoPackage(
+            scanner, candidate, type, file.packageName())) {
+      return null;
+    }
+    return candidate.path() + "#" + type.start();
+  }
+
+  /**
+   * The D3-T4 identity gate (the probes21-t4 receipt; the
+   * PMD-forced extraction from {@code permitsEntryIdentity} —
+   * behavior identical): the candidate's matched supertype name
+   * resolves at the CANDIDATE's level (the walk entry's guard set)
+   * and the hit must BE the sealed declaration — `Top.Other extends
+   * Base` binding the NESTED Top.Base is javac "invalid permits
+   * clause"; ABSTAINING or NONEOF rejects (fail-closed, the r13-b
+   * precedent; the qualified-spelling over-decline is the registered
+   * #264 T-4 family residual). The resolution context matches the
+   * clause the candidate used: an implements naming (a
+   * class/record/enum entry over an interface superclass) resolves
+   * through the implements-context variant — the extends-specific
+   * kind gate must not abstain the LEGAL class↔interface binding.
+   */
+  private static boolean permitsEntryExtendsSealedDeclaration(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile candidate,
+      ResolvedType resolved,
+      SourceMetadataScannerState.TypeInfo type,
+      String superSimpleName,
+      Set<String> inProgress) {
+    boolean entryImplementsContext =
+        "interface".equals(typeKind(resolved))
+        && !"interface".equals(type.kind());
+    TypeResolution supertype = fullUniverseTypeFile(scanner, candidate,
+        SourceMetadataScanner.typeContaining(candidate, type.start()),
+        superSimpleName, inProgress, entryImplementsContext);
+    return !supertype.abstain() && supertype.resolved() != null
+        && samePhysicalFile(supertype.resolved().file(), resolved.file())
+        && supertype.resolved().declarationStart()
+            == resolved.declarationStart();
   }
 
   /**
@@ -2621,18 +2933,16 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The comment-stripped, literal-masked modifier prefix of one
-   * declaration (the fresh-eyes round's HIGH-2 fix): the raw
-   * {@link #declarationPrefix} keeps comments, and a {@code /* sealed
-   * *&#47;} comment read as the modifier admits javac-rejected source
-   * (the c1 receipt: "non-sealed modifier not allowed here"). Both
-   * masks are offset-preserving.
+   * The comment-stripped, literal-masked, annotation-arg-masked
+   * modifier prefix of one declaration (the fresh-eyes HIGH-2 fix
+   * and the D3-T6/T7 merge): the raw {@link #declarationPrefix}
+   * already applies the full mask chain internally (the boundaries
+   * are computed over the masked source), so this is the delegation
+   * seam the six modifier reads share.
    */
   private static String commentStrippedPrefix(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    return SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(
-            declarationPrefix(file, declarationStart)));
+    return declarationPrefix(file, declarationStart);
   }
 
   /**
@@ -2837,7 +3147,9 @@ final class WildcardBindingUniverse {
       return false;
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(resolved.file(), resolved.declarationStart()));
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(resolved.file(),
+                resolved.declarationStart())));
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
     if (extendsIndex < 0) {
       return false;
@@ -2870,18 +3182,48 @@ final class WildcardBindingUniverse {
       if (!name.equals(occurrenceSimpleName)) {
         continue;
       }
-      TypeResolution backEdge = fullUniverseTypeFile(scanner, file,
-          resolved.declaredName(), name, inProgress);
-      if (backEdge.abstain() || backEdge.resolved() == null) {
+      ResolvedType hit = backEdgeResolution(scanner, file, resolved,
+          name, inProgress);
+      if (hit == null) {
         return true;
       }
-      ResolvedType hit = backEdge.resolved();
       if (samePhysicalFile(hit.file(), file)
           && hit.declarationStart() == occurrenceStart) {
         return true;
       }
+      // The D3-T8 kind gate (the probes25-t8a receipt): the back
+      // edge sits on the SUPERCLASS's header — an incompatible
+      // pairing between typeKind(resolved) (the declaration whose
+      // extends clause fires the javac error) and typeKind(hit) is
+      // error-typed ("interface expected here") and rejects even
+      // though the identity differs; the kind-compatible control
+      // (probes25-t8b) keeps the javac-correct continue.
+      if (!compatibleSuperclassKind(typeKind(resolved), typeKind(hit))) {
+        return true;
+      }
     }
     return false;
+  }
+
+  /**
+   * The D3-T8 back-edge identity consult (the PMD-forced extraction
+   * from {@link #cyclicPairWithOccurrence} — behavior identical):
+   * resolves ONE matching back-edge name at the superclass's level
+   * through the walk entry's guard set and returns the hit, or NULL
+   * on abstention (the caller fails closed).
+   */
+  private static ResolvedType backEdgeResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      String name,
+      Set<String> inProgress) {
+    TypeResolution backEdge = fullUniverseTypeFile(scanner, file,
+        resolved.declaredName(), name, inProgress);
+    if (backEdge.abstain() || backEdge.resolved() == null) {
+      return null;
+    }
+    return backEdge.resolved();
   }
 
   /**
@@ -2947,7 +3289,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
-      String simpleName) {
+      String simpleName,
+      boolean implementsContext) {
     List<ResolvedType> matches = new ArrayList<>();
     for (DeclarationMatch match
         : samePackageTopLevelDeclarations(scanner, file, simpleName)) {
@@ -2959,12 +3302,16 @@ final class WildcardBindingUniverse {
           ? TypeResolution.noneOf() : TypeResolution.abstainOf();
     }
     // The KIND gate (the CodeRabbit round-5 sibling sweep): the same
-    // class/interface pairing rule as the same-CU rung.
+    // class/interface pairing rule as the same-CU rung — skipped in
+    // the D3 implements-context variant (an implements clause
+    // legally binds the class↔interface pairing); an unresolvable
+    // occurrence level still abstains.
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     if (occurrenceChain.isEmpty()
-        || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
-            typeKind(matches.get(0)))) {
+        || (!implementsContext
+            && !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
+                typeKind(matches.get(0))))) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(matches.get(0));
