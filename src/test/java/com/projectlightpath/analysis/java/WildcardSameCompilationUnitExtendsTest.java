@@ -3781,4 +3781,467 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " javac rejection (the probes20 receipt), same"
             + " discriminator requirement");
   }
+
+  /**
+   * Cell 32 — the D3-T1 family (CodeRabbit thread #4994040685):
+   * `non-sealed` satisfied by a sealed direct SUPERINTERFACE. The
+   * probes21-t1 receipt: `non-sealed class Usage extends Base
+   * implements I{}` + `sealed interface I permits Usage{}` COMPILES
+   * — the item-5 gate consulted the extends target only and
+   * rejected (an over-decline of legal Java).
+   */
+  @Test
+  void nonSealedSatisfiedBySealedSuperinterface() throws IOException {
+    Path root = root("non-sealed-sealed-superinterface");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed class Usage extends Base implements I {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "sealed interface I permits Usage {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("non-sealed-sealed-superinterface", root, "demo.Usage",
+            "Path").verdict(),
+        "(1) a sealed direct superinterface satisfies `non-sealed`"
+            + " (the probes21-t1 receipt COMPILES) — the edge gate's"
+            + " implements consult admits (pre-fix: the extends-only"
+            + " consultation abstains the legal hierarchy; the prompt's"
+            + " Base.Path SHADOWED preservation is this very arm)");
+
+    Path noneRoot = root("non-sealed-no-sealed-super");
+    write(noneRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed class Usage extends Base implements J {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "non-sealed interface J {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("non-sealed-no-sealed-super", noneRoot, "demo.Usage",
+            "Path").verdict(),
+        "(2) NO sealed direct supertype among extends or implements"
+            + " — the rejection stands (an over-broad consult fails"
+            + " this arm)");
+  }
+
+  /**
+   * Cell 33 — the D3-T2 family (CodeRabbit thread #4994040687): a
+   * sibling whose supertype name resolves to a DIFFERENT same-CU
+   * declaration (Holder.Base, not the sealed top-level Base) is
+   * EXCLUDED from both sweeps. The probes21-t2 receipt: the Holder
+   * shape COMPILES.
+   */
+  @Test
+  void siblingResolvingElsewhereIsExcluded() throws IOException {
+    Path root = root("sibling-resolves-elsewhere");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Holder {\n"
+            + "  class Base {}\n"
+            + "  class Other extends Base {}\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("sibling-resolves-elsewhere", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) Holder.Other extends Holder.Base (the probes21-t2"
+            + " receipt COMPILES) — the resolution-gated sweep"
+            + " EXCLUDES it (pre-fix: the spelling match rejects the"
+            + " plain sibling and abstains the legal hierarchy)");
+
+    Path explicitRoot = root("sibling-resolves-elsewhere-explicit");
+    write(explicitRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Holder {\n"
+            + "  class Base {}\n"
+            + "  class Other extends Base {}\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("sibling-resolves-elsewhere-explicit", explicitRoot,
+            "demo.Usage", "Path").verdict(),
+        "(2) the explicit branch: with `permits Usage`, the unlisted"
+            + " Holder.Other is EXCLUDED (it extends Holder.Base, not"
+            + " the sealed Base) — the list admits (pre-fix: the"
+            + " reverse coverage rejects it as unlisted)");
+
+    Path sameRoot = root("sibling-resolves-same");
+    write(sameRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Holder {\n"
+            + "  class Other extends Base {}\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-resolves-same", sameRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(3) the same-declaration control: Holder.Other DOES extend"
+            + " the sealed Base (missing modifier) — still rejected"
+            + " (a sweep that excludes everything fails this arm)");
+
+    Path qualifiedRoot = root("sibling-qualified-spelling");
+    write(qualifiedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Other extends demo.Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-qualified-spelling", qualifiedRoot, "demo.Usage",
+            "Path").verdict(),
+        "(4) the qualified-spelling fact row: `extends demo.Base`"
+            + " NAMES the sealed declaration (the probes25-t2q"
+            + " receipt: javac rejects the plain sibling) — the"
+            + " resolver ABSTAINS on the qualified spelling and the"
+            + " sweep keeps flipping (javac-correct; an"
+            + " exclude-on-abstain implementation admits the"
+            + " error-typed CU and fails this arm)");
+  }
+
+  /**
+   * Cell 34 — the D3-T3/T4 family (CodeRabbit threads #4994040689
+   * and #4994040694): a PRIVATE member entry rejects (probes19-i2:
+   * "Top.Usage has private access"), and an entry whose supertype
+   * resolves to a DIFFERENT same-CU Base (the nested Top.Base)
+   * rejects (the probes21-t4 receipt: "invalid permits clause").
+   */
+  @Test
+  void entryAccessibilityAndSupertypeIdentity() throws IOException {
+    // (1) the private-entry flip: javac rejects; the adapter admits.
+    Path privateRoot = root("permits-private-member-entry");
+    write(privateRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  private final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-private-member-entry", privateRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(1) a PRIVATE member entry is inaccessible from the sealed"
+            + " declaration (the probes19-i2 receipt: \"Top.Usage has"
+            + " private access\") — the accessibility gate rejects"
+            + " (pre-fix: the dotted matcher admits and mints"
+            + " SHADOWED over the error-typed CU)");
+
+    // (2) the protected-member control (the accessible arm).
+    Path protectedRoot = root("permits-protected-member-entry");
+    write(protectedRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  protected final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-protected-member-entry", protectedRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(2) the protected-member control: accessible — the entry"
+            + " admits (an over-broad accessibility gate fails this"
+            + " arm)");
+
+    // (3) the T4 flip: the entry's `extends Base` resolves to the
+    // nested Top.Base, not the sealed top-level Base.
+    Path nestedRoot = root("permits-entry-nested-supertype");
+    write(nestedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Top.Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  class Base {}\n"
+            + "  final class Other extends Base {}\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-entry-nested-supertype", nestedRoot,
+            "demo.Usage", "Path").verdict(),
+        "(3) the Top.Other entry's `extends Base` resolves to the"
+            + " NESTED Top.Base (the probes21-t4 receipt: \"invalid"
+            + " permits clause\") — the identity-gated direct-subtype"
+            + " check rejects (pre-fix: the spelling match admits and"
+            + " mints SHADOWED over the error-typed CU)");
+  }
+
+  /**
+   * Cell 35 — the D3-T5 family (CodeRabbit thread #4994074082): a
+   * package-qualified entry whose FIRST segment is the identifier
+   * `permits` (`permits permits.Usage`) is LEGAL (the probes24-t5
+   * receipt: COMPILES — the round-2 refutation of this thread was a
+   * probe confound, named in PLAN-351 §D3). The keyword-position
+   * dot follower (`permits.Base2`) stays malformed.
+   */
+  @Test
+  void packageQualifiedEntryWithPermitsSegmentAdmits() throws IOException {
+    Path root = root("permits-permits-qualified-entry");
+    write(root, "Base.java",
+        "package permits;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "public sealed class Base permits permits.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-permits-qualified-entry", root, "permits.Usage",
+            "Path").verdict(),
+        "(1) the self-package-qualified entry `permits permits.Usage`"
+            + " is LEGAL (the probes24-t5 receipt COMPILES — the"
+            + " entry-slice exemption protects the qualified entry"
+            + " name; pre-fix: the malformed scan classifies the"
+            + " second `permits` token as a keyword and abstains the"
+            + " legal hierarchy)");
+
+    // (2) the missing-comma boundary (the round-2 review's row):
+    // `permits Usage permits.Other` — javac rejects; the exemption
+    // must not open it through the entry slice.
+    Path commaRoot = root("permits-missing-comma-entry");
+    write(commaRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage permits.Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-missing-comma-entry", commaRoot, "demo.Usage",
+            "Path").verdict(),
+        "(2) the missing-comma shape: javac rejects the entry list"
+            + " — the adapter stays fail-closed (the entry-slice"
+            + " exemption never admits a malformed list; a"
+            + " list-level admission fails this arm)");
+  }
+
+  /**
+   * Cell 36 — the D3-T6/T7 family (CodeRabbit threads #4994074085
+   * and #4994342069): annotation ARGUMENTS are excluded from the
+   * modifier window (probes22-t6: `@Mark(sealed = 1)` on a plain
+   * Base COMPILES — Base is NOT sealed), and an annotation-ARRAY
+   * brace never cuts the window (probes25-t6b:
+   * `@Mark(sealed = {1})` before a MODIFIED occurrence COMPILES —
+   * the round-5a shape `final @SuppressWarnings({"unchecked"})
+   * class Other` keeps its `final`).
+   */
+  @Test
+  void annotationArgumentsNeverReadAsModifiers() throws IOException {
+    // (1) the T6 flip: the argument names `sealed`, the superclass
+    // is plain — the modifier gates must not see it.
+    Path argRoot = root("annotation-arg-named-sealed");
+    write(argRoot, "demo/Mark.java",
+        "package demo;\n"
+            + "public @interface Mark { int sealed(); }\n");
+    write(argRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "@Mark(sealed = 1)\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("annotation-arg-named-sealed", argRoot, "demo.Usage",
+            "Path").verdict(),
+        "(1) the annotation argument names `sealed` but Base is NOT"
+            + " sealed (the probes22-t6 receipt COMPILES) — the"
+            + " arg-masked modifier window never reads it (pre-fix:"
+            + " superclassIsSealed matches the argument and the"
+            + " inferred branch abstains the legal hierarchy)");
+
+    // (2) the T6 array boundary + the T7 flip: a MODIFIED occurrence
+    // after an array argument — the modifier must survive.
+    Path arrayRoot = root("annotation-array-modifier-survives");
+    write(arrayRoot, "demo/Mark.java",
+        "package demo;\n"
+            + "public @interface Mark { int[] sealed(); }\n");
+    write(arrayRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final @SuppressWarnings({\"unchecked\"})\n"
+            + "class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("annotation-array-modifier-survives", arrayRoot,
+            "demo.Usage", "Path").verdict(),
+        "(2) the array-argument boundary: `final"
+            + " @SuppressWarnings({\"unchecked\"}) class Other` keeps"
+            + " its `final` (the probes25-t6b receipt COMPILES) —"
+            + " the boundaries are computed over the ANNOTATION-MASKED"
+            + " source, so the array brace never cuts the window"
+            + " (pre-fix: the raw `}` boundary drops the modifier and"
+            + " the sweep abstains the legal hierarchy)");
+  }
+
+  /**
+   * Cell 37 — the D3-T8 family (CodeRabbit thread #4994342075): the
+   * resolved back-edge KIND gates the cleared cycle — an interface
+   * superclass extending an imported CLASS back edge is javac
+   * error-typed (probes25-t8a: "interface expected here" AT BASE'S
+   * EXTENDS), while the kind-compatible control (an imported
+   * INTERFACE) compiles (probes25-t8b) and keeps SHADOWED.
+   */
+  @Test
+  void backEdgeKindValidatesBeforeCycleClears() throws IOException {
+    // (1) the flip: the back edge resolves to an imported CLASS —
+    // the kind gate must reject even though the identity differs.
+    Path classRoot = root("back-edge-kind-class");
+    write(classRoot, "imp/Usage.java",
+        "package imp;\n"
+            + "public class Usage {}\n");
+    write(classRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends Usage {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("back-edge-kind-class", classRoot, "demo.Top$Usage",
+            "Path").verdict(),
+        "(1) the interface Base's back edge resolves to an imported"
+            + " CLASS Usage (the probes25-t8a receipt: \"interface"
+            + " expected here\") — the kind gate rejects the"
+            + " error-typed edge (pre-fix: the different identity"
+            + " clears the cycle and the walk mints SHADOWED)");
+
+    // (2) the kind-compatible control: the imported Usage is an
+    // INTERFACE — SHADOWED preserved.
+    Path ifaceRoot = root("back-edge-kind-interface");
+    write(ifaceRoot, "imp/Usage.java",
+        "package imp;\n"
+            + "public interface Usage {}\n");
+    write(ifaceRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends Usage {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("back-edge-kind-interface", ifaceRoot, "demo.Top$Usage",
+            "Path").verdict(),
+        "(2) the kind-compatible control: the imported Usage is an"
+            + " INTERFACE (the probes25-t8b receipt COMPILES) — the"
+            + " different identity clears the cycle and the member"
+            + " hit flows (an over-broad kind gate fails this arm)");
+  }
 }
