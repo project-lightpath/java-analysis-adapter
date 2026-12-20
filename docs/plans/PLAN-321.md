@@ -1476,3 +1476,74 @@ the unreadable-erasure class (R1-4).
 STALE PROSE (skill (d)): every javadoc touched by these folds
 audited — the (b') stage's comment, the type consult's M7
 sentence, the (c) branch's M-2 note, tailWalk's javadoc.
+
+## 18. The round-1 plan review — the amendments (the reviewer's three MAJORs + receipts)
+
+Verdict of record: "Not plan-ready as written — MAJOR-1 (R1-10's
+fix contradicted by ground truth; would introduce false
+DEFINITEs), MAJOR-2 (three unswept false-DEFINITE sibling sites),
+MAJOR-3 (the verbatim-null threading requirement); with the
+amendments the plan is implementable; confidence 86." Folded:
+
+- **R1-10 AMENDED (the r10a probe)**: javac REJECTS
+  `class Usage extends p.Outer.Base` with protected cross-package
+  Base ("Base has protected access in Outer") — the
+  extends-declaration does NOT grant qualified access (6.6.2.1:
+  the qualifier must be the subclass or lower). The fix: require
+  public-or-same-package for EVERY tail segment including the
+  final one; `isInheritedIntoPackage` untouched; the r10f
+  subclass-qualifier shape (`class U extends p.Outer { class N
+  extends U.Base {} }` — compiles) RECEIPTED as a
+  false-ABSTENTION residual (safe direction) with fixtures for
+  both shapes.
+- **R1-2 SWEEP EXTENDED (four sites, not one)**: the $-join gap
+  also sits at the package consult's binary arm
+  (Suppliers:1335-1337 — `import p.Outer.*` with binary p.Outer
+  supplying Path), the (b) mixed declared+binary arm
+  (Universe:1062), and the (b) no-candidate binary arm
+  (Universe:1091). The enumeration pinned: splits s=0..n-1 over
+  the dotted prefix (s=0 = whole-prefix-as-type, `a$b$c.class`
+  for prefix `a.b.c`); no split-inside-a-segment readings exist
+  for dotted spellings (a `$`-literal package renders `a$b`,
+  never `a.b`) — receipted; the set is bounded at n probes per
+  prefix and 2n per prefix+name member reading.
+- **R1-6 SPEC PINNED**: `inProgress` must pass through VERBATIM —
+  the entry-gate callers (no guard of their own) pass NULL and
+  `fullUniverseTypeFile`'s null-normalization creates ONE
+  persistent set per entry; minting a fresh set inside
+  `onDemandSupplierPresent` would leave the entry-gate static arm
+  SOE-exposed. Fresh-guard call sites enumerated: Suppliers:1503,
+  :1188, :1250; Universe:1026, :532. Both the (b') stage and the
+  entry-gate arm are newly exposed by this PR (the pre-T-6
+  interim abstained at the dot-check) — the verbatim-null
+  threading covers both.
+- **R1-4 blast radius receipted**: any-unreadable ⇒
+  canonical-unprovable makes rung-8 PROVEN unreachable whenever
+  any declared input is unreadable — INCLUDING the flagship
+  jar-supplied-canonical shape; state in the §6 residual and add
+  the fixture.
+- **R1-5 wording**: "present" = present-or-unreadable
+  (binaryLookupHit semantics, R10-7); placement after the (a)
+  miss (verdict-equivalent to (b') — both abstain).
+- **R1-7 amendments**: `Class.forName("java.lang." + head, false,
+  loader)` (no initialization); CNFE ⇒ absent; ANY other
+  throwable ⇒ ABSTAIN; the adapter-JVM-vs-target-JDK java.lang
+  divergence RECEIPTED (no codebase precedent for reflective
+  self-JVM consults — this is the first, flagged to the owner);
+  identifier heads can't be array/primitive-like — pin the cell.
+- **Simple-ladder residuals (the re-finding class, tracker-linked
+  per the AGENTS pitfall rule)**: `extends Outer` with a binary
+  same-package demo.Outer, and `extends Thread` (java.lang
+  binding) both resolve `noneOf()` on the pre-existing simple
+  path — T-5 surface OUTSIDE this PR's diff; receipted, not
+  silently fixed (scope).
+- **Probe-list additions**: the r10a/r10f fixtures, the
+  single-segment/literal-`$`/s=0 split cells, the
+  ADAPTER-side SOE-abstain cell (the bot's exact shape), the
+  CNFE/other-throwable cells, the any-unreadable flagship
+  fixture, the default-package-occurrence fixture.
+
+Deviation receipt: the amended plan goes STRAIGHT to
+implementation (the reviewer pre-validated the amendments at
+86%); the post-implementation full review validates them in
+code — the §19 receipts.
