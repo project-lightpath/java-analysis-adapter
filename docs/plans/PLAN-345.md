@@ -98,10 +98,15 @@ AnnotatedTypeTree unwrapped); illegal compact+explicit pair over-count.
 
 ## Landing order
 
-SUPERSEDED by the owner's split rulings (2026-12-18, successor session):
-S3 is cut FROM `javac-ctor-gate` (the AST gate folds into S3; #345 closes
-via S3; the former "rebase onto S3" ordering is inverted). Issue #344
-(nested-constructor mint) can share the `ConstructorAstUnits` foundation.
+SUPERSEDED by the owner's split rulings (2026-12-18 + 2026-12-19,
+successor session): the gate rides S3b (#355, which closes #345);
+S3a (#356, producer evidence) lands AFTER it; PR-D (#357) merges
+first. Full order: PR-D → S1 (#352) → S2a (#353) → S2b (#354) → S3b
+(#355) → S3a (#356); #303 (243-D) rebases on the S3a merged head. The
+gate-before-producer ordering is receipted in the sub-issue bodies
+(producerEvidenceOwners never exists ungated — the d2=C
+false-DEFINITE-window logic). Issue #344 (nested-constructor mint) can
+share the `ConstructorAstUnits` foundation.
 
 ---
 

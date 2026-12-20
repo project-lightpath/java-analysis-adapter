@@ -50,7 +50,9 @@ Present on main:
   family), k158 (archive lane).
 - `extractImportedNames` (TextLayer06:85) is INVISIBLE to every
   `import static ...` line (REVIEW_302_2 finding 1, verified by run: the
-  capture must begin after `import\s+`; the literal `static` cannot match) —
+  capture CAN begin at the literal `static` — a valid identifier — but
+  the inter-word space before the next segment breaks the match, since
+  a segment must follow a dot) —
   the basis of conjunct (e)'s dedicated probe below.
 
 Missing on main (the fresh-build delta):
@@ -146,8 +148,9 @@ conjunct of the full six shadows it:
       textually declared — it may be missed vacuously today); pin the
       probed outcome in k225; if a compact unit leaks in, gate the walk and
       satisfy all three isCompactUnit gates with the fixture.
-(e) single-static import OF A TYPE named `Inject` (JLS 6.4.1 —
-    `import static x.Outer.Inject;`). DETECTION IS A DEDICATED PROBE IN
+(e) single-static import OF A TYPE named as an ADMITTED MARKER (JLS
+    6.4.1 — `import static x.Outer.Inject;`). DETECTION IS A DEDICATED
+    PROBE IN
     MintArbitration (REVIEW_302_2 finding 1, CRITICAL): `importedTypes`/
     `extractImportedNames` CANNOT see static imports — verified by run, all
     three `import static ...` forms are invisible to it. The probe
@@ -391,16 +394,29 @@ cdiProducerAnnotation):
     with no `;` against EVERY augmented tail). NEVER
     `\p{javaJavaIdentifierPart}` — a substantive suffix is a DIFFERENT
     type and must keep declining (U+0301 receipt).
-    SUPERSEDED (#357 round-1 fold, impl-review finding 1): the R7
-    widening (PR #340 round 1, PLAN-340-CR1) landed the
+    SUPERSEDED (#357 round-1 fold, impl-review finding 1 + fresh-eyes
+    edges): the R7 widening (PR #340 round 1, PLAN-340-CR1) landed the
     `\p{javaJavaIdentifierStart/Part}` JLS 3.8 classes at ALL FOUR
     import parsers — the "NEVER `\p{javaJavaIdentifierPart}`"
     instruction above is the PRE-R7 design record, NOT the build
     instruction; k346 pins `import café.Inject;` → decline and breaks
-    mechanically under any re-narrowing. The substantive-suffix
-    invariant survives (U+0301 keeps declining — a different name),
-    and the possessive-tail and {0,64}-bound re-probe instructions
-    remain in force.
+    mechanically under any re-narrowing. The {0,64} ITERATION BOUND is
+    ALSO GONE — #340 CR3 (thread 4981861849) replaced it with the
+    forward-token scan (unbounded possessive repetitions; compact,
+    spaced, and first-dot-spaced bodies of ANY dot count parse whole;
+    the failing match is linear — the tightDot spaced probes), and the
+    fail-closed unparsedImportMentions guard covers whatever a drop
+    would hide (k347). The substantive-suffix invariant survives (U+0301
+    keeps declining — a different name), and the possessive-tail
+    re-probe instructions remain in force. The same supersession
+    applies to the intermediate-window premises below ("pre-D5,
+    `import other.\u200CInject;` is invisible" — under the current
+    classes the FINAL-segment \u200C form is CAPTURED and normalizes to
+    the foreign name → decline; only INTERIOR pre-segment \u200C stays
+    invisible, and its dropped line fails closed) and to the D5
+    shapes-by-run list ("admit — interior segments, post-D5(i)" was the
+    pre-R7 expectation; interior \u200C now breaks the segment-start
+    rule → the line drops → fail-closed decline).
     CONSISTENCY REQUIREMENT (REVIEW_302_3 finding 2): `wildcardCdiImporter`
     has NO capture class to widen — it matches the literal keywords
     `(?:jakarta|javax)\s*\.\s*enterprise…` (TextLayer12:341-344). After
@@ -472,7 +488,7 @@ COMMIT as the D1 GREEN — the consistency-test prose must never go stale.
 ## Cell map (FactsTest cells this PR adds; one case per root — K191)
 
 k148b, k158(facts), k176, k182, k182b, k190, k197, k198, k201SpacedWildcard,
-k202, k202b, k203, k203b (REVIEW_302_3 finding 6: four cells, four
+k202, k202b, k203, k203u, k203b (REVIEW_302_3 finding 6: four cells, four
 roots), k204(admit-control arm), k205, k205b, k206, k207, k209,
 k209Unit, k210, k210Unit, k218, k222, k225 (compact units — JEP 512; probe
 the samePackageTypeCandidates compact-unit behavior by run and satisfy all
