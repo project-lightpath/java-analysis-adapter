@@ -3,10 +3,14 @@
 Status: working plan. Scope of record: the #351 body's 20 numbered items,
 each a JLS-cited CodeRabbit round-17/18 finding with a thread receipt and a
 probe plan. The predecessor PR #349 merged as squash 8112f437; this plan
-builds on that tree. All 20 items are SAFE-DIRECTION gaps on javac-rejected
-source (over-acceptance of error-typed CUs, over-declines, test-shape and
-doc-snippet nits) — none is a false DEFINITE on valid input today, and none
-may become one.
+builds on that tree. Most items are SAFE-DIRECTION gaps (over-acceptance
+of error-typed CUs, over-declines, test-shape and doc-snippet nits), BUT
+items 16 and 17 are PRE-FIX FALSE-DEFINITE PATHS (the round-1 plan review,
+findings 6-7): a compact unit's depth-zero member resolves as a
+same-package "top-level" superclass in the unnamed package where javac
+cannot resolve it at all, and the anonymous-body extends binds the
+top-level namesake where javac binds the inherited member. Fixing those
+two REMOVES false DEFINITEs; the rest must not mint new ones.
 
 ## 0. Spec basis (the items of record)
 
@@ -34,11 +38,17 @@ operatively in §2 and cites the JLS basis:
   the walk edge, the same-CU rung tail, the same-package resolution, the
   enclosing edge), `cyclicPairWithOccurrence` (1 caller today — the walk
   edge; item 12 adds the enclosing-edge call), `blockLocalShadowBetween`
-  (via `bandShadows`, 2 call sites), `levelInheritedVerdict` /
+  (1 caller, inside `bandShadows`; `bandShadows` itself has 2 callers —
+  the guard stack and the per-level loop), `levelInheritedVerdict` /
   `enclosingInheritedScopeType` (the two NAME-RENDER header readers item
   20 retargets), `isCompactUnit` (CompactSourceFileDetection — the shared
-  compact-unit gate, already used by 4 sibling scans; item 16 wires it into
-  the two remaining cross-file scans in WBU).
+  compact-unit gate, already used by 4 sibling scans: SpiClauseResolution,
+  JvmDeclarationChains, FrameworkMainMethodScanning,
+  InheritedSuperclassResolution; item 16 wires it into the remaining
+  WBU scans), `anonymousTypes()` (SourceMetadataScannerFileExtracts —
+  the existing anonymous-body range helper items A1 and B6 reuse; its
+  TextLayer13:114-116 use also documents that anonymous-body-contained
+  declarations are EXCLUDED from `isLocalType`).
 - javac probes (pinned Temurin 17.0.21.1+2, scratch under the session
   temp, deleted after — receipts verbatim in §4):
   - **R351-1** `sealed class Base{} final class Usage extends Base{} class
@@ -115,17 +125,22 @@ operatively in §2 and cites the JLS basis:
 subclass.** In `sealedPermitsOccurrence`'s inferred branch (permitsIndex<0,
 prefix sealed, same file), the current single-occurrence check
 (`extendingDeclarationHasSealedModifier` + not-locally-enclosed) becomes a
-SWEEP: every same-CU declaration D (excluding the superclass itself and
-local/locally-enclosed declarations — they are barred separately, r13-c)
-whose extends clause NAMES the superclass (simple last-segment match,
-dotted or plain — the superclass's own simple name and its dotted form)
-must carry final/sealed/non-sealed; when the sealed superclass is an
-INTERFACE the sweep also covers the implements clause (R351-1b: plain
-implementors draw the same error). Name-matching over-approximates the
-inferred set (an extends of a same-named IMPORTED type counts too) — the
-safe direction (over-abstain), receipted as the residual. RED cell: the
-R351-1 fixture at the seam — `Other` plain beside a valid final `Usage`
-must flip SHADOWED→UNPROVABLE; control arms (all modifiers present) stay
+SWEEP: every same-CU declaration D (excluding the superclass itself, and
+local/locally-enclosed AND ANONYMOUS-BODY-CONTAINED declarations — the
+latter have no canonical name and javac bars them; `anonymousTypes()`
+ranges give the exclusion, since `isLocalType` deliberately skips
+anonymous bodies) whose extends clause — and, when the sealed superclass
+is an INTERFACE, whose implements clause too (R351-1b: a plain
+implementor draws the same error) — NAMES the superclass (simple
+last-segment match, dotted or plain) must carry
+final/sealed/non-sealed (the interface-entry form of the modifier is
+sealed/non-sealed, but the sweep reuses the class|interface-tolerant
+prefix regex — over-matching a `final interface` is javac-illegal anyway,
+fail-closed). Name-matching over-approximates the inferred set (an
+extends of a same-named IMPORTED type counts too) — the safe direction
+(over-abstain), receipted as the residual. RED cell: the R351-1 fixture
+at the seam — `Other` plain beside a valid final `Usage` must flip
+SHADOWED→UNPROVABLE; control arms (all modifiers present) stay
 SHADOWED.
 
 **A2 (item 2) — subinterface entries carry the modifier.** In
@@ -145,15 +160,18 @@ SHADOWED where the pre-fix tree rejects them (over-decline fix — the RED
 here is the pre-fix UNPROVABLE, GREEN is SHADOWED).
 
 **A4 (item 4) — the extends slice ends at top-level `implements`.** In
-`namesInClause` the extends read caps at a positional permits clause and
+`namesInClause` the EXTENDS read caps at a positional permits clause and
 the body brace today; it must ALSO cap at the top-level `implements`
-keyword (a class entry `final class Other extends Base implements Flag{}`
-slices "Base implements Flag" as one comma-free token and misses `Base` —
-an over-decline). The implements read keeps its existing end. Boundary
-probes: `implements` inside a type-parameter bound (angle depth ≥1) and
-inside an annotation argument (paren-shielded) must NOT cap the slice —
-the HeaderDepths discipline. RED cell: the item's fixture stays/turns
-SHADOWED (pre-fix UNPROVABLE).
+keyword — but ONLY on the extends arm (round-1 review, finding 9: an
+unconditional cap makes the implements read self-cap at
+`implementsIndex <= keywordIndex` and breaks every class-implements
+check, regressing cell 21(12)). The implements read keeps its existing
+end. A class entry `final class Other extends Base implements Flag{}`
+currently slices "Base implements Flag" as one comma-free token and
+misses `Base` — an over-decline. Boundary probes: `implements` inside a
+type-parameter bound (angle depth ≥1) and inside an annotation argument
+(paren-shielded) must NOT cap the slice — the HeaderDepths discipline.
+RED cell: the item's fixture turns SHADOWED (pre-fix UNPROVABLE).
 
 **A5 (item 5) — `non-sealed` without a sealed direct supertype rejects.**
 At both sealed-edges (the walk edge `firstNameVerdict` and the enclosing
@@ -161,73 +179,115 @@ edge `enclosingInheritedScopeType`, after `sealedPermitsOccurrence`), the
 OCCURRENCE declaration prefix carrying `non-sealed` while the RESOLVED
 superclass is not sealed (its declaration prefix lacks `sealed` and its
 permits clause is absent) ⇒ UNPROVABLE/abstain ("non-sealed modifier not
-allowed here", R351-5). RED cell: the R351-5 fixture flips
-SHADOWED→UNPROVABLE at the seam; the sealed control stays.
+allowed here", R351-5). The MODIFIER PARSE distinguishes `non-sealed`
+from `final`/`sealed` (round-1 review, finding 10: the existing prefix
+regex's `(?<![\p{L}\p{N}])` boundary lets a hyphen through, so `sealed`
+matches inside `non-sealed`) — the A5 check matches `non-sealed`
+specifically (alternation with the hyphen-aware boundary, probed for the
+rejected-shape timing and the `nonsealed`/`non - sealed` lookalikes).
+RESIDUAL (receipted): the check consults the EXTENDS target only — the
+legal `non-sealed class C extends OrdinaryBase implements
+SealedInterface` (non-sealed satisfied by a sealed superINTERFACE, not
+the extends superclass) over-declines; closing it needs the implements
+clause, which the extends-resolution edge does not parse today. RED
+cell: the R351-5 fixture flips SHADOWED→UNPROVABLE at the seam; the
+sealed control stays.
 
 **A6 (item 6) — a malformed explicit permits clause never infers.**
 `permitsClauseFollows` requires an identifier start after the keyword; a
 boundary-clean `permits` followed by whitespace and a NON-identifier,
 NON-`.` character (the `{` of `permits {`, a `;`, a `)`) is a MALFORMED
 explicit clause ⇒ the gate rejects (R351-6). A `.` follower stays the
-package reference (`permits.Base`), never a clause. Implementation: a new
-`malformedPermitsIndex` scan beside `positionalPermitsIndex`, consulted in
-`sealedPermitsOccurrence` before the inferred branch. RED cell: `sealed
-class Base permits {` flips SHADOWED→UNPROVABLE; the `permits.Base`
-package-reference control stays SHADOWED (P17).
+package reference (`permits.Base2` is javac-illegal clause syntax
+anyway, R351-A6), and a COMMENT-separated follower
+(`permits /* c */ Usage`, round-1 review finding 11) is a REAL clause —
+the malformed scan strips comments (the mask discipline) before
+classifying, with the empty-comment and `//`-line-comment boundary
+probes. Implementation: a new `malformedPermitsIndex` scan beside
+`positionalPermitsIndex`, consulted in `sealedPermitsOccurrence` before
+the inferred branch. RED cell: `sealed class Base permits {` flips
+SHADOWED→UNPROVABLE; the `permits.Base` package-reference control stays
+SHADOWED (P17); the comment-separated clause control stays SHADOWED.
 
-**A7 (item 14) — package-relative qualified permits entries resolve by
-identity.** In `permitsListAdmits`, a QUALIFIED entry's top-level reading
-and member `$`-join readings must resolve against the SUPERCLASS's
-package and file (the explicit clause is cross-file, r15-1): the
-`packagePrefix` today comes from the OCCURRENCE's file — when the
-superclass lives in another file of the same package this is equal, but
-the entry readings must also include the superclass's OWN member renders
-(`enclosingRenders` already builds those) and the occurrence's level
-render comparison stays as the admission check. The unresolvable-entry
-rejection (r13-b) rides `permitsEntryExtends` unchanged. RED cell: a
-cross-file explicit permits shape (superclass and entry in a second
-same-package file, qualified entry spelling) pins the admission; probe
-javac for the legal baseline first (the r15-1 cross-file receipt covers
-the explicit-clause legality).
+**A7 (item 14) — QUALIFIED MEMBER permits entries resolve by identity.**
+The actual defect (round-1 review, finding 4): `permitsEntryMatches`
+admits a qualified member entry via `level.replace('$','.')` — but
+`permitsEntryExtends`'s member `$`-join arm is gated on
+`entry.indexOf('.') < 0`, so `permits demo.Top.Usage` resolves NO
+candidate ⇒ the r13-b direct-subtype rejection fires ⇒ the whole list
+rejects a LEGAL hierarchy (over-decline). (The plan's earlier
+packagePrefix theory was wrong: `enclosingRenders` is already built from
+`resolved.file()`, and a cross-file sealed superclass never reaches
+`permitsListAdmits` — the same-file early return; the cross-file family
+is the pre-registered residual the #351 body carries separately.) Fix:
+the member-match arm in `permitsEntryExtends` also admits the DOTTED
+member spelling — a candidate whose render's dotted form
+(`render.replace('$','.')` against the qualified entry, plus the
+enclosing-render dotted joins) equals the entry counts as the entry's
+resolution, keeping the unqualified arm untouched. RED cell: `sealed
+class Base permits demo.Top.Usage {} class Top { final class Usage
+extends Base {} }` with the occurrence `Usage extends Base` — the
+admission stays SHADOWED where the pre-fix tree rejects (UNPROVABLE);
+the unqualified `permits Top.Usage` control arm must be probed for its
+javac legality first (a package-relative member spelling is
+javac-illegal — only FQN-from-root entries parse — so that arm is a
+fail-closed abstention, receipted).
 
-**A8 (item 15) — the cyclic back-edge compares DECLARATION IDENTITIES.**
-`cyclicPairWithOccurrence` today checks the occurrence's SIMPLE NAME
-against the superclass's extends names — a same-file back-edge naming a
-DIFFERENT type that renders the same simple name (an imported Usage, a
-member Usage of a sibling holder) abstains a legal hierarchy, and the
-literal-$ family (R351-15) is one render away from a wrong answer. Fix:
-each back-edge name resolves through the SAME full-universe consult
-(recursion-guarded, the superclass's own level as the occurrence level)
-and the hit's (file, declarationStart) compares against the occurrence
-level's declaration start; an abstaining/unresolvable back-edge ⇒ cyclic
-UNPROVABLE (fail-closed); a resolved hit that is NOT the occurrence
-declaration ⇒ not cyclic. The occurrence level's own declaration start
-comes from `declarationChain`'s innermost match. RED cells: a same-file
-shape whose back-edge name binds an IMPORTED same-named type stays
-SHADOWED where the pre-fix tree abstains (over-decline fix), and the
-R351-15 duplicate-class shape keeps abstaining (regression pin).
+**A8 (item 15) — the cyclic back-edge compares DECLARATION IDENTITIES —
+but only for name-matching back-edges.** `cyclicPairWithOccurrence`
+today checks the occurrence's SIMPLE NAME against the superclass's
+extends names — a same-file back-edge naming a DIFFERENT type that
+renders the same simple name (an imported Usage, a member Usage of a
+sibling holder) abstains a legal hierarchy, and the literal-$ family
+(R351-15) is one render away from a wrong answer. Fix (round-1 review,
+finding 1): only a back-edge name that MATCHES the occurrence's simple
+name (or dotted/dollar render) needs identity resolution — unmatched
+names cannot be the occurrence declaration and stay not-cyclic
+(otherwise every `extends SomeClasspathType` back-edge abstains a legal
+hierarchy — the mass-over-decline the review caught). A MATCHING
+back-edge name resolves through the same full-universe consult
+(recursion-guarded, the superclass's own level as the occurrence level):
+a resolved hit whose (file, declarationStart) IS the occurrence's
+declaration ⇒ cyclic UNPROVABLE; a resolved hit that is a DIFFERENT
+declaration ⇒ not cyclic (the javac-correct continue); an abstaining or
+unresolvable matching name ⇒ cyclic UNPROVABLE (fail-closed — the
+identity is unestablishable, never a guessed verdict). The occurrence
+level's own declaration start comes from `declarationChain`'s innermost
+match. RED cells: a same-file shape whose back-edge name binds an
+IMPORTED same-named type stays SHADOWED where the pre-fix tree abstains
+(over-decline fix), and the R351-15 duplicate-class shape keeps
+abstaining (regression pin).
 
 ### B. The lexical/compact residuals (items 10-13, 16-20)
 
-**B1 (item 10) — a final superclass is error-typed.** The kind gate
-extends: the resolved superclass must not be `final` (its declaration
-prefix) and its kind must not be enum/record (implicit final — an enum
-superclass also draws "enum types are not extensible", R351-10). Applied
-at ALL FOUR `compatibleSuperclassKind` sites (the sibling sweep): the
-walk edge, the same-CU rung tail, the same-package resolution, the
-enclosing edge. RED cells: final-class / record / enum superclass
-fixtures flip SHADOWED→UNPROVABLE at the seam; the plain control stays.
+**B1 (item 10) — a final CLASS superclass is error-typed.** The NEW check
+is the `final` modifier in the resolved superclass's declaration prefix
+(the `declarationPrefix` + mask discipline) — the enum/record kinds
+ALREADY fail `compatibleSuperclassKind` at all four sites today (kind
+equality with class/interface), so their cells are BORN-GREEN REGRESSION
+PINS, never RED flips (round-1 review, finding 5). Applied at ALL FOUR
+`compatibleSuperclassKind` sites (the sibling sweep): the walk edge, the
+same-CU rung tail, the same-package resolution, the enclosing edge. RED
+cells: the final-class-superclass fixture flips SHADOWED→UNPROVABLE at
+the seam; the plain control stays; the record/enum arms pin the existing
+kind rejection (regression).
 
 **B2 (item 11) — switch-group block scoping.** A local class declared in
 a colon-style switch group is in scope only through the remainder of THAT
 group (JLS 6.3): `blockLocalShadowBetween`'s scope window for a local
 declared inside a switch block caps at the NEXT `case`/`default` label at
-the local's brace depth — not the switch's closing brace. Probe javac
-first (25 or 17 — the shape is release-independent): a local `Base` in
-`case A:` and an extends of `Base` in `case B:` binds the import, not the
-local. RED cell: the case-B occurrence stays SHADOWED (import-bound)
-where the pre-fix tree abstains; the same-group occurrence still abstains
-(the in-scope control).
+the local's brace depth — not the switch's closing brace. javac receipts
+(R351-11): the same-group extends binds the LOCAL; the later-group
+extends binds the imported type. Boundary probes for the new
+label-scan arithmetic (round-1 review, finding 12): the arrow form
+`case A -> {}` (a block-group local's scope is its braces — the
+colon-rule must not fire), `default:` before and after the local, an
+empty group, a label adjacent to the declaration, and `case` tokens
+inside nested braces or string literals in the group (depth shielding,
+literal masking). RED cell: the case-B occurrence stays SHADOWED
+(import-bound) where the pre-fix tree abstains; the same-group
+occurrence still abstains (the in-scope control); the arrow-form control
+keeps the pre-existing block semantics.
 
 **B3 (item 12) — the cyclic-pair guard before the enclosing member hit.**
 In `enclosingInheritedScopeType`, `cyclicPairWithOccurrence(file,
@@ -242,33 +302,51 @@ assertion) so a wrong selection changes the verdict. No production
 change.
 
 **B5 (item 16) — the compact-file depth-zero shape.** `isLocalType`
-returns false for an implicit-class member at brace depth zero, so the
-two cross-file scans in WBU that still lack the gate count a compact
-unit's members as top-level namesakes: `samePackageTopLevelDeclarations`
-(the rung-3/rung-7.6 namesake scan — EXCLUDE compact-unit members via
-`CompactSourceFileDetection.isCompactUnit`, matching the four sibling
-scans) and `crossCuBinaryCollision` (likewise). The ordinary top-level
-duplicate control (the same-CU rung's matches loop) excludes compact-unit
-members too — a compact unit's member is never a top-level type in ANY
-same-package consult. Cell 21(10)'s compact-file local-type filter arm is
-retargeted so it actually reaches the filter (the round-11 test-reach
-note). Java-25 probe: `void main(){} class Base{}` in a compact
-`X.java` beside `demo/Usage.java` — javac binds demo.Base across files
-(the r16-1 mirror).
+returns false for an implicit-class member at brace depth zero, and the
+WBU scans that lack the compact gate count such members as top-level
+namesakes. The shape only fires with BOTH files in the UNNAMED package
+(`isCompactUnit` requires the empty package, and the scans filter by
+package equality — a compact unit beside `demo/Usage.java` is never
+counted, pre- or post-fix; round-1 review, finding 6): a compact
+`X.java` (`void main(){} class Base{}`) beside an unnamed-package
+`Usage.java` (`class Usage extends Base`) — `resolveSamePackageUnique`
+HITs the compact member "Base" today, fabricating a superclass binding
+javac cannot resolve at all (the i16c Java-25 receipt: "cannot find
+symbol"; implicit-class members have no simple-name standing in sibling
+CUs) — a PRE-FIX FALSE DEFINITE. The sweep covers EVERY WBU scan that
+counts top-level declarations across files (finding 7):
+`samePackageTopLevelDeclarations` (rung-3/7.6 namesake scan),
+`crossCuBinaryCollision`, `resolveDotted` (a compact member's dotted
+render can match an imported spelling — another false-DEFINITE arm), and
+`permitsEntryExtends`'s `permitsEntrySources` walk — each EXCLUDES
+compact-unit members via `CompactSourceFileDetection.isCompactUnit`,
+matching the four sibling scans. The ordinary top-level duplicate
+control (the same-CU rung's matches loop) is same-file — the compact
+unit's own members are NOT excluded there (a same-file member CAN be the
+same-CU superclass... probe: `void main(){} class Base{} class Usage
+extends Base{}` — the member is the only same-CU Base; javac binds it;
+NO exclusion, receipted by probe). Cell 21(10)'s compact-file
+local-type-filter arm is retargeted so it actually reaches the filter
+(the round-11 test-reach note). RED cell (Java-25 release context, the
+cell-22 harness pattern): the UNNAMED-PACKAGE pair — the pre-fix hit
+flips to noneOf/abstain; the same-CU compact control keeps its hit.
 
 **B6 (item 17) — anonymous-body inherited-member shadow.** An extends
 clause inside an anonymous class body (`new Holder() { class Usage
 extends Base{} }`, Holder declaring a member Base, the file declaring a
-top-level Base) binds Holder's INHERITED member (JLS 6.4.1) — the
-declaration chain's empty-owner window falls through to the same-CU rung
-and binds the top-level Base (a wrong selection). Fix (the safe form per
-the issue): ABSTAIN when the occurrence level's containment passes
-through an anonymous-class body — detected positionally (a `new
-... ( ... ) {`-shaped region enclosing the occurrence whose body is not
-any declared type's span), keeping every non-anonymous shape's javac-correct
-hit. RED cell: the item's fixture flips the same-CU rung's HIT to the
-abstention (adapter-level channel); the no-anonymous-body control keeps
-its hit.
+top-level Base) binds Holder's INHERITED member (JLS 6.4.1; the R351-17
+receipt: the final-top-level control compiles inside the body and fails
+outside) — the declaration chain's empty-owner window falls through to
+the same-CU rung and binds the top-level Base (a wrong selection — a
+pre-fix false DEFINITE). Fix (the safe form per the issue): ABSTAIN when
+the occurrence level's containment passes through an anonymous-class
+body, detected via the EXISTING
+`SourceMetadataScannerFileExtracts.anonymousTypes()` ranges (round-1
+review, finding 15 — no bespoke scanner); every non-anonymous shape
+keeps its javac-correct hit, and cell 21(1)'s no-throw expectation is
+preserved (an abstention is UNPROVABLE-or-lower). RED cell: the item's
+fixture flips the same-CU rung's HIT to the abstention (adapter-level
+channel); the no-anonymous-body control keeps its hit.
 
 **B7 (item 18) — cell 17 test reach (issue-sanctioned edit).** The
 in-scope type-parameter fixtures in cell 17 gain a same-CU `Base`
@@ -289,19 +367,28 @@ release context, the cell-22 harness pattern): the fixture's resolution
 abstains where the pre-fix tree returns the member; the no-local control
 keeps the member hit.
 
-**B9 (item 20) — declaration-offset header reads in the walk.** The two
-name-render header readers — `levelInheritedVerdict` (the walk entry) and
-`enclosingInheritedScopeType` — read a level's header via
-`SourceMetadataScanner.typeHeader(file, level)`; a local class's
-`$`-ordinal render can collide with a literal-`$` top-level name and the
-name-based read picks the WRONG declaration's header (clearing or
-fabricating a deeper hierarchy). Fix: locate the level's declaration
+**B9 (item 20) — declaration-offset header and declaration reads in the
+walk.** The two name-render header readers — `levelInheritedVerdict`
+(the walk entry) and `enclosingInheritedScopeType` — read a level's
+header via `SourceMetadataScanner.typeHeader(file, level)`; a local
+class's `$`-ordinal render can collide with a literal-`$` top-level name
+and the name-based read picks the WRONG declaration's header (clearing
+or fabricating a deeper hierarchy). Fix: locate the level's declaration
 POSITIONALLY (the unique declaration whose `typeContaining` renders the
 level; ambiguous/missing ⇒ abstain, fail-closed) and read via
 `headerAtDeclaration` — the round-4 discipline applied to the remaining
-readers. RED cell: a literal-`$` collision fixture (the R351-15 family
-generalized to the header read) pins the abstention where the pre-fix
-tree reads the wrong header.
+readers. The SIBLING SWEEP (round-1 review, finding 8) covers the three
+more FIRST-RENDER-MATCH readers in the same collision class:
+`declarationKind` (first match wins), `extendingDeclarationHasSealedModifier`
+(break on first match — a colliding LOCAL's `final` prefix would wrongly
+ADMIT a plain subclass, a false-DEFINITE exposure), and
+`extendingDeclarationIsLocallyEnclosed` — each becomes unique-render-match
+(ambiguous ⇒ abstain/false, fail-closed) with the positional identity
+carried through. (`spellingNamesLevelTypeParameter` is already
+fail-closed across all matches — verified, untouched.) RED cell: a
+literal-`$` collision fixture (the R351-15 family generalized to the
+header read) pins the abstention where the pre-fix tree reads the wrong
+header.
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
@@ -315,7 +402,11 @@ independent walk-level kind gate.
 `public String h(String r)` inside `main` is not a legal block statement;
 the fixture becomes `void main() {}` + `class Base {}` for the
 implicit-class member control (Java 25). The pinned verdicts are
-unchanged (the fixture's method body was never the observable).
+unchanged (the fixture's method body was never the observable). NOTE
+(round-1 review, finding 13): cell 22 stays CROSS-PACKAGE
+(demo/Usage.java), so it never exercises the compact gate — the item-16
+RED coverage lives in the new unnamed-package cell (B5); C2 alone pins
+nothing about item 16 (it remains the issue's legality/hygiene fix).
 
 **C3 (item 9) — PLAN-346 §2.1/§2.3 stale snippets.** The design snippets
 are corrected to point at the implemented signatures (the same-CU call
@@ -338,15 +429,24 @@ Pinned Temurin 17.0.21.1+2 (already run, receipts in §1): R351-1, -2, -3
 (record/enum + the record-extends illegality), -5, -6, -10 (class/record/
 enum), -12, -15. To run per implementation item: B2's switch-group scope
 probe; A4's boundary probes (angle-depth `implements` in a bound;
-paren-shielded `implements` in an annotation argument); A7's cross-file
-qualified-entry legality baseline; B6's anonymous-body binding receipt
-(javap or source-shape probe — the inherited member wins over the
-top-level namesake); B5/B8's Java-25 compact-unit probes (pinned Temurin
-25.0.5.1+2). Boundary-condition discipline (AGENTS): every new
-index/substring arithmetic is probed for empty, single-char,
-prefix/suffix-overlap, and exact-boundary lengths — most notably the A6
-malformed-permits scan (`permits{`, `permits {`, `permits.`, `permits;`,
-`permitsX`, keyword-at-header-end) and the A4 slice caps.
+paren-shielded `implements` in an annotation argument) plus the
+extends-arm-only guard (finding 9); A5's modifier-parse lookalikes
+(`nonsealed`, `non - sealed`, `xnon-sealed`) and the sealed-superinterface
+over-decline residual probe; A6's comment-separated clause probes (block
+comment, empty comment, `//` line comment) and the malformed-follower set
+(`permits{`, `permits {`, `permits.`, `permits;`, `permitsX`,
+keyword-at-header-end); A7's javac legality baselines for the qualified
+member entry and the package-relative spelling; B2's label-scan boundary
+set (arrow form, `default:` both sides, empty group, adjacent label,
+nested/quoted `case`); B5's Java-25 compact-unit probes (pinned Temurin
+25.0.5.1+2): the unnamed-package sibling pair, the i16c negative, the
+block-local shadow pair (i19b/i19c), and the SAME-CU compact control
+(`void main(){} class Base{} class Usage extends Base{}` — the member
+must stay the same-CU hit, no exclusion); B6's anonymous-body binding
+receipt (R351-17, already run); B9's literal-$ collision fixture shape.
+Boundary-condition discipline (AGENTS): every new index/substring
+arithmetic is probed for empty, single-char, prefix/suffix-overlap, and
+exact-boundary lengths.
 
 ## 5. Gates
 
@@ -365,13 +465,23 @@ then the lexical/compact PR) per the #280 lesson. Never split mid-review-loop.
 
 ## 7. Risks / confidence
 
+- Items 16 and 17 are pre-fix FALSE-DEFINITE paths (round-1 review,
+  findings 6-7): their fixes REMOVE wrong bindings; their cells must pin
+  the flip in both directions (the negative and the preserved control).
 - A1's name-matched sweep over-approximates the inferred set — safe
   direction, receipted; the alternative (full resolution per candidate)
   risks recursion into the guard set for marginal precision.
 - A8's identity resolution runs inside the cyclic guard — the in-progress
   guard set must be threaded to prevent infinite recursion on genuinely
-  cyclic inputs; fail-closed on any abstaining edge.
-- B6's anonymous-body detection is positional text analysis; every
-  non-anonymous control shape keeps its javac-correct verdict (the
-  sibling sweep is the review's focus).
-- Confidence: ~85% pre-review; re-scored each adversarial round.
+  cyclic inputs; fail-closed on any abstaining edge, but ONLY for
+  name-matching back-edges (the mass-over-decline trap, finding 1).
+- A5 over-declines the sealed-superinterface satisfaction of `non-sealed`
+  — receipted residual.
+- B5's exclusion set must NOT fire same-file (the same-CU compact member
+  stays a legal same-CU superclass — probe-receipted), and the
+  `resolveDotted`/`permitsEntryExtends` arms are part of the sweep
+  (finding 7).
+- B6's anonymous-body abstain uses the existing `anonymousTypes()` ranges
+  — no bespoke scanner; every non-anonymous control keeps its
+  javac-correct verdict (the sibling sweep is the review's focus).
+- Confidence: ~70% after the round-1 revisions; re-scored each round.
