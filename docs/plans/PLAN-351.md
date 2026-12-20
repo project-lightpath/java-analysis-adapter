@@ -803,7 +803,14 @@ re-creating those receipts as probes25-t8a/t8b).
   otherwise creates a phantom back-edge name whose resolution hits
   the occurrence and over-abstains legal input; the same
   round-1 finding-11 discipline `sealedPermitsOccurrence` already
-  carries).
+  carries). THE SWEEP COVERS EVERY UNSTRIPPED `headerAtDeclaration`
+  SITE (the round-3 review's finding 1): the deeper-hierarchy
+  abstention reads in `firstNameVerdict` and
+  `enclosingInheritedScopeType` carry the identical
+  `maskStringLiterals(headerAtDeclaration(...))` +
+  `topLevelKeywordIndex` shape — an `/* extends X */` comment
+  creates a phantom clause there and over-abstains legal input; all
+  three sites gain the stripComments discipline in this change.
 
 **Coverage map** (location/result filled before the push):
 
@@ -837,6 +844,8 @@ re-creating those receipts as probes25-t8a/t8b).
 | T7 `final @SuppressWarnings({...})` window | declarationPrefix | R5a cell arm (RED) | (pending) |
 | T6/T7 stale-prose fix (the declarationPrefix javadoc's 'callers mask literals only AFTER' sentence) | declarationPrefix javadoc | the same change | (pending) |
 | T8 back-edge kind validation | cyclicPairWithOccurrence | R351-T8 cell arms (class reject / interface SHADOWED / occurrence reject) | (pending) |
+| T8 the three-site comment-stripping sweep (back-edge + both deeper-hierarchy abstention reads) | cyclicPairWithOccurrence + firstNameVerdict + enclosingInheritedScopeType | the same change | (pending) |
+| T1 stale-prose fix (the edgeKindPermitsAdmit residual javadoc's 'the implements clause is not parsed at this edge today' sentence) | edgeKindPermitsAdmit javadoc | the same change | (pending) |
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
