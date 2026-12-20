@@ -154,7 +154,9 @@ already-documented per-member over-decline residuals
 (qualified-vs-simple component spelling, type-use annotation
 inside type arguments, illegal compact+explicit pair
 over-count). Disposition (the owner's Channel A ruling, 2026-12-18 —
-the RESOLUTION-345 finding-3 decision trail): the AGENTS
+the RESOLUTION-345 finding-3 decision trail; EXPLICITLY RE-CONFIRMED
+2026-12-19, the #357 round-1 escalation: the exemption of these three
+owner-scoped paths is the owner's ruling): the AGENTS
 incomplete-scan-visibility rule is
 about skipped INPUTS; these are gate limitations on a fully parsed
 input, decline-direction, never a false DEFINITE.

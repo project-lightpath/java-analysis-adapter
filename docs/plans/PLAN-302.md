@@ -567,9 +567,12 @@ Fix or explicitly receipt each.
   unscanned CU binds above the wildcard import at runtime → the arbiter's
   admit is a false DEFINITE in that shape — VISIBILITY-MARKED
   (the D1 dedicated channel, `javacInjectionWildcard`), never silent.
-  AGENTS:
-  incomplete scans must be visible. Follow-up candidate: an entry-surface
-  diagnostic when the scan's package coverage is partial.
+  OWNER-RULED ACCEPTED (2026-12-19, the #357 round-1 escalation): the
+  bounded-model contract — the selection is the world; the same exposure
+  pervades every cross-file decision, so a single-site certainty cap
+  would be inconsistent. AGENTS:
+  incomplete scans must be visible. Follow-up: #359 (entry-surface
+  package-coverage awareness).
 - FOREIGN ON-DEMAND AMBIGUITY (REVIEW_302_2 finding 6): `import
   jakarta.inject.*; import com.foo.*;` with a `com.foo.Inject` — ambiguous
   or non-canonical binding the six conjuncts cannot see; bounded under a
@@ -593,6 +596,10 @@ Fix or explicitly receipt each.
   into the producer-evidence set and its injection points as false
   DEFINITEs — the same false-attribution class the AGENTS residual names
   (the owner-ruled binding rules doc, FLPATH-5124 follow-up candidate).
+  OWNER-RULED ACCEPTED (2026-12-19, the #357 round-1 escalation): the
+  extension of the documented residual to the producer-evidence path is
+  the owner's ruling; the same class is already receipted for unscanned
+  direct superclasses. Follow-up: #360 (full-chain resolution).
 - 4950954399 top-level producer evidence: follow-up filed — #338 (D2 ruling).
 - Wildcard trust at the mint admits with DEFINITE mint but the FACT
   certainty path is unchanged (exactBinding/exactCandidate ceilings) and
