@@ -713,6 +713,34 @@ in `WildcardOnDemandSupplierRungTest` as
 
 ## 4. Probes (empirical, never by inspection) — the pinned JDK 17.0.21.1+2
 
+**RUN RECEIPTS (2026-12-20, the pinned JDK, scratch dir
+`/var/folders/.../T/opencode/pq321` — ephemeral per AGENTS document
+hygiene):** P-q1 exit 0, javap binds `other.Outer$Base`; P-q2
+javac `duplicate class: demo.Head` (the ambiguity abstention);
+P-q3 `package Head does not exist` (the inaccessible on-demand
+head — 7.5.2 imports only accessible types); P-q4 exit 0 against
+the classpath jar (the binary head — present-but-unenumerable);
+P-q5 exit 0, javap binds `a.b.Head$Tail`; P-q6 `cannot find
+symbol: class Base`; P-q7a the `a$b` package compiles; P-q7b the
+literal-`$` simple spelling compiles; P-q7c `package Outer does
+not exist` (P18 — the dotted spelling never names the literal);
+P-q7d CONTROL exit 0 binding the NESTED `demo.Outer$Base` and the
+CO-PRESENCE erroring (the duplicate-binary-name clash — see the
+§6 residual); P-q8a `reference to Path is ambiguous — both
+other.Path and jakarta.ws.rs.Path`; P-q8b the single wildcard
+compiles; P-q9a the baseline shape compiles; P-q9b the same-package
+namesake WINS over the wildcard (exit 0 — the decoy's ground
+truth: rung 3's SHADOWED direction, the rung-8 gate's unhealthy
+arm); P-q11 `reference to Path is ambiguous` (the parity pair);
+P-q12 exit 0, javap binds `demo.Head$Base` (the N8 divergence
+ground truth: javac resolves the interface head the adapter
+receipts-abstains); P-q10 the §2.1 scan at N=2000 segments: the
+unterminated rejection 3 ms, the terminated accept 0 ms
+(possessive failure linear, the REVIEW_320 discipline); the R3-7
+multi-candidate probe exit 0 binding `c.d.Head$Tail` (javac binds
+the accessible candidate; the adapter's per-candidate fail-closed
+abstains — the receipted over-abstention).
+
 javac ground-truth probes (exit codes + javap, the
 `JavacResolverAccuracyTest` discipline), each run BEFORE its
 GREEN:
@@ -832,7 +860,15 @@ disambiguation of R3-3 — the R3-6 fold).
   beside the N8 precedent, same follow-up trigger; the javac
   ground truth of this receipt is PROBED AT GREEN — a §4
   P-q12-family probe extension, never dispositioned by
-  inspection); the
+  inspection — RUN: exit 0 binding `c.d.Head$Tail`); the
+  R20-2 CO-PRESENCE residual (P-q7d: a literal-`$` top-level
+  `Outer$Base` beside a real nested `Outer.Base` in one
+  compilation is error-typed at javac — the duplicate binary
+  name `demo.Outer$Base`; the adapter's positional binding
+  resolves the nested one for the dotted spelling, but the
+  CU-level clash itself is not sensed by the extends arm — a
+  follow-up candidate, fail-closed direction today because the
+  clash requires the unusual literal-`$` declaration); the
   ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
   RUNG-8-RELEVANT (N5: the unresolved-owner gate abstains them —
   the previously marker-only residuals now gate the PROVEN; the
