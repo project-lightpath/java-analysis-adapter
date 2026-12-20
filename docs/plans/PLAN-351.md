@@ -816,36 +816,36 @@ re-creating those receipts as probes25-t8a/t8b).
 
 | Req | Location | Probe/evidence | Result |
 |---|---|---|---|
-| T1 extends+implements sealed consult | edgeKindPermitsAdmit (the non-sealed disjunct) | R351-T1 cell arm | (pending) |
-| T1 none-sealed rejection preserved | edgeKindPermitsAdmit | cell 27 arm 1 | (pending) |
-| T1 Base.Path SHADOWED preserved (the prompt's clause) | edgeKindPermitsAdmit | R351-T1 cell arm's SHADOWED assertion | (pending) |
-| T1 comment-stripped occurrence header | edgeKindPermitsAdmit | cell 31 arm 3 (the comment-prefix discipline) | (pending) |
-| T1 qualified implements abstains fail-closed | edgeKindPermitsAdmit | #264 qualified-spelling residual row | (pending) |
-| T2 different-declaration sibling excluded | everyNamingSiblingAdmits | R351-T2 cell arm | (pending) |
-| T2 same-declaration sibling still rejected | everyNamingSiblingAdmits | cell 28 arm 1 | (pending) |
-| T2 noneOf (classpath) sibling excluded | everyNamingSiblingAdmits | taxonomy row, javadoc | (pending) |
-| T2 abstaining resolution flips | everyNamingSiblingAdmits | probes25-t2q cell arm (the qualified spelling) | (pending) |
-| T2 explicit-permits hypothetical (Other excluded, list admits) | explicitPermitsCoverSiblings | the Issue's `permits Usage` shape cell arm | (pending) |
-| T3 private entry rejects | permitsEntryIdentity | probes19-i2 cell arm | (pending) |
-| T3 accessible-member control preserved | permitsEntryIdentity | cell 29 arms 1/2 | (pending) |
-| T3 protected-member control | permitsEntryIdentity | new arm | (pending) |
-| T4 nested-Base entry rejects | permitsEntryIdentity | R351-T4 cell arm | (pending) |
-| T4 direct-subtype control preserved | permitsEntryIdentity | cell 21/29 arms | (pending) |
-| T4 qualified-spelling entry over-decline receipted | permitsEntryIdentity | #264 qualified-spelling residual row | (pending) |
-| T5 `permits permits.Usage` admits | malformedPermitsIndex/inTypeNameSlice | probes24-t5 cell arm (RED) | (pending) |
-| T5 keyword-position `permits.Base2` still rejects (the guard) | malformedPermitsIndex | cell 31 arm 4 + probes24-t5b | (pending) |
-| T5 no-real-clause header has no entry slice | inTypeNameSlice | the guard row, cell 31 arm 4 | (pending) |
-| T5 empty-entry-slice boundary | inTypeNameSlice | boundary probe arm | (pending) |
-| T5 missing-comma shape `permits Usage permits.Other` | malformedPermitsIndex/permitsListAdmits | new probe arm (javac rejects; downstream fail-closed) | (pending) |
-| T6 annotation-arg exclusion | declarationPrefix/commentStrippedPrefix | R351-T6 cell arm | (pending) |
-| T6 array-arg modifier survives (T7) | declarationPrefix | probes25-t6b cell arm | (pending) |
-| T6 multiline modifier preserved | declarationPrefix | cell 31 arms 6a/6b | (pending) |
-| T6 preceding-declaration isolation | declarationPrefix | cell 31 arm 6b | (pending) |
-| T7 `final @SuppressWarnings({...})` window | declarationPrefix | R5a cell arm (RED) | (pending) |
-| T6/T7 stale-prose fix (the declarationPrefix javadoc's 'callers mask literals only AFTER' sentence) | declarationPrefix javadoc | the same change | (pending) |
-| T8 back-edge kind validation | cyclicPairWithOccurrence | R351-T8 cell arms (class reject / interface SHADOWED / occurrence reject) | (pending) |
-| T8 the three-site comment-stripping sweep (back-edge + both deeper-hierarchy abstention reads) | cyclicPairWithOccurrence + firstNameVerdict + enclosingInheritedScopeType | the same change | (pending) |
-| T1 stale-prose fix (the edgeKindPermitsAdmit residual javadoc's 'the implements clause is not parsed at this edge today' sentence) | edgeKindPermitsAdmit javadoc | the same change | (pending) |
+| T1 extends+implements sealed consult | edgeKindPermitsAdmit (the non-sealed disjunct) | R351-T1 cell arm | edgeKindPermitsAdmit b8b9d2f6; cell 32 arm 1 green (expected SHADOWED, pre-fix UNPROVABLE) |
+| T1 none-sealed rejection preserved | edgeKindPermitsAdmit | cell 27 arm 1 | cell 32 arm 2 + cell 27 arm 1 green |
+| T1 Base.Path SHADOWED preserved (the prompt's clause) | edgeKindPermitsAdmit | R351-T1 cell arm's SHADOWED assertion | cell 32 arm 1's SHADOWED assertion green |
+| T1 comment-stripped occurrence header | edgeKindPermitsAdmit | cell 31 arm 3 (the comment-prefix discipline) | occurrenceHasSealedSuperinterface; cell 31 arm 3 green |
+| T1 qualified implements abstains fail-closed | edgeKindPermitsAdmit | #264 qualified-spelling residual row | javadoc WBU:2227; #264 T-4 family |
+| T2 different-declaration sibling excluded | everyNamingSiblingAdmits | R351-T2 cell arm | siblingResolvesTo b8b9d2f6; cell 33 arm 1 green |
+| T2 same-declaration sibling still rejected | everyNamingSiblingAdmits | cell 28 arm 1 | cell 33 arm 3 green |
+| T2 noneOf (classpath) sibling excluded | everyNamingSiblingAdmits | taxonomy row, javadoc | siblingResolvesTo javadoc taxonomy; cell 33 arm 1's control shape |
+| T2 abstaining resolution flips | everyNamingSiblingAdmits | probes25-t2q cell arm (the qualified spelling) | cell 33 arm 4 green (probes25-t2q) |
+| T2 explicit-permits hypothetical (Other excluded, list admits) | explicitPermitsCoverSiblings | the Issue's `permits Usage` shape cell arm | cell 33 arm 2 green |
+| T3 private entry rejects | permitsEntryIdentity | probes19-i2 cell arm | cell 34 arm 1 green; probes19-i2 |
+| T3 accessible-member control preserved | permitsEntryIdentity | cell 29 arms 1/2 | cells 21(12)/29 arms green |
+| T3 protected-member control | permitsEntryIdentity | new arm | cell 34 arm 2 green |
+| T4 nested-Base entry rejects | permitsEntryIdentity | R351-T4 cell arm | cell 34 arm 3 green; probes21-t4 |
+| T4 direct-subtype control preserved | permitsEntryIdentity | cell 21/29 arms | cells 21(12)/29 arms green |
+| T4 qualified-spelling entry over-decline receipted | permitsEntryIdentity | #264 qualified-spelling residual row | javadoc WBU:2774; #264 T-4 family |
+| T5 `permits permits.Usage` admits | malformedPermitsIndex/inTypeNameSlice | probes24-t5 cell arm (RED) | cell 35 arm 1 green (RED receipt: expected SHADOWED, was UNPROVABLE); probes24-t5 |
+| T5 keyword-position `permits.Base2` still rejects (the guard) | malformedPermitsIndex | cell 31 arm 4 + probes24-t5b | cell 31 arm 4 green; probes24-t5b |
+| T5 no-real-clause header has no entry slice | inTypeNameSlice | the guard row, cell 31 arm 4 | cell 26 arm 1 green (`permits {` stays malformed) |
+| T5 empty-entry-slice boundary | inTypeNameSlice | boundary probe arm | cell 26 arm 1 green (the bare-keyword-before-brace shape) |
+| T5 missing-comma shape `permits Usage permits.Other` | malformedPermitsIndex/permitsListAdmits | new probe arm (javac rejects; downstream fail-closed) | cell 35 arm 2 green (fail-closed) |
+| T6 annotation-arg exclusion | declarationPrefix/commentStrippedPrefix | R351-T6 cell arm | cell 36 arm 1 green; probes22-t6 |
+| T6 array-arg modifier survives (T7) | declarationPrefix | probes25-t6b cell arm | cell 36 arm 2 green (RED receipt: expected SHADOWED, was UNPROVABLE); probes25-t6b |
+| T6 multiline modifier preserved | declarationPrefix | cell 31 arms 6a/6b | cell 31 arms 6a/6b green |
+| T6 preceding-declaration isolation | declarationPrefix | cell 31 arm 6b | cell 31 arm 6b green |
+| T7 `final @SuppressWarnings({...})` window | declarationPrefix | R5a cell arm (RED) | cell 36 arm 2 green |
+| T6/T7 stale-prose fix (the declarationPrefix javadoc's 'callers mask literals only AFTER' sentence) | declarationPrefix javadoc | b8b9d2f6 — the sentence removed/javadoc rewritten |
+| T8 back-edge kind validation | cyclicPairWithOccurrence | R351-T8 cell arms (class reject / interface SHADOWED / occurrence reject) | cell 37 arms 1/2 green (RED receipt: expected UNPROVABLE, was SHADOWED); probes25-t8a/t8b |
+| T8 the three-site comment-stripping sweep (back-edge + both deeper-hierarchy abstention reads) | cyclicPairWithOccurrence + firstNameVerdict + enclosingInheritedScopeType | b8b9d2f6 — the sentence removed/javadoc rewritten |
+| T1 stale-prose fix (the edgeKindPermitsAdmit residual javadoc's 'the implements clause is not parsed at this edge today' sentence) | edgeKindPermitsAdmit javadoc | b8b9d2f6 — the sentence removed/javadoc rewritten |
 
 ### C. Test-shape and documentation (items 7, 8, 9)
 
