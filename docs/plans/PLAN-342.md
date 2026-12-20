@@ -533,41 +533,51 @@ them through:
 
 1. **TextLayer16**: `computeTypeContaining` builds a
    `record ContainingName(String name, Set<Integer> joinIndexes)`
-   (the `$` positions it appends — including the implicit-class root
-   join and local-ordinal joins); the existing method keeps its
-   signature (returns `.name()`); new
-   `computeTypeContainingJoins(file, index)` returns `.joinIndexes()`.
-   The ANONYMOUS-marker early return yields empty joins (the marker
-   carries no `$`).
+   (the `$` positions it appends). The implicit-class branch records
+   EMPTY joins — the implicit class's name is not source-referenceable
+   (probe P16), so its root `$` must never convert; the anonymous-
+   marker early return also yields empty joins (the marker carries
+   no `$`); the existing method keeps its signature (returns
+   `.name()`); new `computeTypeContainingJoins(file, index)` returns
+   `.joinIndexes()`. ONE rule, recorded at construction — no
+   downstream filter step to drift from it.
 2. **FileExtracts**: the `typeContaining` memo becomes record-valued
    (one memo map, no drift, no double computation);
    `typeContaining(file, index)` returns `.name()`; new
    `typeContainingJoins(file, index)` returns `.joinIndexes()`.
 3. **TextLayer17**: new `declaredNestingJoins()` — the same
-   enumeration as `allDeclaredTypeNames()` (:156-162), returning
-   `Map<String, Set<Integer>>` (rendering → true join indexes).
-   Identical renderings from different declarations imply the P6
-   binary collision (javac-illegal input). On a conflicting-joins
-   collision the entry is kept with EMPTY joins — FAIL-CLOSED per
-   the abstention-is-safer doctrine (an unknown/conflicted rendering
-   matches verbatim only); the union alternative would be fail-open
-   and is rejected on that doctrine, not on reachability.
+   enumeration as `allDeclaredTypeNames()` (:156-162), returning an
+   INSERTION-ORDERED `LinkedHashMap<String, Set<Integer>>`
+   (rendering → true join indexes), so the candidate list derived
+   from its key set preserves `allDeclaredTypeNames()`'s stream
+   order and `qualifiedDeclaredTypeCandidates`'s output order is
+   provably unchanged. Identical renderings from different
+   declarations imply the P6 binary collision (javac-illegal
+   input). On a conflicting-joins collision the entry is kept with
+   EMPTY joins — FAIL-CLOSED per the abstention-is-safer doctrine
+   (an unknown/conflicted rendering matches verbatim only); the
+   union alternative would be fail-open and is rejected on that
+   doctrine, not on reachability.
 4. **TextLayer00**: `matchesNestingDotted(candidate, target,
    declaredTypeNames)` becomes `(candidate, target, Map<String,
-   Set<Integer>> nestingJoins)` — a `$` converts ONLY at a TRUE join
-   index of the candidate's own rendering; an unknown candidate
-   (empty joins) matches verbatim only. The prefix-declaredness rule
-   and the per-call `HashSet` build are DELETED. Arm 2 unchanged in
-   shape (walk against the unconverted `resolvedQualified`).
-   Renderings whose construction took the implicit-class branch
-   (`file.implicitClass()`) contribute EMPTY joins: the implicitly
-   declared class's name is not source-referenceable (probe P16),
-   so no valid source can write a dotted spelling of its members —
-   converting those joins would admit unresolvable spellings.
+   Set<Integer>> nestingJoins)` with a CANONICAL-OR-VERBATIM
+   predicate (probes P17a-d, pinned 17.0.21.1+2: only the canonical
+   spelling of a nested type resolves — partial join conversions
+   `demo.Outer$Inner.Deep` and `demo.Outer.Inner$Deep` are
+   javac-REJECTED, as is the full binary spelling):
+   verbatim equality first; otherwise at every TRUE join index of
+   the candidate the target must carry a dot (and the candidate a
+   `$`), and at every non-join index the characters must agree — so
+   ALL true joins convert or none does. The prefix-declaredness
+   rule and the per-call `HashSet` build are DELETED. Arm 2
+   unchanged in shape (the same predicate against the unconverted
+   `resolvedQualified`). Renderings whose construction took the
+   implicit-class branch contribute EMPTY joins (P16).
    Walk v2 also narrows walk v1's ambiguous-corner admit
    (`demo.Outer.He.llo` with `demo.Outer$He` declared now declines —
-   the second `$` is not a true join; expected flip, subsumed by the
-   R4 mechanism).
+   the second `$` is not a true join; expected flip, pinned by the
+   CR2-P12 cell) and declines both partial-conversion shapes
+   (pinned by the CR2-P13 cells).
 5. **TextLayer19**: `declaredTypeCandidates` obtains the map
    (`declaredNestingJoins()`) and derives the candidate LIST from
    the map's key set — one enumeration, so candidate/join divergence
@@ -615,11 +625,13 @@ source-referenceable (JEP 512).
 | CR2-P4 | R2 shape: top-level `other.Outer$Inner` (no joins), spelling `other.Outer.Inner` (javac-rejected, P10) | EMPTY (flips the R2 residual pin to a decline) |
 | CR2-P5 | "Preserve valid matches such as `Outer.He$llo`": the CR1 cell under walk v2 | unchanged [demo.Outer$He$llo] |
 | CR2-P6 | javac empirical (ALL RUN): the M/M$N/M$N$Hi$lo fixture compiles (P6a), `x.M.N.Hi$lo` does not resolve (P6b), `x.M$N.Hi$lo` does (P6c), the compact-file probes (P16, run under the java25 lane JDK 25.0.5.1+2) | receipts in §3/§9 |
-| CR2-P7 | Full §5.1 matrix re-derivation under walk v2 (the plan-review subagent must simulate every cell) | only R2/R4 flip to declines, plus the ambiguous-corner admit narrowing (§9.2 item 4); R1 stays an abstention with corrected prose |
+| CR2-P7 | Full §5.1 matrix re-derivation under walk v2 (the plan-review subagent must simulate every cell) | R2/R4 flip to declines; the ambiguous-corner admit narrows (CR2-P12); the partial-conversion shapes decline (CR2-P13); R1 stays an abstention with corrected prose |
 | CR2-P8 | Unknown-candidate default: a rendering absent from the joins map matches verbatim only | decline for dotted spellings |
 | CR2-P9 | Conflicting-joins collision (identical rendering, different joins — javac-impossible input) | EMPTY joins, fail-closed (§9.2 item 3) |
-| CR2-P10 | Test-fixture drift guard: for representative source shapes (normal nesting, literal-`$` top-level, nested-in-literal-`$`, the R4 chain), the test builder's stated joins must EQUAL production `computeTypeContainingJoins` over the same fixture — a scanner-level cell (the consumer harness) asserting builder==production | equal |
-| CR2-P11 | Consumer direction for the implicit root (the 4994033401 field's own consequence chain): a scanner-level compact fixture — `declaredOwnerCandidates` returns empty for `Implicit.Helper` and `resolveOwnerType` abstains through the on-demand/knownOwnerType fallthrough — asserting the REFUTED direction's current behavior is deliberate (P16) and not a consumer-path regression. If the scanner harness cannot load a compact fixture at the cell's release, the not-applicable row cites the loader constraint and the walk-level CR2-P3 cell + P16 receipt stand as the closure | empty / abstain |
+| CR2-P10 | Test-fixture drift guard: for representative source shapes (normal nesting, literal-`$` top-level, nested-in-literal-`$`, the R4 chain, AND the implicit-class root), the test builder's stated joins must EQUAL production `computeTypeContainingJoins` over the same fixture — a scanner-level cell (the consumer harness, `.javaRelease(25)` for the compact fixture: the loader gate is `context.javaRelease() >= 25` at SourceMetadataScannerTextLayer07.java:74-78 / CompactSourceFileDetection.java:44, a builder parameter — the scanner is text-based, no JDK-25 runtime needed) asserting builder==production | equal |
+| CR2-P11 | Consumer direction for the implicit root (the 4994033401 field's own consequence chain): a scanner-level compact fixture at `.javaRelease(25)` — `declaredOwnerCandidates` returns empty for `Implicit.Helper` and `resolveOwnerType` abstains through the on-demand/knownOwnerType fallthrough — asserting the REFUTED direction's current behavior is deliberate (P16) and not a consumer-path regression. Not-applicable ONLY if the release-25 load empirically fails, citing the exact file:line gate that blocked it | empty / abstain |
+| CR2-P12 | Ambiguous-corner narrowing: declared {demo.Outer, demo.Outer$He$llo, demo.Outer$He}, spelling `demo.Outer.He.llo` | EMPTY (a walk-v1 admit, declined by canonical-or-verbatim — the second `$` is not a true join) |
+| CR2-P13 | Partial join conversions (probes P17b/P17c, pinned 17.0.21.1+2): declared demo.Outer{Inner{Deep}} (joins at both levels), spellings `demo.Outer$Inner.Deep` and `demo.Outer.Inner$Deep` | both EMPTY (javac rejects both; only the canonical `demo.Outer.Inner.Deep` resolves, P17a; the full binary spelling is also rejected, P17d — pre-existing verbatim-arm behavior, unchanged) |
 
 ### 9.4a Test fixture model (the unit cells' join source)
 
@@ -650,12 +662,14 @@ Everything describing the prefix-declaredness rule goes stale: the
 `matchesNestingDotted` javadoc, the inline arm comment in
 `qualifiedDeclaredTypeCandidates`, PLAN-342 §4 (the walk sketch and
 the CR-1 amendment's "declared-consistent" framing — the corrected
-narrowing claim is superseded by an EXACTNESS claim: the walk
-converts only true joins, so arm 1 now admits exactly the
-javac-resolvable dotted spellings of declared candidates, with the
-R3 carve-out: local-ordinal joins (`Outer$1Local` → `Outer.1Local`)
-remain convertible but unwritable in source — a pre-existing
-harmless over-approximation, unchanged), §5.1 cell
+narrowing claim is superseded by an EXACTNESS claim: the predicate
+is CANONICAL-OR-VERBATIM — arm 1 admits a declared candidate's
+verbatim binary rendering and its full canonical dotted form,
+nothing else (probes P17a-d: partial conversions and non-canonical
+mixed forms are javac-rejected), with the R3 carve-out:
+local-ordinal joins (`Outer$1Local` → `Outer.1Local`) remain
+canonical-form-convertible but unwritable in source — a
+pre-existing harmless over-approximation, unchanged), §5.1 cell
 prose (R1/R2/R4 rows), §7 (CR-2 entry), §8 (CR-2 history),
 RESOLUTION-342 (the fix paragraph, cells count, residuals),
 #358 items 5/6/9 (close at this seam; comment on the issue), the
@@ -675,7 +689,11 @@ test-file javadocs and the three flipped cells' messages.
 
 ### 9.7 Commit plan
 
-`RED_CR2_1` (the three flipped cells, failing at the branch HEAD)
-→ `GREEN_CR2_1` (the structured walk) → doc folds → gates →
-post-implementation reviews (plan-alignment + fresh-eyes on the raw
-findings) → push → inline replies quoting pushed hashes.
+`RED_CR2_1` (the two flipped residual cells — R2 and R4 — plus the
+canonical-or-verbatim cells CR2-P12/P13 as new RED pins against the
+walk-v1 branch, all under the structural fixture model) →
+`GREEN_CR2_1` (the structured walk: join threading through
+TextLayer16/FileExtracts/TextLayer17/TextLayer19/TextLayer00) →
+doc folds → gates → post-implementation reviews (plan-alignment +
+fresh-eyes on the raw findings) → push → inline replies quoting
+pushed hashes.
