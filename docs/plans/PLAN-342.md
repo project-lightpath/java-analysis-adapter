@@ -75,12 +75,23 @@ scratch dir outside the tree, 2026-12-19)
 Add one static helper to `SourceMetadataScannerTextLayer00`:
 
 ```java
-/** Whether the target is reachable from the candidate by converting
- *  a DECLARED-CONSISTENT subset of the candidate's `$`s to dots: a
- *  `$` converts only where its prefix is itself a declared type
- *  rendering (a nesting join); literal `$`s (in package or type
- *  identifiers) are preserved, so a literal-`$` FQN never conflates
- *  with the dotted spelling (issue #342). Subsumes verbatim equality. */
+/**
+ * Whether the target is reachable from the declared candidate by
+ * converting a DECLARED-CONSISTENT subset of the candidate's
+ * {@code $}s to dots: a {@code $} converts only where its prefix is
+ * itself a declared type rendering (a nesting join), and where the
+ * target carries the dot at that position. Literal {@code $}s (in
+ * package or type identifiers) are preserved, so a literal-
+ * {@code $} FQN never conflates with a purely-dotted spelling
+ * (issue #342). Subsumes verbatim equality: equal strings align
+ * trivially. Where a namesake renders identically to a genuine
+ * nesting prefix, the walk over-approximates exactly as string-level
+ * resolution must (residuals R2/R4, #358). The ANONYMOUS_OWNER
+ * marker never reaches the prefix test — computeTypeContaining
+ * returns the bare marker before any {@code $}-joining, so no
+ * declared candidate can be {@code marker$X} and a marker candidate
+ * carries no {@code $}.
+ */
 static boolean matchesNestingDotted(
     String candidate, String target, Set<String> declaredTypeNames)
 ```
@@ -151,24 +162,40 @@ segmentation reaches the target — so `demo.Outer$He$llo` matches
 BOTH `demo.Outer.He$llo` (join the first `$` only; P14b) and, in the
 ambiguous corner where the segmentation `Outer>He>llo` is also
 declared-consistent, `demo.Outer.He.llo` — the R2-class
-over-approximation, bounded by the coexistence requirement and
-NEVER broader than HEAD's blanket replace for any single target
-(HEAD matched `demo.Outer.He.llo` unconditionally).
+over-approximation, bounded by the coexistence requirement; for
+THAT target HEAD's blanket replace also matched unconditionally.
 
 Corrected narrowing claim (replaces "every post-fix match was a HEAD
-match"): new-match ⊆ HEAD-match ∪ {javac-correct matches}. The only
-new matches are dotted spellings of nested members with literal-`$`
-simple names that HEAD's blanket replace destroyed (the
-`other.Outer.He$llo` shape — javac resolves it, P12); no new FALSE
-match exists versus HEAD.
+match"): arm 2 admits nothing new versus HEAD (walk-match against
+`resolvedQualified` implies HEAD's arm-2 dotted match). Arm 1's new
+matches are bounded by the R2 namesake condition on EVERY converted
+`$`: each requires a declared prefix, so a new match either is
+javac-correct (the `other.Outer.He$llo` shape — a nested member with
+a literal-`$` simple name that HEAD's blanket replace destroyed;
+javac resolves it, P12) or sits in the combined R2+literal-`$`+
+cross-package corner (R4, #358 item 9): declared `x.M`, `x.M$N`
+(top-level literal namesake), `x.M$N$Hi$lo`; a file in an unrelated
+package writing `x.M.N.Hi$lo` (javac-rejected — `x.M.N` does not
+exist) now matches where HEAD abstained. String-level discrimination
+is impossible (the namesake renders identically to a nesting
+prefix); R4 is pinned as a documented residual cell anchored to #358,
+the same treatment as R2.
 
 New cells (CR1): the P14 fixture — declared {demo.Outer,
 demo.Outer$He$llo, demo.Outer$He}, spelling `demo.Outer.He$llo` →
 [demo.Outer$He$llo]; RED against the greedy implementation at the
-branch HEAD. Companion boundary cells: the `. cannot become $`
-positional mismatch (candidate `a.b$Outer$Inner` vs target
-`a$b.Outer.Inner` stays empty — L4's constraint now enforced
-positionally) and the length-mismatch fast path.
+branch HEAD. The bot-requested new-match pin — declared {other.Outer,
+other.Outer$He$llo}, file package `demo` (CROSS-package arm 1, the
+first cell exercising a package that is not the spelling's prefix),
+spelling `other.Outer.He$llo` → [other.Outer$He$llo]; green
+post-walk, absent at HEAD (the javac-correct match the fix gains).
+The R4 residual pin — declared {x.M, x.M$N, x.M$N$Hi$lo}, package
+`usage`, spelling `x.M.N.Hi$lo` → [x.M$N$Hi$lo] — absent at HEAD,
+matched post-walk: the documented R4 corner anchored to #358 item 9
+(assert the match with the residual citation, like R2). Companion boundary cells: the
+`. cannot become $` positional mismatch (candidate `a.b$Outer$Inner`
+vs target `a$b.Outer.Inner` stays empty — L4's constraint now
+enforced positionally) and the length-mismatch fast path.
 
 `qualifiedDeclaredTypeCandidates` builds `Set<String>` from the passed
 `declared` list once, then:
@@ -203,12 +230,15 @@ positionally) and the length-mismatch fast path.
   luck the untouched verbatim arm already had; noted in #358 so a
   reviewer probing the diff does not mistake it for fix-introduced.
 
-This matches javac's own canonical-name conversion (P5d: canonical
-`demo.a$b.c$d` — literal `$` kept, join `$` converted), which is the
-repo's javac-parity doctrine. No new scan surface; both consumers
-(`declaredOwnerCandidates` → `declaredTypeCandidates`, and
-`resolveParentType`) inherit the fix through the single call path
-(TextLayer19:258-260 is the only caller of
+This admits javac's own canonical-name conversion among the
+declared-consistent segmentations (P5d: canonical `demo.a$b.c$d` —
+literal `$` kept, join `$` converted), which is the repo's
+javac-parity doctrine; where a namesake renders identically to a
+genuine nesting prefix, the walk over-approximates exactly as
+string-level resolution must (R2/R4, #358). No new scan surface;
+both consumers (`declaredOwnerCandidates` → `declaredTypeCandidates`,
+and `resolveParentType`) inherit the fix through the single call
+path (TextLayer19:258-260 is the only caller of
 `qualifiedDeclaredTypeCandidates`).
 
 ### Residuals (documented, bounded, and PINNED by §5.1 cells;
@@ -364,7 +394,9 @@ the test lane itself); no cell is dispositioned by inspection.
    leading-`$` cell joined the RED set with a simulated at-HEAD
    receipt — the blanket replace converts the leading `$`.)
 3. `GREEN_342_1` — `nestingDottedName` + both filter arms; minimal
-   change; no consumer signatures touched.
+   change; no consumer signatures touched. (Superseded at step 6:
+   the CR-1 fold renames the helper to `matchesNestingDotted` and
+   replaces the greedy canonical form with the alignment walk.)
 4. `REFACTOR_342_1` — only if needed (helper placement if PMD
    objects; behavior identical).
 5. `EVIDENCE_342_1` — gates run; probe receipts P1-P13 referenced;
@@ -404,3 +436,21 @@ checks of round 3 passed: every RED cell fails at HEAD, every
 green pin survives the post-fix predicate, the boundary matrix is
 complete, the comparison order is safe, no stale prose, and the
 sibling inventory is now closed in BOTH conversion directions.
+
+Round 4 (READY-FOR-RED 0.91) closed the plan. Implementation
+reviews: round 1 NEEDS-FINDINGS 0.86 (B4 cell, V1 placement, RED
+enumeration — folded at 308fe543), fresh-eyes APPROVE 0.9, final
+verification PASS 0.92.
+
+CR-1 (PR #364 CodeRabbit round 1 + amendment review, 2026-12-20):
+the greedy canonical form over-converts when an unrelated
+prefix-declared namesake coexists with a literal-`$` nested name
+(probes P14/P15) — replaced by the alignment walk. The amendment
+review (NEEDS-FINDINGS 0.85) falsified the first corrected-narrowing
+draft: a cross-package R2-namesake chain (`x.M`, `x.M$N`,
+`x.M$N$Hi$lo` vs spelling `x.M.N.Hi$lo`) is a NEW false match vs
+HEAD — registered as R4 (#358 item 9), pinned as a residual cell.
+New cells: CR1 coexistence, the cross-package new-match pin, R4,
+and the two boundary companions. The walk's full §5.1 matrix
+simulation, the arm-2 impossibility argument, and the ambiguous-
+corner statement were verified in that review.
