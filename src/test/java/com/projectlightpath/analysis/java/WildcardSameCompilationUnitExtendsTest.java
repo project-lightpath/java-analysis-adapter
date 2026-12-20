@@ -2758,4 +2758,118 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " flip (the implicit-final kinds never draw the modifier"
             + " gate)");
   }
+
+  /**
+   * Cell 26 — the #351 item-6 family: a MALFORMED explicit permits
+   * clause (`permits {` — an explicit clause requires at least one
+   * name; the R351-6 receipt: "&lt;identifier&gt; expected") never
+   * routes to the inferred-permits branch, on a SEALED superclass
+   * AND on a NON-sealed one (the round-3 finding-6 sibling; the
+   * R351-F6 receipt: "invalid permits clause (class must be sealed)"
+   * — the non-sealed early return must reject it too). The
+   * `.`-follower stays the package-reference form (`permits.Base2`
+   * is javac-illegal clause syntax anyway, R351-A6) and a
+   * COMMENT-separated follower is a REAL clause (probed: compiles).
+   */
+  @Test
+  void malformedPermitsClauseNeverInfers() throws IOException {
+    // (1) the sealed-superclass flip: `permits {` on a sealed Base —
+    // pre-fix the boundary routes to inference and the occurrence is
+    // admitted; post-fix UNPROVABLE.
+    Path root = root("malformed-permits-sealed");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("malformed-permits-sealed", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) `permits {` on a sealed Base is a malformed explicit"
+            + " clause (the R351-6 receipt) — never inferred permits;"
+            + " the gate rejects (pre-fix: permitsClauseFollows returns"
+            + " false and the inferred branch admits the occurrence)");
+
+    // (2) the non-sealed sibling (the R351-F6 shape): `permits {` on
+    // an ORDINARY Base — javac rejects the clause outright; the
+    // adapter's non-sealed early return must reject it too.
+    Path plainRoot = root("malformed-permits-plain");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base permits {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("malformed-permits-plain", plainRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) `permits {` on a NON-sealed Base is error-typed too (the"
+            + " R351-F6 receipt: \"invalid permits clause (class must"
+            + " be sealed)\") — the non-sealed early return rejects"
+            + " the malformed clause instead of admitting the"
+            + " occurrence");
+
+    // (3) the package-reference control: `permits.Base2` is not a
+    // clause keyword occurrence (the P17 discipline) — never
+    // malformed, never a clause.
+    Path packageRefRoot = root("malformed-permits-package-ref");
+    write(packageRefRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("malformed-permits-package-ref", packageRefRoot,
+            "demo.Usage", "Path").verdict(),
+        "(3) the control: a REAL explicit clause keeps its SHADOWED"
+            + " verdict (an over-broad malformed scan fails this arm)");
+
+    // (4) the comment-separated control: `permits /* c */ Usage` is a
+    // REAL clause (the round-1 finding-11 probe) — the malformed scan
+    // strips comments before classifying.
+    Path commentRoot = root("malformed-permits-comment");
+    write(commentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits /* c */ Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("malformed-permits-comment", commentRoot, "demo.Usage",
+            "Path").verdict(),
+        "(4) the comment-separated control: the clause is REAL — the"
+            + " comment-stripped classification keeps the SHADOWED"
+            + " verdict (a whitespace-only follower skip fails this"
+            + " arm)");
+  }
 }
