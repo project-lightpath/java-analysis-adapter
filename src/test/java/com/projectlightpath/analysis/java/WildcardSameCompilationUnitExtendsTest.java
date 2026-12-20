@@ -5620,14 +5620,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " into Outer's scope — Deep's occurrence stays SHADOWED"
             + " (the guard must not over-decline legal hierarchies)");
 
-    // (3) RED (adapter channel): the enclosing consult resolves the
-    // CYCLIC superclass and fabricates the member hit —
+    // (3) RED (adapter channel): the enclosing consult for Deep (an
+    // enclosing level Outer whose superclass is CYCLIC) resolves
+    // Usage over the cycle and fabricates the member hit —
     // demo.Top$Usage$M over "cyclic inheritance involving Top.Outer".
     Path adapterCyclicRoot = root("enclosing-cyclic-adapter");
     write(adapterCyclicRoot, "demo/Top.java",
         "package demo;\n"
             + "class Top {\n"
             + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
             + "  }\n"
             + "  class Usage extends Outer {\n"
             + "    class M {\n"
@@ -5635,11 +5638,11 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  }\n"
             + "}\n");
     Assertions.assertTrue(
-        abstains(adapterCyclicRoot, "demo.Top", "demo.Top$Outer", "M"),
-        "B3 (item 12): the enclosing-edge consult resolves the CYCLIC"
-            + " superclass (Usage extends Outer, R351-12) and must"
-            + " ABSTAIN before the member hit — the pre-fix tree"
-            + " fabricated the demo.Top$Usage$M binding over the"
+        abstains(adapterCyclicRoot, "demo.Top", "demo.Top$Outer$Deep", "M"),
+        "B3 (item 12): the enclosing-edge consult for Deep resolves"
+            + " the CYCLIC superclass (Usage extends Outer, R351-12)"
+            + " and must ABSTAIN before the member hit — the pre-fix"
+            + " tree fabricated the demo.Top$Usage$M binding over the"
             + " error-typed cycle (a false DEFINITE)");
 
     // (4) the adapter-channel acyclic control: without the
@@ -5650,6 +5653,8 @@ final class WildcardSameCompilationUnitExtendsTest {
         "package demo;\n"
             + "class Top {\n"
             + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
             + "  }\n"
             + "  class Usage {\n"
             + "    class M {\n"
@@ -5661,9 +5666,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             scanner("enclosing-acyclic-adapter", adapterAcyclicRoot),
             file("enclosing-acyclic-adapter", adapterAcyclicRoot,
                 "demo.Top"),
-            "demo.Top$Outer", "M"),
+            "demo.Top$Outer$Deep", "M"),
         "the acyclic control: the inherited member"
             + " demo.Top$Usage$M resolves through Outer's legal"
-            + " superclass — the guard must not over-decline it");
+            + " superclass into Deep's enclosing scope — the guard"
+            + " must not over-decline it");
   }
 }

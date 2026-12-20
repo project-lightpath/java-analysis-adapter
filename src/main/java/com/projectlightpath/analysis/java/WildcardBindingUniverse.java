@@ -1694,6 +1694,18 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     ResolvedType resolved = superResolution.resolved();
+    // The CYCLIC-PAIR guard (#351 item 12 / B3): the resolved
+    // superclass extending the ENCLOSING level back makes the pair
+    // error-typed ("cyclic inheritance involving Top.Outer", the
+    // R351-12 receipt) — checked BEFORE the kind/permits gates and
+    // the member consult, mirroring the walk edge's 539→549 order
+    // (the 4-before-4b discipline presumes a LEGAL hierarchy; a cyclic
+    // CU has none). The walk entry's in-progress set rides through
+    // (the same recursion guard the walk-edge consult threads).
+    if (cyclicPairWithOccurrence(scanner, file, enclosingDeclared,
+        resolved, inProgress)) {
+      return TypeResolution.abstainOf();
+    }
     // The ENCLOSING-EDGE kind and sealed-permits gates (CodeRabbit
     // round 8 on #349) plus the #351 item-5 non-sealed gate: the
     // enclosing level's superclass edge obeys the same rules as the
