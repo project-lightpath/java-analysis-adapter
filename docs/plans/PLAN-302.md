@@ -605,7 +605,11 @@ receipted at the D4 section).
   name `other.Inject`, and declines through conjunct (f) legitimately.
 - Rejected-shape timing for the regex changes (hostile 2000-`.a` chains
   with no `;`, against EVERY augmented tail — the WsQualified precedent;
-  re-run against the {0,64} iteration bound with the widened classes).
+  #357 round-3: the {0,64} iteration bound is GONE — the CR3
+  forward-token scan carries unbounded possessive repetitions, so the
+  timing probe targets the CURRENT shape: any-dot-count failing
+  matches against the widened classes' possessive tails, linear by
+  construction — the tightDot spaced probes pin it).
 - The `\u200C` vs U+0301 split (ignorable vs identifier-part) — verified by
   run in rounds 1-2; re-verify in the D5 RED receipt.
 - The samePackageTypeCandidates compact-unit behavior — by run, pinned in
