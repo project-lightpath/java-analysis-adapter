@@ -3637,5 +3637,60 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " never excluded, always flipped; a sweep that skips"
             + " them mints SHADOWED over the error-typed CU and"
             + " fails this arm)");
+
+    // (6) the CodeRabbit round-1 finding: the modifier across a line
+    // break (probes18: `final\nclass X` compiles) — the occurrence
+    // channel and the sibling channel both read the modifier.
+    Path lineBreakRoot = root("modifier-line-break");
+    write(lineBreakRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final\nclass Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final\nclass Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("modifier-line-break", lineBreakRoot, "demo.Usage",
+            "Path").verdict(),
+        "(6a) the occurrence channel: the modifier across a line"
+            + " break is legal Java (the probes18 receipt compiles)"
+            + " — the structural-boundary prefix reads `final` for"
+            + " BOTH the occurrence and the sibling (pre-fix: the"
+            + " newline boundary drops the modifier and the"
+            + " inferred sweep abstains the legal hierarchy)");
+
+    // (6b) the bleed control: the previous declaration's modifier
+    // never attaches across the boundary (probes18: Bar stays plain).
+    Path bleedRoot = root("modifier-line-break-bleed");
+    write(bleedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Foo {}\n"
+            + "class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("modifier-line-break-bleed", bleedRoot, "demo.Usage",
+            "Path").verdict(),
+        "(6b) the bleed control: Foo's `final` stays behind Foo's"
+            + " closing brace — the plain sibling Other rejects (a"
+            + " prefix window that bleeds across the structural"
+            + " boundary reads Foo's modifier and admits the"
+            + " error-typed CU, failing this arm)");
   }
 }

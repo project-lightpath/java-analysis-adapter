@@ -523,6 +523,41 @@ PR-2's sweep does not miss it). RED cell: a literal-`$` collision
 fixture (the R351-15 family generalized to the header read) pins the
 abstention where the pre-fix tree reads the wrong header.
 
+### D. The PR-1 review-loop findings (post-push)
+
+**D1 (CodeRabbit round 1 on #365, Minor — the newline-boundary
+defect).** Requirement of record, verbatim: "Preserve modifiers
+across line breaks before checking siblings. In cell 28's valid
+control, change `final class Other extends Base` to
+`final\nclass Other extends Base`. The new sibling check rejects
+this eligible subclass. `declarationPrefix` discards everything
+through the last newline. Thus, this helper returns no `final`
+token, and the inferred-permits sweep changes the result from
+SHADOWED to UNPROVABLE. Extract the declaration's modifier prefix
+across line breaks. Preserve the same-line control and the
+comment-stripping behavior. Java whitespace does not
+re[strict modifiers to one line]." javac receipt (probes18):
+`sealed class Base{} public final\nclass Usage extends Base{}`
+COMPILES — the adapter over-declines it. Fix: `declarationPrefix`'s
+boundary set DROPS the `'\n'` candidate (the `}`/`{`/`;` structural
+boundaries stay — the previous declaration's own closing brace
+bounds its modifiers, so the bleed control
+(`final class Foo{} class Bar{}`) reads Bar's window as the blank
+inter-declaration span; probed). SIBLING SWEEP: every modifier read
+consumes the one helper through `commentStrippedPrefix` (six sites:
+the edge gate, both sealedPermitsOccurrence prefix reads, the
+occurrence modifier and non-sealed probes, the entry modifier
+gate) — one fix covers all; the occurrence-side arm
+(`final\nclass Usage` with inferred permits) and the sibling arm
+pin the two channels. PROBES: the line-broken modifier (compiles);
+the bleed control; the annotation-line window extension
+(`@Mark(sealed = 1)\nclass B` — a contextual-keyword ARG matching
+the modifier regex — over-acceptance on javac-rejected source,
+PRE-EXISTING with same-line annotations, receipted on #264).
+Stale-prose audit: `declarationPrefix`'s javadoc gains the boundary
+rationale (the newline was a round-10 bounded-window choice the
+modifier gates never probed).
+
 ### C. Test-shape and documentation (items 7, 8, 9)
 
 **C1 (item 7) — cell 18(1) adapter-level reach.** The same-CU kind
