@@ -1032,6 +1032,113 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 17c (the analysis-chain pin on the R-k26 thread,
+   * 4987756561): the annotation BEFORE `static` — the bot's exact
+   * shape (`public @SuppressWarnings({"unused"}) static int
+   * Path = 1;`, probe P-k26 under the pinned 17.0.21.1+2 — javac
+   * imports the field cleanly). The modifier window must start at
+   * the DECLARATION boundary (the previous member's `;`), never
+   * after the annotation's `}`, or `public` is lost and the field
+   * degrades to UNKNOWN. Cell 17b pins the annotation-after-
+   * `static` arm; this cell pins the before-`static` arm.
+   */
+  @Test
+  void annotationBeforeStaticKeepsPublicInTheModifierWindow()
+      throws IOException {
+    Path root = root("annotation-before-static");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public @SuppressWarnings({\"unused\"})"
+            + " static int Path = 1;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("annotation-before-static", root).verdict(),
+        "the annotation before `static` carries braces inside its"
+            + " array argument: the modifier window starts at the"
+            + " declaration boundary and runs through the"
+            + " annotation-group strip, so `public` survives — the"
+            + " field qualifies (NON_TYPE), never an UNKNOWN over a"
+            + " verifiable site");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("annotation-before-static", root), CALLEE));
+  }
+
+  /**
+   * Cell 17d (the boundary-class sweep on the cell 17c fold): the
+   * BEFORE-`static` annotation in its harder forms — a
+   * NO-ARGUMENT marker on the previous member (the boundary scan
+   * runs over its masked name), a NESTED annotation group
+   * (`@Outer(value = @Flag(...))`), and a STRING-LITERAL `@`
+   * inside the argument (the literal mask erases it before the
+   * group walk, so the group ends at the real `)`). The field
+   * qualifies ⇒ NON_TYPE ⇒ PROVEN.
+   */
+  @Test
+  void nestedAnnotationBeforeStaticStillQualifies() throws IOException {
+    Path root = root("nested-annotation-before-static");
+    write(root, "other/Flag.java",
+        "package other;\n"
+            + "public @interface Flag { String value() default \"\"; }\n");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public @interface Outer { Flag value() default @Flag(\"x\"); }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public @Deprecated static int warmup = 0;\n"
+            + "  public @Outer(value = @Flag(value = \"@\"))"
+            + " static int Path;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("nested-annotation-before-static", root).verdict(),
+        "the nested before-`static` annotation group and the"
+            + " string-literal `@` inside it mask to spaces without"
+            + " moving any boundary: `public` survives in the"
+            + " modifier window — the field qualifies (NON_TYPE)");
+    Assertions.assertEquals("", routeDiagnostics(
+        scan("nested-annotation-before-static", root), CALLEE));
+  }
+
+  /**
+   * Cell 17e (the negative control on the cell 17c fold): the
+   * candidate INSIDE a BEFORE-`static` annotation's argument list
+   * (`public @Flag(value = Path) static int x;`) — with the
+   * boundary now found before the annotation, the containment
+   * loop still sees the group and rejects the name as a
+   * declarator (an imported-constant REFERENCE, never a field).
+   */
+  @Test
+  void annotationArgumentBeforeStaticIsNotAField() throws IOException {
+    Path root = root("annotation-arg-before-static");
+    write(root, "other/Flag.java",
+        "package other;\n"
+            + "public @interface Flag { Path value() default @Path; }\n");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public @Flag(value = Path) static int x;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("annotation-arg-before-static", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the name inside the before-`static` annotation argument is"
+            + " not a field — the mask moves the boundary back, and"
+            + " the containment check still rejects the candidate"
+            + " before any window is read");
+  }
+
+  /**
    * Cell 23-pre3 (RED — the round-3 segment-window pin): an
    * earlier sibling declarator's ARRAY INITIALIZER carries braces
    * (`static int[] x = {1}, Path;`) — the checks read the
