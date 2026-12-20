@@ -3239,29 +3239,36 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " prefix matches (a FQN-only matcher fails this arm)");
 
     // (3) the literal-$ negative (P3): a dotted entry never names a
-    // literal-$ top-level — javac rejects the shape.
+    // literal-$ top-level — javac rejects the shape. The occurrence
+    // is the listed Marker; the literal-$ Top$Usage sibling is the
+    // only would-be candidate for the dotted entry. Two-form ⇒
+    // UNPROVABLE (born-green on the pre-fix tree too: the qualified
+    // arm never fired); a flat replace('\u0024','.') matcher ADMITS
+    // the sibling (header and modifier pass) and mints SHADOWED over
+    // the error-typed CU — failing this arm.
     Path dollarRoot = root("permits-qualified-literal-dollar");
-    write(dollarRoot, "demo/Top.java",
+    write(dollarRoot, "demo/Marker.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "@jakarta.ws.rs.Path(\"/api\")"
-            + " public final class Top$Usage extends Base {\n"
+            + " public final class Marker extends Base {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n"
-            + "sealed class Base permits demo.Top.Usage {\n"
+            + "sealed class Base permits Marker, demo.Top.Usage {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
-            + "}\n");
+            + "}\n"
+            + "final class Top$Usage extends Base {}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("permits-qualified-literal-dollar", dollarRoot,
-            "demo.Top$Usage", "Path").verdict(),
+            "demo.Marker", "Path").verdict(),
         "(3) the dotted entry NEVER names the literal-$ top-level"
             + " (the R351-A7a receipt: javac rejects every shape) —"
             + " the dotted form preserves the literal $ and never"
             + " matches (a flat replace('\u0024','.') matcher ADMITS"
-            + " it and fails this arm)");
+            + " the sibling and fails this arm)");
 
     // (4) the source-$ negative (P4): a $-spelled entry never names
     // a member — javac: "cannot find symbol".

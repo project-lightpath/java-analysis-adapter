@@ -1861,7 +1861,7 @@ final class WildcardBindingUniverse {
     List<String> enclosingRenders = enclosingRendersOf(resolved);
     return everyNamingSiblingAdmits(file, level, resolved,
         type -> permitted.stream().anyMatch(
-            entry -> permitsEntryMatches(
+            entry -> permitsEntryMatches(file,
                 SourceMetadataScanner.typeContaining(file,
                     type.start()),
                 packagePrefix, enclosingRenders, entry)));
@@ -2088,8 +2088,8 @@ final class WildcardBindingUniverse {
     Set<String> resolvedCandidates = new HashSet<>();
     boolean anyMatch = false;
     for (String entry : permitted) {
-      if (permitsEntryMatches(level, packagePrefix, enclosingRenders,
-          entry)) {
+      if (permitsEntryMatches(file, level, packagePrefix,
+          enclosingRenders, entry)) {
         anyMatch = true;
       }
       String topLevel = entry.indexOf('.') >= 0
@@ -2276,10 +2276,26 @@ final class WildcardBindingUniverse {
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         String render = SourceMetadataScanner.typeContaining(candidate,
             type.start());
-        boolean matches = render.equals(topLevelReading)
-            || (entry.indexOf('.') < 0
-                && enclosingRenders.stream().anyMatch(
-                    enclosing -> render.equals(enclosing + "$" + entry)));
+        boolean matches;
+        if (entry.indexOf('.') >= 0) {
+          // The #351 item-14 two-form matcher (the round-4 probe
+          // matrix): a QUALIFIED entry matches a candidate iff it
+          // equals the candidate's DOTTED FORM — the nesting joins
+          // become dots, a literal `$` inside one identifier is
+          // PRESERVED (dottedFormOf) — or that form minus its
+          // package prefix (the package-relative spelling,
+          // R351-A7c). A dotted entry never names a literal-`$`
+          // top-level (R351-A7a); a `$`-spelled entry never names a
+          // member (R351-A7b).
+          String dotted = dottedFormOf(candidate, type);
+          matches = entry.equals(dotted)
+              || entry.equals(dropPackagePrefix(dotted,
+                  candidate.packageName()));
+        } else {
+          matches = render.equals(topLevelReading)
+              || enclosingRenders.stream().anyMatch(
+                  enclosing -> render.equals(enclosing + "$" + entry));
+        }
         if (!matches || locallyEnclosed(candidate, type)) {
           continue;
         }
@@ -2435,17 +2451,36 @@ final class WildcardBindingUniverse {
 
   /**
    * One permits entry's declaration-identity match. A QUALIFIED
-   * entry (CodeRabbit round 9 on #349: the clause permits qualified
-   * type names, JLS 8.1.6 — `permits demo.Usage` must not
-   * double-prefix to demo.demo.Usage) compares against the full
-   * render directly, with the member {@code $}-join also read in
-   * its dotted spelling (`permits demo.Top.Usage`).
+   * entry (#351 item 14, the round-4 two-form rule) compares the
+   * occurrence level's DOTTED FORM — located by unique render match
+   * in the occurrence file, AMBIGUOUS OR MISSING ⇒ no match
+   * (fail-closed) — with and without its package prefix; the
+   * UNQUALIFIED arms keep the package-prefixed top-level reading and
+   * the member `$`-join readings of the enclosing renders.
    */
-  private static boolean permitsEntryMatches(String level,
-      String packagePrefix, List<String> enclosingRenders, String entry) {
+  private static boolean permitsEntryMatches(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String packagePrefix,
+      List<String> enclosingRenders,
+      String entry) {
     if (entry.indexOf('.') >= 0) {
-      return level.equals(entry)
-          || level.replace('$', '.').equals(entry);
+      List<SourceMetadataScannerState.TypeInfo> declarations =
+          new ArrayList<>();
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (SourceMetadataScanner.typeContaining(file, type.start())
+            .equals(level)) {
+          declarations.add(type);
+        }
+      }
+      if (declarations.size() != 1) {
+        return false;
+      }
+      String dotted = dottedFormOf(file, declarations.get(0));
+      return entry.equals(dotted)
+          || entry.equals(dropPackagePrefix(dotted,
+              file.packageName()));
     }
     if (level.equals(packagePrefix + entry)) {
       return true;
@@ -2456,6 +2491,16 @@ final class WildcardBindingUniverse {
       }
     }
     return false;
+  }
+
+  /**
+   * The dotted form minus its package prefix (the package-relative
+   * permits-entry reading, R351-A7c; a blank package or a
+   * non-matching prefix returns the form unchanged).
+   */
+  private static String dropPackagePrefix(String dotted, String pkg) {
+    return pkg.isEmpty() || !dotted.startsWith(pkg + ".")
+        ? dotted : dotted.substring(pkg.length() + 1);
   }
 
   /**
