@@ -392,7 +392,10 @@ of `ProducesX`." **Spec (Prompt):** same ("place it within
 (ignorable INTERIOR of the final segment — valid Java; the
 stripping-equality is a javac-probed fact, not a JLS 3.3 rule — #357
 round-2 correction, fresh-eyes edge 5; PLAN-302's JLS 3.8 cite
-corrected the same way in this PR);
+corrected the same way in this PR; the landed k198/k204 CELL
+javadocs' own JLS 3.3 cites ride their OWNING slices: k198 rides #352
+(S1 owns the D5 parser cells), k204 rides #353 (S2a's cell list
+names it));
 Mid198: `import jakarta.enter\u200Cprise.inject.Produces;`; NegControl198
 control: declare `other/Produces\u0301.java` (real annotation type) and
 `import other.Produces\u0301;` — with R7's `\p{M}` widening the line is
@@ -846,7 +849,9 @@ same-package other-CU namesakes — `MintArbitration
 `wildcardSimpleNameAdmitted` :229-235 @ 1cfc22a3, the current cite) — the producer wildcard path was the
 UNSYMMETRIC sibling; this fix restores symmetry through the same
 predicate (`samePackageTypeCandidates`), never a copy. `wildcardCdiImporter`
-has exactly one consumer (TextLayer12:347 — grep-verified). The
+has exactly one consumer (TextLayer12:347 — grep-verified at round 2;
+#357 round-2 note: the consumer sits at :408-409 on the reference
+tree @ 1cfc22a3 after the CR4-extraction shifts). The
 entry-surface wildcard lane is #337's `samePackageAdjudication`
 (parallel lane, receipted above). Compact-unit namesakes are missed
 vacuously (the k225 receipt, shared residual).
@@ -1004,10 +1009,16 @@ Findings (all folded):
    the ORIGINAL "illegal-character source" attribution is REFUTED by
    probe — under the pinned 17 the line parses cleanly and javac strips
    the U+200C (the SAME identifier as `jakarta`; PLAN-302's own probed
-   claim in this PR). The OBSERVED suppression was real; its MECHANISM
-   is not identified by the docs — named residual. The fold's
-   conclusion (own-root fixtures for k351e/k351f/k353) and k353u's
-   helper-level pins stand unchanged.]
+   claim in this PR). The OBSERVED suppression was real ON THE TREE
+   WHERE IT WAS OBSERVED (the pre-R17 round-2 tree); the current-tree
+   k353/k353u cells are green, so no LIVE suppression is claimed —
+   the residual is the UNEXPLAINED mechanism of the historical
+   observation. Follow-up: #361. The fold's conclusion (own-root
+   fixtures for k351e/k351f/k353) and k353u's helper-level pins stand
+   unchanged. The landed k353u javadoc still asserts the refuted
+   illegal-character claim (FactsTest:21115-21118/:21185-21187 @
+   1cfc22a3) — its correction rides #354, the slice owning the
+   k353-family cells and the QCR/TextLayer12 arms.]
 2. **k352 fixture missing owner evidence (found by the RED run):** the
    member gate's producer-evidence arm serves NESTED owners only — a
    TOP-LEVEL producer-only owner is declined by the 4950954399 ruling

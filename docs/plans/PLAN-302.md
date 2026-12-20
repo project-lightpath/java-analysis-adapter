@@ -88,7 +88,8 @@ Missing on main (the fresh-build delta):
    while the MALFORMED segment-leading form drops and fails closed.
    The LEGAL trailing counterpart `jakarta.enterprise.inject.Produces\u200C;`
    (also FINAL-segment) is captured, normalized to the canonical name
-   → ADMIT — the Interior-shapes list below names both keepers' outcomes.
+   → ADMIT — the "\u200C shapes, corrected" list below names both
+   keepers' outcomes.
    Verified by run (rounds 1-2):
    `isIdentifierIgnorable('\u200C')` = true, `isJavaIdentifierPart('\u200C')`
    = true; U+0301 is identifier-part but NOT ignorable — a substantive
@@ -394,7 +395,10 @@ cdiProducerAnnotation):
     REVIEW_302_2 findings 1 and 4): the five on main
     (TextLayer05:29-30 `importsCdiProducer`; TextLayer06:85
     `extractImportedNames`; TextLayer06:102 `extractOnDemandImportPackages`;
-    TextLayer12:341-342 `wildcardCdiImporter`; TextLayer06:157
+    TextLayer12:341-342 `wildcardCdiImporter` [#357 round-2: the cite
+    is the PRE-D5 location; the D5 build deleted the literal-keyword
+    regex and moved the flag to TextLayer05:105-119 @ 1cfc22a3];
+    TextLayer06:157
     `hasOnDemandImport`) plus MintArbitration's NEW single-static probe
     (D1 conjunct (e)). The segment classes widen to
     `[\w.*\p{javaIdentifierIgnorable}]*+` — EXCEPT at
@@ -483,8 +487,9 @@ cdiProducerAnnotation):
     `import jakarta.enter\u200Cprise.inject.Produces;` (mid-identifier —
     legal, normalizes to the canonical name, admits; k198's own shape);
     `import jakarta.inject\u200C.*;` (TAILED — U+200C before the `.`,
-    legal, arms per its cell receipts; k204IgnorableTailedWildcardImport
-    AdmitControl's own shape, R14's own precise phrasing).
+    legal, arms per its cell receipts;
+    `k204IgnorableTailedWildcardImportAdmitControl`'s own shape, R14's
+    own precise phrasing).
 (ii) normalize-before-precedence — a per-site verification sweep with
     receipts: the three `CDI_PRODUCER_ANNOTATIONS.contains` sites on main
     are ALREADY normalize-covered (TextLayer05:37-38 capture-then-normalize;
@@ -705,7 +710,11 @@ second surefire execution with EXIT=1 — known, not a test failure.
   (wildcardCdiImporter/importsCdiProducer widening consistency — the
   literal-keyword matcher misses `jakart\u200Ca` while the widened
   capture admits it → under-firing shadowed → false producer DEFINITE;
-  the pair is widened together and pinned); F3 MAJOR (the (e) probe
+  the pair is widened together and pinned) [#357 round-2 SUPERSEDED
+  note: the literal-keyword regex was deleted in the #302 D5 build —
+  wildcardCdiImporter is the tolerant parser's cdiWildcard flag
+  (TextLayer05:105-119 @ 1cfc22a3); the consistency pin holds against
+  the parser pair that exists]; F3 MAJOR (the (e) probe
   adopts the family's `\s*\.\s*` inter-segment alternation — the spaced
   static import missed it); F4 MINOR (single-static FIELD import
   textually indistinguishable → receipted decline-direction residual);
@@ -720,7 +729,8 @@ second surefire execution with EXIT=1 — known, not a test failure.
 - REVIEW_302_4 (round 4): 4 findings, architecture verified SOUND (the
   marker channel, the conjunct set, the cell map, all load-bearing cites
   accurate; every InjectionPoint consumer traced; wildcardCdiImporter
-  confirmed the only literal-keyword matcher) — F1 MAJOR (cdiProducerAnnotation
+  confirmed the only literal-keyword matcher — TRUE AT ROUND 4; the
+  #302 D5 build later deleted the regex entirely) — F1 MAJOR (cdiProducerAnnotation
   has THREE callers: the two direct static calls in
   WsQualifiedAnnotationNameTest:989/:998 break at compile under the
   signature change; both edits sanctioned and receipted, reworked through
