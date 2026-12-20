@@ -4360,4 +4360,122 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " identity-different hit clears the cycle, and the"
             + " walk mints SHADOWED over the error-typed CU)");
   }
+
+  /**
+   * Cell 40 — the #365 round-6 gate (the bot's #4994445953): a
+   * RECORD/ENUM permits entry whose header reads `extends` over a
+   * CLASS superclass is javac PARSE-ILLEGAL — a record or enum
+   * cannot declare a superclass at all ("'{' expected", the
+   * R351-3ctl receipts for BOTH kinds) — so the entry's kind-paired
+   * supertype read must reject it. VERIFIED-NO-REPRODUCE receipt on
+   * the pre-fix tree: this cell ran GREEN against ec33f473 (the
+   * pre-fix entrySupertypeNamesHeader DID fall through to the class
+   * `extends` read and admit the header, but the entry's edge check
+   * abstained one gate deeper — the rung's extends-specific kind
+   * gate, compatibleSuperclassKind("record","class") is false — so
+   * the whole list rejected and the verdict stayed UNPROVABLE; no
+   * false DEFINITE materializes). The header gate is therefore the
+   * kind-paired closure the finding requested, not the sole
+   * preventer; this cell PINS the fail-closed behavior across BOTH
+   * gates so a regression in either fails here. The cross-file
+   * record-IMPLEMENTS control (the legal record shape, R351-3r)
+   * keeps its SHADOWED verdict.
+   */
+  @Test
+  void recordOrEnumExtendsHeaderRejectsPermitsEntry() throws IOException {
+    // (1) the flip: a cross-file RECORD entry reading `extends` over
+    // the sealed CLASS Base — pre-fix SHADOWED (the false DEFINITE),
+    // post-fix UNPROVABLE.
+    Path recordRoot = root("permits-record-extends");
+    write(recordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(recordRoot, "demo/Other.java",
+        "package demo;\n"
+            + "record Other() extends Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-record-extends", recordRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(1) a RECORD permits entry whose header reads `extends` over"
+            + " the sealed CLASS Base is parse-illegal (the R351-3ctl"
+            + " receipt: \"'{' expected\" — a record cannot declare a"
+            + " superclass) — the record arm requires an interface"
+            + " superclass read through `implements`, so the"
+            + " error-typed entry rejects the list (the pre-fix tree"
+            + " also abstained here — one gate deeper, via the rung's"
+            + " extends-specific kind gate; this cell pins both)");
+
+    // (2) the sibling KIND: an ENUM entry with the same `extends`
+    // header — same parse illegality, same rejection.
+    Path enumRoot = root("permits-enum-extends");
+    write(enumRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(enumRoot, "demo/Other.java",
+        "package demo;\n"
+            + "enum Other extends Base {\n"
+            + "  A\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-enum-extends", enumRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) the sibling KIND: an ENUM header reading `extends` over"
+            + " the sealed CLASS Base is parse-illegal the same way"
+            + " (an enum cannot declare a superclass, the R351-3ctl-e"
+            + " receipt) — the record and enum kinds share the"
+            + " interface-only arm, so the error-typed entry rejects"
+            + " the list (same pre-fix rung-kind-gate abstention; this"
+            + " cell pins both gates for the enum kind too)");
+
+    // (3) the control: a cross-file VALID record entry (implements
+    // the sealed INTERFACE Base) keeps its SHADOWED verdict (the
+    // R351-3r receipt: legal) — an over-broad record gate fails this
+    // arm.
+    Path controlRoot = root("permits-record-implements-cross-file");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage, Other {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(controlRoot, "demo/Other.java",
+        "package demo;\n"
+            + "record Other() implements Base {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-record-implements-cross-file", controlRoot,
+            "demo.Usage", "Path").verdict(),
+        "(3) the cross-file VALID record entry implements the sealed"
+            + " INTERFACE Base (the R351-3r receipt: legal) — the"
+            + " implements read admits it and the member hit flows"
+            + " (an over-broad record/enum gate fails this arm)");
+  }
 }

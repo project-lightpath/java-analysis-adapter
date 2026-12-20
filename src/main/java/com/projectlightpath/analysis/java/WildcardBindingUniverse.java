@@ -3120,6 +3120,18 @@ final class WildcardBindingUniverse {
    * R351-F5 receipt), a class entry extending an interface ("no
    * interface expected here"). The header is comment-stripped (the
    * fresh-eyes HIGH-4 fix: an in-comment keyword never slices).
+   * The #365 round-6 gate (the bot's #4994445953): a RECORD/ENUM
+   * header reading `extends` over a CLASS superclass is javac
+   * PARSE-ILLEGAL ("'{' expected", the R351-3ctl receipts for both
+   * kinds — a record or enum cannot declare a superclass at all),
+   * so the extends arm requires kind == class.
+   * VERIFIED-NO-REPRODUCE receipt on the pre-fix tree: the admitted
+   * header never minted a false DEFINITE because the entry's edge
+   * check abstained one gate deeper (the rung's extends-specific
+   * kind gate, compatibleSuperclassKind("record","class") is
+   * false), so this gate is the kind-paired closure the finding
+   * requested, not the sole preventer — cell 40 pins the
+   * fail-closed behavior across both gates.
    */
   private static boolean entrySupertypeNamesHeader(String header,
       String superSimpleName, String superDotted, String kind,
@@ -3130,9 +3142,14 @@ final class WildcardBindingUniverse {
           && namesInClause(header, "extends", superSimpleName,
               superDotted);
     }
-    if (!"class".equals(kind)
-        && !"record".equals(kind)
-        && !"enum".equals(kind)) {
+    if ("record".equals(kind) || "enum".equals(kind)) {
+      // A record/enum implements its supertypes; `extends` in a
+      // record/enum header is a parse error (R351-3ctl).
+      return superIsInterface
+          && namesInClause(header, "implements", superSimpleName,
+              superDotted);
+    }
+    if (!"class".equals(kind)) {
       return false;
     }
     if (superIsInterface) {

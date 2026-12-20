@@ -847,6 +847,88 @@ re-creating those receipts as probes25-t8a/t8b).
 | T8 the three-site comment-stripping sweep (back-edge + both deeper-hierarchy abstention reads) | cyclicPairWithOccurrence + firstNameVerdict + enclosingInheritedScopeType | b8b9d2f6 — the sentence removed/javadoc rewritten |
 | T1 stale-prose fix (the edgeKindPermitsAdmit residual javadoc's 'the implements clause is not parsed at this edge today' sentence) | edgeKindPermitsAdmit javadoc | b8b9d2f6 — the sentence removed/javadoc rewritten |
 
+**D4 (CodeRabbit round 6 on #365, #4994445953 — record/enum `extends`
+headers, VERIFIED-NO-REPRODUCE + the kind-paired closure).**
+Requirement of record, verbatim (the bot's Issue field): "Record and
+enum headers with `extends` pass explicit-permits validation. A
+`record` or `enum` cannot declare a superclass, so `extends Base` is
+a compile-time error in Java. `entrySupertypeNamesHeader` still
+accepts that spelling for these kinds when the sealed declaration is
+a class. The modifier gate also exempts records and enums. A
+malformed declaration in another file of the same package can
+therefore be admitted as a permitted subclass, for example:
+`record Other() extends Base {}`. The same-CU sibling check reads
+only the occurrence file, so it does not reject this cross-file form.
+Admitting the entry can make inherited member resolution through
+`Other` succeed for a source that javac rejects." Prompt field:
+"Update entrySupertypeNamesHeader to accept implements for record and
+enum kinds, and accept extends only when kind is class; reject
+extends for records and enums so malformed declarations cannot pass
+explicit-permits validation."
+- **Verification against current code (no-reproduce receipt):** cell
+  40's exact fixture (cross-file `record Other() extends Base {}`
+  over a sealed CLASS Base, the valid `final class Usage` supplying
+  the member) ran GREEN against the PRE-FIX tree ec33f473 (the
+  production fix stash-dispatched for the run) — the verdict is
+  UNPROVABLE pre-fix AND post-fix, so the claimed false DEFINITE
+  never materializes. The entry IS admitted at the header read
+  pre-fix (the record kind fell through to the class `extends` arm),
+  but the entry's edge check abstains ONE GATE DEEPER:
+  `permitsEntryExtendsSealedDeclaration` → `fullUniverseTypeFile`
+  with implementsContext=false (a CLASS superclass) → the rung's
+  extends-specific kind gate → `compatibleSuperclassKind("record",
+  "class")` is false ⇒ abstain ⇒ the entry rejects ⇒ the list
+  rejects. Both arms of the bot's suggested scenario (record AND
+  enum; the text scanner kinds the malformed header "record"/"enum",
+  SourceMetadataScannerState.TYPE_DECLARATION group 1) fail closed.
+- **Fix applied anyway (the kind-paired closure the finding
+  requested):** the extends arm requires kind == class; record/enum
+  kinds read `implements` over an interface superclass only — the
+  gate models javac's parse rule ("'{' expected") at the RIGHT layer
+  instead of relying on the rung gate to catch it. Cell 40 pins the
+  fail-closed behavior across BOTH gates (a regression in either
+  fails the cell): arm 1 the cross-file record-extends flip, arm 2
+  the sibling enum kind, arm 3 the cross-file VALID
+  record-implements control (SHADOWED preserved — R351-3r).
+- **Sibling sweep:** every `entrySupertypeNamesHeader` caller is the
+  one permits-entry identity seam (permitsEntryValidatedIdentity);
+  the sibling KINDS (record/enum) are both in cell 40; the interface
+  -superclass pairing (`record Other() extends Base` over a sealed
+  INTERFACE) is pre-fix-rejected at the header read itself (the
+  implements arm finds no `implements` keyword) — verified by cell
+  25's shape; no other site reads a record/enum supertype clause.
+- **Probes (pinned Temurin 17.0.21.1+2, probes29):**
+  `record Other() extends Base {}` ⇒ "'{' expected" (the R351-3ctl
+  receipt, already run for §A3); `enum Other extends Base { A }` ⇒
+  "'{' expected" + cascade (R351-3ctl-e, fresh). The legal controls
+  compile (R351-3r record-implements; R351-3e enum-implements).
+- **Stale-prose audit:** the entrySupertypeNamesHeader javadoc gained
+  the kind-paired gate with the no-reproduce receipt (the pre-fix
+  fall-through named, the rung-kind-gate abstention credited, the
+  "cross-file malformed entry ... rejects here instead of admitting
+  the list" claim REPLACED — it implied the header gate was the sole
+  preventer); cell 40's javadoc and arm messages state the
+  verified-no-reproduce story and the both-gates pin.
+- **Lint-baseline refresh (the same round):** the PR's added code
+  drifted the WBU GodClass/CC entries past the baselined WMC/499 →
+  re-derived at WMC=512 / CC=512 (highest method 14) after this
+  round's code changes; the cyclicPairWithOccurrence method-level
+  cognitive (21) and cyclomatic (17) findings were FIXED by
+  extraction (`occurrenceBackEdgeResolvesToOccurrence`, behavior
+  identical, highest method CC now 14), the namesInClause/namesInClauseTokens
+  CPD duplication (146 tokens) was FIXED by delegation (the tokens
+  extract is the single slicing implementation), and the dead
+  `packageRelativeOf` (an UnusedPrivateMethod finding — a leftover
+  of the cell-38 third-spelling iteration) was DELETED. Gate
+  receipts: `make adapter-test` 335/335 green, `make java-lint` PASS
+  (0 new findings), `make adapter-coverage` floor met.
+
+| D4 coverage row | production site | cell | observed |
+| --- | --- | --- | --- |
+| record `extends` header rejects | entrySupertypeNamesHeader | cell 40 arm 1 (probes29 receipt R351-3ctl) | green pre- AND post-fix (the rung-kind-gate no-reproduce receipt) |
+| enum `extends` header rejects (sibling kind) | entrySupertypeNamesHeader | cell 40 arm 2 (probes29 R351-3ctl-e) | green pre- AND post-fix |
+| valid cross-file record-implements preserved | entrySupertypeNamesHeader | cell 40 arm 3 (R351-3r) | green (SHADOWED) |
+
 ### C. Test-shape and documentation (items 7, 8, 9)
 
 **C1 (item 7) — cell 18(1) adapter-level reach.** The same-CU kind
