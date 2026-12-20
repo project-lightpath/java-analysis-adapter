@@ -1281,6 +1281,132 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
+   * Cell 18e (RED — the analysis chain 4991316015): the modifier
+   * window must read only the DECLARATION's modifiers — an
+   * anonymous-class method's `public` inside an earlier
+   * declarator's initializer body must not make the
+   * PACKAGE-PRIVATE field list pass the public check (arm 1:
+   * cross-package ⇒ UNKNOWN), and its `private` must not reject
+   * a genuinely PUBLIC field (arm 2 ⇒ PROVEN). Both arms RED at
+   * the fold head (the window spanned the initializer body).
+   */
+  @Test
+  void anonymousClassMethodModifiersNeverReadAsFieldModifiers()
+      throws IOException {
+    Path crossRoot = root("anon-modifier-cross");
+    write(crossRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  static Object warm = new Object() {\n"
+            + "    public void m() {}\n"
+            + "  }, Path;\n"
+            + "}\n");
+    write(crossRoot, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication cross =
+        seam("anon-modifier-cross", crossRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        cross.verdict(),
+        "the anonymous-class method's `public` is not the FIELD's:"
+            + " the package-private list is inaccessible"
+            + " cross-package — UNKNOWN, never a false DEFINITE");
+    Assertions.assertTrue(cross.reasons().contains(
+        "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: " + cross.reasons());
+    Path publicRoot = root("anon-modifier-public");
+    write(publicRoot, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static Object warm = new Object() {\n"
+            + "    private void m() {}\n"
+            + "  }, Path;\n"
+            + "}\n");
+    write(publicRoot, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("anon-modifier-public", publicRoot).verdict(),
+        "the anonymous-class method's `private` is not the FIELD's:"
+            + " the genuinely public static field imports cleanly"
+            + " (NON_TYPE) — the inverse case the review demanded");
+  }
+
+  /**
+   * Cell 16l (RED — the analysis chain 4991316023): the
+   * PARAMETERIZED CONSTRUCTOR REFERENCE —
+   * {@code Triple<String, Path, String>::new} — its type-argument
+   * commas must stay shielded, or the mid-list argument's clean
+   * prefix plus a legal {@code ,} follower passes it off as a
+   * declarator (a FALSE DEFINITE at the fold head; javac errors
+   * the import — the private member type is the only Path).
+   * Expected: UNPROVABLE + the kind reason.
+   */
+  @Test
+  void constructorReferenceTypeArgumentIsNotAField()
+      throws IOException {
+    Path root = root("ctor-reference-type-arg");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static class Triple<A, B, C> { }\n"
+            + "  public static java.util.function.Supplier<?> warm =\n"
+            + "      Triple<String, Path, String>::new, unused;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("ctor-reference-type-arg", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the constructor reference's type argument is a TYPE"
+            + " position: its commas never split — never a false"
+            + " DEFINITE over a type-argument occurrence");
+    Assertions.assertTrue(adjudication.reasons().contains(
+        "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Cell 16m (RED — the analysis chain 4991316023, second form):
+   * the EXPLICIT CONSTRUCTOR TYPE ARGUMENTS —
+   * {@code new <String, Path, String> Box()} — the {@code <}
+   * directly follows the {@code new} keyword; its commas must
+   * stay shielded (a FALSE DEFINITE at the fold head; javac
+   * errors the import). Expected: UNPROVABLE + the kind reason.
+   */
+  @Test
+  void explicitConstructorTypeArgumentIsNotAField()
+      throws IOException {
+    Path root = root("explicit-ctor-type-arg");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "  public static class Box {\n"
+            + "    <A, B, C> Box() {}\n"
+            + "  }\n"
+            + "  public static Object warm =\n"
+            + "      new <String, Path, String> Box(), unused;\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\n" + IMPORT_PAIR));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("explicit-ctor-type-arg", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the explicit constructor type argument is a TYPE"
+            + " position: its commas never split — never a false"
+            + " DEFINITE over a type-argument occurrence");
+    Assertions.assertTrue(adjudication.reasons().contains(
+        "static_import_kind_unresolved:other.Holder"),
+        "the kind-unresolved vocabulary rides: "
+            + adjudication.reasons());
+  }
+
+  /**
    * Cell 23-pre3 (RED — the round-3 segment-window pin): an
    * earlier sibling declarator's ARRAY INITIALIZER carries braces
    * (`static int[] x = {1}, Path;`) — the checks read the
