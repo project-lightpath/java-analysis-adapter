@@ -558,6 +558,42 @@ Stale-prose audit: `declarationPrefix`'s javadoc gains the boundary
 rationale (the newline was a round-10 bounded-window choice the
 modifier gates never probed).
 
+**D2 (CodeRabbit round 2 on #365 — six Minors).**
+- **D2a (the implements-slice claim, CONFIRMED this time):** the
+  round-1 refutation was a probe CONFOUND — `implements
+  permits.Base2` with Base2 a CLASS draws "interface expected here"
+  (the CLASS-ness, not the spelling), but with Base2 a public
+  INTERFACE it COMPILES (probes19-i1): `permits` IS a legal package
+  segment in an implements list. The discriminator regains the
+  implements-slice exemption ([implementsIndex, the real permits
+  clause or the header end)); cell 31 arm 4c becomes the LEGAL
+  interface-target control (SHADOWED), and the class-target shape
+  stays javac-rejected through the ENTRY KIND gate (a class entry
+  implementing the sealed class — arm 1a), not the malformed scan.
+- **D2b (identity-based duplicates):** `permits Top.Usage,
+  demo.Top.Usage` both resolve to one declaration; javac rejects
+  ("must not contain duplicates: Top.Usage", the probes19-i3
+  receipt) but the string-keyed dedup admits — the entry resolution
+  returns the matched DECLARATION (file, declarationStart) and the
+  dedup keys on that identity (the r11 discipline extended from
+  strings to declarations).
+- **D2c (receipted residuals, the name-matched over-approximation
+  family, extended on #264):** (i) a sibling whose extends name
+  resolves to a DIFFERENT same-CU Base (`class Holder{ class Base{}
+  class Other extends Base{} }` beside the sealed top-level Base) is
+  name-matched by the sweep and over-rejected — the registered
+  residual's same-CU lexical-resolution manifestation; (ii) an
+  entry whose header `extends Base` resolves to a different same-CU
+  Base (the nested Top.Base shape) passes the name-matched
+  direct-subtype check; (iii) a PRIVATE member permits entry is
+  admitted (`Top.Usage has private access`, the probes19-i2
+  receipt) — a PRE-EXISTING accessibility gap of the whole permits
+  family, not the new matcher's; (iv) the `non-sealed` sealed-
+  superinterface satisfaction (round-1's registered residual,
+  re-raised). All four are over-acceptance on javac-rejected source
+  or safe-direction over-reject — none mints a false DEFINITE on
+  valid input; each is registered on #264 with its probe.
+
 ### C. Test-shape and documentation (items 7, 8, 9)
 
 **C1 (item 7) — cell 18(1) adapter-level reach.** The same-CU kind
