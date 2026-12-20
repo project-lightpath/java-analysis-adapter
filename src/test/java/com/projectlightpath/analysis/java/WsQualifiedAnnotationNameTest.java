@@ -679,13 +679,12 @@ final class WsQualifiedAnnotationNameTest {
         "the malformed entry never collapses to the canonical FQN");
     // 17: the same no-collapse control against a java.lang type that
     // ADMIT-side consumers resolve by exact equality.
-    List<String> escapedString = SourceMetadataScannerTextLayer06.extractImportedNames(
-        "import java.lang.\u200CString;");
-    assertFalse(escapedString.contains("java.lang.String"),
-        "a malformed \u200C-led java.lang.String NEVER collapses into the "
-            + "legal FQN the main-method detector admits on");
-    assertTrue(escapedString.stream().allMatch(name -> name.contains("\u200C")),
-        "entries: " + escapedString);
+    assertEquals(List.of("java.lang.\u200CString"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.lang.\u200CString;"),
+        "the \u200C-led entry EXISTS and retains the ignorable — never "
+            + "the java.lang.String FQN the main-method detector admits "
+            + "on (round-4: the exact entry, never a vacuous pass)");
     // 4: the LEGAL trailing-ignorable spelling is unchanged (regression).
     assertEquals(List.of("other.Produces"),
         SourceMetadataScannerTextLayer06.extractImportedNames(
@@ -786,18 +785,15 @@ final class WsQualifiedAnnotationNameTest {
     // Space-merge counterexamples (verify-round finding (a)): a stray
     // INTRA-SEGMENT space is a compile error and must NEVER collapse
     // into the legal FQN an admit-side consumer compares by equality.
-    List<String> spacedResource = SourceMetadataScannerTextLayer06.extractImportedNames(
-        "import jakart a.annotation.Resource;");
-    assertTrue(spacedResource.stream()
-            .noneMatch(name -> name.equals("jakarta.annotation.Resource")),
-        "the intra-segment space RETAINS (never the TL16 Resource admit "
-            + "FQN); entries: " + spacedResource);
-    List<String> spacedString = SourceMetadataScannerTextLayer06.extractImportedNames(
-        "import java.l ang.String;");
-    assertTrue(spacedString.stream()
-            .noneMatch(name -> name.equals("java.lang.String")),
-        "never the FMM String main-method admit FQN; entries: "
-            + spacedString);
+    assertEquals(List.of("jakart a.annotation.Resource"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import jakart a.annotation.Resource;"),
+        "the intra-segment space RETAINS in the exact entry — never the "
+            + "TL16 Resource admit FQN (round-4: exact, never vacuous)");
+    assertEquals(List.of("java.l ang.String"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.l ang.String;"),
+        "never the FMM String main-method admit FQN (round-4: exact)");
     assertEquals(List.of("a b.c"),
         SourceMetadataScannerTextLayer06.extractImportedNames("import a b.c;"),
         "the intra-segment space is retained (never \"ab.c\")");
@@ -885,9 +881,12 @@ final class WsQualifiedAnnotationNameTest {
     long collapseStart = System.nanoTime();
     List<String> collapseEntries = SourceMetadataScannerTextLayer06.extractImportedNames(
         spacedNoDot.toString());
-    assertTrue(collapseEntries.stream().allMatch(name -> name.startsWith("a")),
-        "the 100k-space no-dot collapse path completes linearly; entries: "
-            + collapseEntries.stream().limit(2).toList());
+    assertEquals(
+        List.of(spacedNoDot.substring("import ".length(), spacedNoDot.length() - 1)),
+        collapseEntries,
+        "the 100k-space no-dot entry is RETAINED WHOLE (all 100,000 "
+            + "spaces; thread 4995468982 — exact-entry comparison, "
+            + "never a vacuous allMatch on an empty list)");
     assertTrue((System.nanoTime() - trimStart) + (System.nanoTime() - collapseStart) < 5_000_000_000L,
         "both 100k probes together stay under 5s (linear, not quadratic)");
     // The walk's two loops at 100k scale (finding-2 fold): run→dot
