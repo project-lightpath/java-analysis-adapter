@@ -575,7 +575,10 @@ qualification; asserts over `fullUniverseTypeFile`, the
   a declared `other.Path` — UNPROVABLE with
   `on_demand_package_supplier:other`; the supplier declaration
   that IS the bound canonical — never a reason (the IDENTITY
-  exclusion); the jakarta+javax parity pair BOTH on-demand
+  exclusion); the JAR-CANONICAL no-reason shape (a
+  dependency-jar-supplied canonical classfile beside the
+  wildcard — the binary-identity exclusion's no-reason arm, the
+  R3-4 bullet); the jakarta+javax parity pair BOTH on-demand
   imported — BOTH reasons collect (the M3 ambiguity cell); a
   declared-binary-only `other.Path` — the reason
   (present-but-unenumerable); an UNREADABLE probe at
@@ -819,7 +822,10 @@ disambiguation of R3-3 — the R3-6 fold).
   accessible + one package-private on-demand head candidate —
   javac binds the accessible one and compiles cleanly, the
   adapter's per-candidate fail-closed gate abstains; receipted
-  beside the N8 precedent, same follow-up trigger); the
+  beside the N8 precedent, same follow-up trigger; the javac
+  ground truth of this receipt is PROBED AT GREEN — a §4
+  P-q12-family probe extension, never dispositioned by
+  inspection); the
   ANONYMOUS-OWNER and IMPLICIT-CLASS windows become
   RUNG-8-RELEVANT (N5: the unresolved-owner gate abstains them —
   the previously marker-only residuals now gate the PROVEN; the
@@ -959,11 +965,12 @@ in full; N4: `AnnotationOccurrence`'s position-less record and
 `classAnnotationBlock`'s base-0 slice read; N5:
 `interleavedOwnerChain`'s empty-chain CONTINUE read).
 
-- **N1 (resolveDotted erases duplicate-vs-miss) — FOLDED**: §2.2
-  (b)/(c) name the count-exposing `resolveDottedDistinct`
+- **N1 (resolveDotted erases duplicate-vs-miss) — FOLDED**:
+  §2.2 (b)/(c) name the count-exposing `resolveDottedDistinct`
   variant; Q18 pins the duplicate-across-files head and the
-  before-binary ordering contract (no `unreadable_binary_lookup`
-  reason beside a planted unreadable entry).
+  before-binary ordering contract (SUPERSEDED at §10 R3-1: the
+  ordering pin's original no-reason mechanism was vacuous at the
+  seam and is replaced by the abstain-vs-none discrimination).
 - **N2 (identity exclusion undefined for binary suppliers) —
   FOLDED**: §2.3's exclusion gains the binary-identity rule (the
   rung-5 P16 mirror); the canonical-in-jar PROVEN cell lands
@@ -1052,3 +1059,19 @@ verified CLEAN — no findings. Round-3's reserves (the §3
 complete pre-GREEN audit is execution-time; R3-7's javac ground
 truth probed rather than asserted) are carried as plan steps
 (§3 audit directive; P-q12-family probe extension at GREEN).
+
+## 11. The adversarial PLAN review ROUND 4 (subagent, at 4b04c853) — LOOP CLOSED
+
+Verdict of record: "no MAJOR findings; one MINOR residue
+(R3-4's fold claimed a §3 cell bullet never added) and two
+INFOs; LOOP-CLOSE: YES; confidence 93%." Folded at this head:
+the R3-4 one-liner (the Q10 jar-canonical no-reason bullet),
+the §9 N1 row's supersession note, and the §6 R3-7 probe-carry
+note (the multi-candidate accessibility ground truth is probed
+at GREEN — a P-q12-family extension, never dispositioned by
+inspection). The loop's four rounds: 13 + 10 + 7 + 1 findings,
+all dispositioned; the fresh-pass convergence (round 3 CLEAN,
+round 4 CLEAN) and the 93% verdict satisfy the standing loop's
+termination condition. Execution-time obligations the plan now
+owns: the §3 COMPLETE pre-GREEN flip audit, and the GREEN-time
+probes (P-q1..P-q12 family + the R3-7 extension).
