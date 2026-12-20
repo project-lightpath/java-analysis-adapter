@@ -364,10 +364,13 @@ static boolean hasModifier(String block, String modifier) {
     // `import jakarta . enterprise . inject . *;` must arm the shadow
     // term exactly like the compact one, or a top-level Produces type
     // would fail to disarm a spaced wildcard importer.
-    boolean wildcardCdiImporter = Pattern
-        .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\s*\\.\\s*enterprise\\s*\\.\\s*inject\\s*\\.\\s*\\*\\s*;")
-        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
-        .find();
+    // #302 D5 (REVIEW_302_3 finding 2): the LITERAL-KEYWORD regex is
+    // DELETED — the wildcard arm delegates to the ONE tolerant parser
+    // (TextLayer05.wildcardCdiImporter), so the keyword-internal
+    // ignorable shapes stay consistent with importsCdiProducer BY
+    // CONSTRUCTION (never two tolerances for one decision).
+    boolean wildcardCdiImporter =
+        SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
         .filter(type -> type.name().equals("Produces"))
         .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
@@ -385,7 +388,15 @@ static boolean hasModifier(String block, String modifier) {
                 && type.start() < outer.end()));
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces);
-    return annotationOccurrences(block, "Produces").stream()
+    // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
+    // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
+    // armed the admit (the K127h class). Mask the annotation arguments
+    // before the search (a direct `@Produces` keeps its name token after
+    // masking, so it still matches; the raw block stays unchanged for
+    // every other consumer).
+    String maskedBlock =
+        SourceMetadataScanner.maskAnnotationArguments(block);
+    return annotationOccurrences(maskedBlock, "Produces").stream()
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
         .anyMatch(annotation -> CDI_PRODUCER_ANNOTATIONS.contains(annotation)

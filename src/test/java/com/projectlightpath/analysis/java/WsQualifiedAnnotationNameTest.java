@@ -606,6 +606,465 @@ final class WsQualifiedAnnotationNameTest {
     assertTrue(!literal.find() || SourceMetadataScannerState.classLiteralName(
             literal.group()) == null,
         "class literal: no-terminator tight-dot input completes, mints nothing");
+    // #340 CR3 (thread 4981861849): the SPACED hostile twins — the
+    // forward token scan must stay linear when the failing match
+    // carries inter-segment whitespace (plan-sanctioned additions to
+    // this cell: same hang class, new spellings).
+    StringBuilder hostileSpaced = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostileSpaced.append(" . b");
+    }
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hostileSpaced.toString()),
+        "explicit extractor: 2000 spaced segments, no terminator — "
+            + "completes, mints nothing");
+    StringBuilder hostileDangling = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostileDangling.append(" . ");
+    }
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hostileDangling.toString()),
+        "explicit extractor: 2000 dangling spaced dots — completes, "
+            + "mints nothing");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                hostileSpaced + ".*;")
+            .stream().anyMatch(packageName -> packageName.startsWith("a.b")),
+        "on-demand extractor: the spaced hostile input completes with "
+            + "the maximal legal package (never a hang)");
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource(hostileSpaced.toString())),
+        "CDI producer extractor: the spaced hostile import completes "
+            + "with no CDI match (and no hang)");
+  }
+
+  /**
+   * PR #366 CR1 (thread 4994833894): MALFORMED explicit import lines
+   * stay VISIBLE and fail closed. Main's dot-in-class capture saw
+   * {@code import foreign..Produces;} whole (explicitOther → producer
+   * decline); the forward token scan drops the line entirely, so a CDI
+   * wildcard could false-admit a producer on a non-compiling file (the
+   * RED: demo.Host#make formed). The malformed arm (TL05) restores
+   * main's visibility as raw entries — \s-stripped ONLY, ignorables
+   * RETAINED — so a malformed body structurally can never equal a
+   * well-formed FQN (empty segment or illegal segment-start survives
+   * the strip), and the producer path REFUSES on malformed presence
+   * (never explicitCdi, never cdiWildcard).
+   */
+  @Test
+  @Timeout(30)
+  void malformedImportLinesFailClosedAndStayVisible() {
+    // 1-2: the malformed explicit shapes become raw entries (RED: the
+    // forward scan dropped them; main's dot-class captured them).
+    assertEquals(List.of("foreign..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import foreign..Produces;"),
+        "the double-dot explicit line is VISIBLE as a raw entry");
+    assertEquals(List.of("jakarta.enterprise.inject..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import jakarta.enterprise.inject..Produces;"),
+        "the malformed CANONICAL spelling is visible (never explicitCdi "
+            + "\u2014 see the TL05 refusal below)");
+    // 3: segment-leading \u200C is MALFORMED (PLAN-302's #357 round-2
+    // receipt) — the entry RETAINS the ignorable and never collapses
+    // to the canonical FQN (the finding-2 no-collapse control).
+    List<String> segmentLed = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import jakarta.enterprise.inject.\u200CProduces;");
+    assertEquals(1, segmentLed.size(),
+        "the segment-leading-ignorable line is exactly one entry");
+    assertTrue(segmentLed.get(0).endsWith("\u200CProduces"),
+        "the entry RETAINS the ignorable (\s-only stripping)");
+    assertFalse(segmentLed.contains("jakarta.enterprise.inject.Produces"),
+        "the malformed entry never collapses to the canonical FQN");
+    // 17: the same no-collapse control against a java.lang type that
+    // ADMIT-side consumers resolve by exact equality.
+    assertEquals(List.of("java.lang.\u200CString"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.lang.\u200CString;"),
+        "the \u200C-led entry EXISTS and retains the ignorable — never "
+            + "the java.lang.String FQN the main-method detector admits "
+            + "on (round-4: the exact entry, never a vacuous pass)");
+    // 4: the LEGAL trailing-ignorable spelling is unchanged (regression).
+    assertEquals(List.of("other.Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import other.Produces\u200C;"),
+        "the legal trailing-ignorable import still normalizes (k197)");
+    // 5, 10, 14: legal lines gain no malformed extras.
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.util.*;"),
+        "on-demand lines stay explicit-invisible");
+    assertEquals(List.of("a.A", "b.B"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.A; import b.B;"),
+        "two same-line imports both parse; zero malformed extras");
+    // 6: a spaced legal multi-dot line parses (not malformed).
+    assertEquals(List.of("a.b.Inject"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a . b . Inject;"));
+    // 7: static lines stay invisible (T-5/#350 kind gate owns them)
+    // — at EVERY spacing: the possessive \s++ cannot backtrack past
+    // the static gate (a multi-space spelling is excluded too; a
+    // MALFORMED static line is main-parity-blind here, receipted
+    // S2b/T-5 territory).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import static x..y;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import   static a..b;"),
+        "the multi-space static spelling is excluded like the compact "
+            + "one (no `static a..b` entry)");
+    // 8: `import ;` and `import;` are noise — skipped, main-parity.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import ;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import;"));
+    // 9: `import a.;` — dot-only body; the entry is recorded (the
+    // \s-stripped `a.` never suffix-matches any simple type), and the
+    // PRESENCE arm refuses the producer path (fail-closed superset
+    // over main, PLAN-302 :513-521 direction).
+    assertEquals(List.of("a."),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.;"));
+    // 11, 19: a line-bounded body never spans into following code.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\nclass C { int x; }"),
+        "a missing-semicolon import followed by code mints NO garbage "
+            + "entry (line-bounded capture; the missing-; shape itself is "
+            + "INVISIBLE here \u2014 receipted residual, S2b arbiter "
+            + "territory)");
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\nq = foo.Bar;"));
+    // 12: the semicolon on the NEXT line is LEGAL Java — parsed, no
+    // malformed extras.
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b\n;"));
+    // 13: a missing semicolon between two same-line imports is
+    // malformed — no legal entries, and the embedded second import
+    // cannot legitimize the region (anchored well-formedness).
+    List<String> missingSemi = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import a.A import b.B;");
+    assertTrue(missingSemi.stream().noneMatch(name -> name.equals("a.A")),
+        "the FIRST import is never legitimized by the embedded second "
+            + "(anchored well-formedness); entries: " + missingSemi);
+    assertTrue(missingSemi.contains("b.B"),
+        "the embedded second import stays visible exactly as on MAIN "
+            + "(the pre-existing second-import parse, unchanged): "
+            + missingSemi);
+    assertTrue(missingSemi.contains("a.A import b.B"),
+        "the malformed raw entry is recorded (decline-direction "
+            + "inflation only, superset over main — receipted): "
+            + missingSemi);
+    // 15: the escaped-KEYWORD residual stays the S2b arbiter's
+    // territory (receipt, pinned as-is).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import\u200Cstatic x.y;"),
+        "the \\u200C-led keyword shape stays invisible here (S2b "
+            + "unparsedImportMentions owns it)");
+    // 18: `*x` tails never enter the explicit set.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.util.*x;"));
+    // 16: linearity — the hostile malformed body completes.
+    StringBuilder hostile = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostile.append("..b");
+    }
+    hostile.append(".Produces;");
+    assertEquals(List.of(hostile.substring("import ".length(), hostile.length() - 1)),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            hostile.toString()),
+        "the 2000-double-dot hostile line completes linearly and mints "
+            + "its raw entry");
+    // Space-merge counterexamples (verify-round finding (a)): a stray
+    // INTRA-SEGMENT space is a compile error and must NEVER collapse
+    // into the legal FQN an admit-side consumer compares by equality.
+    assertEquals(List.of("jakart a.annotation.Resource"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import jakart a.annotation.Resource;"),
+        "the intra-segment space RETAINS in the exact entry — never the "
+            + "TL16 Resource admit FQN (round-4: exact, never vacuous)");
+    assertEquals(List.of("java.l ang.String"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.l ang.String;"),
+        "never the FMM String main-method admit FQN (round-4: exact)");
+    assertEquals(List.of("a b.c"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a b.c;"),
+        "the intra-segment space is retained (never \"ab.c\")");
+    // Spaced-malformed parity (main recorded x..y for spaced double
+    // dots): dot-ADJACENT whitespace collapses, the defect stays.
+    assertEquals(List.of("foreign..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import foreign . .Produces;"),
+        "dot-adjacent spaces collapse; the double dot survives "
+            + "(main-parity)");
+    // The `*`-tailed shape is WELL-FORMED for the on-demand scan and
+    // never enters the explicit set (main recorded a.*b; consumer-
+    // neutral — it can never suffix-match a simple type).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.*b;"));
+
+    // Round-2 finding (4995031241): the \b before `import` treats `$`
+    // as a non-word char, so a LEGAL field `int $import = 1;` matched
+    // the loose detector at the suffix — the presence arm falsely
+    // refused an otherwise-valid producer file. The left boundary must
+    // exclude Java identifier parts (a lookbehind).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("int $import = 1;"),
+        "a $import FIELD mints no entry");
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                int $import = 1;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "a $import field NEVER refuses the wildcard producer admit "
+            + "(the legal file keeps its admit)");
+    // Round-2 finding (4995031244): String.strip() removes Unicode
+    // whitespace (U+2003, U+001C) that the regex \s does not, so a
+    // malformed body could collapse into a canonical FQN. The trim is
+    // trailing-ASCII-only now; the Unicode-whitespace defect RETAINS.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.lang.String\u2003;"),
+        "a trailing U+2003 never collapses into the canonical FQN — "
+            + "the charset REJECTS it (no entry at all)");
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import \u001Cjava.lang.String;"),
+        "a leading U+001C never collapses either — charset-rejected");
+    // The overlap cell (Unicode then trailing ASCII space): the ASCII
+    // trim removes the space, the \u2003 RETAINS, the charset rejects.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\u2003 ;"),
+        "the mixed trailing shape mints nothing (same mechanism)");
+    // Sibling-sweep companion (the blank-skip must be ASCII-only): a
+    // Unicode-whitespace-only body still fires the presence refusal
+    // (the line cannot compile — fail-closed).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import \u2003;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "a Unicode-whitespace-only body still refuses (ASCII-only "
+            + "blank skip, fail-closed)");
+
+    // Round-3 (thread 4995333739) + its sibling sweep: LINEARITY. The
+    // \s+$ trim and the \s*\.\s* collapse are both quadratic on a
+    // long ASCII-space run (the regex starts a match at every run
+    // position and backs off through the rest); both are manual
+    // linear scans now. 100k-scale probes under @Timeout.
+    StringBuilder hugeSpaces = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      hugeSpaces.append(' ');
+    }
+    hugeSpaces.append("@;");
+    long trimStart = System.nanoTime();
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(hugeSpaces.toString()),
+        "the 100k-space trim-then-charset-reject path completes linearly");
+    long trimDuration = System.nanoTime() - trimStart;
+    StringBuilder spacedNoDot = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      spacedNoDot.append(' ');
+    }
+    spacedNoDot.append("z;");
+    long collapseStart = System.nanoTime();
+    List<String> collapseEntries = SourceMetadataScannerTextLayer06.extractImportedNames(
+        spacedNoDot.toString());
+    long collapseDuration = System.nanoTime() - collapseStart;
+    assertEquals(
+        List.of(spacedNoDot.substring("import ".length(), spacedNoDot.length() - 1)),
+        collapseEntries,
+        "the 100k-space no-dot entry is RETAINED WHOLE (all 100,000 "
+            + "spaces; thread 4995468982 — exact-entry comparison, "
+            + "never a vacuous allMatch on an empty list)");
+    assertTrue(trimDuration + collapseDuration < 5_000_000_000L,
+        "both 100k probes together stay under 5s (each measured ONCE, "
+            + "fixture construction excluded — thread 4995510830)");
+    // The walk's two loops at 100k scale (finding-2 fold): run→dot
+    // and dot→run both complete linearly.
+    StringBuilder runToDot = new StringBuilder("import a");
+    for (int index = 0; index < 100_000; index++) {
+      runToDot.append(' ');
+    }
+    runToDot.append(".b;");
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(runToDot.toString()),
+        "a 100k-space run ending at a dot collapses in one linear pass");
+    StringBuilder dotToRun = new StringBuilder("import a.");
+    for (int index = 0; index < 100_000; index++) {
+      dotToRun.append(' ');
+    }
+    dotToRun.append("b;");
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(dotToRun.toString()),
+        "a dot followed by a 100k-space run collapses in one linear pass");
+    // The \u0085 corner (fold 1): the space before a non-\s
+    // line-terminator-class char RETAINS (the regex's $-quirk is gone).
+    assertEquals(List.of("a.b \u0085"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b \u0085;"),
+        "the space before U+0085 retains as the defect marker");
+    // Equivalence receipts: the manual walk matches the former regex.
+    assertEquals(List.of("x..y"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import x . .y;"),
+        "consecutive spaced dots collapse exactly as before");
+    assertEquals(List.of("a b.c"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a b.c;"),
+        "intra-segment space retains exactly as before");
+
+    // TL05 refusal pins (the finding's ask, at parser level):
+    // the malformed foreign import + wildcard must NOT admit.
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import foreign..Produces;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the malformed foreign import BLOCKS the wildcard producer "
+            + "admit (main-parity; the RED fix)");
+    // presence-vs-entries asymmetry pin: charset-REJECTED garbage
+    // (`a@b`) mints NO entry but still fires the presence refusal.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a@b;"));
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import a@b;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the charset-rejected body still refuses the producer admit "
+            + "(presence is unfiltered — receipted fail-closed)");
+    // the missing-semicolon line is MALFORMED and refuses the
+    // producer path (presence arm; the embedded second import cannot
+    // legitimize it).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import a.A import b.B;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the missing-semicolon import line refuses the wildcard admit");
+    // the segment-leading-ignorable CANONICAL spelling must never
+    // classify explicitCdi (refusal-only: presence → decline).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.\u200CProduces;
+                class C {}
+                """)),
+        "the malformed canonical spelling REFUSES (never explicitCdi)");
+    // the wildcard-only file with no malformed lines still admits.
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "no over-decline: a clean wildcard file keeps its admit");
+    // the legal canonical import still admits (no over-decline).
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.Produces;
+                class C {}
+                """)),
+        "the legal canonical import still admits");
+  }
+
+  /**
+   * #340 CR3 (thread 4981861849): Java's identifier classes + the one
+   * forward token scan. U+203F (connector punctuation) is a legal
+   * identifier PART and U+2163 (letter number) a legal identifier
+   * START — Character.isJavaIdentifierStart/Part semantics, replacing
+   * the former hand-rolled classes that missed them. Qualified imports
+   * are recognized REGARDLESS of dot count or where whitespace sits
+   * (only the first dot spaced; compact; fully spaced), `.*` stays
+   * on-demand-only, and a substantive mark (U+0301) stays ACCEPTED in
+   * captures while never COLLAPSING with the precomposed spelling
+   * (the k198 distinctness control).
+   */
+  @Test
+  void javaIdentifierClassesAndForwardTokenScan() {
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+                "import a\u203Fb.Widget;")
+            .contains("a\u203Fb.Widget"),
+        "connector punctuation (U+203F) is a legal identifier part");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                "import \u2163bc.*;")
+            .contains("\u2163bc"),
+        "letter numbers (U+2163) are legal identifier starts");
+    StringBuilder firstDotSpaced = new StringBuilder("import a .b");
+    for (int index = 0; index < 64; index++) {
+      firstDotSpaced.append(".b");
+    }
+    firstDotSpaced.append(".Inject;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+                firstDotSpaced.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")
+                && name.endsWith(".Inject")),
+        "65 dots with only the FIRST dot spaced parse whole (one "
+            + "forward token scan, no per-dot repetition bound)");
+    StringBuilder compact65 = new StringBuilder("import a");
+    for (int index = 0; index < 65; index++) {
+      compact65.append(".b");
+    }
+    compact65.append(".Inject;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractImportedNames(compact65.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")
+                && name.endsWith(".Inject")),
+        "the compact 65-dot twin parses whole");
+    StringBuilder spaced65 = new StringBuilder("import a");
+    for (int index = 0; index < 65; index++) {
+      spaced65.append(" . b");
+    }
+    spaced65.append(".*;");
+    assertTrue(
+        SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                spaced65.toString())
+            .stream().anyMatch(name -> name.startsWith("a.b")),
+        "the on-demand extractor parses the fully spaced 65-dot twin");
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource(
+                "import jakarta . enterprise . inject . Produces;\nclass C {}\n")),
+        "the CDI producer parser keeps the fully spaced canonical "
+            + "spelling (S10's twin under the forward scan)");
+    assertEquals(
+        List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import java.util.*;"),
+        "`.*` is classified ONLY as on-demand — never an explicit name");
+    assertEquals(
+        List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import static x.Outer.Inject;"),
+        "static imports stay invisible to the explicit extractor (the "
+            + "SINGLE_STATIC_IMPORT receipt)");
+    assertEquals(
+        List.of("cafe\u0301.Inject", "café.Inject"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import cafe\u0301.Inject;\nimport café.Inject;"),
+        "a substantive combining mark (U+0301) is ACCEPTED in a "
+            + "capture and stays DISTINCT from the precomposed "
+            + "spelling (the k198 control: never collapsed, never "
+            + "dropped)");
   }
 
   /**

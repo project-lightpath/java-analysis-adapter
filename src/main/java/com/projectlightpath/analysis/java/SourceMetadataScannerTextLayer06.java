@@ -77,30 +77,80 @@ static Set<String> onDemandImportPackages(SourceFile sourceFile) {
 
   /** Parses explicit import names once per file. */
 static List<String> extractImportedNames(String source) {
-    Matcher matcher = Pattern.compile(// REVIEW_300_01 (impl-review finding 1): every quantifier POSSESSIVE — a
-    // non-possessive copy HANGS on tight-dot failure input (`import a` +
-    // `.a`×2000 with no `;`, probe-killed at 20s); the possessive failure
-    // is linear, and on-demand `.*` lines fail the required `;` at `*`
-    // exactly as the pre-#300 pattern did.
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.]*+){0,64})\\s*;")
+    Matcher matcher = Pattern.compile(// #340 CR3 (thread 4981861849, both
+    // sub-findings): ONE FORWARD TOKEN SCAN — possessive identifier
+    // segments, dot-free, joined by a possessive `\s*\.\s*`
+    // alternation, UNBOUNDED (the former {0,64} repetition bound is
+    // GONE: a qualified import is recognized regardless of dot count
+    // or where the whitespace sits — only the first dot spaced,
+    // compact, fully spaced; the former dot-in-first-class shape
+    // dropped a first-dot-spaced 65-dot line). No backtracking: the
+    // segment classes are disjoint from `\s` and `.`, so a failing
+    // match is a single linear pass (the tightDot probes, incl. the
+    // spaced 2000-segment twins, @Timeout-pinned).
+    // The identifier classes ARE Java's own —
+    // \p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart}
+    // (Character.isJavaIdentifierStart/Part semantics: connector
+    // punctuation U+203F and letter numbers U+2163 included; the
+    // PACKAGE pattern precedent). Ignorables ride INSIDE the part
+    // class (isJavaIdentifierPart admits them) and
+    // normalizeAnnotationText strips them post-capture. NARROWING vs
+    // the former \p{L}\p{N}_$\p{Sc}\p{M} superset: No (other numbers)
+    // and Me (enclosing marks) drop out — never legal identifier
+    // parts, so such a line is a compile error anyway — the drop now
+    // fails closed IN-TREE for the producer path (the PR #366 CR1
+    // presence arm) and for charset-passing bodies on the explicit
+    // -name path (the entries append below); charset-rejected bodies
+    // and the count-mint resolver surfaces stay the S2b arbiter's
+    // lane (receipted). `*`
+    // STAYS OUT of every segment class: the on-demand `.*` line fails
+    // the `\s*;` tail exactly as before (an on-demand line must never
+    // become an explicit import name), and
+    // AnnotationSurfaceWildcard.canonicalAmbiguity reads
+    // importedTypes(...).isEmpty() as PROOF of "no explicit import".
+    "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
+        + "(?:\\s*+\\.\\s*+"
+        + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*;")
         .matcher(source);
     List<String> result = new ArrayList<>();
     while (matcher.find()) {
       result.add(SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1)));
     }
+    // PR #366 CR1 (thread 4994833894): the malformed-visibility arm —
+    // raw entries for malformed explicit lines (see TL05 for the
+    // receipts; dot-adjacent-only collapse, ignorables and
+    // intra-segment whitespace retained, never an FQN). Restores
+    // MAIN's visibility so every importedTypes consumer's
+    // emptiness/size semantics hold again.
+    result.addAll(SourceMetadataScannerMalformedImportScanning
+        .malformedImportEntries(source, ON_DEMAND_IMPORT_LINE));
     return List.copyOf(result);
   }
 
+  /**
+   * The on-demand twin of the forward token scan (see
+   * extractImportedNames for the class receipts) — the segment classes
+   * carry `*` because the on-demand body REQUIRES it: the maximal
+   * capture spans the whole `package.*` body, validated by the
+   * required `;` and the endsWith(".*") check (an explicit import in
+   * the same capture is skipped, the pre-#300 semantics). Possessive
+   * segments + possessive inter-segment alternation, dot in NO
+   * segment class, unbounded repetitions — compact, spaced, and
+   * first-dot-spaced bodies of ANY dot count parse whole, and the
+   * failing match is linear (the tightDot spaced probes). Textually
+   * IDENTICAL to TL05's CDI_PRODUCER_IMPORT (the #302 D5 one-parser
+   * discipline; the identity is the drift receipt for the malformed
+   * arm's well-formedness test) and the well-formedness pattern the
+   * malformed-visibility arm consults (PR #366 CR1).
+   */
+  private static final Pattern ON_DEMAND_IMPORT_LINE = Pattern.compile(
+      "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
+          + "(?:\\s*+\\.\\s*+"
+          + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;");
+
   /** Parses on-demand import packages once per file. */
 static Set<String> extractOnDemandImportPackages(String source) {
-    Matcher matcher = Pattern.compile(// REVIEW_300_01 (finding 1): possessive throughout (see above). The `*`
-    // rides IN the tail class so the maximal match spans the whole
-    // `package.*` body — the required `;` anchors the line, and the
-    // `.*` suffix is validated post-match (an explicit import that does
-    // not end in `.*` is skipped here, preserving the on-demand-only
-    // semantics of the pre-#300 pattern).
-    "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
-        .matcher(source);
+    Matcher matcher = ON_DEMAND_IMPORT_LINE.matcher(source);
     Set<String> packages = new LinkedHashSet<>();
     while (matcher.find()) {
       // REVIEW_300_01: the maximal capture includes the `.*` suffix;
