@@ -4244,4 +4244,120 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " different identity clears the cycle and the member"
             + " hit flows (an over-broad kind gate fails this arm)");
   }
+
+  /**
+   * Cell 38 — the fresh-eyes round's finding 1: the sibling sweep's
+   * spelling matcher missed the PACKAGE-RELATIVE dotted form
+   * (`extends Top.Base`) of a NESTED sealed declaration — the plain
+   * sibling was invisible to both sweeps and minted a false SHADOWED
+   * (javac: "sealed, non-sealed or final modifiers expected"; the
+   * probes27 receipt). The third spelling (dropPackagePrefix of the
+   * dotted form) closes the asymmetry with the item-14 entry
+   * matcher.
+   */
+  @Test
+  void packageRelativeSiblingSpellingIsVisible() throws IOException {
+    // (1) the flip: a PLAIN sibling using the package-relative
+    // spelling of a NESTED sealed declaration — pre-fix SHADOWED
+    // (the false DEFINITE), post-fix UNPROVABLE.
+    Path root = root("sibling-package-relative-spelling");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  public sealed static class Base {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  public static final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class S extends Top.Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-package-relative-spelling", root,
+            "demo.Top$Usage", "Path").verdict(),
+        "(1) a plain sibling naming the NESTED sealed Base by its"
+            + " package-relative spelling is error-typed (the"
+            + " probes27 receipt: \"sealed, non-sealed or final"
+            + " modifiers expected\") — the third spelling makes it"
+            + " visible to the sweep (pre-fix: neither the simple"
+            + " name nor the FQN matches `Top.Base` and the walk"
+            + " mints SHADOWED over the error-typed CU)");
+
+    // (2) the modifier-carrying control: the LEGAL sibling keeps
+    // its SHADOWED verdict.
+    Path controlRoot = root("sibling-package-relative-final");
+    write(controlRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  public sealed static class Base {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  public static final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "final class S extends Top.Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("sibling-package-relative-final", controlRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(2) the modifier-carrying control: the LEGAL sibling keeps"
+            + " its SHADOWED verdict (an over-broad third spelling"
+            + " fails this arm)");
+  }
+
+  /**
+   * Cell 39 — the fresh-eyes round's finding 2: the back-edge kind
+   * gate must validate EVERY resolved name on the superclass's
+   * extends clause, not only the occurrence-named one —
+   * `interface Base extends Usage, ClassX` (an imported CLASS in the
+   * tail) is javac "interface expected here" even though the
+   * occurrence-named Usage resolves kind-compatibly elsewhere (the
+   * probes28 receipt).
+   */
+  @Test
+  void backEdgeClauseTailKindChecked() throws IOException {
+    Path root = root("back-edge-tail-kind");
+    write(root, "imp/Usage.java",
+        "package imp;\n"
+            + "public interface Usage {}\n");
+    write(root, "imp/ClassX.java",
+        "package imp;\n"
+            + "public class ClassX {}\n");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import imp.ClassX;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends Usage, ClassX {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("back-edge-tail-kind", root, "demo.Top$Usage", "Path")
+            .verdict(),
+        "(1) the CLASS tail name on the interface Base's extends"
+            + " clause is error-typed (the probes28 receipt:"
+            + " \"interface expected here\") — the clause-tail kind"
+            + " check rejects the whole edge (pre-fix: only the"
+            + " occurrence-named Usage is kind-checked, the"
+            + " identity-different hit clears the cycle, and the"
+            + " walk mints SHADOWED over the error-typed CU)");
+  }
 }

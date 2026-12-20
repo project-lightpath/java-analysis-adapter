@@ -2471,10 +2471,14 @@ final class WildcardBindingUniverse {
     String clause = "interface".equals(typeKindOfDeclaration(file,
         sibling)) ? "extends" : (superIsInterface
             ? "implements" : "extends");
-    if (namesInClause(header, clause, superSimpleName, superDotted)) {
+    String packageRelative = dropPackagePrefix(superDotted,
+        file.packageName());
+    if (namesInClauseSpelling(header, clause, superSimpleName,
+        superDotted, packageRelative)) {
       return namesInClauseTokens(header, clause).stream()
           .filter(token -> token.equals(superSimpleName)
-              || token.equals(superDotted))
+              || token.equals(superDotted)
+              || token.equals(packageRelative))
           .findFirst().orElse(superSimpleName);
     }
     return null;
@@ -2542,6 +2546,22 @@ final class WildcardBindingUniverse {
    * modifier-exempt (implicit final, handled by the caller). An
    * ANNOTATION type never names a superclass (NONE).
    */
+  /**
+   * The package-relative spelling of the sealed superclass's dotted
+   * form (the fresh-eyes round's finding 1: the legal
+   * `extends Top.Base` sibling spelling matched NEITHER the simple
+   * name NOR the FQN — the sibling was invisible to both sweeps and
+   * a plain subclass of the NESTED sealed declaration minted a
+   * false SHADOWED; the third form closes the asymmetry with the
+   * item-14 entry matcher).
+   */
+  private static String packageRelativeOf(ResolvedType resolved,
+      String siblingPackageName) {
+    return dropPackagePrefix(
+        resolved.declaredName().replace('$', '.'),
+        siblingPackageName);
+  }
+
   private static SiblingNaming siblingNamingKind(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
@@ -2549,17 +2569,20 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(file, type.start())));
+    String packageRelative = dropPackagePrefix(superDotted,
+        file.packageName());
     if ("interface".equals(type.kind())) {
       return interfaceSiblingNaming(header,
-          "interface".equals(superKind), superSimpleName, superDotted);
+          "interface".equals(superKind), superSimpleName, superDotted,
+          packageRelative);
     }
     if ("class".equals(type.kind())) {
       return classSiblingNaming(header, "interface".equals(superKind),
-          false, superSimpleName, superDotted);
+          false, superSimpleName, superDotted, packageRelative);
     }
     if ("record".equals(type.kind()) || "enum".equals(type.kind())) {
       return classSiblingNaming(header, "interface".equals(superKind),
-          true, superSimpleName, superDotted);
+          true, superSimpleName, superDotted, packageRelative);
     }
     return SiblingNaming.NONE;
   }
@@ -2573,13 +2596,14 @@ final class WildcardBindingUniverse {
    */
   private static SiblingNaming interfaceSiblingNaming(String header,
       boolean superIsInterface, String superSimpleName,
-      String superDotted) {
-    if (namesInClause(header, "extends", superSimpleName, superDotted)) {
+      String superDotted, String packageRelative) {
+    if (namesInClauseSpelling(header, "extends", superSimpleName,
+        superDotted, packageRelative)) {
       return superIsInterface
           ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
     }
-    if (namesInClause(header, "implements", superSimpleName,
-        superDotted)) {
+    if (namesInClauseSpelling(header, "implements", superSimpleName,
+        superDotted, packageRelative)) {
       return SiblingNaming.ILLEGAL;
     }
     return SiblingNaming.NONE;
@@ -2596,22 +2620,46 @@ final class WildcardBindingUniverse {
    */
   private static SiblingNaming classSiblingNaming(String header,
       boolean superIsInterface, boolean implicitFinal,
-      String superSimpleName, String superDotted) {
+      String superSimpleName, String superDotted,
+      String packageRelative) {
     if (superIsInterface) {
-      if (namesInClause(header, "extends", superSimpleName,
-          superDotted)) {
+      if (namesInClauseSpelling(header, "extends", superSimpleName,
+          superDotted, packageRelative)) {
         return SiblingNaming.ILLEGAL;
       }
-      return namesInClause(header, "implements", superSimpleName,
-          superDotted) ? SiblingNaming.LEGAL : SiblingNaming.NONE;
+      return namesInClauseSpelling(header, "implements",
+              superSimpleName, superDotted, packageRelative)
+          ? SiblingNaming.LEGAL : SiblingNaming.NONE;
     }
-    if (namesInClause(header, "extends", superSimpleName,
-        superDotted)) {
+    if (namesInClauseSpelling(header, "extends", superSimpleName,
+        superDotted, packageRelative)) {
       return implicitFinal
           ? SiblingNaming.ILLEGAL : SiblingNaming.LEGAL;
     }
-    return namesInClause(header, "implements", superSimpleName,
-        superDotted) ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
+    return namesInClauseSpelling(header, "implements", superSimpleName,
+            superDotted, packageRelative)
+        ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
+  }
+
+  /**
+   * The SIBLING-sweep spelling check (the fresh-eyes round's finding
+   * 1, the PMD-forced extraction over {@link #namesInClause}): the
+   * simple name, the FQN, AND the PACKAGE-RELATIVE spelling (the
+   * legal `extends Top.Base` form — the third spelling the entry
+   * matcher already had via {@code dropPackageArguments}; without it
+   * a plain subclass of a NESTED sealed declaration was invisible to
+   * both sweeps).
+   */
+  private static boolean namesInClauseSpelling(String header,
+      String keyword, String simpleName, String dottedName,
+      String packageRelative) {
+    if (namesInClause(header, keyword, simpleName, dottedName)) {
+      return true;
+    }
+    return !packageRelative.equals(dottedName)
+        && !packageRelative.equals(simpleName)
+        && namesInClause(header, keyword, packageRelative,
+            packageRelative);
   }
 
   /**
@@ -3271,6 +3319,24 @@ final class WildcardBindingUniverse {
       return true;
     }
     int occurrenceStart = occurrenceChain.get(0).start();
+    // The fresh-eyes round's finding 2: the kind gate must validate
+    // EVERY resolved name on the back-edge clause, not only the
+    // occurrence-named one — `interface Base extends Usage, ClassX`
+    // (an imported class in the tail) is javac "interface expected
+    // here" even though the occurrence-named Usage resolves
+    // kind-compatibly elsewhere; a kind-incompatible RESOLVED tail
+    // name rejects the whole edge. Unresolvable tail names (the
+    // classpath shape) stay unchecked — the registered #264
+    // residual.
+    for (String name : names) {
+      ResolvedType tail = backEdgeResolution(scanner, file, resolved,
+          name, inProgress);
+      if (tail != null
+          && !compatibleSuperclassKind(typeKind(resolved),
+              typeKind(tail))) {
+        return true;
+      }
+    }
     for (String name : names) {
       if (!name.equals(occurrenceSimpleName)) {
         continue;
