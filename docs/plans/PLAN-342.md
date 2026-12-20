@@ -68,35 +68,115 @@ scratch dir outside the tree, 2026-12-19)
 | P10 | dotted `other.Outer.Inner` against P9 | **error: cannot find symbol** — see residual R2 |
 | P11 | join-THEN-literal order: `class Outer { static class He$llo {} }` | legal; binary `demo.Outer$He$llo`; the canonical dotted form `demo.Outer.He$llo` RESOLVES (P12), `demo.Outer.Hello` does not (P12b) — the B6 cell's shape |
 | P13 | blank package: nested `Outer$Inner` + literal `a$b` top-level | both legal; dotted `Outer.Inner` resolves (P13b), dotted `a.b` does not (P13c) — the N4/L5 cells' shape |
+| P14 | CR-1: unrelated prefix-declared namesake — top-level `Outer$He` coexisting with nested `Outer.He$llo` | legal (no binary collision); the canonical `demo.Outer.He$llo` RESOLVES (P14b) but `demo.Outer.He.llo` does not (P15) — the greedy canonical form over-converts and loses the match |
 
 ## 4. Fix design
 
 Add one static helper to `SourceMetadataScannerTextLayer00`:
 
 ```java
-/** Dotted (canonical) form of a declared candidate, converting ONLY
- *  the nesting `$`-joins — a `$` whose prefix is itself a declared
- *  type rendering. Literal `$`s (in package or type identifiers) are
- *  preserved, so a literal-`$` FQN never conflates with the dotted
- *  spelling (issue #342). */
-static String nestingDottedName(String candidate, Set<String> declaredTypeNames)
+/** Whether the target is reachable from the candidate by converting
+ *  a DECLARED-CONSISTENT subset of the candidate's `$`s to dots: a
+ *  `$` converts only where its prefix is itself a declared type
+ *  rendering (a nesting join); literal `$`s (in package or type
+ *  identifiers) are preserved, so a literal-`$` FQN never conflates
+ *  with the dotted spelling (issue #342). Subsumes verbatim equality. */
+static boolean matchesNestingDotted(
+    String candidate, String target, Set<String> declaredTypeNames)
 ```
 
-Implementation: single pass; a `$` at index i is replaced by `.` iff
-`declaredTypeNames.contains(candidate.substring(0, i))`. Candidates
-without `$` return unchanged (fast path). The ANONYMOUS_OWNER marker
-(`\uE000…`) cannot reach the helper's prefix test:
-`computeTypeContaining` returns the bare marker BEFORE any `$`-joining
-(TextLayer16:55-64), so no declared candidate can be `marker$X` and a
-marker candidate carries no `$` at all.
+Implementation: a per-position alignment walk over the
+(candidate, target) pair — the CR-1 amendment below. The
+ANONYMOUS_OWNER marker (`\uE000…`) cannot reach the walk's prefix
+test: `computeTypeContaining` returns the bare marker BEFORE any
+`$`-joining (TextLayer16:55-64), so no declared candidate can be
+`marker$X` and a marker candidate carries no `$` at all.
+
+### CR-1 amendment (CodeRabbit round 1, PR #364): the alignment walk
+replaces the greedy canonical form
+
+The original design computed ONE canonical form by converting every
+`$` with a declared prefix. That greedy form is WRONG when an
+unrelated prefix-declared namesake coexists with a nested member
+whose own simple name contains a literal `$` (probes P14/P15,
+javac-verified):
+
+```java
+package demo;
+public class Outer { public static class He$llo {} }  // binary demo.Outer$He$llo
+public class Outer$He {}                               // unrelated top-level, legal
+```
+
+The canonical name of the nested type is `demo.Outer.He$llo` and
+javac RESOLVES that dotted spelling (P14b) — but the greedy form
+converts BOTH `$`s (the second `$`'s prefix `demo.Outer$He` is
+declared), producing `demo.Outer.He.llo`, which javac rejects (P15):
+an admit-direction regression versus HEAD's arm-2 target-side
+conversion (which matched the spelling) — CodeRabbit round 1,
+thread 4993735225.
+
+The discriminator is therefore not "compute the canonical form" but
+"can the target be reached by converting a DECLARED-CONSISTENT
+subset of the candidate's `$`s":
+
+```java
+static boolean matchesNestingDotted(
+    String candidate, String target, Set<String> declaredTypeNames) {
+  if (candidate.length() != target.length()) {
+    return false;
+  }
+  for (int index = 0; index < candidate.length(); index++) {
+    char current = candidate.charAt(index);
+    char expected = target.charAt(index);
+    if (current == expected) {
+      continue;                    // literal agreement (incl. $ == $)
+    }
+    if (current == '$' && expected == '.') {
+      if (!declaredTypeNames.contains(candidate.substring(0, index))) {
+        return false;              // not a nesting join — literal $
+      }
+      continue;
+    }
+    return false;                  // . cannot become $; chars must agree
+  }
+  return true;
+}
+```
+
+The walk subsumes the verbatim disjunct (equal strings align
+trivially), requires every converted `$` to have a declared prefix
+(the original #342 conflation stays declined: `jakarta` is not a
+declared type), and admits a match when ANY declared-consistent
+segmentation reaches the target — so `demo.Outer$He$llo` matches
+BOTH `demo.Outer.He$llo` (join the first `$` only; P14b) and, in the
+ambiguous corner where the segmentation `Outer>He>llo` is also
+declared-consistent, `demo.Outer.He.llo` — the R2-class
+over-approximation, bounded by the coexistence requirement and
+NEVER broader than HEAD's blanket replace for any single target
+(HEAD matched `demo.Outer.He.llo` unconditionally).
+
+Corrected narrowing claim (replaces "every post-fix match was a HEAD
+match"): new-match ⊆ HEAD-match ∪ {javac-correct matches}. The only
+new matches are dotted spellings of nested members with literal-`$`
+simple names that HEAD's blanket replace destroyed (the
+`other.Outer.He$llo` shape — javac resolves it, P12); no new FALSE
+match exists versus HEAD.
+
+New cells (CR1): the P14 fixture — declared {demo.Outer,
+demo.Outer$He$llo, demo.Outer$He}, spelling `demo.Outer.He$llo` →
+[demo.Outer$He$llo]; RED against the greedy implementation at the
+branch HEAD. Companion boundary cells: the `. cannot become $`
+positional mismatch (candidate `a.b$Outer$Inner` vs target
+`a$b.Outer.Inner` stays empty — L4's constraint now enforced
+positionally) and the length-mismatch fast path.
 
 `qualifiedDeclaredTypeCandidates` builds `Set<String>` from the passed
 `declared` list once, then:
 
-- **Arm 1** (:89-92): `candidate.equals(normalized)
-  || nestingDottedName(candidate, declaredSet).equals(normalized)`.
-  The source spelling `normalized` is NEVER converted — a `$` written
-  in source is a literal identifier character (P3/P5d).
+- **Arm 1** (:89-92): `matchesNestingDotted(candidate, normalized,
+  declaredSet)` — subsumes the verbatim equality. The source spelling
+  `normalized` is NEVER converted — a `$` written in source is a
+  literal identifier character (P3/P5d).
 - **Arm 2** (:96-105): drop the `dotted = resolvedQualified.replace…`
   line entirely — both of `resolvedQualified`'s parts (the package
   name and the source spelling) carry only literal `$`s, so the
@@ -179,7 +259,7 @@ enumerated examples — every cell one bounded assertion:
   matches; fixture declares no `a`).
 - **FIX-PRESERVATION PINS (green at HEAD through arm-2's target-side
   dotted conversion, and green post-fix through
-  `nestingDottedName`)**: L3 mixed literal+join (`demo.a$b$c$d` ↔
+  `matchesNestingDotted`)**: L3 mixed literal+join (`demo.a$b$c$d` ↔
   `demo.a$b.c$d` matches — at HEAD via arm 2's target-side replace;
   ↔ `demo.a.b.c` empty, never matched); B6 join-THEN-literal
   (`demo.Outer$He$llo` ↔ `demo.Outer.He$llo` matches via the prefix
@@ -187,6 +267,13 @@ enumerated examples — every cell one bounded assertion:
   arm-2-dependent cell pins its fixture's package explicitly (the
   `startsWith(packageName+".")` guard changes `resolvedQualified`; a
   wrong-package fixture silently vacates the arm being probed).
+- **CR1 CELLS (RED against the greedy implementation; probes
+  P14/P15)**: the unrelated-prefix coexistence — declared {demo.Outer,
+  demo.Outer$He$llo, demo.Outer$He}, spelling `demo.Outer.He$llo` →
+  [demo.Outer$He$llo] (the greedy form over-converts to
+  `demo.Outer.He.llo` and declines; javac resolves the spelling,
+  P14b). Companion boundary cells: the positional `. cannot become $`
+  mismatch and the length-mismatch fast path.
 - **VERBATIM (must keep matching)**: V1 literal-`$` spelling verbatim
   (`jakarta$ws.rs.Path` → itself); V2 mixed verbatim (`demo.a$b$c$d`
   → itself).
@@ -282,6 +369,11 @@ the test lane itself); no cell is dispositioned by inspection.
    objects; behavior identical).
 5. `EVIDENCE_342_1` — gates run; probe receipts P1-P13 referenced;
    residual register (R1-R3) restated in the PR description.
+6. `RED_CR1_1` / `GREEN_CR1_1` — the CodeRabbit round-1 folds (PR
+   #364): the CR1 coexistence cell (P14/P15) against the greedy
+   implementation; the alignment-walk replacement
+   (`matchesNestingDotted`); RESOLUTION-342's narrowing claim
+   corrected; probes P14/P15 added to §3.
 
 Budget: ~1 production file + 2 test files, well under the 600-LOC
 alarm. If the review loop passes ~10 CodeRabbit rounds or the diff
