@@ -1489,18 +1489,28 @@ final class WildcardBindingUniverse {
     if (SourceMetadataScanner.hasModifier(annotations, "public")) {
       return true;
     }
-    // JLS 9.5 (the round-1 verification review's MAJOR-1 fold): a
-    // member type of an interface is implicitly public — the
-    // source text carries no keyword, so the ENCLOSING type's
-    // kind is the discriminator (the isInheritedIntoPackage
-    // precedent's own clause; cross-package access follows).
+    // JLS 9.5 (the round-1 verification review's MAJOR-1 fold, the
+    // bot's round-2 correction): a member type declared DIRECTLY
+    // in an interface is implicitly public — the INNERMOST
+    // enclosing type is the discriminator (a class nested in an
+    // interface is itself implicitly public, but ITS members
+    // follow the class's own modifiers: the bot's probe shape
+    // `interface I { class Outer { protected Base } }` still
+    // rejects `Outer.Base` cross-package; only the
+    // directly-interface-owned member is implicitly public).
+    SourceMetadataScannerState.TypeInfo immediateOwner = null;
     for (SourceMetadataScannerState.TypeInfo enclosing
         : SourceMetadataScanner.typeDeclarations(memberFile)) {
       if (enclosing.start() < member.start()
           && member.start() < enclosing.end()
-          && "interface".equals(enclosing.kind())) {
-        return true;
+          && (immediateOwner == null
+              || enclosing.start() > immediateOwner.start())) {
+        immediateOwner = enclosing;
       }
+    }
+    if (immediateOwner != null
+        && "interface".equals(immediateOwner.kind())) {
+      return true;
     }
     return memberFile.packageName().equals(occurrencePackage);
   }

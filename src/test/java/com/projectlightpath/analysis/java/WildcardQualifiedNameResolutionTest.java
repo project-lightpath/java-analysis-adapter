@@ -1173,6 +1173,78 @@ final class WildcardQualifiedNameResolutionTest {
     Assertions.assertFalse(sameResolution.abstain());
   }
 
+  /**
+   * R1-10 round-2 (the bot's probe shape): a protected member of a
+   * CLASS NESTED IN AN INTERFACE is NOT implicitly public — only
+   * members declared DIRECTLY in the interface are (JLS 9.5); the
+   * class's own modifiers govern its members, so the cross-package
+   * extends still errors at javac and the adapter abstains.
+   */
+  @Test
+  void tailProtectedInInterfaceNestedClassAbstains() throws IOException {
+    Path root = root("r2-interface-nested");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "  class Outer {\n"
+            + "    protected static class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.I.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r2-interface-nested", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "Outer.Base");
+    Assertions.assertTrue(resolution.abstain(),
+        "a protected member of a class nested in an interface is"
+            + " NOT implicitly public (only directly-interface-"
+            + " owned members are, JLS 9.5) — the innermost"
+            + " enclosing type is the discriminator; abstain");
+    Assertions.assertNull(resolution.resolved());
+  }
+
+  /**
+   * R1-10 round-2 CONTROL: a member declared DIRECTLY in an
+   * interface IS implicitly public (JLS 9.5) — the cross-package
+   * extends resolves.
+   */
+  @Test
+  void tailInterfaceOwnedMemberResolves() throws IOException {
+    Path root = root("r2-interface-owned");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "  class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.I;\n"
+            + "public class Usage extends I.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
+        "r2-interface-owned", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            scanner, file, "demo.Usage", "I.Base");
+    Assertions.assertFalse(resolution.abstain(),
+        "a member declared directly in an interface is implicitly"
+            + " public (JLS 9.5) — resolves cross-package");
+    Assertions.assertEquals("p.I$Base",
+        resolution.resolved() == null ? null
+            : resolution.resolved().declaredName());
+  }
+
   // ------------------------------------------------------------------
   // Q6 — the tail discipline.
   // ------------------------------------------------------------------

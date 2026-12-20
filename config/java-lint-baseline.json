@@ -198,8 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2d1338d92d88961f13646025f26d5dab3673dab33c765126784ab7c28b5e230e",
-        "rationale": "#321 round-1 verification fold refresh: the WBU class-CC entry (471, was the round-1 fold's 467) — the interface-enclosed clause joined qualifiedMemberAccessible; the merge-refresh pattern continues."
+        "fingerprint": "69589c89615f44030992ee13cfd38c22c853711a9a1d9b96e05c318c16259738",
+        "rationale": "#321 round-2 fold refresh: the WBU class-CC entry (474, was the verification fold's 471) — the innermost-enclosing-type discriminator joined the JLS 9.5 clause; the merge-refresh pattern continues."
       },
       {
         "classification": "maintainability",
@@ -218,8 +218,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "969798bfaf3373744b777beed432545af72ed84852a292c964f3ef72cae7c1a6",
-        "rationale": "#321 round-1 verification fold refresh: the WBU GodClass entry (WMC=471, was the round-1 fold's 467) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "1dc30df50d6702aef40ec470419a4a280a34d9e219d737d28ef1357a8dbf5e01",
+        "rationale": "#321 round-2 fold refresh: the WBU GodClass entry (WMC=474, was the verification fold's 471) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
       },
       {
         "classification": "maintainability",
