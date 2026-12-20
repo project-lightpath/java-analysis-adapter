@@ -698,6 +698,13 @@ final class WildcardSameCompilationUnitExtendsTest {
    * lexical channel: the walk clears and the arm's PROVEN stands
    * (born green on main; a guard applied at the resolution level
    * rather than inside the rung abstains and fails).
+   *
+   * <p>#363 item 13 (B4, issue-sanctioned edit): the resolved-identity
+   * assertion pins the SELECTION — the extends must bind
+   * demo.Top\$Outer (the nested own name), never other2.Outer (the
+   * import); a wrong selection changes the observable even though the
+   * member-free hierarchy would still clear to PROVEN (the verdict
+   * alone pins nothing about WHICH Base-family name won).
    */
   @Test
   void nestedOwnNameBypassesTheImportGuard() throws IOException {
@@ -727,6 +734,13 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " import guard never touches the lexical channel, the"
             + " member-free hierarchy clears, the arm's PROVEN"
             + " stands");
+    Assertions.assertEquals("demo.Top$Outer",
+        resolvedDeclaredName(scanner("ownname-guard-boundary", root),
+            file("ownname-guard-boundary", root, "demo.Top"),
+            "demo.Top$Outer$Usage", "Outer"),
+        "B4 (item 13): the extends binds the NESTED own name"
+            + " demo.Top$Outer — never the imported other2.Outer —"
+            + " a wrong selection changes the resolution identity");
   }
 
   /**
@@ -1578,10 +1592,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * is out of scope (the r4c-4 control). The rung 2b machinery
    * examines the ANNOTATION spelling, never the superclass spelling —
    * this guard closes that half at the resolution layer. Arms 1-3
-   * declare no top-level namesake (the abstention is the guard's
-   * observable; the pre-fix tree answered noneOf — the same-CU hit
-   * variant is the bot's reported shape and rides the identical
-   * branch).
+   * declare a same-CU top-level Base competitor (#363 item 18 / B7,
+   * issue-sanctioned edit): the guard's abstention is pinned AGAINST
+   * the same-CU hit — a wrong selection resolves demo.Base and
+   * changes the observable (javac still errors "unexpected type": the
+   * in-scope type parameter preempts the same-CU type too).
    */
   @Test
   void typeParameterShadowsSuperclassSpelling() throws IOException {
@@ -1593,12 +1608,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  class L<Base> extends Base {\n"
             + "    public String h(String r) { return r; }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(aRoot, "demo.Top", "demo.Top$L", "Base"),
         "(1) the occurrence level's OWN type parameter names the"
-            + " superclass spelling (javac: 'unexpected type') — the"
-            + " resolution abstains, never a rung hit");
+            + " superclass spelling (javac: 'unexpected type' — the tp"
+            + " preempts the same-CU Base too) — the resolution"
+            + " abstains over the same-CU competitor, never a rung"
+            + " hit");
 
     // (2) an enclosing METHOD's type parameter (a local class).
     Path bRoot = root("typeparam-method");
@@ -1610,12 +1630,16 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "      public String h(String r) { return r; }\n"
             + "    }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(bRoot, "demo.Top", "demo.Top$1L", "Base"),
         "(2) the enclosing METHOD's type parameter is in scope at the"
             + " local class's extends clause (javac: 'unexpected"
-            + " type') — the resolution abstains");
+            + " type' — the tp preempts the same-CU Base too) — the"
+            + " resolution abstains over the same-CU competitor");
 
     // (3) an enclosing CLASS's type parameter.
     Path cRoot = root("typeparam-class");
@@ -1630,12 +1654,16 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  class M extends Base {\n"
             + "    public String h(String r) { return r; }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(cRoot, "demo.Top", "demo.Top2$M", "Base"),
         "(3) the enclosing CLASS's type parameter is in scope at the"
-            + " nested extends clause (javac: 'unexpected type') —"
-            + " the resolution abstains");
+            + " nested extends clause (javac: 'unexpected type' — the"
+            + " tp preempts the same-CU Base too) — the resolution"
+            + " abstains over the same-CU competitor");
 
     // (4) the control — a type parameter in a DIFFERENT method is
     // out of scope; the rung's top-level hit flows.
