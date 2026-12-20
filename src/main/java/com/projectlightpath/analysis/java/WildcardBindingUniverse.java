@@ -568,6 +568,21 @@ final class WildcardBindingUniverse {
     if (!sealedPermitsOccurrence(scanner, file, level, resolved)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    // The #351 item-5 NON-SEALED gate: an occurrence carrying
+    // `non-sealed` over a superclass that is NOT sealed is
+    // error-typed (the R351-5 receipt: "non-sealed modifier not
+    // allowed here — does not have any sealed supertypes"). RESIDUAL
+    // (registered on #264): the check consults the EXTENDS target
+    // only — the legal `non-sealed class C extends OrdinaryBase
+    // implements SealedInterface` (non-sealed satisfied by a sealed
+    // superINTERFACE) over-declines; the implements clause is not
+    // parsed at this edge today.
+    if (extendingDeclarationIsNonSealed(file, level)
+        && !superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(resolved.file(),
+                resolved.declarationStart())))) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     // The DUPLICATE-member count (CodeRabbit round 10 on #349): the
     // positional check proves ownership, not uniqueness — duplicate
     // direct members of the name are an ambiguous declaration
@@ -1493,6 +1508,18 @@ final class WildcardBindingUniverse {
             superResolution.resolved())) {
       return TypeResolution.abstainOf();
     }
+    // The #351 item-5 NON-SEALED gate at the ENCLOSING edge: the
+    // enclosing level carrying `non-sealed` over a non-sealed
+    // superclass makes the enclosing hierarchy error-typed (the
+    // R351-5 receipt) — the inherited member is unverifiable. Same
+    // registered residual as the walk edge (the sealed-superinterface
+    // satisfaction is invisible at this edge).
+    if (extendingDeclarationIsNonSealed(file, enclosingDeclared)
+        && !superclassIsSealed(SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(superResolution.resolved().file(),
+                superResolution.resolved().declarationStart())))) {
+      return TypeResolution.abstainOf();
+    }
     ResolvedType resolved = superResolution.resolved();
     List<SourceMetadataScannerState.TypeInfo> members =
         directMembersOf(resolved.file(), resolved.declaredName(),
@@ -1918,9 +1945,17 @@ final class WildcardBindingUniverse {
 
   /** True when the header declares a sealed type (the modifier). */
   private static boolean superclassIsSealed(String superHeader) {
+    // The #351 item-5 hyphen-aware boundary (the R351-F7b receipt): a
+    // `-` before `sealed` blocks the match — the `sealed` inside
+    // `non-sealed` never reads as the modifier (a NON-sealed
+    // superclass is an ordinary superclass, not a sealed one). The
+    // space-separated `non - sealed` shape stays token-locally
+    // indistinguishable from a legal `sealed` — the registered #264
+    // residual (javac rejects the CU at parse; over-acceptance on
+    // javac-rejected source).
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
-            "(?<![\\p{javaJavaIdentifierPart}])sealed"
+            "(?<![\\p{javaJavaIdentifierPart}-])sealed"
                 + "(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(superHeader).find();
   }
@@ -1979,11 +2014,44 @@ final class WildcardBindingUniverse {
     String modifierWindow =
         SourceMetadataScanner.maskStringLiterals(
             declarationPrefix(file, declaration.start()));
+    // The #351 item-5 hyphen-aware boundary: a `-` before the
+    // modifier blocks the inner-`sealed` match — `xnon-sealed` never
+    // satisfies the gate (the whole-token `non-sealed` alternative
+    // still matches its own spelling). The `non - sealed` shape is
+    // the registered #264 token-local residual.
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
-            "(?<![\\p{L}\\p{N}])(final|sealed|non-sealed)"
-                + "(?![\\p{javaJavaIdentifierPart}])");
+            "(?<![\\p{javaJavaIdentifierPart}-])(final|sealed"
+                + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(modifierWindow).find();
+  }
+
+  /**
+   * True when the extending declaration carries the `non-sealed`
+   * modifier specifically (the #351 item-5 gate's occurrence-side
+   * probe, hyphen-aware: the whole token matches, the inner `sealed`
+   * never does). Unresolvable levels read as absent (fail-open here —
+   * the CALLER rejects only when the modifier IS present).
+   */
+  private static boolean extendingDeclarationIsNonSealed(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    SourceMetadataScannerState.TypeInfo declaration = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(level)) {
+        declaration = type;
+        break;
+      }
+    }
+    if (declaration == null) {
+      return false;
+    }
+    return java.util.regex.Pattern.compile(
+        "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(SourceMetadataScanner.maskStringLiterals(
+            declarationPrefix(file, declaration.start()))).find();
   }
 
   /**
@@ -2058,15 +2126,21 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.TypeInfo type) {
     String prefix = SourceMetadataScanner.maskStringLiterals(
         declarationPrefix(candidate, type.start()));
+    // The hyphen-aware boundary (the #351 item-5 sibling sweep,
+    // round-4 F6): a `-` before the modifier blocks the inner-`sealed`
+    // match — `xnon-sealed` never satisfies a gate; the whole-token
+    // `non-sealed` alternative still matches its own spelling. The
+    // `non - sealed` shape is the registered #264 token-local
+    // residual.
     if ("class".equals(type.kind())) {
       return java.util.regex.Pattern.compile(
-          "(?<![\\p{javaJavaIdentifierPart}])(final|sealed"
+          "(?<![\\p{javaJavaIdentifierPart}-])(final|sealed"
               + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
           .matcher(prefix).find();
     }
     if ("interface".equals(type.kind())) {
       return java.util.regex.Pattern.compile(
-          "(?<![\\p{javaJavaIdentifierPart}])(sealed"
+          "(?<![\\p{javaJavaIdentifierPart}-])(sealed"
               + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
           .matcher(prefix).find();
     }
