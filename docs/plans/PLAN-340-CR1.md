@@ -389,7 +389,10 @@ substantive-suffix control, use a declared `Produces\u0301` type instead
 of `ProducesX`." **Spec (Prompt):** same ("place it within
 `jakarta.inject` in K204").
 **Fix:** K198 Host198: `import jakarta.enterprise.inject.Pro\u200Cduces;`
-(ignorable INTERIOR of the final segment — valid Java per JLS 3.3);
+(ignorable INTERIOR of the final segment — valid Java; the
+stripping-equality is a javac-probed fact, not a JLS 3.3 rule — #357
+round-2 correction, fresh-eyes edge 5; PLAN-302's JLS 3.8 cite
+corrected the same way in this PR);
 Mid198: `import jakarta.enter\u200Cprise.inject.Produces;`; NegControl198
 control: declare `other/Produces\u0301.java` (real annotation type) and
 `import other.Produces\u0301;` — with R7's `\p{M}` widening the line is
@@ -397,8 +400,10 @@ CAPTURED, normalized with U+0301 intact → a DIFFERENT type → no veto →
 still admits through the wildcard (the substantive-suffix decline
 exercised at the Unicode boundary instead of via a letter suffix).
 K204 Host204: `import jakarta.inject\u200C.*;` (U+200C before the `.`
-— stripped by JLS 3.3, the on-demand body normalizes to
-`jakarta.inject.*`). Update the stale prose in the K198/K204 javadocs
+— stripped by the javac-probed ignorable normalization — the on-demand
+body normalizes to `jakarta.inject.*`; the "JLS 3.3" attribution above
+is corrected by the #357 round-2 fold: the equality is probed, not a
+chapter rule). Update the stale prose in the K198/K204 javadocs
 (the `\u200C`-after-`.` and `-after-*` shapes they describe are gone;
 the `@Injec` truncated-name control and the #300 receipted residual
 prose stay accurate — re-audit).
@@ -837,7 +842,8 @@ different JLS cell, unchanged).
 **Sibling sweep:** the INJECTION-marker wildcard path ALREADY consults
 same-package other-CU namesakes — `MintArbitration
 .arbitratedSimpleInjectAdmit` conjunct (d) (fact-cited: MintArbitration
-:182-187, added in #302 D1) — the producer wildcard path was the
+:182-187, added in #302 D1 — moved by the #340 CR4 extraction to
+`wildcardSimpleNameAdmitted` :229-235 @ 1cfc22a3, the current cite) — the producer wildcard path was the
 UNSYMMETRIC sibling; this fix restores symmetry through the same
 predicate (`samePackageTypeCandidates`), never a copy. `wildcardCdiImporter`
 has exactly one consumer (TextLayer12:347 — grep-verified). The
@@ -991,10 +997,17 @@ Findings (all folded):
    the first k351 draft's shared root shadowed its own net/Produces
    controls. Fold: k351e and k351f ride their OWN roots (the cell
    javadoc receipts it). Same class of finding in k353: the
-   `jakart\u200Ca` illegal-character source suppresses root-wide
-   end-to-end emission (probed: producerEvidenceOwners contains the
-   owner while the pipeline emits nothing) — k353u probes that
-   spelling at the helper level.
+   `jakart\u200Ca` spelling suppressed root-wide end-to-end emission on
+   the pre-fix tree (probed: producerEvidenceOwners contained the owner
+   while the pipeline emitted nothing) — k353u probes that spelling at
+   the helper level. [#357 round-2 correction, fresh-eyes finding 1:
+   the ORIGINAL "illegal-character source" attribution is REFUTED by
+   probe — under the pinned 17 the line parses cleanly and javac strips
+   the U+200C (the SAME identifier as `jakarta`; PLAN-302's own probed
+   claim in this PR). The OBSERVED suppression was real; its MECHANISM
+   is not identified by the docs — named residual. The fold's
+   conclusion (own-root fixtures for k351e/k351f/k353) and k353u's
+   helper-level pins stand unchanged.]
 2. **k352 fixture missing owner evidence (found by the RED run):** the
    member gate's producer-evidence arm serves NESTED owners only — a
    TOP-LEVEL producer-only owner is declined by the 4950954399 ruling

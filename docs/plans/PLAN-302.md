@@ -107,7 +107,11 @@ forbids); D2's gateway wiring consumes D3's supplier (definitionally
 incomplete before D3); and D1's conjunct (f) is only sound post-D5
 (pre-D5, `import other.\u200CInject;` is invisible → the arbiter
 vacuously ADMITS with marker — receipt the intermediate window only if
-the order is forced, never silently). The probe `import
+the order is forced, never silently). #357 round-2 note: in VALID
+input the finding-2 premise is carried by the LEGAL trailing twin
+`import other.Inject\u200C;` (captured under the current classes,
+normalizes to the foreign name, declines through conjunct (f)
+legitimately — see the Probes entry). The probe `import
 other.\u200CInject;` + `import jakarta.inject.*;` + `@Inject` → DECLINE
 (post-D5) joins the probe list. #357 round-2 note: this
 intermediate-window premise is #302-build history — the line is
@@ -435,12 +439,21 @@ cdiProducerAnnotation):
     has NO capture class to widen — it matches the literal keywords
     `(?:jakarta|javax)\s*\.\s*enterprise…` (TextLayer12:341-344). After
     `importsCdiProducer` is widened, `import
-    jakart\u200Ca.enterprise.inject.*;` (JLS 3.8: `jakart\u200Ca` is the
-    SAME identifier as `jakarta`) admits THERE while wildcardCdiImporter
+    jakart\u200Ca.enterprise.inject.*;` (javac-probed fact:
+    `jakart\u200Ca` normalizes to the SAME identifier as `jakarta`
+    after ignorable stripping — no single JLS chapter carries the
+    equality; the probe receipts govern) admits THERE while wildcardCdiImporter
     still misses it → `shadowed` under-fires → a false producer admit →
     false producerEvidenceOwners entry → false injection DEFINITE. The
     pair is widened TOGETHER: wildcardCdiImporter gets its own
     keyword-internal ignorable classes (or a normalized pre-scan), pinned
+    SUPERSEDED (#357 round-2, fresh-eyes edge 4): the literal-keyword
+    regex was DELETED in the #302 D5 build — wildcardCdiImporter is now
+    the tolerant parser's cdiWildcard flag (TextLayer05:105-119 @
+    1cfc22a3; the plan's own implementation record at the D5 section
+    receipts the deletion), so the consistency requirement above is the
+    PRE-D5 design record; the k353-family pins hold against the parser
+    pair that EXISTS
     by the probe `import jakart\u200Ca.enterprise.inject.*;` + top-level
     `Produces` + `@Produces` method → DECLINE. Sweep of the remaining
     literal-keyword matchers in the family:
@@ -461,13 +474,17 @@ cdiProducerAnnotation):
     jakarta.\u200Centerprise.inject.Produces;` (malformed → fail-closed
     decline). The LEGAL forms and their probed outcomes:
     `import other.Produces\u200C;` (trailing — captured, normalizes to
-    the foreign name, declines via conjunct (f));
+    the foreign name, declines through the PRODUCER arm's explicitOther
+    gate — importsCdiProducer's foreign-import veto, TextLayer05:37-43,
+    k197's receipts; NOT conjunct (f), which is the INJECTION arbiter's
+    veto over INJECTION_MARKERS only);
     `import jakarta.enterprise.inject.Produces\u200C;` (trailing —
     captured, normalizes to the canonical name, admits);
     `import jakarta.enter\u200Cprise.inject.Produces;` (mid-identifier —
     legal, normalizes to the canonical name, admits; k198's own shape);
-    `import jakarta.inject\u200C.*;` (mid-identifier on-demand — legal,
-    arms per its cell receipts; k204's own shape).
+    `import jakarta.inject\u200C.*;` (TAILED — U+200C before the `.`,
+    legal, arms per its cell receipts; k204IgnorableTailedWildcardImport
+    AdmitControl's own shape, R14's own precise phrasing).
 (ii) normalize-before-precedence — a per-site verification sweep with
     receipts: the three `CDI_PRODUCER_ANNOTATIONS.contains` sites on main
     are ALREADY normalize-covered (TextLayer05:37-38 capture-then-normalize;
@@ -560,7 +577,9 @@ receipted at the D4 section).
   expectation), `import other.ProducesX;` (wildcard admits),
   `import café.Produces;` (walk-local arm),
   `import jakart\u200Ca.enterprise.inject.*;` + top-level `Produces` +
-  `@Produces` method (DECLINE — the wildcardCdiImporter consistency pin,
+  `@Produces` method (DECLINE — the wildcardCdiImporter consistency pin;
+  #357 round-2: the pin now holds against the POST-D5 parser pair — the
+  tolerant TextLayer05 parser, not the deleted literal-keyword regex,
   REVIEW_302_3 finding 2),
   `import static x.Inject.REGION;` + wildcard + `@Inject` (ADMIT — vacuous,
   conjunct (e) cell), `import static x.Outer.Inject;` (DECLINE — the
