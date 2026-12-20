@@ -3170,4 +3170,121 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " (pre-fix: the clause routes to the inferred branch"
             + " and admits the unlisted sibling)");
   }
+
+  /**
+   * Cell 29 — the #351 item-14 family: QUALIFIED MEMBER permits
+   * entries resolve by declaration identity (the round-4 seven-cell
+   * probe matrix). Pre-fix the resolution arm is gated on
+   * {@code entry.indexOf('.') < 0} — a qualified member entry
+   * (`permits demo.Top.Usage`) resolves NO candidate and the r13-b
+   * rejection abstains a LEGAL hierarchy (the over-decline); the
+   * admission arm's flat {@code replace('$','.')} reading conflates a
+   * literal-{@code $} top-level with a member join. The two-form
+   * matcher: for every qualified entry, the candidate matches iff
+   * the entry equals the candidate's DOTTED FORM (nesting joins
+   * become dots, literal {@code $} preserved) or that form minus its
+   * package prefix (the package-relative spelling).
+   */
+  @Test
+  void qualifiedMemberPermitsEntriesResolveByIdentity() throws IOException {
+    // (1) the flip (P1): `permits demo.Top.Usage` naming a real
+    // member — pre-fix UNPROVABLE (over-declined), post-fix
+    // SHADOWED.
+    Path root = root("permits-qualified-member");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-qualified-member", root, "demo.Top$Usage", "Path")
+            .verdict(),
+        "(1) the FQN member entry is LEGAL (the R351-A7a-positive"
+            + " receipt) — the dotted-form matcher resolves the"
+            + " member candidate (pre-fix: the qualified-member arm"
+            + " is gated on indexOf('.') and the r13-b rejection"
+            + " abstains the legal hierarchy)");
+
+    // (2) the package-relative flip (P2): `permits Top.Usage` —
+    // same shape without the package prefix, also legal.
+    Path relativeRoot = root("permits-package-relative-member");
+    write(relativeRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-package-relative-member", relativeRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(2) the package-relative member entry is LEGAL (the"
+            + " R351-A7c receipt) — the dotted form minus its package"
+            + " prefix matches (a FQN-only matcher fails this arm)");
+
+    // (3) the literal-$ negative (P3): a dotted entry never names a
+    // literal-$ top-level — javac rejects the shape.
+    Path dollarRoot = root("permits-qualified-literal-dollar");
+    write(dollarRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Top$Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Top.Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-qualified-literal-dollar", dollarRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(3) the dotted entry NEVER names the literal-$ top-level"
+            + " (the R351-A7a receipt: javac rejects every shape) —"
+            + " the dotted form preserves the literal $ and never"
+            + " matches (a flat replace('\u0024','.') matcher ADMITS"
+            + " it and fails this arm)");
+
+    // (4) the source-$ negative (P4): a $-spelled entry never names
+    // a member — javac: "cannot find symbol".
+    Path sourceDollarRoot = root("permits-source-dollar-member");
+    write(sourceDollarRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits demo.Top$Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-source-dollar-member", sourceDollarRoot,
+            "demo.Top$Usage", "Path").verdict(),
+        "(4) a $-spelled entry never names a member (the R351-A7b"
+            + " receipt: \"cannot find symbol\") — the member's dotted"
+            + " form carries no $ and never matches");
+  }
 }
