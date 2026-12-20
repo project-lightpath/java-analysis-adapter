@@ -5545,4 +5545,125 @@ final class WildcardSameCompilationUnitExtendsTest {
         "a `case` token inside a comment is stripped — never a label;"
             + " the same-group occurrence stays in scope");
   }
+
+  /**
+   * Cell 47 — #351 item 12 / B3: the cyclic-pair guard before the
+   * enclosing member hit. The walk edge already applies
+   * {@code cyclicPairWithOccurrence} before its member consult (the
+   * 4-before-4b order, the r6-1 receipt); the ENCLOSING edge
+   * ({@code enclosingInheritedScopeType}) did not — a Top { Outer
+   * extends Usage; Usage extends Outer } cycle is error-typed
+   * ("cyclic inheritance involving Top.Outer", the R351-12 receipt),
+   * yet the pre-fix enclosing consult resolved the cyclic superclass
+   * and FABRICATED the inherited-member hit in the adapter channel
+   * (a false DEFINITE binding for a level enclosed by Outer). Post-fix
+   * the guard runs after the superclass resolution and BEFORE
+   * {@code edgeKindPermitsAdmit} and the member consult (mirroring
+   * the walk edge's 539→549 order). Arms 1-2 are the born-green SEAM
+   * regression pins (the walk-edge guard already abstains the direct
+   * pair there — probe-verified pre-fix); arms 3-4 are the
+   * adapter-channel RED flip and its acyclic control.
+   */
+  @Test
+  void enclosingEdgeCyclicGuardPrecedesTheMemberHit() throws IOException {
+    // (1) born-green seam pin: the direct cyclic pair — the walk-edge
+    // guard already abstains (the interleaved consult's inherited(i)
+    // runs levelInheritedVerdict with the guard).
+    Path cyclicRoot = root("enclosing-cyclic");
+    write(cyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage extends Outer {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("enclosing-cyclic", cyclicRoot, "demo.Top$Outer$Deep", "Path")
+            .verdict(),
+        "the cyclic Top{Outer extends Usage; Usage extends Outer} pair"
+            + " is error-typed (R351-12) — the walk-edge guard already"
+            + " abstains the direct pair at the seam (born-green pin)");
+
+    // (2) the acyclic control: Usage does NOT extend back — the
+    // inherited member through Outer is javac-legal and stays
+    // SHADOWED (an over-broad guard would over-decline it).
+    Path acyclicRoot = root("enclosing-acyclic");
+    write(acyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("enclosing-acyclic", acyclicRoot, "demo.Top$Outer$Deep",
+            "Path").verdict(),
+        "the acyclic control: Usage's member Path is legally inherited"
+            + " into Outer's scope — Deep's occurrence stays SHADOWED"
+            + " (the guard must not over-decline legal hierarchies)");
+
+    // (3) RED (adapter channel): the enclosing consult resolves the
+    // CYCLIC superclass and fabricates the member hit —
+    // demo.Top$Usage$M over "cyclic inheritance involving Top.Outer".
+    Path adapterCyclicRoot = root("enclosing-cyclic-adapter");
+    write(adapterCyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "  }\n"
+            + "  class Usage extends Outer {\n"
+            + "    class M {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(adapterCyclicRoot, "demo.Top", "demo.Top$Outer", "M"),
+        "B3 (item 12): the enclosing-edge consult resolves the CYCLIC"
+            + " superclass (Usage extends Outer, R351-12) and must"
+            + " ABSTAIN before the member hit — the pre-fix tree"
+            + " fabricated the demo.Top$Usage$M binding over the"
+            + " error-typed cycle (a false DEFINITE)");
+
+    // (4) the adapter-channel acyclic control: without the
+    // back-edge the inherited member resolves — the guard must not
+    // over-decline it.
+    Path adapterAcyclicRoot = root("enclosing-acyclic-adapter");
+    write(adapterAcyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "  }\n"
+            + "  class Usage {\n"
+            + "    class M {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Top$Usage$M",
+        resolvedDeclaredName(
+            scanner("enclosing-acyclic-adapter", adapterAcyclicRoot),
+            file("enclosing-acyclic-adapter", adapterAcyclicRoot,
+                "demo.Top"),
+            "demo.Top$Outer", "M"),
+        "the acyclic control: the inherited member"
+            + " demo.Top$Usage$M resolves through Outer's legal"
+            + " superclass — the guard must not over-decline it");
+  }
 }
