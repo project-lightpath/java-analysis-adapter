@@ -2970,4 +2970,204 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " `non-sealed` (the leak abstains this legal shape and"
             + " fails this arm)");
   }
+
+  /**
+   * Cell 28 — the #351 item-1 family: a permits-omitting sealed type
+   * infers its permitted subclasses from the same-CU CANONICAL direct
+   * subtypes (JLS 8.1.6/9.1.3) — EVERY one must carry the required
+   * modifier and the pairing must be kind-legal. Receipts: R351-1
+   * (plain class sibling beside a valid final Usage errors on the
+   * SIBLING), R351-1b (a plain IMPLEMENTOR of a permits-omitting
+   * sealed interface), R351-F2 (a local — or anonymous-body —
+   * subclass errors regardless of modifier: "local classes must not
+   * extend sealed classes"), R351-F5 (a kind-inadmissible sibling:
+   * "interface expected here"), R351-F3 (record/enum siblings are
+   * implicit-final and legal with NO modifier), and the round-4 F5
+   * divergence (a comment-separated REAL explicit clause never routes
+   * to the inferred branch over an unlisted sibling).
+   */
+  @Test
+  void inferredPermitsValidateEverySameCuSubtype() throws IOException {
+    // (1) the flip (R351-1): a PLAIN sibling beside a valid final
+    // Usage — pre-fix only the occurrence is validated.
+    Path root = root("inferred-plain-sibling");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-plain-sibling", root, "demo.Usage", "Path")
+            .verdict(),
+        "(1) a plain same-CU sibling of a permits-omitting sealed Base"
+            + " is error-typed (the R351-1 receipt errors on OTHER)"
+            + " — the inferred-permits sweep validates EVERY canonical"
+            + " direct subclass (pre-fix: only the occurrence is"
+            + " checked and the walk mints SHADOWED)");
+
+    // (2) the all-modifiers control: the sweep never over-rejects.
+    Path controlRoot = root("inferred-all-modifiers");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("inferred-all-modifiers", controlRoot, "demo.Usage",
+            "Path").verdict(),
+        "(2) the all-modifiers control: every subclass carries a"
+            + " modifier — the sweep keeps the SHADOWED verdict (an"
+            + " over-broad sweep fails this arm)");
+
+    // (3) the sealed-INTERFACE analog (R351-1b): a plain IMPLEMENTOR
+    // sibling errors the same way.
+    Path ifaceRoot = root("inferred-plain-implementor");
+    write(ifaceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Other implements Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-plain-implementor", ifaceRoot, "demo.Usage",
+            "Path").verdict(),
+        "(3) a plain IMPLEMENTOR of a permits-omitting sealed"
+            + " interface is error-typed (the R351-1b receipt) — the"
+            + " sweep covers the implements clause for interface"
+            + " superclasses");
+
+    // (4) the record-sibling control (R351-F3): implicit final is
+    // legal with NO modifier.
+    Path recordRoot = root("inferred-record-sibling");
+    write(recordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public non-sealed interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "record Other() implements Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("inferred-record-sibling", recordRoot, "demo.Usage",
+            "Path").verdict(),
+        "(4) the record-sibling control: implicit final satisfies the"
+            + " modifier requirement (the R351-F3 receipt compiles)"
+            + " — the sweep exempts record/enum kinds (a"
+            + " modifier-requiring sweep fails this arm)");
+
+    // (5) the kind-inadmissible sibling (R351-F5): a non-sealed
+    // INTERFACE extending a sealed CLASS errors both ways.
+    Path kindRoot = root("inferred-kind-inadmissible");
+    write(kindRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "non-sealed interface Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-kind-inadmissible", kindRoot, "demo.Usage",
+            "Path").verdict(),
+        "(5) a kind-inadmissible sibling (an interface extending a"
+            + " sealed CLASS — the R351-F5 receipt: \"interface"
+            + " expected here\" + \"invalid permits clause\") errors"
+            + " the CU even with the modifier present — the sweep is"
+            + " kind-aware in BOTH directions");
+
+    // (6) the local-sibling arm (R351-F2): a LOCAL subclass errors
+    // regardless of modifier ("local classes must not extend sealed
+    // classes").
+    Path localRoot = root("inferred-local-sibling");
+    write(localRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Holder {\n"
+            + "  void m() {\n"
+            + "    final class Other extends Base {}\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-local-sibling", localRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(6) a LOCAL subclass of a permits-omitting sealed class is"
+            + " error-typed regardless of modifier (the R351-F2"
+            + " receipt: \"local classes must not extend sealed"
+            + " classes\") — the sweep flips on it, never excludes it");
+
+    // (7) the comment-routing divergence (round-4 F5): a REAL
+    // comment-separated explicit clause routes through the EXPLICIT
+    // branch — an unlisted modifier-carrying sibling rejects.
+    Path divergenceRoot = root("inferred-comment-divergence");
+    write(divergenceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits /* c */ Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Other extends Base {}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("inferred-comment-divergence", divergenceRoot,
+            "demo.Usage", "Path").verdict(),
+        "(7) the comment-separated clause is EXPLICIT — the unlisted"
+            + " Other is javac-rejected (\"class is not allowed to"
+            + " extend sealed class\") — never inferred-permitted"
+            + " (pre-fix: the clause routes to the inferred branch"
+            + " and admits the unlisted sibling)");
+  }
 }
