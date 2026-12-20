@@ -277,6 +277,97 @@ final class QualifiedDeclaredTypeCandidatesTest {
   }
 
   // ------------------------------------------------------------------
+  // CR-1 CELLS (CodeRabbit round 1, PR #364; probes P14/P15)
+  // ------------------------------------------------------------------
+
+  /**
+   * CR1 (RED against the greedy canonical form): an unrelated
+   * prefix-declared namesake coexisting with a nested member whose
+   * own simple name carries a literal `$` (P14: the pair is legal;
+   * P14b: javac RESOLVES the canonical spelling; P15: the greedy
+   * form's `demo.Outer.He.llo` does not exist). The greedy form
+   * converts BOTH `$`s (the second `$`'s prefix `demo.Outer$He` is
+   * declared) and declines the canonical spelling — an
+   * admit-direction regression versus HEAD's arm-2 target-side
+   * conversion. The alignment walk joins only the first `$` and
+   * keeps the nested name's literal `$`.
+   */
+  @Test
+  void unrelatedPrefixNamesakeDoesNotBreakCanonicalNestingMatch() {
+    assertEquals(List.of("demo.Outer$He$llo"),
+        candidates("demo.Outer.He$llo", "demo",
+            "demo.Outer", "demo.Outer$He$llo", "demo.Outer$He"),
+        "CR1: the canonical spelling demo.Outer.He$llo resolves the nested"
+            + " demo.Outer$He$llo even when the unrelated top-level"
+            + " demo.Outer$He is declared (P14b: javac resolves the"
+            + " spelling; the greedy form over-converts to"
+            + " demo.Outer.He.llo, which javac rejects — P15)");
+  }
+
+  /**
+   * CR1 new-match pin (absent at pre-fix HEAD, green under both the
+   * greedy form and the walk): a CROSS-package arm-1 match — the
+   * first cell whose file package is not the spelling's prefix. The
+   * dotted spelling of a nested member with a literal-`$` simple
+   * name resolves; HEAD's blanket replace destroyed it (CodeRabbit
+   * thread 4993760588; javac-correct per P12).
+   */
+  @Test
+  void crossPackageDottedSpellingOfLiteralDollarNestedNameMatches() {
+    assertEquals(List.of("other.Outer$He$llo"),
+        candidates("other.Outer.He$llo", "demo",
+            "other.Outer", "other.Outer$He$llo"),
+        "CR1-new-match: the cross-package spelling other.Outer.He$llo"
+            + " resolves the nested other.Outer$He$llo — a javac-correct"
+            + " match (P12) that HEAD's blanket replace destroyed");
+  }
+
+  /**
+   * R4 residual pin (#358 item 9, asserted like R2): a cross-package
+   * R2-namesake chain — `x.M$N` is a top-level literal-`$` namesake
+   * of a nested N that does not exist — makes the javac-rejected
+   * spelling `x.M.N.Hi$lo` resolve `x.M$N$Hi$lo`. String-level
+   * discrimination is impossible (the namesake renders identically
+   * to a genuine nesting prefix); every converted `$` still requires
+   * a declared prefix, bounding the corner to the full R2-chain
+   * coexistence. Registered in #358; needs the structured declared
+   * set.
+   */
+  @Test
+  void crossPackageR2NamesakeChainResidualStaysMatched() {
+    assertEquals(List.of("x.M$N$Hi$lo"),
+        candidates("x.M.N.Hi$lo", "usage",
+            "x.M", "x.M$N", "x.M$N$Hi$lo"),
+        "R4: the cross-package namesake-chain spelling x.M.N.Hi$lo"
+            + " resolves x.M$N$Hi$lo — the javac-rejected residual is"
+            + " bounded by the R2 namesake condition and registered in"
+            + " #358 (needs a structured declared set)");
+  }
+
+  /**
+   * CR1 boundary companion: a candidate dot can never align with a
+   * target `$` — the walk fails positionally (L4's constraint now
+   * enforced per-position rather than by form equality). The target
+   * `p$Q.Inner` names a literal-`$` package `p$Q`; the candidate
+   * `p.Q$Inner` (package `p.Q`, nested `Outer`-style join) cannot
+   * reach it because a `.` never converts to a `$`.
+   */
+  @Test
+  void positionalDotAgainstTargetDollarNeverMatches() {
+    assertEquals(List.of(),
+        candidates("p$Q.Inner", "demo", "p.Q", "p.Q$Inner"),
+        "CR1-boundary: a candidate '.' never converts to the target's"
+            + " literal $ — the walk fails at the mismatching position");
+    assertEquals(List.of(),
+        candidates("demo.Outer.Inner.Tails", "demo",
+            "demo.Outer", "demo.Outer$Inner", "demo.Outer$Inner$Tail"),
+        "CR1-boundary-length: a length mismatch fails before any"
+            + " alignment is attempted (the fast path — $ and . are both"
+            + " one character, so a converted join preserves length and"
+            + " only a genuinely different spelling mismatches)");
+  }
+
+  // ------------------------------------------------------------------
   // RESIDUAL PINS — anchor the documented residuals to #358
   // ------------------------------------------------------------------
 
