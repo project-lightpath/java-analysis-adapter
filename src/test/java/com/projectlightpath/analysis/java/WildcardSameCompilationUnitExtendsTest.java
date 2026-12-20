@@ -3294,4 +3294,109 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " receipt: \"cannot find symbol\") — the member's dotted"
             + " form carries no $ and never matches");
   }
+
+  /**
+   * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
+   * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
+   * occurrence's SIMPLE NAME against the superclass's extends names
+   * — a same-file back-edge naming a DIFFERENT same-named type (an
+   * imported one) abstains a LEGAL hierarchy (the over-decline). The
+   * identity consult: only a name matching the occurrence's simple
+   * name triggers resolution (the mass-over-decline trap — every
+   * OTHER back-edge name stays not-cyclic); a matching name resolves
+   * through the same full-universe consult, and the hit's
+   * declaration identity compares against the occurrence's; an
+   * abstaining/unresolvable matching name fails CLOSED (the
+   * R351-A8b receipt: javac errors the unresolvable shape).
+   */
+  @Test
+  void cyclicBackEdgeComparesDeclarationIdentities() throws IOException {
+    // (1) the flip (R351-A8): Base's back-edge `extends Usage` binds
+    // the IMPORTED imp.Usage — legal, non-cyclic; pre-fix the name
+    // compare abstains it.
+    Path root = root("cyclic-imported-back-edge");
+    write(root, "imp/Usage.java",
+        "package imp;\n"
+            + "public class Usage {}\n");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  class Outer {\n"
+            + "    final class Usage extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base extends Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cyclic-imported-back-edge", root,
+            "demo.Top$Outer$Usage", "Path").verdict(),
+        "(1) the back-edge name binds the IMPORTED imp.Usage (the"
+            + " R351-A8 receipt: javac compiles — no cycle with the"
+            + " nested occurrence) — the identity consult resolves it"
+            + " to a DIFFERENT declaration and continues (pre-fix:"
+            + " the simple-name compare abstains the legal hierarchy)");
+
+    // (2) the genuine-cycle regression pin (R351-A8c): the back-edge
+    // resolves to the occurrence itself — UNPROVABLE both trees.
+    Path cycleRoot = root("cyclic-genuine-pair");
+    write(cycleRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\")"
+            + " public final class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-genuine-pair", cycleRoot, "demo.Usage", "Path")
+            .verdict(),
+        "(2) the genuine pair (Base extends the same-CU Usage) is"
+            + " error-typed (the R351-A8c receipt: \"cyclic"
+            + " inheritance involving demo.Usage\") — the identity"
+            + " consult resolves the back-edge to the OCCURRENCE"
+            + " declaration and abstains (a name-only regression"
+            + " fails this arm)");
+
+    // (3) the unresolvable-back-edge fail-closed pin: no import, no
+    // same-CU top-level namesake — the matching name cannot resolve
+    // and the guard fails CLOSED (never a guessed not-cyclic).
+    Path unresolvableRoot = root("cyclic-unresolvable-back-edge");
+    write(unresolvableRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  class Outer {\n"
+            + "    final class Usage extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base extends Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-unresolvable-back-edge", unresolvableRoot,
+            "demo.Top$Outer$Usage", "Path").verdict(),
+        "(3) the matching back-edge name that cannot resolve fails"
+            + " CLOSED — javac errors the shape (\"cannot find"
+            + " symbol\"), and the guard abstains over the"
+            + " unestablishable identity (a not-cyclic guess mints a"
+            + " false DEFINITE and fails this arm)");
+  }
 }
