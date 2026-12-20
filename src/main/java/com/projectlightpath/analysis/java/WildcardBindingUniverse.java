@@ -2173,27 +2173,54 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(file, type.start())));
-    boolean superIsInterface = "interface".equals(superKind);
     if ("interface".equals(type.kind())) {
-      if (namesInClause(header, "extends", superSimpleName,
-          superDotted)) {
-        return superIsInterface
-            ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
-      }
-      // An interface sibling with an implements clause is javac
-      // parse-illegal ("'{' expected", the e1 receipt) — a naming in
-      // it flips the CU, never skips (the implementation round's
-      // LOW-12 fix: the NONE return over-accepted the error shape).
-      return namesInClause(header, "implements", superSimpleName,
-          superDotted) ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
+      return interfaceSiblingNaming(header,
+          "interface".equals(superKind), superSimpleName, superDotted);
     }
-    if (!"class".equals(type.kind())
-        && !"record".equals(type.kind())
-        && !"enum".equals(type.kind())) {
-      return SiblingNaming.NONE;
+    if ("class".equals(type.kind())) {
+      return classSiblingNaming(header, "interface".equals(superKind),
+          false, superSimpleName, superDotted);
     }
-    boolean implicitFinal =
-        "record".equals(type.kind()) || "enum".equals(type.kind());
+    if ("record".equals(type.kind()) || "enum".equals(type.kind())) {
+      return classSiblingNaming(header, "interface".equals(superKind),
+          true, superSimpleName, superDotted);
+    }
+    return SiblingNaming.NONE;
+  }
+
+  /**
+   * The INTERFACE sibling arm of the kind pairing: an extends
+   * naming is LEGAL over an interface superclass, ILLEGAL over a
+   * class one ("interface expected here", the R351-F5 receipt); an
+   * implements naming is javac parse-illegal ("'{' expected", the
+   * e1 receipt) and flips regardless.
+   */
+  private static SiblingNaming interfaceSiblingNaming(String header,
+      boolean superIsInterface, String superSimpleName,
+      String superDotted) {
+    if (namesInClause(header, "extends", superSimpleName, superDotted)) {
+      return superIsInterface
+          ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
+    }
+    if (namesInClause(header, "implements", superSimpleName,
+        superDotted)) {
+      return SiblingNaming.ILLEGAL;
+    }
+    return SiblingNaming.NONE;
+  }
+
+  /**
+   * The CLASS/RECORD/ENUM sibling arm of the kind pairing: over an
+   * interface superclass the implements naming is LEGAL and the
+   * extends naming ILLEGAL ("no interface expected here"); over a
+   * class superclass the extends naming is LEGAL (the implicit-final
+   * kinds cannot extend a class at all — javac parse error — so
+   * theirs is ILLEGAL) and the implements naming ILLEGAL (the
+   * R351-F4a/b receipts).
+   */
+  private static SiblingNaming classSiblingNaming(String header,
+      boolean superIsInterface, boolean implicitFinal,
+      String superSimpleName, String superDotted) {
     if (superIsInterface) {
       if (namesInClause(header, "extends", superSimpleName,
           superDotted)) {
