@@ -103,14 +103,17 @@ never consult it (a hit is a hit, GROUP D)."
   exist for the static family, but there is NO ladder-grade scan
   of TYPE-IMPORT-ON-DEMAND packages. The only extractor is the
   LEGACY `SourceMetadataScannerTextLayer06
-  .extractOnDemandImportPackages` (different grammar: `\\bimport`
-  word-boundary anchor, non-possessive tail classes, mixed
-  `\\s*\\.\\s*` handling, `{0,64}` iteration cap) consumed by
-  `entryDecline`'s canonical-package check and TextLayer09 —
-  byte-identical legacy lanes that this tier must NOT touch. The
-  #321 body assigns the ladder's on-demand package extraction to
-  this tier (the round-21 fold-1 regex discipline: the WHOLE dotted
-  package captured).
+  .extractOnDemandImportPackages` (possessive throughout per
+  REVIEW_300_01, but a DIFFERENT grammar family: the
+  `\bimport\s+` word-boundary anchor has NO static-form exclusion —
+  `import static P.*;` captures a bogus `static.P` package — and
+  its `{0,64}` tail cap and `\\w.*` classes differ from the
+  ladder's identifier classes) consumed by `entryDecline`'s
+  canonical-package check and TextLayer09 — byte-identical legacy
+  lanes that this tier must NOT touch. The #321 body assigns the
+  ladder's on-demand package extraction to this tier (the
+  round-21 fold-1 regex discipline: the WHOLE dotted package
+  captured).
 - **Rung 6's landed arm**: `WildcardBindingSuppliers
   .staticOnDemandSupplierReasons` (the `import static P.*;`
   consult) with the accessibility gate
@@ -160,14 +163,30 @@ on-demand tail. Captures:
 - deduplicated, whitespace stripped from the capture.
 
 The legacy extractor stays byte-identical for its own lanes; the
-ladder's consults consume ONLY the new view. (A same-spelling
-cross-check cell pins the two views agree on the simple shapes the
-entry gate depends on — defense-in-depth, no legacy edit.)
+ladder's consults consume ONLY the new view. Cross-check
+discipline (the review round-1 m8 fold): the two views AGREE on
+the non-static shapes (that agreement is pinned by a cell —
+defense-in-depth for the `entryDecline` consumption, no legacy
+edit), and they DELIBERATELY DIVERGE on the static form (the
+legacy `static.P` pseudo-package capture is pinned as the
+legacy lane's own receipted behavior, not copied).
 
 ### 2.2 The head qualification (`qualifiedSpellingResolution`, replacing the arm-(i) abstain)
 
 `fullUniverseTypeFileInner`'s `indexOf('.') >= 0` early abstain is
-replaced by a qualified-resolution path, JLS 6.5.2:
+replaced by a qualified-resolution path, JLS 6.5.2. The
+LOAD-BEARING propagation rule (the review round-1 M2 fold): the
+`TypeResolution` tri-state is honored at EVERY stage boundary —
+only `noneOf()` (a provable miss) proceeds to the next stage;
+**any `abstainOf()` TERMINATES the whole qualified resolution as
+`abstainOf()`**, never falling through. An abstaining head (an
+unparseable clause, a malformed static import, an UNKNOWN kind
+consult, a same-package ambiguity, a declared-binary head, a
+duplicate candidate set, an UNREADABLE probe) means the site
+cannot be proven error-free — a later package-reading HIT over it
+would mint a binding on a javac-error-typed site (the primary bug
+class). A cell pins the head-abstain-short-circuit shape
+explicitly.
 
 **(a) The HEAD resolves as a TYPE in scope, standard precedence.**
 Split the spelling at the FIRST dot: head + tail. Resolve the head
@@ -181,11 +200,14 @@ AMBIGUITY abstains — two same-package heads in different files is
 javac-ambiguous). Reuse is by the EXISTING method bodies
 (`fullUniverseTypeFileInner`'s own rungs parameterized on the
 HEAD), not a copy — the recursion guard keying
-`(file, level, spelling)` already bounds a nested consult.
+`(file, level, spelling)` already bounds a nested consult; the
+head consult enters with the HEAD spelling, so a cyclic
+`A extends A.B` shape self-guards.
 
-**(b) The TYPE-IMPORT-ON-DEMAND head candidates.** If the in-scope
-ladder misses the head, every on-demand package (the §2.1 view)
-that holds a TOP-LEVEL type named head is a candidate — resolved
+**(b) The TYPE-IMPORT-ON-DEMAND head candidates.** If (a) is
+`noneOf()` (a provable miss — NOT an abstention, per the
+propagation rule), every on-demand package (the §2.1 view) that
+holds a TOP-LEVEL type named head is a candidate — resolved
 against the declared universe by `resolveDotted(pkg + "." + head)`
 with the accessibility gate (JLS 6.6.1/7.5.1: a package-private
 head cross-package errors the CU — the P-k22 gate reused, WIDENED
@@ -193,21 +215,24 @@ to the head consult). Multiple DISTINCT candidate declarations ⇒
 ABSTAIN (javac ambiguity — R21-5); a declared-binary-only head
 (the package resolves, the type exists only as a classfile) ⇒
 ABSTAIN as PRESENT-BUT-UNENUMERABLE (the tail cannot be walked);
-an UNREADABLE binary probe ⇒ ABSTAIN (R10-7 — never prove).
+an UNREADABLE binary probe ⇒ ABSTAIN (R10-7 — never prove). All
+three are TERMINAL abstentions (the propagation rule).
 
-**(c) The PACKAGE reading.** If the head is not a type in scope,
+**(c) The PACKAGE reading.** If (a) and (b) are both `noneOf()`,
 the spelling may be package-qualified: resolve the FULL dotted
 spelling against the declared universe (`resolveDotted` — the
-`$`-form discipline: package verbatim, only nesting joins convert).
-JLS 6.5.2: a TYPE head beats a package reading, so (c) runs only
-after (a)/(b) miss. Duplicate full spellings ⇒ ABSTAIN before any
-binary consult (R19-1). A declared-universe miss falls to the
-BINARY tri-state: a FOUND binary type matching the full spelling ⇒
-ABSTAIN as present-but-unenumerable (its member tail cannot be
-walked from a classfile at this tier); UNREADABLE ⇒ ABSTAIN
-(R10-7); confirmed ABSENT ⇒ `noneOf()` (the miss is provable under
-a healthy universe — the health gate is consulted for the
-ABSENT-derived verdicts exactly as rung 3's M-2 discipline).
+`$`-form discipline: package verbatim, only nesting joins
+convert). JLS 6.5.2: a TYPE head beats a package reading, so (c)
+runs only after (a)/(b) miss cleanly. Duplicate full spellings ⇒
+ABSTAIN before any binary consult (R19-1). A declared-universe
+miss falls to the BINARY tri-state: a FOUND binary type matching
+the full spelling ⇒ ABSTAIN as present-but-unenumerable (its
+member tail cannot be walked from a classfile at this tier);
+UNREADABLE ⇒ ABSTAIN (R10-7); confirmed ABSENT ⇒ `noneOf()` (the
+miss is provable under a healthy universe — the health gate is
+consulted for the ABSENT-derived verdicts exactly as rung 3's M-2
+discipline; an unhealthy universe turns the provable miss into an
+ABSTAIN).
 
 **(d) The TAIL walk.** Given a resolved head declaration, each tail
 segment must name a DIRECT member type of the previous level —
@@ -242,28 +267,49 @@ After T-5's `static_on_demand_supplier` collection, at the same
 abstention-guard position, `WildcardBindingSuppliers` gains:
 
 - **the TYPE-ON-DEMAND consult** (`import p.Outer.*;` — JLS
-  7.5.1's static-free twin): one
-  `on_demand_type_supplier:<p.Outer>` reason per prefix whose
-  base type supplies (or may supply) the simple name as a type —
-  the SAME member/inherited enumeration machinery as the static
-  arm (`onDemandSupplierPresent`'s consult, re-anchored on the
-  non-static prefix), minus the `staticEligible` gate (JLS 7.5.1
-  imports member types regardless of staticness), keeping the
-  accessibility gate and the determinate declared-member cut.
-- **the PACKAGE-ON-DEMAND consult** (`import p.*;` — every
-  on-demand package OTHER than the canonical's own, from the §2.1
-  view): a DECLARED top-level type of the simple name in such a
-  package ⇒ `on_demand_package_supplier:<p>`; a declared-binary
-  hit ⇒ the same reason (present-but-unenumerable is still a
-  supplier — javac would bind it ambiguously against the canonical
-  wildcard); an UNREADABLE probe ⇒ the reason (R10-7 — abstain,
-  never prove); confirmed ABSENT everywhere ⇒ nothing collected.
-  Duplicate on-demand prefixes (two packages both supplying) ⇒
-  the reasons collect for BOTH (the ambiguity is javac's, the
-  abstention rides the marker).
-- **the binary tri-state**: both consults consume
-  `WildcardBinaryLookup`'s tri-state directly; no new binary
-  machinery.
+  **7.5.2** type-import-on-demand, the review round-1 M7
+  correction): one `on_demand_type_supplier:<p.Outer>` reason per
+  prefix whose base type supplies (or may supply) the simple name
+  as a type — the SAME member/inherited enumeration machinery as
+  the static arm (`onDemandSupplierPresent`'s consult, re-anchored
+  on the non-static prefix), minus the `staticEligible` gate
+  (7.5.2 imports member types regardless of staticness;
+  `staticEligible` is 7.5.3/7.5.4's static-only requirement),
+  keeping the accessibility gate and the determinate
+  declared-member cut (JLS 8.5). The machinery's
+  unresolvable-prefix ⇒ supplier-UNKNOWN direction (`return true`)
+  is RECEIPTED as deliberate fail-closed: for 7.5.2 an
+  unresolvable prefix errors the import line and supplies nothing
+  (closer to NON_TYPE), but collecting the reason is the safe
+  direction — the divergence is registered in §6, not changed.
+- **the PACKAGE-ON-DEMAND consult** (`import p.*;` — JLS 7.5.1's
+  on-demand form; every on-demand package from the §2.1 view):
+  a DECLARED top-level type of the simple name in such a package ⇒
+  `on_demand_package_supplier:<p>`; a declared-binary hit ⇒ the
+  same reason (present-but-unenumerable is still a supplier —
+  javac would bind it ambiguously against the canonical wildcard);
+  an UNREADABLE probe ⇒ the reason (R10-7 — abstain, never prove);
+  confirmed ABSENT everywhere ⇒ nothing collected. Duplicate
+  on-demand prefixes (two packages both supplying) ⇒ the reasons
+  collect for BOTH (the ambiguity is javac's, the abstention rides
+  the marker). **The canonical exclusion is IDENTITY-BASED, never
+  package-based (the review round-1 M3 fold)**: a supplier
+  collects no reason only when the declaration it supplies IS the
+  one canonical declaration the wildcard would bind — a SECOND
+  canonical supplier (the jakarta+javax parity pair, both
+  on-demand-imported) is a javac ambiguity and BOTH suppliers
+  collect; the exclusion is computed per supplier against the
+  resolved declaration's identity, not against a package-name
+  set membership.
+- **the binary tri-state and path derivation**: both consults
+  consume `WildcardBinaryLookup`'s tri-state directly; no new
+  binary machinery. The package supplier's binary probe derives
+  its relative path from the SUPPLIER package (`p/Path.class`,
+  dots-to-slashes, a literal `$` preserved verbatim —
+  `a$b/Path.class`; a blank package yields the bare
+  `Path.class`), NOT from the occurrence's package (the rung-5
+  derivation is occurrence-relative and is NOT reused); the
+  arithmetic is boundary-probed per §4 (m10).
 
 Definite exits still never see these reasons (JLS 6.4.1, P-k13);
 the consults run ONLY at the guard.
@@ -274,23 +320,44 @@ The `adjudicateRaw` stub tail (lines ~443–459) becomes:
 
 1. the T-5 static-on-demand reasons collect (unchanged);
 2. the §2.3 type-on-demand and package-on-demand reasons collect;
-3. **the gate**: any collected reason (entry-gate UNKNOWN, clause
-   abstention, inherited-set abstention, any supplier reason) ⇒
-   the existing UNPROVABLE abstention — the wrapper semantics are
-   unchanged;
-4. **the baseline**: a reason-free fall-through with a HEALTHY
+3. **the gate consults TWO independent condition sets (the
+   review round-1 M1 fold)** — the reason slot ALONE is
+   insufficient: (i) the slot non-empty (entry-gate UNKNOWN,
+   malformed imports, conflicts, rung reasons), AND (ii) the
+   `clauseAbstained` boolean and the interleaved chain's
+   abstain state (`chain.abstained()`), which NEVER enter the
+   slot today (`adjudicateRaw` :380-381; the arm degrades only
+   its own PROVEN at :393-398 — that degradation must extend to
+   the rung-8 exit). Either condition ⇒ the existing UNPROVABLE
+   abstention — the wrapper semantics are unchanged;
+4. **the block-local namesake sensor (the review round-1 M6
+   fold)**: at BODY occurrences a LOCAL class of the simple name
+   declared positionally before the occurrence inside an
+   enclosing block of the occurrence's method shadows the
+   wildcard (JLS 6.3/6.4.1: a local class outranks every import)
+   and NO landed value-lane rung senses it
+   (`namesakeDeclarations`'s K90 filter excludes locals
+   wholesale). The sensor reuses the extends-lane's
+   `blockLocalShadowBetween` scope machinery keyed on the
+   OCCURRENCE position (the innermost block open at the
+   occurrence; a local declared before it, in scope): a sensed
+   namesake ⇒ UNPROVABLE (the local binds); an unestablishable
+   block scope ⇒ UNPROVABLE likewise. The sensor runs ONLY at
+   this rung — definite exits and GROUP D hits never consult it;
+5. **the baseline**: both gate conditions clear with a HEALTHY
    declared universe (`declaredUniverseHealthy`) ⇒
    `PROVEN_CANONICAL` — every rung proved the absence of every
-   competitor class (in-file, same-package source, same-package
-   binary, every on-demand supplier), so the wildcard import is
-   javac's binding and the wildcard-bound occurrences are TRUSTED
-   (no marker). On an UNHEALTHY universe ⇒ UNPROVABLE (the health
-   reasons ride the marker through the existing T-2 wrapper merge
-   — no new merge path). This is the register's closure of the
-   unhealthy-walk clear window: a decoy unique same-package match
-   computed on a walk that cannot prove uniqueness can no longer
-   stand under a PROVEN, because the PROVEN itself requires the
-   healthy-universe proof of absence.
+   competitor class (in-file member/tp/inherited, the block-local
+   sensor's band, same-package source, same-package binary,
+   every on-demand supplier), so the wildcard import is javac's
+   binding and the wildcard-bound occurrences are TRUSTED (no
+   marker). On an UNHEALTHY universe ⇒ UNPROVABLE (the health
+   reasons ride the marker through the existing T-2 wrapper
+   merge — no new merge path). This is the register's closure of
+   the unhealthy-walk clear window: a decoy unique same-package
+   match computed on a walk that cannot prove uniqueness can no
+   longer stand under a PROVEN, because the PROVEN itself
+   requires the healthy-universe proof of absence.
 
 **The rung-4 SHADOWED asymmetry revisit** (register item 2): with
 rung 8 in hand, the rung-4 uniqueness-dependent SHADOWED on an
@@ -325,8 +392,19 @@ flips the T-2 receipted import-based-definite pins).
 
 ## 3. Acceptance cells (RED first, then minimal GREEN)
 
-New test classes (zero edits to existing cells; new fixtures under
-the same source-tree suite discipline):
+New test classes; existing cells are edited ONLY where this plan
+SANCTIONS the edit explicitly (the M4 fold): rung 8 correctly
+flips interim-pin cells that assert the stub abstention —
+`WildcardStaticImportKindGateTest
+.fieldOnlyStaticImportUnpoisonsTheGuardShape` (:149-166, the
+"guard abstains until T-6's PROVEN baseline" message included —
+the bot reads assertion messages for stale prose) flips to
+PROVEN_CANONICAL with EMPTY reasons, and the
+`GeneratedRouteMediaSurfaceMatrixTest` stub-abstention reference
+(:199-201) likewise; BOTH edits are receipted in the GREEN commit
+message as sanctioned interim-pin flips. Every OTHER existing
+cell must stay green untouched — a flip outside the sanctioned
+inventory is a defect, not a stale pin.
 
 **`WildcardQualifiedNameResolutionTest`** (the extends-arm
 qualification; asserts over `fullUniverseTypeFile`, the
@@ -353,8 +431,17 @@ qualification; asserts over `fullUniverseTypeFile`, the
   `resolveDotted`-shaped resolution — HIT; duplicate full
   spellings — ABSTAIN before the binary consult (R19-1); binary
   FOUND — ABSTAIN; binary UNREADABLE — ABSTAIN (R10-7); confirmed
-  ABSENT on a healthy universe — NONE (the miss is provable);
+  ABSENT on a healthy universe — NONE (**asserted at the SEAM**
+  (`fullUniverseTypeFile`'s `TypeResolution`), never through the
+  value lane — every current caller collapses
+  `resolved()==null` and `abstain()` identically, so a lane-level
+  assertion would pin nothing — the review round-1 i13 fold);
   ABSENT on an unhealthy universe — ABSTAIN.
+- Q5b **the head-abstain short-circuit (the M2 propagation
+  rule)**: a head whose (a) consult ABSTAINS (malformed static
+  import in the CU; UNKNOWN kind; an unparseable clause) while
+  the package reading WOULD hit — the whole resolution ABSTAINS
+  (never a package-reading HIT over an abstaining head).
 - Q6 **the tail discipline** (d): missing tail segment — ABSTAIN
   (javac error-typed, probe P-q6); tail through a local class —
   ABSTAIN (no canonical name); multi-level tail (Outer.Mid.Leaf)
@@ -383,30 +470,44 @@ qualification; asserts over `fullUniverseTypeFile`, the
   no reason (P-k1b carry-over).
 - Q10 **the package-on-demand supplier**: `import other.*;` with
   a declared `other.Path` — UNPROVABLE with
-  `on_demand_package_supplier:other`; the CANONICAL's own package
-  on-demand import — never a reason (that IS the binding);
+  `on_demand_package_supplier:other`; the supplier declaration
+  that IS the bound canonical — never a reason (the IDENTITY
+  exclusion); the jakarta+javax parity pair BOTH on-demand
+  imported — BOTH reasons collect (the M3 ambiguity cell); a
   declared-binary-only `other.Path` — the reason
-  (present-but-unenumerable); UNREADABLE probe — the reason
-  (R10-7); confirmed absent — no reason.
+  (present-but-unenumerable); an UNREADABLE probe at
+  `other/Path.class` — the reason (R10-7); confirmed absent — no
+  reason; a literal-`$` supplier package (`a$b`) probing
+  `a$b/Path.class` — the verbatim path pin.
 - Q11 **duplicate on-demand prefixes**: two packages both
   supplying — BOTH reasons collect, UNPROVABLE.
 - Q12 **the rung-8 PROVEN baseline**: the minimal wildcard-bound
   site — canonical on-demand import, simple occurrence, no
   namesake anywhere, healthy universe ⇒ PROVEN_CANONICAL, the
   wildcard-bound value TRUSTED, NO marker (the ladder's first
-  fully-definite fall-through exit).
+  fully-definite fall-through exit — the tier's ONE true RED
+  cell).
 - Q13 **the rung-8 gate**: the same shape with a clause abstention
   / an inherited-set abstention / a supplier reason / an
   entry-gate UNKNOWN — UNPROVABLE, never PROVEN (each degradation
-  cell separately).
+  cell separately; the clause-abstention cell names the
+  observable it pins — verdict UNPROVABLE, marker present, no
+  slot reason required, since the chain abstention never enters
+  the slot — the M1 observable contract). POST-GREEN
+  anti-regression cells (m11): they ride the Q12 GREEN/EVIDENCE
+  commits, not their own RED.
+- Q13b **the block-local namesake sensor (M6)**: a local class of
+  the simple name declared before the occurrence in the same
+  method — UNPROVABLE with the marker (the local binds); declared
+  AFTER the occurrence, in a different method, or in a closed
+  block — PROVEN_CANONICAL stands (the scope boundary, JLS 6.3).
 - Q14 **the unhealthy-walk clear window closure** (register
   item 1): the decoy fixture — a rung-4 clear computed over a
   missing declared root that hides a second same-package namesake
   — the rung-8 gate blocks the PROVEN (UNPROVABLE with the health
-  reason riding the marker). RED at head: the current stub
-  abstains (the cell pins the GATE's degrade, so it is green
-  trivially until rung 8 lands — the DISCRIMINATING form asserts
-  the reason set, the marker, and the fallback; see §7 risks).
+  reason riding the marker). POST-GREEN: asserts the reason set,
+  the marker, and the fallback (the current stub abstains, so the
+  cell is green-on-arrival until rung 8 lands — see §7).
 - Q15 **the rung-4 SHADOWED asymmetry receipt** (register item 2):
   the uniqueness-dependent SHADOWED on an unhealthy walk — pins
   the MARKER-FREE definite answer (GROUP D) beside Q14's blocked
@@ -416,6 +517,13 @@ qualification; asserts over `fullUniverseTypeFile`, the
   positive rung-5 SHADOWED on an UNHEALTHY universe stay
   definite, marker-free (the rung-8 gate never touches them) —
   the anti-regression cells for the PLAN-319 §6 warning.
+- Q17 **the interaction matrix (m9)**: single-type-import head ×
+  on-demand head (the (a)-beats-(b) precedence); an INHERITED
+  member type as HEAD (the lexical rung's single-level inherited
+  consult feeding the qualification); a head naming a type AND a
+  package simultaneously (JLS 6.5.2's type-beats-package rule —
+  the TYPE reading wins); own package on-demand-imported × a
+  same-package head (sound only under the M2 propagation rule).
 
 Method-name ownership (cell → test method, the plan's own
 numbering is the commit split):
@@ -423,9 +531,14 @@ numbering is the commit split):
 - Q1..Q8 → `WildcardQualifiedNameResolutionTest
   .{importedQualifierPairHeadResolves, singleStaticTypeImportHead,
   lexicalHeadMemberResolves, sameCompilationUnitHeadResolves,
-  blockLocalHeadAbstains, samePackageHeadUnique, samePackageHeadAmbiguityAbstains,
+  blockLocalHeadAbstains, inheritedHeadResolves,
+  samePackageHeadUnique, samePackageHeadAmbiguityAbstains,
   onDemandHeadMultiSegment, onDemandHeadPackagePrivateAbstains,
   onDemandHeadBinaryAbstains, onDemandHeadAmbiguousAbstains,
+  singleTypeImportHeadBeatsOnDemandHead,
+  headNamingTypeAndPackageBindsType,
+  ownPackageOnDemandWithSamePackageHead,
+  headAbstainShortCircuitsPackageReading,
   packageReadingResolves, duplicateFullSpellingAbstains,
   packageReadingBinaryFoundAbstains, packageReadingBinaryUnreadableAbstains,
   packageReadingAbsentHealthyNone, packageReadingAbsentUnhealthyAbstains,
@@ -433,14 +546,19 @@ numbering is the commit split):
   tailDirectMembershipCollision, literalDollarPackagePreserved,
   literalDollarSimpleOnly, p18DottedNeverNamesLiteralDollar,
   r20ReverseCollisionBindsPositionally, typeParameterHeadAbstains}`
-- Q9..Q16 → `WildcardOnDemandSupplierRungTest
-  .{typeOnDemandSupplierReason, typeOnDemandInaccessibleSuppliesNothing,
+- Q9..Q17 → `WildcardOnDemandSupplierRungTest
+  .{onDemandViewAgreesWithLegacyNonStatic, onDemandViewExcludesStaticForm,
+  onDemandViewWhitespaceDots, onDemandViewOneSegmentPackage,
+  onDemandViewDeepDotted, onDemandViewDeduplicated,
+  typeOnDemandSupplierReason, typeOnDemandInaccessibleSuppliesNothing,
   typeOnDemandFieldNamesakeSuppliesNothing, packageOnDemandSupplierReason,
-  canonicalPackageNeverASupplier, packageOnDemandBinarySupplierReason,
-  packageOnDemandUnreadableReason, packageOnDemandAbsentNoReason,
+  identityExcludedSupplierNeverReasons, canonicalParityPairCollectsBoth,
+  packageOnDemandBinarySupplierReason, packageOnDemandUnreadableReason,
+  packageOnDemandAbsentNoReason, literalDollarSupplierPackagePath,
   duplicateOnDemandPrefixesCollectBoth, provenBaselineNoCompetitor,
   gateClauseAbstentionBlocksProven, gateInheritedAbstentionBlocksProven,
   gateSupplierReasonBlocksProven, gateEntryUnknownBlocksProven,
+  blockLocalNamesakeBlocksProven, blockLocalOutOfScopeStillProven,
   unhealthyWalkDecoyBlocksProven, rungFourShadowedUnhealthyStaysDefinite,
   importBasedDefiniteUnhealthyStaysDefinite}`
 
@@ -491,7 +609,9 @@ Boundary probes for every new substring/indexOf arithmetic
 (AGENTS): empty package (default package + `import` impossible —
 the one-segment `import p.*;` cell), single-char segments,
 prefix/suffix overlap (`a.b.*` beside `a.*`), exact-boundary
-lengths.
+lengths, and the SUPPLIER path derivation's own boundaries
+(`other/Path.class`, the literal-`$` `a$b/Path.class`, the blank
+package's bare `Path.class` — the m10 fold).
 
 ## 5. Gates (helios08, sequential)
 
@@ -535,17 +655,54 @@ lengths.
   tail (present-but-unenumerable — a classfile-reflective tail
   walk is future work); the unicode-escape dot and non-ASCII
   whitespace in the §2.1 scan (the PLAN-250 §10.3 family — the
-  new scan inherits the registered family, not a new gap).
+  new scan inherits the registered family, not a new gap); the
+  7.5.2 unresolvable-prefix fail-closed divergence (the M7
+  receipt — the reason collects where the import would error and
+  supply nothing; the safe direction, kept deliberately); the
+  block-local sensor's PRECISION band (M6: the sensor senses
+  locals positionally in the occurrence's innermost open block —
+  a local captured by a LAMBDA or anonymous class body inside
+  that band is out of the positional model and stays receipted
+  fail-closed via the band's abstention on unestablishable
+  scopes, not a new consult).
 
 ## 7. Risks / confidence
 
-- **Q14's RED discipline**: at head the stub abstains everywhere,
-  so the rung-8 cells cannot fail against a "wrong PROVEN" — the
-  discriminating pin is the REASON SET + marker + fallback, and
-  the true RED is the BASELINE cell (Q12: PROVEN_CANONICAL fails
-  at head's UNPROVABLE). Each gate-degradation cell (Q13) is
-  RED-able only after Q12's GREEN lands — the cells commit in the
-  plan's order, one RED/GREEN pair per finding, per AGENTS.
+- **Call-site blast radius (the M5 fold)**: the qualification
+  changes the DOTTED-spelling path only; every simple-spelling
+  verdict must be byte-identical (the existing suites are the
+  anti-regression net — edits only per §3's sanctioned
+  inventory). The four landed callers that pass extends-clause
+  names which can be DOTTED today (all blocked by the
+  `indexOf('.') >= 0` abstain at `WildcardBindingUniverse:870`):
+  1. `firstNameVerdict` (~:531) — rung 4's inherited consult: a
+     qualified extends in the owner chain abstains today,
+     resolves tomorrow ⇒ rung-4 SHADOWED verdicts that today
+     collect abstentions. Existing rung-4 cells re-audited at
+     the GREEN.
+  2. `lexicalScopeType`'s enclosing consult (~:1417).
+  3. `WildcardBindingSuppliers.prefixHierarchyKindResolving`
+     (~:220) — a qualified extends in the prefix hierarchy turns
+     UNKNOWN kind decisions into TYPE/NON_TYPE, changing
+     entry-gate effective-import inputs — the T-5 cells
+     re-audited at the GREEN.
+  4. `WildcardBindingSuppliers.onDemandSupplierPresent`
+     (~:1249) — a qualified extends in the supplier base shrinks
+     a collected reason ⇒ shapes that abstain today can reach
+     rung 8; the Q13 gate cells own the safety.
+  All four are accuracy gains; each lane's kind gates
+  (`WildcardBindingUniverse:547-559`) and accessibility gates
+  (`WildcardBindingSuppliers:1208-1212`) apply to the newly
+  resolved values unchanged.
+- **The RED discipline (the m11 fold)**: Q12 is the tier's ONE
+  true RED cell (PROVEN_CANONICAL fails at head's UNPROVABLE
+  stub). Q13-Q17 are POST-GREEN anti-regression cells riding the
+  Q12 GREEN/EVIDENCE commits — at head the stub abstains, so
+  they are green-on-arrival and record no RED; their
+  discrimination is fault-injection (delete a gate condition ⇒
+  the cell fails) receipted at the EVIDENCE commit. The
+  qualification cells Q1-Q8/Q5b are RED in the ordinary way
+  (the interim abstain IS the failing expectation).
 - **The head-resolution recursion**: reusing
   `fullUniverseTypeFileInner`'s rungs on the HEAD is a recursive
   consult; the `(file, level, spelling)` guard set already bounds
@@ -554,14 +711,80 @@ lengths.
 - **The ladder-order regression risk**: the qualification changes
   ONLY the dotted-spelling path; every simple-spelling verdict
   must be byte-identical (the existing suites are the
-  anti-regression net — zero edits, so any flip is a defect).
+  anti-regression net — zero edits outside §3's inventory, so any
+  other flip is a defect).
 - **The rung-8 blast radius**: PROVEN fall-through shapes that
   today abstain with markers will TRUST values tomorrow — the
-  Q12..Q16 matrix plus the four historical pins (the
+  Q12..Q17 matrix plus the four historical pins (the
   `SpringDataDelegationLadderTest` /
   `FrameworkEntrypointFactsTest` family) must stay green
-  untouched; a flipped historical pin means a competitor consult
-  is missing, not that the pin is stale.
+  untouched; a flipped historical pin outside the §3 inventory
+  means a competitor consult is missing, not that the pin is
+  stale.
 - **Lint baseline**: both cut-site methods cross thresholds at
   the fold; the PMD-forced extraction pattern (behavior
   identical, placement documented per AGENTS) is budgeted.
+
+## 8. The adversarial PLAN review ROUND 1 (subagent, at f8dcc14d) — the resolution rows
+
+Verdict of record: "Implementable as written: NO — 7 MAJOR, 4
+MINOR, 2 INFO; three independent false-DEFINITE holes." All 13
+findings verified against the code before folding (M1: the
+`clauseAbstained` boolean at `adjudicateRaw:380-381` and the
+arm-only degradation at `:393-398`; M3: `entryDecline`'s
+`anyMatch` over the canonical SET at `:554-560`; M4: the interim
+pin at `WildcardStaticImportKindGateTest:149-166` read in full;
+M6: `namesakeDeclarations`'s K90 local filter read in full;
+M7: `staticEligible` and the `return true` unresolvable-prefix
+arm read in full; m8: the legacy extractor read possessive with
+the `static.P` capture).
+
+- **M1 (the rung-8 gate reads a reason never collected) —
+  FOLDED**: §2.4 step 3 now gates on BOTH the slot and the
+  `clauseAbstained`/chain-abstain state; Q13's clause cell names
+  the M1 observable contract (verdict + marker, no slot reason
+  required).
+- **M2 (abstain-vs-miss propagation unspecified) — FOLDED**: §2.2
+  carries the load-bearing propagation rule (only `noneOf()`
+  proceeds; any abstention terminates); Q5b pins the
+  short-circuit shape.
+- **M3 (package-based canonical exclusion mints PROVEN over the
+  parity pair) — FOLDED**: §2.3's exclusion is IDENTITY-BASED;
+  Q10 gains the parity cell; ownership list gains
+  `canonicalParityPairCollectsBoth`.
+- **M4 ("zero edits" unsatisfiable) — FOLDED**: §3 sanctions and
+  inventories the interim-pin flips
+  (`fieldOnlyStaticImportUnpoisonsTheGuardShape` +
+  `GeneratedRouteMediaSurfaceMatrixTest:199-201`); §7 draws the
+  any-other-flip-is-a-defect line.
+- **M5 (sibling sweep incomplete) — FOLDED**: §7's call-site
+  blast radius enumerates the four dotted-passing callers with
+  their verdict migrations and re-audit lanes.
+- **M6 (the block-local namesake unsensed at rung 8) — FOLDED**:
+  §2.4 step 4 adds the occurrence-position sensor reusing the
+  extends-lane scope machinery; Q13b pins both directions; §6
+  receipts the precision band.
+- **M7 (JLS 7.5.2 correction + unresolvable-prefix divergence) —
+  FOLDED**: §2.3 corrected and receipted; §6 registers the
+  divergence.
+- **m8 (preflight mis-description + cross-check scoping) —
+  FOLDED**: §1 corrected (the legacy extractor IS possessive; the
+  real gap is the static-form capture); §2.1 scopes the
+  agreement cell to non-static shapes and pins the divergence.
+- **m9 (missing interaction cells) — FOLDED**: Q17 + the
+  `inheritedHeadResolves`,
+  `singleTypeImportHeadBeatsOnDemandHead`,
+  `headNamingTypeAndPackageBindsType`,
+  `ownPackageOnDemandWithSamePackageHead` methods.
+- **m10 (supplier path arithmetic unprobed) — FOLDED**: §2.3
+  names the supplier-relative derivation; §4 adds its boundary
+  probes; Q10 gains the literal-`$` path pin.
+- **m11 (Q13/Q14 RED labeling vs AGENTS) — FOLDED**: §7's RED
+  discipline rewritten — Q12 is the sole true RED; Q13-Q17 are
+  post-GREEN fault-injection-receipted cells.
+- **i12 (helios08 path) — KEPT**: `~/p264t5` is the owner's
+  standing instruction for this decomposition's coverage lane;
+  re-confirm at the EVIDENCE commit.
+- **i13 (Q5 pins nothing at the lane) — FOLDED**: Q5 asserts at
+  the seam, stated in the cell.
+
