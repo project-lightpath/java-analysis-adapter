@@ -1,0 +1,270 @@
+# PLAN-363 — PR-3 of #351: the lexical/compact/walk residuals (items 8, 10-13, 16-20)
+
+Status: working slice plan. Plan of record: PLAN-351 §2.B (B1-B9) + §2.C C2
+(item 8, deferred to this PR by the §6 split — PR-1 #365 took items 1-7, 9,
+14, 15). This document carries the PREFLIGHT DELTAS the merged PR-1 tree
+(ec4ddca7) forces onto the §2.B design, the per-item implementation spec,
+the cell plan, and the probe matrix. PLAN-351's JLS basis and probe
+receipts (R351-1..-17, §1) are unchanged and not restated.
+
+## 1. Preflight deltas (verified on ec4ddca7 by code read, not inspection)
+
+1. **`compatibleSuperclassKind` has FIVE physical call sites, not four**
+   (PR-1's D5 restructure + A8 work). The plan-of-record's four logical
+   edges map onto three sites; two NEW sites live inside the cyclic-pair
+   guard:
+   - `rungGuardsAbstain:1983` — the same-CU rung tail (skipped in the
+     D3 implements-context variant);
+   - `edgeKindPermitsAdmit:2190` — serves BOTH the walk edge
+     (`levelInheritedVerdict`→`firstNameVerdict:549`) and the enclosing
+     edge (`enclosingInheritedScopeType:1633`);
+   - `resolveSamePackageUnique:3686` — the same-package resolution;
+   - `cyclicPairWithOccurrence:3525` (tail kind gate) and
+     `occurrenceBackEdgeResolvesToOccurrence:3574` (back-edge identity
+     gate) — PR-1 additions, INSIDE the cyclic guard.
+   B1 disposition: the final-modifier companion applies at the three
+   occurrence-superclass sites; the two cyclic-guard sites check a
+   DIFFERENT relation (the superclass's own supertypes) whose final-ness
+   is item 10 out-of-scope — RECEIPTED here, not silently skipped: a
+   final OCCURRENCE-superclass is caught at `edgeKindPermitsAdmit`,
+   which runs after the cyclic guard at both edges (539→549,
+   B3's new call→1633), so no ordering gap mints a false DEFINITE.
+2. **`declarationKind` is GONE.** PR-1's `declarationChain:418`
+   (unique-render-match, NULL on ambiguous) replaced its never-null
+   first-match read (comment receipt at 2186). B9's census is
+   re-derived: the remaining first-render-match readers are
+   `extendingDeclarationIsLocallyEnclosed:2821`,
+   `extendingDeclarationHasSealedModifier:2852`,
+   `extendingDeclarationIsNonSealed:2887`, the two name-render
+   `typeHeader` reads (`levelInheritedVerdict:482`,
+   `enclosingInheritedScopeType:1601`), and the outside-WBU callers
+   `InheritedSuperclassResolution.firstSuperclassSpelling:87-90` and
+   `SpiClauseResolution:74`.
+3. **`samePackageTopLevelDeclarations`'s javadoc (156-157) already
+   CLAIMS the compact-member exclusion** ("the round-16 receipt") that
+   the code does not implement — `isLocalType` (TextLayer13:112-116)
+   returns FALSE for implicit-class members at brace depth 0, so the
+   scan COUNTS them. B5's fix makes the prose true; the same stale-prose
+   audit covers the other three scans' javadocs.
+4. Confirmed unchanged from PLAN-351 §1: `cyclicPairWithOccurrence` has
+   exactly one caller (538, walk edge — B3 adds the second);
+   `blockLocalShadowBetween` one caller (1294, inside `bandShadows`);
+   `isCompactUnit` is used by exactly the four sibling scans
+   (SpiClauseResolution:262, JvmDeclarationChains:83,
+   FrameworkMainMethodScanning:318, InheritedSuperclassResolution:129+244)
+   and NOT yet in WBU; `anonymousTypes()` (FileExtracts:209) with the
+   TextLayer13:113 isLocalType exclusion; `permitsEntrySources:3253`;
+   `innermostEnclosingBlock:1382`; `headerAtDeclaration:1196`;
+   `declarationPrefix:2785` + `superclassIsSealed:2799` (B1's mirror
+   template); cell numbering ends at 44 (`namingSiblingClauseKindValidated`).
+5. PR-1's B9-relevant addition `extendingDeclarationIsNonSealed:2887`
+   (first-match, false-on-missing) is on-tree as the plan predicted.
+
+## 2. Per-item implementation spec
+
+### C2 (item 8) — cell 22 fixture legality (issue-sanctioned test edit)
+Cell 22 (`compactFileMemberNeverBlocksCrossFileLookup`, test:2426): the
+fixture's `public String h(String r)` inside `main` is not a legal block
+statement. Fixture becomes `void main() {}` + `class Base { }` for the
+implicit-class member control. Verdicts unchanged. Born-green; the
+fixture's method body was never the observable. Cell 22 stays
+cross-package (demo/Usage.java) — it never exercises the compact gate;
+item-16 RED coverage lives in the new B5 cell. Java-25 lane (cell-22
+builder pattern). No production change.
+
+### B1 (item 10) — final CLASS superclass is error-typed
+New check `superclassIsFinal(prefix)` mirroring `superclassIsSealed`:
+word-boundary `final` pattern over `commentStrippedPrefix(resolved.file(),
+resolved.declarationStart())`. Applied where the RESOLVED OCCURRENCE
+SUPERCLASS is admitted:
+- in `edgeKindPermitsAdmit` after the kind gate (covers walk + enclosing
+  edges — extends-only by reachability: the consult is reached only when
+  an extends clause parsed present);
+- in `rungGuardsAbstain` beside the kind gate, NOT in the
+  implements-context variant (mirrors the kind-gate skip; javac's
+  implements-over-final-class is the registered kind-gaps family);
+- in `resolveSamePackageUnique` beside the kind gate, same
+  implements-context mirroring.
+The cyclic-guard sites are receipted out (§1.1). RED cells: final-class
+superclass flips SHADOWED→UNPROVABLE at the seam; plain control stays;
+record/enum superclass arms pin the existing kind rejection (born-green
+regression). javac receipts R351-10 (class/record/enum, already run §1).
+
+### B2 (item 11) — switch-group block scoping (JLS 6.3)
+In `blockLocalShadowBetween`'s in-scope check (1155), cap the colon-form
+scope: effective close = the first `case`/`default` LABEL at the local's
+brace depth (relative to `block[0]`) between the local's declaration and
+`block[1]`, scanned over the literal-masked source; occurrence at or
+after that label ⇒ the local is out of scope (no shadow). Arrow-form
+groups (`case A -> {}`): the local's innermost enclosing block IS the
+arrow's braces, and no label can sit between at that depth — the cap
+must not fire (control). Boundary probes per §4 (arrow form, default:
+before/after, empty group, adjacent label, `case` in nested braces /
+string literals / comments). javac receipts R351-11 (already run §1).
+RED cell: the case-B occurrence stays SHADOWED (import-bound) where the
+pre-fix tree abstains; same-group occurrence still abstains; arrow-form
+control keeps block semantics.
+
+### B3 (item 12) — cyclic-pair guard before the enclosing member hit
+In `enclosingInheritedScopeType`, insert
+`cyclicPairWithOccurrence(scanner, file, enclosingDeclared, resolved,
+inProgress)` AFTER `resolved` is obtained (1623) and BEFORE
+`edgeKindPermitsAdmit` (1633) — the 4-before-4b order mirroring the walk
+edge (539→549). The `inProgress` set is already a parameter. javac
+receipt R351-12. RED cell: the R351-12 fixture (Top { Outer extends
+Usage; Usage extends Outer }) abstains at the inherited-member consult
+where the pre-fix tree fabricates a member hit over the error-typed
+cycle.
+
+### B4 (item 13) — cell 9 fixture hygiene (issue-sanctioned test edit)
+Cell 9 (`nestedOwnNameBypassesTheImportGuard`, test:703): add a
+resolved-identity assertion (`resolvedDeclaredName` = `demo.Top$Outer`)
+alongside the PROVEN verdict so a wrong selection (the imported
+other2.Outer) changes the observable. No production change.
+
+### B5 (item 16) — compact-file depth-zero shape (pre-fix FALSE DEFINITE)
+Wire `CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)`
+into every WBU scan that counts top-level declarations across files:
+- `samePackageTopLevelDeclarations` (rung-3/7.6 namesake scan +
+  same-package resolution);
+- `crossCuBinaryCollision`;
+- `resolveDotted`;
+- `permitsEntrySources` walk (`permitsEntryExtends`).
+Exclusion is CROSS-FILE only: a compact unit's own members stay admitted
+at the same-CU rung (probe i16-sameCU: `void main(){} class Base{}
+class Usage extends Base{}` compiles — the member is the only same-CU
+Base). The shape only fires with BOTH files in the unnamed package
+(package-equality filters; round-1 review finding 6). RED cell (Java-25
+release context, cell-22 builder): the unnamed-package pair — compact
+`X.java` (`void main(){} class Base{}`) beside unnamed-package
+`Usage.java` (`class Usage extends Base`) — the pre-fix same-package HIT
+flips to noneOf/abstain; the same-CU compact control keeps its hit.
+Also retarget cell 21(10)'s compact-file local-type-filter arm so it
+actually reaches the filter (round-11 test-reach note), and fix the
+stale javadoc claim (§1.3).
+
+### B6 (item 17) — anonymous-body inherited-member shadow (pre-fix FALSE DEFINITE)
+In the same-CU rung's path (`resolveSameCompilationUnitUnique` /
+`rungGuardsAbstain`), ABSTAIN when the occurrence level's containment
+passes through an anonymous-class body, detected via the EXISTING
+`SourceMetadataScannerFileExtracts.anonymousTypes()` ranges: any
+declaration whose name equals the occurrence level's simple name
+positioned inside an anonymous range ⇒ the occurrence cannot be
+soundly located ⇒ abstain (fail-closed). javac receipt R351-17 (already
+run §1). OVER-ABSTENTION RESIDUAL (receipted): a holder declaring NO
+member Base binds the top-level/same-CU Base in javac — the blanket
+abstain turns that javac-correct SHADOWED into UNPROVABLE; safe
+direction, pinned by a no-member-holder control cell. RED cell: the
+item's fixture (`new Holder(){ class Usage extends Base{} }`, Holder
+declaring member Base, file declaring final top-level Base) flips the
+same-CU rung's HIT to the abstention; the no-anonymous-body control
+keeps its hit; the no-member-holder control pins the residual.
+
+### B7 (item 18) — cell 17 fixture reach (issue-sanctioned test edit)
+Cell 17 (`typeParameterShadowsSuperclassSpelling`): arms 1-3 gain a
+same-CU top-level `class Base { public @interface Path {...} }` so the
+guard's abstention is discriminated against a same-CU competitor (a
+wrong selection hits demo.Base and changes the verdict). Arm 4 keeps its
+existing top-level Base (already has one). No production change.
+
+### B8 (item 19) — compact-unit block-local shadow at the same-CU rung
+In the same-CU rung's path, before the hit: a LOCAL class named the
+spelling whose immediately enclosing block (`innermostEnclosingBlock`)
+still contains the occurrence and declared before it ⇒ ABSTAIN (the
+in-scope block-local shadows the implicit-class member, JLS 6.4.1);
+no such local ⇒ the member hit stands. RED cell (Java-25 release
+context): `void main(){ class Base{} class Usage extends Base{} }
+class Base{}` abstains where the pre-fix tree returns the member; the
+no-local control (`class Usage extends Base{}` with the member) keeps
+the member hit. javac receipts i19b/i19c (already run §1).
+
+### B9 (item 20) — declaration-offset header/declaration reads
+Retarget the two name-render header readers to POSITIONAL reads:
+- `levelInheritedVerdict:482` and `enclosingInheritedScopeType:1601`:
+  locate the level via `declarationChain` (unique render match;
+  NULL/empty ⇒ abstain, fail-closed) and read
+  `headerAtDeclaration(file, chain.get(0).start())`.
+Sibling sweep over the remaining first-render-match readers, each
+unique-render-match with per-reader fail-closed polarity:
+- `extendingDeclarationHasSealedModifier` — ambiguous/missing ⇒ false
+  (rejecting value);
+- `extendingDeclarationIsNonSealed` — ambiguous ⇒ true (treated as
+  non-sealed ⇒ the caller's disjunct rejects; never admit over an
+  unestablishable modifier read);
+- `extendingDeclarationIsLocallyEnclosed` — ambiguous ⇒ true (consumed
+  inside an ADMIT condition; true rejects);
+- `declarationKind` — already positional (PR-1's declarationChain);
+- outside WBU: `InheritedSuperclassResolution.firstSuperclassSpelling`
+  (ISR:87-90) and `SpiClauseResolution:74` — positional discipline or
+  explicit #264 receipt with the collision exposure named (both
+  receipted on the register per PLAN-351; re-verify the reachability
+  claim by call graph on THIS tree — the #301 lesson: round-2's
+  reachability claim was wrong).
+RED cell: a literal-`$` collision fixture (R351-15 family generalized to
+the header read) pins the abstention where the pre-fix tree reads the
+wrong header.
+
+## 3. Acceptance cells (RED first)
+
+New cells continue the numbering at 45 in
+`WildcardSameCompilationUnitExtendsTest` (file currently ends at 44).
+Java-25 cells (B5, B8; C2 edits cell 22 in place) use the cell-22
+release-25 builder pattern (pinned Temurin 25.0.5.1+2 at
+~/.cache/project-lightpath/jdk-25.0.5.1+2). Every cell names its
+line-level defect; every bug-fix cell quotes its RED result in the
+commit message. Issue-sanctioned edits to existing cells: cell 9 (B4),
+cell 17 (B7), cell 21(10) (B5), cell 22 (C2) — the #363 body names each.
+
+Cell allocation (≈9 new cells):
+- 45: B1 final-superclass (RED flip) + plain control + record/enum
+  born-green regression arms;
+- 46: B2 switch-group scope (RED) + same-group/arrow/default controls;
+- 47: B3 enclosing-edge cyclic guard (RED);
+- 48: B5 unnamed-package compact pair (RED, Java-25) + same-CU compact
+  control;
+- 49: B6 anonymous-body abstain (RED) + no-anonymous-body control +
+  no-member-holder residual pin;
+- 50: B8 compact block-local shadow (RED, Java-25) + no-local control;
+- 51: B9 literal-$ header-read collision (RED) + unambiguous control;
+- 52+: B9 sweep pins (per-reader polarity arms) as one multi-arm cell.
+
+## 4. Probe matrix (all run, none by inspection)
+
+Pinned Temurin 17.0.21.1+2 receipts already run (PLAN-351 §1): R351-10,
+-11, -12, -15, -17, i16c, i19b/i19c, same-CU compact control. To run
+per item:
+- B2's label-scan boundary set: arrow form; `default:` before and
+  after the local; empty group; label adjacent to the declaration;
+  `case` tokens inside nested braces, string literals, and comments
+  (depth shielding, literal masking);
+- B1's prefix boundary probes: `final` adjacent to the declaration
+  (no whitespace), `finalx`/`xfinal` lookalikes, `final` inside an
+  annotation argument (mask), `final` inside a comment (strip),
+  boundary-length shapes (empty prefix, single-char prefix);
+- B5's Java-25 probes on the merged tree (re-run, the tree moved):
+  unnamed-package sibling pair, i16c negative, same-CU control;
+- B6's anonymous-body receipt re-run (R351-17);
+- B9's literal-$ collision fixture javac legality baseline;
+- B8's adapter-side reachability probe: confirm the rung is reached
+  with the occurrence inside main in a compact unit (the i19b javac
+  receipt covers javac; the adapter channel needs its own RED run).
+Boundary-condition discipline (AGENTS): every new index/substring
+arithmetic probed for empty, single-char, prefix/suffix-overlap, and
+exact-boundary lengths.
+
+## 5. Gates
+
+`make adapter-test` (zero failures), `make java-lint` (zero findings),
+`make adapter-coverage` (85% floor) after every item; full trio before
+the push. The repo squash-merges; PR against main titled per convention;
+`@coderabbitai full review` after pushing; the standing resolution loop
+applies.
+
+## 6. Residuals registered on #264 (named probes)
+
+- B6 no-member-holder over-abstention (pinned by control cell 49 arm 3).
+- B5 cross-file-only exclusion; the implements-context final-check skip
+  rides the existing kind-gaps family.
+- B9 outside-WBU `typeHeader` callers (ISR:87-90, SpiClauseResolution:74)
+  if receipted rather than fixed.
+- The cyclic-guard sites' final-ness out-of-scope receipt (§1.1).
