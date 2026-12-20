@@ -198,8 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ccde1650f4b2693c3ce0ded001a4e5e1fbfb744fce40c7cda1262e4a2c64ec20",
-        "rationale": "#321 CodeRabbit-round-1 refresh: the WBU class-CC entry (467, was the fold-era 454) — main's #349 universe machinery plus the T-6 head qualification with its stage ladder, the tail walk, the block-local sensor, and the round-1 java.lang consult; the merge-refresh pattern."
+        "fingerprint": "2d1338d92d88961f13646025f26d5dab3673dab33c765126784ab7c28b5e230e",
+        "rationale": "#321 round-1 verification fold refresh: the WBU class-CC entry (471, was the round-1 fold's 467) — the interface-enclosed clause joined qualifiedMemberAccessible; the merge-refresh pattern continues."
       },
       {
         "classification": "maintainability",
@@ -218,8 +218,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "49d01ee38b9c2349267011be9b29835158a954ffededa6acf3b2f0ba92fccb4b",
-        "rationale": "#321 CodeRabbit-round-1 refresh: the WBU GodClass entry (WMC=467, was the fold-era 454) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "969798bfaf3373744b777beed432545af72ed84852a292c964f3ef72cae7c1a6",
+        "rationale": "#321 round-1 verification fold refresh: the WBU GodClass entry (WMC=471, was the round-1 fold's 467) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
       },
       {
         "classification": "maintainability",
