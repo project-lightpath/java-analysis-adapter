@@ -2493,7 +2493,8 @@ final class WildcardBindingUniverse {
 
   /**
    * The raw name tokens of one keyword clause (the matched-spelling
-   * extract's reader; the same slicing as {@link #namesInClause}).
+   * extract's reader; the SINGLE clause-slicing implementation —
+   * {@link #namesInClause} delegates here, the CPD round's dedup).
    */
   private static List<String> namesInClauseTokens(String header,
       String keyword) {
@@ -2531,36 +2532,6 @@ final class WildcardBindingUniverse {
 
   /** One sibling's clause naming of the sealed superclass. */
   private enum SiblingNaming { NONE, LEGAL, ILLEGAL }
-
-  /**
-   * How one same-CU declaration's supertype clause names the sealed
-   * superclass, kind-paired both ways (the round-3 F5 rule): an
-   * INTERFACE sibling naming it in `extends` is LEGAL over an
-   * interface superclass and ILLEGAL over a class one ("interface
-   * expected here"); a CLASS sibling naming it in `extends` is LEGAL
-   * over a class superclass and ILLEGAL over an interface one ("no
-   * interface expected here"), and in `implements` the reverse; a
-   * RECORD/ENUM sibling behaves like a class for the pairing (it
-   * cannot `extends` a class at all — javac parse error — so the
-   * extends naming over a class superclass is ILLEGAL) but is
-   * modifier-exempt (implicit final, handled by the caller). An
-   * ANNOTATION type never names a superclass (NONE).
-   */
-  /**
-   * The package-relative spelling of the sealed superclass's dotted
-   * form (the fresh-eyes round's finding 1: the legal
-   * `extends Top.Base` sibling spelling matched NEITHER the simple
-   * name NOR the FQN — the sibling was invisible to both sweeps and
-   * a plain subclass of the NESTED sealed declaration minted a
-   * false SHADOWED; the third form closes the asymmetry with the
-   * item-14 entry matcher).
-   */
-  private static String packageRelativeOf(ResolvedType resolved,
-      String siblingPackageName) {
-    return dropPackagePrefix(
-        resolved.declaredName().replace('$', '.'),
-        siblingPackageName);
-  }
 
   private static SiblingNaming siblingNamingKind(
       SourceMetadataScannerState.SourceFile file,
@@ -3175,39 +3146,13 @@ final class WildcardBindingUniverse {
    * guard): the implements read must NOT self-cap — an unconditional
    * cap breaks every class-implements check; and the malformed order
    * (implements before extends) yields an empty capped slice — the
-   * entry rejects fail-closed.
+   * entry rejects fail-closed. The slicing lives in
+   * {@link #namesInClauseTokens} (the D3 round's extract; this
+   * delegator keeps the boolean seam).
    */
   private static boolean namesInClause(String header, String keyword,
       String simpleName, String dottedName) {
-    int keywordIndex = topLevelKeywordIndex(header, keyword, 0);
-    if (keywordIndex < 0) {
-      return false;
-    }
-    int permitsIndex = positionalPermitsIndex(header, keywordIndex);
-    int end = header.length();
-    if ("extends".equals(keyword)) {
-      int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
-      if (implementsIndex >= 0 && implementsIndex < end) {
-        end = implementsIndex;
-      }
-    }
-    HeaderDepths depths = new HeaderDepths();
-    for (int index = keywordIndex; index < header.length(); index++) {
-      depths.update(header, index);
-      if (depths.paren == 0 && depths.angle == 0
-          && header.charAt(index) == '{') {
-        end = index;
-        break;
-      }
-    }
-    if (permitsIndex >= 0 && permitsIndex < end) {
-      end = permitsIndex;
-    }
-    if (end <= keywordIndex + keyword.length()) {
-      return false;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(keywordIndex + keyword.length(), end));
+    List<String> names = namesInClauseTokens(header, keyword);
     return names.contains(simpleName) || names.contains(dottedName);
   }
 
@@ -3354,6 +3299,30 @@ final class WildcardBindingUniverse {
         return true;
       }
     }
+    return occurrenceBackEdgeResolvesToOccurrence(scanner, file,
+        resolved, names, occurrenceSimpleName, occurrenceStart,
+        inProgress);
+  }
+
+  /**
+   * The back-edge OCCURRENCE-IDENTITY loop (the PMD-forced extraction
+   * — behavior identical, placement documented per AGENTS): each name
+   * EQUALING the occurrence's simple name resolves through the
+   * full-universe consult; a null hit fails CLOSED (R351-A8b), a
+   * same-(file, declarationStart) hit is the DIRECT cycle (the r6-1
+   * receipt), and a kind-incompatible resolved hit is error-typed (the
+   * D3-T8 kind gate, the probes25-t8a receipt) — each returns true
+   * (cyclic/reject); a hit resolving to a DIFFERENT declaration is
+   * javac-correctly not-cyclic and falls through (R351-A8).
+   */
+  private static boolean occurrenceBackEdgeResolvesToOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      List<String> names,
+      String occurrenceSimpleName,
+      int occurrenceStart,
+      Set<String> inProgress) {
     for (String name : names) {
       if (!name.equals(occurrenceSimpleName)) {
         continue;
