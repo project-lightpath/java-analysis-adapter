@@ -2401,6 +2401,25 @@ final class WildcardBindingUniverse {
    * when it resolves to a DIFFERENT declaration or confidently to
    * nothing in the declared universe (the classpath shape).
    */
+  /**
+   * The D3-T2 resolution gate: true when the sibling's MATCHED
+   * CLAUSE TOKEN resolves (at the sibling's level, the walk entry's
+   * guard set) to THE SEALED DECLARATION, or ABSTAINS (fail-closed —
+   * keep flipping). False when it resolves to a DIFFERENT
+   * declaration or confidently to nothing in the declared universe
+   * (the classpath shape). The token actually matched in the clause
+   * is resolved — the simple name OR the qualified spelling: a
+   * QUALIFIED token (`extends Top.Base`) abstains in the resolver
+   * (the T-4 boundary) and flips, closing the synthesis round's
+   * window (a qualified spelling naming the sealed member while a
+   * simple-name namesake resolves elsewhere must never be
+   * confidently excluded). The resolution context matches the
+   * clause the sibling used (the siblingNamingKind pairing): a
+   * class/record/enum sibling IMPLEMENTING an interface superclass
+   * resolves through the implements-context variant — the
+   * extends-specific kind gate must not abstain the LEGAL
+   * class↔interface binding.
+   */
   private static boolean siblingResolvesTo(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -2412,15 +2431,17 @@ final class WildcardBindingUniverse {
     String superSimpleName = resolved.declaredName().substring(
         Math.max(resolved.declaredName().lastIndexOf('$'),
             resolved.declaredName().lastIndexOf('.')) + 1);
-    // The resolution context matches the clause the sibling used
-    // (the siblingNamingKind pairing): a class/record/enum sibling
-    // IMPLEMENTING an interface superclass resolves through the
-    // implements-context variant — the extends-specific kind gate
-    // must not abstain the LEGAL class↔interface binding.
+    String superDotted = resolved.declaredName().replace('$', '.');
+    String matchedToken = matchedClauseToken(file, sibling,
+        superSimpleName, superDotted);
+    if (matchedToken == null) {
+      // No extractable token (an unparseable clause): fail closed.
+      return true;
+    }
     boolean implementsContext = "interface".equals(typeKind(resolved))
         && !"interface".equals(sibling.kind());
     TypeResolution resolution = fullUniverseTypeFile(scanner, file,
-        siblingLevel, superSimpleName, inProgress, implementsContext);
+        siblingLevel, matchedToken, inProgress, implementsContext);
     if (resolution.abstain()) {
       return true;
     }
@@ -2430,6 +2451,78 @@ final class WildcardBindingUniverse {
     ResolvedType hit = resolution.resolved();
     return samePhysicalFile(hit.file(), resolved.file())
         && hit.declarationStart() == resolved.declarationStart();
+  }
+
+  /**
+   * The clause token that names the sealed superclass in one
+   * sibling's header (the D3-T2 matched-spelling extract): the
+   * simple or the qualified spelling, whichever appears in the
+   * kind-paired clause; NULL when neither is extractable.
+   */
+  private static String matchedClauseToken(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo sibling,
+      String superSimpleName, String superDotted) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(file, sibling.start())));
+    boolean superIsInterface =
+        "interface".equals(typeKindOfDeclaration(file, sibling));
+    String clause = "interface".equals(typeKindOfDeclaration(file,
+        sibling)) ? "extends" : (superIsInterface
+            ? "implements" : "extends");
+    if (namesInClause(header, clause, superSimpleName, superDotted)) {
+      return namesInClauseTokens(header, clause).stream()
+          .filter(token -> token.equals(superSimpleName)
+              || token.equals(superDotted))
+          .findFirst().orElse(superSimpleName);
+    }
+    return null;
+  }
+
+  /** The declared kind of one TypeInfo's own declaration. */
+  private static String typeKindOfDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    return type.kind();
+  }
+
+  /**
+   * The raw name tokens of one keyword clause (the matched-spelling
+   * extract's reader; the same slicing as {@link #namesInClause}).
+   */
+  private static List<String> namesInClauseTokens(String header,
+      String keyword) {
+    int keywordIndex = topLevelKeywordIndex(header, keyword, 0);
+    if (keywordIndex < 0) {
+      return List.of();
+    }
+    int permitsIndex = positionalPermitsIndex(header, keywordIndex);
+    int end = header.length();
+    if ("extends".equals(keyword)) {
+      int implementsIndex = topLevelKeywordIndex(header, "implements",
+          0);
+      if (implementsIndex >= 0 && implementsIndex < end) {
+        end = implementsIndex;
+      }
+    }
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = keywordIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = index;
+        break;
+      }
+    }
+    if (permitsIndex >= 0 && permitsIndex < end) {
+      end = permitsIndex;
+    }
+    if (end <= keywordIndex + keyword.length()) {
+      return List.of();
+    }
+    return SourceMetadataScanner.typeNames(
+        header.substring(keywordIndex + keyword.length(), end));
   }
 
   /** One sibling's clause naming of the sealed superclass. */
