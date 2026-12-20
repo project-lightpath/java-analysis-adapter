@@ -189,10 +189,11 @@ other.Outer$He$llo}, file package `demo` (CROSS-package arm 1, the
 first cell exercising a package that is not the spelling's prefix),
 spelling `other.Outer.He$llo` → [other.Outer$He$llo]; green
 post-walk, absent at HEAD (the javac-correct match the fix gains).
-The R4 residual pin — declared {x.M, x.M$N, x.M$N$Hi$lo}, package
-`usage`, spelling `x.M.N.Hi$lo` → [x.M$N$Hi$lo] — absent at HEAD,
-matched post-walk: the documented R4 corner anchored to #358 item 9
-(assert the match with the residual citation, like R2). Companion boundary cells: the
+The R4 pin — declared {x.M, x.M$N, x.M$N$Hi$lo}, package `usage`,
+spelling `x.M.N.Hi$lo` → declined by the CR-2 canonical-or-verbatim
+predicate (CR2-P1; #358 item 9 closed at this seam): the literal `$`
+inside the top-level name `M$N` is not a join, so the spelling never
+resolves. Companion boundary cells: the
 `. cannot become $` positional mismatch (candidate `a.b$Outer$Inner`
 vs target `a$b.Outer.Inner` stays empty — L4's constraint now
 enforced positionally) and the length-mismatch fast path.
@@ -254,13 +255,11 @@ tracker: #358)
   below; registered in #358.
 - **R2 (prefix-declared literal namesake)**: P9/P10 — a top-level
   literal `other.Outer$Inner` coexisting with `other.Outer` (no nested
-  `Inner` — legal, no binary collision) converts under the prefix rule
-  and matches the dotted `other.Outer.Inner`, which javac rejects. The
-  old code conflated this AND every other literal-`$` shape; the fix
-  strictly narrows it. String-level discrimination is impossible;
-  needs a structured declared set. Pinned by cell R2 below (asserting
-  the documented residual so the bot's re-find anchors to #358);
-  registered in #358.
+  `Inner` — legal, no binary collision). The prefix-rule walk admitted
+  the dotted `other.Outer.Inner` (javac-rejected); the CR-2 fold
+  (§9) CLOSES this at the seam — actual declaration ownership gives a
+  top-level rendering NO joins, and the CR2-P4 cell pins the decline.
+  Registered in #358 item 6, closed there by the CR-2 comment.
 - **R3 (local-type ordinals)**: candidates with local-class ordinals
   (`Outer$1Local`) convert to `Outer.1Local`, which no dotted spelling
   can equal — harmless, matches nothing, verbatim arm unaffected
@@ -319,20 +318,16 @@ enumerated examples — every cell one bounded assertion:
   (`demo.Outer$He$llo` with `demo.Outer` declared and no
   `demo.Outer$He` type: joins to `demo.Outer.He$llo` — matches the
   verbatim-`$` dotted spelling, declines `demo.Outer.Hello`).
-- **RESIDUAL PINS** (anchor the documented residuals to #358):
-  R1 (implicit-class root — a RED cell in the ABSTAIN direction:
-  `Implicit$Helper` with NO `Implicit` rendering currently matches
-  `Implicit.Helper` through ARM 1's blanket replace (arm 2 is
-  unreachable behind the :93-95 early return), and abstains
-  post-fix) and R2 (the only cell identical under old and new code:
-  the prefix-declared literal namesake `other.Outer` +
-  `other.Outer$Inner` both declared, no nested rendering, still
-  matches the dotted `other.Outer.Inner` — the javac-rejected
-  residual, pinned so the bot's re-find anchors to #358).
-  Both cells state their fixture's namesake-freedom explicitly
-  (the L-cell fixtures must NOT declare a top-level that the
-  literal-`$` candidate's prefix names — L5's `a$b` fixture declares
-  no `a`, else the cell pins nothing).
+- **RESIDUAL PINS** (post-CR-2 states): R1 — REFUTED, not a defect
+  (P16: the implicitly declared class's name is not
+  source-referenceable; the pre-fix match of `Implicit.Helper` was
+  itself a conflation; the cell keeps its abstention expectation
+  with corrected prose, and the CR2-P11 consumer cell pins the
+  abstention at the owner-resolution surface); R2 — CLOSED at this
+  seam by the CR-2 predicate (CR2-P4 pins the decline; #358 item 6);
+  R4 — likewise closed (CR2-P1). Both L-cell fixtures still state
+  their namesake-freedom explicitly (L5's `a$b` fixture declares no
+  `a`, else the cell pins nothing).
 
 ### 5.2 Consumer direction cells — new
 `DeclaredCandidateLiteralDollarTest` (scanner over a small source
@@ -406,6 +401,14 @@ the test lane itself); no cell is dispositioned by inspection.
    implementation; the alignment-walk replacement
    (`matchesNestingDotted`); RESOLUTION-342's narrowing claim
    corrected; probes P14/P15 added to §3.
+7. `RED_CR2_1` / `GREEN_CR2_1` — the CodeRabbit round-2 folds (PR
+   #364, threads 4994033396/4994033401; §9): the structural Rendering
+   fixture model; the R2/R4 flips plus the CR2-P12/P13
+   canonical-or-verbatim cells; the join threading through
+   TextLayer16/FileExtracts/TextLayer17/TextLayer19/TextLayer00; the
+   CR2-P10 drift guard and CR2-P11 consumer cell; probe P16 refutes
+   the implicit-class finding (R1 closed as refuted); probes P17a-d;
+   RESOLUTION-342 and #358 items 5/6/9 updated.
 
 Budget: ~1 production file + 2 test files, well under the 600-LOC
 alarm. If the review loop passes ~10 CodeRabbit rounds or the diff
@@ -720,3 +723,20 @@ TextLayer16/FileExtracts/TextLayer17/TextLayer19/TextLayer00) →
 doc folds → gates → post-implementation reviews (plan-alignment +
 fresh-eyes on the raw findings) → push → inline replies quoting
 pushed hashes.
+
+CR-2 (PR #364 CodeRabbit round 2, threads 4994033396/4994033401,
+2026-12-20): §9 planned the structured declared set — actual
+declaration ownership — over four adversarial rounds (0.85 / 0.88 /
+0.84 / READY-FOR-IMPLEMENTATION 0.92). Probe P16 (javac 25.0.5.1+2)
+REFUTED the implicit-class finding's premise: the implicitly
+declared class's name is not source-referenceable, so the pre-fix
+match was itself a conflation and R1 closes as refuted (#358 item
+5). Probes P17a-d (pinned 17.0.21.1+2) falsified the walk's
+exactness claim for partial join conversions — the predicate
+tightened to canonical-or-verbatim, which also closes R2 and R4 at
+the seam (#358 items 6/9). The full §5.1 matrix was re-simulated
+under the final predicate in review round 3; the CR2-P10 drift
+guard pins builder==production joins (including the compact-file
+shape at release 25), and the post-implementation fresh-eyes pass
+independently reproduced P16 and verified both findings addressed
+(zero unsatisfied requirements).

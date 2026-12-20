@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
  * javac rejects the dotted spelling of a literal-`$` name). The
  * discriminator is ACTUAL DECLARATION OWNERSHIP (§9): the true join
  * positions of a rendering are the `$`s its own construction appends
- * (TextLayer16:87-107), so the predicate is CANONICAL-OR-VERBATIM —
+ * (computeContainingName), so the predicate is CANONICAL-OR-VERBATIM —
  * a candidate matches its verbatim binary rendering or its full
  * canonical dotted form, nothing else (P17a-d: partial conversions
  * are javac-rejected).

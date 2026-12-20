@@ -84,7 +84,7 @@ static String resolveJdkTypeName(String simpleName) {
     };
   }
 
-    /**
+  /**
    * Whether the declared candidate matches the target spelling —
    * CANONICAL-OR-VERBATIM (CR-2, PLAN-342 §9, actual declaration
    * ownership): the verbatim binary rendering, or the full canonical
@@ -101,9 +101,13 @@ static String resolveJdkTypeName(String simpleName) {
    * implicit-class branch records empty joins because the implicit
    * class's name is not source-referenceable (P16).
    *
-   * <p>The ANONYMOUS_OWNER marker never enters the joins map:
-   * {@code computeContainingName} returns the bare marker before any
-   * {@code $}-joining, and a marker candidate carries no {@code $}.
+   * <p>The ANONYMOUS_OWNER marker never carries joins and never
+   * matches a source spelling: {@code computeContainingName} returns
+   * the bare marker (U+E000 — not an identifier character) before
+   * any {@code $}-joining, and a type declared inside an anonymous
+   * body renders AS the marker with EMPTY joins, so it matches
+   * verbatim only — and no valid source spelling can equal the
+   * marker.
    */
   static boolean matchesNestingDotted(
       String candidate, String target, Map<String, Set<Integer>> nestingJoins) {

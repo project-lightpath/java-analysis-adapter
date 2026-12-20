@@ -45,7 +45,7 @@ static boolean declarationIsActive(
     return opening >= 0 && matchingDelimiter(source, opening, '{', '}') >= offset;
   }
 
-    /** Returns the deepest declared type that contains a source offset. */
+  /** Returns the deepest declared type that contains a source offset. */
  static String typeContaining(SourceFile file, int index) {
     return SourceMetadataScannerFileExtracts.of(file).typeContaining(file, index);
   }
@@ -75,11 +75,6 @@ static boolean declarationIsActive(
   /** Computes the containing type for one offset without the per-file memo. */
  static String computeTypeContaining(SourceFile file, int index) {
     return computeContainingName(file, index).name();
-  }
-
-  /** The true nesting-join indexes of the containing type's rendering. */
- static Set<Integer> computeTypeContainingJoins(SourceFile file, int index) {
-    return computeContainingName(file, index).joinIndexes();
   }
 
   /** Computes the rendering and its join indexes for one offset, no memo. */
