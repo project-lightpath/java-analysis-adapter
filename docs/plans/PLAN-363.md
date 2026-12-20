@@ -67,11 +67,17 @@ receipts (R351-1..-17, §1) are unchanged and not restated.
 Cell 22 (`compactFileMemberNeverBlocksCrossFileLookup`, test:2426): the
 fixture's `public String h(String r)` inside `main` is not a legal block
 statement. Fixture becomes `void main() {}` + `class Base { }` for the
-implicit-class member control. Verdicts unchanged. Born-green; the
-fixture's method body was never the observable. Cell 22 stays
-cross-package (demo/Usage.java) — it never exercises the compact gate;
-item-16 RED coverage lives in the new B5 cell. Java-25 lane (cell-22
-builder pattern). No production change.
+implicit-class member control. verdicts unchanged. Born-green, WITH a pre-fix probe run (round-3
+finding 2): re-run the retargeted fixture on the pre-fix tree,
+assert `demo.Base`, and NAME the load-bearing exclusion (the retarget
+moves Holder's Base from method-local — excluded by the local filters
+— to a depth-0 implicit-class member — excluded only by compact
+gates; which exclusion carries the assertion is non-obvious). Cell 22
+stays cross-package (demo/Usage.java) — it never exercises B5's NEW
+WBU compact exclusion (package-equality-filtered); it exercises the
+EXISTING ISR compact gates (ISR:130/245) — item-16 RED coverage lives
+in the new B5 cell 48. Java-25 lane (cell-22 builder pattern). No
+production change.
 
 ### B1 (item 10) — final CLASS superclass is error-typed
 New check `superclassIsFinal(prefix)` mirroring `superclassIsSealed`:
@@ -82,7 +88,13 @@ SUPERCLASS is admitted:
   edges — extends-only by reachability: the consult is reached only when
   an extends clause parsed present; an extends target that is final is
   error-typed regardless of a co-present implements clause, so no
-  implements-context mirroring is needed there — round-2 Q2);
+  implements-context mirroring is needed there — round-2 Q2. ROUND-3
+  FINDING 3, precise reach: `extendsClauseOf` folds implements-ONLY
+  clauses into `present` (WBU:486-489), so an implements-only first
+  name ALSO reaches the final check; a final target of an implements
+  clause is illegal Java anyway (`no interface expected here` /
+  final-interface is javac-rejected), so the abstention is the safe
+  direction — RECEIPTED over-acceptance, javac-rejected source only);
 - in `rungGuardsAbstain` beside the kind gate, NOT in the
   implements-context variant (mirrors the kind-gate skip; javac's
   implements-over-final-class is the registered kind-gaps family);
@@ -164,8 +176,14 @@ Base). RED cell (Java-25 release context, cell-22 builder): the unnamed-package 
 `X.java` (`void main(){} class Base{}`) beside unnamed-package
 `Usage.java` (`class Usage extends Base`) — the pre-fix same-package HIT
 flips to noneOf/abstain; the same-CU compact control keeps its hit.
-Also retarget cell 21(10)'s compact-file local-type-filter arm so it
-actually reaches the filter (round-11 test-reach note), and make the
+Also correct cell 21(10)'s stale comment prose (test:2273-2276 — the
+comment claims "a compact-file shape" for what is actually a
+method-local-in-packaged-file fixture; round-3 finding 1: a fixture
+retarget is UNREACHABLE — the shared harness runs release 21, the
+compact gate is release-25-gated, and the packaged `demo/Usage`
+observer can never see an unnamed-package compact sibling through the
+package-equality filter, so the retargeted arm would duplicate cell 48
+or pin nothing). Cell 48 carries the compact-filter pin; and make the
 stale javadoc claim true (§1.3) — the other scans' javadocs carry no
 compact claim to audit (round-1 review finding F8: confirm, don't
 rewrite).
@@ -261,11 +279,13 @@ unique-render-match with per-reader fail-closed polarity:
   1261 are boolean supplier-abstain consults — missing or ambiguous ⇒
   `true` (rejecting; never the empty-header clear at 1236-1237);
 - outside WBU: `InheritedSuperclassResolution.firstSuperclassSpelling`
-  (ISR:87-90) and `SpiClauseResolution:74` — positional discipline or
-  explicit #264 receipt with the collision exposure named (both
-  receipted on the register per PLAN-351; re-verify the reachability
-  claim by call graph on THIS tree — the #301 lesson: round-2's
-  reachability claim was wrong).
+  (ISR:87-90) and `SpiClauseResolution:74` — RECEIPTED, not fixed
+  (DECIDED at plan time, round-3 finding 4, per PLAN-351 round-3
+  finding 4's disposition: both carry the colliding-render exposure
+  named on the #264 register, tracker-linked); the mandated call-graph
+  re-verification of that reachability claim runs during implementation
+  (the #301 lesson: round-2's reachability claim was wrong) and a
+  contradiction ESCALATES to a plan amendment, not a silent fix.
 RED cell: a literal-`$` collision fixture (R351-15 family generalized to
 the header read) pins the abstention where the pre-fix tree reads the
 wrong header.
@@ -279,10 +299,12 @@ release-25 builder pattern (pinned Temurin 25.0.5.1+2 at
 ~/.cache/project-lightpath/jdk-25.0.5.1+2). Every cell names its
 line-level defect; every bug-fix cell quotes its RED result in the
 commit message. Issue-sanctioned edits to existing cells: cell 9 (B4)
-and cell 17 (B7) — named by the #363 sub-issue body; cell 21(10) (B5)
-and cell 22 (C2) — named by the PARENT #351 body (item 16 / item 8;
-item 8 rides PLAN-351 §6's split into this PR, not the sub-issue's
-scope list — round-1 review finding F6).
+and cell 17 (B7) — named by the #363 sub-issue body; cell 21(10) (B5,
+comment-prose correction only — the fixture retarget the parent body
+named is DROPPED as unreachable, round-3 finding 1; cell 48 carries
+the compact-filter pin) and cell 22 (C2) — named by the PARENT #351
+body (item 16 / item 8; item 8 rides PLAN-351 §6's split into this
+PR, not the sub-issue's scope list — round-1 review finding F6).
 
 Cell allocation (8 new cells):
 - 45: B1 final-superclass (RED flip) + plain control + record/enum
@@ -331,7 +353,10 @@ per item:
 - B9's literal-$ collision fixture javac legality baseline;
 - B8's adapter-side reachability probe: confirm the rung is reached
   with the occurrence inside main in a compact unit (the i19b javac
-  receipt covers javac; the adapter channel needs its own RED run).
+  receipt covers javac; the adapter channel needs its own RED run);
+- C2's pre-fix probe run (round-3 finding 2): the retargeted cell-22
+  fixture on the pre-fix tree asserts `demo.Base`, and the run names
+  the load-bearing exclusion (method-local filter vs compact gate).
 Boundary-condition discipline (AGENTS): every new index/substring
 arithmetic probed for empty, single-char, prefix/suffix-overlap, and
 exact-boundary lengths.
@@ -395,3 +420,20 @@ separate residual; the no-member-holder over-abstention remains, cell
   WBR:601-605 is the only PROVEN producer; no pinned cell drives an
   anonymous-body PROVEN). Baseline `make adapter-test` green on the
   untouched tree (2554 + 1 + 335, zero failures).
+- Round 3 (adversarial subagent, 2026-12-20, HEAD c3cf25f4): PART A
+  all clean (InterleavedState polarity, single caller, full-suite
+  anonymous-fixture sweep, all six retarget masks, §-consistency);
+  PART B verified B3's insertion order sound (no inProgress
+  pre-population needed), B8's fixture mechanics traced (X$1Usage
+  render, chain size 1, rung reachable), C2's compact detection safe
+  (`void main() {}` satisfies hasUnenclosedMethodDeclaration). 4
+  findings folded: finding 1 MAJOR — the cell-21(10) fixture retarget
+  was UNREACHABLE (release-21 harness vs release-25 gate; packaged
+  observer vs unnamed-package compact sibling); DROPPED in favor of
+  the comment-prose correction, cell 48 carries the pin; finding 2 —
+  C2 gains the pre-fix probe run naming the load-bearing exclusion,
+  §2.C2 reworded (ISR gates, not B5's new WBU exclusion); finding 3 —
+  B1's implements-only reach receipted; finding 4 — the ISR/
+  SpiClauseResolution branch DECIDED: receipted, call-graph
+  re-verification during implementation, contradiction escalates.
+  Confidence 88 → READY for the RED phase after these folds.
