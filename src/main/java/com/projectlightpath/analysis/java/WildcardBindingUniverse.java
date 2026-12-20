@@ -1042,9 +1042,11 @@ final class WildcardBindingUniverse {
       Set<String> inProgress,
       boolean implementsContext) {
     if (spelling.indexOf('.') >= 0) {
-      // The T-4 interim boundary: the QUALIFIED head qualification
-      // is T-6's (PLAN-319 §2.3(i)); fail closed.
-      return TypeResolution.abstainOf();
+      // T-6 (#321): the QUALIFIED head qualification — JLS 6.5.2
+      // (the PLAN-321 §2.2 ladder; the M2 propagation rule: only a
+      // provable miss proceeds, any abstention terminates).
+      return qualifiedSpellingResolution(
+          scanner, file, level, spelling, inProgress);
     }
     // CR-1 (the CodeRabbit round on PR #348, PLAN-347 §8): the
     // level's OWN type-parameter clause is the INNERMOST name set in
@@ -1110,6 +1112,254 @@ final class WildcardBindingUniverse {
     }
     return resolveSamePackageUnique(scanner, file, level, spelling,
         implementsContext);
+  }
+
+  /**
+   * The QUALIFIED-spelling resolution (T-6, #321 — the head
+   * qualification, PLAN-321 §2.2): JLS 6.5.2 for a dotted extends
+   * spelling, the M2 PROPAGATION RULE as the load-bearing
+   * invariant — only a provable miss ({@code noneOf()}) proceeds
+   * to the next stage; any abstention TERMINATES the whole
+   * resolution (an abstaining head means the site cannot be proven
+   * error-free — a later package-reading HIT over it would mint a
+   * binding on a javac-error-typed site, the primary bug class).
+   *
+   * <p>(a) the HEAD resolves as a TYPE in scope by the landed
+   * simple-spelling ladder (the recursive
+   * {@link #fullUniverseTypeFile} consult — the tp-clause CR-1
+   * guard, the lexical rung, the T-5 single-static kind consult,
+   * the same-CU rung, the single-type import consult, the
+   * same-package unique resolution with its R11-2 count and kind
+   * gates — the N8 interface-head divergence is receipted in
+   * PLAN-321 §6). (b) the TYPE-IMPORT-ON-DEMAND candidates
+   * (JLS 7.5.2, the ladder's own {@code onDemandImportedPackages}
+   * view): declared candidates via the count-exposing
+   * {@link #resolveDottedResolution} — duplicates (within OR
+   * across packages) abstain BEFORE any binary consult (R21-5); a
+   * unique candidate passes the accessibility gate (the P-k22
+   * discipline, per-candidate fail-closed per the R3-7 receipt); a
+   * declared-binary-only head abstains
+   * PRESENT-BUT-UNENUMERABLE; an UNREADABLE probe abstains
+   * (R10-7 — never prove). (c) the PACKAGE reading (a TYPE head
+   * beats it, JLS 6.5.2): the full dotted spelling over
+   * {@link #resolveDottedResolution} (the {@code $}-form
+   * discipline — the package verbatim, only nesting joins
+   * convert); duplicates abstain BEFORE the binary split-point
+   * probes (R19-1); a FOUND binary type portion abstains
+   * present-but-unenumerable; UNREADABLE abstains (R10-7); all
+   * ABSENT ⇒ the provable miss under a HEALTHY universe
+   * ({@code noneOf()}, the M-2 analog) and the abstention on an
+   * unhealthy one. The source-spelling match is the DOTTED FORM
+   * ONLY — internal binary-name lookups never route through it
+   * (the #321 pitfall; a literal {@code $} in one identifier never
+   * converts — a source {@code Outer$Base} never names the nested
+   * {@code Outer.Base}, the P18 receipt).
+   */
+  private static TypeResolution qualifiedSpellingResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling,
+      Set<String> inProgress) {
+    int firstDot = spelling.indexOf('.');
+    String head = spelling.substring(0, firstDot);
+    String tail = spelling.substring(firstDot + 1);
+    // (a) the head as a type in scope — the recursive consult runs
+    // the full simple-spelling ladder (the CR-1 tp guard included)
+    // under the SAME (file, level) guard set; a cyclic shape
+    // self-guards (the head spelling is a fresh key).
+    TypeResolution inScope = fullUniverseTypeFile(
+        scanner, file, level, head, inProgress);
+    if (inScope.abstain()) {
+      return TypeResolution.abstainOf();
+    }
+    if (inScope.resolved() != null) {
+      return tailWalk(scanner, inScope.resolved(), tail,
+          file.packageName());
+    }
+    // (b) the TYPE-IMPORT-ON-DEMAND candidates: the DECLARED side
+    // first — duplicates abstain BEFORE any binary consult (R21-5).
+    List<ResolvedType> candidates = new ArrayList<>();
+    for (String importedPackage
+        : WildcardBindingResolution.onDemandImportedPackages(file)) {
+      TypeResolution candidate = resolveDottedResolution(
+          scanner, importedPackage + "." + head);
+      if (candidate.abstain()) {
+        return TypeResolution.abstainOf();
+      }
+      if (candidate.resolved() != null) {
+        candidates.add(candidate.resolved());
+      }
+    }
+    if (candidates.size() > 1) {
+      return TypeResolution.abstainOf();
+    }
+    if (candidates.size() == 1) {
+      // The accessibility gate (JLS 6.6.1/7.5.2 — the P-k22
+      // discipline; per-candidate fail-closed per the R3-7
+      // receipt: one accessible + one package-private candidate
+      // abstains where javac binds the accessible one — PLAN-321
+      // §6).
+      ResolvedType candidate = candidates.get(0);
+      if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
+          candidate.file(), candidate.declaredName(),
+          file.packageName())) {
+        return TypeResolution.abstainOf();
+      }
+      return tailWalk(scanner, candidate, tail, file.packageName());
+    }
+    // No declared candidate: the BINARY tri-state per on-demand
+    // package (a classfile-only head is present-but-unenumerable;
+    // R10-7 — UNREADABLE abstains, never proves).
+    for (String importedPackage
+        : WildcardBindingResolution.onDemandImportedPackages(file)) {
+      String relative = classfileSpelling(importedPackage, head);
+      if (binaryLookupHit(scanner, relative)) {
+        return TypeResolution.abstainOf();
+      }
+    }
+    // (c) the PACKAGE reading: the full dotted spelling over the
+    // declared universe — duplicates abstain BEFORE the binary
+    // split-point probes (R19-1).
+    TypeResolution packageReading =
+        resolveDottedResolution(scanner, spelling);
+    if (packageReading.abstain()) {
+      return TypeResolution.abstainOf();
+    }
+    if (packageReading.resolved() != null) {
+      return packageReading;
+    }
+    // The binary split-point probes: the spelling is ambiguous
+    // between package/type readings (JLS 6.5.2), so EVERY split —
+    // prefix segments as the package, the next segment as the
+    // top-level type — is probed; a FOUND at any split means a
+    // binary type the tail cannot walk (or the type itself, for a
+    // two-segment spelling) ⇒ present-but-unenumerable.
+    String[] segments = spelling.split("\\.", -1);
+    for (int split = 1; split < segments.length; split++) {
+      StringBuilder prefix = new StringBuilder();
+      for (int index = 0; index <= split; index++) {
+        if (index > 0) {
+          prefix.append('/');
+        }
+        prefix.append(segments[index]);
+      }
+      if (binaryLookupHit(scanner, prefix + ".class")) {
+        return TypeResolution.abstainOf();
+      }
+    }
+    // All probes a confirmed ABSENCE: the miss is provable only
+    // under a healthy declared universe (the M-2 analog — a
+    // missing declared root can hide the declaration).
+    return declaredUniverseHealthy(scanner)
+        ? TypeResolution.noneOf() : TypeResolution.abstainOf();
+  }
+
+  /**
+   * The TAIL walk (PLAN-321 §2.2(d)): each dotted segment must
+   * name a DIRECT member type of the previous level — positionally
+   * inside the RESOLVED declaration (the #349 direct-membership
+   * discipline: a local class's member rendering string-equal
+   * through a {@code $}-ordinal or literal-{@code $} collision
+   * never counts), not locally enclosed (JLS 6.7 — no canonical
+   * name), and ACCESSIBLE from the occurrence's package (JLS 6.6.1
+   * — the {@code isInheritedIntoPackage} discipline reused). A
+   * missing, duplicate, inaccessible, or local-enclosed segment
+   * ABSTAINS (the CU is error-typed at the extends clause —
+   * fail-closed, P-q6).
+   */
+  private static TypeResolution tailWalk(
+      SourceMetadataScanner scanner,
+      ResolvedType current, String tailSegments,
+      String occurrencePackage) {
+    SourceMetadataScannerState.SourceFile file = current.file();
+    String declaredName = current.declaredName();
+    int declarationStart = current.declarationStart();
+    for (String segment : tailSegments.split("\\.", -1)) {
+      // The resolved level's span (the #349 direct-membership
+      // bound: the member must sit positionally INSIDE the
+      // resolved declaration — a literal-`$` top-level in the
+      // SAME file renders string-equal to the member's
+      // `$`-form and must never count).
+      int declarationEnd = declarationEndOf(file, declarationStart);
+      SourceMetadataScannerState.TypeInfo member = null;
+      int matches = 0;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (!segment.equals(type.name())
+            || !SourceMetadataScanner.typeContaining(
+                    file, type.start())
+                .equals(declaredName + "$" + segment)
+            || type.start() <= declarationStart
+            || type.start() >= declarationEnd
+            || SourceMetadataScannerTextLayer13.isLocalType(file, type)
+            || locallyEnclosed(file, type)) {
+          continue;
+        }
+        matches++;
+        member = type;
+      }
+      if (matches != 1 || member == null
+          || !InheritedSuperclassResolution.isInheritedIntoPackage(
+              scanner, file, member, occurrencePackage)) {
+        return TypeResolution.abstainOf();
+      }
+      declaredName =
+          SourceMetadataScanner.typeContaining(file, member.start());
+      declarationStart = member.start();
+    }
+    return TypeResolution.hitOf(
+        new ResolvedType(file, declaredName, declarationStart));
+  }
+
+  /** The end offset of the declaration starting at {@code start}. */
+  private static int declarationEndOf(
+      SourceMetadataScannerState.SourceFile file, int start) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == start) {
+        return type.end();
+      }
+    }
+    return Integer.MAX_VALUE;
+  }
+
+  /**
+   * The relative classfile spelling for one package-qualified type
+   * name (the supplier-relative derivation, PLAN-321 §2.3): the
+   * package's dots as slashes VERBATIM (a literal {@code $} in a
+   * package name is preserved — the directory {@code a$b} is the
+   * package {@code a$b}, never {@code a.b}); a blank package
+   * yields the bare {@code Name.class}.
+   */
+  private static String classfileSpelling(String packageName,
+      String typeName) {
+    return (packageName.isBlank()
+        ? "" : packageName.replace('.', '/') + "/")
+        + typeName + ".class";
+  }
+
+  /**
+   * True when any declared binary input holds (or fails to
+   * determine) the given relative classfile entry: a FOUND is
+   * present-but-unenumerable at this tier; an UNREADABLE probe
+   * abstains, never proves (R10-7 — the fail-closed direction for
+   * every non-ABSENT state).
+   */
+  private static boolean binaryLookupHit(
+      SourceMetadataScanner scanner, String relative) {
+    AnalysisContext context = scanner.context;
+    List<java.nio.file.Path> media = new ArrayList<>();
+    media.add(context.applicationClasses());
+    media.addAll(context.dependencyClasspath());
+    for (java.nio.file.Path entry : media) {
+      WildcardBinaryLookup.BinaryLookup state =
+          WildcardBinaryLookup.binaryEntryState(entry, relative);
+      if (state != WildcardBinaryLookup.BinaryLookup.ABSENT) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -3713,6 +3963,21 @@ final class WildcardBindingUniverse {
    */
   static ResolvedType resolveDotted(
       SourceMetadataScanner scanner, String dotted) {
+    TypeResolution resolution = resolveDottedResolution(scanner, dotted);
+    return resolution.abstain() || resolution.resolved() == null
+        ? null : resolution.resolved();
+  }
+
+  /**
+   * The COUNT-EXPOSING tri-state twin of {@link #resolveDotted}
+   * (T-6, #321 — the round-2 N1 fold): the conflating {@code null}
+   * for BOTH duplicates and misses erased the R19-1 ordering
+   * (duplicates must abstain BEFORE any binary consult, never read
+   * as a package miss). Duplicates ⇒ the TERMINAL abstention; one
+   * match ⇒ the hit; none ⇒ the provable miss ({@code noneOf()}).
+   */
+  static TypeResolution resolveDottedResolution(
+      SourceMetadataScanner scanner, String dotted) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
@@ -3734,10 +3999,11 @@ final class WildcardBindingUniverse {
         }
       }
     }
-    if (matches.size() != 1) {
-      return null;
+    if (matches.size() > 1) {
+      return TypeResolution.abstainOf();
     }
-    return matches.get(0);
+    return matches.size() == 1
+        ? TypeResolution.hitOf(matches.get(0)) : TypeResolution.noneOf();
   }
 
   /**

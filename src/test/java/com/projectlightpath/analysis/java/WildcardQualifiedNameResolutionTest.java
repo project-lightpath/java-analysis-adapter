@@ -132,9 +132,8 @@ final class WildcardQualifiedNameResolutionTest {
         "expected the provable miss, got the abstention, for level="
             + level + " spelling=" + spelling);
     Assertions.assertNull(resolution.resolved(),
-        "expected the provable miss, got the hit "
-            + resolution.resolved().declaredName()
-            + ", for level=" + level + " spelling=" + spelling);
+        "expected the provable miss, got a hit, for level="
+            + level + " spelling=" + spelling);
   }
 
   // ------------------------------------------------------------------
@@ -245,11 +244,19 @@ final class WildcardQualifiedNameResolutionTest {
   /**
    * Q2c (pin): a BLOCK-LOCAL head shadows the candidates below the
    * inner level — the lexical abstention carries into the qualified
-   * path (never a package-reading fallback over the shadow).
+   * path (never a package-reading fallback over the shadow). The
+   * occurrence level is the LOCAL-class render (the #349 CR-r3
+   * shape).
    */
   @Test
   void blockLocalHeadAbstains() throws IOException {
     Path root = root("q2-block-local");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import other.Outer;\n"
@@ -257,18 +264,14 @@ final class WildcardQualifiedNameResolutionTest {
             + "  void m() {\n"
             + "    class Outer {\n"
             + "    }\n"
-            + "    class In extends Outer.Base {\n"
+            + "    class L {\n"
+            + "      class In extends Outer.Base {\n"
+            + "      }\n"
             + "    }\n"
             + "  }\n"
             + "}\n");
-    write(root, "other/Outer.java",
-        "package other;\n"
-            + "public class Outer {\n"
-            + "  public static class Base {\n"
-            + "  }\n"
-            + "}\n");
     SourceMetadataScanner scanner = scanner("q2-block-local", root);
-    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage$1L$In",
         "Outer.Base");
   }
 
@@ -940,8 +943,9 @@ final class WildcardQualifiedNameResolutionTest {
     // The NESTED Base sits positionally inside Outer's span; the
     // literal-$ top-level sits in a DIFFERENT file — the resolved
     // declaration's file is the discriminator.
-    Assertions.assertEquals("demo/Outer.java",
-        resolution.resolved().file().path().getFileName().toString(),
+    Assertions.assertTrue(
+        resolution.resolved().file().path().toString()
+            .endsWith("demo/Outer.java"),
         "the R20-2 reverse collision binds the NESTED declaration"
             + " positionally — never the literal-`$` top-level");
   }

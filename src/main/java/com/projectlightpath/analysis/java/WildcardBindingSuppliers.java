@@ -317,7 +317,11 @@ final class WildcardBindingSuppliers {
    * accessible to the importer (each level through the
    * importableToImporter discipline — the P-k22 receipt).
    */
-  private static boolean prefixAccessibleToImporter(
+  // T-6 (#321): widened private → package-private — a
+  // visibility-only change so WildcardBindingUniverse's qualified
+  // head consult REUSES this lane-tested discipline (the P-k22
+  // gate; behavior identical; the placement documented per AGENTS).
+  static boolean prefixAccessibleToImporter(
       SourceMetadataScannerState.SourceFile file,
       String declared,
       String importerPackage) {

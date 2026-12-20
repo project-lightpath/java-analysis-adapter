@@ -1097,11 +1097,15 @@ final class WildcardInheritedMemberRungTest {
     WildcardBindingResolution.Adjudication interfaceOwner =
         seam("interface-owner", interfaceRoot, "demo.Usage", false, "Path");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         interfaceOwner.verdict(),
-        "a QUALIFIED superinterface spelling abstains at the T-4"
-            + " interim boundary — the member-free same-package"
-            + " control below pins the clear");
+        "a QUALIFIED superinterface spelling resolves through the"
+            + " T-6 head qualification (#321): the package reading"
+            + " binds the member-free other.Face and the level is"
+            + " clear — the arm's PROVEN stands (the interim-pin"
+            + " flip receipted in PLAN-321 §3's sanctioned"
+            + " inventory; the simple-spelling twin below pins the"
+            + " same clear)");
     Path faceRoot = root("interface-owner-clear");
     write(faceRoot, "demo/Face.java",
         "package demo;\npublic interface Face {\n}\n");

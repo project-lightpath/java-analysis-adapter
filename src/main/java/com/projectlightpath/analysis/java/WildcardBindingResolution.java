@@ -851,6 +851,51 @@ final class WildcardBindingResolution {
     return result.stream().distinct().toList();
   }
 
+  /**
+   * The ladder's TYPE-IMPORT-ON-DEMAND package view, read from the
+   * COMMENT-STRIPPED, LITERAL-MASKED source (T-6, #321 — the
+   * round-21 fold-1 regex discipline: the WHOLE dotted package
+   * captured): every {@code import P.*;} with the package's every
+   * dot-joined segment VERBATIM (a literal {@code $} inside one
+   * segment is preserved — {@code import a$b.*;} is the package
+   * {@code a$b}), whitespace-tolerant around every dot, every
+   * quantifier POSSESSIVE (the REVIEW_320 stack-overflow receipt —
+   * the possessive failure is linear on rejected shapes). The
+   * SPACED static form ({@code import static P.*;}) never matches
+   * (the name group cannot cross the keyword's trailing space —
+   * T-5's {@code staticOnDemandSupplierReasons} owns that form);
+   * the KEYWORD-DOT form never matches ({@code static} would have
+   * to be the first identifier and the tail then fails at the
+   * space before the real package — {@code static} is a keyword,
+   * never a package); a ONE-SEGMENT package
+   * ({@code import p.*;}) is LEGAL single-segment-package Java and
+   * IS captured (unlike the single-type one-segment error shape);
+   * an explicit ({@code non-wildcard}) import never matches. The
+   * LEGACY extractor ({@code SourceMetadataScannerTextLayer06
+   * .extractOnDemandImportPackages}) stays byte-identical for its
+   * own lanes — it captures a {@code static.P} pseudo-package from
+   * the static form, a receipted divergence (PLAN-321 §2.1); the
+   * ladder's consults consume ONLY this view. Deduplicated —
+   * identical lines repeat no information (the T-1 discipline).
+   * The unicode-escape dot and non-ASCII whitespace are invisible
+   * here (the registered PLAN-250 §10.3 residual family).
+   */
+  static List<String> onDemandImportedPackages(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> packages = new ArrayList<>();
+    Matcher matcher = Pattern
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
+        .matcher(masked);
+    while (matcher.find()) {
+      addDeduplicated(packages,
+          matcher.group(1).replaceAll("\\s+", ""));
+    }
+    return packages;
+  }
+
   // ------------------------------------------------------------------
   // Rung 2b — the type-parameter clause tri-state (T-4, #319), since
   // #347 interleaved per level with rung 2's member consult and

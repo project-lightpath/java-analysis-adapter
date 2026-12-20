@@ -492,6 +492,13 @@ stub abstention — the sanctioned inventory:
    .canonicalSamePackageNamesakeIsNotAShadowAtTheSeam`
    (:229-233) — the "at T-3 the guard abstains" UNPROVABLE flips
    to PROVEN_CANONICAL.
+6. `WildcardInheritedMemberRungTest.enumAndRecordOwnersAreClear`
+   (:1097-1104) — the interface-owner arm's "QUALIFIED
+   superinterface spelling abstains at the T-4 interim boundary"
+   UNPROVABLE flips to PROVEN_CANONICAL (the head qualification
+   resolves the member-free other.Face; the simple-spelling twin
+   two cells below pins the same clear — the flip found by the
+   §3 audit AT GREEN, added to the inventory with its receipt).
 5. `WildcardStaticImportKindGateTest:2389` — PROSE-ONLY: a
    "the guard abstains (T-6's baseline pending)" message on a
    cell whose verdict STAYS UNPROVABLE (the supplier reason is
