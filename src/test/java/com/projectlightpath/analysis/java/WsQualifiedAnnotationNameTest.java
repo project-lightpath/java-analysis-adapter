@@ -640,6 +640,221 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
+   * PR #366 CR1 (thread 4994833894): MALFORMED explicit import lines
+   * stay VISIBLE and fail closed. Main's dot-in-class capture saw
+   * {@code import foreign..Produces;} whole (explicitOther → producer
+   * decline); the forward token scan drops the line entirely, so a CDI
+   * wildcard could false-admit a producer on a non-compiling file (the
+   * RED: demo.Host#make formed). The malformed arm (TL05) restores
+   * main's visibility as raw entries — \s-stripped ONLY, ignorables
+   * RETAINED — so a malformed body structurally can never equal a
+   * well-formed FQN (empty segment or illegal segment-start survives
+   * the strip), and the producer path REFUSES on malformed presence
+   * (never explicitCdi, never cdiWildcard).
+   */
+  @Test
+  @Timeout(30)
+  void malformedImportLinesFailClosedAndStayVisible() {
+    // 1-2: the malformed explicit shapes become raw entries (RED: the
+    // forward scan dropped them; main's dot-class captured them).
+    assertEquals(List.of("foreign..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import foreign..Produces;"),
+        "the double-dot explicit line is VISIBLE as a raw entry");
+    assertEquals(List.of("jakarta.enterprise.inject..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import jakarta.enterprise.inject..Produces;"),
+        "the malformed CANONICAL spelling is visible (never explicitCdi "
+            + "\u2014 see the TL05 refusal below)");
+    // 3: segment-leading \u200C is MALFORMED (PLAN-302's #357 round-2
+    // receipt) — the entry RETAINS the ignorable and never collapses
+    // to the canonical FQN (the finding-2 no-collapse control).
+    List<String> segmentLed = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import jakarta.enterprise.inject.\u200CProduces;");
+    assertEquals(1, segmentLed.size(),
+        "the segment-leading-ignorable line is exactly one entry");
+    assertTrue(segmentLed.get(0).endsWith("\u200CProduces"),
+        "the entry RETAINS the ignorable (\s-only stripping)");
+    assertFalse(segmentLed.contains("jakarta.enterprise.inject.Produces"),
+        "the malformed entry never collapses to the canonical FQN");
+    // 17: the same no-collapse control against a java.lang type that
+    // ADMIT-side consumers resolve by exact equality.
+    List<String> escapedString = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import java.lang.\u200CString;");
+    assertFalse(escapedString.contains("java.lang.String"),
+        "a malformed \u200C-led java.lang.String NEVER collapses into the "
+            + "legal FQN the main-method detector admits on");
+    assertTrue(escapedString.stream().allMatch(name -> name.contains("\u200C")),
+        "entries: " + escapedString);
+    // 4: the LEGAL trailing-ignorable spelling is unchanged (regression).
+    assertEquals(List.of("other.Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import other.Produces\u200C;"),
+        "the legal trailing-ignorable import still normalizes (k197)");
+    // 5, 10, 14: legal lines gain no malformed extras.
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.util.*;"),
+        "on-demand lines stay explicit-invisible");
+    assertEquals(List.of("a.A", "b.B"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.A; import b.B;"),
+        "two same-line imports both parse; zero malformed extras");
+    // 6: a spaced legal multi-dot line parses (not malformed).
+    assertEquals(List.of("a.b.Inject"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a . b . Inject;"));
+    // 7: static lines stay invisible (T-5/#350 kind gate owns them).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import static x..y;"));
+    // 8: `import ;` and `import;` are noise — skipped, main-parity.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import ;"));
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import;"));
+    // 9: `import a.;` — dot-only body; the entry is recorded (the
+    // \s-stripped `a.` never suffix-matches any simple type), and the
+    // PRESENCE arm refuses the producer path (fail-closed superset
+    // over main, PLAN-302 :513-521 direction).
+    assertEquals(List.of("a."),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.;"));
+    // 11, 19: a line-bounded body never spans into following code.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\nclass C { int x; }"),
+        "a missing-semicolon import followed by code mints NO garbage "
+            + "entry (line-bounded capture; the missing-; shape itself is "
+            + "INVISIBLE here \u2014 receipted residual, S2b arbiter "
+            + "territory)");
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import a.b\nq = foo.Bar;"));
+    // 12: the semicolon on the NEXT line is LEGAL Java — parsed, no
+    // malformed extras.
+    assertEquals(List.of("a.b"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.b\n;"));
+    // 13: a missing semicolon between two same-line imports is
+    // malformed — no legal entries, and the embedded second import
+    // cannot legitimize the region (anchored well-formedness).
+    List<String> missingSemi = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import a.A import b.B;");
+    assertTrue(missingSemi.stream().noneMatch(name -> name.equals("a.A")),
+        "the FIRST import is never legitimized by the embedded second "
+            + "(anchored well-formedness); entries: " + missingSemi);
+    assertTrue(missingSemi.contains("b.B"),
+        "the embedded second import stays visible exactly as on MAIN "
+            + "(the pre-existing second-import parse, unchanged): "
+            + missingSemi);
+    assertTrue(missingSemi.contains("a.A import b.B"),
+        "the malformed raw entry is recorded (decline-direction "
+            + "inflation only, superset over main — receipted): "
+            + missingSemi);
+    // 15: the escaped-KEYWORD residual stays the S2b arbiter's
+    // territory (receipt, pinned as-is).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import\u200Cstatic x.y;"),
+        "the \\u200C-led keyword shape stays invisible here (S2b "
+            + "unparsedImportMentions owns it)");
+    // 18: `*x` tails never enter the explicit set.
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import java.util.*x;"));
+    // 16: linearity — the hostile malformed body completes.
+    StringBuilder hostile = new StringBuilder("import a");
+    for (int index = 0; index < 2000; index++) {
+      hostile.append("..b");
+    }
+    hostile.append(".Produces;");
+    assertEquals(List.of(hostile.substring("import ".length(), hostile.length() - 1)),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            hostile.toString()),
+        "the 2000-double-dot hostile line completes linearly and mints "
+            + "its raw entry");
+    // Space-merge counterexamples (verify-round finding (a)): a stray
+    // INTRA-SEGMENT space is a compile error and must NEVER collapse
+    // into the legal FQN an admit-side consumer compares by equality.
+    List<String> spacedResource = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import jakart a.annotation.Resource;");
+    assertTrue(spacedResource.stream()
+            .noneMatch(name -> name.equals("jakarta.annotation.Resource")),
+        "the intra-segment space RETAINS (never the TL16 Resource admit "
+            + "FQN); entries: " + spacedResource);
+    List<String> spacedString = SourceMetadataScannerTextLayer06.extractImportedNames(
+        "import java.l ang.String;");
+    assertTrue(spacedString.stream()
+            .noneMatch(name -> name.equals("java.lang.String")),
+        "never the FMM String main-method admit FQN; entries: "
+            + spacedString);
+    assertEquals(List.of("a b.c"),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a b.c;"),
+        "the intra-segment space is retained (never \"ab.c\")");
+    // Spaced-malformed parity (main recorded x..y for spaced double
+    // dots): dot-ADJACENT whitespace collapses, the defect stays.
+    assertEquals(List.of("foreign..Produces"),
+        SourceMetadataScannerTextLayer06.extractImportedNames(
+            "import foreign . .Produces;"),
+        "dot-adjacent spaces collapse; the double dot survives "
+            + "(main-parity)");
+    // The `*`-tailed shape is WELL-FORMED for the on-demand scan and
+    // never enters the explicit set (main recorded a.*b; consumer-
+    // neutral — it can never suffix-match a simple type).
+    assertEquals(List.of(),
+        SourceMetadataScannerTextLayer06.extractImportedNames("import a.*b;"));
+
+    // TL05 refusal pins (the finding's ask, at parser level):
+    // the malformed foreign import + wildcard must NOT admit.
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import foreign..Produces;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the malformed foreign import BLOCKS the wildcard producer "
+            + "admit (main-parity; the RED fix)");
+    // the missing-semicolon line is MALFORMED and refuses the
+    // producer path (presence arm; the embedded second import cannot
+    // legitimize it).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import a.A import b.B;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "the missing-semicolon import line refuses the wildcard admit");
+    // the segment-leading-ignorable CANONICAL spelling must never
+    // classify explicitCdi (refusal-only: presence → decline).
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.\u200CProduces;
+                class C {}
+                """)),
+        "the malformed canonical spelling REFUSES (never explicitCdi)");
+    // the wildcard-only file with no malformed lines still admits.
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "no over-decline: a clean wildcard file keeps its admit");
+    // the legal canonical import still admits (no over-decline).
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.Produces;
+                class C {}
+                """)),
+        "the legal canonical import still admits");
+  }
+
+  /**
    * #340 CR3 (thread 4981861849): Java's identifier classes + the one
    * forward token scan. U+203F (connector punctuation) is a legal
    * identifier PART and U+2163 (letter number) a legal identifier

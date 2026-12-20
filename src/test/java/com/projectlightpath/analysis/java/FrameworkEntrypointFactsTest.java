@@ -18461,4 +18461,47 @@ final class FrameworkEntrypointFactsTest {
             + "declined; facts: " + injections);
   }
 
+  // ------------------------------------------------------------------
+  // K366 (PR #366 CR1, thread 4994833894 — review-loop fix cell): the
+  // malformed explicit import stays a REFUSAL for the producer admit.
+  // ------------------------------------------------------------------
+
+  /**
+   * K366 (PR #366 CR1, RED on the pre-fix tree): a MALFORMED explicit
+   * import ({@code import foreign..Produces;} — an empty segment) plus
+   * a CDI wildcard must NOT admit the {@code @Produces} method. Main's
+   * dot-in-class capture saw the line (explicitOther) and declined;
+   * the S1 forward token scan dropped it, the wildcard armed, and the
+   * candidate formed on a non-compiling file (the false DEFINITE the
+   * bot found; RED receipt: candidates=[demo.Host, demo.Host#make()]
+   * pre-fix, [demo.Host] on main). The malformed arm (TL05) restores
+   * fail-closed refusal — never explicitCdi, never cdiWildcard.
+   */
+  @Test
+  void k366MalformedExplicitImportStillDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k366/src/main/java");
+    write(root, "demo/Widget366.java", """
+        package demo;
+        public class Widget366 { }
+        """);
+    write(root, "demo/Host366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import foreign..Produces;
+        \u0040ApplicationScoped
+        public class Host366 {
+          \u0040Produces
+          Widget366 make() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host366#make")).count(),
+        "the malformed foreign import blocks the wildcard producer "
+            + "admit (main-parity fail-closed); candidates: "
+            + candidateIds);
+  }
+
+
 }
