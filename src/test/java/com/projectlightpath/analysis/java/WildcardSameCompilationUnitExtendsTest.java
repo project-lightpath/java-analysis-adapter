@@ -2421,6 +2421,20 @@ final class WildcardSameCompilationUnitExtendsTest {
    * package lookup excludes it, and a valid Base in the other file
    * resolves. The release-25 context is required (compact units are
    * a Java-25+ feature; the shared harness runs release 21).
+   *
+   * <p>#363 item 8 (C2): the fixture's former method body
+   * ({@code public String h(String r)}) inside {@code main} was not a
+   * legal block statement — the fixture becomes {@code void main() {}}
+   * plus a depth-0 implicit-class member {@code class Base {}} (the
+   * member control: isLocalType no longer excludes it, so the
+   * exclusion set narrows to the cross-file guards). The pinned
+   * verdict is unchanged. LOAD-BEARING EXCLUSION (mutation-probed,
+   * #363): the WBU same-package scans' PACKAGE-EQUALITY filter — the
+   * compact sibling is unnamed-package and a packaged observer never
+   * sees it; the ISR compact gates (ISR:130/245) in the resolution
+   * path are NOT load-bearing here (probed: the cell passes with both
+   * disabled). The B5 WBU compact exclusion proper is pinned by cell
+   * 48 (the unnamed-package pair).
    */
   @Test
   void compactFileMemberNeverBlocksCrossFileLookup() throws Exception {
@@ -2428,11 +2442,8 @@ final class WildcardSameCompilationUnitExtendsTest {
     write(root, "Holder.java",
         "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "void main() {\n"
-            + "  class Base { }\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n");
+            + "void main() {}\n"
+            + "class Base { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
