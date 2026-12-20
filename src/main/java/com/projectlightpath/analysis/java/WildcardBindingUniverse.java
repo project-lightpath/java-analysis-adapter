@@ -1941,6 +1941,21 @@ final class WildcardBindingUniverse {
                     declarationPrefix(candidate, type.start()))).find()) {
           return false;
         }
+        // The #351 item-2 gate: an INTERFACE entry must carry sealed or
+        // non-sealed (JLS 9.1.1.2; the R351-2 receipt: "sealed or
+        // non-sealed modifiers expected"). `final` is illegal on
+        // interfaces — the interface arm's modifier set excludes it
+        // (the class arm above keeps final). The lookbehind boundary
+        // lets `sealed` match inside `non-sealed` — harmless: both
+        // spellings satisfy the gate.
+        if ("interface".equals(type.kind())
+            && !java.util.regex.Pattern.compile(
+                "(?<![\\p{javaJavaIdentifierPart}])(sealed"
+                    + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])")
+                .matcher(SourceMetadataScanner.maskStringLiterals(
+                    declarationPrefix(candidate, type.start()))).find()) {
+          return false;
+        }
         return true;
       }
     }
