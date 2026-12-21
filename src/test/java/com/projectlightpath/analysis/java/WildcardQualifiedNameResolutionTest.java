@@ -494,6 +494,66 @@ final class WildcardQualifiedNameResolutionTest {
    */
 
   // ------------------------------------------------------------------
+  // Q3-cr6 — the round-6 (a) head accessibility family (the bot's
+  // thread 4996439510): a single-type import of an INACCESSIBLE
+  // head is a compile error at the use site (javac ground truth
+  // probed: "Hidden is not public in p; cannot be accessed from
+  // outside package" — ON THE IMPORT LINE); the (a) head gate
+  // applies the same prefixAccessibleToImporter discipline as the
+  // (b)/(c) stages before the tail walk (PLAN-321 §22.2).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q3i (RED): the imported package-private head — javac errors the
+   * site; the adapter must ABSTAIN, never tail-walk a definite
+   * binding over an inaccessible qualifier.
+   */
+  @Test
+  void importedInaccessibleHeadAbstains() throws IOException {
+    Path root = root("q3-import-access");
+    write(root, "p/Hidden.java",
+        "package p;\n"
+            + "class Hidden {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Hidden;\n"
+            + "public class Usage extends Hidden.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-import-access", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Hidden.Base");
+  }
+
+  /**
+   * Q3j (control): the PUBLIC imported head — the javac control's
+   * mirror (exit 0) — keeps the definite resolution.
+   */
+  @Test
+  void importedPublicHeadResolves() throws IOException {
+    Path root = root("q3-import-public");
+    write(root, "p/Hidden.java",
+        "package p;\n"
+            + "public class Hidden {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Hidden;\n"
+            + "public class Usage extends Hidden.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-import-public", root);
+    Assertions.assertEquals("p.Hidden$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Hidden.Base"),
+        "the accessible imported head resolves (the javac control's"
+            + " mirror)");
+  }
+
+  // ------------------------------------------------------------------
   // Q4 — the on-demand head family.
   // ------------------------------------------------------------------
 
@@ -676,6 +736,38 @@ final class WildcardQualifiedNameResolutionTest {
             "other.Outer.Base"),
         "the package reading resolves the full dotted spelling"
             + " (`resolveDottedResolution`, the `$`-form discipline)");
+  }
+
+  /**
+   * Q5c (RED, the round-6 thread 4996439511): the DUPLICATE
+   * INTERMEDIATE QUALIFIER — two sources declaring `other.Outer`,
+   * one carrying the nested `Base`; the full-spelling match is
+   * unique (only one renders `other.Outer.Base`) but the site is
+   * javac-error-typed ("duplicate class: p.Outer" — the probed
+   * ground truth); the type-bearing-prefix consult abstains before
+   * the leaf is accepted (PLAN-321 §22.3). Q5a is the unique-prefix
+   * control.
+   */
+  @Test
+  void duplicatePrefixPackageReadingAbstains() throws IOException {
+    Path root = root("q5-duplicate-prefix");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "other/Second.java",
+        "package other;\n"
+            + "class Outer {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-duplicate-prefix", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Outer.Base");
   }
 
   /**

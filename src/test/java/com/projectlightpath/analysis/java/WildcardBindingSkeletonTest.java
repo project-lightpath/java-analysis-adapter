@@ -748,6 +748,40 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6g (RED, the round-6 thread 4996439504): a FOREIGN
+   * QUALIFIED wrapper — `@other.Path(@Path("/leak"))` — the outer
+   * name ends in `.Path` but is NOT the row's own spelling; the
+   * predicate must scan it (the skip narrows to the simple name +
+   * the canonical set), the nested simple occurrence fires the
+   * decline, and the leak never reaches the route. The wrapper is
+   * used QUALIFIED (no `import other.*` — the simple `@Path` binds
+   * the canonical, the bot's exact fixture).
+   */
+  @Test
+  void foreignQualifiedWrapperLeakDeclines() throws IOException {
+    Path root = root("leak-foreign-wrapper");
+    write(root, "other/Path.java",
+        "package other;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface Path {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\")"
+        + " @other.Path(@Path(\"/leak\")) public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the foreign qualified wrapper is scanned: its nested value"
+            + " declines with the marker (the round-6 narrowing)");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker
