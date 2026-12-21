@@ -20245,4 +20245,60 @@ final class FrameworkEntrypointFactsTest {
             + "not veto — the wildcard-bound @Inject admits; facts: "
             + injections);
   }
+
+  /**
+   * K377 (CodeRabbit round 3, thread 5003797677): a TRAILING DOT in an
+   * unparsable import body — {@code import x.Inject} newline
+   * {@code .5;} — escaped both suffix checks (the terminated body ends
+   * {@code .5}, the joined unterminated body ends {@code .}); the
+   * relevance check now strips trailing dots in BOTH passes (the
+   * captured-set exclusions stay on the RAW body — a stripped body
+   * never masquerades as a captured line).
+   */
+  @Test
+  void k377TrailingDotMalformedImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k377/src/main/java");
+    write(root, "demo/Widget377.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget377 { }
+        """);
+    write(root, "demo/Host377.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject
+        .5;
+        \u0040ApplicationScoped
+        public class Host377 {
+          \u0040Inject Widget377 widget;
+        }
+        """);
+    write(root, "demo/Host377b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject
+        .;
+        \u0040ApplicationScoped
+        public class Host377b {
+          \u0040Inject Widget377 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host377#widget"))
+            .count(),
+        "the trailing-dot malformed import (.5;) vetoes the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host377b#widget"))
+            .count(),
+        "the bare trailing dot (.;) vetoes too; facts: " + injections);
+  }
 }

@@ -470,7 +470,13 @@ final class MintArbitration {
     while (lines.find()) {
       String body = SourceMetadataScannerState.normalizeAnnotationText(
           lines.group(1));
-      if (!body.endsWith("." + simpleName)
+      // CodeRabbit round 3 (thread 5003797677): a TRAILING DOT stays
+      // in an unparsable body (import x.Inject newline .5;) and the
+      // suffix check misses it — strip trailing dots for the
+      // relevance check ONLY; the captured-set exclusions stay on the
+      // RAW body (a stripped body must never masquerade as a line the
+      // bounded parsers actually captured).
+      if (!body.replaceAll("\\.+$", "").endsWith("." + simpleName)
           || explicit.contains(body)
           || statics.contains(body)) {
         continue;
@@ -516,7 +522,11 @@ final class MintArbitration {
       if (body == null) {
         continue;
       }
+      // Round 3 (thread 5003797677): the same trailing-dot tolerance
+      // for the joined body (the dangling-dot join stops before a
+      // non-identifier char, leaving the dot in the body).
       if (SourceMetadataScannerState.normalizeAnnotationText(body)
+          .replaceAll("\\.+$", "")
           .endsWith("." + simpleName)) {
         return true;
       }
