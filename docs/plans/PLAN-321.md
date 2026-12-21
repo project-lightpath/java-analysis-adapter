@@ -2347,3 +2347,170 @@ comment block cites it.
 - `make java-lint` PASS at the head under the pinned Temurin
   17.0.21.1 (0 new, 0 resolved).
 
+
+## 23. The CodeRabbit ROUND 7 on PR #367 — the four-finding resolution plan (at 17c0ae37)
+
+The bot's fourth pass: it ACK'D the round-6 folds (the head
+accessibility thread: "The head accessibility check addresses
+the finding. Thanks.") and raised four Minors, three of them
+precision follow-ups on the round-6 folds themselves. All
+verified against the code at 17c0ae37.
+
+### 23.1 R7-1 (thread 5001444480 — nested foreign .Path annotations can decline a valid direct @Path route)
+
+SPEC (verbatim): "The nested-wrapper check uses a prefix test.
+Any occurrence whose text starts with `@Path` matches, including
+a qualified foreign annotation such as `@PathGroup.Path(...)`.
+For `@Path(\"/items\") @Wrap(@PathGroup.Path(\"/ignored\"))`, the
+row declines even though `/items` is a direct binding. ... Compare
+the parsed annotation type with `name` instead. Simple nested
+wrappers such as `@Wrap(@Path(\"/leak\"))` still decline.
+Qualified foreign spellings no longer match. The trust loop
+already skips the qualified occurrence, so its argument does not
+reach the route metadata."
+
+VERIFIED at TextLayer09:120 — `nested.source().startsWith("@" +
+name)` matches `@PathGroup.Path(...)`. Valid. The bot's one-line
+diff: `SourceMetadataScanner.annotationType(nested.source())
+.equals(name)` — annotationType (TextLayer05:152-160) returns
+the name before `(` with the `@` stripped, NOT package-stripped:
+`@Path(...)` → "Path" (fires), `@PathGroup.Path(...)` →
+"PathGroup.Path" (no match), `@jakarta.ws.rs.Path(...)` → the
+dotted FQN (no match — the #262 canonical residual carve-out
+PRESERVED), `@ Path (...)` → "Path" (the trailing trim). Exactly
+the round-6 narrowing discipline carried into the nested check.
+
+FIX: the one-line substitution at TextLayer09:120.
+
+SIBLING SWEEP: the only other spelling-sensitive check in the
+predicate — the wrapper skip — already uses the canonicalSet
+discipline (round 6); the occurrence-accept filter in
+annotationOccurrences is the row's own; the trust loop's
+type-based filter (AnnotationSurfaceWildcard) is already exact.
+The OUTER wrapper detection was fixed in round 6; this closes
+the INNER dual.
+
+PROBES: RED cell `foreignQualifiedNestedValueDoesNotDeclineTheRow`
+— the bot's exact fixture (`@Path("/items")` direct beside
+`@Wrap(@PathGroup.Path("/ignored"))` under the wildcard import)
+⇒ the row keeps the PROVEN trust: /api/items, empty marker (RED
+at 17c0ae37: the row declines). Controls: cell 6a (the simple
+nested leak still declines), cell 6f (direct), cell 6g (the
+foreign qualified WRAPPER — the outer side — still declines).
+Boundary probes (scratch): the qualified canonical nested
+@jakarta.ws.rs.Path("/x") inside a wrapper → NOT flagged (the
+#262 carve-out byte-preserved); whitespace `@ Path ("/leak")` →
+flagged (annotationType trims).
+
+### 23.2 R7-2 (thread 5001444513 — missing members of a resolved source type return a provable miss)
+
+SPEC (verbatim): "With `package other; public class Outer {}` and
+a site that extends `other.Outer.Missing`, the qualified lookup
+returns `noneOf()`. The prefix `other.Outer` resolves to a
+declared type. `resolveDottedResolution` keeps only that
+prefix's abstention flag, so the resolved type is lost. The full
+spelling has no declaration. ... JLS 6.5 defines `Missing` as a
+member of the reference type `other.Outer`. javac rejects this
+site, so it is not a package miss. Callers that trust `noneOf()`
+as a proven absence act on a result the source does not support.
+... Abstain when a declared type prefix resolves and the full
+spelling has no match. Keep `noneOf()` when no type prefix
+exists."
+
+VERIFIED at Universe:4483-4514 — the R6-3 consult discards the
+prefix resolution, keeping only `.abstain()`. Valid.
+
+FIX (composed with R7-3 — the same code region): the iterative
+prefix loop TRACKS anyTypePrefix (any proper prefix that
+RESOLVES as a declared type); after the full-spelling scan:
+matches==0 ∧ anyTypePrefix ⇒ ABSTAIN (a missing member of a
+resolved type — javac-error-typed, never a proven absence);
+matches==0 ∧ ¬anyTypePrefix ⇒ noneOf (the genuine package miss
+— the binary split-point probes downstream own it). This
+GENERALIZES the bot's n-1-only suggestion deliberately: a leaf
+missing under ANY type-bearing prefix (a.b.Outer.Missing with
+a.b a type) is the same javac-error class — receipted here.
+
+GROUND TRUTH probe (javac 17.0.21.1+2, run before GREEN): the
+exact fixture errors ("cannot find symbol" at the extends site);
+the genuine package-miss control errors differently ("package
+... does not exist" — the R1-8 oracle).
+
+PROBES: RED cell `missingMemberOfResolvedPrefixAbstains` — the
+bot's fixture (other.Outer declared, extends other.Outer.Missing)
+⇒ abstain (RED at 17c0ae37: noneOf). Controls: the existing
+packageReadingAbsentHealthyNone cell stays noneOf; Q5a (the
+unique full spelling) and Q5c (the duplicate prefix) unchanged.
+
+### 23.3 R7-3 (thread 5001444528 — deep dotted imports can overflow the stack)
+
+SPEC (verbatim): "`resolveDottedResolution` calls itself once for
+each dot in the spelling. A wildcard import with thousands of
+segments, such as `import p.p.….Outer.*;`, adds one stack frame
+per segment before any declaration scan runs. ... Check the
+proper prefixes in a loop instead of recursing. Move the
+single-level declaration scan into a non-recursive helper. Call
+that helper for each proper prefix, shortest to longest, and
+return the abstention on the first duplicate. Keep the
+full-spelling duplicate check and the existing abstention
+results unchanged."
+
+VERIFIED at Universe:4483-4488 — one frame per segment; the
+SourceMetadataScannerState:95 precedent (overflow ~4000 segments
+on 1 MB stacks). Valid.
+
+FIX (the R7-2/R7-3 composition): extract the single-level scan
+(the walkedSources × typeDeclarations loop with the
+locallyEnclosed filter) into a private tri-state helper
+`dottedSingleLevelResolution(scanner, dotted)`; the public
+method iterates the proper prefixes shortest→longest (an
+indexOf loop), consulting the helper directly — NO recursion:
+any prefix abstain ⇒ abstain (the R6-3 semantics preserved
+verbatim — the recursive design checked exactly the same prefix
+set); track anyTypePrefix for R7-2; then the full-spelling scan
+through the same helper with the R7-2 leaf rule. Same
+abstention set as round 6, zero added frames.
+
+PROBES: the existing Q5b/Q5c/R19-1 duplicate cells pin the
+abstention set unchanged; a scratch depth probe (a synthetic
+3000-segment dotted spelling through the seam — the loop is O(n)
+scans, no frames); the full suite as the regression oracle.
+
+### 23.4 R7-4 (thread 5001444541 — the qualified-superclass fixture does not supply a binary class)
+
+SPEC (verbatim): "The fixture at lines 387-389 writes only
+`demo/Usage.java`, which declares `extends some.binary.Only`.
+... No `some/binary/Only.class` is supplied. The superclass is
+absent, not present but unenumerable. The descriptions at lines
+369-371 and 396-398 are therefore inaccurate. ... Either supply
+a real `some.binary.Only.class` under the application classes
+root so the binary probe runs and abstains, or keep the fixture
+unchanged and revise the descriptions."
+
+VERIFIED at WildcardInheritedMemberRungTest:387-398 — the seam
+helper carries no classes; the description claims
+present-but-unenumerable. Valid.
+
+FIX: option A (the stronger cell) — a seamBinary-style helper in
+the test (the WildcardOnDemandSupplierRungTest pattern) with
+`qualified-superclass/classes/some/binary/Only.class` planted;
+the description and assertion message then hold VERBATIM. The
+first half (the simple RuntimeException arm) is unaffected.
+
+PROBES: the cell itself (the UNPROVABLE verdict must survive
+WITH the classfile present — a true binary-probe pin); the
+suite run.
+
+### 23.5 Execution order (TDD)
+
+1. Ground-truth javac probe for R7-2 (missing member vs package
+   miss error texts).
+2. RED: the two new cells (23.1 foreign-qualified nested, 23.2
+   missing member) — RED at 17c0ae37; the R7-4 fixture
+   strengthening is test-only (green-on-arrival expected).
+3. GREEN: the TextLayer09 one-liner; the resolveDottedResolution
+   iterative refactor carrying R7-2; the R7-4 helper.
+4. Scratch probes (23.1 boundaries; the 23.3 depth argument).
+5. Gates (lint WILL drift — the WBU shapes again), push, four
+   inline replies (≥65 s apart), `@coderabbitai full review`,
+   the watch re-armed.
