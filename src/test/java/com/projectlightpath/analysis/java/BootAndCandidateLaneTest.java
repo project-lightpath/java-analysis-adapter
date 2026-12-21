@@ -602,8 +602,8 @@ class BootAndCandidateLaneTest {
         .staticProducer("gateway", "vendor.StripeGateway", "gateway",
             "demo.Config", new String[0])
         .sources(
-            "package vendor;\npublic class StripeGateway {}\n",
             "package demo;\npublic interface Gateway {}\n",
+            "package vendor;\npublic class StripeGateway implements demo.Gateway {}\n",
             "package demo;\n"
                 + "public class Config {\n"
                 + "  public static Gateway gateway() { return new vendor.StripeGateway(); }\n"

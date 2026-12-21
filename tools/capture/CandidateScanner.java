@@ -1,0 +1,447 @@
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Loop-1 of the capture harness (issue #372, S2): the candidate pass
+ * over the live bean factory's bean definitions. Emits ONLY what the
+ * container reports — a candidates row per app-package bean whose
+ * identity is recoverable; every unobservable shape abstains (no row).
+ *
+ * <p>Reads the MERGED definition for scope, factory-method name and
+ * template-ness (receipt: PR #315 threads 4962696385/4962696398/
+ * 4969623950): a child definition inheriting any of them is classified
+ * by the merge. Template-ness is {@code isAbstract()} on the merged
+ * definition — NEVER the predicted Java type's modifiers: a concrete
+ * definition with an abstract declared return type is a real bean whose
+ * row keeps that return type as identity (h94e); an abstract definition
+ * abstains even when prediction yields a concrete class (h94d).
+ *
+ * <p>S5 stacking boundary (issue #372): factory-shaped beans — a
+ * definition class assignable to {@code FactoryBean}, a producer whose
+ * declared return is assignable to {@code FactoryBean}, or a registered
+ * singleton instance implementing {@code FactoryBean} — ABSTAIN their
+ * candidates row at this boundary. S5 replaces that abstention with the
+ * scoped factory-product observability rule; abstention is the safe
+ * direction meanwhile.
+ *
+ * <p>The binding pass (loop-2) does not exist here — S3 owns it.
+ */
+final class CandidateScanner {
+
+  /** Marker: overloaded factory methods with disagreeing return types —
+   *  which method produced the bean is not observable, so the row
+   *  abstains. */
+  private static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
+    @Override
+    public String toString() {
+      return "<ambiguous factory return type>";
+    }
+  };
+
+  private CandidateScanner() {}
+
+  /** One candidates-row JSON string per emitted bean, in definition
+   *  order; abstained beans simply contribute nothing. */
+  static List<String> scan(Object factory, Set<String> packages) throws Exception {
+    List<String> rows = new ArrayList<>();
+    String[] names = (String[]) ContainerSurface.invoke(factory,
+        "getBeanDefinitionNames");
+    Class<?> repositoryMarker = ContainerSurface.tryLoad(
+        ContainerSurface.REPOSITORY_MARKER);
+    for (String name : names) {
+      Object definition = ContainerSurface.invoke(factory, "getBeanDefinition", name);
+      Object merged = ContainerSurface.mergedDefinition(factory, name, definition);
+      Object identityDefinition = merged != null ? merged : definition;
+      if (merged == null || definition == null
+          || !((Boolean) ContainerSurface.invoke(merged, "isSingleton"))) {
+        // Non-singleton scopes are a declared abstention: the
+        // instantiation probes are singleton-only, so an active flag for
+        // a prototype would synthesize a negative observation.
+        continue;
+      }
+      Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType", name,
+          Boolean.FALSE);
+      if (type == null) {
+        // The non-initializing lookup could not read the type — abstain
+        // rather than initialize the bean.
+        continue;
+      }
+      if (isFactoryShaped(identityDefinition)) {
+        // S5 boundary: factory-product observability is S5's slice.
+        continue;
+      }
+      // The SOURCE identity is recovered BEFORE the gate: a JDK-proxied
+      // app service's getType is the proxy class; the definition's bean
+      // class carries the source identity, and a CGLIB-enhanced
+      // configuration class walks to its source ancestor.
+      Class<?> identityType = resolveSourceType(type, identityDefinition, packages);
+      String factoryMethod = ContainerSurface.text(
+          ContainerSurface.invoke(identityDefinition, "getFactoryMethodName"));
+      Class<?> productType;
+      if (factoryMethod != null) {
+        // A GENERATED runtime product abstains even when the declared
+        // return type is resolvable — the generated class is never
+        // emitted as a candidate.
+        if (ContainerSurface.isGeneratedName(type.getName())) {
+          continue;
+        }
+        productType = producerIdentityType(factory, identityDefinition, type);
+        if (productType == null) {
+          continue;
+        }
+        // S5 boundary: a @Bean method RETURNING a FactoryBean instance
+        // (or declared to return one) makes the bean factory-produced —
+        // the product identity/scope/activeness rule is S5's slice.
+        Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
+            ContainerSurface.FACTORY_BEAN_INTERFACE);
+        if (factoryBeanInterface != null) {
+          Object singletonInstance = ContainerSurface.invoke(factory,
+              "getSingleton", name);
+          boolean factoryInstanceRecognized = singletonInstance != null
+              && factoryBeanInterface.isInstance(singletonInstance);
+          if (factoryInstanceRecognized
+              || factoryBeanInterface.isAssignableFrom(productType)) {
+            continue;
+          }
+        }
+      } else {
+        productType = identityType;
+        // S5 boundary: a SUPPLIER-registered instance that is a
+        // FactoryBean (the definition names a non-FactoryBean class)
+        // routes to the factory-product checks — S5's slice.
+        Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
+            ContainerSurface.FACTORY_BEAN_INTERFACE);
+        if (factoryBeanInterface != null) {
+          Object registeredInstance = ContainerSurface.invoke(factory,
+              "getSingleton", name);
+          if (registeredInstance != null
+              && factoryBeanInterface.isInstance(registeredInstance)) {
+            continue;
+          }
+        }
+      }
+      if (ContainerSurface.isGeneratedName(productType.getName())) {
+        // Generated identities (CGLIB enhancers, JDK proxies) have no
+        // recoverable source spelling — abstain the row.
+        continue;
+      }
+      if (!ContainerSurface.insideAppPackages(productType.getName(), packages)) {
+        continue;
+      }
+      // Template-ness is a property of the DEFINITION, not the predicted
+      // Java type (h94d/h94e). isAbstract() is read on the MERGED
+      // definition; the Java-modifier check survives only as the
+      // fallback for definition surfaces without the accessor.
+      Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
+          merged, "isAbstract");
+      boolean abstractTemplate = definitionAbstract != null
+          ? definitionAbstract.booleanValue()
+          : productType != null
+              && !productType.isInterface()
+              && Modifier.isAbstract(productType.getModifiers());
+      if (abstractTemplate) {
+        continue;
+      }
+      boolean instantiated = (Boolean) ContainerSurface.invoke(factory,
+          "containsSingleton", name)
+          && !ContainerSurface.isNullBean(factory, name);
+      String candidate = candidateRow(factory, name, productType,
+          identityDefinition, repositoryMarker, packages, instantiated);
+      if (candidate != null) {
+        rows.add(candidate);
+      }
+    }
+    return rows;
+  }
+
+  /** The source identity: the definition's bean class when it resolves
+   *  to an app-package class, else the observed type; an enhanced
+   *  configuration bean (whose runtime AND definition class are the
+   *  CGLIB subclass) is walked to its source ancestor. */
+  private static Class<?> resolveSourceType(Class<?> type, Object definition,
+      Set<String> packages) throws Exception {
+    String definitionClass = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getBeanClassName"));
+    Class<?> resolved = type;
+    if (definitionClass != null
+        && ContainerSurface.insideAppPackages(definitionClass, packages)) {
+      Class<?> declared = ContainerSurface.tryLoad(definitionClass);
+      if (declared != null) {
+        resolved = declared;
+      }
+    }
+    if (ContainerSurface.isGeneratedName(resolved.getName())) {
+      Class<?> source = ContainerSurface.sourceClass(resolved);
+      if (source != null) {
+        resolved = source;
+      }
+    }
+    return resolved;
+  }
+
+  /** True when the definition's bean class is a {@code FactoryBean}
+   *  (the interface is loaded reflectively; absent = inert = not
+   *  factory-shaped). */
+  private static boolean isFactoryShaped(Object definition) throws Exception {
+    Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
+        ContainerSurface.FACTORY_BEAN_INTERFACE);
+    if (factoryBeanInterface == null) {
+      return false;
+    }
+    String definitionClass = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getBeanClassName"));
+    if (definitionClass == null) {
+      return false;
+    }
+    Class<?> declared = ContainerSurface.tryLoad(definitionClass);
+    return declared != null && factoryBeanInterface.isAssignableFrom(declared);
+  }
+
+  /**
+   * The declared factory-method return type as the producer identity
+   * (raw), falling back to the runtime product class when the declared
+   * return is raw, a type variable, or unreadable; null for AMBIGUOUS
+   * overloads (the caller abstains).
+   */
+  private static Class<?> producerIdentityType(Object factory, Object definition,
+      Class<?> runtimeProductType) throws Exception {
+    Type returnType = factoryMethodGenericReturnType(factory, definition);
+    if (returnType == AMBIGUOUS_FACTORY_RETURN) {
+      return null;
+    }
+    Class<?> declaredIdentity = null;
+    if (returnType instanceof ParameterizedType) {
+      declaredIdentity = (Class<?>) ((ParameterizedType) returnType).getRawType();
+    } else if (returnType instanceof Class) {
+      declaredIdentity = (Class<?>) returnType;
+    }
+    if (declaredIdentity != null
+        && !ContainerSurface.isGeneratedName(declaredIdentity.getName())) {
+      return declaredIdentity;
+    }
+    return runtimeProductType;
+  }
+
+  /** The declared return type of the producing method: declared methods
+   *  first (package-private producers keep working), then public
+   *  inherited/default declarations; agreeing overloads agree, and
+   *  disagreeing or unreadable ones are AMBIGUOUS. No declaration found
+   *  anywhere reads null (the runtime product class stays the fallback
+   *  identity). */
+  private static Type factoryMethodGenericReturnType(Object factory, Object definition)
+      throws Exception {
+    String factoryMethod = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getFactoryMethodName"));
+    if (factoryMethod == null) {
+      return null;
+    }
+    Class<?> declaringClass = null;
+    String factoryBean = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getFactoryBeanName"));
+    if (factoryBean != null) {
+      declaringClass = (Class<?>) ContainerSurface.invoke(factory, "getType",
+          factoryBean, Boolean.FALSE);
+      declaringClass = ContainerSurface.sourceClass(declaringClass);
+    } else {
+      String definitionClass = ContainerSurface.text(
+          ContainerSurface.invoke(definition, "getBeanClassName"));
+      if (definitionClass != null) {
+        declaringClass = ContainerSurface.tryLoad(definitionClass);
+      }
+    }
+    if (declaringClass == null) {
+      return null;
+    }
+    try {
+      Type agreed = null;
+      List<Method> candidates = new ArrayList<>();
+      for (Method method : declaringClass.getDeclaredMethods()) {
+        if (method.getName().equals(factoryMethod)) {
+          candidates.add(method);
+        }
+      }
+      if (candidates.isEmpty()) {
+        for (Method method : declaringClass.getMethods()) {
+          if (method.getName().equals(factoryMethod)
+              && method.getDeclaringClass() != Object.class) {
+            candidates.add(method);
+          }
+        }
+      }
+      if (candidates.isEmpty()) {
+        return null;
+      }
+      for (Method method : candidates) {
+        Type returnType;
+        try {
+          returnType = method.getGenericReturnType();
+        } catch (Throwable unreadable) {
+          // A signature referencing an absent class: exclude nothing —
+          // this overload might be the producer.
+          return AMBIGUOUS_FACTORY_RETURN;
+        }
+        if (returnType == null) {
+          continue;
+        }
+        if (agreed == null) {
+          agreed = returnType;
+        } else if (!agreed.equals(returnType)) {
+          // Ambiguous overloads: which method produced the bean is not
+          // observable — abstain rather than guess.
+          return AMBIGUOUS_FACTORY_RETURN;
+        }
+      }
+      return agreed;
+    } catch (Throwable unreadableHierarchy) {
+      return AMBIGUOUS_FACTORY_RETURN;
+    }
+  }
+
+  /** One candidates row, or null when the identity is ambiguous
+   *  (abstain). */
+  private static String candidateRow(Object factory, String name,
+      Class<?> identityType, Object definition, Class<?> repositoryMarker,
+      Set<String> packages, boolean active) throws Exception {
+    String factoryMethod = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getFactoryMethodName"));
+    String factoryBean = ContainerSurface.text(
+        ContainerSurface.invoke(definition, "getFactoryBeanName"));
+    String candidateType;
+    String kind;
+    if (identityType.isInterface()) {
+      // getType already resolves a repository bean to its interface
+      // (the h16b fallback leg); the marker decides the kind.
+      candidateType = ContainerSurface.normalize(identityType.getName());
+      kind = repositoryMarker != null && repositoryMarker.isAssignableFrom(identityType)
+          ? "repository" : "component";
+    } else if (factoryMethod != null) {
+      // A PRODUCER row's identity is the declared return type,
+      // preserved as-is — a concrete repository return
+      // (@Bean JpaAccountRepository) must not be rewritten to its
+      // repository interface, which would break the source producer
+      // join; the interface selection below stays for component-scanned
+      // beans.
+      candidateType = ContainerSurface.normalize(identityType.getName());
+      kind = "component";
+    } else {
+      List<Class<?>> appInterfaces = new ArrayList<>();
+      collectAppInterfaces(identityType, packages, appInterfaces);
+      if (repositoryMarker != null) {
+        List<Class<?>> repoInterfaces = new ArrayList<>();
+        for (Class<?> iface : appInterfaces) {
+          if (repositoryMarker.isAssignableFrom(iface)) {
+            repoInterfaces.add(iface);
+          }
+        }
+        if (repoInterfaces.size() == 1) {
+          candidateType = ContainerSurface.normalize(repoInterfaces.get(0).getName());
+          kind = "repository";
+        } else if (repoInterfaces.isEmpty()) {
+          candidateType = ContainerSurface.normalize(identityType.getName());
+          kind = "component";
+        } else {
+          // More than one app-package Repository interface: which one
+          // is the repository contract is a guess — abstain.
+          return null;
+        }
+      } else {
+        if (appInterfaces.size() > 1) {
+          // Gate unavailable and the type carries more than one
+          // app-package interface — abstain rather than guess (h21).
+          return null;
+        }
+        candidateType = ContainerSurface.normalize(identityType.getName());
+        kind = "component";
+      }
+    }
+    if (factoryMethod != null) {
+      kind = "producer";
+    }
+    StringBuilder row = new StringBuilder();
+    row.append("  {\"id\": ").append(CaptureMain.jsonString(name));
+    row.append(", \"candidateType\": ").append(
+        CaptureMain.jsonString(candidateType));
+    row.append(", \"kind\": ").append(CaptureMain.jsonString(kind));
+    if (factoryMethod != null) {
+      String declaringType = resolveDeclaringType(factory, definition, factoryBean);
+      if (declaringType != null) {
+        row.append(", \"declaringType\": ").append(
+            CaptureMain.jsonString(declaringType));
+      }
+      row.append(", \"producerMethod\": ").append(
+          CaptureMain.jsonString(factoryMethod));
+    }
+    boolean primary = (Boolean) ContainerSurface.invoke(definition, "isPrimary");
+    row.append(", \"active\": ").append(active);
+    row.append(", \"primary\": ").append(primary);
+    row.append("}");
+    return row.toString();
+  }
+
+  /**
+   * The producer row's declaring type. For an instance factory bean,
+   * {@code getType(factoryBean)} returns the CGLIB-enhanced
+   * configuration class — walked to the first non-generated ancestor;
+   * the walk reaching {@code java.lang.Object} (no source ancestor)
+   * omits the field rather than serializing a generated name (declared
+   * residual, receipt: PR #315's h33c thread). For a static factory
+   * (factoryBeanName null) the definition's bean class IS the
+   * configuration class — recovered for free.
+   */
+  private static String resolveDeclaringType(Object factory, Object definition,
+      String factoryBean) throws Exception {
+    Class<?> declaring;
+    if (factoryBean != null) {
+      declaring = (Class<?>) ContainerSurface.invoke(factory, "getType",
+          factoryBean, Boolean.FALSE);
+      declaring = ContainerSurface.sourceClass(declaring);
+    } else {
+      String definitionClass = ContainerSurface.text(
+          ContainerSurface.invoke(definition, "getBeanClassName"));
+      declaring = null;
+      if (definitionClass != null) {
+        declaring = ContainerSurface.tryLoad(definitionClass);
+      }
+      if (declaring != null
+          && ContainerSurface.isGeneratedName(declaring.getName())) {
+        declaring = ContainerSurface.sourceClass(declaring);
+      }
+    }
+    if (declaring == null
+        || ContainerSurface.isGeneratedName(declaring.getName())) {
+      return null;
+    }
+    return ContainerSurface.normalize(declaring.getName());
+  }
+
+  /** Collects the app-package interfaces the type implements, directly
+   *  or not — interfaces inherited from a SUPERCLASS are part of the
+   *  bean's contract too (h93). */
+  private static void collectAppInterfaces(Class<?> type, Set<String> packages,
+      List<Class<?>> result) {
+    Set<String> seen = new LinkedHashSet<>();
+    List<Class<?>> frontier = new ArrayList<>(Arrays.asList(type.getInterfaces()));
+    Class<?> superclass = type.getSuperclass();
+    while (superclass != null && superclass != Object.class) {
+      frontier.addAll(Arrays.asList(superclass.getInterfaces()));
+      superclass = superclass.getSuperclass();
+    }
+    while (!frontier.isEmpty()) {
+      Class<?> iface = frontier.remove(frontier.size() - 1);
+      if (!seen.add(iface.getName())) {
+        continue;
+      }
+      if (ContainerSurface.insideAppPackages(iface.getName(), packages)) {
+        result.add(iface);
+      }
+      frontier.addAll(Arrays.asList(iface.getInterfaces()));
+    }
+  }
+}

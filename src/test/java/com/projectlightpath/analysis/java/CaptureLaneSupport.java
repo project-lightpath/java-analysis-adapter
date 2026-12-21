@@ -594,7 +594,12 @@ final class CaptureLaneSupport {
     captureControl.getField("CONTEXT").set(null, context);
     Class<?> springApp = loader.loadClass("org.springframework.boot.SpringApplication");
     springApp.getField("STATIC_RUN_COUNT").setInt(null, 0);
-    springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
+    try {
+      springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
+    } catch (NoSuchFieldException legacySurface) {
+      // The legacy-only Boot surface (issue #372's h10d) has no
+      // programmatic setter to reset.
+    }
     springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").set(null, null);
     captureControl.getField("INSTANCE_RUN_FAILURE").set(null, null);
     if (fixture.instanceRunFailsWithClassNotFound) {
