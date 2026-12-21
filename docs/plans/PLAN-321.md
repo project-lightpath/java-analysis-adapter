@@ -3258,3 +3258,58 @@ receipt's own family).
    qualified back-edge identity.
 3. Gates, push, three inline replies (≥65 s apart),
    @coderabbitai full review, the watch re-armed.
+
+### 29.5 The plan-review amendments (adversarial round, confidence 88%)
+
+1. MUST (§29.3): the TRI-STATE mapping split — abstainOf ⇒
+   CYCLIC (the undeterminable state, fail-closed); noneOf ⇒
+   NOT-CYCLIC (a noneOf qualified name is provably not the
+   occurrence declaration — the occurrence IS a walked source;
+   the classpath-qualified back edge keeps its verdict); hit ⇒
+   samePhysicalFile ∧ declarationStart == occurrenceStart ?
+   CYCLIC : NOT-CYCLIC. The classpath control cell added (the
+   same-file superclass extending a qualified BINARY name —
+   verdict unchanged). The prefix-abstain propagation (a walked
+   source declaring a colliding prefix type) ⇒ cyclic ⇒
+   UNPROVABLE — receipted (the CU is javac-error anyway).
+2. MUST (§29.2): the consult is resolveDottedResolution; the
+   PACKAGED arm DROPPED (unreachable — a one-segment spelling
+   only ever hits a blank-package declaration); the SAME-PACKAGE
+   one-segment import (import a.*; in package p where p.a is a
+   same-package type — legal Java, JLS 6.5.5/7.5.2) RECEIPTED
+   as the registered residual on #264 (both consults miss the
+   dotted form "a"; a context-aware fullUniverseTypeFile consult
+   would need the :1421 mirror — the follow-up). The reason is
+   UNCONDITIONAL for a blank-package one-segment type (the
+   import line is error-typed — the javac oracle "package a does
+   not exist", run for the on-demand form — every row in the CU
+   abstains; the no-member control cell added). The :1421
+   package-supplier skip mirrors the same resolution (a
+   blank-package one-segment type resolves as a type — the skip
+   now lands in the type consult's reason, no double-count).
+3. MUST (§29.1): the sentinel runs on
+   maskStringLiterals(stripComments(rawBlock)) — the same masked
+   view the predicate uses (a \u0040 inside a string literal or
+   comment false-declines on rawBlock; the masked view keeps the
+   real escaped-head case and drops the false positives). The
+   marker-arm placement: the round-5 exception arm's condition
+   EXTENDS to (predicate OR sentinel) with the NEW reason
+   unicode_escaped_annotation_head; the R10-1 wildcard-bound
+   gate still applies (the explicit-import PROVEN declines the
+   trust, no marker — the receipted invariant). In
+   ladderTrustedArguments the sentinel sits after the PROVEN
+   gate, before the trust loop. The possessive u++ spelling.
+   Probes: the string-literal-escape control, the \uuu0040
+   multi-u spelling, the \u0041 negative control.
+4. MUST (the stale-prose audit): Universe:4476-4479 (the
+   qualified-back-edge residual sentence — now false),
+   Suppliers:1247 and :1230-1231 (the package-form comments),
+   the AnnotationSurfaceWildcard seam javadocs.
+5. NICE receipts: the static-on-demand one-segment sibling (the
+   same blank-package invalidity) registered on #264; the
+   kind-gate loop's unresolvable-tail continue at :4542-4544
+   deliberately untouched (the registered #264 residual).
+6. MUST (the round-12 flip trace): the full suite run is the
+   oracle — any blank-package cell pairing a one-segment
+   wildcard import flips PROVEN→UNPROVABLE by design (the
+   javac oracle); the trace receipts whichever cells flip.
