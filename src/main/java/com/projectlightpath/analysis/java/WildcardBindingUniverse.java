@@ -1882,9 +1882,14 @@ final class WildcardBindingUniverse {
         return false;
       }
       int after = found + token.length();
+      // The CodeRabbit round-8 R8-1 fold (thread 5002107392,
+      // PLAN-321 §24.2): a `.` continuation (@Path.Marker, a
+      // QUALIFIED spelling) is NOT a simple occurrence — the
+      // complete-type check in the masked scan's own grammar.
       if (found > localStart
           && (after >= masked.length()
-              || !Character.isJavaIdentifierPart(masked.charAt(after)))) {
+              || (!Character.isJavaIdentifierPart(masked.charAt(after))
+                  && masked.charAt(after) != '.'))) {
         return true;
       }
       // Not in scope (before the local) or a prefix namesake —
