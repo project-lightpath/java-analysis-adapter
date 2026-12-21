@@ -5785,6 +5785,189 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " a TYPE decision over it)");
   }
 
+  /**
+   * Cell 49 — #351 item 17 / B6: the anonymous-body inherited-member
+   * shadow (a PRE-FIX FALSE DEFINITE). An occurrence inside an
+   * anonymous-class body has the INHERITED members of the anonymous
+   * superclass in scope (JLS 6.4.1; the R351-17 receipt: the
+   * final-top-level control compiles inside the body and fails
+   * outside) — but its owner renders the {@code ANONYMOUS_OWNER}
+   * marker. When the body DECLARES a type, the marker-keyed chain
+   * matches it and the local-class guard already abstains (the
+   * born-green pin, arm 4); when the body declares NOTHING (an
+   * annotated method directly in the body — the RED shape), the
+   * chain matches nothing, the walk collects no abstention, and the
+   * arm PROVENs a fabricated canonical binding (WBR:601-605) where
+   * javac binds the inherited Holder.Base member. The fix
+   * short-circuits the walk on the marker: collect-abstain, skip —
+   * the bit flows through {@code chain.abstained()} into
+   * {@code clauseAbstained} and degrades the arm's PROVEN at
+   * WBR:393-399, and (round-2 finding 1) never walks UNRELATED
+   * anonymous bodies' levels. Arm 2 is the outside-body control;
+   * arm 3 the RECEIPTED over-abstention residual (no member holder:
+   * javac binds the import — the blanket abstain over-declines it;
+   * safe direction, pinned visible).
+   */
+  @Test
+  void anonymousBodyOccurrenceDegradesTheArmProven() throws IOException {
+    // (1) RED: the annotation DIRECTLY in the anonymous body (the
+    // declaring-free shape — the marker-keyed chain matches nothing)
+    // — javac binds the inherited Holder.Base member Path
+    // (R351-17); the pre-fix tree PROVEN'd the jakarta canonical.
+    Path holderRoot = root("anonymous-holder");
+    write(holderRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner holderScanner =
+        scanner("anonymous-holder", holderRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(holderScanner,
+                holderScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                holderScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "B6 (item 17): an occurrence directly in an anonymous-class"
+            + " body carries the ANONYMOUS_OWNER marker — the walk"
+            + " short-circuits collect-abstain and the arm's PROVEN"
+            + " degrades (javac binds the INHERITED Holder.Base member"
+            + " — R351-17, the final-top-level control compiles inside"
+            + " the body and fails outside — never the jakarta"
+            + " canonical; the pre-fix tree PROVEN'd the fabricated"
+            + " binding over the empty marker-keyed chain)");
+
+    // (2) the outside-body control: the SAME extends outside the
+    // body binds the top-level Base (javac-legal) — the member
+    // shadows and the verdict stays SHADOWED (the abstention is not
+    // blanket over the file).
+    Path outsideRoot = root("anonymous-outside");
+    write(outsideRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  class U2 extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner outsideScanner =
+        scanner("anonymous-outside", outsideRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(outsideScanner,
+                outsideScanner.sourceFile("demo.Holder").orElseThrow(),
+                "demo.Usage$U2",
+                outsideScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the outside-body control: the extends binds the TOP-LEVEL"
+            + " demo.Base (javac-legal; the Holder member is out of"
+            + " scope outside the body) — the member shadows and the"
+            + " verdict stays SHADOWED, pre and post");
+
+    // (3) the RECEIPTED over-abstention residual: a holder declaring
+    // NO member Base — the body's inherited scope lacks the member,
+    // so javac binds the jakarta import (PROVEN-correct); the
+    // blanket marker abstain over-declines it to UNPROVABLE. Safe
+    // direction; pinned visible (registered on #264).
+    Path noMemberRoot = root("anonymous-no-member");
+    write(noMemberRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner noMemberScanner =
+        scanner("anonymous-no-member", noMemberRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(noMemberScanner,
+                noMemberScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                noMemberScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the no-member-holder RESIDUAL (receipted, #264): the body's"
+            + " inherited scope lacks a Path member, so javac binds"
+            + " the jakarta import (PROVEN-correct) — the blanket"
+            + " marker abstain over-declines it to UNPROVABLE; the"
+            + " safe direction, pinned visible");
+
+    // (4) the born-green DECLARING pin: the body DECLARES a class —
+    // the marker-keyed chain matches it and the local-class guard
+    // already abstains (pre and post; the short-circuit only makes
+    // the abstention unconditional).
+    Path declaringRoot = root("anonymous-declaring");
+    write(declaringRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    class U extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner declaringScanner =
+        scanner("anonymous-declaring", declaringRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(declaringScanner,
+                declaringScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                declaringScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the declaring shape: the marker-keyed chain matches the"
+            + " body-declared U and the local-class guard abstains"
+            + " (born-green pin — the short-circuit makes the"
+            + " abstention unconditional, never walking unrelated"
+            + " bodies' levels)");
+  }
+
   /** The release-25 scanner of the cell-22 builder pattern. */
   private SourceMetadataScanner release25Scanner(String id, Path sourceRoot)
       throws Exception {
