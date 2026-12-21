@@ -147,13 +147,28 @@ Boot stubs:
   edges), install the context hook, reset the stub statics, and boot.
 - Boot path: **S2+** (harnessSource set) invokes
   `SpringBindingMetadataCapture.runCapture(String[])` reflectively.
-  **S1** (no harness yet) boots the stub
-  `SpringApplication.run(demo.Application, args)` directly with the same
-  argument vector — exercising exactly the stub surface the harness will.
-  The S1 leg stays as the machinery smoke; S2 does not modify it.
-- `CaptureRun` observables (the issue's exact five): `exitCode` /
-  `bootOk`, `outputFile`, `legacyBoots`, `headlessEffective`,
-  `getBeanCalls`, `typeLookupInitialized`, `contextClosed`.
+  **S1** (no harness yet) boots the stub directly, mirroring the harness's
+  pre-boot/boot sequence: `new SpringApplication(demo.Application.class)`
+  + `setWebApplicationType(NONE)` (records the setter value — S1 supplies
+  the actor the harness will be in S2), then
+  `SpringApplication.run(demo.Application, args)` with the SAME argument
+  vector the harness will use — the machinery injects
+  `--spring.main.web-application-type=none` as a DEFAULT arg (not a
+  cell-level accident), so `headlessEffective` proves the run argument
+  beats the modeled SERVLET property default. After the observables are
+  read, the machinery CLOSES the booted context reflectively (the
+  harness's close-after-capture duty is machinery-owned in S1 and becomes
+  harness-owned in S2; the S1 leg stays as the permanent machinery
+  smoke). The machinery reads stubs from
+  `src/test/resources/capture/stubs` relative to surefire's working
+  directory (= module basedir).
+- `CaptureRun` carries the issue's exact five observables —
+  `legacyBoots`, `headlessEffective`, `getBeanCalls`,
+  `typeLookupInitialized`, `contextClosed` — plus machinery-internal
+  `exitCode` and `outputFile`. S1 fill rules: `exitCode` is 0 on a
+  completed direct boot (only harness mode fills it from `runCapture`);
+  `outputFile` is the scratch path the harness will write (unused in S1
+  beyond existence wiring).
 
 ### D4 — The smoke cell (`s1StubsCompileAndBootSmoke`)
 
@@ -164,16 +179,38 @@ One cell, discriminating legs:
 2. The harness-first pass ENFORCES the reflection-only rule mechanically:
    a test-written reflection-only probe source compiles ALONE under
    `--release 8` with the empty classpath/sourcepath, and a second
-   probe that directly references a stub FQN FAILS that compile.
+   probe that directly references a stub FQN FAILS that compile (the
+   negative probe compiles into its OWN throwaway scratch dir, never the
+   boot classes dir).
 3. The mini container boots headlessly in the private classloader:
-   `EFFECTIVE_WEB_APPLICATION_TYPE == NONE` (the run argument beats the
-   modeled SERVLET default), `legacyBoots == 1`,
-   `LAST_SET_WEB_APPLICATION_TYPE` records the setter value,
-   `typeLookupInitialized`/`getBeanCalls` observables read (zero for the
-   smoke boot), `contextClosed` observable wired.
-4. The `getBeanDefinition` throw contract: an unknown-name lookup throws
-   (probing the mini directly in the classloader), while
-   `containsBeanDefinition` guards it.
+   `EFFECTIVE_WEB_APPLICATION_TYPE == NONE` (the machinery's default run
+   argument beats the modeled SERVLET property default) with
+   `LAST_SET_WEB_APPLICATION_TYPE == NONE` (the setter value the
+   machinery recorded before boot), `legacyBoots == 1`, and
+   `getBeanCalls == 0` / `typeLookupInitialized == false` after the boot
+   (nothing probed the container yet). A SECOND boot WITHOUT the headless
+   run argument pins the `bindToSpringApplication` modeling:
+   `LAST_SET == NONE` but `EFFECTIVE == SERVLET` (the application
+   property outranks the setter; receipt: #315 thread 4962696365) —
+   `headlessEffective == false`.
+4. Direct mini probes in the classloader close the S1-owned contracts:
+   - `getBeanDefinition("unknown")` THROWS while
+     `containsBeanDefinition("unknown")` is false (the guard contract).
+   - A one-arg `getType(name)` flips `TYPE_LOOKUP_INITIALIZED`; the
+     explicit `getType(name, false)` form does not (flags honored).
+   - A `getBean(name)` call increments `GET_BEAN_CALLS` (the detected
+     hazard is live), while `getCachedObjectForFactoryBean` on a miss
+     returns null WITHOUT incrementing it (the non-creating cache read).
+   - A third boot with `factoryLookupFails` produces a context whose
+     `getBeanFactory()` throws; the machinery's post-boot close sets
+     `ClosableFailingContext.CLOSED` — `contextClosed == true`.
+
+Everything freshly compiled at runtime (stubs, fixture sources, probes)
+uses `--release 8` syntax: no records, no text blocks, no var. The
+machinery's `packageNameOf`/`typeNameOf` regexes and the
+`hasApplication` heuristic are the reference tree's probed spellings
+(`[$\w]+` for `$`-legal identifiers) and are pinned by the smoke
+fixture's ordinary names plus the S2 H-cells' boundary probes.
 
 ## TDD sequencing and gates
 
@@ -184,7 +221,12 @@ One cell, discriminating legs:
 - **REFACTOR_371** only if the machinery grows past cohesive.
 - **EVIDENCE_371**: `make adapter-test` (zero failures), `make java-lint`
   (zero findings) receipts in the PR body; RESOLUTION-371 if findings land.
+  PR ≤ 2k LOC (issue budget ~1.9k: ~1.1k stubs + ~0.7k machinery + cell).
 - Gates after every item (binding). Docs commits are ordinary commits.
+- **Citation rule (binding, from the issue):** every modeled Spring
+  surface in D2 carries a Javadoc citation of the real Spring 5.3.31
+  behavior it models (class/method named); receipted divergences carry
+  their #315 thread link. CodeRabbit re-finds uncited contracts.
 
 ## Ownership pins (for S2–S6)
 
@@ -208,4 +250,18 @@ round recorded below.
 
 ## Review record
 
-- Round 1 (adversarial subagent pre-implementation): recorded here when run.
+- Round 1 (adversarial subagent pre-implementation, 2026-12-21): NO-GO on
+  two Majors — `contextClosed` and `LAST_SET_WEB_APPLICATION_TYPE` had no
+  S1 producer (both were harness behaviors). Incorporated: the machinery
+  owns the pre-boot setter + post-boot close in S1 (D3/D3-boot), the
+  smoke cell gains the factoryLookupFails boot and the no-headless-arg
+  SERVLET boot (D4 legs 3-4). Minors incorporated: CaptureRun field list
+  reconciled (five issue observables + machinery-internal exitCode/
+  outputFile with S1 fill rules); the one-arg type-lookup side-effect and
+  getBean/getCachedObjectForFactoryBean discrimination added to the D4
+  probes; the headless run argument pinned as a machinery default; the
+  negative probe compiles to its own scratch dir; boundary-regex
+  provenance named; LOC cap + Spring 5.3.31 citation rule added to
+  EVIDENCE. INFO notes (working-directory assumption, `--release 8`
+  floor) folded into D3/D4. Verdict on the fixed plan: sound, high
+  confidence.
