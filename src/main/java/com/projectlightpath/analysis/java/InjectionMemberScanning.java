@@ -23,6 +23,33 @@ final class InjectionMemberScanning {
 
   private InjectionMemberScanning() {}
 
+  /**
+   * #340 CR3 (thread 4981861813): the mint sites' per-marker Resource
+   * binding decision moved to MintArbitration
+   * ({@link MintArbitration#wildcardResourceAdmitted}) — computed FOR
+   * the Resource marker itself, independent of which marker admitted
+   * the point (the former row-derived helper lived here and dropped
+   * the default name whenever Inject or Autowired admitted first).
+   */
+
+  /**
+   * #340 CR2 (thread 4981606948): whether the WILDCARD-admission
+   * branch sees a CONSTRUCTOR-SHAPED member — its name equals the
+   * innermost owner's simple name (the K119 identification cut —
+   * owner simple name equality, the same expression the S3b
+   * constructor gate's arc-eligibility machinery will use). A
+   * PMD-forced helper (behavior-identical inline extraction:
+   * methodInjectionPoints crossed the CognitiveComplexity threshold
+   * when the guard landed — receipted in the commit message).
+   */
+  private static boolean wildcardAdmitsConstructorShape(
+      boolean declared, String methodName, String owner) {
+    return !declared
+        && methodName.equals(
+            owner.substring(
+                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1));
+  }
+
   static List<InjectionPoint> fieldInjectionPoints(
       SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
       JavacFrameworkAnnotations javac) {
@@ -66,8 +93,22 @@ final class InjectionMemberScanning {
       // function; the in-header-literal shape still dies at the
       // innermost check below).
       String owner = scanner.typeContaining(file, matcher.start());
-      if (!AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          scanner, file, owner, annotations)) {
+      // #302 D1: the mint consult is the registry ∨ arbiter
+      // disjunction — the registry consult (canonical single-type path,
+      // the #262 pilot) stays FIRST; only when it declines does the
+      // WILDCARD-path arbiter run (the six-conjunct shadow matrix; a
+      // wildcard-bound simple spelling is a REAL binding when nothing
+      // shadows it — JLS 6.4.1 — and the lost fact is the decline the
+      // bot's thread named). The wildcard-admit mint carries the
+      // DEDICATED visibility marker (MintArbitration's evidence), never
+      // the fail-closed qualifierAbstention slot.
+      boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+          scanner, file, owner, annotations);
+      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
+          declared ? Optional.empty()
+              : MintArbitration.arbitratedSimpleInjectAdmit(
+                  scanner, file, owner, annotations);
+      if (!declared && wildcardRow.isEmpty()) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
@@ -124,12 +165,20 @@ final class InjectionMemberScanning {
       }
       // Issue #197 slice 1: the decline is authoritative (fail closed,
       // no textual re-guess); the field arity is unknown (*).
+      // #340 CR1 (thread 4980952563): the per-marker Resource binding
+      // decision rides to the qualifier enrichment. #340 CR3 (thread
+      // 4981861813): computed FOR the Resource marker itself
+      // (wildcardResourceAdmitted) — never derived from the admitting
+      // row, so a mixed @Inject @Resource field keeps the default
+      // resource name under dual wildcards.
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
               file, annotations,
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
-              memberName, framework == AnalysisContext.Framework.QUARKUS, false);
+              memberName, framework == AnalysisContext.Framework.QUARKUS, false,
+              MintArbitration.wildcardResourceAdmitted(
+                  scanner, file, owner, annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -142,7 +191,13 @@ final class InjectionMemberScanning {
           qualifiers,
           FrameworkInjectionScanning.qualifierAbstention(families,
               JavacAbstentionEvidence.memberIdentity(
-                  owner, memberName, -1))));
+                  owner, memberName, -1)),
+          // #302 D1: the wildcard-admit mint's DEDICATED visibility
+          // marker (coexists with the qualifier decline by construction
+          // — separate components; never enters the #202 cap slot).
+          wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
+              : MintArbitration.injectionWildcardEvidence(
+                  owner, memberName, -1)));
     }
     return result;
   }
@@ -156,9 +211,23 @@ final class InjectionMemberScanning {
       // the #77/#90 declarationStart normalization is a pure function)
       // for the canonical marker consult.
       String owner = scanner.ownerTypeFor(file, method);
+      // #302 D1: the registry ∨ arbiter disjunction (the field site's
+      // twin — the K119 constructor exemption does NOT extend here).
+      // #340 CR2 (thread 4981606948): the WILDCARD branch declines a
+      // CONSTRUCTOR-SHAPED member (wildcardAdmitsConstructorShape
+      // below — the K119 identification rule; the constructor mint
+      // stays REGISTRY-ONLY, and a genuine method sharing the owner's
+      // simple name declines on the wildcard path only — the
+      // decline-direction over-approximation receipted in the plan).
+      boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
+          scanner, file, owner, method.annotationBlock());
+      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
+          declared ? Optional.empty()
+              : MintArbitration.arbitratedSimpleInjectAdmit(
+                  scanner, file, owner, method.annotationBlock());
       if (method.name().equals(file.simpleTypeName())
-          || !AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              scanner, file, owner, method.annotationBlock())) {
+          || (!declared && wildcardRow.isEmpty())
+          || wildcardAdmitsConstructorShape(declared, method.name(), owner)) {
         continue;
       }
       // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
@@ -186,6 +255,10 @@ final class InjectionMemberScanning {
         // Issue #197 slice 1: the decline is authoritative (fail
         // closed, no textual re-guess); member- and parameter-level
         // declines both attach to the point, member-level first.
+        // #340 CR1 (thread 4980952563): the per-marker Resource
+        // binding decision (the field site's twin). #340 CR3 (thread
+        // 4981861813): computed FOR the Resource marker itself —
+        // never derived from the admitting row.
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
                 file, method.annotationBlock(),
@@ -193,7 +266,9 @@ final class InjectionMemberScanning {
                     owner, method.name(), "method",
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
-                method.name(), framework == AnalysisContext.Framework.QUARKUS, true);
+                method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
+                MintArbitration.wildcardResourceAdmitted(
+                    scanner, file, owner, method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));
@@ -207,7 +282,12 @@ final class InjectionMemberScanning {
              "method",
              families.orElse(List.of()),
              memberAbstention.present() ? memberAbstention
-                 : outcome.abstention()));
+                 : outcome.abstention(),
+             // #302 D1: the wildcard-admit mint's DEDICATED visibility
+             // marker (separate component from the qualifier decline).
+             wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
+                 : MintArbitration.injectionWildcardEvidence(
+                     owner, method.name(), parameters.size())));
       }
     }
     return result;

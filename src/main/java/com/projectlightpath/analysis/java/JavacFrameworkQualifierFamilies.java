@@ -173,14 +173,29 @@ final class JavacFrameworkQualifierFamilies {
     }
   }
 
-  /** Qualifier table plus the injection enrichment derivations. */
+  /**
+   * Qualifier table plus the injection enrichment derivations. The
+   * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563;
+   * recomputed independently #340 CR3, thread 4981861813; lands with
+   * the S2a slice, #353) carries the mint site's per-marker Resource
+   * binding decision: the WILDCARD binding is canonically bound even
+   * though {@code hasCanonicalResourceAnnotation} alone cannot see a
+   * wildcard-bound spelling — the flag ORs into the default-name
+   * enrichment's Resource conjunct. It is computed FOR the Resource
+   * marker itself ({@link MintArbitration#wildcardResourceAdmitted}),
+   * at BOTH mint sites, independent of which marker admitted the
+   * point (a mixed {@code @Inject @Resource} declaration keeps the
+   * default name), and defaults to {@code false} at every other
+   * caller.
+   */
   static Optional<List<String>> injectionQualifiers(
       SourceMetadataScannerState.SourceFile file,
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String defaultName,
       boolean cdi,
-      boolean setterMethod) {
+      boolean setterMethod,
+      boolean wildcardResourceAdmit) {
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -195,8 +210,9 @@ final class JavacFrameworkQualifierFamilies {
         }
       }
       boolean hasResource = block != null
-          && SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
-              file, block);
+          && (wildcardResourceAdmit
+              || SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
+                  file, block));
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
         result.add("ResourceDefault:" + setterDefaultName(defaultName, setterMethod));
