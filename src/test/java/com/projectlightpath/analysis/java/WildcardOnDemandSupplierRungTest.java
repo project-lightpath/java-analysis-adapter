@@ -1064,7 +1064,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "    }\n"
             + "  }\n"
             + "}\n"
-            + "class Holder$2L {\n"
+            + "class Holder$1L {\n"
             + "  public class Usage {\n"
             + "    @Path(\"/items\") public void h() { }\n"
             + "  }\n"
@@ -1072,19 +1072,25 @@ final class WildcardOnDemandSupplierRungTest {
     SourceMetadataScanner scanner =
         WildcardTestHarness.scanner("q-rung2-collision", root, temp);
     SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("p.Holder$2L$Usage").orElseThrow();
+        scanner.sourceFile("p.Holder$1L$Usage").orElseThrow();
     WildcardBindingResolution.Adjudication adjudication =
         WildcardBindingResolution.adjudicate(
             new WildcardBindingResolution.Site(
-                scanner, file, "p.Holder$2L$Usage",
+                scanner, file, "p.Holder$1L$Usage",
                 file.source(), false, false, null),
             "Path", registryCanonicals("Path"));
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
-        "the local's member is not the top-level Holder$1L's"
+        "the local's member (rendering p.Holder$1L$Path — the"
+            + " COLLIDING form) is not the top-level Holder$1L's"
             + " member — rung 2 never shadows over the render"
-            + " collision (the positional identity)");
+            + " collision (the positional identity); the residual"
+            + " abstention is the B9 fail-closed (the ambiguous"
+            + " level render — declarationChain abstains); with the"
+            + " conjunct REMOVED the member consult would mint the"
+            + " false DEFINITE SHADOWED (the fault-injection"
+            + " receipt, the round-12 fixture correction)");
   }
 
   /**

@@ -1305,7 +1305,8 @@ final class WildcardBindingSuppliers {
    * Bounded at n probes; literal `$` characters inside segments
    * are preserved verbatim (the P18 discipline).
    */
-  static List<String> typePrefixClassfiles(String prefix) {    String[] segments = prefix.split("\\.", -1);
+  static List<String> typePrefixClassfiles(String prefix) {
+    String[] segments = prefix.split("\\.", -1);
     List<String> spellings = new ArrayList<>();
     for (int split = 0; split < segments.length; split++) {
       StringBuilder spelling = new StringBuilder();

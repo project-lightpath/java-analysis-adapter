@@ -850,6 +850,37 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * R12-cr12 (RED, the round-12 thread 5008593755): the
+   * blank-package gate at the (b) ON-DEMAND candidate stage —
+   * the unnamed-package `a` renders the dotted form `a.Head`,
+   * masquerading as a package-qualified candidate under
+   * `import a.*;`; javac errors the import line ("package a does
+   * not exist" — the R1-8 oracle) and the adapter must abstain,
+   * never mint the definite tail-walked HIT. The sibling of
+   * {@link #blankPackageMatchInvisibleFromPackagedCu} (the (c)
+   * shape).
+   */
+  @Test
+  void blankPackageOnDemandCandidateAbstains() throws IOException {
+    Path root = root("r12-blank-on-demand");
+    write(root, "a.java",
+        "public class a {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("r12-blank-on-demand", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
    * Q5c (RED, the round-6 thread 4996439511): the DUPLICATE
    * INTERMEDIATE QUALIFIER — two sources declaring `other.Outer`,
    * one carrying the nested `Base`; the full-spelling match is

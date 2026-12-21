@@ -1426,6 +1426,18 @@ final class WildcardBindingUniverse {
       // abstains where javac binds the accessible one — PLAN-321
       // §6).
       ResolvedType candidate = candidates.get(0);
+      // The CodeRabbit round-12 R12-1 fold (thread 5008593755):
+      // the R1-8 blank-package visibility gate — a candidate
+      // declared in the UNNAMED package is invisible from a
+      // packaged CU (javac: "package a does not exist"); its
+      // dotted form (a.Head) masquerades as a package-qualified
+      // candidate under `import a.*;` — ABSTAIN, never the
+      // definite tail-walked HIT (the same oracle as the (c)
+      // stage's R1-8 gate).
+      if (candidate.file().packageName().isBlank()
+          && !file.packageName().isBlank()) {
+        return TypeResolution.abstainOf();
+      }
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
                 candidate.file(), candidate.declarationStart(),
           file.packageName())) {
