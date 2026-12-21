@@ -526,10 +526,16 @@ final class MintArbitration {
 
   /**
    * The joined UNTERMINATED body of one import-start match — the
-   * line-captured body with any DANGLING-DOT continuation
-   * ({@code import x.} newline {@code Inject}) appended — or NULL
-   * when the import turns out to be terminated (the legal cross-line
-   * semicolon: {@code import a.B} newline {@code ;}).
+   * line-captured body with the COMPLETE continued qualified name
+   * (dangling-dot and post-segment-dot continuations alike:
+   * {@code import x.} newline {@code Inject.REGION;} is a legal
+   * TERMINATED static import — the join must reach its semicolon, or
+   * a mid-name body would falsely veto) — or NULL when the import
+   * turns out to be terminated (any semicolon the continuation
+   * reaches; the legal cross-line form {@code import a.B} newline
+   * {@code ;} included). A fresh IDENTIFIER start after a COMPLETE
+   * segment (no dot) is a NEW statement (the {@code import} keyword
+   * or code) and stops the join.
    */
   private static String unterminatedBodyOf(
       String source, java.util.regex.Matcher lines) {
@@ -540,16 +546,26 @@ final class MintArbitration {
       if (after < source.length() && source.charAt(after) == ';') {
         return null;
       }
-      if (after >= source.length()
-          || body.charAt(body.length() - 1) != '.'
-          || !Character.isJavaIdentifierStart(source.charAt(after))) {
-        return body.toString();
-      }
-      while (after < source.length()
-          && Character.isJavaIdentifierPart(source.charAt(after))) {
-        body.append(source.charAt(after));
+
+      if (after < source.length() && source.charAt(after) == '.') {
+        // A DOT always continues the qualified name (a dot never
+        // starts a statement) - including the post-segment form
+        // (import x.Inject newline .REGION;).
+        body.append('.');
         after++;
+        continue;
       }
+      if (after < source.length()
+          && body.charAt(body.length() - 1) == '.'
+          && Character.isJavaIdentifierStart(source.charAt(after))) {
+        while (after < source.length()
+            && Character.isJavaIdentifierPart(source.charAt(after))) {
+          body.append(source.charAt(after));
+          after++;
+        }
+        continue;
+      }
+      return body.toString();
     }
   }
 

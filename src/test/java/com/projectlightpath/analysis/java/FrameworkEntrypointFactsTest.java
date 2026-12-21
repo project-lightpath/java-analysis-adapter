@@ -20195,4 +20195,54 @@ final class FrameworkEntrypointFactsTest {
         "the implicitly-static member enum binds the static import and "
             + "shadows the wildcard — DECLINE; facts: " + injections);
   }
+
+  /**
+   * K376 (CodeRabbit round 2, thread 5003581321): a LEGAL static
+   * import split around a dot — {@code import static x.} newline
+   * {@code Inject.REGION;} (whitespace between tokens, JLS 3) —
+   * imports the FIELD REGION, never shadows the type, and the
+   * wildcard-bound {@code @Inject} must still ADMIT. The round-1
+   * dangling-dot join stopped at the mid-name body {@code x.Inject}
+   * and falsely vetoed; the join now consumes the COMPLETE continued
+   * qualified name (dots always continue — a dot never starts a
+   * statement) and reaches the terminator.
+   */
+  @Test
+  void k376DotSplitTerminatedMemberStaticImportStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k376/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget376.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget376 { }
+        """);
+    write(root, "demo/Host376.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.
+        Inject.REGION;
+        \u0040ApplicationScoped
+        public class Host376 {
+          \u0040Inject Widget376 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host376#widget"))
+            .count(),
+        "the dot-split TERMINATED member-static import (REGION) does "
+            + "not veto — the wildcard-bound @Inject admits; facts: "
+            + injections);
+  }
 }
