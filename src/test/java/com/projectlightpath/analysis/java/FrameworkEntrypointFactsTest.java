@@ -20552,4 +20552,110 @@ final class FrameworkEntrypointFactsTest {
             + "static import and shadows the wildcard — DECLINE; "
             + "facts: " + injections);
   }
+
+  /**
+   * K383 (CodeRabbit round 6, thread 5005511704): a TYPE_USE
+   * annotation on the superinterface — {@code implements @Tag
+   * Markers383} — stayed in the clause spelling and
+   * resolveReferenceType found no match, so the inherited member
+   * type did not veto. Leading type annotations are stripped before
+   * resolution; the unannotated form (k382) is unchanged.
+   */
+  @Test
+  void k383AnnotatedSuperinterfaceStillBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k383/src/main/java");
+    write(root, "demo/Widget383.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget383 { }
+        """);
+    write(root, "x/Tag.java", """
+        package x;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag { }
+        """);
+    write(root, "x/Markers383.java", """
+        package x;
+        public interface Markers383 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder383.java", """
+        package x;
+        public class Holder383 implements @Tag Markers383 { }
+        """);
+    write(root, "demo/Host383.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder383.Inject;
+        \u0040ApplicationScoped
+        public class Host383 {
+          \u0040Inject Widget383 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host383#widget"))
+            .count(),
+        "the TYPE_USE-annotated superinterface still resolves — the "
+            + "inherited member annotation type binds the static "
+            + "import and shadows the wildcard; facts: " + injections);
+  }
+
+  /**
+   * K384 (CodeRabbit round 6, thread 5005645123): a supplementary-plane
+   * identifier (U+10400, a surrogate pair in UTF-16) in a LEGAL
+   * dot-split member-static import — {@code import static x.Inject.}
+   * newline {@code \uD801\uDC00;} — stopped the join at the high
+   * surrogate (char-level identifier checks return false for
+   * surrogates), leaving {@code x.Inject.} → stripped to
+   * {@code x.Inject} → a false veto on a compiling file. The join
+   * reads CODE POINTS and advances by charCount.
+   */
+  @Test
+  void k384SupplementaryIdentifierContinuationDoesNotFalseVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k384/src/main/java");
+    write(root, "demo/Widget384.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget384 { }
+        """);
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String \uD801\uDC00 = "r";
+        }
+        """);
+    write(root, "demo/Host384.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        \uD801\uDC00;
+        \u0040ApplicationScoped
+        public class Host384 {
+          \u0040Inject Widget384 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host384#widget"))
+            .count(),
+        "the supplementary identifier completes the member-static "
+            + "import (terminated, imports the FIELD) — no veto, the "
+            + "wildcard admit stands; facts: " + injections);
+  }
 }
