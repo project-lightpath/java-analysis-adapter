@@ -21,14 +21,84 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 static boolean importsCdiProducer(SourceFile file) {
     // #300: ws-qualified imports are legal Java (JLS 6.5.2) and resolve
     // like the compact spelling; the capture is normalized (whitespace is
-    // always dot-adjacent) before the table lookups. REVIEW_300_01
-    // (finding 1): possessive throughout — the non-possessive copy HANGS
-    // on tight-dot failure input; the `*` rides in the tail class so the
-    // single pattern spans explicit and on-demand bodies (the pre-#300
-    // optional `.*` group, same capture semantics).
-    Matcher matcher = Pattern.compile(
-            "(?m)\\bimport\\s+([A-Za-z_][\\w.*]*+(?:(?:\\s*\\.\\s*+|(?<=\\.)\\s*+)[\\w.*]++){0,64})\\s*;")
-        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    // always dot-adjacent) before the table lookups. The `*` rides in
+    // the segment classes so the single pattern spans explicit and
+    // on-demand bodies (the pre-#300 optional `.*` group, same capture
+    // semantics). #340 CR3 (thread 4981861849): the ONE parser joins
+    // the forward token scan (see CDI_PRODUCER_IMPORT below) — the
+    // k198 name-distinctness control is UNCHANGED by the class
+    // switch: a substantive mark (U+0301) is ACCEPTED in a capture
+    // (legal identifier part, as the former \p{M} already was) and
+    // normalizeAnnotationText still strips only IGNORABLES, so
+    // `cafe\u0301` and `café` stay DIFFERENT names at every
+    // comparison (normalize-before-precedence). The walk-local arms
+    // staying ASCII is the #246 receipt.
+    CdiProducerImports imports = cdiProducerImports(file);
+    if (imports.explicitOther()) {
+      return false;
+    }
+    if (imports.explicitCdi()) {
+      return true;
+    }
+    return imports.cdiWildcard();
+  }
+
+  /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
+  private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
+      // #340 CR3 (thread 4981861849, both sub-findings): ONE FORWARD
+      // TOKEN SCAN, the extractOnDemandImportPackages twin — the
+      // segment classes ARE Java's own identifier classes
+      // (\p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart},
+      // Character.isJavaIdentifierStart/Part semantics: connector
+      // punctuation U+203F and letter numbers U+2163 included) with
+      // `*` riding the part positions (the on-demand body REQUIRES
+      // it). Dot rides in NO segment class: every dot is consumed by
+      // exactly ONE possessive `\s*\.\s*` alternation, UNBOUNDED —
+      // compact, spaced, and first-dot-spaced bodies of ANY dot
+      // count parse whole (the former dot-in-first-class +
+      // {0,64}-tail shape dropped a first-dot-spaced 65-dot line).
+      // No backtracking: segment classes disjoint from `\s`/`.`/
+      // `*`, a failing match is a single linear pass (the tightDot
+      // probes, spaced twins included, @Timeout-pinned; the former
+      // REVIEW_340_CR1_2 super-linear receipt was the dot-in-tail
+      // AMBIGUITY — both the class and the alternation could eat a
+      // dot — which the disjoint forward scan removes by
+      // construction).
+      "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
+          + "(?:\\s*+\\.\\s*+"
+          + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;");
+
+  /** One parsed CDI-producer import decision (the shared parser's flags). */
+  private record CdiProducerImports(
+      boolean explicitCdi, boolean explicitOther, boolean cdiWildcard) {}
+
+  /**
+   * PR #366 CR1 (thread 4994833894): the malformed-visibility machinery
+   * lives in {@link SourceMetadataScannerMalformedImportScanning} (the
+   * PMD GodClass metric forced the helper placement — behavior
+   * identical, receipted in the commit message).
+   */
+
+  /**
+   * The ONE tolerant parse of the file's import lines for both CDI
+   * producer decisions (#302 D5 — the #246 §CR1 P4 "one import parser
+   * for both decisions" discipline completed): explicit-canonical,
+   * explicit-foreign, and the on-demand/wildcard arm, over the
+   * ignorable-tolerant segment classes (see {@link #importsCdiProducer}
+   * for the tolerance receipts).
+   */
+  private static CdiProducerImports cdiProducerImports(SourceFile file) {
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
+    // any malformed import line refuses the producer admit (never
+    // explicitCdi, never cdiWildcard: a non-compiling file's bindings
+    // are unprovable, PLAN-302 :513-521). Main saw these lines
+    // (dot-in-class capture); the arbiter's unparsedImportMentions
+    // guard that formalizes this file-wide rides the S2b slice.
+    boolean malformedPresent =
+        SourceMetadataScannerMalformedImportScanning
+            .malformedImportPresent(masked, CDI_PRODUCER_IMPORT);
+    Matcher matcher = CDI_PRODUCER_IMPORT.matcher(masked);
     boolean explicitCdi = false;
     boolean explicitOther = false;
     boolean cdiWildcard = false;
@@ -45,13 +115,39 @@ static boolean importsCdiProducer(SourceFile file) {
         cdiWildcard = true;
       }
     }
-    if (explicitOther) {
-      return false;
-    }
-    if (explicitCdi) {
-      return true;
-    }
-    return cdiWildcard;
+    return new CdiProducerImports(
+        explicitCdi, explicitOther || malformedPresent, cdiWildcard);
+  }
+
+  /**
+   * Whether the file carries an on-demand CDI-producer import (the ONE
+   * parser's {@code cdiWildcard} arm, #302 D5): the #246 §CR1 P4 "one
+   * import parser for both decisions" discipline completed — the
+   * producer walk's former LITERAL-KEYWORD regex
+   * ({@code (?:jakarta|javax)...inject.*;}) is DELETED in favor of this
+   * delegate. The keyword-internal/ignorable-inconsistency class
+   * (REVIEW_302_3 finding 2: {@code jakart\u200Ca} would admit through
+   * the widened capture while the literal matcher missed it,
+   * under-firing the shadow and false-admitting a producer) dies BY
+   * CONSTRUCTION — one parse, one tolerance, both consumers.
+   */
+  static boolean wildcardCdiImporter(SourceFile file) {
+    return cdiProducerImports(file).cdiWildcard();
+  }
+
+  /**
+   * #340 CR2 (thread 4981606956): whether the file carries an EXPLICIT
+   * canonical single-type CDI-producer import (the ONE parser's
+   * {@code explicitCdi} arm — never a second tolerance). The producer
+   * wildcard shadow's cross-file arm gates on it: JLS 6.4.1 keeps a
+   * single-type import AUTHORITATIVE over a same-package namesake, so
+   * the shadow fires only on the wildcard-only path. That cross-file
+   * consumer (QualifiedCanonicalResolution) rides the S2b slice of
+   * the #352 split — carried here with TL05's full #340 hunks, it is
+   * not yet consulted in this tree (interim deadness receipted).
+   */
+  static boolean explicitCdiProducerImport(SourceFile file) {
+    return cdiProducerImports(file).explicitCdi();
   }
 
   /** Extracts the annotation type name from its source spelling. */

@@ -278,16 +278,37 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScanner scanner,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return canonicalAmbiguity(scanner, row.simpleName(),
+        AnnotationSurfaceRegistry.canonicalSet(row),
+        row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+        file, owner, rawBlock);
+  }
+
+  /**
+   * #340 CR4 (threads 4983002729 + 4983002778): the SET-PARAMETERIZED
+   * core of the probe above — the same arms for a bare (simpleName,
+   * canonical FQNs) pair instead of a registry row, so the
+   * {@code @VetoedProducer} veto (no row exists) and the gate's
+   * jakarta-only {@code @Inject} eligibility consult (the row carries
+   * javax too) share ONE implementation with every row consumer (the
+   * drift rule). The row form delegates byte-identically. In THIS
+   * tree the row delegate is the only caller — the two bare-pair
+   * consumers above (the veto's and the arbiter's consult) ride the
+   * S2b slice of the #352 split.
+   */
+  static boolean canonicalAmbiguity(
+      SourceMetadataScanner scanner, String simpleName,
+      java.util.Set<String> canonicalFqns, boolean headerScoped,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
     boolean canonicalSimple = SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner,
-            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
-                ? InheritedShadowScope.HEADER : InheritedShadowScope.BODY,
-            file, owner, rawBlock, row.simpleName(),
-            AnnotationSurfaceRegistry.canonicalSet(row),
-            row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
+            headerScoped ? InheritedShadowScope.HEADER : InheritedShadowScope.BODY,
+            file, owner, rawBlock, simpleName,
+            canonicalFqns,
+            headerScoped)
         .stream()
         .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
+            .equals(simpleName));
     if (canonicalSimple) {
       return false;
     }
@@ -297,7 +318,7 @@ final class AnnotationSurfaceWildcard {
     // the wildcard is not the binding force and there is no ambiguity.
     // (A canonical import already returned false above; a noncanonical
     // one makes the binding provably NOT canonical — no marker.)
-    if (!SourceMetadataScanner.importedTypes(row.simpleName(), file).isEmpty()) {
+    if (!SourceMetadataScanner.importedTypes(simpleName, file).isEmpty()) {
       return false;
     }
     // CodeRabbit round 5 (the trust-path shadow fix, a Major): the
@@ -310,14 +331,14 @@ final class AnnotationSurfaceWildcard {
     //     chain — the #246-B guard, body-scoped for method blocks,
     //     header-scoped for class headers (JDK-4901280: a SELF-member
     //     namesake does not shadow at its own header).
-    if (sameFileTopLevelNamesake(file, row.simpleName())) {
+    if (sameFileTopLevelNamesake(file, simpleName)) {
       return false;
     }
-    if (row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+    if (headerScoped
         ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
-            file, row.simpleName(), owner)
+            file, simpleName, owner)
         : SourceMetadataScanner.memberTypeShadowsImportFor(
-            file, row.simpleName(), owner)) {
+            file, simpleName, owner)) {
       return false;
     }
     // #283-freeze LIFT (owner ruling, 2026-12-18 — the PR-#335 round-3
@@ -334,18 +355,18 @@ final class AnnotationSurfaceWildcard {
     // cross-file namesake keeps its deliberate admit-with-marker
     // re-baseline (axis 10b).
     if (InheritedMemberNames.inheritedMemberTypeNames(scanner, file, owner,
-            row.scope() != AnnotationSurfaceRegistry.Scope.CLASS_HEADER)
-        .contains(row.simpleName())) {
+            !headerScoped)
+        .contains(simpleName)) {
       return false;
     }
-    boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())
+    boolean simplePresent = SourceMetadataScanner.annotationOccurrences(rawBlock, simpleName)
         .stream()
         .anyMatch(occurrence -> SourceMetadataScanner.annotationType(occurrence.source())
-            .equals(row.simpleName()));
+            .equals(simpleName));
     if (!simplePresent) {
       return false;
     }
-    return row.canonicalFqns().stream()
+    return canonicalFqns.stream()
         .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
         .anyMatch(SourceMetadataScanner.onDemandImportPackages(file)::contains);
   }

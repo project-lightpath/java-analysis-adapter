@@ -162,8 +162,12 @@ static String typeHeader(SourceFile file) {
     // Resource occurrences — a SIMPLE spelling counts only when its
     // single-type import binds it to jakarta/javax.annotation.Resource
     // (unbound and lookalike-bound spellings decline, a declared compact
-    // delta; a wildcard-bound simple spelling also declines, the arm-2
-    // parity residual — see hasCanonicalResourceAnnotation).
+    // delta; a wildcard-bound simple spelling also declines in this
+    // tree — every path consults the declining textual predicate, so
+    // the window is fail-closed; the per-marker Resource binding
+    // decision for the wildcard-admitted points rides the S2b slice
+    // of the #352 split, #340 CR1 thread 4980952563; see
+    // hasCanonicalResourceAnnotation).
     if (hasCanonicalResourceAnnotation(file, annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
