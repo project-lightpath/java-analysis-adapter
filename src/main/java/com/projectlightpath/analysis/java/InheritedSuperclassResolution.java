@@ -236,7 +236,11 @@ final class InheritedSuperclassResolution {
    * ambiguity; this lookup cannot, and the shapes are outside the
    * compilable-input contract).
    */
-  private static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
+  // CodeRabbit round 1 on PR #370 (thread 500151624689): widened to
+  // package-private — MintArbitration's inherited-arm declaration
+  // recheck resolves the superclass file through the SAME selection
+  // (the drift rule; visibility only, no behavior change).
+  static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
       SourceMetadataScanner scanner, String typeName) {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       // CR2-4 (#266): a compact unit's implicit class is not a textual

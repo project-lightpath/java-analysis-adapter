@@ -697,9 +697,69 @@ final class MintArbitration {
       }
       // #340 CR1 (thread 4980952594): the inherited arm — a resolved
       // holder inheriting the member type from its (single-level)
-      // superclass chain binds the import the same way.
+      // superclass binds the import the same way. CodeRabbit round 1
+      // (thread 500151624689): the memoized NAME-SET consult is the
+      // cheap gate, but a single-static import binds only ACCESSIBLE
+      // STATIC members — the inherited DECLARATION is re-checked
+      // (inheritedMemberTypeBindsFromHolder): a non-static inherited
+      // member type or a protected one inaccessible from the
+      // requesting unit binds nothing, so the wildcard admit stands;
+      // public inherited annotation types (implicitly static, k349)
+      // keep vetoing.
       return InheritedMemberNames.inheritedMemberTypeNames(
-              scanner, candidate, holder, true).contains(simpleName);
+              scanner, candidate, holder, true).contains(simpleName)
+          && inheritedMemberTypeBindsFromHolder(
+              scanner, requestingFile, candidate, holder, simpleName);
+    }
+    return false;
+  }
+
+  /**
+   * CodeRabbit round 1 (thread 500151624689): whether the holder's
+   * INHERITED member type of the simple name is an ACCESSIBLE STATIC
+   * member from the requesting unit — the declaration-level recheck
+   * the memoized name-set walk cannot do (it returns NAMES only,
+   * including non-static and protected members a single-static import
+   * can never bind). The single-level superclass resolution follows
+   * the shared {@code extendedSuperclass}/{@code selectedTypeFile}
+   * machinery (the drift rule); the member check is the SAME
+   * {@link #staticImportableMemberType} the holder's OWN member types
+   * consult. The single-level walk keeps the documented house
+   * residual (multi-level superclass chains, PLAN-302).
+   */
+  private static boolean inheritedMemberTypeBindsFromHolder(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName) {
+    return InheritedSuperclassResolution.extendedSuperclass(
+            scanner, holderFile, holder)
+        .flatMap(superTypeName -> InheritedSuperclassResolution
+            .selectedTypeFile(scanner, superTypeName)
+            .filter(superFile -> inheritedMemberDeclarationBinds(
+                scanner, requestingFile, superFile, superTypeName, simpleName)))
+        .isPresent();
+  }
+
+  /**
+   * Whether the superclass's IMMEDIATELY-OWNED member type of the
+   * simple name passes the static-importable check (the same
+   * member-owner arithmetic the shared {@code
+   * levelInheritedMemberNames} walk applies).
+   */
+  private static boolean inheritedMemberDeclarationBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile superFile,
+      String superTypeName, String simpleName) {
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(superFile)) {
+      if (simpleName.equals(member.name())
+          && (superTypeName + "$" + simpleName).equals(
+              scanner.typeContaining(superFile, member.start()))
+          && staticImportableMemberType(requestingFile, superFile, member)) {
+        return true;
+      }
     }
     return false;
   }
