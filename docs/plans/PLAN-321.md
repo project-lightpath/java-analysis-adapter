@@ -2050,7 +2050,47 @@ The inline reply quotes 2e8fcc91 and the cell name; no code change.
    (Universe, private) and the 21.3 predicate (TextLayer09, static
    — beside its sibling `annotationOccurrences`) is documented in
    the commit message if PMD forces a move.
-4. EVIDENCE: helios08 gates (adapter-test, java-lint with baseline
+4. EVIDENCE: the gates (adapter-test, java-lint with baseline
    refresh on drift, adapter-coverage 85% floor), then push, the
    five inline replies (≥65 s apart, quoting the pushed hash),
    `@coderabbitai full review`, and the PR watch re-armed.
+
+### 21.8 The execution receipts (the round-5 fold + the rebase)
+
+- RED run (at 2e8fcc91): 8 failures across the four predicted
+  families; the amendment-2 co-existence cell FAILED on HEAD for
+  an unrelated reason — the #346 same-CU co-presence guard already
+  abstains the shape — so the cell was withdrawn and the finding
+  receipted in §21.6 (the identity discriminator's same-CU
+  protection is vacuously satisfied at this seam).
+- GREEN run: all 186 targeted cells green; the full
+  `make adapter-test` suite green.
+- The F-cr5-3 predicate's 11 boundary probes (empty block,
+  single char, whitespace-spelled nested occurrence, bare wrapper,
+  empty wrapper argument list, QUALIFIED nested spelling — the
+  #262 residual carve-out, string-literal lookalike masked,
+  suffix-overlap wrapper, direct occurrence alone, name-bound
+  qualified wrapper, nested annotation array) ALL run green as a
+  scratch probe (deleted uncommitted, per the ephemeral-document
+  hygiene rule).
+- THE REBASE onto main d2f2b7fa (#365 the sealed-permits matrix,
+  #366 the import/shadow text-layer split): 28/28 commits
+  replayed, ONE conflict (config/java-lint-baseline.json — main's
+  #365 WBU re-derivations vs the T-6 EVIDENCE refresh) resolved as
+  the union; the post-rebase semantic-conflict check ran the FULL
+  suite green at the head.
+- The lint-baseline refresh at the rebase head: 9 entries retired
+  (the round-1..4 WBU/qualifiedSpellingResolution refresh entries
+  superseded by the round-5 metrics; the two #365 re-derivations
+  superseded by the T-6+rebase class totals; the #349-era
+  enclosingInheritedScopeType and permitsListAdmits entries —
+  the former dropped below threshold and the latter left WBU in
+  #366's split, both verified against the current pmd.xml), 5
+  entries added with round-5 rationales; count 50→46; the
+  fingerprints computed by replicating the validator's own
+  pipeline (instance-root relativization, sorted-key canonical
+  JSON, message normalization) and cross-checked against the
+  gate's multiset delta (9/5 exact match).
+- `make java-lint` PASS at the head under the pinned Temurin
+  17.0.21.1 (0 new, 0 resolved).
+

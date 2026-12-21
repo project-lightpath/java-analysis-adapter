@@ -163,26 +163,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
-        "rationale": "#319/#349: enclosingInheritedScopeType — the P8/P11b consult carrying the round-8 enclosing-edge kind and sealed-permits gates; one cohesive resolution pass over one enclosing level, reviewed at the #349 round-8 metrics (the PMD-forced extraction attempts documented in the commit; the method-level complexity is the gates' cost)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "ea77f99d5458042dcbdd4e1786ad236b603c59968b9fcedeab6add0b30d993a5",
-        "rationale": "#349: permitsListAdmits — the round-13/15 permits-list validation (identity, duplicates, cross-file resolution, per-entry modifiers, interface implementors); one cohesive list pass, the cognitive complexity is the entry loop's cost."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fd5613cd31db43c9dc8d68dd61bf060108ddb1be705343e1da76f736057365ad",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam, re-derived at WMC=549 after the round-7 tail-kind follow-up (#4994754629: the implements-context tail resolution with the caller-side kind check); re-derived at WMC=548 after the #365 round-7 fixes (the whole-clause implements validation, the candidate- uniqueness/immediate-reject loop, the matched-token qualified resolution, the sibling-side clause-kind gate); re-derived at WMC=512 after the #365 rounds 4-6 fixes (the kind-paired record/enum gate, the third sibling spelling, the clause-tail kind check, the cyclic identity-loop extraction, the namesInClause CPD dedup, the dead packageRelativeOf removal; reviewed at WMC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "bcd11bf2421c510e0d067521261b308236032a0f536ec2f899c2ca2035aa4121",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam, re-derived at total CC=549 (highest method 14) after the round-7 tail-kind follow-up (#4994754629); re-derived at total CC=548 (highest method 14) after the #365 round-7 fixes (the whole-clause implements validation, the candidate-uniqueness/immediate-reject loop, the matched-token qualified resolution, the sibling-side clause-kind gate); re-derived at total CC=512 (highest method 14) after the #365 rounds 4-6 fixes (the kind-paired record/enum gate, the third sibling spelling, the clause-tail kind check, the cyclic identity-loop extraction, the namesInClause CPD dedup, the dead packageRelativeOf removal; reviewed at total CC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
       },
@@ -198,13 +178,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "99aec1fa4aa2412f3bd070b757c43a604b2b83fd56e2b37861d2fffc46b76134",
-        "rationale": "#321 round-4 fold refresh: the WBU class-CC entry (478, was the round-2 fold's 474) — the (b'') type-on-demand inherited-member stage joined the ladder; the merge-refresh pattern continues."
+        "fingerprint": "234900eea8706ee0b729b08182ebdfd855dd41003abc7f38cef31dd1e00b4f87",
+        "rationale": "#321 round-5 fold refresh: the WBU class-CC entry (652, highest method 40, was the round-4 fold's 478 over the pre-#366 tree; the #365 merge carried 499) — the rebase onto d2f2b7fa joins the T-6 qualified-name machinery (the head qualification, the tail walk, the block-local sensor) to main's #365/#366 refactors (the sealed-permits gates, the import/shadow text-layer split) in ONE class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "77c328bf2ad8e4f8e4744a6d38717373896c64a04b284e3a69f74c6f3459a4e8",
-        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (35, was the round-1 fold's 31) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule and all the round-1/2/3 folds (the same-package binary head, the java.lang consult, the static-on-demand stage, the type-on-demand inherited-member stage, the blank-package and accessibility gates); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "d2a61e563541bbf8aa757965a88796455239eb624fb82ea710d2bcdf670a7eb1",
+        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (40, was the round-4 fold's 35) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, all the round-1/2/3/4 folds (the same-package binary head, the java.lang consult, the static-on-demand and type-on-demand inherited-member stages, the blank-package and accessibility gates), and the round-5 F-cr5-1 (a) head health gate (the identity discriminator with the two import-provenance exclusions); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
@@ -218,8 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a2820ab3c25d29b0fcf092290cd1242015c219318170dbe9293b9453881fbec8",
-        "rationale": "#321 round-4 fold refresh: the WBU GodClass entry (WMC=478, was the round-2 fold's 474) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+        "fingerprint": "7eab50fe46fad0700d5bfaf248d330f846d4a72d9375d3fe7b85f391dad27646",
+        "rationale": "#321 round-5 fold refresh: the WBU GodClass entry (WMC=652, was the round-4 fold's 478 over the pre-#366 tree; the #365 merge carried 499) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the rebase joins the T-6 machinery to main's #365/#366 refactors in one class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
@@ -233,8 +213,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5ba313d5ad18854b7529a84d828b44c8cd6c385f9fca388558b14bc7b09111ba",
-        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's cognitive complexity (53, was the round-1 fold's 46) — the JLS 6.5.2 stage ladder with the (b'') type-on-demand inherited-member stage; the same shape as the cyclomatic entry."
+        "fingerprint": "d2387e4fa8073fe9f866c296fec80e7aaa4224860fdd7ac5f35d962422e4d575",
+        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's cognitive complexity (63, was the round-4 fold's 53) — the JLS 6.5.2 stage ladder with the round-5 F-cr5-1 (a) head health gate (the samePackageUniqueHeadMint identity discriminator: the same-package-top-level identity match with the single-type and single-static import exclusions); the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",
@@ -243,8 +223,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "e654be5a89fd08b1682addcffdee21c4bc546bf3101f32cf049ce80038dced23",
-        "rationale": "#321 round-4 fold refresh: qualifiedSpellingResolution's NPath (2415, was the round-1 fold's 607) — the JLS 6.5.2 stage ladder's composition matrix with the (b'') type-on-demand inherited-member stage added; the interaction-matrix shape (the T-5 receipt: the cells pin every branch)."
+        "fingerprint": "a27c1e9e13cf41aebe42d95ed2033477c296ff6f560e260f00de59ad545cfb4a",
+        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's NPath (3023, was the round-4 fold's 2415) — the JLS 6.5.2 stage ladder's composition matrix with the round-5 (a) head health gate added; the interaction-matrix shape (the T-5 receipt: the cells pin every branch — the 46 extends-arm cells plus the round-5 Q3e/Q3f/Q3g health-gate cells)."
       },
       {
         "classification": "maintainability",
