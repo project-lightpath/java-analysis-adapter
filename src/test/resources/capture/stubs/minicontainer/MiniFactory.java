@@ -561,15 +561,17 @@ public final class MiniFactory {
     }
     java.util.List<String> names = new java.util.ArrayList<>();
     for (Map.Entry<String, Class<?>> entry : types.entrySet()) {
-      boolean matches = entry.getValue() != null && type.isAssignableFrom(entry.getValue());
-      boolean factoryMatch = false;
-      if (!matches && factoryTypes.containsKey(entry.getKey())) {
-        // A FactoryBean-returned bean type-matches its factory instance
-        // class too (see the RECEIPTED DIVERGENCE note above).
-        matches = type.isAssignableFrom(factoryTypes.get(entry.getKey()));
-        factoryMatch = matches;
-      }
-      if (matches) {
+      // Spring 5.3.31 evaluates PRODUCT eligibility first and falls
+      // through to the FACTORY-type match when product eligibility
+      // fails — including a scope rejection: a query matching BOTH the
+      // non-singleton product and the singleton factory keeps the name
+      // (the FACTORY's scope governs that match), while a query matching
+      // only the rejected product drops it.
+      boolean productMatch = entry.getValue() != null
+          && type.isAssignableFrom(entry.getValue());
+      boolean factoryMatch = factoryTypes.containsKey(entry.getKey())
+          && type.isAssignableFrom(factoryTypes.get(entry.getKey()));
+      if (productMatch || factoryMatch) {
         MiniBeanDefinition definition = definitions.get(entry.getKey());
         // Spring 5.3.31 excludes abstract (template) definitions from
         // type enumeration before type matching (an abstract definition
@@ -581,18 +583,13 @@ public final class MiniFactory {
         if (definition != null && !includeNonSingletons && !definition.isSingleton()) {
           continue;
         }
-        // Spring 5.3.31 distinguishes the FACTORY's scope from the
-        // PRODUCT's scope: a non-singleton product is excluded by the
-        // singleton-only form even though its definition (the factory)
-        // is singleton — but ONLY for PRODUCT-type matches; a
-        // FACTORY-class match uses the factory's own (singleton) scope.
-        // Read from an EXISTING factory instance only — an absent
-        // factory is not initialized here.
-        if (!includeNonSingletons && !factoryMatch
-            && !factoryProductReportsSingleton(entry.getKey())) {
-          continue;
+        // Read the product scope from an EXISTING factory instance only —
+        // an absent factory is not initialized here.
+        boolean productEligible = productMatch
+            && (includeNonSingletons || factoryProductReportsSingleton(entry.getKey()));
+        if (productEligible || factoryMatch) {
+          names.add(entry.getKey());
         }
-        names.add(entry.getKey());
       }
     }
     return names.toArray(new String[0]);

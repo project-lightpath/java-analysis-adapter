@@ -386,6 +386,16 @@ class CaptureLaneS1SmokeTest {
       assertFalse(productTypeNames.contains("nonSingletonFactory"),
           "a PRODUCT-type lookup under includeNonSingletons=false uses the"
               + " PRODUCT's (non-singleton) scope and excludes the name");
+      // The fall-through shape: a query matching BOTH the rejected
+      // product AND the singleton factory (Object matches everything)
+      // keeps the name — the FACTORY's scope governs that match.
+      java.util.List<String> objectQueryNames = java.util.Arrays.asList(
+          (String[]) getNames.invoke(factory, Object.class,
+              Boolean.FALSE, Boolean.TRUE));
+      assertTrue(objectQueryNames.contains("nonSingletonFactory"),
+          "an Object query matching both the non-singleton product and the"
+              + " singleton factory falls through to the factory match and"
+              + " keeps the name");
     }
   }
 }
