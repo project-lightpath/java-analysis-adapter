@@ -3369,6 +3369,66 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr13 (RED, the round-13 thread 5009206418): the
+   * QUALIFIED back edge — A extends p.B, B extends p.A in one
+   * file; the raw-token pre-check misses the qualified spelling
+   * and the walk mints SHADOWED over the cyclic pair (javac:
+   * cyclic inheritance, the r11-8 family). The tri-state
+   * identity mapping (§29.5): the qualified back edge resolving
+   * to the occurrence declaration ⇒ CYCLIC.
+   */
+  @Test
+  void qualifiedBackEdgeCycleAbstains() throws IOException {
+    Path root = root("cyclic-qualified-back-edge");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends p.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-qualified-back-edge", root, "p.A", "Path").verdict(),
+        "the qualified back edge resolves to the occurrence"
+            + " declaration — the cyclic pair abstains (the tri-state"
+            + " identity mapping)");
+  }
+
+  /**
+   * Cell 30-cr13b (control, the §29.5 classpath shape): the
+   * qualified back edge resolving NONE-OF — the classpath type
+   * is provably not the occurrence declaration (the occurrence
+   * IS a walked source); the verdict is unchanged (the
+   * mass-over-decline trap avoided).
+   */
+  @Test
+  void classpathQualifiedBackEdgeStaysNotCyclic() throws IOException {
+    Path root = root("cyclic-classpath-back-edge");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends some.lib.Real {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cyclic-classpath-back-edge", root, "p.A", "Path").verdict(),
+        "the noneOf qualified back edge is provably not the"
+            + " occurrence — the classpath hierarchy keeps its"
+            + " verdict (the tri-state mapping's noneOf arm)");
+  }
+
+  /**
    * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
    * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
    * occurrence's SIMPLE NAME against the superclass's extends names

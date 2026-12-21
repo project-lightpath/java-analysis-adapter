@@ -168,8 +168,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "cd2090389648e0929cbe55b86fc414dc8e34d46323d06c4612d6fc2e19c950e0",
-        "rationale": "#321 round-9 fold refresh: the WBS GodClass entry (WMC=265, was the round-1 fold's 264) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-9 memberTypesOfName positional conjunct joined the consult surface (same fold as the class-CC entry)."
+        "fingerprint": "4fa8920812e5b34d18b0269a72a8b79dac6cd56a757188f4e34a209a10f08f6d",
+        "rationale": "#321 round-13 fold refresh: the WBS GodClass entry (WMC=267, was the round-9 fold's 265) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-13 one-segment prefix resolution joined the consult surface (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "29a2e098cd990641f6477ef78f46a2a268de8921fab77f2a6edb1445c979c507",
-        "rationale": "#321 round-9 fold refresh: the WBS class-CC entry (265, highest method 30, was the round-1 fold's 264) — same fold as the WBS GodClass entry; the round-9 memberTypesOfName positional conjunct rides the class."
+        "fingerprint": "eac976c0fa9606c6e389c27991e7919e8aafbf9780426fdff040ae8e217f15b5",
+        "rationale": "#321 round-13 fold refresh: the WBS class-CC entry (267, was the round-9 fold's 265) — same fold as the WBS GodClass entry; the round-13 one-segment prefix resolution rides the class."
       },
       {
         "classification": "maintainability",
@@ -228,13 +228,23 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d15d250fa932127bdd675636094e5179e95dcca7383981d26a6dd5bee180f3f3",
-        "rationale": "#321 round-12.5 fold refresh: the WBU class-CC entry — the strengthened unconditional blank-package gate joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "fingerprint": "d31222dd7926ff5dcd43e7294b21d8b1ce92cb0b9e7b449c6a2d89c3fbcde3b6",
+        "rationale": "#321 round-13 fold refresh: the WBU class-CC entry (722, highest method 43, was the round-12.5 fold's 713+) — the round-13 qualified-back-edge identity mapping joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9106a8f64c3e74ba765d66d01eb2b05a49631082d7501b25312e847b404fb726",
-        "rationale": "#321 round-12.5 fold refresh: the WBU GodClass entry — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the strengthened unconditional blank-package gate joined the class total (same fold as the class-CC entry)."
+        "fingerprint": "831019a9604fabbffbb07c24a94c0e3556b4910bf8cd1d9f34fc41c565a28e45",
+        "rationale": "#321 round-13 fold: cyclicPairWithOccurrence's cognitive complexity (32, a NEW entry — the qualified-back-edge identity mapping crossed the threshold) — the tri-state consult per qualified name inside the r11-8 multi-name loop; one cohesive cyclic-pair predicate over one extends clause, the cells 30/30-cr13 family pinning every arm."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7cb94ea2390b224d65d4a208839855af28a2660b9a7fe0393e11f0e7d4c8b8b9",
+        "rationale": "#321 round-13 fold: cyclicPairWithOccurrence's cyclomatic complexity (20, a NEW entry) — same shape as the cognitive entry; the tri-state mapping (abstain cyclic, noneOf not-cyclic, hit identity) is the #349 discipline carried into the cycle guard."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "77c44925e89b4f0347e4316571bea61b28b33e534cfe8cd6d74f571ac3d72b8b",
+        "rationale": "#321 round-13 fold refresh: the WBU GodClass entry (WMC=722, was the round-12.5 fold's 713+) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-13 qualified-back-edge identity mapping joined the class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",

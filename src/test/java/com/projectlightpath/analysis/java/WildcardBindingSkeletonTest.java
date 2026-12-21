@@ -1012,6 +1012,62 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6p (RED, the round-13 thread 5009206388): the UNICODE-
+   * ESCAPED annotation head — `\u0040WrapPath(@Path("/leak"))` —
+   * JLS 3.3 translates the escape to @ before lexing, so javac
+   * reads the wrapper; the text-layer guard matches only the
+   * literal @ and trusts the nested value as the class route.
+   * The masked-view sentinel declines the row (the marker fires
+   * through the round-5 exception arm).
+   */
+  @Test
+  void unicodeEscapedWrapperHeadDeclines() throws IOException {
+    Path root = root("escaped-wrapper-head");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "\\u0040WrapPath(@Path(\"/leak\"))\n"
+        + "public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped wrapper head never mints a route — the row"
+            + " declines (the nested value is the wrapper's, never"
+            + " the class path)");
+  }
+
+  /**
+   * Cell 6q (the §29.5 string-literal control): an escape INSIDE
+   * a string literal (`@Path("/a\u0040b")` — legal Java, the
+   * escape translates within the string) never fires the
+   * sentinel — the masked view keeps the row's verdict.
+   */
+  @Test
+  void stringLiteralEscapeNeverDeclinesTheRow() throws IOException {
+    Path root = root("escaped-string-literal");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/a\\u0040b\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an escape inside a string literal is masked away — the"
+            + " row keeps its PROVEN trust (the sentinel runs on"
+            + " the masked view)");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker

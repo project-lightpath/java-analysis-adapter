@@ -124,6 +124,21 @@ final class AnnotationSurfaceWildcard {
         AnnotationSurfaceRegistry.canonicalSet(row))) {
       return null;
     }
+    // The CodeRabbit round-13 R13-1 fold (thread 5009206388,
+    // PLAN-321 §29.1/§29.5): a UNICODE-ESCAPED annotation head
+    // (\u0040WrapPath — JLS 3.3 translates the escape to @ before
+    // lexing, so javac reads the wrapper; the text layer matches
+    // only the literal @ and would trust the wrapper's nested
+    // value as route metadata). The sentinel runs on the SAME
+    // MASKED VIEW the predicate uses (a \u0040 inside a string
+    // literal or a comment is masked away — the false-positive
+    // shapes decline nothing); the row declines whole and the
+    // marker rides the evidence seam with the
+    // unicode_escaped_annotation_head reason.
+    if (SourceMetadataScannerTextLayer09
+        .containsUnicodeEscapedAnnotationHead(rawBlock)) {
+      return null;
+    }
     List<String> result = new ArrayList<>();
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
@@ -192,13 +207,26 @@ final class AnnotationSurfaceWildcard {
               == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
           && WildcardBindingResolution.singleTypeImportFqns(
               file, row.simpleName()).isEmpty()
-          && SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
-              rawBlock, row.simpleName(),
-              AnnotationSurfaceRegistry.canonicalSet(row))) {
+          && (SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
+                  rawBlock, row.simpleName(),
+                  AnnotationSurfaceRegistry.canonicalSet(row))
+              // The round-13 R13-1 fold: the escaped annotation
+              // head — the same decline, its own reason (the
+              // round-5 exception arm extended; the R10-1
+              // wildcard-bound gate above still applies).
+              || SourceMetadataScannerTextLayer09
+                  .containsUnicodeEscapedAnnotationHead(rawBlock))) {
+        boolean escaped = !SourceMetadataScanner
+            .simpleOccurrenceNestedInWrapperValue(
+                rawBlock, row.simpleName(),
+                AnnotationSurfaceRegistry.canonicalSet(row));
         return new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity,
-            List.of("nested_wrapper_value_occurrence:"
-                + row.simpleName()));
+            escaped
+                ? List.of("unicode_escaped_annotation_head:"
+                    + row.simpleName())
+                : List.of("nested_wrapper_value_occurrence:"
+                    + row.simpleName()));
       }
       return JavacAbstentionEvidence.NONE;
     }

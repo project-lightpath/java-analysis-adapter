@@ -1227,9 +1227,13 @@ final class WildcardBindingSuppliers {
    * {@link WildcardBindingResolution#onDemandImportedPackages}
    * view (the fresh-eyes MINOR-1 fold: one grammar, one
    * consumer-side filter — the duplicated regex removed). The
-   * PACKAGE form (one segment) is the package consult's own: a
-   * type-on-demand prefix has at least one dot before the
-   * {@code .*} tail. A prefix that resolves to no declared type
+   * ONE-SEGMENT form is the package consult's own ONLY when it
+   * resolves nowhere; since the round-13 R13-2 fold a
+   * one-segment prefix resolving as a (blank-package) type
+   * retains the on_demand_type_supplier reason (the import line
+   * is javac-invalid — the same-package one-segment shape is the
+   * registered #264 residual). Dotted prefixes have at least one
+   * dot before the {@code .*} tail. A prefix that resolves to no declared type
    * AND no binary classfile is a package (or missing) — the
    * package consult owns it and NO type-supplier reason collects
    * (javac's own on-demand semantics; the M7 receipt, PLAN-321
@@ -1244,8 +1248,25 @@ final class WildcardBindingSuppliers {
     List<String> reasons = new ArrayList<>();
     for (String prefix
         : WildcardBindingResolution.onDemandImportedPackages(file)) {
-      // The PACKAGE form (one segment) is the package consult's.
+      // The CodeRabbit round-13 R13-2 fold (thread 5009206408,
+      // PLAN-321 §29.2/§29.5): a ONE-SEGMENT prefix is the
+      // package consult's ONLY when it resolves NOWHERE — a
+      // one-segment spelling that RESOLVES as a type can only be
+      // a BLANK-PACKAGE declaration (a packaged type renders
+      // p.a, never a; a literal-$ name does not match either),
+      // and `import a.*;` naming it is INVALID (javac: "package a
+      // does not exist" — the on-demand oracle, §29.5): the CU is
+      // error-typed and the UNCONDITIONAL reason rides (every row
+      // abstains, member or not). The SAME-PACKAGE one-segment
+      // import (import a.*; in package p where p.a is a
+      // same-package type — legal Java) is the REGISTERED #264
+      // residual (both consults miss the dotted form a).
       if (prefix.indexOf('.') < 0) {
+        WildcardBindingUniverse.TypeResolution oneSegment =
+            WildcardBindingUniverse.resolveDottedResolution(scanner, prefix);
+        if (oneSegment.abstain() || oneSegment.resolved() != null) {
+          addDeduplicated(reasons, "on_demand_type_supplier:" + prefix);
+        }
         continue;
       }
       // A DOTTED prefix is grammatically ambiguous between a

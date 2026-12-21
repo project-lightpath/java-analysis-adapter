@@ -1206,6 +1206,100 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q13-cr13a (RED, the round-13 thread 5009206408): the
+   * ONE-SEGMENT blank-package TYPE prefix — `import a.*;` where
+   * `a` is an unnamed-package type (with the nested @interface
+   * Path); javac errors the import line ("package a does not
+   * exist" — the on-demand oracle, run at §29.5) and the CU is
+   * error-typed: every row abstains. Both consults skip the
+   * prefix today with no reason — the type-supplier consult now
+   * resolves the one-segment prefix and retains the reason.
+   */
+  @Test
+  void blankPackageOneSegmentTypePrefixReasons() throws IOException {
+    Path root = root("q13-blank-segment-type");
+    write(root, "a.java",
+        "public class a {\n"
+            + "  public @interface Path { }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q13-blank-segment-type", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the invalid one-segment import errors the whole CU —"
+            + " the type-supplier reason rides, never a PROVEN"
+            + " over the error-typed file");
+    Assertions.assertTrue(
+        adjudication.reasons().contains("on_demand_type_supplier:a"),
+        "the one-segment blank-package type retains its supplier"
+            + " reason: " + adjudication.reasons());
+  }
+
+  /**
+   * Q13-cr13b (control, the §29.5 no-member shape): the
+   * blank-package one-segment type WITHOUT the member — the
+   * reason is UNCONDITIONAL (the import line is error-typed
+   * regardless of the member).
+   */
+  @Test
+  void blankPackageOneSegmentTypeWithoutMemberStillReasons()
+      throws IOException {
+    Path root = root("q13-blank-segment-no-member");
+    write(root, "a.java",
+        "public class a {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import a.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q13-blank-segment-no-member",
+            root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the error-typed CU abstains with no member — the reason"
+            + " is unconditional");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —

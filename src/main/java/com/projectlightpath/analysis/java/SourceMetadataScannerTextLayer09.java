@@ -132,6 +132,21 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     return false;
   }
 
+  /**
+   * The round-13 R13-1 sentinel (PLAN-321 §29.1/§29.5): true when
+   * the MASKED view of the block contains a UNICODE ESCAPE for
+   * the at-sign — `\u0040` with any number of {@code u} characters
+   * (JLS 3.3 translates the escape to {@code @} BEFORE lexing, so
+   * javac reads an annotation the text layer cannot see). Runs on
+   * the same comment-stripped, literal-masked view the wrapper
+   * predicate uses: an escape inside a STRING LITERAL or a COMMENT
+   * is masked away and never declines a valid row.
+   */
+  static boolean containsUnicodeEscapedAnnotationHead(String block) {
+    String masked = maskStringLiterals(stripComments(block == null ? "" : block));
+    return Pattern.compile("\\\\u++0040").matcher(masked).find();
+  }
+
   /** Returns the outermost generic argument text from one declared type. */
   static String genericArguments(String source) {
     int opening = source.indexOf('<');
