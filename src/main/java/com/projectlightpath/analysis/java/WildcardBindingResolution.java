@@ -379,15 +379,7 @@ final class WildcardBindingResolution {
     }
     boolean clauseAbstained =
         methodClause == TypeParameterState.ABSTAIN || chain.abstained();
-    if (chain.ambiguous()) {
-      // The #351 item-20 / B9 fail-closed polarity: an AMBIGUOUS owner
-      // render (a literal-$ collision) identifies MULTIPLE declarations
-      // — the post-loop fallback member consult is render-keyed and
-      // would read the WRONG declaration's members (a false-DEFINITE
-      // SHADOWED, probe-verified by cell 51); the render-independent
-      // rungs below still run.
-      definite = null;
-    } else if (chain.shadowed()) {
+    if (chain.shadowed()) {
       definite = Verdict.SHADOWED;
     } else {
       // Rung 2 and the single-type arm run only when the walk did
@@ -395,9 +387,17 @@ final class WildcardBindingResolution {
       // post-loop FALLBACK (defense-in-depth — it subsumes the
       // per-level consults on resolved chains and remains the only
       // member sensor for the unresolved-owner paths). The T-5 fold
-      // (#350): the arm carries the sameTypeCollapse flag.
+      // (#350): the arm carries the sameTypeCollapse flag. The
+      // AMBIGUOUS bit (#351 item 20 / B9, CodeRabbit round 1 on
+      // #369) suppresses ONLY the RENDER-KEYED member lookup inside
+      // the call — the namesake rung (file-level) and the
+      // explicit-import arm still run, so the arm's PROVEN degrades
+      // through clauseAbstained BEFORE the same-package rungs can
+      // mint a definite SHADOWED over an explicit canonical import
+      // (JLS 6.4.1 precedence; the whole-call suppression minted one
+      // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
-          canonicalFqns, sameTypeCollapse);
+          canonicalFqns, sameTypeCollapse, chain.ambiguous());
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause scope
         // (2b), an unenumerable inherited set (rung 4), or the
@@ -586,13 +586,22 @@ final class WildcardBindingResolution {
    */
   private static Verdict namesakeOrArmVerdict(
       Site site, TypeImportView view, String simpleName,
-      Set<String> canonicalFqns, boolean sameTypeCollapse) {
+      Set<String> canonicalFqns, boolean sameTypeCollapse,
+      boolean ambiguousOwner) {
+    // The #351 item-20 / B9 surgical suppression (CodeRabbit round 1
+    // on #369, comment 4996330679): over an AMBIGUOUS owner render (a
+    // literal-$ collision) the MEMBER consult is render-keyed and
+    // would read the WRONG declaration's members — skip ONLY it. The
+    // in-file namesake rung (file-level) and the explicit-import arm
+    // still run; the arm's PROVEN degrades through the caller's
+    // clauseAbstained before the same-package rungs.
     if (view.topLevelNamesake()
-        || (site.headerScoped()
-            ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
-                site.file(), simpleName, site.owner())
-            : SourceMetadataScanner.memberTypeShadowsImportFor(
-                site.file(), simpleName, site.owner()))) {
+        || (!ambiguousOwner
+            && (site.headerScoped()
+                ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
+                    site.file(), simpleName, site.owner())
+                : SourceMetadataScanner.memberTypeShadowsImportFor(
+                    site.file(), simpleName, site.owner())))) {
       return Verdict.SHADOWED;
     }
     // The arm (T-5, #320): PROVEN stays reachable ONLY through a
@@ -892,7 +901,10 @@ final class WildcardBindingResolution {
    * the post-loop fallback member consult (render-keyed) must not
    * mint a wrong-declaration definite over the collision; every
    * other consult (the same-package rungs, the arm's import
-   * machinery) is render-independent and still runs.
+   * machinery) is render-independent and still runs; inside the
+   * arm call, ONLY the render-keyed member lookup is skipped
+   * (CodeRabbit round 1 on #369: the explicit-import arm must stay
+   * reachable so its PROVEN degrades before the same-package rungs).
    */
   private record InterleavedState(
       boolean namesake, boolean abstained, boolean shadowed,

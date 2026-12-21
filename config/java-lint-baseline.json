@@ -143,18 +143,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "61abb0db778b3fb3fde86db23676de777b21d0d487bcfceb7dea45001ad5ca65",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch."
+        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "ced61f8e563ab5b997c7729989018338878d732b0bd040b015cf798c4a34b755",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch."
+        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27."
       },
       {
         "classification": "maintainability",
@@ -210,6 +205,11 @@
         "classification": "maintainability",
         "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
         "rationale": "#363 B3 (item 12): enclosingInheritedScopeType — the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates plus the #351-PR3 cyclic-pair guard (the 4-before-4b order, the R351-12 receipt); one cohesive resolution pass over one input shape (the guard's two branches re-crossed the CC threshold the pre-#365 row sat under; the method-level row is re-derived at the new measurement). Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget — the fingerprint COINCIDES with the retired pre-#365 row (the #365 merge dropped the method below threshold; the #363 additions restored the same measurement)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289."
       }
     ],
     "includeTests": false,

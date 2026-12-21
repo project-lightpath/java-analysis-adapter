@@ -292,14 +292,18 @@ Retarget the two name-render header readers to POSITIONAL reads:
   consult (memberTypeShadowsImportFor — render-keyed, reading the
   WRONG declaration's members over the ambiguous render): the fix
   adds the AMBIGUOUS bit to InterleavedState (set only at the
-  null-chain edge) and suppresses the whole namesakeOrArmVerdict call
-  (the fallback member consult, the in-file namesake rung, and the
-  single-type arm — PRE-PUSH FOLD: the implementation suppresses all
-  three, an unreceipted-over-plan-letter but SAFE-direction
-  over-abstention: a true namesake/arm answer over an ambiguous owner
-  is itself render-risk) when set (RED
+  null-chain edge) and suppresses the render-keyed member lookup
+  inside namesakeOrArmVerdict when set (RED
   receipt: the seam SHADOWED over the collision flipped to UNPROVABLE;
-  the render-independent rungs still run).
+  the render-independent rungs still run). CODE RABBIT ROUND-1 FOLD
+  (comment 4996330679, supersedes the round-4 "broader suppression"
+  receipt): the suppression is SURGICAL — the in-file namesake rung
+  and the explicit-import arm still run, so the arm's PROVEN degrades
+  through clauseAbstained BEFORE the same-package rungs can mint a
+  definite SHADOWED over an explicit canonical import (JLS 6.4.1
+  precedence; the whole-call suppression minted one over a
+  cross-file demo.Path namesake — cell 51's cross-file arm pins it,
+  RED receipt: expected UNPROVABLE but was SHADOWED).
 Sibling sweep over the remaining first-render-match readers, each
 unique-render-match with per-reader fail-closed polarity:
 - `extendingDeclarationHasSealedModifier` — ambiguous/missing ⇒ false
@@ -535,3 +539,16 @@ separate residual; the no-member-holder over-abstention remains, cell
   degrade comment rewrapped; blockLocalShadowBetween's javadoc names
   the B2 cap; §3's cell-51 line corrected; §4's B1/B5 run receipts
   recorded.
+- Round 6 (CodeRabbit round 1 on #369, comment 4996330679, HEAD
+  b449d987): 1 Minor finding — the AMBIGUOUS-bit suppression skipped
+  the whole namesakeOrArmVerdict call, letting rung 3's cross-file
+  same-package namesake mint a fabricated SHADOWED over an explicit
+  canonical import (JLS 6.4.1 precedence; the pre-suppression tree
+  answered the degraded UNPROVABLE). The round-4 "broader
+  suppression, safe-direction" receipt is REFUTED by the interaction.
+  Folded TDD: cell 51's cross-file namesake arm (RED receipt: expected
+  UNPROVABLE but was SHADOWED), the surgical fix (the bit now skips
+  ONLY the render-keyed member lookup inside namesakeOrArmVerdict;
+  the namesake rung and the explicit-import arm still run, their
+  PROVEN degrading through clauseAbstained before the same-package
+  rungs), the InterleavedState javadoc and this plan corrected.

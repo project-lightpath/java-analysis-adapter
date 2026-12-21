@@ -6107,8 +6107,12 @@ final class WildcardSameCompilationUnitExtendsTest {
    * (memberTypeShadowsImportFor) is render-keyed and minted a
    * definite SHADOWED over the top-level Top$1L's member at a site
    * inside the unrelated local L (RED receipt, e698b5bb: expected
-   * UNPROVABLE but was SHADOWED); with the AMBIGUOUS bit the
-   * fallback is suppressed and the render-independent rungs answer.
+   * UNPROVABLE but was SHADOWED); with the AMBIGUOUS bit only the
+   * render-keyed member lookup is suppressed (CodeRabbit round 1 on
+   * #369: the explicit-import arm stays reachable so its PROVEN
+   * degrades before the same-package rungs — the cross-file
+   * namesake arm pins that precedence) and the render-independent
+   * rungs answer.
    * The adapter arm pins the resolution ladder's own null-chain
    * abstention over the ambiguous occurrence level.
    */
