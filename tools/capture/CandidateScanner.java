@@ -229,12 +229,16 @@ final class CandidateScanner {
     return runtimeProductType;
   }
 
-  /** The declared return type of the producing method: declared methods
-   *  first (package-private producers keep working), then public
-   *  inherited/default declarations; agreeing overloads agree, and
-   *  disagreeing or unreadable ones are AMBIGUOUS. No declaration found
-   *  anywhere reads null (the runtime product class stays the fallback
-   *  identity). */
+  /** The declared return type of the producing method: the full class
+   *  hierarchy walked with getDeclaredMethods, most-specific declaration
+   *  per signature first (a subclass declaration shadows the inherited
+   *  one — a protected superclass producer resolves like Spring's
+   *  ConfigurationClassParser discovery); interface DEFAULT declarations
+   *  via getMethods() when the hierarchy declares nothing. Bridge and
+   *  synthetic methods are excluded everywhere; agreeing overloads agree,
+   *  and disagreeing or unreadable ones are AMBIGUOUS. No declaration
+   *  found anywhere reads null (the runtime product class stays the
+   *  fallback identity). */
   private static Type factoryMethodGenericReturnType(Object factory, Object definition)
       throws Exception {
     String factoryMethod = ContainerSurface.text(
@@ -261,16 +265,41 @@ final class CandidateScanner {
     }
     try {
       Type agreed = null;
-      List<Method> candidates = new ArrayList<>();
-      for (Method method : declaringClass.getDeclaredMethods()) {
-        if (method.getName().equals(factoryMethod)) {
-          candidates.add(method);
+      // CodeRabbit thread 5009467010: Spring 5.3.31 discovers @Bean methods
+      // on configuration SUPERCLASSES (ConfigurationClassParser), and Java's
+      // getMethods() returns only public methods — so a protected inherited
+      // producer disappears from a getMethods()-only lookup and the runtime
+      // product class would fabricate the identity. The full class hierarchy
+      // is walked with getDeclaredMethods, MOST-SPECIFIC first: a subclass
+      // declaration with the same signature REPLACES (shadows/overrides) the
+      // inherited one, exactly like Java's own method resolution.
+      // CodeRabbit thread 5009467002: bridge and synthetic methods (a
+      // generic-interface implementation's erased-return bridge, a covariant
+      // override's bridge) are excluded in EVERY loop — Spring 5.3.31's
+      // factory-method candidate filter excludes them too; only genuine
+      // overloads feed the disagreement check.
+      java.util.Map<String, Method> mostSpecific = new java.util.LinkedHashMap<>();
+      for (Class<?> current = declaringClass; current != null
+          && current != Object.class; current = current.getSuperclass()) {
+        for (Method method : current.getDeclaredMethods()) {
+          if (method.getName().equals(factoryMethod)
+              && !method.isBridge() && !method.isSynthetic()) {
+            String signature = signatureKey(method);
+            if (!mostSpecific.containsKey(signature)) {
+              mostSpecific.put(signature, method);
+            }
+          }
         }
       }
+      List<Method> candidates = new ArrayList<>(mostSpecific.values());
       if (candidates.isEmpty()) {
+        // Interface DEFAULT declarations (public inherited): the declared
+        // walk above covers classes only, so getMethods() remains the
+        // fallback for default methods — bridge/synthetic excluded here too.
         for (Method method : declaringClass.getMethods()) {
           if (method.getName().equals(factoryMethod)
-              && method.getDeclaringClass() != Object.class) {
+              && method.getDeclaringClass() != Object.class
+              && !method.isBridge() && !method.isSynthetic()) {
             candidates.add(method);
           }
         }
@@ -302,6 +331,18 @@ final class CandidateScanner {
     } catch (Throwable unreadableHierarchy) {
       return AMBIGUOUS_FACTORY_RETURN;
     }
+  }
+
+  /** A method's resolution key: the name plus the erased parameter types —
+   *  the signature Java resolves a call through, so a same-signature
+   *  subclass declaration shadows the inherited one (most-specific wins
+   *  in the hierarchy walk's insertion order). */
+  private static String signatureKey(Method method) {
+    StringBuilder key = new StringBuilder(method.getName());
+    for (Class<?> parameter : method.getParameterTypes()) {
+      key.append(':').append(parameter.getName());
+    }
+    return key.toString();
   }
 
   /** One candidates row, or null when the identity is ambiguous
