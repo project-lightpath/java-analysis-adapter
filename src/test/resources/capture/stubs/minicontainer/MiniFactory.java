@@ -159,8 +159,12 @@ public final class MiniFactory {
    *  DefaultListableBeanFactory#preInstantiateSingletons creates the
    *  FACTORY for every non-lazy singleton factory definition but the
    *  PRODUCT only for eager SmartFactoryBeans), or a dereference edge
-   *  ({@code productCreated}). An instantiated factory alone caches
-   *  NOTHING. */
+   *  ({@code productCreated}) — AND only when the factory reports a
+   *  SINGLETON product (Spring 5.3.31 FactoryBeanRegistrySupport caches
+   *  the product only when {@code factory.isSingleton()}). An
+   *  instantiated factory alone caches NOTHING. The FACTORY registration
+   *  is independent of product caching: {@code instantiated} registers
+   *  the factory singleton unconditionally. */
   public void addFactoryBean(String name, Class<?> factoryInstanceClass,
       Class<?> productType, boolean instantiated, boolean productCreated)
       throws Exception {
@@ -172,7 +176,7 @@ public final class MiniFactory {
       instantiatedSingletons.add(name);
       Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
       singletonInstances.put(name, factoryInstance);
-      if (productCreated || isEagerSmartFactory(factoryInstance)) {
+      if (cacheProduct(factoryInstance, productCreated)) {
         productInstances.put(name, new Object());
       }
     }
@@ -191,7 +195,9 @@ public final class MiniFactory {
   }
 
   /** The NullBean lands in the product cache only when the product was
-   *  actually created (a dereference edge, or an eager refresh). */
+   *  actually created (a dereference edge, or an eager refresh) AND the
+   *  factory reports a singleton product. The FACTORY registers
+   *  independently of product caching ({@code instantiated} alone). */
   public void addFactoryBeanReturningNull(String name,
       Class<?> factoryInstanceClass, Class<?> productType, boolean instantiated,
       boolean productCreated) throws Exception {
@@ -199,18 +205,18 @@ public final class MiniFactory {
     definitions.put(name, new MiniBeanDefinition(
         factoryInstanceClass.getName(), null, null, true, false, true, false));
     dependencies.put(name, new String[0]);
-    if (instantiated && (productCreated
-        || isEagerSmartFactory(factoryInstanceClass.getDeclaredConstructor()
-            .newInstance()))) {
+    if (instantiated) {
       instantiatedSingletons.add(name);
       Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
       singletonInstances.put(name, factoryInstance);
-      Class<?> nullBean = Class.forName(
-          "org.springframework.beans.factory.NullBean");
-      java.lang.reflect.Constructor<?> nullCtor =
-          nullBean.getDeclaredConstructor();
-      nullCtor.setAccessible(true);
-      productInstances.put(name, nullCtor.newInstance());
+      if (cacheProduct(factoryInstance, productCreated)) {
+        Class<?> nullBean = Class.forName(
+            "org.springframework.beans.factory.support.NullBean");
+        java.lang.reflect.Constructor<?> nullCtor =
+            nullBean.getDeclaredConstructor();
+        nullCtor.setAccessible(true);
+        productInstances.put(name, nullCtor.newInstance());
+      }
     }
   }
 
@@ -247,7 +253,7 @@ public final class MiniFactory {
     instantiatedSingletons.add(name);
     Object factoryInstance = instanceClass.getDeclaredConstructor().newInstance();
     singletonInstances.put(name, factoryInstance);
-    if (productCreated || isEagerSmartFactory(factoryInstance)) {
+    if (cacheProduct(factoryInstance, productCreated)) {
       productInstances.put(name, new Object());
     }
   }
@@ -277,7 +283,7 @@ public final class MiniFactory {
       instantiatedSingletons.add(name);
       Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
       singletonInstances.put(name, factoryInstance);
-      if (productCreated || isEagerSmartFactory(factoryInstance)) {
+      if (cacheProduct(factoryInstance, productCreated)) {
         productInstances.put(name, new Object());
       }
     }
@@ -300,15 +306,25 @@ public final class MiniFactory {
   }
 
   /** A bean whose producer returned NULL: Spring 5.3.31 caches the NullBean
-   *  sentinel under the name and {@code getType} returns null for it — the
-   *  REAL observable surface (no isNullBean() method exists). */
-  public void addNullBean(String name, Class<?> type, String[] dependencies) {
+   *  sentinel under the name (both the singleton cache and the factory
+   *  product cache hold the placeholder) and {@code getType} returns null
+   *  for it — the REAL observable surface (no isNullBean() method
+   *  exists). */
+  public void addNullBean(String name, Class<?> type, String[] dependencies)
+      throws Exception {
     types.put(name, null);
     definitions.put(name, new MiniBeanDefinition(
         type == null ? null : type.getName(), null, null, true, false, true));
     this.dependencies.put(name, dependencies);
     instantiatedSingletons.add(name);
-    singletonInstances.put(name, new Object());
+    Class<?> nullBean = Class.forName(
+        "org.springframework.beans.factory.support.NullBean");
+    java.lang.reflect.Constructor<?> nullCtor =
+        nullBean.getDeclaredConstructor();
+    nullCtor.setAccessible(true);
+    Object sentinel = nullCtor.newInstance();
+    singletonInstances.put(name, sentinel);
+    productInstances.put(name, sentinel);
   }
 
   /** A bean with explicitly CONFIGURED constructor argument values (Spring
@@ -587,6 +603,29 @@ public final class MiniFactory {
           .booleanValue();
     } catch (Throwable notEager) {
       return false;
+    }
+  }
+
+  /** Spring 5.3.31 FactoryBeanRegistrySupport: the product is cached only
+   *  under real creation (an eager refresh or a dereference edge) AND
+   *  only when the factory reports a SINGLETON product
+   *  ({@code factory.isSingleton()}); a non-singleton product is never
+   *  retained in the cache. Reflection-only: an absent interface or an
+   *  unreadable flag defaults to singleton (the common case). */
+  private static boolean cacheProduct(Object factoryInstance, boolean productCreated) {
+    if (!productCreated && !isEagerSmartFactory(factoryInstance)) {
+      return false;
+    }
+    try {
+      Class<?> factoryBean = Class.forName(
+          "org.springframework.beans.factory.FactoryBean");
+      if (!factoryBean.isInstance(factoryInstance)) {
+        return true;
+      }
+      return ((Boolean) factoryBean.getMethod("isSingleton")
+          .invoke(factoryInstance)).booleanValue();
+    } catch (Throwable unreadable) {
+      return true;
     }
   }
 }

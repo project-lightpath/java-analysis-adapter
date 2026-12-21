@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -388,7 +389,7 @@ final class CaptureLaneSupport {
 
   private static void writeFixtureSources(Fixture fixture, Path scratch) throws IOException {
     boolean hasApplication = fixture.sources.stream()
-        .anyMatch(source -> source.contains("class Application"));
+        .anyMatch(CaptureLaneSupport::declaresDemoApplication);
     List<String> allSources = new ArrayList<>(fixture.sources);
     if (!hasApplication) {
       allSources.add("package demo;\npublic class Application {}\n");
@@ -481,8 +482,21 @@ final class CaptureLaneSupport {
     boolean setterRecorded = "NONE".equals(((Enum<?>) lastSet).name());
     int getBeanCalls = miniFactory.getField("GET_BEAN_CALLS").getInt(null);
 
-    // The harness's close-after-capture duty (machinery-owned in S1).
+    // The harness's close-after-capture duty (machinery-owned in S1):
+    // the lookup (metadata collection) happens BEFORE the close, and a
+    // lookup failure must not skip the close.
     if (booted != null) {
+      try {
+        Method lookup = booted.getClass().getMethod("getBeanFactory");
+        try {
+          lookup.invoke(booted);
+        } catch (InvocationTargetException lookupFailure) {
+          // The modeled failing lookup (ClosableFailingContext) — the
+          // close below must still run.
+        }
+      } catch (NoSuchMethodException noLookup) {
+        // A context with no getBeanFactory() is tolerated.
+      }
       try {
         Method close = booted.getClass().getMethod("close");
         close.invoke(booted);
@@ -613,16 +627,42 @@ final class CaptureLaneSupport {
     return compiler;
   }
 
+  /** The default demo.Application is omitted ONLY when a fixture source
+   *  actually declares it — an exact package + type match, so
+   *  {@code ApplicationConfig} or a same-named type in another package
+   *  still gets the default (and its own source alongside it). */
+  private static boolean declaresDemoApplication(String source) {
+    String code = stripComments(source);
+    java.util.regex.Matcher packageMatcher =
+        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;").matcher(code);
+    if (!packageMatcher.find() || !"demo".equals(packageMatcher.group(1))) {
+      return false;
+    }
+    java.util.regex.Matcher typeMatcher = java.util.regex.Pattern
+        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)").matcher(code);
+    return typeMatcher.find() && "Application".equals(typeMatcher.group(1));
+  }
+
+  /** Strips line and block comments so the package/type extraction reads
+   *  actual declarations, never comment text. */
+  private static String stripComments(String source) {
+    return source
+        .replaceAll("(?s)/\\*.*?\\*/", " ")
+        .replaceAll("//[^\n]*", " ");
+  }
+
   private static String packageNameOf(String source) {
     java.util.regex.Matcher matcher =
-        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;").matcher(source);
+        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;")
+            .matcher(stripComments(source));
     return matcher.find() ? matcher.group(1) : "";
   }
 
   private static String typeNameOf(String source) {
     // [$\w]+: legal Java identifiers may contain '$'.
     java.util.regex.Matcher matcher = java.util.regex.Pattern
-        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)").matcher(source);
+        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)")
+        .matcher(stripComments(source));
     assertTrue(matcher.find(), "a fixture source must declare a type");
     return matcher.group(1);
   }
