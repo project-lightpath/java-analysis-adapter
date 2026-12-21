@@ -414,12 +414,16 @@ public final class MiniFactory {
     dependencies.put(name, new String[0]);
   }
 
-  /** A defined-but-not-instantiated singleton (a @Lazy bean nobody
-   *  requested). */
+  /** A defined-but-not-instantiated singleton: an UNREQUESTED @Lazy
+   *  bean — the definition carries lazyInit=true (as Spring's does for
+   *  a lazy definition; a non-lazy definition would be eagerly
+   *  pre-instantiated) and the singleton cache stays empty (nobody
+   *  requested it). */
   public void addNotInstantiated(String name, Class<?> type) {
     types.put(name, type);
     definitions.put(name, new MiniBeanDefinition(
-        type == null ? null : type.getName(), null, null, true, false, true));
+        type == null ? null : type.getName(), null, null, true, false, true,
+        true));
     dependencies.put(name, new String[0]);
   }
 
@@ -558,22 +562,34 @@ public final class MiniFactory {
     java.util.List<String> names = new java.util.ArrayList<>();
     for (Map.Entry<String, Class<?>> entry : types.entrySet()) {
       boolean matches = entry.getValue() != null && type.isAssignableFrom(entry.getValue());
+      boolean factoryMatch = false;
       if (!matches && factoryTypes.containsKey(entry.getKey())) {
         // A FactoryBean-returned bean type-matches its factory instance
         // class too (see the RECEIPTED DIVERGENCE note above).
         matches = type.isAssignableFrom(factoryTypes.get(entry.getKey()));
+        factoryMatch = matches;
       }
       if (matches) {
         MiniBeanDefinition definition = definitions.get(entry.getKey());
+        // Spring 5.3.31 excludes abstract (template) definitions from
+        // type enumeration before type matching (an abstract definition
+        // supplies metadata, never an instance); getBeanDefinitionNames
+        // keeps listing them.
+        if (definition != null && definition.isAbstract()) {
+          continue;
+        }
         if (definition != null && !includeNonSingletons && !definition.isSingleton()) {
           continue;
         }
         // Spring 5.3.31 distinguishes the FACTORY's scope from the
         // PRODUCT's scope: a non-singleton product is excluded by the
         // singleton-only form even though its definition (the factory)
-        // is singleton. Read from an EXISTING factory instance only —
-        // an absent factory is not initialized here.
-        if (!includeNonSingletons && !factoryProductReportsSingleton(entry.getKey())) {
+        // is singleton — but ONLY for PRODUCT-type matches; a
+        // FACTORY-class match uses the factory's own (singleton) scope.
+        // Read from an EXISTING factory instance only — an absent
+        // factory is not initialized here.
+        if (!includeNonSingletons && !factoryMatch
+            && !factoryProductReportsSingleton(entry.getKey())) {
           continue;
         }
         names.add(entry.getKey());

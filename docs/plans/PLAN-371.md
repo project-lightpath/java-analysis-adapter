@@ -142,8 +142,17 @@ Boot stubs:
      directory) and the same empty `-sourcepath` — a direct harness
      reference to any stub fails this compile. S1's smoke cell proves the
      discipline with test-written probe sources (D4).
-  2. Stubs + fixture sources, `--release 8`, into the scratch classes dir.
-  Then boot in a private `URLClassLoader` (parent = the test classloader),
+  2. Stubs + fixture sources, `--release 8`, into the scratch classes dir,
+     with a FRESH EMPTY classpath and sourcepath (the same isolation as
+     the harness-alone pass: javac's default classpath is
+     `java.class.path`, so without an explicit empty dir the test
+     classpath's real `javax.inject` could satisfy a reference the stub
+     tree does not carry).
+  Then boot in a private `URLClassLoader` whose parent is the PLATFORM
+  class loader (never the test classloader: the test classpath carries
+  the real `javax.inject` via maven-resolver, and Java's parent-first
+  delegation would shadow the private javax stubs — the same isolation
+  the full-tree compile enforces with its empty classpath/sourcepath),
   configure `MiniFactory` reflectively (mode dispatch; the
   `productCreated` derivation from the fixture's inbound dependency
   edges), install the context hook, reset the stub statics, and boot.

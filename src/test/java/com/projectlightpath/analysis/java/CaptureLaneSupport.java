@@ -340,7 +340,7 @@ final class CaptureLaneSupport {
       assertTrue(compilesAlone(fixture.harnessSource, classes, tempRoot),
           "the harness must compile standalone against no stubs");
     }
-    compileTree(scratch, classes);
+    compileTree(scratch, classes, tempRoot);
     // The PLATFORM class loader as parent: the application (test)
     // classpath carries the real javax.inject (via maven-resolver),
     // which would shadow the private javax stubs if it were the parent —
@@ -419,7 +419,8 @@ final class CaptureLaneSupport {
     }
   }
 
-  private static void compileTree(Path scratch, Path classes) throws IOException {
+  private static void compileTree(Path scratch, Path classes, Path tempRoot)
+      throws IOException {
     List<Path> sources = new ArrayList<>();
     try (Stream<Path> files = Files.walk(scratch)) {
       files.filter(Files::isRegularFile)
@@ -427,10 +428,19 @@ final class CaptureLaneSupport {
           .forEach(sources::add);
     }
     JavaCompiler compiler = requireCompiler();
+    // A FRESH EMPTY classpath and sourcepath — the same isolation as the
+    // harness-alone pass: javac's default classpath is java.class.path
+    // (the TEST classpath), whose real javax.inject could silently
+    // satisfy a reference the stub tree does not carry, and the
+    // platform-parent loader could then not load it.
+    Path emptyClasspath = Files.createTempDirectory(tempRoot, "empty-cp-");
     try (StandardJavaFileManager fileManager =
         compiler.getStandardFileManager(null, null, null)) {
       boolean compiled = compiler.getTask(null, fileManager, null,
-          List.of("--release", "8", "-d", classes.toString()),
+          List.of("--release", "8",
+              "-classpath", emptyClasspath.toString(),
+              "-sourcepath", emptyClasspath.toString(),
+              "-d", classes.toString()),
           null,
           fileManager.getJavaFileObjectsFromFiles(
               sources.stream().map(Path::toFile).toList())).call();
@@ -641,13 +651,27 @@ final class CaptureLaneSupport {
     return compiler;
   }
 
-  /** The declared package + FIRST top-level type of a fixture source. */
-  record DeclaredType(String packageName, String typeName) {}
+  /** The declared package + top-level types of a fixture source: all
+   *  names, the PUBLIC one when present (it determines the filename —
+   *  JLS 7.6), and the first as fallback. */
+  record DeclaredType(String packageName, java.util.List<String> typeNames,
+      String publicTypeName) {
+
+    String typeName() {
+      return publicTypeName != null ? publicTypeName : typeNames.get(0);
+    }
+
+    boolean declares(String name) {
+      return typeNames.contains(name);
+    }
+  }
 
   /** The default demo.Application is omitted ONLY when a fixture source
-   *  actually declares it — an exact package + type match, so
-   *  {@code ApplicationConfig} or a same-named type in another package
-   *  still gets the default (and its own source alongside it). */
+   *  actually declares it — an exact package + type match against EVERY
+   *  top-level declaration, so a non-public helper declared before
+   *  Application, {@code ApplicationConfig}, or a same-named type in
+   *  another package still gets the default (and its own source
+   *  alongside it). */
   private static boolean declaresDemoApplication(String source) {
     DeclaredType declared;
     try {
@@ -656,18 +680,20 @@ final class CaptureLaneSupport {
       throw new IllegalStateException(parseFailure);
     }
     return "demo".equals(declared.packageName())
-        && "Application".equals(declared.typeName());
+        && declared.declares("Application");
   }
 
   /**
-   * Extracts the package name and the first top-level type name from a
+   * Extracts the package name and the top-level type names from a
    * fixture source by PARSING it (JavacTask#parse) — never by regex.
    * Comment text and string-literal content can never masquerade as a
    * declaration (the sharpened probe shapes: an annotation value
    * containing {@code "class Application"} or {@code "/*"} with a real
-   * trailing comment), and the same parse drives the file naming, so a
-   * misread name fails the lane compile instead of silently writing the
-   * wrong file.
+   * trailing comment), and the same parse drives the file naming —
+   * using the PUBLIC top-level type when one exists (JLS 7.6: the file
+   * name must match the public type) with the first type as fallback —
+   * so a misread name fails the lane compile instead of silently
+   * writing the wrong file.
    */
   private static DeclaredType declaredTypeOf(String source) throws IOException {
     JavaCompiler compiler = requireCompiler();
@@ -680,7 +706,8 @@ final class CaptureLaneSupport {
           (com.sun.source.util.JavacTask) compiler.getTask(
               null, fileManager, diagnostics, List.of(), null, List.of(unit));
       String packageName = "";
-      String typeName = null;
+      java.util.List<String> typeNames = new ArrayList<>();
+      String publicTypeName = null;
       for (com.sun.source.tree.CompilationUnitTree parsed : task.parse()) {
         if (parsed.getPackageName() != null) {
           packageName = parsed.getPackageName().toString();
@@ -688,13 +715,18 @@ final class CaptureLaneSupport {
         for (com.sun.source.tree.Tree decl : parsed.getTypeDecls()) {
           if (decl instanceof com.sun.source.tree.ClassTree classTree
               && !classTree.getSimpleName().isEmpty()) {
-            typeName = classTree.getSimpleName().toString();
-            break;
+            String name = classTree.getSimpleName().toString();
+            typeNames.add(name);
+            if (publicTypeName == null
+                && classTree.getModifiers().getFlags()
+                    .contains(javax.lang.model.element.Modifier.PUBLIC)) {
+              publicTypeName = name;
+            }
           }
         }
       }
-      assertTrue(typeName != null, "a fixture source must declare a type");
-      return new DeclaredType(packageName, typeName);
+      assertTrue(!typeNames.isEmpty(), "a fixture source must declare a type");
+      return new DeclaredType(packageName, typeNames, publicTypeName);
     }
   }
 

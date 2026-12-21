@@ -90,6 +90,8 @@ class CaptureLaneS1SmokeTest {
             .lazyFactoryBean("lazyRepo", "demo.LazyFactory", "demo.LazyRepo")
             .lazyFactoryBean("eagerLazy", "demo.EagerSmartFactory", "demo.EagerRepo")
             .nullBean("voidBean", "demo.VoidBean", new String[0])
+            .notInstantiated("dormant", "demo.Dormant")
+            .abstractTemplate("template", "demo.TemplateRepo", new String[0])
             .factoryBeanNullProduct("nullRepo", "demo.NullProductFactory",
                 "demo.NullRepo", true)
             .sources(
@@ -128,11 +130,36 @@ class CaptureLaneS1SmokeTest {
                 "package demo;\n"
                     // The bot's second sharpened shape: a block-comment
                     // opener inside a string plus a REAL trailing line
-                    // comment carrying a fake declaration.
+                    // comment carrying a fake declaration. The
+                    // non-public helper BEFORE the public type also
+                    // pins the PUBLIC-type file naming (JLS 7.6).
                     + "@SuppressWarnings(\"/*\") // */ class Phantom {}\n"
+                    + "class VoidHelper {}\n"
                     + "public interface VoidBean {}\n",
                 "package demo;\n"
                     + "public interface NullRepo {}\n",
+                "package demo;\n"
+                    + "public class Dormant {}\n",
+                "package demo;\n"
+                    + "public interface TemplateRepo {}\n",
+                "package demo;\n"
+                    + "public class User {}\n",
+                // The parameterized Spring Data marker (T, ID) — the
+                // compilation itself is the probe.
+                "package demo;\n"
+                    + "public interface UserRepo extends\n"
+                    + "    org.springframework.data.repository.Repository<User, Long> {}\n",
+                // A custom qualifier meta-annotated with the JSR-330
+                // meta-annotation (the canonical usage; the stub carries
+                // no value member).
+                "package demo;\n"
+                    + "@javax.inject.Qualifier public @interface JdbcQualifier {}\n",
+                // Spring's @Qualifier is @Inherited: the class-level
+                // qualifier survives onto the subclass.
+                "package demo;\n"
+                    + "@org.springframework.beans.factory.annotation.Qualifier(\"gateway\")\n"
+                    + "public class GatewayParent {}\n"
+                    + "class GatewayChild extends GatewayParent {}\n",
                 "package demo;\n"
                     + "public class NullProductFactory\n"
                     + "    implements org.springframework.beans.factory.FactoryBean {\n"
@@ -253,6 +280,43 @@ class CaptureLaneS1SmokeTest {
       assertEquals(1, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
           "getBean counts its calls — the hazard probe the lane asserts"
               + " capture never triggers");
+
+      // The unrequested-lazy singleton: lazyInit on the DEFINITION, the
+      // singleton cache empty (nobody requested it).
+      Object dormantDefinition = getBeanDefinition.invoke(factory, "dormant");
+      assertTrue((Boolean) dormantDefinition.getClass().getMethod("isLazyInit")
+              .invoke(dormantDefinition),
+          "the unrequested singleton's definition is LAZY (a non-lazy"
+              + " definition would be eagerly pre-instantiated)");
+      Method containsSingleton = miniFactory.getMethod("containsSingleton",
+          String.class);
+      assertFalse((Boolean) containsSingleton.invoke(factory, "dormant"),
+          "nobody requested the dormant singleton — the cache is empty");
+
+      // Abstract (template) definitions are excluded from type
+      // enumeration (Spring 5.3.31) while getBeanDefinitionNames keeps
+      // listing them.
+      java.lang.reflect.Method getNames3 = miniFactory.getMethod(
+          "getBeanNamesForType", Class.class, boolean.class, boolean.class);
+      java.util.List<String> templateNames = java.util.Arrays.asList(
+          (String[]) getNames3.invoke(factory, session.type("demo.TemplateRepo"),
+              Boolean.TRUE, Boolean.FALSE));
+      assertFalse(templateNames.contains("template"),
+          "an abstract template definition never type-matches");
+      java.util.List<String> definitionNames = java.util.Arrays.asList(
+          (String[]) miniFactory.getMethod("getBeanDefinitionNames")
+              .invoke(factory));
+      assertTrue(definitionNames.contains("template"),
+          "getBeanDefinitionNames still lists the template definition");
+
+      // Spring's @Qualifier is @Inherited: the class-level qualifier
+      // survives onto the subclass.
+      Class<?> qualifierType = session.type(
+          "org.springframework.beans.factory.annotation.Qualifier");
+      assertTrue(session.type("demo.GatewayChild").getAnnotation(
+              qualifierType.asSubclass(java.lang.annotation.Annotation.class))
+              != null,
+          "a class-level @Qualifier is inherited by the subclass");
     }
 
     // Leg 3b — the bindToSpringApplication modeling: without the run
@@ -266,11 +330,62 @@ class CaptureLaneS1SmokeTest {
     }
 
     // Leg 4b — the close-after-capture duty: a context whose
-    // getBeanFactory() throws is still closed (ClosableFailingContext).
+    // getBeanFactory() throws is still closed — and the lookup itself
+    // is PROVEN to have run and failed (a skipped or non-throwing
+    // lookup leaves the recorded flags false even though CLOSED flips
+    // through the plain close).
     try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
         new CaptureLaneSupport.Fixture().factoryLookupFails(true), temp)) {
       assertTrue(session.run.contextClosed(),
           "the machinery closes the booted context even when the lookup fails");
+      Class<?> failingContext = session.type("minicontainer.ClosableFailingContext");
+      assertTrue((Boolean) failingContext.getField("LOOKUP_INVOKED").get(null),
+          "the failing-lookup leg PROVES the lookup ran before the close");
+      assertTrue((Boolean) failingContext.getField("LOOKUP_FAILED").get(null),
+          "the lookup genuinely threw — the close followed a real failure");
+    }
+
+    // Leg 5 — factory-CLASS vs PRODUCT-type lookups: a singleton factory
+    // producing a NON-singleton product is found by its factory-class
+    // lookup under the singleton-only form (the FACTORY's scope
+    // governs), while the product-type lookup with the same flag still
+    // excludes it (the PRODUCT's scope governs).
+    try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
+        new CaptureLaneSupport.Fixture()
+            .bean("application", "demo.Application", new String[0])
+            .factoryBeanProducer("nonSingletonFactory", "demo.ProdRepo",
+                "makeFactory", "demo.Config", "demo.NonSingletonProductFactory",
+                new String[0], true)
+            .sources(
+                "package demo;\n"
+                    + "public class Config {}\n",
+                "package demo;\n"
+                    + "public interface ProdRepo {}\n",
+                "package demo;\n"
+                    + "public class NonSingletonProductFactory\n"
+                    + "    implements org.springframework.beans.factory.FactoryBean {\n"
+                    + "  public Object getObject() { throw new IllegalStateException(); }\n"
+                    + "  public Class<?> getObjectType() { return ProdRepo.class; }\n"
+                    + "  public boolean isSingleton() { return false; }\n"
+                    + "}\n"),
+        temp)) {
+      Object factory = session.factory;
+      Class<?> miniFactory = session.type("minicontainer.MiniFactory");
+      java.lang.reflect.Method getNames = miniFactory.getMethod(
+          "getBeanNamesForType", Class.class, boolean.class, boolean.class);
+      java.util.List<String> factoryClassNames = java.util.Arrays.asList(
+          (String[]) getNames.invoke(factory,
+              session.type("demo.NonSingletonProductFactory"),
+              Boolean.FALSE, Boolean.TRUE));
+      assertTrue(factoryClassNames.contains("nonSingletonFactory"),
+          "a factory-CLASS lookup under includeNonSingletons=false uses the"
+              + " FACTORY's (singleton) scope and finds the name");
+      java.util.List<String> productTypeNames = java.util.Arrays.asList(
+          (String[]) getNames.invoke(factory, session.type("demo.ProdRepo"),
+              Boolean.FALSE, Boolean.TRUE));
+      assertFalse(productTypeNames.contains("nonSingletonFactory"),
+          "a PRODUCT-type lookup under includeNonSingletons=false uses the"
+              + " PRODUCT's (non-singleton) scope and excludes the name");
     }
   }
 }
