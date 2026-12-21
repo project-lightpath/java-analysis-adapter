@@ -76,7 +76,7 @@ class CaptureLaneS1SmokeTest {
     // container boots headlessly in the private classloader.
     try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
         new CaptureLaneSupport.Fixture()
-            .bean("accountService", "demo.AccountService", new String[0]),
+            .bean("application", "demo.Application", new String[0]),
         temp)) {
       CaptureLaneSupport.CaptureRun run = session.run;
       assertEquals(0, run.exitCode(), "the S1 direct boot completes");
@@ -114,10 +114,10 @@ class CaptureLaneS1SmokeTest {
       Method getTypeOneArg = miniFactory.getMethod("getType", String.class);
       Method getTypeTwoArg = miniFactory.getMethod("getType", String.class, boolean.class);
       miniFactory.getField("TYPE_LOOKUP_INITIALIZED").setBoolean(null, false);
-      getTypeTwoArg.invoke(factory, "accountService", Boolean.FALSE);
+      getTypeTwoArg.invoke(factory, "application", Boolean.FALSE);
       assertFalse((Boolean) miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null),
           "the explicit no-init form honors its flag");
-      getTypeOneArg.invoke(factory, "accountService");
+      getTypeOneArg.invoke(factory, "application");
       assertTrue((Boolean) miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null),
           "the one-arg form models the initialization side effect");
 
@@ -126,11 +126,11 @@ class CaptureLaneS1SmokeTest {
       // never creates; getBean does).
       Method getCachedObjectForFactoryBean =
           miniFactory.getMethod("getCachedObjectForFactoryBean", String.class);
-      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "accountService"),
+      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "application"),
           "a cache miss reads null without creating");
       assertEquals(0, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
           "the cache read never counts as a getBean call");
-      miniFactory.getMethod("getBean", String.class).invoke(factory, "accountService");
+      miniFactory.getMethod("getBean", String.class).invoke(factory, "application");
       assertEquals(1, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
           "getBean CREATES on a miss and counts its calls");
     }
