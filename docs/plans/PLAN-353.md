@@ -202,7 +202,7 @@ REFACTOR_nn / EVIDENCE_nn discipline on the branch:
    MintArbitration transplant step).
 2. GREEN: the §2 hunks, minimal per item, in compile-dependency
    order: State.InjectionPoint → JavacAbstentionEvidence →
-   MintArbitration (with the two deviations) →
+   MintArbitration (with the three deviations) →
    JavacFrameworkQualifierFamilies → InjectionMemberScanning →
    FrameworkInjectionScanning hunk A → BoundedFrameworkModel →
    TextLayer16 javadoc.
