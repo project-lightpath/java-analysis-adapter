@@ -1615,3 +1615,434 @@ so the package reading's abstention composes fail-closed).
 Pending: threads R1-1, R1-4, R1-9, R1-10 await the bot's next
 pass (our replies quoted the pushed hash 9672f473 with
 requirement → location → probe-result lines).
+
+## 21. The CodeRabbit ROUND 5 on PR #367 — the four-finding resolution plan (the second CHANGES_REQUESTED pass)
+
+The bot's second pass left four findings (plus the 4995385584
+follow-up 4995485868, whose direct-head arm was ALREADY folded at
+2e8fcc91 — REVIEW-FOLD-7's MINOR-3 — and needs only the inline
+reply). Per the standing loop prompt every finding below carries
+(a) the verbatim spec, (b) the sibling sweep, (c) the probes, and
+(d) the stale-prose audit.
+
+### 21.1 F-cr5-1 (thread 4995032514, MAJOR — health-gate uniqueness-dependent same-package heads)
+
+SPEC (verbatim): "Health-gate uniqueness-dependent same-package
+heads. If `demo.Outer` is declared in another source file and a
+declared root is missing, the head lookup can still return that
+unique visible declaration. `resolveSamePackageUnique` does not
+check universe health. This early exit then walks `Outer.Base` and
+returns a HIT before either new health check runs. Previously, the
+qualified spelling abstained. The new HIT can let
+`firstNameVerdict` return definite `SHADOWED` despite a possible
+duplicate in the missing root. Health-gate the uniqueness-dependent
+head result before walking its tail. Preserve import-based definite
+exits and existing simple-spelling behavior. A healthy, unique
+`demo.Outer` must still resolve." Fix prompt: "Before calling
+tailWalk on the result from resolveSamePackageUnique, require
+declaredUniverseHealthy ... Preserve import-based definite exits
+and existing simple-spelling behavior; healthy, unique same-package
+heads must still resolve, and independent binary hits must retain
+their separate contract."
+
+LOCATION: `qualifiedSpellingResolution`'s (a) head branch
+(WildcardBindingUniverse.java:1015-1023) — the consult
+`fullUniverseTypeFile` runs the simple ladder, whose FINAL rung
+(`resolveSamePackageUnique`, line 948) mints a count-based HIT with
+no health consult ("a hit is a hit, GROUP D" — the simple ladder's
+receipted contract). The qualified (b)/(c) stages carry health
+gates (lines 1175, 1237, 1271); the (a) early exit bypasses them.
+
+FIX: gate the (a) HIT before `tailWalk`, but ONLY for hits the
+same-package-unique rung minted (the import-based definite exits
+and the same-CU/lexical rungs are preserved; the R1-5 BINARY
+same-package head probe keeps its own independent contract — the
+bot's own words). The discriminator (a new private helper):
+
+  head hit is uniqueness-dependent ⇔
+    (1) the hit is a TOP-LEVEL declaration named `head` in a
+        same-package DIFFERENT file — verified against
+        `samePackageTopLevelDeclarations(scanner, file, head)`
+        (the rung's own enumeration), same file excluded (the
+        same-CU rung is CU-visible, universe-independent), and
+    (2) `singleTypeImportFqns(file, head)` is EMPTY — a
+        single-type import beats same-package (JLS 6.4.1) and the
+        ladder returns at line 942-946 BEFORE the same-package
+        rung, so a non-empty import set proves the mint
+        import-based, and
+    (3) `singleStaticTypeImportResolution(scanner, file, head,
+        inProgress).resolved() == null` — the T-5 single-static
+        rung likewise precedes and wins (JLS 6.4.1 ranking); a
+        resolved static import proves the mint import-based.
+
+  When (1)∧(2)∧(3) and `!declaredUniverseHealthy(scanner)` ⇒
+  ABSTAIN (a missing declared root can hide the duplicate — the
+  M-2 propagation rule; the tailWalk never runs over an
+  unprovable-unique head).
+
+SIBLING SWEEP (every count-based/uniqueness-dependent mint vs the
+health gate, whole codebase):
+  - (b) declared candidate HIT — gated at line 1175 (fresh-eyes
+    MAJOR-4 fold). Covered.
+  - (c) package-reading HIT — gated at line 1237; the miss gate at
+    1271. Covered.
+  - The same-CU rung (`resolveSameCompilationUnitUnique`) —
+    count-based but CU-local: the CU's own declarations are fully
+    parsed; a missing root cannot hide a same-CU duplicate. Safe,
+    receipted.
+  - The single-type import rung (line 942-946, `resolveDotted`) —
+    count-based over the walk, but the import-based definite exit
+    is the bot's own PRESERVE list (GROUP D receipt, line 383-387).
+    Preserved by (2).
+  - The R1-5 binary same-package head probe (line 1033) — binary,
+    independent of declared-universe health (the bot's "independent
+    binary hits ... different contracts"). Untouched.
+  - The R1-7 java.lang consult — reflective, universe-independent.
+    Untouched.
+  - `tailWalk` — members are positional INSIDE the resolved
+    declaration (a fully-parsed file); universe-independent. Safe.
+  - `WildcardBindingResolution.adjudicateRaw`'s rung-8 gate —
+    already wired (line 515).
+  - The simple ladder's own same-package HIT — the bot's explicit
+    "preserve existing simple-spelling behavior"; the GROUP D
+    receipt stands; NOT changed (registered as the follow-up
+    question for the owner if the asymmetry is ever unwanted).
+  CONCLUSION: the (a) qualified head mint is the ONLY escape; one
+  guard closes the class.
+
+PROBES (empirical, run before push):
+  - RED cell `qualifiedSamePackageHeadUnhealthyAbstains`: package
+    demo, `demo/Outer.java` declares `Outer` with nested `Base`
+    (Base declares the `Path` member — the SHADOWED shape), the
+    site `extends Outer.Base` under a DECLARED-BUT-MISSING source
+    root (the SameCU-test r2b fixture pattern) ⇒ UNPROVABLE (the
+    degrade), NOT definite SHADOWED.
+  - CONTROL cell (healthy universe, same fixture, root present) ⇒
+    definite SHADOWED — "a healthy, unique demo.Outer must still
+    resolve".
+  - CONTROL cell `qualifiedImportHeadUnhealthyStaysDefinite`:
+    `import demo.Outer;` + `extends Outer.Base` under the unhealthy
+    context ⇒ definite (the import-based exit preserved).
+  - Existing-cell flip audit: all 46 extends-arm cells in
+    WildcardQualifiedNameResolutionTest + the
+    WildcardSameCompilationUnitExtendsTest health cells must stay
+    green (no fixture declares a same-package qualified head under
+    an unhealthy context — verified by the suite run).
+
+STALE PROSE: the `qualifiedSpellingResolution` javadoc (lines
+951-1001) gains the round-5 clause (the (a) rung's
+health-gated uniqueness discipline) beside the (b)/(c) gate prose;
+the `declaredUniverseHealthy` javadoc (line 380-387) gains the (a)
+head consult as a production consumer (its consumer list names rung
+3 and rung 8 today).
+
+### 21.2 F-cr5-2 (thread 4995032527, MINOR — assert the trusted path in the canonical-binary route check)
+
+SPEC (verbatim): "The new empty-code alternative also accepts an
+unmarked `/api` route that drops `/items`. The seam assertion does
+not check route extraction. Thus, an incorrect route consumer can
+pass this test. Inside the existing nonempty-route branch, also
+assert the expected `/api/items` path. Keep the permitted marker
+alternatives separate from the path assertion."
+
+LOCATION: `WildcardBinaryUniverseTest.canonicalBinaryIdentityIsNotAShadow`
+lines 833-844 — the route-observable arm asserts only the
+abstention code; a consumer dropping the method path `/items`
+passes.
+
+FIX (test-only): inside the `if (!routes(...).isEmpty())` branch,
+add `assertRoutePaths(facts, "jakarta.ws.rs.Usage#h",
+List.of("/api/items"))` — the class `/api` + method `/items`
+composition — KEEPING the existing code assertion untouched (the
+bot's "separate from the permitted marker alternatives").
+
+SIBLING SWEEP: the OTHER conditional route-observable arms in the
+suite (grep `if (!routes` in WildcardBinaryUniverseTest — the
+family the T-3 harness limitation receipted) — each checked for the
+same missing-path pin; only cells whose route set is non-empty in
+practice can pin a path, and cell 17 is the flagged one; the
+siblings that assert a path already (lines 187-783) carry
+`assertRoutePaths` — audited, no further gap in the conditional
+family beyond the flagged cell.
+
+PROBES: the suite run itself (the cell executes the branch only
+when the harness scans the site; the seam pin stays
+load-bearing — the bot's own framing).
+
+### 21.3 F-cr5-3 (thread 4995032534, MAJOR — wildcard-bound nested annotation values become invented routes)
+
+SPEC (verbatim): "`@WrapPath(@Path(\"/leak\"))` applies `@Path` to
+the value of `WrapPath`, not to the class or method. `/leak` is
+therefore not a route path. The same applies to `@Produces` and
+`@Consumes` inside wrapper annotations. Proving that the nested
+annotation binds the canonical type does not make its value route
+metadata. This change now extracts these values for wildcard-bound
+occurrences and attaches no abstention marker. Before the change,
+the same fixtures declined with a marker. ... Exclude wildcard-
+bound occurrences inside a wrapper annotation's value from route
+extraction. Those occurrences should decline with the abstention
+marker, as they did before this change. Update the four assertions
+to expect the marker. Keep direct wildcard `@Path`, `@Produces`,
+and `@Consumes` annotations producing their values. Keep the
+canonical-import residual tracked separately under `#262` rather
+than changing it in this PR."
+
+LOCATION: `AnnotationSurfaceWildcard.ladderTrustedArguments` (the
+T-6 trust flip) — the occurrence loop trusts EVERY wildcard-bound
+occurrence in the rawBlock, including one NESTED inside another
+annotation's value. The pre-T-6 assertions (verified from commit
+1e6a12ca, the T-1 baseline): class arm ⇒ paths `["/api"]` +
+`route_values_wildcard_ambiguous`; method arm ⇒ `["/api"]` +
+marker; media arms ⇒ `[]` + marker.
+
+FIX (production, two seams in AnnotationSurfaceWildcard — the
+trust/marker pair must agree):
+  1. A new TextLayer09 predicate
+     `simpleOccurrenceNestedInWrapperValue(block, name)`: strip
+     comments + mask string literals (the layer's own discipline),
+     scan EVERY annotation occurrence (the #300-hardened
+     ANNOTATION_OCCURRENCE pattern + normalizedAnnotationCapture +
+     matchingDelimiter — the same machinery
+     `annotationOccurrences` uses), SKIP the name-bound spellings
+     (`fullName.equals(name) || fullName.endsWith("." + name)` —
+     the row's own annotations are never wrappers), and for every
+     OTHER annotation with an argument list, check for a
+     SIMPLE-spelled occurrence of `name` inside the argument text
+     (recursing through `annotationOccurrences(argumentText,
+     name)`; an occurrence whose normalized source starts with
+     `"@" + name` is simple/wildcard-bound — a QUALIFIED nested
+     spelling `@jakarta.ws.rs.Path(...)` inside a wrapper is the
+     #262 canonical-import residual and is NOT flagged, per the
+     bot's own carve-out).
+  2. `ladderTrustedArguments`: when the predicate fires for
+     `row.simpleName()` on the rawBlock, return NULL (the trust
+     declines; the caller keeps the canonical fallback — which
+     extracts the direct qualified `@jakarta.ws.rs.Path("/api")`).
+  3. `ladderAmbiguityEvidence`: when the verdict is PROVEN_CANONICAL
+     but the predicate fires, return the marker
+     (`markerCode(row.kind())` = `route_values_wildcard_ambiguous`)
+     with a new fact-level reason
+     `nested_wrapper_value_occurrence:<name>` riding the
+     indexDiagnostics — the pre-T-6 decline restored, visible.
+     All five ladderAmbiguityEvidence call sites (method path,
+     class path, class media, method media — FrameworkRouteScanning
+     333, FrameworkRouteValues 104/324/332) route through this one
+     method; one change covers every arm.
+
+SIBLING SWEEP:
+  - `trustedOccurrences` (the trust-and-mark #268 fallback,
+    `trustedArguments`/`trustedSources`): it trusts in-file
+    occurrences through the same rawBlock loop. Its callers keep
+    the `route_values_wildcard_ambiguous` marker UNCONDITIONALLY
+    (the #263 trust-and-mark contract — the marker rides whenever
+    the probe trusts), so a nested leak under THAT path is already
+    marked; extraction of the wrapper's value remains the #262
+    canonical-residual family. NOT changed in this PR (the bot's
+    carve-out), receipted here.
+  - The canonical extraction paths
+    (`surfaceOccurrenceArguments`, `AnnotationSurfaceRegistry`):
+    the canonical-import residual — #262, untouched.
+  - The mirror lanes (JavacFrameworkAnnotationValues): an
+    authoritative mirror answer bypasses the ladder entirely
+    (firstPresent precedence) — javac itself never treats a nested
+    annotation's value as the member's metadata; unaffected.
+  - All OTHER ladderTrustedArguments consumers: FrameworkRouteScanning
+    316 (method path) and FrameworkRouteValues 189/trustedOrDefault
+    (class path + media arms) — all covered by the seam change.
+
+PROBES (boundary conditions, per AGENTS):
+  - The four reverted cells (6a-6d) — RED against HEAD (they pin
+    the T-6 flip).
+  - Direct-wildcard controls: the existing PROVEN value-lane cells
+    (no wrapper present) must stay green — the predicate must NOT
+    fire when no other annotation wraps an occurrence. An explicit
+    control cell `directWildcardPathExtractsUnderProven` mirrors
+    the leak-method fixture MINUS the wrapper (direct
+    `@Path("/items")` under the wildcard import) ⇒ `/api/items`,
+    empty marker.
+  - Empty block / single-char / no-annotation block: the predicate
+    returns false (the matcher finds nothing).
+  - Prefix/suffix overlap: `@WrapPath` vs `@Path` — the wrapper's
+    own fullName ("WrapPath") is NOT name-bound (no dot before
+    "Path"), so it IS treated as a wrapper — the exact flagged
+    shape; and `@jakarta.ws.rs.Path("/api")` itself is name-bound,
+    skipped as a wrapper, its string literal masked (no false
+    nested match inside `"/api"`).
+  - Whitespace spellings: `@ Path ("/leak")` inside a wrapper —
+    the nested occurrence's normalized source starts with `@Path`
+    (normalizeAnnotationText compacts the head) ⇒ detected.
+  - Exact-boundary: wrapper with NO argument list
+    (`@SuppressWarnings("x")`-less bare `@Marker`) ⇒ no span ⇒
+    skipped; wrapper with an EMPTY argument list `@WrapPath()` ⇒
+    empty argument text ⇒ no occurrence ⇒ false.
+  - A name-bound annotation whose own value contains a nested
+    same-name annotation (`@Path(value = @Path("/x"))` — illegal
+    Java for this row kind but textually possible): the OUTER is
+    name-bound (skipped as wrapper), so the nested `@Path("/x")`
+    is NOT excluded — the trust loop only ever extracts
+    `occurrence.arguments()` of name-bound occurrences, and the
+    nested one's arguments `"/x"` WOULD be trusted... audited: the
+    outer `@Path(value = @Path("/x"))` has arguments
+    `value = @Path("/x")` — `pathValuesFromArguments` extracts
+    from the outer arguments textually; the nested occurrence adds
+    `"/x"` as a separate trusted argument. This pathological
+    self-nested shape is NOT the flagged class (the wrapper is
+    name-bound — javac rejects `@Path(value=@Path(...))` at
+    compile time for a String-valued Path); RECEIPTED as a
+    non-cell (error-typed input, out of the adapter's
+    compilable-site contract).
+
+STALE PROSE: the `ladderTrustedArguments` javadoc gains the
+round-5 exclusion clause; the four test cells' comments (the
+"T-6 flip" prose at 623-631, 651-657, 677-682, 702-707) are
+REWRITTEN to the round-5 fold (the leak family re-declines; the
+direct-wildcard trust stands); the `ladderAmbiguityEvidence`
+javadoc's "fires ONLY on the seam's UNPROVABLE verdict" clause
+gains the PROVEN-with-nested-leak exception.
+
+### 21.4 F-cr5-4 (thread 4995195870, MINOR — the canonical-supplier exclusion does not check the canonical path)
+
+SPEC (verbatim): "At lines 1450-1453, `probes.found()` is an
+aggregate across every spelling and medium. The `anyMatch` checks
+only that a canonical spelling appears in the generated list. It
+does not check that the canonical spelling returned `FOUND`. As a
+result, a supplier can be marked canonical when only a different
+spelling is found. For example, `jakarta/ws$rs$Path.class` can be
+`FOUND` while `jakarta/ws/rs/Path.class` is absent. The supplier
+then adds no `on_demand_package_supplier` reason, and the wildcard
+can be treated as the canonical binding. The trigger needs a
+canonical spelling that no readable medium supplies, alongside a
+found nested spelling. The exclusion should require that the
+canonical spelling itself reads `FOUND` and does not read
+`UNREADABLE`. Track found and unreadable state per spelling in
+`probeClassfiles`, and test the canonical spelling's own state."
+
+LOCATION: `WildcardBindingSuppliers.packageOnDemandSupplierReasons`
+lines 1438-1453 — `BinaryProbes` aggregates found/unreadable
+across ALL spellings (`memberClassfiles` readings) and media; the
+canonical exclusion trusts the aggregate.
+
+FIX: `probeClassfiles` tracks per-spelling state (the record gains
+per-spelling maps with accessors `spellingFound(relative)` /
+`spellingUnreadable(relative)`, the aggregate `found()`/
+`unreadable()` preserved for the supplier-existence consumers at
+line 1258 and the R10-7 semantics). The canonical exclusion
+becomes: the canonical spelling (a) appears among the probed
+readings (the existing `memberClassfiles(...).contains(...)` —
+preserved verbatim, the nested-canonical residual receipted in
+§6), (b) `spellingFound(canonicalSpelling)` — its OWN state, not
+the aggregate, and (c) NOT `probes.unreadable()` — the R10-7
+aggregate block RETAINED: an UNREADABLE probe on ANY entry (a
+possibly-present competing nested reading) can never prove the
+canonical identity; dropping the aggregate block would reopen the
+R1-4 fold's erased-unreadable hole in the
+canonical-found+nested-unreadable shape. (The bot's spec is the
+per-spelling FOUND requirement — the false-canonical trigger; the
+aggregate-unreadable retention is the conservative superset,
+stated here for the reviewer.)
+
+SIBLING SWEEP (every BinaryProbes consumer):
+  - Line 1258 (`typeOnDemandSupplierReasons`'s binary-only prefix
+    probe): supplier EXISTENCE — the aggregate is the question
+    there ("present-but-unenumerable"); per-spelling state changes
+    nothing. Unchanged.
+  - `WildcardBindingUniverse.binaryLookupHit` (line 1472): probes
+    its own List.of spellings; aggregate existence again.
+    Unchanged.
+  - The declared arm of the canonical exclusion (line 1427):
+    spelling-independent (a declared top-level hit's dotted form
+    vs canonicalFqns) — unaffected.
+  - The rung-5 binary shadow probes (Universe 1033/1106/1166/1197/
+    1264): occurrence-relative existence questions, aggregate.
+    Unchanged.
+
+PROBES:
+  - RED cell `canonicalSpellingAbsentNestedFoundReasons`: the
+    bot's exact trigger — classfile `jakarta/ws$rs$Path.class`
+    (the split=1 $-join reading) present, `jakarta/ws/rs/Path.class`
+    ABSENT, `import jakarta.ws.rs.*;` ⇒ the supplier REASONS
+    (`on_demand_package_supplier:jakarta.ws.rs`) ⇒ UNPROVABLE (the
+    false PROVEN closed).
+  - CONTROL: `canonicalInJarNeverReasonsAgainstItself` (Q10d, the
+    canonical's OWN classfile found) stays PROVEN — the per-spelling
+    state reads FOUND at the canonical spelling.
+  - CONTROL: the R10-7 cell (canonical found + another entry
+    unreadable) stays non-canonical — the aggregate-unreadable
+    retention.
+  - Boundary: a spelling FOUND in one medium and UNREADABLE in
+    another (directory-entry zip trick) ⇒ not canonical
+    (spellingFound ∧ spellingUnreadable ⇒ rejected by (c)).
+
+STALE PROSE: the `BinaryProbes` javadoc (1469-1478) and the
+`packageOnDemandSupplierReasons` javadoc's identity-exclusion
+paragraph (1346-1373) gain the per-spelling clause; the
+canonical-exclusion inline comment (1440-1447) rewritten.
+
+### 21.5 The 4995485868 reply (the 4995385584 follow-up)
+
+The bot's follow-up asks for the direct-head distinction and a
+regression test — BOTH landed in 2e8fcc91 (REVIEW-FOLD-7's
+MAJOR/MINOR folds: the (b'') stage's `directHeadThroughTypeOnDemandResolves`
+cell + the direct-declaration pass-through at lines 1114-1125).
+The inline reply quotes 2e8fcc91 and the cell name; no code change.
+
+### 21.6 The plan-review amendments (adversarial round, confidence 88%)
+
+1. MUST-FIX (§21.1): condition (1) is an IDENTITY comparison, not
+   existence — `inScope.resolved()` (file + declarationStart)
+   must EQUAL the `DeclarationMatch` from
+   `samePackageTopLevelDeclarations` (the rung builds its
+   ResolvedType from that match, Universe:2899-2902). Existence
+   gating would abstain definite same-CU/lexical mints in
+   co-existence shapes (own-CU `Outer` beside an unrelated
+   same-package namesake), contradicting the preserve contract.
+   Conditions (2)/(3) verified sound against the actual ladder
+   order (895-948): the lexical rung mints only same-file or
+   direct-nested shapes (never a cross-file TOP-LEVEL — filtered
+   by `!isNested` at Universe:174), so the identity match cannot
+   be minted by an earlier rung while (2)∧(3) hold.
+2. NEW CONTROL CELL (§21.1): co-existence — head declared in the
+   OWN CU + a same-package top-level namesake + unhealthy ⇒ STILL
+   definite (the same-CU rung minted it; the identity check fails
+   and the gate stays off). Pins amendment 1.
+3. NEW CELL (§21.3): mixed direct+wrapper — a direct simple
+   `@Path("/items")` AND a `@WrapPath(@Path("/leak"))` on the same
+   block under the wildcard: the decline is PER-ROW (pre-T-6
+   parity — the whole row declines, canonical fallback extracts),
+   the leak `/leak` must NOT appear in the paths, the marker fires.
+   The "keep direct wildcard producing their values" clause is
+   satisfied by the row's OWN canonical/direct extraction cells
+   (the wrapper-free PROVEN family); the per-row shape is
+   receipted in the inline reply.
+4. STALE PROSE additions (§21.3): the three "fires only on
+   UNPROVABLE" inline comments — FrameworkRouteValues:88-90,
+   :311-312, FrameworkRouteScanning:309-314 — plus the
+   WildcardBindingSkeletonTest:27 class javadoc and the (a)-branch
+   inline comment (Universe:1011-1014).
+5. CORRECTION: FOUR ladderAmbiguityEvidence call sites (Scanning:333;
+   Values:104/324/332), not five.
+6. §21.4 BinaryProbes per-spelling semantics: per spelling, found
+   = ANY medium FOUND; unreadable = ANY medium UNREADABLE (the
+   aggregate across media, per spelling) — stated in the record
+   javadoc.
+7. INLINE-REPLY note (§21.3): the trust-and-mark channel
+   (`trustedOccurrences`) still extracts wrapper-nested values but
+   carries the marker unconditionally (the #263 contract) — the
+   cross-channel shape is the #262 residual family, not changed
+   here.
+
+### 21.7 Execution order (TDD)
+
+1. RED commit: the four reverted leak cells + the three new
+   F-cr5-1 cells + the F-cr5-4 RED cell + the F-cr5-2 path pin
+   (test-only) — all RED against 2e8fcc91.
+2. GREEN commit: the minimal production folds (21.1 helper + gate,
+   21.3 predicate + two seam changes, 21.4 per-spelling state).
+3. REFACTOR: none anticipated; the placement of the 21.1 helper
+   (Universe, private) and the 21.3 predicate (TextLayer09, static
+   — beside its sibling `annotationOccurrences`) is documented in
+   the commit message if PMD forces a move.
+4. EVIDENCE: helios08 gates (adapter-test, java-lint with baseline
+   refresh on drift, adapter-coverage 85% floor), then push, the
+   five inline replies (≥65 s apart, quoting the pushed hash),
+   `@coderabbitai full review`, and the PR watch re-armed.
