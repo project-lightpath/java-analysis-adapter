@@ -87,7 +87,9 @@ final class FrameworkRouteValues {
           // wildcard-bound class @Path value routes through the
           // adjudication seam — PROVEN trusts (the single-type-import
           // arm at this tier), everything else keeps the canonical
-          // fallback; the marker below fires only on UNPROVABLE.
+          // fallback; the marker below fires on UNPROVABLE — and,
+          // since the round-5 fold, on the PROVEN-with-nested-leak
+          // decline (the wrapper's value is never the site's).
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
                   trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
@@ -308,8 +310,9 @@ final class FrameworkRouteValues {
     boolean methodSelected = !methodValues.isEmpty();
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
-    // LADDER channel (#316): the per-kind marker fires only on the
-    // seam's UNPROVABLE verdict, the entry-gate abstention reasons
+    // LADDER channel (#316): the per-kind marker fires on the seam's
+    // UNPROVABLE verdict — and, since the round-5 fold, on the
+    // PROVEN-with-nested-leak decline — the entry-gate abstention reasons
     // riding the evidence's diagnostics (the snapshot is consumed —
     // never the live scanner field — so the interleaved class/method
     // arms cannot clobber each other).

@@ -92,7 +92,11 @@ final class AnnotationSurfaceWildcard {
    * {@code static_on_demand_supplier:<P>} at the guard when the
    * on-demand base supplies — or may supply — the name (the
    * type-on-demand/package-on-demand flavors and the PROVEN
-   * baseline landed at T-6, #321).
+   * baseline landed at T-6, #321). Since the round-5 fold
+   * (thread 4995032534) a wildcard-bound occurrence NESTED inside
+   * another annotation's value is EXCLUDED from the trust — the
+   * wrapper's value is never the site's route metadata; the row
+   * declines whole (NULL) and the marker rides the evidence seam.
    */
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
@@ -102,6 +106,21 @@ final class AnnotationSurfaceWildcard {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
         row, scanner, file, owner, rawBlock, method);
     if (adjudication.verdict() != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
+      return null;
+    }
+    // The CodeRabbit round-5 F-cr5-3 fold (thread 4995032534,
+    // PLAN-321 §21.3): a wildcard-bound occurrence NESTED inside
+    // ANOTHER annotation's value (@WrapPath(@Path("/leak"))) is
+    // the WRAPPER's metadata, never the class's or method's —
+    // proving the nested binding canonical does not make its
+    // value route metadata. The WHOLE ROW declines (the pre-T-6
+    // parity, per-row): the caller keeps the canonical fallback
+    // and the marker rides the evidence seam below. A QUALIFIED
+    // nested spelling is the #262 canonical-import residual
+    // (unflagged); the direct wildcard-bound annotations keep the
+    // PROVEN trust (the predicate stays silent with no wrapper).
+    if (SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
+        rawBlock, row.simpleName())) {
       return null;
     }
     List<String> result = new ArrayList<>();
@@ -130,8 +149,11 @@ final class AnnotationSurfaceWildcard {
    * The ladder-gated ambiguity evidence for one value-arm site
    * (#316/#317): the per-kind marker fires ONLY on the seam's
    * UNPROVABLE verdict — PROVEN_CANONICAL and SHADOWED are definite,
-   * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous. The
-   * collected reasons ride the evidence's
+   * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous —
+   * with the round-5 exception (thread 4995032534): a PROVEN
+   * binding with a wildcard-bound occurrence nested inside a
+   * wrapper's value declines WITH the marker (the pre-T-6
+   * behavior restored). The collected reasons ride the evidence's
    * indexDiagnostics — fact-level visibility through the
    * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
    * abstention is a shape under a healthy universe rather than a
@@ -148,6 +170,21 @@ final class AnnotationSurfaceWildcard {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
         row, scanner, file, owner, rawBlock, method);
     if (adjudication.verdict() != WildcardBindingResolution.Verdict.UNPROVABLE) {
+      // The round-5 F-cr5-3 exception: a PROVEN binding with a
+      // wildcard-bound occurrence nested inside a wrapper's value
+      // declines WITH the marker (the wrapper's value is never the
+      // site's metadata — the pre-T-6 behavior restored, thread
+      // 4995032534); the reason is fact-level visibility through
+      // the same javacRouteAbstentionDiagnostics slot.
+      if (adjudication.verdict()
+              == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
+          && SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
+              rawBlock, row.simpleName())) {
+        return new JavacAbstentionEvidence(
+            markerCode(row.kind()), memberIdentity,
+            List.of("nested_wrapper_value_occurrence:"
+                + row.simpleName()));
+      }
       return JavacAbstentionEvidence.NONE;
     }
     return new JavacAbstentionEvidence(

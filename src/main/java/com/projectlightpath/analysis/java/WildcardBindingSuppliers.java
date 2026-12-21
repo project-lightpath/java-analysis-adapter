@@ -1362,7 +1362,11 @@ final class WildcardBindingSuppliers {
    * form), a binary hit at the canonical's OWN classfile spelling
    * (the rung-5 P16 mirror; the spelling derived through the
    * `$`-form discipline — a no-op for the registry's top-level
-   * canonicals), and the SOLE supplier: the jakarta+javax parity
+   * canonicals — read PER SPELLING since the round-5 fold, thread
+   * 4995195870: a supplier found only at a NESTED {@code $}-join
+   * spelling, the canonical classfile itself absent, is a
+   * competitor, never the canonical identity), and the SOLE
+   * supplier: the jakarta+javax parity
    * pair both supplying is javac ambiguity and BOTH reason, while a
    * jar-supplied canonical never reasons against itself (the
    * flagship production shape keeps rung 8 reachable). The probe
@@ -1444,12 +1448,24 @@ final class WildcardBindingSuppliers {
         // exclusion applies only when found AND readable (the
         // erased-unreadable contract the bot flagged: a FOUND on
         // one entry must not make an UNREADABLE on another
-        // vanish).
+        // vanish). The round-5 F-cr5-4 fold (thread 4995195870):
+        // the identity reads the CANONICAL SPELLING'S OWN state —
+        // per-spelling, never the aggregate (a supplier found
+        // only at a NESTED $-join spelling, the canonical
+        // classfile itself absent, is a competitor, never the
+        // canonical); the aggregate UNREADABLE block is RETAINED
+        // (an unreadable probe on any entry — a possibly-present
+        // competing nested reading — can never prove the identity).
+        boolean canonical = canonicalFqns.stream().anyMatch(fqn -> {
+          String canonicalSpelling = classfileSpellingOf(fqn);
+          return memberClassfiles(importedPackage, simpleName)
+                     .contains(canonicalSpelling)
+              && probes.spellingFound(canonicalSpelling)
+              && !probes.spellingUnreadable(canonicalSpelling)
+              && !probes.unreadable();
+        });
         supplierPackages.add(importedPackage);
-        supplierCanonical.add(probes.found() && !probes.unreadable()
-            && canonicalFqns.stream().anyMatch(fqn ->
-                memberClassfiles(importedPackage, simpleName)
-                    .contains(classfileSpellingOf(fqn))));
+        supplierCanonical.add(canonical);
       }
     }
     // Pass 2: the exclusion rule — a supplier reasons iff it is NOT
@@ -1474,9 +1490,29 @@ final class WildcardBindingSuppliers {
    * flag (any entry unreadable — R10-7: an unreadable entry can
    * never prove the canonical identity; the CodeRabbit round-1
    * R1-4 fold: a FOUND must not erase an UNREADABLE probed on
-   * another entry).
+   * another entry). The round-5 F-cr5-4 fold (thread 4995195870,
+   * PLAN-321 §21.4): the state is ALSO tracked PER SPELLING —
+   * {@code spellingFound(relative)} is any-medium FOUND for that
+   * one spelling, {@code spellingUnreadable(relative)} any-medium
+   * UNREADABLE for it — so the canonical-supplier exclusion can
+   * read the CANONICAL SPELLING'S OWN state, never the aggregate
+   * (a supplier found only at a nested {@code $}-join spelling is
+   * a competitor, never the canonical identity).
    */
-  record BinaryProbes(boolean found, boolean unreadable) {}
+  record BinaryProbes(boolean found, boolean unreadable,
+      java.util.Map<String, Boolean> spellingFound,
+      java.util.Map<String, Boolean> spellingUnreadable) {
+
+    /** Whether THIS spelling read FOUND in any medium. */
+    boolean spellingFound(String relative) {
+      return spellingFound.getOrDefault(relative, false);
+    }
+
+    /** Whether THIS spelling read UNREADABLE in any medium. */
+    boolean spellingUnreadable(String relative) {
+      return spellingUnreadable.getOrDefault(relative, false);
+    }
+  }
 
   /** Probes every spelling across every declared binary input. */
   private static BinaryProbes probeClassfiles(SourceMetadataScanner scanner,
@@ -1487,18 +1523,30 @@ final class WildcardBindingSuppliers {
     media.addAll(context.dependencyClasspath());
     boolean found = false;
     boolean unreadable = false;
+    java.util.Map<String, Boolean> spellingFound =
+        new java.util.HashMap<>();
+    java.util.Map<String, Boolean> spellingUnreadable =
+        new java.util.HashMap<>();
     for (String relative : relatives) {
+      boolean relativeFound = false;
+      boolean relativeUnreadable = false;
       for (java.nio.file.Path entry : media) {
         WildcardBinaryLookup.BinaryLookup state =
             WildcardBinaryLookup.binaryEntryState(entry, relative);
         if (state == WildcardBinaryLookup.BinaryLookup.FOUND) {
           found = true;
+          relativeFound = true;
         } else if (state == WildcardBinaryLookup.BinaryLookup.UNREADABLE) {
           unreadable = true;
+          relativeUnreadable = true;
         }
       }
+      spellingFound.put(relative, relativeFound);
+      spellingUnreadable.put(relative, relativeUnreadable);
     }
-    return new BinaryProbes(found, unreadable);
+    return new BinaryProbes(found, unreadable,
+        java.util.Collections.unmodifiableMap(spellingFound),
+        java.util.Collections.unmodifiableMap(spellingUnreadable));
   }
 
   /**

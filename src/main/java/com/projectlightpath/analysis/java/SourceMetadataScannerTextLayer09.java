@@ -66,8 +66,57 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     return List.copyOf(result);
   }
 
+  /**
+   * True when a SIMPLE-spelled occurrence of {@code name} sits
+   * NESTED inside the VALUE of ANOTHER annotation in the block (a
+   * wrapper's argument list) — the CodeRabbit round-5 leak fold
+   * (#321, thread 4995032534, PLAN-321 §21.3): such an occurrence
+   * applies to the WRAPPER's own member, never to the class or
+   * method, and its value is never the site's route metadata. The
+   * row's OWN spellings (simple or qualified-canonical) are never
+   * wrappers; a QUALIFIED nested spelling inside a wrapper
+   * ({@code @Wrap(@jakarta...Path)}) is the #262 canonical-import
+   * residual and is NOT flagged (the owner's carve-out). Reuses
+   * the #300-hardened occurrence machinery — no new regex.
+   */
+  static boolean simpleOccurrenceNestedInWrapperValue(
+      String block, String name) {
+    String source = stripComments(block == null ? "" : block);
+    String searchSource = maskStringLiterals(source);
+    Matcher matcher = ANNOTATION_OCCURRENCE.matcher(searchSource);
+    while (matcher.find()) {
+      String fullName = normalizedAnnotationCapture(
+          matcher.group().substring(1), searchSource, matcher.end());
+      if (fullName == null
+          || fullName.equals(name) || fullName.endsWith("." + name)) {
+        // The row's own spellings are never wrappers.
+        continue;
+      }
+      int end = matcher.end();
+      while (end < source.length()
+          && Character.isWhitespace(source.charAt(end))) {
+        end++;
+      }
+      if (end >= source.length() || source.charAt(end) != '(') {
+        continue;
+      }
+      int closing = matchingDelimiter(source, end, '(', ')');
+      if (closing < 0) {
+        continue;
+      }
+      String argumentText = source.substring(end + 1, closing);
+      for (SourceMetadataScannerState.AnnotationOccurrence nested
+          : annotationOccurrences(argumentText, name)) {
+        if (nested.source().startsWith("@" + name)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /** Returns the outermost generic argument text from one declared type. */
-static String genericArguments(String source) {
+  static String genericArguments(String source) {
     int opening = source.indexOf('<');
     if (opening < 0) {
       return "";

@@ -306,7 +306,9 @@ final class FrameworkRouteScanning {
         // seam — PROVEN trusts (the single-type-import arm at this
         // tier; rung 8's PROVEN baseline landed at T-6 (#321) with its
         // PROVEN baseline), every other verdict keeps the canonical
-        // fallback, and the marker below fires only on UNPROVABLE.
+        // fallback, and the marker below fires on UNPROVABLE — and,
+        // since the round-5 fold, on the PROVEN-with-nested-leak
+        // decline (the wrapper's value is never the site's).
         // Since T-3 (#318) the landed rungs also answer definite
         // SHADOWED (the same-package source/binary namesakes); since
         // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,

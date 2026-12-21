@@ -385,6 +385,10 @@ final class WildcardBindingUniverse {
    * consumer) and rung 8's PROVEN baseline gate (T-6, #321)
    * wire against it; the import-based definite exits and the
    * POSITIVE rung-5 hits never consult it (a hit is a hit, GROUP D).
+   * Since the round-5 F-cr5-1 fold the QUALIFIED (a) head's
+   * same-package-unique mint consults it too (PLAN-321 §21.1) —
+   * the one count-based mint that ever reached a definite
+   * qualified tail-walk.
    */
   static boolean declaredUniverseHealthy(SourceMetadataScanner scanner) {
     return universeHealthReasons(scanner).isEmpty();
@@ -1141,7 +1145,10 @@ final class WildcardBindingUniverse {
    * the same-CU rung, the single-type import consult, the
    * same-package unique resolution with its R11-2 count and kind
    * gates — the N8 interface-head divergence is receipted in
-   * PLAN-321 §6). After the (a) SOURCE miss: the R1-5
+   * PLAN-321 §6; the round-5 F-cr5-1 fold: a
+   * same-package-unique mint is health-gated here — an unhealthy
+   * universe cannot prove the match unique, and the import-based
+   * definite exits keep their GROUP D contract). After the (a) SOURCE miss: the R1-5
     * SAME-PACKAGE BINARY head probe (a classfile-only head beats
     * every on-demand candidate at javac; present-or-unreadable
     * abstains present-but-unenumerable), the R1-7 JAVA.LANG
@@ -1194,6 +1201,23 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (inScope.resolved() != null) {
+      // The CodeRabbit round-5 F-cr5-1 fold (thread 4995032514,
+      // PLAN-321 §21.1): a head HIT minted by the ladder's FINAL
+      // same-package-unique rung is UNIQUENESS-DEPENDENT (a
+      // count-based mint over the declared universe) — an
+      // unhealthy universe cannot prove the match unique (a
+      // missing declared root can hide the duplicate namesake),
+      // and the tail walk over it would mint a definite verdict
+      // on an unprovable head. The gate discriminates by
+      // PROVENANCE: import-based definite exits (single-type,
+      // single-static) and same-CU/lexical mints are preserved;
+      // the R1-5 binary head probe below keeps its own
+      // universe-independent contract.
+      if (!declaredUniverseHealthy(scanner)
+          && samePackageUniqueHeadMint(
+              scanner, file, head, inScope.resolved(), inProgress)) {
+        return TypeResolution.abstainOf();
+      }
       return tailWalk(scanner, inScope.resolved(), tail,
           file.packageName());
     }
@@ -4306,6 +4330,47 @@ final class WildcardBindingUniverse {
    * (ambiguous) chain before this resolution runs; a consult
    * reordering must re-establish that or add the null check.
    */
+  /**
+   * The round-5 F-cr5-1 discriminator (PLAN-321 §21.1, the
+   * plan-review amendment 1): whether an (a) head HIT was minted
+   * by the same-package-unique rung — a count-based mint whose
+   * uniqueness the health gate must be able to trust. IDENTITY,
+   * never EXISTENCE: the hit must EQUAL a
+   * {@code samePackageTopLevelDeclarations} match (the rung
+   * builds its {@code ResolvedType} from that match — the
+   * own-file exclusion is the enumeration's own), so a
+   * same-CU/lexical/import mint pointing past an unrelated
+   * same-package namesake never trips the gate. The import
+   * provenances are excluded EXPLICITLY: a single-type import of
+   * the head (JLS 6.4.1 — the ladder returns at the import rung
+   * BEFORE the same-package rung) and a resolved single-static
+   * type import likewise prove the mint import-based (the GROUP D
+   * definite-exit contract, the bot's own preserve list).
+   */
+  private static boolean samePackageUniqueHeadMint(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String head, ResolvedType hit, Set<String> inProgress) {
+    boolean identityMatch = false;
+    for (DeclarationMatch match
+        : samePackageTopLevelDeclarations(scanner, file, head)) {
+      if (match.file().path().equals(hit.file().path())
+          && match.declarationStart() == hit.declarationStart()) {
+        identityMatch = true;
+        break;
+      }
+    }
+    if (!identityMatch) {
+      return false;
+    }
+    if (!WildcardBindingResolution.singleTypeImportFqns(
+            file, head).isEmpty()) {
+      return false;
+    }
+    return singleStaticTypeImportResolution(
+        scanner, file, head, inProgress).resolved() == null;
+  }
+
   private static TypeResolution resolveSamePackageUnique(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
