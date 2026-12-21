@@ -170,3 +170,24 @@ Derived additions (spec-derived, one contract each):
   preflight). LOC target ≤2k; the two-PR fallback applies if exceeded.
 - One CodeRabbit round on the PR; findings dispositioned per AGENTS; never
   re-review the same head; the owner merges.
+
+## Receipts (filled as the slice lands)
+
+- RED: ae09ec1b — 39 cells, 38 failing at the missing-harness boundary
+  (`source must exist: tools/capture/CaptureMain.java`); h55c (the
+  lane-only substitution cell, no boot) passed immediately — a
+  characterization cell under the behavior-neutral-stub precedent.
+- GREEN: c6f646ab — harness landed; lane 39/39; S1 smoke green after the
+  behavior-neutral `prepareBootStage` extraction.
+- Adversarial sweep: 10 findings — 3-8 fixed (e2d304e2), 1-2 dismissed
+  as base-drift artifacts (diff was taken against rebuild-308-s1's moved
+  tip cb2f79e8; this branch's stub diff vs its base f94bf620 is empty),
+  9 (LOC ≈2.02k net code+test, at the ceiling) and 10 (empty
+  `--output=` edge, identical to #315) receipted.
+- Gates after the review round: `make adapter-test` zero failures
+  (BUILD SUCCESS), `make java-lint` exit 0 (PASS, no findings outside
+  the reviewed baseline).
+- h55c pins the REAL substitution helper after finding 3:
+  `MavenEvidenceRequests.fillTokens` widened private→package-private
+  (visibility-only, plan-sanctioned by this section).
+
