@@ -820,6 +820,37 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6i (RED, the round-8 thread 5002107392): a QUALIFIED
+   * namesake annotation in the body — `@Path.Marker` on a local
+   * variable, the Marker @interface nested in a local class Path —
+   * is NOT a simple `@Path` occurrence (the `.` continuation);
+   * javac permits the shape (the local's nested annotation, Java
+   * 17) and the canonical method @Path outside the body binds —
+   * the sensor must not block the PROVEN.
+   */
+  @Test
+  void qualifiedNamesakeAnnotationInBodyDoesNotBlockProven()
+      throws IOException {
+    Path root = root("body-qualified-namesake");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r) {\n"
+        + "    class Path { @interface Marker { } }\n"
+        + "    @Path.Marker String value = \"\";\n"
+        + "    return value;\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a qualified namesake annotation in the body never blocks"
+            + " the rung-8 PROVEN — only a SIMPLE occurrence in the"
+            + " local's scope does");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker
