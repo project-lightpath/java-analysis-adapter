@@ -178,13 +178,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "234900eea8706ee0b729b08182ebdfd855dd41003abc7f38cef31dd1e00b4f87",
-        "rationale": "#321 round-5 fold refresh: the WBU class-CC entry (652, highest method 40, was the round-4 fold's 478 over the pre-#366 tree; the #365 merge carried 499) — the rebase onto d2f2b7fa joins the T-6 qualified-name machinery (the head qualification, the tail walk, the block-local sensor) to main's #365/#366 refactors (the sealed-permits gates, the import/shadow text-layer split) in ONE class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "fingerprint": "67396ba6b2557cf36c93ee25cf748a1d25233092fd0cc56ab08b4798f92e6fe3",
+        "rationale": "#321 round-6 fold refresh: the WBU class-CC entry (655, highest method 41, was the round-5 fold's 652) — the round-6 (a) head accessibility gate joined the T-6 machinery and main's #365/#366 refactors in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d2a61e563541bbf8aa757965a88796455239eb624fb82ea710d2bcdf670a7eb1",
-        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (40, was the round-4 fold's 35) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, all the round-1/2/3/4 folds (the same-package binary head, the java.lang consult, the static-on-demand and type-on-demand inherited-member stages, the blank-package and accessibility gates), and the round-5 F-cr5-1 (a) head health gate (the identity discriminator with the two import-provenance exclusions); the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "97bee0043c5879b4596de3f38cf2f73d5774d1c8db98e567bc4f2c70a5e053fc",
+        "rationale": "#321 round-6 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (41, was the round-5 fold's 40) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..5 folds, and the round-6 (a) head accessibility gate; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
@@ -198,8 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "7eab50fe46fad0700d5bfaf248d330f846d4a72d9375d3fe7b85f391dad27646",
-        "rationale": "#321 round-5 fold refresh: the WBU GodClass entry (WMC=652, was the round-4 fold's 478 over the pre-#366 tree; the #365 merge carried 499) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the rebase joins the T-6 machinery to main's #365/#366 refactors in one class total (same fold as the class-CC entry)."
+        "fingerprint": "60d379c03797f70a89c898cd3d441d57ee42ed87abfd4258ff7e50a6a8e46887",
+        "rationale": "#321 round-6 fold refresh: the WBU GodClass entry (WMC=655, was the round-5 fold's 652) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-6 (a) head accessibility gate joined the T-6 machinery and main's #365/#366 refactors in one class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
@@ -213,8 +213,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d2387e4fa8073fe9f866c296fec80e7aaa4224860fdd7ac5f35d962422e4d575",
-        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's cognitive complexity (63, was the round-4 fold's 53) — the JLS 6.5.2 stage ladder with the round-5 F-cr5-1 (a) head health gate (the samePackageUniqueHeadMint identity discriminator: the same-package-top-level identity match with the single-type and single-static import exclusions); the same shape as the cyclomatic entry."
+        "fingerprint": "4a4b6c6ee03ba51b0c2670f27b9fc38389fce60046565bb5ef83890515704e25",
+        "rationale": "#321 round-6 fold refresh: qualifiedSpellingResolution's cognitive complexity (65, was the round-5 fold's 63) — the JLS 6.5.2 stage ladder with the round-6 (a) head accessibility gate (the same prefixAccessibleToImporter discipline as the (b)/(c) stages); the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",
@@ -223,8 +223,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a27c1e9e13cf41aebe42d95ed2033477c296ff6f560e260f00de59ad545cfb4a",
-        "rationale": "#321 round-5 fold refresh: qualifiedSpellingResolution's NPath (3023, was the round-4 fold's 2415) — the JLS 6.5.2 stage ladder's composition matrix with the round-5 (a) head health gate added; the interaction-matrix shape (the T-5 receipt: the cells pin every branch — the 46 extends-arm cells plus the round-5 Q3e/Q3f/Q3g health-gate cells)."
+        "fingerprint": "98458edbeb4c1e4b9092716970b283b99115a4b35a5032ef476c6f9862c7e31d",
+        "rationale": "#321 round-6 fold refresh: qualifiedSpellingResolution's NPath (3025, was the round-5 fold's 3023) — the JLS 6.5.2 stage ladder's composition matrix with the (a) head health and accessibility gates; the interaction-matrix shape (the T-5 receipt: the cells pin every branch — the extends-arm cells plus the round-5 Q3 and round-6 Q3i/Q5c cells)."
       },
       {
         "classification": "maintainability",
