@@ -178,11 +178,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3def40ad7f7e60fd6c5415c48a37330f06a76d75232b5df46715e5516ca410f8",
-        "rationale": "#321 round-7 fold refresh: the WBU class-CC entry (661, highest method 42, was the round-6 fold's 655) — the round-7 (c) missing-member gate and the iterative prefix loop joined the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "1b7ff5585493f2a13efe007a8ca6bcf708f4bfd2f84bff0793636b7d6d73adbe",
         "rationale": "#321 round-7 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (42, was the round-6 fold's 41) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..6 folds, and the round-7 (c) missing-member gate; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
@@ -198,18 +193,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a07a074985bfc5e9ac4cf6ae44cabc65f2f2dbb6dd92971dd4abffba961a7ad3",
-        "rationale": "#321 round-7 fold refresh: the WBU GodClass entry (WMC=661, was the round-6 fold's 655) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-7 (c) missing-member gate and the iterative prefix loop joined the T-6 machinery in one class total (same fold as the class-CC entry)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "c41bb6c429f9edc692ad6f3a8937aa7c2951d731d0b6abeda3c6d1935edc33c7",
         "rationale": "#321 refresh: adjudicateRaw's NPath (64993, was the T-5-era 18337) — the ladder's composition matrix with the rung-8 gate's five conditions and the two consults; the interaction-matrix shape (the T-5 receipt: the interleaved cells pin every branch)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "c8fbbe11da48833817187b000ce5499aab06e1d1a316ab63863425074132561e",
-        "rationale": "#321 refresh: the WBR GodClass entry (WMC=96, was the T-5-era 93) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate; the degenerate TCC class (the #244 precedent)."
       },
       {
         "classification": "maintainability",
@@ -235,6 +220,26 @@
         "classification": "maintainability",
         "fingerprint": "0f12aa014428c822f0d1d746a084bf8573b43263bd8d493f93fa29d45b80ca94",
         "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) — deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash — the opposite of the fail-closed contract."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
+        "rationale": "#363 B3 (item 12): enclosingInheritedScopeType — the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates plus the #351-PR3 cyclic-pair guard (the 4-before-4b order, the R351-12 receipt); one cohesive resolution pass over one input shape (the guard's two branches re-crossed the CC threshold the pre-#365 row sat under; the method-level row is re-derived at the new measurement). Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget — the fingerprint COINCIDES with the retired pre-#365 row (the #365 merge dropped the method below threshold; the #363 additions restored the same measurement)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "316679e8e0366ec46ef64fbc0e08f4ce1c56799cbb5f70a29edde2ec256cf12e",
+        "rationale": "#321 merge-of-main refresh (b86ff653, the #363/#369 PR-3 residuals joined with the T-6 machinery): the WBU class-CC entry (704, highest method 42, was the round-7 fold's 661 — the #363 B1/B2/B3/B5/B8/B9 walk gates and the T-6 qualified-name machinery in one class total; the merge-refresh pattern continues, the per-method entries carry the load-bearing detail)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f8a2a1f10809c57ca5b52558696e2fa74135a03a4a464f45cc70bcacf8920bce",
+        "rationale": "#321 merge-of-main refresh (b86ff653): the WBU GodClass entry (WMC=704, was the round-7 fold's 661) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; same fold as the class-CC entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a615a2061cc1cd36f80ae18264f9e91383828ba4c343aae3efbee5ffa5c455f5",
+        "rationale": "#321 merge-of-main refresh (b86ff653): the WBR GodClass entry (WMC=98, was the #363-era 95) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate and the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState; the degenerate TCC class (the #244 precedent)."
       }
     ],
     "includeTests": false,
