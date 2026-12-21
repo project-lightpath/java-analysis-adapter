@@ -498,7 +498,13 @@ final class MintArbitration {
    * requirement; the file does not compile, bindings unprovable,
    * PLAN-302 :513-521). Irrelevant unterminated bodies do not veto
    * (same relevance predicate as the terminated pass — suffix
-   * overlaps like {@code XInject} stay out).
+   * overlaps like {@code XInject} stay out). DANGLING-DOT
+   * continuations ({@code import x.} newline {@code Inject}, no
+   * terminator) are JOINED before the relevance check — the body
+   * spans lines with no semicolon and both bounded passes are blind
+   * to it (the fresh-eyes fold; the join stops at a fresh identifier
+   * start after a COMPLETE segment — a new statement, e.g. the
+   * {@code import} keyword).
    */
   private static boolean unterminatedRelevantImportPresent(
       String source, String simpleName) {
@@ -506,30 +512,63 @@ final class MintArbitration {
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\n;]*[^\\s;\\n])")
         .matcher(source);
     while (lines.find()) {
-      String body = SourceMetadataScannerState.normalizeAnnotationText(
-          lines.group(1));
-      if (!body.endsWith("." + simpleName)) {
-        // Same relevance predicate as the terminated pass: the body's
-        // last name segment must be the simple name.
+      String body = unterminatedBodyOf(source, lines);
+      if (body == null) {
         continue;
       }
-      int after = lines.end();
-      while (after < source.length()
-          && (source.charAt(after) == ' '
-              || source.charAt(after) == '\t'
-              || source.charAt(after) == '\n'
-              || source.charAt(after) == '\r'
-              || source.charAt(after) == '\f')) {
-        after++;
+      if (SourceMetadataScannerState.normalizeAnnotationText(body)
+          .endsWith("." + simpleName)) {
+        return true;
       }
-      if (after < source.length() && source.charAt(after) == ';') {
-        // The legal cross-line terminator: import BODY newline ; is
-        // legal Java — a terminated (multiline) import, no veto here.
-        continue;
-      }
-      return true;
     }
     return false;
+  }
+
+  /**
+   * The joined UNTERMINATED body of one import-start match — the
+   * line-captured body with any DANGLING-DOT continuation
+   * ({@code import x.} newline {@code Inject}) appended — or NULL
+   * when the import turns out to be terminated (the legal cross-line
+   * semicolon: {@code import a.B} newline {@code ;}).
+   */
+  private static String unterminatedBodyOf(
+      String source, java.util.regex.Matcher lines) {
+    StringBuilder body = new StringBuilder(lines.group(1));
+    int after = lines.end();
+    while (true) {
+      after = skipAsciiWhitespace(source, after);
+      if (after < source.length() && source.charAt(after) == ';') {
+        return null;
+      }
+      if (after >= source.length()
+          || body.charAt(body.length() - 1) != '.'
+          || !Character.isJavaIdentifierStart(source.charAt(after))) {
+        return body.toString();
+      }
+      while (after < source.length()
+          && Character.isJavaIdentifierPart(source.charAt(after))) {
+        body.append(source.charAt(after));
+        after++;
+      }
+    }
+  }
+
+  /**
+   * Skips ASCII whitespace only (space, tab, newline, CR, form feed) —
+   * the thread-4995031244 class: the broader
+   * {@code Character.isWhitespace} would silently accept U+2028/U+0085
+   * and the terminator probe would mis-classify an illegal file.
+   */
+  private static int skipAsciiWhitespace(String source, int index) {
+    while (index < source.length()
+        && (source.charAt(index) == ' '
+            || source.charAt(index) == '\t'
+            || source.charAt(index) == '\n'
+            || source.charAt(index) == '\r'
+            || source.charAt(index) == '\f')) {
+      index++;
+    }
+    return index;
   }
 
   /**
@@ -540,9 +579,8 @@ final class MintArbitration {
    * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
    * no digits is a non-compiling file whose bindings are unprovable).
    * A single left-to-right pass — no regex, no backtracking; each
-   * backslash re-walks only its own run (bounded by the longest
-   * backslash run in the file), and the plain-escape step-past keeps
-   * the scan decline-safe. Probed boundaries
+   * character is visited once (a 100k-backslash run scans in ~2ms,
+   * probed). Probed boundaries
    * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
    * runs, multi-{@code u}, truncated and empty digit runs.
    */
@@ -576,8 +614,8 @@ final class MintArbitration {
           return true;
         }
         // An odd run NOT followed by u is a plain escape (\n, \\,
-        // ...) — step past the escaped char; the rescan below is
-        // harmless (no eligible escape can hide inside it).
+        // ...) — step past the escaped char (the char after a plain
+        // escape can never complete an eligible escape itself).
         if (index < source.length()) {
           index++;
         }
@@ -797,34 +835,24 @@ final class MintArbitration {
     for (String fqn : canonicalFqns) {
       canonicalPackages.add(fqn.substring(0, fqn.lastIndexOf('.')));
     }
+    // Fresh-eyes hardening: the scanned package names as a Set — an
+    // import whose package has NO scanned file cannot supply anything
+    // (skip before the files() pass; the O(W x F) shape dies for the
+    // no-supplier case, the common one).
+    java.util.Set<String> scannedPackages = new java.util.HashSet<>();
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      scannedPackages.add(candidate.packageName());
+    }
     for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
-      if (canonicalPackages.contains(imported)) {
+      if (canonicalPackages.contains(imported)
+          || !scannedPackages.contains(imported)) {
         continue;
       }
       for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-        if (!candidate.packageName().equals(imported)
-            || !simpleName.equals(candidate.simpleTypeName())) {
-          continue;
-        }
-        // Top-level + PUBLIC: the accessibility filter (a package-
-        // private foreign namesake cannot be supplied cross-package).
-        String masked = SourceMetadataScanner.maskAnnotationArguments(
-            candidate.structuralSource());
-        for (SourceMetadataScannerState.TypeInfo type
-            : SourceMetadataScanner.typeDeclarations(candidate)) {
-          if (!simpleName.equals(type.name())
-              || !candidate.typeName().equals(
-                  scanner.typeContaining(candidate, type.start()))) {
-            continue;
-          }
-          int boundary = type.start() - 1;
-          while (boundary >= 0 && "{};".indexOf(masked.charAt(boundary)) < 0) {
-            boundary--;
-          }
-          if (SourceMetadataScanner.hasModifier(
-                  masked.substring(boundary + 1, type.start()), "public")) {
-            return true;
-          }
+        if (candidate.packageName().equals(imported)
+            && simpleName.equals(candidate.simpleTypeName())
+            && publicTopLevelNamesakePresent(scanner, candidate, simpleName)) {
+          return true;
         }
       }
     }
@@ -835,6 +863,37 @@ final class MintArbitration {
           matcher.group(1));
       if (holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
         return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the candidate file's TOP-LEVEL type named simpleName is
+   * PUBLIC — the accessibility filter of conjunct (g)'s type-on-demand
+   * arm (a package-private namesake cannot be supplied cross-package,
+   * JLS 6.5.5.1/6.6.1 — vetoing it would false-decline a compiling
+   * file). The modifier header is the backward slice to the ACTUAL
+   * {@code {};} boundary in the annotation-argument-masked view (the
+   * k366-fixed shape: no floor, no file-start fallback).
+   */
+  private static boolean publicTopLevelNamesakePresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile candidate,
+      String simpleName) {
+    String masked = SourceMetadataScanner.maskAnnotationArguments(
+        candidate.structuralSource());
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(candidate)) {
+      if (simpleName.equals(type.name())
+          && candidate.typeName().equals(
+              scanner.typeContaining(candidate, type.start()))) {
+        int boundary = type.start() - 1;
+        while (boundary >= 0 && "{};".indexOf(masked.charAt(boundary)) < 0) {
+          boundary--;
+        }
+        return SourceMetadataScanner.hasModifier(
+            masked.substring(boundary + 1, type.start()), "public");
       }
     }
     return false;
