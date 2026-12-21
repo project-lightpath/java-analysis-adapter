@@ -404,11 +404,11 @@ final class CaptureLaneSupport {
       allSources.add("package demo;\npublic class Application {}\n");
     }
     for (String source : allSources) {
-      String packageName = packageNameOf(source);
-      String typeName = typeNameOf(source);
-      Path file = packageName.isEmpty()
-          ? scratch.resolve(typeName + ".java")
-          : scratch.resolve(packageName.replace('.', '/') + "/" + typeName + ".java");
+      DeclaredType declared = declaredTypeOf(source);
+      Path file = declared.packageName().isEmpty()
+          ? scratch.resolve(declared.typeName() + ".java")
+          : scratch.resolve(declared.packageName().replace('.', '/') + "/"
+              + declared.typeName() + ".java");
       Files.createDirectories(file.getParent());
       Files.writeString(file, source);
     }
@@ -636,43 +636,75 @@ final class CaptureLaneSupport {
     return compiler;
   }
 
+  /** The declared package + FIRST top-level type of a fixture source. */
+  record DeclaredType(String packageName, String typeName) {}
+
   /** The default demo.Application is omitted ONLY when a fixture source
    *  actually declares it — an exact package + type match, so
    *  {@code ApplicationConfig} or a same-named type in another package
    *  still gets the default (and its own source alongside it). */
   private static boolean declaresDemoApplication(String source) {
-    String code = stripComments(source);
-    java.util.regex.Matcher packageMatcher =
-        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;").matcher(code);
-    if (!packageMatcher.find() || !"demo".equals(packageMatcher.group(1))) {
-      return false;
+    DeclaredType declared;
+    try {
+      declared = declaredTypeOf(source);
+    } catch (IOException parseFailure) {
+      throw new IllegalStateException(parseFailure);
     }
-    java.util.regex.Matcher typeMatcher = java.util.regex.Pattern
-        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)").matcher(code);
-    return typeMatcher.find() && "Application".equals(typeMatcher.group(1));
+    return "demo".equals(declared.packageName())
+        && "Application".equals(declared.typeName());
   }
 
-  /** Strips line and block comments so the package/type extraction reads
-   *  actual declarations, never comment text. */
-  private static String stripComments(String source) {
-    return source
-        .replaceAll("(?s)/\\*.*?\\*/", " ")
-        .replaceAll("//[^\n]*", " ");
+  /**
+   * Extracts the package name and the first top-level type name from a
+   * fixture source by PARSING it (JavacTask#parse) — never by regex.
+   * Comment text and string-literal content can never masquerade as a
+   * declaration (the sharpened probe shapes: an annotation value
+   * containing {@code "class Application"} or {@code "/*"} with a real
+   * trailing comment), and the same parse drives the file naming, so a
+   * misread name fails the lane compile instead of silently writing the
+   * wrong file.
+   */
+  private static DeclaredType declaredTypeOf(String source) throws IOException {
+    JavaCompiler compiler = requireCompiler();
+    javax.tools.DiagnosticCollector<javax.tools.JavaFileObject> diagnostics =
+        new javax.tools.DiagnosticCollector<>();
+    try (StandardJavaFileManager fileManager =
+        compiler.getStandardFileManager(diagnostics, null, null)) {
+      javax.tools.JavaFileObject unit = new SourceStringUnit(source);
+      com.sun.source.util.JavacTask task =
+          (com.sun.source.util.JavacTask) compiler.getTask(
+              null, fileManager, diagnostics, List.of(), null, List.of(unit));
+      String packageName = "";
+      String typeName = null;
+      for (com.sun.source.tree.CompilationUnitTree parsed : task.parse()) {
+        if (parsed.getPackageName() != null) {
+          packageName = parsed.getPackageName().toString();
+        }
+        for (com.sun.source.tree.Tree decl : parsed.getTypeDecls()) {
+          if (decl instanceof com.sun.source.tree.ClassTree classTree
+              && !classTree.getSimpleName().isEmpty()) {
+            typeName = classTree.getSimpleName().toString();
+            break;
+          }
+        }
+      }
+      assertTrue(typeName != null, "a fixture source must declare a type");
+      return new DeclaredType(packageName, typeName);
+    }
   }
 
-  private static String packageNameOf(String source) {
-    java.util.regex.Matcher matcher =
-        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;")
-            .matcher(stripComments(source));
-    return matcher.find() ? matcher.group(1) : "";
-  }
+  /** A parse-only in-memory source unit. */
+  private static final class SourceStringUnit extends javax.tools.SimpleJavaFileObject {
+    private final String source;
 
-  private static String typeNameOf(String source) {
-    // [$\w]+: legal Java identifiers may contain '$'.
-    java.util.regex.Matcher matcher = java.util.regex.Pattern
-        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)")
-        .matcher(stripComments(source));
-    assertTrue(matcher.find(), "a fixture source must declare a type");
-    return matcher.group(1);
+    SourceStringUnit(String source) {
+      super(java.net.URI.create("string:///capture-lane-source.java"), Kind.SOURCE);
+      this.source = source;
+    }
+
+    @Override
+    public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+      return source;
+    }
   }
 }

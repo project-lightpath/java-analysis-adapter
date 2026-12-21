@@ -209,10 +209,12 @@ One cell, discriminating legs:
 
 Everything freshly compiled at runtime (stubs, fixture sources, probes)
 uses `--release 8` syntax: no records, no text blocks, no var. The
-machinery's `packageNameOf`/`typeNameOf` regexes and the
-`hasApplication` heuristic are the reference tree's probed spellings
-(`[$\w]+` for `$`-legal identifiers) and are pinned by the smoke
-fixture's ordinary names plus the S2 H-cells' boundary probes.
+machinery extracts each fixture source's package and first top-level
+type by PARSING it (`JavacTask#parse`, round 3 — never regex), so
+comment text and string-literal content can never masquerade as a
+declaration, and the same parse drives the file naming; the smoke
+fixture's probe shapes pin the parser against regex regressions, and
+the S2 H-cells' boundary probes extend the shape matrix.
 
 ## TDD sequencing and gates
 
@@ -251,6 +253,37 @@ history, and the #315 receipt tree's semantics; adversarial plan-review
 round recorded below.
 
 ## Review record
+
+- Round 3 (CodeRabbit resolution loop on the PR, 2026-12-21): two new
+  findings on the f94bf620 head, both verified real and fixed in the
+  loop batch. (A) string/comment-aware extraction: the round-1 regex
+  stripper destroyed sources where a string-embedded comment marker
+  shares a line with the type declaration. A first fix (a string/char
+  state lexer) was then itself defeated by the bot's SHARPENED probes
+  (`@SuppressWarnings("class Application")` matches inside the string;
+  `@SuppressWarnings("/*") // */ class Example` — comment parsing that
+  must respect string literals), so the extraction is now PARSER-based:
+  `declaredTypeOf` parses the source with `JavacTask#parse` and reads
+  the package + first top-level type from the AST — comment and string
+  content can never masquerade as a declaration, and the same parse
+  drives the file naming (a misread name fails the lane compile). The
+  smoke cell pins the one-line `@SuppressWarnings("//")` declaration,
+  the string-embedded `"class Application"` on an ApplicationConfig
+  source, and the `"/*"`-beside-real-comment shape — all verified RED
+  under the regex extraction and green under the parser. (B) the
+  ordinary null-bean path no longer inserts the NullBean sentinel into
+  the factory product cache (Spring 5.3.31 reserves it for
+  FactoryBean-obtained objects); the sentinel stays in the singleton
+  cache, and the smoke cell pins the reserved-cache miss, the
+  class-name sentinel detection, and getType-null. Adversarial
+  plan-review verdict: CONDITIONAL GO — blocker was a transient
+  RED-demonstration state (lexer restored), sibling sweeps verified
+  complete (the three extraction sites collapsed into the single
+  parser; five factory-shaped productInstances insertions), the
+  unterminated-string lexer residual retired with the lexer (the
+  parser rejects such sources at parse), and the stale both-caches
+  claim from the round-2 thread reply is corrected in the round-3
+  reply.
 
 - Round 1 (adversarial subagent pre-implementation, 2026-12-21): NO-GO on
   two Majors — `contextClosed` and `LAST_SET_WEB_APPLICATION_TYPE` had no

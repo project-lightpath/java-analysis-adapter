@@ -320,10 +320,11 @@ public final class MiniFactory {
   }
 
   /** A bean whose producer returned NULL: Spring 5.3.31 caches the NullBean
-   *  sentinel under the name (both the singleton cache and the factory
-   *  product cache hold the placeholder) and {@code getType} returns null
-   *  for it — the REAL observable surface (no isNullBean() method
-   *  exists). */
+   *  sentinel under the name in the SINGLETON cache (a plain null-created
+   *  bean is not a FactoryBean product, so the factory product cache is
+   *  not involved — getCachedObjectForFactoryBean stays a miss for it)
+   *  and {@code getType} returns null — the REAL observable surface (no
+   *  isNullBean() method exists). */
   public void addNullBean(String name, Class<?> type, String[] dependencies)
       throws Exception {
     types.put(name, null);
@@ -336,9 +337,7 @@ public final class MiniFactory {
     java.lang.reflect.Constructor<?> nullCtor =
         nullBean.getDeclaredConstructor();
     nullCtor.setAccessible(true);
-    Object sentinel = nullCtor.newInstance();
-    singletonInstances.put(name, sentinel);
-    productInstances.put(name, sentinel);
+    singletonInstances.put(name, nullCtor.newInstance());
   }
 
   /** A bean with explicitly CONFIGURED constructor argument values (Spring

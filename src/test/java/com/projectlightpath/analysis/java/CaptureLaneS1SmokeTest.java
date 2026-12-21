@@ -75,16 +75,58 @@ class CaptureLaneS1SmokeTest {
     // Leg 1 + 3 — the stub tree + fixture sources compile, the mini
     // container boots headlessly in the private classloader. The lazy
     // factory bean makes the product-cache leg NON-trivial: the factory
-    // singleton exists while the product cache stays empty.
+    // singleton exists while the product cache stays empty. The fixture
+    // sources pin the PARSED extraction (JavacTask#parse, never regex —
+    // CodeRabbit's sharpened probes): a one-line
+    // @SuppressWarnings("//") class declaration (an old regex ate it), a
+    // string literal containing "class Application" on a source that
+    // declares ApplicationConfig (a content regex misreads the name and
+    // the compile fails), a string containing "/*" beside a real trailing
+    // comment carrying a fake declaration, and the Application source's
+    // Phantom comment + markers string.
     try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
         new CaptureLaneSupport.Fixture()
-            .bean("application", "demo.Application", new String[0])
+            .bean("application", "demo.Application", new String[] {"nullRepo"})
             .lazyFactoryBean("lazyRepo", "demo.LazyFactory", "demo.LazyRepo")
+            .nullBean("voidBean", "demo.VoidBean", new String[0])
+            .factoryBeanNullProduct("nullRepo", "demo.NullProductFactory",
+                "demo.NullRepo", true)
             .sources(
+                "package demo;\n"
+                    + "/* class Phantom {} */\n"
+                    + "@SuppressWarnings(\"//\")\n"
+                    + "public class Application {\n"
+                    + "  String markers = \"/* // \\\" '\";\n"
+                    + "}\n",
                 "package demo;\n"
                     + "public interface LazyRepo {}\n",
                 "package demo;\n"
-                    + "public class LazyFactory\n"
+                    // The bot's sharpened probe shape: the ONLY "class
+                    // Application" text is inside a string literal —
+                    // regex extraction picks Application from the
+                    // string, writes the wrong file, and the compile
+                    // fails; the parser must read ApplicationConfig.
+                    + "@SuppressWarnings(\"class Application\")\n"
+                    + "public class ApplicationConfig {}\n",
+                "package demo;\n"
+                    // The bot's second sharpened shape: a block-comment
+                    // opener inside a string plus a REAL trailing line
+                    // comment carrying a fake declaration.
+                    + "@SuppressWarnings(\"/*\") // */ class Phantom {}\n"
+                    + "public interface VoidBean {}\n",
+                "package demo;\n"
+                    + "public interface NullRepo {}\n",
+                "package demo;\n"
+                    + "public class NullProductFactory\n"
+                    + "    implements org.springframework.beans.factory.FactoryBean {\n"
+                    + "  public Object getObject() { return null; }\n"
+                    + "  public Class<?> getObjectType() { return NullRepo.class; }\n"
+                    + "  public boolean isSingleton() { return true; }\n"
+                    + "}\n",
+                "package demo;\n"
+                    // One line: the string-embedded "//" must not eat the
+                    // class declaration (the discriminating probe shape).
+                    + "@SuppressWarnings(\"//\") public class LazyFactory\n"
                     + "    implements org.springframework.beans.factory.FactoryBean {\n"
                     + "  public Object getObject() { throw new IllegalStateException(); }\n"
                     + "  public Class<?> getObjectType() { return LazyRepo.class; }\n"
@@ -147,6 +189,35 @@ class CaptureLaneS1SmokeTest {
               + " alone caches NOTHING");
       assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "application"),
           "a cache miss on a plain bean reads null without creating");
+
+      // The ordinary null-produced bean: the sentinel sits in the
+      // SINGLETON cache only (Spring 5.3.31 reserves the factory product
+      // cache for FactoryBean-obtained objects); detection is by class
+      // name because the real NullBean exposes no public surface.
+      Object voidSingleton = getSingleton.invoke(factory, "voidBean");
+      assertTrue(voidSingleton != null
+          && "org.springframework.beans.factory.support.NullBean"
+              .equals(voidSingleton.getClass().getName()),
+          "the null-produced bean's singleton IS the NullBean sentinel");
+      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "voidBean"),
+          "an ordinary null bean never enters the factory product cache");
+      assertEquals(null, getTypeOneArg.invoke(factory, "voidBean"),
+          "getType reads null for the sentinel-held name");
+
+      // The POSITIVE counterpart (the preserved insertion in
+      // addFactoryBeanReturningNull): a FactoryBean whose dereferenced
+      // product came back null caches the NullBean sentinel under the
+      // name while getType keeps the advertised type.
+      Object nullProduct = getCachedObjectForFactoryBean.invoke(factory, "nullRepo");
+      assertTrue(nullProduct != null
+          && "org.springframework.beans.factory.support.NullBean"
+              .equals(nullProduct.getClass().getName()),
+          "the null FactoryBean product IS the cached NullBean sentinel");
+      assertTrue(getTypeOneArg.invoke(factory, "nullRepo") != null
+              && "demo.NullRepo".equals(
+                  ((Class<?>) getTypeOneArg.invoke(factory, "nullRepo")).getName()),
+          "type lookup keeps the advertised type for the null product");
+
       assertEquals(0, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
           "the cache read never counts as a getBean call");
       miniFactory.getMethod("getBean", String.class).invoke(factory, "application");
