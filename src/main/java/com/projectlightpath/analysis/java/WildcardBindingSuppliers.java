@@ -192,9 +192,13 @@ final class WildcardBindingSuppliers {
       String simpleName,
       String importerPackage,
       Set<String> inProgress) {
+    // The #351 item-20 / B9 identity read: the resolved prefix's
+    // declarationStart is in hand — never re-resolve the header by
+    // name render (a literal-$ collision picks the wrong
+    // declaration).
     String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(
-            prefixType.file(), prefixType.declaredName()));
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
     int extendsIndex =
         WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
     boolean implementsClause =
@@ -252,9 +256,11 @@ final class WildcardBindingSuppliers {
               prefixType.declaredName(), simpleName, importerPackage)
                   ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
+    // The #351 item-20 / B9 identity read (the resolved superclass's
+    // own header, at its declarationStart).
     String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(
-            resolved.file(), resolved.declaredName()));
+        WildcardBindingUniverse.headerAtDeclaration(
+            resolved.file(), resolved.declarationStart()));
     if (WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
             "extends", 0) >= 0
         || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
@@ -1225,9 +1231,13 @@ final class WildcardBindingSuppliers {
     }
     // No direct member type: the single-level inherited consult,
     // both directions; fields never supply type names.
+    // The #351 item-20 / B9 identity read: the resolved prefix's
+    // declarationStart is in hand — never re-resolve the header by
+    // name render (a literal-$ collision picks the wrong
+    // declaration).
     String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(
-            prefixType.file(), prefixType.declaredName()));
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
     int extendsIndex =
         WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
     boolean implementsClause =
@@ -1258,9 +1268,11 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             simpleName);
     if (inheritedTypes.isEmpty()) {
+      // The #351 item-20 / B9 identity read (the resolved
+      // superclass's own header, at its declarationStart).
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.typeHeader(
-              resolved.file(), resolved.declaredName()));
+          WildcardBindingUniverse.headerAtDeclaration(
+              resolved.file(), resolved.declarationStart()));
       return WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
               "extends", 0) >= 0
           || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,

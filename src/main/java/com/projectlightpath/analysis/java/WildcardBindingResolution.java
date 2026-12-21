@@ -387,14 +387,23 @@ final class WildcardBindingResolution {
       // post-loop FALLBACK (defense-in-depth — it subsumes the
       // per-level consults on resolved chains and remains the only
       // member sensor for the unresolved-owner paths). The T-5 fold
-      // (#350): the arm carries the sameTypeCollapse flag.
+      // (#350): the arm carries the sameTypeCollapse flag. The
+      // AMBIGUOUS bit (#351 item 20 / B9, CodeRabbit round 1 on
+      // #369) suppresses ONLY the RENDER-KEYED member lookup inside
+      // the call — the namesake rung (file-level) and the
+      // explicit-import arm still run, so the arm's PROVEN degrades
+      // through clauseAbstained BEFORE the same-package rungs can
+      // mint a definite SHADOWED over an explicit canonical import
+      // (JLS 6.4.1 precedence; the whole-call suppression minted one
+      // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
-          canonicalFqns, sameTypeCollapse);
+          canonicalFqns, sameTypeCollapse, chain.ambiguous());
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
-        // The arm's PROVEN degraded by an unestablishable clause
-        // scope (2b) or an unenumerable inherited set (rung 4): the
-        // wildcard binding cannot be proven over the competitor
-        // window — the safe direction per AGENTS.
+        // The arm's PROVEN degraded by an unestablishable clause scope
+        // (2b), an unenumerable inherited set (rung 4), or the
+        // #351-PR3 anonymous-owner abstention (B6 — the walk's marker
+        // short-circuit): the wildcard binding cannot be proven over
+        // the competitor window — the safe direction per AGENTS.
         return Verdict.UNPROVABLE;
       }
     }
@@ -577,13 +586,22 @@ final class WildcardBindingResolution {
    */
   private static Verdict namesakeOrArmVerdict(
       Site site, TypeImportView view, String simpleName,
-      Set<String> canonicalFqns, boolean sameTypeCollapse) {
+      Set<String> canonicalFqns, boolean sameTypeCollapse,
+      boolean ambiguousOwner) {
+    // The #351 item-20 / B9 surgical suppression (CodeRabbit round 1
+    // on #369, comment 4996330679): over an AMBIGUOUS owner render (a
+    // literal-$ collision) the MEMBER consult is render-keyed and
+    // would read the WRONG declaration's members — skip ONLY it. The
+    // in-file namesake rung (file-level) and the explicit-import arm
+    // still run; the arm's PROVEN degrades through the caller's
+    // clauseAbstained before the same-package rungs.
     if (view.topLevelNamesake()
-        || (site.headerScoped()
-            ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
-                site.file(), simpleName, site.owner())
-            : SourceMetadataScanner.memberTypeShadowsImportFor(
-                site.file(), simpleName, site.owner()))) {
+        || (!ambiguousOwner
+            && (site.headerScoped()
+                ? SourceMetadataScanner.memberTypeShadowsImportForHeader(
+                    site.file(), simpleName, site.owner())
+                : SourceMetadataScanner.memberTypeShadowsImportFor(
+                    site.file(), simpleName, site.owner())))) {
       return Verdict.SHADOWED;
     }
     // The arm (T-5, #320): PROVEN stays reachable ONLY through a
@@ -878,13 +896,22 @@ final class WildcardBindingResolution {
    * ladder answers UNPROVABLE with the marker), a COLLECTED
    * abstention (degrades only the PROVEN exits), and/or a definite
    * member/inherited SHADOWED (the DEFINITE channel — flows to the
-   * poison wrapper).
+   * poison wrapper). AMBIGUOUS marks the null-chain edge (#351 item
+   * 20 / B9): the owner render identifies MULTIPLE declarations —
+   * the post-loop fallback member consult (render-keyed) must not
+   * mint a wrong-declaration definite over the collision; every
+   * other consult (the same-package rungs, the arm's import
+   * machinery) is render-independent and still runs; inside the
+   * arm call, ONLY the render-keyed member lookup is skipped
+   * (CodeRabbit round 1 on #369: the explicit-import arm must stay
+   * reachable so its PROVEN degrades before the same-package rungs).
    */
   private record InterleavedState(
-      boolean namesake, boolean abstained, boolean shadowed) {
+      boolean namesake, boolean abstained, boolean shadowed,
+      boolean ambiguous) {
 
     static final InterleavedState CONTINUE =
-        new InterleavedState(false, false, false);
+        new InterleavedState(false, false, false, false);
   }
 
   /**
@@ -944,7 +971,12 @@ final class WildcardBindingResolution {
    * continue; the member consult is vacuous there under the K90
    * filter). Edges, identical to the T-4 composition: a blank owner
    * walks nothing; an AMBIGUOUS chain (null) collects; an EMPTY
-   * chain (the unresolved-owner window) collects nothing.
+   * chain (the unresolved-owner window) collects nothing — EXCEPT
+   * the ANONYMOUS-OWNER marker (#351 item 17 / B6), which collects
+   * the abstention unconditionally at the entry (the marker-keyed
+   * chain either matches nothing — a fabricated arm PROVEN — or
+   * matches UNRELATED anonymous bodies' levels — a fabricated
+   * SHADOWED; both directions fail closed through the collect).
    */
   private static InterleavedState interleavedOwnerChain(
       SourceMetadataScanner scanner,
@@ -956,11 +988,34 @@ final class WildcardBindingResolution {
     if (owner == null || owner.isBlank()) {
       return InterleavedState.CONTINUE;
     }
+    // The ANONYMOUS-OWNER window (#351 item 17 / B6): containment
+    // through an anonymous-class body renders the
+    // ANONYMOUS_OWNER marker — the marker-keyed chain either matches
+    // nothing (a declaring-free body: the walk collected NO
+    // abstention and the arm PROVEN'd a fabricated canonical binding
+    // where javac binds the INHERITED member — the R351-17 receipt)
+    // or matches types from UNRELATED anonymous bodies (a fabricated
+    // SHADOWED over wrong-chain levels). Short-circuit: collect the
+    // abstention, skip the walk — the bit flows through
+    // chain.abstained() into clauseAbstained and degrades the arm's
+    // PROVEN (the established safe-direction channel). RECEIPTED
+    // over-abstention (registered on #264): a holder declaring no
+    // member of the name binds the import in javac — the blanket
+    // abstain over-declines that legal PROVEN; pinned by cell 49
+    // arm 3.
+    if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+      return new InterleavedState(false, true, false, false);
+    }
     List<SourceMetadataScannerState.TypeInfo> chain =
         WildcardBindingUniverse.declarationChain(scanner, file, owner);
     if (chain == null) {
-      // Ambiguous declaration (multiple matches) — fail closed.
-      return new InterleavedState(false, true, false);
+      // Ambiguous declaration (multiple matches — a literal-$ render
+      // collision) — fail closed: the abstention collects AND the
+      // AMBIGUOUS bit suppresses the post-loop fallback member
+      // consult, whose render key would read the WRONG declaration's
+      // members (the #351 item-20 / B9 polarity; the wrong-declaration
+      // SHADOWED over the collision is a false DEFINITE).
+      return new InterleavedState(false, true, false, true);
     }
     if (chain.isEmpty()) {
       // The unresolved-owner window (the registered #264 residual):
@@ -984,17 +1039,17 @@ final class WildcardBindingResolution {
           scanner, file, masked, levelType, levelIndex, simpleName,
           headerScoped, inheritedHeaderScoped);
       if (level.namesake()) {
-        return new InterleavedState(true, false, false);
+        return new InterleavedState(true, false, false, false);
       }
       if (level.shadowed()) {
         // Definite beats abstention: the member/inherited SHADOWED
         // stands over any flag collected so far (only PROVEN
         // degrades), and every weaker scope is outranked — stop.
-        return new InterleavedState(false, abstained, true);
+        return new InterleavedState(false, abstained, true, false);
       }
       abstained |= level.abstained();
     }
-    return new InterleavedState(false, abstained, false);
+    return new InterleavedState(false, abstained, false, false);
   }
 
   /**
@@ -1024,14 +1079,14 @@ final class WildcardBindingResolution {
     if (!(headerScoped && levelIndex == 0)
         && SourceMetadataScannerTextLayer12
             .levelDeclaresMemberType(file, level, simpleName)) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, false);
     }
     Set<String> names = classTypeParameterNames(file, masked, level);
     if (names == null) {
-      return new InterleavedState(false, true, false);
+      return new InterleavedState(false, true, false, false);
     }
     if (names.contains(simpleName)) {
-      return new InterleavedState(true, false, false);
+      return new InterleavedState(true, false, false, false);
     }
     if (inheritedHeaderScoped && levelIndex == 0) {
       return InterleavedState.CONTINUE;
@@ -1039,10 +1094,10 @@ final class WildcardBindingResolution {
     Verdict inherited = WildcardBindingUniverse.levelInheritedVerdict(
         scanner, file, level, simpleName);
     if (inherited == Verdict.SHADOWED) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, false);
     }
     return new InterleavedState(
-        false, inherited == Verdict.UNPROVABLE, false);
+        false, inherited == Verdict.UNPROVABLE, false, false);
   }
 
   /**
