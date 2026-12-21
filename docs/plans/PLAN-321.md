@@ -3121,3 +3121,37 @@ at the new head re-reports fresh.
 3. Gates, push, three inline replies (≥65 s apart) — 28.3
    carries no thread, its receipt rides the commit —
    @coderabbitai full review, the watch re-armed.
+
+### 28.5 The plan-review amendments (adversarial round, confidence 93% — arrived post-push, folded as round 12.5)
+
+1. MUST (§28.1, ORACLE-FALSIFIED): the pushed conjunct
+   (candidate blank ∧ occurrence packaged) leaves a live false
+   DEFINITE in the blank-OCCURRENCE mirror — `import a.*;` is
+   ILLEGAL from any occurrence package (javac 17.0.21.1+2 run by
+   the reviewer: "package a does not exist", exit 1, from a
+   default-package CU too — an on-demand import can never
+   legally name an unnamed-package type). STRENGTHENED: the (b)
+   gate is candidate-blank ⇒ ABSTAIN, UNCONDITIONALLY; the
+   blank-occurrence control cell asserts ABSTAIN with the javac
+   receipt (never a false-HIT oracle).
+2. MUST (§28.2 — the shipped disposition CONFIRMED, the review
+   premise corrected): the shipped cell IS option (b) — UNPROVABLE
+   with the B9 fail-closed receipt — and the fault-injection DID
+   discriminate (the review claimed member(i) is unreachable
+   under the B9 abstention; empirically member(i) runs FIRST —
+   removing the levelDeclaresMemberType conjunct mints the false
+   SHADOWED, the injection receipt at 03bef718). The B9-pinned
+   level-resolution threading (option (a)) stays an owner
+   decision on #264 — touching main's pinned fail-closed is out
+   of this round's scope.
+3. MUST (the (a)-stage sweep sentence CORRECTED): the single-TYPE
+   import arm (:1142-1147) and the T-5 single-static arm CAN mint
+   a blank-package definite from a packaged CU (`import a.Head;`)
+   — PRE-EXISTING on main (#350), REGISTERED on #264 with the
+   other javac-migration residuals.
+4. MUST (the javadoc enumeration): the (b)-stage gate list at
+   :1180-1189 gains the blank-package clause.
+5. MUST (the bot's dotted-prefix shape pinned): the
+   `import Outer.Inner.*;` cell (the unnamed-package Outer with
+   nested Inner.Head) — abstains through the same strengthened
+   gate.
