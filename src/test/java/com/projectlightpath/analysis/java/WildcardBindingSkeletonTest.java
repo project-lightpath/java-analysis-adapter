@@ -868,9 +868,11 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertTrue(
         routeDiagnostics(facts, CALLEE)
-            .contains("malformed_static_import:"),
+            .contains("malformed_static_import:other.*"),
         "the malformed static wildcard import records its reason —"
-            + " `static` is a keyword, never a package");
+            + " `static` is a keyword, never a package; the capture"
+            + " is whitespace-stripped and the detail carries the"
+            + " .* tail");
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
         "the rung-8 baseline abstains over the error-typed file");
@@ -905,6 +907,92 @@ final class WildcardBindingSkeletonTest {
             + " PROVEN — the next non-whitespace token is the"
             + " qualification dot");
   }
+
+  /**
+   * Cell 6l (RED, the round-9 thread 5003807142, the supplier
+   * seam): the render collision at the type-on-demand consult —
+   * a top-level literal-`$` type `p.Holder$1L` (NO members) and
+   * a LOCAL class in `Holder.m()` whose render is ALSO
+   * `p.Holder$1L` (the first local's ordinal) with a nested
+   * `Path`; `import p.Holder$1L.*;` imports the TOP-LEVEL's
+   * members (javac: none — the local is inside Holder, not
+   * Holder$1L) so the wildcard site stays PROVEN — but
+   * memberTypesOfName matches the local's member by RENDER and
+   * mints a false supplier reason.
+   */
+  @Test
+  void localMemberRenderCollisionDoesNotSupplyOnDemand()
+      throws IOException {
+    Path root = root("supplier-render-collision");
+    write(root, "p/Holder.java",
+        "package p;\n"
+        + "public class Holder {\n"
+        + "  void m() {\n"
+        + "    class L {\n"
+        + "      public static class Path { }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}\n"
+        + "class Holder$1L { }\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import p.Holder$1L.*;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the local's member never supplies through the top-level"
+            + " type's on-demand import — the positional identity"
+            + " rejects the render collision (the #349 discipline)");
+  }
+
+  /**
+   * Cell 6m (RED, the §25.5 sibling-sweep cell — the rung-2
+   * member consult): the same render collision through
+   * declaredMemberType — the @Path occurrence's owner chain
+   * reaches the top-level `p.Holder$1L`, whose member consult
+   * matches the LOCAL's Path by render and mints a false
+   * DEFINITE member shadow where javac binds the canonical.
+   */
+  @Test
+  void localMemberRenderCollisionDoesNotShadowRungTwo()
+      throws IOException {
+    Path root = root("rung2-render-collision");
+    write(root, "p/Holder.java",
+        "package p;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "public class Holder {\n"
+        + "  void m() {\n"
+        + "    class L {\n"
+        + "      public static class Path { }\n"
+        + "    }\n"
+        + "  }\n"
+        + "}\n"
+        + "class Holder$1L {\n"
+        + "  @jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, "p.Holder$1L$Usage#h", List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, "p.Holder$1L$Usage#h"),
+        "the local's member is not the top-level Holder$1L's"
+            + " member — rung 2 never shadows over the render"
+            + " collision (the positional identity)");
+  }
+
+  /**
+   * Cell 6n moved to the Q13b seam family (the §25.5 control): the
+   * space-before-paren form — simple before and after the
+   * whitespace skip; the pin guards the skip against future
+   * see-a-paren regressions. See
+   * {@code WildcardOnDemandSupplierRungTest#spaceBeforeParenStaysASimpleOccurrence}.
+   */
 
   /**
    * Cell 6f (the round-5 control, the bot's keep clause): the

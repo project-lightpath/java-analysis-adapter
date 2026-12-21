@@ -1014,6 +1014,32 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q13b-cr9 (the §25.5 control): the SPACE-BEFORE-PAREN form of
+   * the in-scope occurrence — simple before and after the round-9
+   * whitespace skip; the pin guards the skip against future
+   * see-a-paren regressions.
+   */
+  @Test
+  void spaceBeforeParenStaysASimpleOccurrence() throws IOException {
+    Path root = root("q13b-space-paren");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    class Path { }\n"
+            + "    @Path  (\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q13b-space-paren", root).verdict(),
+        "the spaced simple occurrence in the local's scope still"
+            + " fires the sensor — the skip stops at the paren");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —
