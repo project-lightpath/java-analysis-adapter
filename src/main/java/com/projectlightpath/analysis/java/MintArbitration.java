@@ -515,7 +515,11 @@ final class MintArbitration {
   private static boolean unterminatedRelevantImportPresent(
       String source, String simpleName) {
     java.util.regex.Matcher lines = java.util.regex.Pattern
-        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\n;]*[^\\s;\\n])")
+        // CodeRabbit round 5 (thread 5005062208): CR is a Java line
+        // terminator (JLS 3.4) and the masked source keeps it — a
+        // CR-only file's body must stop at CR exactly like LF, or
+        // the next line's semicolon masquerades as the terminator.
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\r\\n;]*[^\\s;\\n])")
         .matcher(source);
     while (lines.find()) {
       String body = unterminatedBodyOf(source, lines);
@@ -682,6 +686,7 @@ final class MintArbitration {
       if (!candidate.typeName().equals(holder)) {
         continue;
       }
+      boolean ownMemberTypeSeen = false;
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         if (!simpleName.equals(type.name())
@@ -689,11 +694,11 @@ final class MintArbitration {
                 .equals(scanner.typeContaining(candidate, type.start()))) {
           continue;
         }
-        if (!staticImportableMemberType(
-                requestingFile, candidate, type)) {
-          continue;
+        ownMemberTypeSeen = true;
+        if (staticImportableMemberType(
+            requestingFile, candidate, type)) {
+          return true;
         }
-        return true;
       }
       // #340 CR1 (thread 4980952594): the inherited arm — a resolved
       // holder inheriting the member type from its (single-level)
@@ -705,11 +710,75 @@ final class MintArbitration {
       // member type or a protected one inaccessible from the
       // requesting unit binds nothing, so the wildcard admit stands;
       // public inherited annotation types (implicitly static, k349)
-      // keep vetoing.
-      return InheritedMemberNames.inheritedMemberTypeNames(
+      // keep vetoing. CodeRabbit round 5 (thread 5004921034): the
+      // holder's OWN member type of the name HIDES the inherited one
+      // (JLS 8.1) — an own declaration seen above (bindable or not)
+      // makes the own result FINAL; the inherited arm is not
+      // consulted past it. CodeRabbit round 5 (thread 5005062225):
+      // DIRECT SUPERINTERFACES bind the same way (JLS 8.1.5 — member
+      // types are inherited from implemented interfaces; interface
+      // members are implicitly public static) — the extends-only
+      // name-set gate cannot see them, so the superinterface arm
+      // runs independently (single-level, direct clauses only — the
+      // AGENTS-documented house residual for deeper chains).
+      if (ownMemberTypeSeen) {
+        return false;
+      }
+      if (InheritedMemberNames.inheritedMemberTypeNames(
               scanner, candidate, holder, true).contains(simpleName)
           && inheritedMemberTypeBindsFromHolder(
-              scanner, requestingFile, candidate, holder, simpleName);
+              scanner, requestingFile, candidate, holder, simpleName)) {
+        return true;
+      }
+      return directSuperinterfaceMemberTypeBinds(
+          scanner, requestingFile, candidate, holder, simpleName);
+    }
+    return false;
+  }
+
+  /**
+   * CodeRabbit round 5 (thread 5005062225): whether a DIRECT
+   * SUPERINTERFACE of the holder declares an ACCESSIBLE STATIC member
+   * type of the simple name that a single-static import binds (JLS
+   * 8.1.5 — member types are inherited from implemented interfaces;
+   * interface members are implicitly public static, JLS §9). DIRECT
+   * clauses only, one level — the AGENTS-documented house residual
+   * (multi-level chains, the clause tail after the first name)
+   * stands; an UNRESOLVABLE interface contributes nothing (the
+   * open-world residual, same class as the extends arm's).
+   */
+  private static boolean directSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(holderFile, holder));
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    if (implementsIndex < 0) {
+      return false;
+    }
+    int from = implementsIndex + "implements".length();
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
+    int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    for (String spelling : SourceMetadataScanner.typeNames(
+        header.substring(from, end))) {
+      java.util.Optional<String> interfaceTypeName =
+          scanner.resolveReferenceType(spelling, holderFile);
+      if (interfaceTypeName.isEmpty()) {
+        continue;
+      }
+      String typeName = interfaceTypeName.orElseThrow();
+      boolean binds = InheritedSuperclassResolution
+          .selectedTypeFile(scanner, typeName)
+          .filter(interfaceFile -> inheritedMemberDeclarationBinds(
+              scanner, requestingFile, interfaceFile, typeName, simpleName))
+          .isPresent();
+      if (binds) {
+        return true;
+      }
     }
     return false;
   }
