@@ -20406,4 +20406,150 @@ final class FrameworkEntrypointFactsTest {
             + "requesting unit — the single-static import binds "
             + "nothing, the wildcard admit stands; facts: " + injections);
   }
+
+  /**
+   * K380 (CodeRabbit round 5, thread 5005062208): CR-only line
+   * endings — CR is a Java line terminator (JLS 3.4) — let the
+   * unterminated matcher's body class join the relevant import with
+   * the next line's semicolon, so the veto misses and a non-compiling
+   * file admits. The body class excludes CR like LF.
+   */
+  @Test
+  void k380CrOnlyLineEndingsStillVetoTheUnterminatedRelevantImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k380/src/main/java");
+    write(root, "demo/Widget380.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget380 { }
+        """);
+    // CR-only line endings, written as raw bytes.
+    Path host = root.resolve("demo/Host380.java");
+    Files.createDirectories(host.getParent());
+    Files.write(host, (
+        "package demo;\r"
+            + "import jakarta.enterprise.context.ApplicationScoped;\r"
+            + "import jakarta.inject.*;\r"
+            + "import static x.Outer.Inject\r"
+            + "\u0040ApplicationScoped\r"
+            + "public class Host380 {\r"
+            + "  \u0040Inject Widget380 widget;\r"
+            + "}\r").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host380#widget"))
+            .count(),
+        "the CR-only unterminated relevant import still vetoes the "
+            + "wildcard admit; facts: " + injections);
+  }
+
+  /**
+   * K381 (CodeRabbit round 5, thread 5004921034): the holder's OWN
+   * member type of the simple name HIDES the inherited one (JLS 8.1)
+   * — a non-static own {@code class Inject} inside
+   * {@code x.Holder381} hides {@code Parent381}'s public
+   * {@code @interface Inject}, so {@code import static
+   * x.Holder381.Inject;} binds the holder's own (non-static,
+   * unimportable) member and shadows nothing. The inherited arm must
+   * not be consulted past an own declaration.
+   */
+  @Test
+  void k381OwnMemberTypeHidesTheInheritedNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k381/src/main/java");
+    write(root, "demo/Widget381.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget381 { }
+        """);
+    write(root, "x/Parent381.java", """
+        package x;
+        public class Parent381 {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder381.java", """
+        package x;
+        public class Holder381 extends Parent381 {
+          public class Inject { }
+        }
+        """);
+    write(root, "demo/Host381.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder381.Inject;
+        \u0040ApplicationScoped
+        public class Host381 {
+          \u0040Inject Widget381 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host381#widget"))
+            .count(),
+        "the holder's own non-static member type HIDES the inherited "
+            + "annotation — the import binds nothing, the wildcard "
+            + "admit stands; facts: " + injections);
+  }
+
+  /**
+   * K382 (CodeRabbit round 5, thread 5005062225): DIRECT
+   * SUPERINTERFACES — {@code x.Holder382 implements Markers382} and
+   * {@code Markers382} declares a member {@code @interface Inject}
+   * (implicitly public static, JLS §9): the single-static import
+   * binds the inherited interface member type and shadows the
+   * wildcard. The extends-only inherited lookup missed it (the
+   * documented implements-blindness class), admitting a foreign
+   * annotation as an injection marker — a false DEFINITE.
+   */
+  @Test
+  void k382DirectSuperinterfaceMemberTypeBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k382/src/main/java");
+    write(root, "demo/Widget382.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget382 { }
+        """);
+    write(root, "x/Markers382.java", """
+        package x;
+        public interface Markers382 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder382.java", """
+        package x;
+        public class Holder382 implements Markers382 { }
+        """);
+    write(root, "demo/Host382.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder382.Inject;
+        \u0040ApplicationScoped
+        public class Host382 {
+          \u0040Inject Widget382 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host382#widget"))
+            .count(),
+        "the direct superinterface's member annotation type binds the "
+            + "static import and shadows the wildcard — DECLINE; "
+            + "facts: " + injections);
+  }
 }
