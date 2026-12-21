@@ -56,10 +56,12 @@ final class SourceMetadataScannerMalformedImportScanning {
   /**
    * The loose import-line shape. Line-bounded body ({@code [^;\n]} — a
    * missing-semicolon import followed by code is INVISIBLE here — the
-   * #353 arbiter's guard DOES match it (its loose body class
-   * crosses newlines) but the body swallows the following code, so
-   * the endsWith veto practically never fires on the intended line
-   * (receipted decline-direction residual, tracker #302), {@code \s++} after the keyword may
+   * #353 arbiter's guard carries a DEDICATED line-bounded
+   * unterminated pass (CodeRabbit round 1, thread 5001512352) that
+   * declines the RELEVANT unterminated shape for the injection
+   * mint; THIS producer-path presence arm stays line-bounded-blind
+   * to the unterminated line by main-parity design (receipted,
+   * tracker #302), {@code \s++} after the keyword may
    * cross newlines (legal {@code import\na.b;}), and STATIC lines are
    * excluded at EVERY spacing (the possessive cannot backtrack past the
    * {@code (?!static\b)} gate — a multi-space

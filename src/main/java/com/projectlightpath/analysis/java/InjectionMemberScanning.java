@@ -36,18 +36,29 @@ final class InjectionMemberScanning {
    * #340 CR2 (thread 4981606948): whether the WILDCARD-admission
    * branch sees a CONSTRUCTOR-SHAPED member — its name equals the
    * innermost owner's simple name (the K119 identification cut —
-   * owner simple name equality, the same expression the S3b
+   * owner simple-name equality, the same expression the S3b
    * constructor gate's arc-eligibility machinery will use). A
    * PMD-forced helper (behavior-identical inline extraction:
    * methodInjectionPoints crossed the CognitiveComplexity threshold
    * when the guard landed — receipted in the commit message).
+   * CodeRabbit round 1 (thread 5001512315): the owner's simple-name
+   * segment carries the javac LOCAL-CLASS ORDINAL prefix
+   * ({@code Host$1Local} renders segment {@code 1Local}) — the
+   * leading digits are STRIPPED before the comparison (identifiers
+   * cannot start with a digit, so the strip removes only the
+   * ordinal; nested-local double ordinals
+   * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
+   * strip the same way). Residual, receipted: a {@code $}-in-name
+   * simple name mis-segments for both the old and new expression
+   * (JLS-legal, the pre-existing K119 cut class, tracker #302).
    */
   private static boolean wildcardAdmitsConstructorShape(
       boolean declared, String methodName, String owner) {
     return !declared
         && methodName.equals(
             owner.substring(
-                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1));
+                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)
+                .replaceFirst("^\\d+", ""));
   }
 
   static List<InjectionPoint> fieldInjectionPoints(

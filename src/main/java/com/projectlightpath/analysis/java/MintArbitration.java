@@ -302,6 +302,25 @@ final class MintArbitration {
     if (staticImportShadowsSimpleName(scanner, file, simpleName)) {
       return false;
     }
+    // (g) the COMPETING WILDCARD SUPPLIER (CodeRabbit round 1, thread
+    // 5001512333 — MAJOR): a NON-canonical on-demand import (type or
+    // static form) whose package/holder SUPPLIES an accessible type of
+    // the simple name makes the binding ambiguous (JLS 6.5.5.1: two
+    // on-demand suppliers of one simple name at a use site is a
+    // compile error) — the file does not compile, bindings
+    // unprovable, decline (PLAN-302 :513-521). Inert wildcards (no
+    // in-scan same-named supplier) do not veto; the canonical
+    // packages are EXCLUDED from the candidate set (k222/k230/k202/
+    // k202b/k203b regression guards). Open-world residual: a wildcard
+    // whose package/holder is not in the scan cannot be proven to
+    // supply — the marker stays (tracker #302, the scan-coverage
+    // class). Canonical-vs-canonical double supply
+    // (jakarta.inject.* + javax.inject.*) is the same ambiguity class
+    // and is NOT caught here — receipted under the PLAN-302 :513-521
+    // policy, out of the round-1 ask.
+    if (competingWildcardSupplierPresent(scanner, file, simpleName, canonicalFqns)) {
+      return false;
+    }
     // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
     // potentially relevant import line that the bounded parsers
     // DROPPED is never proof the marker is unshadowed (an unparsable
@@ -410,14 +429,16 @@ final class MintArbitration {
    * themselves. Decline-direction residual: the guard vetoes on ANY
    * relevant dropped line, however contrived.
    *
-   * <p>MISSING-SEMICOLON MECHANICS (S2a receipt, #353): the loose
-   * body class {@code [^;]*} crosses newlines (UNLIKE the producer
-   * path's line-bounded presence arm), so a missing-semicolon import
-   * DOES match — but its body swallows the following code and the
-   * {@code endsWith(".<simpleName>")} veto practically never fires on
-   * the intended line (it can fire spuriously on a far-away
-   * {@code .Name;} — decline-direction; receipted with the
-   * MalformedImportScanning javadoc, PLAN-353 §6).
+   * <p>MISSING-SEMICOLON MECHANICS (CodeRabbit round 1, thread
+   * 5001512352 — the landing's receipt is superseded by the fix): the
+   * loose body class {@code [^;]*} crosses newlines (UNLIKE the
+   * producer path's line-bounded presence arm), so a missing-semicolon
+   * import's body swallows the following code — the dedicated
+   * LINE-BOUNDED pass below ({@link
+   * #unterminatedRelevantImportPresent}) declines the unterminated
+   * RELEVANT shape instead; the spurious far-away {@code .Name;}
+   * veto side stays decline-direction and receipted with the
+   * MalformedImportScanning javadoc.
    *
    * <p>LEFT BOUNDARY (S2a deviation, #353 — the thread-4995031241
    * class): the reference's {@code \bimport} matched INSIDE a legal
@@ -456,6 +477,58 @@ final class MintArbitration {
       }
       return true;
     }
+    return unterminatedRelevantImportPresent(source, simpleName);
+  }
+
+  /**
+   * CodeRabbit round 1 (thread 5001512352): the UNTERMINATED-relevant
+   * pass — a {@code ;}-less import line is invisible to every bounded
+   * parser, and the loose matcher above swallows it into the NEXT
+   * import's body (its cross-newline {@code [^;]*} ends at the next
+   * line's semicolon), so a relevant dropped line could hide. This
+   * LINE-BOUNDED pass finds every import-start whose line-captured
+   * body ends without its own terminator: the LEGAL cross-line
+   * terminator ({@code import a.B} newline {@code ;} — whitespace
+   * between tokens) is honored by skipping ASCII whitespace
+   * (newlines included — ASCII only, the thread-4995031244 class)
+   * after the body and accepting a following {@code ;}; anything
+   * else (EOF included) is UNTERMINATED, and a body whose last name
+   * segment is the simple name vetoes — a dropped relevant line is
+   * never proof the marker is unshadowed (#353's fail-closed
+   * requirement; the file does not compile, bindings unprovable,
+   * PLAN-302 :513-521). Irrelevant unterminated bodies do not veto
+   * (same relevance predicate as the terminated pass — suffix
+   * overlaps like {@code XInject} stay out).
+   */
+  private static boolean unterminatedRelevantImportPresent(
+      String source, String simpleName) {
+    java.util.regex.Matcher lines = java.util.regex.Pattern
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\n;]*[^\\s;\\n])")
+        .matcher(source);
+    while (lines.find()) {
+      String body = SourceMetadataScannerState.normalizeAnnotationText(
+          lines.group(1));
+      if (!body.endsWith("." + simpleName)) {
+        // Same relevance predicate as the terminated pass: the body's
+        // last name segment must be the simple name.
+        continue;
+      }
+      int after = lines.end();
+      while (after < source.length()
+          && (source.charAt(after) == ' '
+              || source.charAt(after) == '\t'
+              || source.charAt(after) == '\n'
+              || source.charAt(after) == '\r'
+              || source.charAt(after) == '\f')) {
+        after++;
+      }
+      if (after < source.length() && source.charAt(after) == ';') {
+        // The legal cross-line terminator: import BODY newline ; is
+        // legal Java — a terminated (multiline) import, no veto here.
+        continue;
+      }
+      return true;
+    }
     return false;
   }
 
@@ -476,37 +549,40 @@ final class MintArbitration {
   static boolean unicodeEscapePresent(
       SourceMetadataScannerState.SourceFile file) {
     String source = file.source();
+    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
+    // the current backslash-run parity — no backward re-walk (the
+    // former runStart loop was quadratic on long backslash runs). A
+    // run of even length is all escaped-backslash pairs; a run of odd
+    // length leaves one plain escape whose char sits at the run's end.
     int index = 0;
     while (index < source.length()) {
-      if (source.charAt(index) != '\\') {
+      int run = 0;
+      while (index < source.length() && source.charAt(index) == '\\') {
+        run++;
+        index++;
+      }
+      if (run == 0) {
         index++;
         continue;
       }
-      // Measure the backslash run ENDING at this position.
-      int runStart = index;
-      while (runStart > 0 && source.charAt(runStart - 1) == '\\') {
-        runStart--;
-      }
-      boolean oddRun = (index - runStart + 1) % 2 == 1;
-      int after = index + 1;
-      if (oddRun) {
-        int us = after;
+      if (run % 2 == 1) {
+        int us = index;
         while (us < source.length() && source.charAt(us) == 'u') {
           us++;
         }
-        if (us > after) {
+        if (us > index) {
           // One-or-more u consumed; ANY trailing hex run (including
           // empty) keeps the escape eligible.
           return true;
         }
-        // An odd backslash NOT followed by u is a plain escape
-        // (\n, \\, ...) — step past the backslash; the escape body
-        // rescan below is harmless (no eligible escape can hide
-        // inside it).
-        index = after;
-        continue;
+        // An odd run NOT followed by u is a plain escape (\n, \\,
+        // ...) — step past the escaped char; the rescan below is
+        // harmless (no eligible escape can hide inside it).
+        if (index < source.length()) {
+          index++;
+        }
       }
-      index++;
+      // An even run is all pairs; the char at index is fresh.
     }
     return false;
   }
@@ -639,9 +715,13 @@ final class MintArbitration {
       return true;
     }
     // A nested interface (annotation interfaces included — they render
-    // kind "interface") is implicitly static (JLS §9); an immediately
-    // interface-owned member type is too.
+    // kind "interface"), a nested ENUM, and a nested RECORD are
+    // implicitly static (JLS §9 / 8.9 — CodeRabbit round 1, thread
+    // 500151624704); an immediately interface-owned member type is
+    // too. Ordinary non-static member classes stay excluded.
     return "interface".equals(type.kind())
+        || "enum".equals(type.kind())
+        || "record".equals(type.kind())
         || enclosingTypeIsInterface(holderFile, type);
   }
 
@@ -665,6 +745,99 @@ final class MintArbitration {
       SourceMetadataScanner scanner, String holder) {
     return scanner.files().stream()
         .anyMatch(candidate -> candidate.typeName().equals(holder));
+  }
+
+  /**
+   * The static-on-demand import probe (CodeRabbit round 1, thread
+   * 5001512333 — conjunct (g)): the HOLDERS named by
+   * {@code import static p.Holder.*;} lines. Same identifier classes
+   * and inter-segment alternation as SINGLE_STATIC_IMPORT; the tail
+   * is the on-demand star (an on-demand static import never SHADOWS
+   * — JLS 6.4.1 — but its holder's MEMBER TYPES supply the simple
+   * name, which conjunct (g) treats as a competing wildcard
+   * supplier).
+   */
+  private static final java.util.regex.Pattern STATIC_ON_DEMAND_IMPORT =
+      java.util.regex.Pattern.compile(
+          "(?m)\\bimport\\s+static\\s+"
+              + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
+              + "(?:\\s*+\\.\\s*+"
+              + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"
+              + "\\s*+\\.\\s*+\\*\\s*+;");
+
+  /**
+   * Conjunct (g) — the competing wildcard supplier (CodeRabbit round
+   * 1, thread 5001512333 — MAJOR): TRUE when a NON-canonical
+   * on-demand import can SUPPLY an accessible type of the simple name
+   * from the scan. Two flavors:
+   * <ul>
+   * <li>type-on-demand {@code import p.*;} — a scanned CU in package
+   *     {@code p} declares a TOP-LEVEL type of the simple name that
+   *     is PUBLIC (a package-private namesake cannot be supplied
+   *     cross-package, JLS 6.5.5.1/6.6.1 — vetoing it would false-
+   *     decline a compiling file; same-package namesakes already
+   *     decline via conjunct (d));
+   * <li>static-on-demand {@code import static p.Holder.*;} — the
+   *     holder declares an ACCESSIBLE STATIC MEMBER type of the
+   *     simple name (the {@link #holderMemberTypeCanBind} machinery;
+   *     MEMBER-ONLY — a holder whose own simple name equals the
+   *     marker with no member type of that name supplies nothing,
+   *     the k202b guard).
+   * </ul>
+   * The canonical FQNs' packages are EXCLUDED before any supplier
+   * check (k222/k230/k202/k202b/k203b regression guards). Open-world
+   * residual: a wildcard whose package/holder is not in the scan
+   * cannot be proven to supply — the marker stays (tracker #302).
+   */
+  private static boolean competingWildcardSupplierPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, java.util.Set<String> canonicalFqns) {
+    java.util.Set<String> canonicalPackages = new java.util.HashSet<>();
+    for (String fqn : canonicalFqns) {
+      canonicalPackages.add(fqn.substring(0, fqn.lastIndexOf('.')));
+    }
+    for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
+      if (canonicalPackages.contains(imported)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+        if (!candidate.packageName().equals(imported)
+            || !simpleName.equals(candidate.simpleTypeName())) {
+          continue;
+        }
+        // Top-level + PUBLIC: the accessibility filter (a package-
+        // private foreign namesake cannot be supplied cross-package).
+        String masked = SourceMetadataScanner.maskAnnotationArguments(
+            candidate.structuralSource());
+        for (SourceMetadataScannerState.TypeInfo type
+            : SourceMetadataScanner.typeDeclarations(candidate)) {
+          if (!simpleName.equals(type.name())
+              || !candidate.typeName().equals(
+                  scanner.typeContaining(candidate, type.start()))) {
+            continue;
+          }
+          int boundary = type.start() - 1;
+          while (boundary >= 0 && "{};".indexOf(masked.charAt(boundary)) < 0) {
+            boundary--;
+          }
+          if (SourceMetadataScanner.hasModifier(
+                  masked.substring(boundary + 1, type.start()), "public")) {
+            return true;
+          }
+        }
+      }
+    }
+    java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+    while (matcher.find()) {
+      String holder = SourceMetadataScannerState.normalizeAnnotationText(
+          matcher.group(1));
+      if (holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private MintArbitration() {}
