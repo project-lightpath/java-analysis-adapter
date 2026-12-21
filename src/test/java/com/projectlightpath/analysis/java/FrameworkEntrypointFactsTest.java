@@ -19992,4 +19992,203 @@ final class FrameworkEntrypointFactsTest {
             + "admit (fail-closed: a dropped line is never proof the "
             + "marker is unshadowed); facts: " + injections);
   }
+
+  /**
+   * K372 (CodeRabbit round-1, thread 5001512315): a LOCAL class's
+   * owner renders with the javac ordinal (`Host372$1Local`) — the
+   * wildcard constructor-shape guard's simple-name cut sees
+   * `1Local`, the comparison misses, and a wildcard-bound
+   * constructor-shaped member of a local class mints as a METHOD
+   * injection under Spring (no later filter removes it — a false
+   * fact; Spring cannot inject a local-class constructor). Strip
+   * the ordinal digits: identifiers cannot start with a digit.
+   */
+  @Test
+  void k372LocalClassConstructorOrdinalDoesNotBypassTheShapeGuard() throws IOException {
+    Path root = temp.resolve("spring-k372/src/main/java");
+    write(root, "demo/Store372.java", """
+        package demo;
+        public class Store372 { }
+        """);
+    write(root, "demo/Host372.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Host372 {
+          void work() {
+            class Local {
+              \u0040Autowired
+              Local(Store372 store) { }
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Local"))
+            .count(),
+        "the wildcard-bound constructor-shaped member of a LOCAL class "
+            + "declines on the wildcard path (the ordinal is stripped "
+            + "from the owner's simple-name segment); facts: "
+            + injections);
+  }
+
+  /**
+   * K373 (CodeRabbit round-1, thread 5001512333 — MAJOR): a COMPETING
+   * WILDCARD supplier makes the binding ambiguous — `jakarta.inject.*`
+   * plus `foreignmarkers.*` where a scanned, PUBLIC, top-level
+   * `foreignmarkers.Inject` exists: JLS 6.5.5.1 makes the simple-name
+   * use a compile error (two type-on-demand suppliers of one name),
+   * the file does not compile, and the wildcard path must DECLINE
+   * (conjunct (g); PLAN-302 :513-521). Control arm: an INERT foreign
+   * wildcard (no same-named type) still admits.
+   */
+  @Test
+  void k373CompetingWildcardSupplierDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k373/src/main/java");
+    write(root, "demo/Widget373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget373 { }
+        """);
+    write(root, "foreignmarkers/Inject.java", """
+        package foreignmarkers;
+        public \u0040interface Inject { }
+        """);
+    write(root, "foreignmarkers/Other.java", """
+        package foreignmarkers;
+        public class Other { }
+        """);
+    write(root, "demo/Host373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreignmarkers.*;
+        \u0040ApplicationScoped
+        public class Host373 {
+          \u0040Inject Widget373 widget;
+        }
+        """);
+    write(root, "demo/InertHost373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreignmarkers.*;
+        \u0040ApplicationScoped
+        public class InertHost373 {
+          \u0040Inject Widget373 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host373#widget"))
+            .count(),
+        "the competing wildcard supplier (an in-scan PUBLIC top-level "
+            + "foreignmarkers.Inject) makes the binding ambiguous — "
+            + "DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost373#inert"))
+            .count(),
+        "control: the INERT foreign wildcard (no same-named supplier) "
+            + "still admits; facts: " + injections);
+  }
+
+  /**
+   * K374 (CodeRabbit round-1, thread 5001512352): an UNTERMINATED
+   * relevant import — the bot's exact repro
+   * ({@code import static x.Outer.Inject} with no semicolon before the
+   * next import) — is invisible to both bounded parsers AND the
+   * guard's cross-newline loose match swallows it into the following
+   * body. The new line-bounded unterminated pass declines it: a
+   * dropped relevant line is never proof the marker is unshadowed
+   * (#353's fail-closed requirement).
+   */
+  @Test
+  void k374UnterminatedRelevantImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k374/src/main/java");
+    write(root, "demo/Widget374.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget374 { }
+        """);
+    write(root, "demo/Host374.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject
+        \u0040ApplicationScoped
+        public class Host374 {
+          \u0040Inject Widget374 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host374#widget"))
+            .count(),
+        "the unterminated relevant static import declines the wildcard "
+            + "admit (fail-closed — a non-compiling file's bindings are "
+            + "unprovable); facts: " + injections);
+  }
+
+  /**
+   * K375 (CodeRabbit round-1, thread 500151624704): a member ENUM is
+   * implicitly STATIC (JLS 8.9) — `import static x.Holder.Inject;`
+   * with a PUBLIC member `enum Inject` binds the namesake TYPE and
+   * shadows the wildcard. The implicit-static fallback recognized
+   * only interfaces; the holder mis-resolved as field-only and the
+   * wildcard admit fabricated an @Inject. Records are the same
+   * (implicit static; the cell pins the enum arm — the record kind
+   * rides the same check).
+   */
+  @Test
+  void k375ImplicitlyStaticMemberEnumShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k375/src/main/java");
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder {
+          public enum Inject { A }
+        }
+        """);
+    write(root, "demo/Widget375.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget375 { }
+        """);
+    write(root, "demo/Host375.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        \u0040ApplicationScoped
+        public class Host375 {
+          \u0040Inject Widget375 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host375#widget"))
+            .count(),
+        "the implicitly-static member enum binds the static import and "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
 }
