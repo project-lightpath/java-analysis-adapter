@@ -1259,8 +1259,7 @@ final class WildcardBindingUniverse {
       // tail's own qualifiedMemberAccessible stance (fail-closed,
       // pinned by the Q3k cell).
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
-          inScope.resolved().file(),
-          inScope.resolved().declaredName(),
+                inScope.resolved().file(), inScope.resolved().declarationStart(),
           file.packageName())) {
         return TypeResolution.abstainOf();
       }
@@ -1428,7 +1427,7 @@ final class WildcardBindingUniverse {
       // §6).
       ResolvedType candidate = candidates.get(0);
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
-          candidate.file(), candidate.declaredName(),
+                candidate.file(), candidate.declarationStart(),
           file.packageName())) {
         return TypeResolution.abstainOf();
       }
@@ -1472,8 +1471,7 @@ final class WildcardBindingUniverse {
       // package-private cross-package hit is an error-typed site
       // at javac — ABSTAIN, never a HIT.
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
-              packageReading.resolved().file(),
-              packageReading.resolved().declaredName(),
+                packageReading.resolved().file(), packageReading.resolved().declarationStart(),
               file.packageName())) {
         return TypeResolution.abstainOf();
       }
@@ -1868,7 +1866,13 @@ final class WildcardBindingUniverse {
    * the block span AFTER the local's declaration — the javac scope
    * test (JLS 6.3: the local spans declaration-to-block-end). The
    * scan runs on the LITERAL-MASKED source (a string literal's
-   * {@code @Path} never matches) with the identifier boundary on
+   * {@code @Path} never matches; the source is not
+   * comment-stripped — a comment-resident match is the
+   * pre-existing fail-closed class, receipted on #264) and
+   * recognizes BOTH the contiguous and the SPACED spellings
+   * (the round-11 R11-3 fold: whitespace between the @ and the
+   * name is legal, JLS 3; a COMMENT between them stays the
+   * registered #264 residual); the identifier boundary reads
    * the char DIRECTLY after the name (a prefix namesake
    * {@code @Pathx} never matches; a bare marker followed by
    * whitespace and a declaration — the round-10 R10-3 fold — IS
@@ -1879,14 +1883,29 @@ final class WildcardBindingUniverse {
   private static boolean blockLocalInScopeAtOccurrence(
       String masked, int blockStart, int blockEnd,
       int localStart, String simpleName) {
-    String token = "@" + simpleName;
     int occurrence = blockStart;
     while (occurrence < blockEnd) {
-      int found = masked.indexOf(token, occurrence);
+      // The round-11 R11-3 fold (thread 5005389872): the @ and
+      // the name may be separated by whitespace (JLS 3:
+      // `@ Path("/items")` is the same occurrence as
+      // `@Path(...)`) — search the @, skip whitespace, match the
+      // identifier. The left boundary carries the pre-existing
+      // contiguous-search parity (foo@Path matched before too —
+      // a fail-closed over-match, unchanged).
+      int found = masked.indexOf('@', occurrence);
       if (found < 0 || found >= blockEnd) {
         return false;
       }
-      int after = found + token.length();
+      int nameStart = found + 1;
+      while (nameStart < masked.length()
+          && Character.isWhitespace(masked.charAt(nameStart))) {
+        nameStart++;
+      }
+      if (!masked.startsWith(simpleName, nameStart)) {
+        occurrence = found + 1;
+        continue;
+      }
+      int after = nameStart + simpleName.length();
       // The CodeRabbit round-10 R10-3 fold (thread 5004770248):
       // the identifier boundary reads the char DIRECTLY after the
       // token (a prefix namesake @Pathx never skips; a bare marker

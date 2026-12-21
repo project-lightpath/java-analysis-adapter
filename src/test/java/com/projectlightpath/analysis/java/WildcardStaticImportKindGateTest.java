@@ -1717,6 +1717,11 @@ final class WildcardStaticImportKindGateTest {
             reason.startsWith("duplicate_single_type_import")),
         "no conflict over the legal pair: " + adjudication.reasons());
     SemanticCallFacts facts = scan("mixed-pair-collapse", root);
+    // The round-11 R11-4 fold: the route-existence guard (a dropped
+    // route can never make the empty-code assertions pass vacuously).
+    Assertions.assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the route exists — the code assertions never pass on a"
+            + " dropped route");
     Assertions.assertEquals("", routeAbstentionCode(facts, CALLEE));
     Assertions.assertEquals("", routeDiagnostics(facts, CALLEE));
   }

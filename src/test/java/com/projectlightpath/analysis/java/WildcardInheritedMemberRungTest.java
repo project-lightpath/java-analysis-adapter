@@ -445,6 +445,14 @@ final class WildcardInheritedMemberRungTest {
         "the QUALIFIED extends spelling resolves through the T-6 head"
             + " qualification (#321) and abstains on the BINARY-ONLY"
             + " superclass — present-but-unenumerable");
+    // The round-11 R11-4 fold: the route-existence guard — this is
+    // a seam cell; the route observable asserts only when scanned.
+    Assertions.assertFalse(
+        routes(scan("qualified-superclass", qualifiedRoot), "demo.Usage#h")
+            .isEmpty(),
+        "the route exists when the harness scans the site — the"
+            + " verdict-level assertions above are the load-bearing"
+            + " pins either way");
   }
 
   // ------------------------------------------------------------------

@@ -120,7 +120,7 @@ final class WildcardBindingSuppliers {
     // same-CU private-nesting shape abstains fail-closed with the
     // member-TYPE arm's own discipline).
     if (!prefixAccessibleToImporter(
-            prefixType.file(), prefixType.declaredName(),
+            prefixType.file(), prefixType.declarationStart(),
             importerPackage)) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
@@ -338,13 +338,18 @@ final class WildcardBindingSuppliers {
   // gate; behavior identical; the placement documented per AGENTS).
   static boolean prefixAccessibleToImporter(
       SourceMetadataScannerState.SourceFile file,
-      String declared,
+      int declarationStart,
       String importerPackage) {
+    // The round-11 R11-2 fold (thread 5005389859): IDENTITY
+    // selection — the resolved declarationStart, never the first
+    // render match (a local's `$`-ordinal render string-equals a
+    // literal-`$` type's render; the accessibility verdict must
+    // read the declaration the resolution actually chose — the
+    // #349 discipline).
     SourceMetadataScannerState.TypeInfo level = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (SourceMetadataScanner.typeContaining(file, type.start())
-          .equals(declared)) {
+      if (type.start() == declarationStart) {
         level = type;
         break;
       }
@@ -1443,7 +1448,7 @@ final class WildcardBindingSuppliers {
             declared.resolved().declaredName().equals(spelling);
         boolean accessible = topLevel && prefixAccessibleToImporter(
             declared.resolved().file(),
-            declared.resolved().declaredName(), file.packageName());
+            declared.resolved().declarationStart(), file.packageName());
         if (!accessible) {
           continue;
         }
@@ -1651,7 +1656,7 @@ final class WildcardBindingSuppliers {
     // (the reason rides — the fail-closed observable is identical
     // to the confirmed-supplier one at this tier).
     if (!prefixAccessibleToImporter(
-            prefixType.file(), prefixType.declaredName(),
+            prefixType.file(), prefixType.declarationStart(),
             importerPackage)) {
       return true;
     }
