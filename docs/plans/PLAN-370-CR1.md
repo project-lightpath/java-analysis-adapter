@@ -1,7 +1,11 @@
 # PLAN-370-CR1 — CodeRabbit round 1 on PR #370 (issue #353, branch split-s2a)
 
-The bot's round-1 review (CHANGES_REQUESTED, 2 review bodies, 8 inline
-threads). Per the standing loop: both fields restated verbatim as the
+The bot's round-1 review (CHANGES_REQUESTED, 2 review bodies, 7 inline
+threads). Revision 2 — adversarial plan-review folded (86% → target
+>90%): accessibility filter on (g)'s type-on-demand flavor, mechanized
+canonical-package exclusion, member-only static-on-demand resolution,
+ASCII skip charset + three R4 boundary probes, double-ordinal probe,
+canonical-vs-canonical receipt, R6 manifestation enumeration. Per the standing loop: both fields restated verbatim as the
 spec of record, sibling sweeps, probes, coverage map. Findings are
 verified against current code before acting.
 
@@ -53,7 +57,12 @@ old and new expression — unchanged residual, receipt (JLS-legal
 
 **Cell:** k372 — a local class with a wildcard-bound
 constructor-shaped method under SPRING_BOOT → DECLINE (mutation:
-without the strip, the method mints).
+without the strip, the method mints). **RED-reading note (rev 2):**
+if the RED run passes immediately, the fixture failed to mint pre-fix
+(a MethodInfo-extraction or owner-rendering bug in the fixture) —
+investigate, never read as green. **Probes:** `$1Local`, `$12X`,
+nested-local double ordinal `Outer$1Inner$2Deep` (strip yields
+`Deep`), digits-only tail.
 
 ## R2 — 5001512333 (MintArbitration:286): competing wildcard supplier (MAJOR)
 
@@ -88,10 +97,22 @@ whose package/holder can SUPPLY an accessible type of the simple name
 use site is an ambiguity/compile error — the file does not compile,
 bindings unprovable, PLAN-302 :513-521). "Can supply": (i)
 type-on-demand `import p.*` — a scanned CU in package `p` declares a
-TOP-LEVEL type of the simple name; (ii) static-on-demand `import
-static p.Holder.*` — the holder (top-level, in scan) declares an
-ACCESSIBLE STATIC member type of the simple name (the
-`staticImportableMemberType` machinery reused). A wildcard whose
+TOP-LEVEL type of the simple name **PUBLIC from the requesting unit
+(rev 2, finding 1 — a package-private foreign namesake cannot be
+supplied cross-package, JLS 6.5.5.1/6.6.1; same-package namesakes
+already decline via (d), so effectively public-only)**; (ii)
+static-on-demand `import static p.Holder.*` — the holder (top-level,
+in scan) declares an ACCESSIBLE STATIC MEMBER type of the simple name
+(the `staticImportableMemberType` machinery reused; **member-only,
+rev 2 finding 3 — k202b is the live guard: a holder whose own simple
+name equals the marker with NO member type of that name still
+ADMITs**). **The candidate set subtracts the canonicalFqns' packages
+before any supplier check (rev 2, finding 2 — k222/k230/k202/k202b/
+k203b are the named regression guards). RESIDUAL (finding 4):**
+canonical-vs-canonical double supply (`jakarta.inject.*` +
+`javax.inject.*`) is the same JLS 6.5.5.1 ambiguity class on a
+non-compiling file — receipt in the (g) javadoc under the
+PLAN-302 :513-521 fail-closed policy, out of the bot's ask. A wildcard whose
 package/holder is NOT in the scan cannot be proven to supply — the
 open-world residual (the marker stays; receipt, tracker #302 — same
 class as the same-package scan-coverage residual). IGNORE wildcard
@@ -160,7 +181,14 @@ unterminated static (the bot's exact repro), legal cross-line
 terminator (`import static x.Outer.Inject\n;` — must NOT veto),
 keyword-line-only (`import\njakarta.inject.*;` — must not veto),
 EOF-truncated body (must veto), unterminated IRRELEVANT body (must
-not veto). **Cell:** k374 — the bot's repro shape → DECLINE.
+not veto). **Rev 2 (finding 5):** the forward whitespace skip uses
+ASCII `\s` semantics ONLY (the thread-4995031244 class —
+`Character.isWhitespace` would accept U+2028/U+0085). Added boundary
+probes: suffix-overlap (`...XInject` — no veto), empty segment
+(`import ..Inject` unterminated — veto, fail-closed), U+2028 before
+the terminator (illegal file — veto acceptable, pin the behavior),
+dot-preceded left boundary (`foo.import a.B` — matches;
+decline-direction, the thread-4995031241 receipt). **Cell:** k374 — the bot's repro shape → DECLINE.
 
 ## R5 — 5001512362 (MintArbitration:489): quadratic backslash-run rescan
 
@@ -206,7 +234,11 @@ charter). Manifestations (both FALSE-DECLINE — the safe direction):
 (i) a non-static inherited member type vetoes a wildcard admit it
 cannot shadow; (ii) a protected inherited type cross-package vetoes
 likewise; (iii) conjunct (c) (the REQUESTING file's own inherited
-members) has the same shape. No false DEFINITE is reachable (the
+members) has the same shape. **Full manifestation enumeration (rev
+2, finding 7):** the shared helper also feeds `canonicalAmbiguity`'s
+inherited arm and the ladder's per-occurrence drop
+(AnnotationSurfaceWildcard :113) — every manifestation is a veto or
+a drop, never a mint. No false DEFINITE is reachable (the
 over-veto never fabricates). Receipt with tracker #302, named as
 candidate follow-up for S2b/#354 (which wires the producer-arm
 consults over the same machinery).
@@ -245,7 +277,8 @@ item (adapter-test zero failures; java-lint zero new findings;
 adapter-coverage 85% floor). Pre-push: fresh-eyes subagent over the
 round-1 fix batch on the cumulative diff; then push, reply on each
 thread with requirement → location → probe → pushed-hash receipts,
->=65s apart, NEVER resolving bot threads.
+>=65s apart, NEVER resolving bot threads, then `@coderabbitai full
+review` for the next pass (rev 2, finding 9).
 
 ## Coverage map
 
