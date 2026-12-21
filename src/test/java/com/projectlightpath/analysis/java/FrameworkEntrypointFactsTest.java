@@ -19944,4 +19944,52 @@ final class FrameworkEntrypointFactsTest {
             + "strip-first order — the escape-drop declines without "
             + "decoding; facts: " + injections);
   }
+
+  /**
+   * K371 (#353 pre-push area-3 finding 1 — the guard's OWN pin, mutation-
+   * verified): the unparsedImportMentions fail-closed guard declines a
+   * MALFORMED STATIC relevant import line ({@code import static x..Inject;}
+   * — an empty segment dropped by BOTH bounded parsers: the forward
+   * token scan's segment classes reject it, and extractImportedNames
+   * never sees static lines) on the wildcard path: the line is
+   * loose-matched, not in either captured set, and ends in
+   * {@code .Inject} — a genuinely dropped relevant line vetoes the
+   * admit. An ORDINARY malformed line ({@code import foreign..Inject;})
+   * declines via the explicit-import arm instead (S1 restored malformed-
+   * entry visibility to extractImportNames — the fixture pins the line
+   * ONLY the guard can see). A non-compiling file's bindings are
+   * unprovable — DECLINE, never a false {@code @Inject} DEFINITE.
+   */
+  @Test
+  void k371MalformedRelevantImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k371/src/main/java");
+    write(root, "demo/Widget371.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget371 { }
+        """);
+    write(root, "demo/Host371.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x..Inject;
+        \u0040ApplicationScoped
+        public class Host371 {
+          \u0040Inject Widget371 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host371#widget"))
+            .count(),
+        "the malformed STATIC import line (dropped by both bounded "
+            + "parsers, seen only by the guard) vetoes the wildcard "
+            + "admit (fail-closed: a dropped line is never proof the "
+            + "marker is unshadowed); facts: " + injections);
+  }
 }

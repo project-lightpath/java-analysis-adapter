@@ -498,7 +498,8 @@ final class MintArbitration {
         }
         // An odd backslash NOT followed by u is a plain escape
         // (\n, \\, ...) — step past the backslash; the escape body
-        // rescan below is harmless (no \u can hide inside it).
+        // rescan below is harmless (no eligible escape can hide
+        // inside it).
         index = after;
         continue;
       }
