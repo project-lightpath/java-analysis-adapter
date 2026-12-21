@@ -5815,7 +5815,10 @@ final class WildcardSameCompilationUnitExtendsTest {
    * annotated method directly in the body — the RED shape), the
    * chain matches nothing, the walk collects no abstention, and the
    * arm PROVENs a fabricated canonical binding (WBR:601-605) where
-   * javac binds the inherited Holder.Base member. The fix
+   * javac binds the INHERITED Holder.Path member (the body extends
+   * Holder and inherits its DIRECT member types — the nested
+   * Holder.Base.Path is NOT inherited into the body; CodeRabbit
+   * round 2 on #369). The fix
    * short-circuits the walk on the marker: collect-abstain, skip —
    * the bit flows through {@code chain.abstained()} into
    * {@code clauseAbstained} and degrades the arm's PROVEN at
@@ -5829,16 +5832,19 @@ final class WildcardSameCompilationUnitExtendsTest {
   void anonymousBodyOccurrenceDegradesTheArmProven() throws IOException {
     // (1) RED: the annotation DIRECTLY in the anonymous body (the
     // declaring-free shape — the marker-keyed chain matches nothing)
-    // — javac binds the inherited Holder.Base member Path
-    // (R351-17); the pre-fix tree PROVEN'd the jakarta canonical.
+    // — javac binds the INHERITED Holder.Path member (the body
+    // extends Holder and inherits its DIRECT member types; the
+    // nested Holder.Base.Path is NOT inherited into the body —
+    // CodeRabbit round 2 on #369); the pre-fix tree PROVEN'd the
+    // jakarta canonical.
     Path holderRoot = root("anonymous-holder");
     write(holderRoot, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "  class Base {\n"
-            + "    public @interface Path { String value() default \"\"; }\n"
             + "  }\n"
             + "}\n"
             + "public class Usage {\n"
@@ -5862,11 +5868,11 @@ final class WildcardSameCompilationUnitExtendsTest {
         "B6 (item 17): an occurrence directly in an anonymous-class"
             + " body carries the ANONYMOUS_OWNER marker — the walk"
             + " short-circuits collect-abstain and the arm's PROVEN"
-            + " degrades (javac binds the INHERITED Holder.Base member"
-            + " — R351-17, the final-top-level control compiles inside"
-            + " the body and fails outside — never the jakarta"
-            + " canonical; the pre-fix tree PROVEN'd the fabricated"
-            + " binding over the empty marker-keyed chain)");
+            + " degrades (javac binds the INHERITED Holder.Path member"
+            + " — the body extends Holder and inherits its DIRECT"
+            + " member types; the pre-fix tree PROVEN'd the jakarta"
+            + " canonical over the empty marker-keyed chain — the"
+            + " fabricated binding)");
 
     // (2) the outside-body control: the SAME extends outside the
     // body binds the top-level Base (javac-legal) — the member
@@ -5954,8 +5960,8 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "  class Base {\n"
-            + "    public @interface Path { String value() default \"\"; }\n"
             + "  }\n"
             + "}\n"
             + "public class Usage {\n"
