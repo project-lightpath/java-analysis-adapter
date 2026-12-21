@@ -11,5 +11,8 @@ public interface FactoryBean<T> {
 
   Class<?> getObjectType();
 
-  boolean isSingleton();
+  /** Spring 5.3.31's default: a singleton product. */
+  default boolean isSingleton() {
+    return true;
+  }
 }

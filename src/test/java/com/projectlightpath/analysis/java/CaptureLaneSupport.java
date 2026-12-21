@@ -341,11 +341,20 @@ final class CaptureLaneSupport {
           "the harness must compile standalone against no stubs");
     }
     compileTree(scratch, classes);
+    // The PLATFORM class loader as parent: the application (test)
+    // classpath carries the real javax.inject (via maven-resolver),
+    // which would shadow the private javax stubs if it were the parent —
+    // Java loads parent-first, so the lane must not see the test
+    // classpath below the platform modules.
     URLClassLoader loader = new URLClassLoader(
         new java.net.URL[] {classes.toUri().toURL()},
-        CaptureLaneSupport.class.getClassLoader());
-    BootSession session = bootAndObserve(fixture, loader, tempRoot);
-    return session;
+        ClassLoader.getPlatformClassLoader());
+    try {
+      return bootAndObserve(fixture, loader, tempRoot);
+    } catch (Throwable bootFailure) {
+      loader.close();
+      throw bootFailure;
+    }
   }
 
   /** The harness-first split-compile pass: one source ALONE, --release 8,
@@ -545,8 +554,8 @@ final class CaptureLaneSupport {
         Class.class, String[].class);
     Method addSupplierFactoryBean = miniFactory.getMethod("addSupplierFactoryBean",
         String.class, Class.class, Class.class, Class.class, boolean.class);
-    Method addLazyFactoryBean = miniFactory.getMethod("addLazyFactoryBean", String.class,
-        Class.class, Class.class);
+    Method addLazyFactoryBean = miniFactory.getMethod("addLazyFactoryBean",
+        String.class, Class.class, Class.class, boolean.class);
     Method addNullBean = miniFactory.getMethod("addNullBean", String.class, Class.class,
         String[].class);
     Method addConfiguredCtorArgBean = miniFactory.getMethod("addConfiguredCtorArgBean",
@@ -595,7 +604,7 @@ final class CaptureLaneSupport {
             row[7], loader.loadClass((String) row[6]), loader.loadClass((String) row[4]),
             deps, row[5], productCreated);
         case "lazyFactory" -> addLazyFactoryBean.invoke(factory, name,
-            loader.loadClass((String) row[4]), type);
+            loader.loadClass((String) row[4]), type, productCreated);
         case "supplierBean" -> addSupplierBean.invoke(factory, name, type, deps);
         case "configuredCtorArg" -> addConfiguredCtorArgBean.invoke(factory, name, type, deps);
         case "explicitProperty" -> addExplicitPropertyBean.invoke(factory, name, type,

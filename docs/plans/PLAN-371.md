@@ -57,9 +57,11 @@ Mini container (`minicontainer/`):
     protected NON-CREATING cache read) returns null on a miss; the product
     is cached only under real creation (eager `SmartFactoryBean` at
     refresh, or a dereference edge — the machinery derives
-    `productCreated` from the fixture's inbound edges). `getBean` CREATES
-    on a miss and counts in `GET_BEAN_CALLS`; cells assert the harness
-    never calls it (receipt: threads 4969623925/4969623937).
+    `productCreated` from the fixture's inbound edges) AND only when the
+    factory reports a singleton product. `getBean` CREATES on a miss in
+    the real container and counts in `GET_BEAN_CALLS` (a counter-only
+    hazard probe in the mini); cells assert the harness never calls it
+    (receipt: threads 4969623925/4969623937).
   - `getSingleton` never instantiates; a factory-shaped bean's singleton is
     the FACTORY instance cached under the plain name.
   - Registration knobs, one per Fixture mode (D3): `addBean` (+ autowire-

@@ -293,16 +293,30 @@ public final class MiniFactory {
    *  demand): the definition is lazy so the product was NEVER eagerly
    *  pre-instantiated — nothing sits in the product cache even when the
    *  factory reports eager init (Spring 5.3.31: a lazy definition is
-   *  never pre-instantiated by preInstantiateSingletons). */
+   *  never pre-instantiated by preInstantiateSingletons). Laziness
+   *  prevents EAGER creation; it does not prevent dependency-driven
+   *  creation: the three-arg form models the no-dereference shape (cache
+   *  empty); the four-arg form adds the dereference-edge proof. */
   public void addLazyFactoryBean(String name, Class<?> factoryInstanceClass,
       Class<?> productType) throws Exception {
+    addLazyFactoryBean(name, factoryInstanceClass, productType, false);
+  }
+
+  /** The product is cached when a real consumer dereferenced it
+   *  ({@code productCreated}) and the factory reports a singleton
+   *  product. */
+  public void addLazyFactoryBean(String name, Class<?> factoryInstanceClass,
+      Class<?> productType, boolean productCreated) throws Exception {
     types.put(name, productType);
     definitions.put(name, new MiniBeanDefinition(
         factoryInstanceClass.getName(), null, null, true, false, true, true));
     dependencies.put(name, new String[0]);
     instantiatedSingletons.add(name);
-    singletonInstances.put(name,
-        factoryInstanceClass.getDeclaredConstructor().newInstance());
+    Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
+    singletonInstances.put(name, factoryInstance);
+    if (cacheProduct(factoryInstance, productCreated)) {
+      productInstances.put(name, new Object());
+    }
   }
 
   /** A bean whose producer returned NULL: Spring 5.3.31 caches the NullBean
@@ -516,7 +530,7 @@ public final class MiniFactory {
     return types.get(name);
   }
 
-  public String[] getBeanNamesForType(Class<?> type) {
+  public String[] getBeanNamesForType(Class<?> type) throws ReflectiveOperationException {
     return getBeanNamesForType(type, true, true);
   }
 
@@ -527,7 +541,7 @@ public final class MiniFactory {
    *  outcome for the fixture shapes; the &-dereference capture itself is
    *  the declared PLAN-269 residual (#287/#297). */
   public String[] getBeanNamesForType(Class<?> type, boolean includeNonSingletons,
-      boolean allowEagerInit) {
+      boolean allowEagerInit) throws ReflectiveOperationException {
     if (allowEagerInit) {
       TYPE_LOOKUP_INITIALIZED = true;
     }
@@ -547,10 +561,31 @@ public final class MiniFactory {
         if (definition != null && !includeNonSingletons && !definition.isSingleton()) {
           continue;
         }
+        // Spring 5.3.31 distinguishes the FACTORY's scope from the
+        // PRODUCT's scope: a non-singleton product is excluded by the
+        // singleton-only form even though its definition (the factory)
+        // is singleton. Read from an EXISTING factory instance only —
+        // an absent factory is not initialized here.
+        if (!includeNonSingletons && !factoryProductReportsSingleton(entry.getKey())) {
+          continue;
+        }
         names.add(entry.getKey());
       }
     }
     return names.toArray(new String[0]);
+  }
+
+  /** The product scope of a factory-shaped bean, from its EXISTING
+   *  factory instance: false when the instance reports a non-singleton
+   *  product. A plain bean (or an absent factory instance) reads true —
+   *  nothing is initialized and the ordinary definition scope governs. */
+  private boolean factoryProductReportsSingleton(String name)
+      throws ReflectiveOperationException {
+    Object instance = singletonInstances.get(name);
+    if (instance == null) {
+      return true;
+    }
+    return factoryReportsSingleton(instance);
   }
 
   public String[] getDependenciesForBean(String name) {
@@ -578,9 +613,11 @@ public final class MiniFactory {
     return productInstances.get(name);
   }
 
-  /** getBean CREATES on a product-cache miss in the real container
-   *  (getObject() runs) — the mini counts its calls so the lane can
-   *  assert capture never probes. A detected hazard, not a surface. */
+  /** A counter-only hazard probe modeling the real container's getBean
+   *  (Spring 5.3.31 AbstractBeanFactory#getBean CREATES on a miss —
+   *  {@code getObject()} runs): the mini counts its calls so the lane
+   *  can assert capture never probes it, and returns the existing cached
+   *  value without creating. A detected hazard, not a surface. */
   public Object getBean(String name) {
     GET_BEAN_CALLS = GET_BEAN_CALLS + 1;
     if (productInstances.containsKey(name)) {
@@ -590,42 +627,54 @@ public final class MiniFactory {
   }
 
   /** Spring's preInstantiateSingletons test: only eager SmartFactoryBean
-   *  products are created at refresh. Reflection-only: an absent
-   *  interface reads as plain. */
-  private static boolean isEagerSmartFactory(Object factoryInstance) {
+   *  products are created at refresh. The ABSENT optional interface
+   *  reads as plain (false); a non-smart factory reads false; an
+   *  isEagerInit() INVOCATION FAILURE propagates (Spring 5.3.31's
+   *  preInstantiateSingletons does not suppress it). */
+  private static boolean isEagerSmartFactory(Object factoryInstance)
+      throws ReflectiveOperationException {
+    Class<?> smart;
     try {
-      Class<?> smart = Class.forName(
-          "org.springframework.beans.factory.SmartFactoryBean");
-      if (!smart.isInstance(factoryInstance)) {
-        return false;
-      }
-      return ((Boolean) smart.getMethod("isEagerInit").invoke(factoryInstance))
-          .booleanValue();
-    } catch (Throwable notEager) {
+      smart = Class.forName("org.springframework.beans.factory.SmartFactoryBean");
+    } catch (ClassNotFoundException absentInterface) {
       return false;
     }
+    if (!smart.isInstance(factoryInstance)) {
+      return false;
+    }
+    return ((Boolean) smart.getMethod("isEagerInit").invoke(factoryInstance))
+        .booleanValue();
   }
 
   /** Spring 5.3.31 FactoryBeanRegistrySupport: the product is cached only
    *  under real creation (an eager refresh or a dereference edge) AND
    *  only when the factory reports a SINGLETON product
    *  ({@code factory.isSingleton()}); a non-singleton product is never
-   *  retained in the cache. Reflection-only: an absent interface or an
-   *  unreadable flag defaults to singleton (the common case). */
-  private static boolean cacheProduct(Object factoryInstance, boolean productCreated) {
+   *  retained in the cache. The ABSENT FactoryBean interface reads as
+   *  singleton (the common case); an isSingleton() INVOCATION FAILURE
+   *  propagates. */
+  private static boolean cacheProduct(Object factoryInstance, boolean productCreated)
+      throws ReflectiveOperationException {
     if (!productCreated && !isEagerSmartFactory(factoryInstance)) {
       return false;
     }
+    return factoryReportsSingleton(factoryInstance);
+  }
+
+  /** The factory's product scope, or true when the instance is not
+   *  FactoryBean-shaped (the ordinary definition scope governs). */
+  private static boolean factoryReportsSingleton(Object factoryInstance)
+      throws ReflectiveOperationException {
+    Class<?> factoryBean;
     try {
-      Class<?> factoryBean = Class.forName(
-          "org.springframework.beans.factory.FactoryBean");
-      if (!factoryBean.isInstance(factoryInstance)) {
-        return true;
-      }
-      return ((Boolean) factoryBean.getMethod("isSingleton")
-          .invoke(factoryInstance)).booleanValue();
-    } catch (Throwable unreadable) {
+      factoryBean = Class.forName("org.springframework.beans.factory.FactoryBean");
+    } catch (ClassNotFoundException absentInterface) {
       return true;
     }
+    if (!factoryBean.isInstance(factoryInstance)) {
+      return true;
+    }
+    return ((Boolean) factoryBean.getMethod("isSingleton")
+        .invoke(factoryInstance)).booleanValue();
   }
 }

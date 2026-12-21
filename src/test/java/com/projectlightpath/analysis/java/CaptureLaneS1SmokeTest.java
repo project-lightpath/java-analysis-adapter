@@ -151,7 +151,8 @@ class CaptureLaneS1SmokeTest {
           "the cache read never counts as a getBean call");
       miniFactory.getMethod("getBean", String.class).invoke(factory, "application");
       assertEquals(1, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
-          "getBean CREATES on a miss and counts its calls");
+          "getBean counts its calls — the hazard probe the lane asserts"
+              + " capture never triggers");
     }
 
     // Leg 3b — the bindToSpringApplication modeling: without the run

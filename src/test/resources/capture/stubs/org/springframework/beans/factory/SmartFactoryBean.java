@@ -8,5 +8,8 @@ package org.springframework.beans.factory;
  */
 public interface SmartFactoryBean<T> extends FactoryBean<T> {
 
-  boolean isEagerInit();
+  /** Spring 5.3.31's default: not eagerly initialized. */
+  default boolean isEagerInit() {
+    return false;
+  }
 }
