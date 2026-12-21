@@ -594,11 +594,76 @@ class BootAndCandidateLaneTest {
         "a declared identity outside the app packages must emit no row");
   }
 
+  /** CodeRabbit thread 5009467010 (MAJOR, the false-DEFINITE class):
+   *  Spring 5.3.31 discovers @Bean methods on configuration SUPERCLASSES
+   *  (ConfigurationClassParser), but Java's getMethods() returns only
+   *  public methods — a protected inherited producer must not fall back
+   *  to the runtime product class (that fallback fabricated a
+   *  demo.StripeGateway row behind a vendor.Gateway declaration, inside
+   *  the gate). The declared identity resolves through the hierarchy:
+   *  outside the gate it abstains, inside it emits. */
+  @Test
+  void h52cInheritedProducerDeclarationResolvesThroughHierarchy() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("gateway", "demo.StripeGateway", "gateway",
+            "demo.Config", new String[0])
+        .staticProducer("widget", "demo.Widget", "widget", "demo.Config",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public class BaseConfig {\n"
+                + "  protected static vendor.Gateway gateway() { return null; }\n"
+                + "  protected static Widget widget() { return new Widget(); }\n"
+                + "}\n",
+            "package demo;\npublic class Config extends BaseConfig {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "an inherited producer declared OUTSIDE the app packages abstains:"
+            + " the runtime product class must never become the identity");
+    JsonNode widgetRow = candidateRow(envelope, "widget");
+    assertEquals("demo.Widget", widgetRow.path("candidateType").asText(),
+        "an inherited producer declared INSIDE the app packages emits its"
+            + " declared return type found through the hierarchy");
+    assertEquals("producer", widgetRow.path("kind").asText());
+  }
+
+  /** CodeRabbit thread 5009467002 (Minor): a generic-interface producer
+   *  implementation carries a compiler BRIDGE method with the erased
+   *  return type — reflection exposes both, and the disagreement check
+   *  marked the single producer ambiguous. Bridge/synthetic methods are
+   *  excluded (Spring 5.3.31's factory-method candidate filter excludes
+   *  them too); genuine overloads keep the ambiguity abstention. */
+  @Test
+  void h52dGenericInterfaceProducerBridgeIsNotAmbiguity() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .producer("made", "demo.Widget", "config", "make", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Maker<T> {\n"
+                + "  T make();\n"
+                + "}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public class Config implements Maker<Widget> {\n"
+                + "  public Widget make() { return new Widget(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "made");
+    assertEquals("demo.Widget", row.path("candidateType").asText(),
+        "the bridge method's erased Object return must not make the single"
+            + " producer ambiguous");
+    assertEquals("producer", row.path("kind").asText());
+  }
+
   /** S2 stacking boundary: candidates-row leg only. The binding legs are
    *  S3's named legs of this cell. */
   @Test
-  void h56bDeclaredInsideRuntimeOutsideEmits() throws Exception {
-    JsonNode envelope = capture(harnessFixture()
+  void h56bDeclaredInsideRuntimeOutsideEmits() throws Exception {    JsonNode envelope = capture(harnessFixture()
         .bean("config", "demo.Config", new String[0])
         .staticProducer("gateway", "vendor.StripeGateway", "gateway",
             "demo.Config", new String[0])
