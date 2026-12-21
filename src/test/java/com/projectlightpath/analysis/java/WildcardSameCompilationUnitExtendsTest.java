@@ -698,6 +698,13 @@ final class WildcardSameCompilationUnitExtendsTest {
    * lexical channel: the walk clears and the arm's PROVEN stands
    * (born green on main; a guard applied at the resolution level
    * rather than inside the rung abstains and fails).
+   *
+   * <p>#363 item 13 (B4, issue-sanctioned edit): the resolved-identity
+   * assertion pins the SELECTION — the extends must bind
+   * demo.Top\$Outer (the nested own name), never other2.Outer (the
+   * import); a wrong selection changes the observable even though the
+   * member-free hierarchy would still clear to PROVEN (the verdict
+   * alone pins nothing about WHICH Base-family name won).
    */
   @Test
   void nestedOwnNameBypassesTheImportGuard() throws IOException {
@@ -727,6 +734,13 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " import guard never touches the lexical channel, the"
             + " member-free hierarchy clears, the arm's PROVEN"
             + " stands");
+    Assertions.assertEquals("demo.Top$Outer",
+        resolvedDeclaredName(scanner("ownname-guard-boundary", root),
+            file("ownname-guard-boundary", root, "demo.Top"),
+            "demo.Top$Outer$Usage", "Outer"),
+        "B4 (item 13): the extends binds the NESTED own name"
+            + " demo.Top$Outer — never the imported other2.Outer —"
+            + " a wrong selection changes the resolution identity");
   }
 
   /**
@@ -1578,10 +1592,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * is out of scope (the r4c-4 control). The rung 2b machinery
    * examines the ANNOTATION spelling, never the superclass spelling —
    * this guard closes that half at the resolution layer. Arms 1-3
-   * declare no top-level namesake (the abstention is the guard's
-   * observable; the pre-fix tree answered noneOf — the same-CU hit
-   * variant is the bot's reported shape and rides the identical
-   * branch).
+   * declare a same-CU top-level Base competitor (#363 item 18 / B7,
+   * issue-sanctioned edit): the guard's abstention is pinned AGAINST
+   * the same-CU hit — a wrong selection resolves demo.Base and
+   * changes the observable (javac still errors "unexpected type": the
+   * in-scope type parameter preempts the same-CU type too).
    */
   @Test
   void typeParameterShadowsSuperclassSpelling() throws IOException {
@@ -1593,12 +1608,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  class L<Base> extends Base {\n"
             + "    public String h(String r) { return r; }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(aRoot, "demo.Top", "demo.Top$L", "Base"),
         "(1) the occurrence level's OWN type parameter names the"
-            + " superclass spelling (javac: 'unexpected type') — the"
-            + " resolution abstains, never a rung hit");
+            + " superclass spelling (javac: 'unexpected type' — the tp"
+            + " preempts the same-CU Base too) — the resolution"
+            + " abstains over the same-CU competitor, never a rung"
+            + " hit");
 
     // (2) an enclosing METHOD's type parameter (a local class).
     Path bRoot = root("typeparam-method");
@@ -1610,12 +1630,16 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "      public String h(String r) { return r; }\n"
             + "    }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(bRoot, "demo.Top", "demo.Top$1L", "Base"),
         "(2) the enclosing METHOD's type parameter is in scope at the"
             + " local class's extends clause (javac: 'unexpected"
-            + " type') — the resolution abstains");
+            + " type' — the tp preempts the same-CU Base too) — the"
+            + " resolution abstains over the same-CU competitor");
 
     // (3) an enclosing CLASS's type parameter.
     Path cRoot = root("typeparam-class");
@@ -1630,12 +1654,16 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "  class M extends Base {\n"
             + "    public String h(String r) { return r; }\n"
             + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     Assertions.assertTrue(
         abstains(cRoot, "demo.Top", "demo.Top2$M", "Base"),
         "(3) the enclosing CLASS's type parameter is in scope at the"
-            + " nested extends clause (javac: 'unexpected type') —"
-            + " the resolution abstains");
+            + " nested extends clause (javac: 'unexpected type' — the"
+            + " tp preempts the same-CU Base too) — the resolution"
+            + " abstains over the same-CU competitor");
 
     // (4) the control — a type parameter in a DIFFERENT method is
     // out of scope; the rung's top-level hit flows.
@@ -2270,10 +2298,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " receipt) — the locallyEnclosed form catches what"
             + " isLocalType missed");
 
-    // (10) the round-14 pin: a method-local namesake in another
-    // same-package file (a compact-file shape with no enclosing
-    // declaration span) never blocks a valid same-CU superclass —
-    // the other-file namesake scan excludes locals.
+    // (10) the round-14 pin: a method-local namesake in an
+    // OTHER-package PACKAGED file (Holder.m's local Base — excluded
+    // by the package-equality filter BEFORE the local filter ever
+    // sees it; NOT a compact-unit shape, which is cell 48's
+    // territory under the release-25 context) never blocks a valid
+    // same-CU superclass.
     Path jRoot = root("other-file-local-namesake");
     write(jRoot, "other/Holder.java",
         "package other;\n"
@@ -2421,6 +2451,20 @@ final class WildcardSameCompilationUnitExtendsTest {
    * package lookup excludes it, and a valid Base in the other file
    * resolves. The release-25 context is required (compact units are
    * a Java-25+ feature; the shared harness runs release 21).
+   *
+   * <p>#363 item 8 (C2): the fixture's former method body
+   * ({@code public String h(String r)}) inside {@code main} was not a
+   * legal block statement — the fixture becomes {@code void main() {}}
+   * plus a depth-0 implicit-class member {@code class Base {}} (the
+   * member control: isLocalType no longer excludes it, so the
+   * exclusion set narrows to the cross-file guards). The pinned
+   * verdict is unchanged. LOAD-BEARING EXCLUSION (mutation-probed,
+   * #363): the WBU same-package scans' PACKAGE-EQUALITY filter — the
+   * compact sibling is unnamed-package and a packaged observer never
+   * sees it; the ISR compact gates (ISR:130/245) in the resolution
+   * path are NOT load-bearing here (probed: the cell passes with both
+   * disabled). The B5 WBU compact exclusion proper is pinned by cell
+   * 48 (the unnamed-package pair).
    */
   @Test
   void compactFileMemberNeverBlocksCrossFileLookup() throws Exception {
@@ -2428,11 +2472,8 @@ final class WildcardSameCompilationUnitExtendsTest {
     write(root, "Holder.java",
         "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "void main() {\n"
-            + "  class Base { }\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n");
+            + "void main() {}\n"
+            + "class Base { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
@@ -5038,5 +5079,1144 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " SHADOWED (the registered #264 sibling-side residual;"
             + " an over-broad fail-closed gate would over-decline"
             + " every `implements Serializable` sibling)");
+  }
+
+  /**
+   * Cell 45 — #351 item 10 / B1: a FINAL class superclass is
+   * error-typed (javac: "cannot inherit from final Base", the
+   * R351-10 receipt) — the final modifier sits in the resolved
+   * superclass's declaration prefix (the declarationPrefix + mask
+   * discipline, mirroring superclassIsSealed), and the check applies
+   * at every site that admits an occurrence superclass: the shared
+   * walk/enclosing edge consult (edgeKindPermitsAdmit), the same-CU
+   * rung tail, and the same-package resolution. Arm 1 is the RED flip
+   * (pre-fix SHADOWED — the rung hit the final Base and its member
+   * shadowed over an error-typed CU); arm 2 the plain control; arms
+   * 3-4 the record/enum born-green regression pins (the kind gate
+   * already rejects those pairings at every site — a final-check
+   * regression would not move them, but the pins keep the kind gate's
+   * rejection visible beside the new one).
+   */
+  @Test
+  void finalSuperclassIsErrorTyped() throws IOException {
+    // (1) RED: the final same-CU superclass — the extends is
+    // error-typed; the pre-fix tree SHADOWEDs over it.
+    Path finalRoot = root("final-superclass");
+    write(finalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass", finalRoot, "demo.Usage", "Path").verdict(),
+        "B1 (item 10): a final CLASS superclass is error-typed"
+            + " (javac: 'cannot inherit from final Base', R351-10) —"
+            + " the final modifier in the resolved superclass's"
+            + " declaration prefix rejects at the walk edge and the"
+            + " rung tail; never a member SHADOWED over the"
+            + " error-typed CU");
+
+    // (2) the plain control: the non-final Base keeps its member
+    // SHADOWED (a boundary-overreach in the final scan would
+    // over-decline this).
+    Path plainRoot = root("final-superclass-plain");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + BASE_MEMBER_PATH);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-plain", plainRoot, "demo.Usage", "Path")
+            .verdict(),
+        "the plain (non-final) superclass keeps the member SHADOWED —"
+            + " the final check must not over-decline legal shapes");
+
+    // (3) born-green record regression: a record superclass is
+    // kind-rejected at every site (compatibleSuperclassKind
+    // "record"/"class" — R351-3: a record cannot declare a
+    // superclass).
+    Path recordRoot = root("final-superclass-record");
+    write(recordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "record Base() {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass-record", recordRoot, "demo.Usage", "Path")
+            .verdict(),
+        "a RECORD superclass is kind-rejected (born-green pin — the"
+            + " implicit-final record never reaches the final check;"
+            + " the kind gate rejects first)");
+
+    // (4) born-green enum regression: an enum superclass is
+    // kind-rejected likewise (R351-10: "enum types are not
+    // extensible").
+    Path enumRoot = root("final-superclass-enum");
+    write(enumRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "enum Base {\n"
+            + "  ONE;\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("final-superclass-enum", enumRoot, "demo.Usage", "Path")
+            .verdict(),
+        "an ENUM superclass is kind-rejected (born-green pin — the"
+            + " implicit-final enum never reaches the final check;"
+            + " the kind gate rejects first)");
+
+    // (5) the comment-strip boundary probe: a `/* final */` comment
+    // in the prefix never reads as the modifier (the
+    // declarationPrefix chain strips comments — the D3-T8
+    // discipline); the plain Base keeps its member SHADOWED.
+    Path commentRoot = root("final-superclass-comment");
+    write(commentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "/* final */ class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-comment", commentRoot, "demo.Usage", "Path")
+            .verdict(),
+        "a `/* final */` comment in the prefix never reads as the"
+            + " modifier (comments stripped) — the plain Base keeps"
+            + " its member SHADOWED");
+
+    // (6) the annotation-argument mask probe: `final` inside an
+    // annotation argument never reads as the modifier.
+    Path argRoot = root("final-superclass-arg");
+    write(argRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "@SuppressWarnings(\"final\")\nclass Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-arg", argRoot, "demo.Usage", "Path").verdict(),
+        "`final` inside an annotation argument is masked — never the"
+            + " modifier; the plain Base keeps its member SHADOWED");
+
+    // (7) the lookalike boundary probe: a type named `Final` beside
+    // the plain Base — case-sensitivity and the identifier boundary
+    // keep the final check off (the prefix window holds only Base's
+    // own modifiers).
+    Path lookalikeRoot = root("final-superclass-lookalike");
+    write(lookalikeRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Final {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base extends Final {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("final-superclass-lookalike", lookalikeRoot,
+            "demo.Usage", "Path").verdict(),
+        "a type named `Final` never trips the case-sensitive final"
+            + " check — the plain Base keeps its member SHADOWED"
+            + " (and Base's own extends Final composes: the"
+            + " deeper-hierarchy arm keeps level-two unenumerable,"
+            + " so the SHADOWED rides Base's direct member)");
+  }
+
+  /**
+   * Cell 46 — #351 item 11 / B2: switch-group block scoping (JLS 6.3;
+   * javac receipts R351-11 run under the pinned Temurin 17): a local
+   * class declared in a colon-style switch group is in scope only
+   * through the remainder of THAT group — its scope ends at the next
+   * {@code case}/{@code default} label at the group's brace depth,
+   * not at the switch's closing brace. Pre-fix,
+   * {@code blockLocalShadowBetween} scoped the local to the whole
+   * switch block: a LATER group's occurrence abstained where javac
+   * binds the import (the RED arms — the ADAPTER-level resolution
+   * channel is B2's observable: pre-fix abstain, post-fix the
+   * other.Base hit; the LADDER verdict for a local-in-switch
+   * occurrence is UNPROVABLE pre AND post — the local-class guard's
+   * blanket degrade, probe-verified with a local-free fixture). The
+   * arrow-form control pins that the colon rule must not fire there
+   * (the arrow's braces are the innermost block — block semantics,
+   * unchanged); the same-group controls pin that the cap must not
+   * over-fire (nested-brace depth shielding, string-literal masking,
+   * comment stripping).
+   */
+  @Test
+  void switchGroupScopeEndsAtTheNextLabel() throws IOException {
+    // (1) RED: the colon-form later group — javac binds the imported
+    // other.Base (R351-11: the local is out of scope past `case 2:`).
+    Path laterRoot = root("switch-later");
+    write(laterRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        class Later extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(laterRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-later", laterRoot),
+            file("switch-later", laterRoot, "demo.Usage"),
+            "demo.Usage$1Later", "Base"),
+        "B2 (item 11): the case-2 occurrence is OUTSIDE the case-1"
+            + " local's scope (JLS 6.3: the group ends at the next"
+            + " label) — javac binds the imported other.Base (the"
+            + " R351-11 receipt); the pre-fix tree abstained over the"
+            + " switch block's whole span. SEAM-CHANNEL RECEIPT"
+            + " (probe-verified): the ladder verdict for a"
+            + " local-in-switch occurrence is UNPROVABLE pre AND post"
+            + " (the local-class guard's blanket degrade, with or"
+            + " without the band) — the adapter-level resolution is"
+            + " B2's discriminating channel");
+
+    // (2) the in-scope control: a SAME-group occurrence still sees the
+    // local (the cap never fires inside the declaring group).
+    Path sameRoot = root("switch-same");
+    write(sameRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        class Same extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(sameRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("switch-same", sameRoot, "demo.Usage$1Same", "Path")
+            .verdict(),
+        "the same-group occurrence stays IN the local's scope — the"
+            + " band abstains (javac binds demo.Usage$1Base, a"
+            + " member-free local ⇒ the hierarchy is unenumerable)");
+    Assertions.assertTrue(
+        abstains(sameRoot, "demo.Usage", "demo.Usage$1Same", "Base"),
+        "the in-scope control: the same-group occurrence abstains"
+            + " (the local wins, pre and post)");
+
+    // (3) the arrow-form control: the arrow's braces ARE the local's
+    // block — a later arrow-group occurrence was never in scope and
+    // stays import-bound (the colon rule must not fire).
+    Path arrowRoot = root("switch-arrow");
+    write(arrowRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1 -> {\n"
+            + "        class Base { }\n"
+            + "      }\n"
+            + "      case 2 -> {\n"
+            + "        class Arrow extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(arrowRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-arrow", arrowRoot),
+            file("switch-arrow", arrowRoot, "demo.Usage"),
+            "demo.Usage$1Arrow", "Base"),
+        "the arrow-form control: the case-2 group's block is its own"
+            + " braces — the local was never in scope there and the"
+            + " import binds (pre-existing block semantics, unchanged"
+            + " by the colon-form cap)");
+
+    // (4) RED: `default:` after the local caps the scope exactly as a
+    // case label does.
+    Path defaultLaterRoot = root("switch-default-later");
+    write(defaultLaterRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        break;\n"
+            + "      default:\n"
+            + "        class DefLater extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(defaultLaterRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-default-later", defaultLaterRoot),
+            file("switch-default-later", defaultLaterRoot, "demo.Usage"),
+            "demo.Usage$1DefLater", "Base"),
+        "`default:` caps the scope exactly as a case label does — the"
+            + " default-group occurrence is import-bound");
+
+    // (5) RED: a label ADJACENT to the declaration (no break) still
+    // caps.
+    Path adjacentRoot = root("switch-adjacent");
+    write(adjacentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "      case 2:\n"
+            + "        class Adj extends Base {\n"
+            + "          @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "        }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(adjacentRoot, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals("other.Base",
+        resolvedDeclaredName(scanner("switch-adjacent", adjacentRoot),
+            file("switch-adjacent", adjacentRoot, "demo.Usage"),
+            "demo.Usage$1Adj", "Base"),
+        "the adjacent `case 2:` label (no break between) caps the"
+            + " local's scope — the occurrence is import-bound");
+
+    // (6) the depth-shielding control: an inner switch's `case` token
+    // sits at depth 1 inside the group and must NEVER cap.
+    Path shieldRoot = root("switch-shield");
+    write(shieldRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        {\n"
+            + "          switch (k) { case 9: break; }\n"
+            + "        }\n"
+            + "        class Shielded extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(shieldRoot, "demo.Usage", "demo.Usage$1Shielded", "Base"),
+        "the nested switch's `case 9` is at brace depth 1 — it never"
+            + " caps; the same-group occurrence stays in the local's"
+            + " scope and abstains");
+
+    // (7) the literal-masking control: a `case`-looking STRING in the
+    // group never caps.
+    Path literalRoot = root("switch-literal");
+    write(literalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        String s = \"case 9:\";\n"
+            + "        class LitLater extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(literalRoot, "demo.Usage", "demo.Usage$1LitLater", "Base"),
+        "a `case` token inside a string literal is masked — never a"
+            + " label; the same-group occurrence stays in scope");
+
+    // (8) the comment-stripping control: a `case`-looking COMMENT in
+    // the group never caps (the mask chain strips comments).
+    Path commentRoot = root("switch-comment");
+    write(commentRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage {\n"
+            + "  void m(int k) {\n"
+            + "    switch (k) {\n"
+            + "      case 1:\n"
+            + "        class Base { }\n"
+            + "        // case 9:\n"
+            + "        class ComLater extends Base { }\n"
+            + "        break;\n"
+            + "      case 2:\n"
+            + "        break;\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(commentRoot, "demo.Usage", "demo.Usage$1ComLater", "Base"),
+        "a `case` token inside a comment is stripped — never a label;"
+            + " the same-group occurrence stays in scope");
+  }
+
+  /**
+   * Cell 47 — #351 item 12 / B3: the cyclic-pair guard before the
+   * enclosing member hit. The walk edge already applies
+   * {@code cyclicPairWithOccurrence} before its member consult (the
+   * 4-before-4b order, the r6-1 receipt); the ENCLOSING edge
+   * ({@code enclosingInheritedScopeType}) did not — a Top { Outer
+   * extends Usage; Usage extends Outer } cycle is error-typed
+   * ("cyclic inheritance involving Top.Outer", the R351-12 receipt),
+   * yet the pre-fix enclosing consult resolved the cyclic superclass
+   * and FABRICATED the inherited-member hit in the adapter channel
+   * (a false DEFINITE binding for a level enclosed by Outer). Post-fix
+   * the guard runs after the superclass resolution and BEFORE
+   * {@code edgeKindPermitsAdmit} and the member consult (mirroring
+   * the walk edge's 539→549 order). Arms 1-2 are the born-green SEAM
+   * regression pins (the walk-edge guard already abstains the direct
+   * pair there — probe-verified pre-fix); arms 3-4 are the
+   * adapter-channel RED flip and its acyclic control.
+   */
+  @Test
+  void enclosingEdgeCyclicGuardPrecedesTheMemberHit() throws IOException {
+    // (1) born-green seam pin: the direct cyclic pair — the walk-edge
+    // guard already abstains (the interleaved consult's inherited(i)
+    // runs levelInheritedVerdict with the guard).
+    Path cyclicRoot = root("enclosing-cyclic");
+    write(cyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage extends Outer {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("enclosing-cyclic", cyclicRoot, "demo.Top$Outer$Deep", "Path")
+            .verdict(),
+        "the cyclic Top{Outer extends Usage; Usage extends Outer} pair"
+            + " is error-typed (R351-12) — the walk-edge guard already"
+            + " abstains the direct pair at the seam (born-green pin)");
+
+    // (2) the acyclic control: Usage does NOT extend back — the
+    // inherited member through Outer is javac-legal and stays
+    // SHADOWED (an over-broad guard would over-decline it).
+    Path acyclicRoot = root("enclosing-acyclic");
+    write(acyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("enclosing-acyclic", acyclicRoot, "demo.Top$Outer$Deep",
+            "Path").verdict(),
+        "the acyclic control: Usage's member Path is legally inherited"
+            + " into Outer's scope — Deep's occurrence stays SHADOWED"
+            + " (the guard must not over-decline legal hierarchies)");
+
+    // (3) RED (adapter channel): the enclosing consult for Deep (an
+    // enclosing level Outer whose superclass is CYCLIC) resolves
+    // Usage over the cycle and fabricates the member hit —
+    // demo.Top$Usage$M over "cyclic inheritance involving Top.Outer".
+    Path adapterCyclicRoot = root("enclosing-cyclic-adapter");
+    write(adapterCyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage extends Outer {\n"
+            + "    class M {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(adapterCyclicRoot, "demo.Top", "demo.Top$Outer$Deep", "M"),
+        "B3 (item 12): the enclosing-edge consult for Deep resolves"
+            + " the CYCLIC superclass (Usage extends Outer, R351-12)"
+            + " and must ABSTAIN before the member hit — the pre-fix"
+            + " tree fabricated the demo.Top$Usage$M binding over the"
+            + " error-typed cycle (a false DEFINITE)");
+
+    // (4) the adapter-channel acyclic control: without the
+    // back-edge the inherited member resolves — the guard must not
+    // over-decline it.
+    Path adapterAcyclicRoot = root("enclosing-acyclic-adapter");
+    write(adapterAcyclicRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage {\n"
+            + "    class M {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals("demo.Top$Usage$M",
+        resolvedDeclaredName(
+            scanner("enclosing-acyclic-adapter", adapterAcyclicRoot),
+            file("enclosing-acyclic-adapter", adapterAcyclicRoot,
+                "demo.Top"),
+            "demo.Top$Outer$Deep", "M"),
+        "the acyclic control: the inherited member"
+            + " demo.Top$Usage$M resolves through Outer's legal"
+            + " superclass into Deep's enclosing scope — the guard"
+            + " must not over-decline it");
+  }
+
+  /**
+   * Cell 48 — #351 item 16 / B5: the compact-file depth-zero shape
+   * (a PRE-FIX FALSE DEFINITE). An implicit-class member at brace
+   * depth 0 passes every top-level filter ({@code isLocalType}
+   * returns false there — the depth-&gt;0 gate), so the WBU scans
+   * that count top-level declarations across files counted it as a
+   * same-package "top-level" Base — but a compact unit's members
+   * have NO simple-name standing in sibling compilation units
+   * (JEP 512; the i16c receipt: "cannot find symbol"). The sweep
+   * wires {@code CompactSourceFileDetection.isCompactUnit} into every
+   * WBU cross-file scan: the namesake/same-package family, the
+   * binary-collision scan, the dotted resolution, the permits-entry
+   * sources, and the qualified-token identity. Arm 1 is the RED flip
+   * (pre-fix the same-package consult HIT the compact member and the
+   * walk PROVEN'd a fabricated hierarchy over it); arm 2 the same-CU
+   * control (the member stays the only same-CU Base — the i16-sameCU
+   * javac receipt: the exclusion is CROSS-FILE only). Both arms run
+   * under the release-25 context (compact units are a Java-25
+   * feature; the cell-22 builder pattern). PROBE CENSUS (the
+   * pre-push fresh-eyes round, run with each gate individually
+   * disabled via a scratch flag-gate): the SAME-PACKAGE gate is
+   * PINNED by arm 1 (reds exactly arm 1 when disabled); the
+   * crossCuBinaryCollision, permitsEntrySources,
+   * qualifiedSupertypeIdentity, and resolveDotted gates are
+   * DEFENSE-IN-DEPTH (51/51 green with each individually disabled;
+   * arm 3 abstains through the prefix-UNKNOWN path: the implicit
+   * class X has no textual declaration, so the static import's
+   * prefix cannot resolve at all).
+   */
+  @Test
+  void compactFileMemberNeverResolvesAcrossFiles() throws Exception {
+    // (1) RED: the unnamed-package pair — the compact X.java member
+    // beside an unnamed-package Usage.java. javac: "cannot find
+    // symbol" (i16c) — no binding exists; the pre-fix tree resolved
+    // X$Base and PROVEN'd over it.
+    Path pairRoot = root("compact-pair");
+    write(pairRoot, "X.java",
+        "void main() {}\n"
+            + "class Base { }\n");
+    write(pairRoot, "Usage.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner pairScanner = release25Scanner(
+        "compact-pair", pairRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(pairScanner,
+                pairScanner.sourceFile("Usage").orElseThrow(), "Usage",
+                pairScanner.sourceFile("Usage").orElseThrow().source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "B5 (item 16): a compact unit's depth-zero member has no"
+            + " package-level standing (JEP 512; i16c: 'cannot find"
+            + " symbol') — the same-package consult must NOT resolve"
+            + " it; the unresolvable superclass abstains the walk"
+            + " (the pre-fix tree hit X$Base and PROVEN'd a"
+            + " fabricated hierarchy)");
+
+    // (2) the same-CU control: ONE compact unit holding main, the
+    // member Base, and the Usage — the member is the only same-CU
+    // Base and STAYS the hit (the i16-sameCU receipt: the exclusion
+    // is cross-file only).
+    Path sameCuRoot = root("compact-samecu");
+    write(sameCuRoot, "X.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "void main() {}\n"
+            + "class Base { }\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner sameCuScanner = release25Scanner(
+        "compact-samecu", sameCuRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(sameCuScanner,
+                sameCuScanner.sourceFile("X").orElseThrow(), "X$Usage",
+                sameCuScanner.sourceFile("X").orElseThrow().source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the same-CU control: the compact unit's OWN member Base is"
+            + " the same-CU superclass (i16-sameCU compiles) — the"
+            + " exclusion never fires same-file; the member-free"
+            + " hierarchy clears and the arm's PROVEN stands");
+
+    // (3) the PACKAGE-UNFILTERED dotted arm (round-1 F11): a PACKAGED
+    // observer static-importing the compact member's dotted render —
+    // javac cannot resolve X.Base at all (the compact member has no
+    // canonical standing, JEP 512); the consult ABSTAINS through the
+    // prefix-UNKNOWN path (the implicit class X has no textual
+    // declaration — no prefix to resolve). PROBE CENSUS (run, each
+    // gate individually disabled): this arm does NOT pin the
+    // resolveDotted compact gate (51/51 with it disabled) — the gate
+    // is defense-in-depth; only the SAME-PACKAGE gate is pinned
+    // (arm 1 reds when it is disabled).
+    Path dottedRoot = root("compact-dotted");
+    write(dottedRoot, "X.java",
+        "void main() {}\n"
+            + "class Base { }\n");
+    write(dottedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import static X.Base;\n"
+            + "public class Usage extends Base {\n"
+            + "}\n");
+    SourceMetadataScanner dottedScanner = release25Scanner(
+        "compact-dotted", dottedRoot);
+    Assertions.assertTrue(
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            dottedScanner,
+            dottedScanner.sourceFile("demo.Usage").orElseThrow(),
+            "demo.Usage", "Base").abstain(),
+        "the package-unfiltered dotted arm: `import static X.Base;`"
+            + " cannot resolve (the compact member has no canonical"
+            + " name, JEP 512 — javac: 'cannot find symbol') — the"
+            + " static-import consult ABSTAINS through the"
+            + " prefix-UNKNOWN path (the implicit class X has no"
+            + " textual declaration); the resolveDotted compact gate"
+            + " is defense-in-depth (probe census: unpinned)");
+  }
+
+  /**
+   * Cell 49 — #351 item 17 / B6: the anonymous-body inherited-member
+   * shadow (a PRE-FIX FALSE DEFINITE). An occurrence inside an
+   * anonymous-class body has the INHERITED members of the anonymous
+   * superclass in scope (JLS 6.4.1; the R351-17 receipt: the
+   * final-top-level control compiles inside the body and fails
+   * outside) — but its owner renders the {@code ANONYMOUS_OWNER}
+   * marker. When the body DECLARES a type, the marker-keyed chain
+   * matches it and the local-class guard already abstains (the
+   * born-green pin, arm 4); when the body declares NOTHING (an
+   * annotated method directly in the body — the RED shape), the
+   * chain matches nothing, the walk collects no abstention, and the
+   * arm PROVENs a fabricated canonical binding (WBR:601-605) where
+   * javac binds the inherited Holder.Base member. The fix
+   * short-circuits the walk on the marker: collect-abstain, skip —
+   * the bit flows through {@code chain.abstained()} into
+   * {@code clauseAbstained} and degrades the arm's PROVEN at
+   * WBR:393-399, and (round-2 finding 1) never walks UNRELATED
+   * anonymous bodies' levels. Arm 2 is the outside-body control;
+   * arm 3 the RECEIPTED over-abstention residual (no member holder:
+   * javac binds the import — the blanket abstain over-declines it;
+   * safe direction, pinned visible).
+   */
+  @Test
+  void anonymousBodyOccurrenceDegradesTheArmProven() throws IOException {
+    // (1) RED: the annotation DIRECTLY in the anonymous body (the
+    // declaring-free shape — the marker-keyed chain matches nothing)
+    // — javac binds the inherited Holder.Base member Path
+    // (R351-17); the pre-fix tree PROVEN'd the jakarta canonical.
+    Path holderRoot = root("anonymous-holder");
+    write(holderRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner holderScanner =
+        scanner("anonymous-holder", holderRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(holderScanner,
+                holderScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                holderScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "B6 (item 17): an occurrence directly in an anonymous-class"
+            + " body carries the ANONYMOUS_OWNER marker — the walk"
+            + " short-circuits collect-abstain and the arm's PROVEN"
+            + " degrades (javac binds the INHERITED Holder.Base member"
+            + " — R351-17, the final-top-level control compiles inside"
+            + " the body and fails outside — never the jakarta"
+            + " canonical; the pre-fix tree PROVEN'd the fabricated"
+            + " binding over the empty marker-keyed chain)");
+
+    // (2) the outside-body control: the SAME extends outside the
+    // body binds the top-level Base (javac-legal) — the member
+    // shadows and the verdict stays SHADOWED (the abstention is not
+    // blanket over the file).
+    Path outsideRoot = root("anonymous-outside");
+    write(outsideRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  class U2 extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner outsideScanner =
+        scanner("anonymous-outside", outsideRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(outsideScanner,
+                outsideScanner.sourceFile("demo.Holder").orElseThrow(),
+                "demo.Usage$U2",
+                outsideScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the outside-body control: the extends binds the TOP-LEVEL"
+            + " demo.Base (javac-legal; the Holder member is out of"
+            + " scope outside the body) — the member shadows and the"
+            + " verdict stays SHADOWED, pre and post");
+
+    // (3) the RECEIPTED over-abstention residual: a holder declaring
+    // NO member Base — the body's inherited scope lacks the member,
+    // so javac binds the jakarta import (PROVEN-correct); the
+    // blanket marker abstain over-declines it to UNPROVABLE. Safe
+    // direction; pinned visible (registered on #264).
+    Path noMemberRoot = root("anonymous-no-member");
+    write(noMemberRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner noMemberScanner =
+        scanner("anonymous-no-member", noMemberRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(noMemberScanner,
+                noMemberScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                noMemberScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the no-member-holder RESIDUAL (receipted, #264): the body's"
+            + " inherited scope lacks a Path member, so javac binds"
+            + " the jakarta import (PROVEN-correct) — the blanket"
+            + " marker abstain over-declines it to UNPROVABLE; the"
+            + " safe direction, pinned visible");
+
+    // (4) the born-green DECLARING pin: the body DECLARES a class —
+    // the marker-keyed chain matches it and the local-class guard
+    // already abstains (pre and post; the short-circuit only makes
+    // the abstention unconditional).
+    Path declaringRoot = root("anonymous-declaring");
+    write(declaringRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Holder {\n"
+            + "  class Base {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Usage {\n"
+            + "  Object o = new Holder() {\n"
+            + "    class U extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  };\n"
+            + "}\n");
+    SourceMetadataScanner declaringScanner =
+        scanner("anonymous-declaring", declaringRoot);
+    // The nested-containment render receipt (the pre-push fresh-eyes
+    // round): the annotation inside U (a type DECLARED in the
+    // anonymous body) renders the MARKER through the scanner's own
+    // computeContainingName — the nested shape cannot bypass the
+    // short-circuit under a demo.Usage$1$U-style render.
+    SourceMetadataScannerState.SourceFile declaringFile =
+        declaringScanner.sourceFile("demo.Holder").orElseThrow();
+    int annotationOffset = declaringFile.source().indexOf("@Path");
+    Assertions.assertEquals(
+        SourceMetadataScanner.ANONYMOUS_OWNER,
+        SourceMetadataScannerTextLayer16.computeContainingName(
+            declaringFile, annotationOffset).name(),
+        "the nested-containment receipt: an occurrence inside a type"
+            + " declared in the anonymous body renders the MARKER"
+            + " (the anonymous range covers every offset inside it —"
+            + " TextLayer16:82-91 fires before the declared-containment"
+            + " branch), never a bypassing render");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(declaringScanner,
+                declaringScanner.sourceFile("demo.Holder").orElseThrow(),
+                SourceMetadataScanner.ANONYMOUS_OWNER,
+                declaringScanner.sourceFile("demo.Holder").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the declaring shape: the marker-keyed chain matches the"
+            + " body-declared U and the local-class guard abstains"
+            + " (born-green pin — the short-circuit makes the"
+            + " abstention unconditional, never walking unrelated"
+            + " bodies' levels)");
+  }
+
+  /**
+   * Cell 50 — #351 item 19 / B8: the compact-unit block-local shadow
+   * at the same-CU rung. In a compact unit
+   * ({@code void main(){ class Base{} class Usage extends Base{} }
+   * class Base{}}), the block-local Base is IN SCOPE at the
+   * occurrence and shadows the implicit-class member (JLS 6.4.1; the
+   * i19b receipt: compiles — the local wins; the no-local control
+   * binds the member, i19c: "cannot inherit from final X.Base").
+   * The local occurrence's chain is SIZE ONE (the implicit class has
+   * no declaration), so the band guards — which need an enclosing
+   * level — never run, and the pre-fix same-CU rung counted the
+   * depth-zero member as the top-level match (the wrong selection).
+   * The fix: before the rung's hit, a block-local of the spelling
+   * whose immediately enclosing block still contains the occurrence
+   * (the innermostEnclosingBlock discipline, generalized beyond the
+   * band form; the B2 switch-group cap composes) ⇒ ABSTAIN. Arm 1 is
+   * the RED flip (adapter channel); arm 2 the no-local control (the
+   * member hit stands). Java-25 context (the cell-48 builder).
+   */
+  @Test
+  void compactBlockLocalShadowAbstainsTheRungHit() throws Exception {
+    // (1) RED: the block-local Base shadows the implicit-class
+    // member — the rung must abstain, never bind X$Base.
+    Path localRoot = root("compact-block-local");
+    write(localRoot, "X.java",
+        "void main() {\n"
+            + "  class Base { }\n"
+            + "  class Usage extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base { }\n");
+    SourceMetadataScanner localScanner =
+        release25Scanner("compact-block-local", localRoot);
+    Assertions.assertTrue(
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            localScanner,
+            localScanner.sourceFile("X").orElseThrow(),
+            "X$1Usage", "Base").abstain(),
+        "B8 (item 19): the block-local Base is IN SCOPE at the local"
+            + " Usage's extends clause (JLS 6.4.1; i19b: compiles — the"
+            + " local wins) — the size-one chain never reaches the"
+            + " band guards, so the rung itself must abstain over the"
+            + " in-scope block-local, never bind the depth-zero"
+            + " member X$Base (the pre-fix wrong selection)");
+
+    // (2) the no-local control: without the block-local, the member
+    // is the same-CU superclass (i19c analog: javac binds X.Base) —
+    // the rung's hit stands.
+    Path noLocalRoot = root("compact-no-local");
+    write(noLocalRoot, "X.java",
+        "void main() {\n"
+            + "  class Usage extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base { }\n");
+    SourceMetadataScanner noLocalScanner =
+        release25Scanner("compact-no-local", noLocalRoot);
+    Assertions.assertEquals("X$Base",
+        resolvedDeclaredName(noLocalScanner,
+            noLocalScanner.sourceFile("X").orElseThrow(),
+            "X$1Usage", "Base"),
+        "the no-local control: the implicit-class member X$Base is"
+            + " the same-CU superclass (javac binds X.Base) — the"
+            + " rung's hit stands, pre and post");
+  }
+
+  /** The release-25 scanner of the cell-22 builder pattern. */
+  private SourceMetadataScanner release25Scanner(String id, Path sourceRoot)
+      throws Exception {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id)
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-363-" + id)
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(id + "/absent"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  /**
+   * Cell 51 — #351 item 20 / B9: the literal-$ render collision. The
+   * collision class: a local's {@code $}-ordinal render colliding
+   * with a literal-{@code $} top-level name
+   * ({@code class Top$1L} beside a local {@code L} in Top — the
+   * R351-15 family; javac renames the local's binary, so the pair is
+   * LEGAL, the round-6 probe). The retargeted readers themselves are
+   * DEFENSE-IN-DEPTH (probe-verified behavior-identical on reachable
+   * inputs: every caller null-checks the chain first). The seam arm
+   * is the RED FLIP of the B9 AMBIGUOUS-bit fallback suppression:
+   * the pre-fix post-loop fallback member consult
+   * (memberTypeShadowsImportFor) is render-keyed and minted a
+   * definite SHADOWED over the top-level Top$1L's member at a site
+   * inside the unrelated local L (RED receipt, e698b5bb: expected
+   * UNPROVABLE but was SHADOWED); with the AMBIGUOUS bit only the
+   * render-keyed member lookup is suppressed (CodeRabbit round 1 on
+   * #369: the explicit-import arm stays reachable so its PROVEN
+   * degrades before the same-package rungs — the cross-file
+   * namesake arm pins that precedence) and the render-independent
+   * rungs answer.
+   * The adapter arm pins the resolution ladder's own null-chain
+   * abstention over the ambiguous occurrence level.
+   */
+  @Test
+  void literalDollarRenderCollisionAbstainsEverywhere() throws IOException {
+    Path root = root("render-collision");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n");
+    // The seam channel: the ambiguous render ("demo.Top$1L" matches
+    // BOTH the local L and the literal-$ top-level) collects the
+    // abstention through the null-chain edge — pre and post.
+    SourceMetadataScanner collisionScanner = scanner("render-collision",
+        root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(collisionScanner,
+                collisionScanner.sourceFile("demo.Top").orElseThrow(),
+                "demo.Top$1L",
+                collisionScanner.sourceFile("demo.Top").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the literal-$ render collision (R351-15 family, LEGAL Java —"
+            + " javac renames the local's binary) is AMBIGUOUS: the"
+            + " AMBIGUOUS bit suppresses the render-keyed fallback"
+            + " member consult (the pre-fix wrong-declaration SHADOWED"
+            + " over the unrelated top-level Top$1L's member — the"
+            + " e698b5bb RED receipt) and the collected abstention"
+            + " degrades the arm's PROVEN — never a definite over the"
+            + " collision");
+    // The adapter channel: resolving the local's extends spelling
+    // also abstains over the ambiguous occurrence level.
+    Assertions.assertTrue(
+        abstains(root, "demo.Top", "demo.Top$1L", "Base"),
+        "the adapter channel: the ambiguous occurrence level"
+            + " abstains — never a first-match header's fabricated"
+            + " clear over the collision");
+
+    // The CROSS-FILE NAMESAKE regression arm (CodeRabbit round 1 on
+    // #369, comment 4996330679): a separate same-package file
+    // declaring demo.Path beside the EXPLICIT canonical import. The
+    // ambiguous-owner suppression must skip ONLY the render-keyed
+    // member lookup — the explicit-import arm still runs and its
+    // PROVEN degrades through clauseAbstained to UNPROVABLE BEFORE
+    // the same-package rung can mint a definite SHADOWED over the
+    // import (JLS 6.4.1: a same-package type ranks BELOW a
+    // single-type import — the pre-suppression tree answered
+    // UNPROVABLE; the whole-call suppression answered SHADOWED, the
+    // fabricated definite this arm pins).
+    Path namesakeRoot = root("render-collision-namesake");
+    write(namesakeRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n");
+    write(namesakeRoot, "demo/Path.java",
+        "package demo;\n"
+            + "public class Path {\n"
+            + "}\n");
+    SourceMetadataScanner namesakeScanner = scanner(
+        "render-collision-namesake", namesakeRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(namesakeScanner,
+                namesakeScanner.sourceFile("demo.Top").orElseThrow(),
+                "demo.Top$1L",
+                namesakeScanner.sourceFile("demo.Top").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the cross-file namesake arm: the EXPLICIT canonical import's"
+            + " tentative PROVEN degrades over the ambiguous owner"
+            + " (UNPROVABLE, the pre-suppression answer) — the"
+            + " same-package demo.Path namesake must NOT replace it"
+            + " with a definite SHADOWED (JLS 6.4.1: same-package"
+            + " types rank below single-type imports)");
   }
 }
