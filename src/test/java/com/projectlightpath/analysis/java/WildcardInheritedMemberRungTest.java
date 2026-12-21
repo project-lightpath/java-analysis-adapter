@@ -106,6 +106,44 @@ final class WildcardInheritedMemberRungTest {
         simpleName, registryCanonicals(simpleName));
   }
 
+  /**
+   * The seam with planted application classes (the round-7 R7-4
+   * fold, the Q10d seamBinary pattern): the qualified-superclass
+   * arm's classfile is PRESENT, so the binary probe runs and
+   * abstains present-but-unenumerable — the description the cell
+   * always carried.
+   */
+  private WildcardBindingResolution.Adjudication seamBinary(String id,
+      Path sourceRoot, Path applicationClasses, String owner,
+      boolean inheritedHeaderScoped, String simpleName) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-319-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(applicationClasses)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile(owner).orElseThrow();
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, owner, file.source(), false,
+            inheritedHeaderScoped, null),
+        simpleName, registryCanonicals(simpleName));
+  }
+
   /** The registry canonical set for one simple name's method-value row. */
   private static Set<String> registryCanonicals(String simpleName) {
     return AnnotationSurfaceRegistry.canonicalSet(
@@ -385,11 +423,22 @@ final class WildcardInheritedMemberRungTest {
             + " noneOf arm abstains, never a fabricated clear");
 
     Path qualifiedRoot = root("qualified-superclass");
+    // The round-7 R7-4 fold (thread 5001444541): the classfile is
+    // PLANTED — the superclass is present-but-unenumerable (the
+    // description this cell always carried), the binary probe
+    // runs and abstains; the absent-classfile shape was a
+    // different (also-UNPROVABLE) arm the description never
+    // claimed.
+    Path qualifiedClasses =
+        temp.resolve("qualified-superclass/classes");
+    Files.createDirectories(qualifiedClasses.resolve("some/binary"));
+    Files.writeString(
+        qualifiedClasses.resolve("some/binary/Only.class"), "stub");
     write(qualifiedRoot, "demo/Usage.java",
         usageWithImport("Usage extends some.binary.Only"));
     WildcardBindingResolution.Adjudication qualified =
-        seam("qualified-superclass", qualifiedRoot, "demo.Usage",
-            false, "Path");
+        seamBinary("qualified-superclass", qualifiedRoot,
+            qualifiedClasses, "demo.Usage", false, "Path");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         qualified.verdict(),

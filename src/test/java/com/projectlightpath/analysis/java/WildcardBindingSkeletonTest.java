@@ -782,6 +782,44 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6h (RED, the round-7 thread 5001444480): a QUALIFIED
+   * FOREIGN nested spelling — `@PathGroup(@PathGroup.Path("/ignored"))`
+   * — the nested occurrence's text starts with `@Path` but its
+   * parsed TYPE (`PathGroup.Path`) is not the row name; the
+   * nested check must compare the parsed type (annotationType),
+   * never the raw prefix, so the DIRECT `@Path("/items")` beside
+   * it keeps the PROVEN trust (the trust loop never collects the
+   * qualified foreign occurrence's value — nothing is lost).
+   */
+  @Test
+  void foreignQualifiedNestedValueDoesNotDeclineTheRow()
+      throws IOException {
+    Path root = root("nested-foreign-qualified");
+    write(root, "wrapgroup/PathGroup.java",
+        "package wrapgroup;\n"
+        + "public @interface PathGroup {\n"
+        + "  @interface Path { String value() default \"\"; }\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "import wrapgroup.PathGroup;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\")"
+        + " @PathGroup(@PathGroup.Path(\"/ignored\"))"
+        + " @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a qualified foreign nested value never declines the row:"
+            + " the direct wildcard-bound @Path keeps the PROVEN"
+            + " trust (the round-7 annotationType narrowing)");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker

@@ -748,6 +748,32 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * Q5d (RED, the round-7 thread 5001444511's sibling thread
+   * 5001444513): a MISSING MEMBER of a RESOLVED type prefix —
+   * `other.Outer` is a declared type, `other.Outer.Missing` has
+   * no declaration; javac ground truth (probed): "cannot find
+   * symbol" at the extends site (a member-miss, JLS 6.5 — never
+   * a package miss, whose oracle is "package ... does not
+   * exist"). The adapter must ABSTAIN, never mint the noneOf
+   * provable absence the M2 callers trust (PLAN-321 §23.2).
+   */
+  @Test
+  void missingMemberOfResolvedPrefixAbstains() throws IOException {
+    Path root = root("q5-missing-member");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends other.Outer.Missing {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q5-missing-member", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "other.Outer.Missing");
+  }
+
+  /**
    * Q5c (RED, the round-6 thread 4996439511): the DUPLICATE
    * INTERMEDIATE QUALIFIER — two sources declaring `other.Outer`,
    * one carrying the nested `Base`; the full-spelling match is
