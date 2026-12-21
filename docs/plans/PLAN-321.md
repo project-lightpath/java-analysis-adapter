@@ -3155,3 +3155,106 @@ at the new head re-reports fresh.
    `import Outer.Inner.*;` cell (the unnamed-package Outer with
    nested Inner.Head) — abstains through the same strengthened
    gate.
+
+## 29. The CodeRabbit ROUND 13 on PR #367 — the three-finding resolution plan (at 772a6ef3)
+
+Three Minors (reviewed at 03bef718; none covered by the
+round-12.5 strengthening).
+
+### 29.1 R13-1 (thread 5009206388 — the Unicode-escaped annotation head)
+
+SPEC (verbatim): "Java translates \u0040 to @ before lexing ...
+The guard does not match the escaped head, so the scanner trusts
+/leak as the class path ... Decline the row when the annotation
+block contains a Unicode escape for @, that is \u0040 with any
+number of u characters. Return null from the same branch, so the
+existing abstention marker applies. Add a test for the escaped
+spelling."
+
+FIX: both wrapper-value seams (ladderTrustedArguments and
+ladderAmbiguityEvidence — the trust/marker pair must agree) gain
+the escape sentinel: a rawBlock containing the regex
+`\\\\u+0040` (any number of u's — JLS 3.3) ⇒ the row declines
+with the marker (a new fact-level reason
+unicode_escaped_annotation_head). The whole-block sentinel is
+deliberately conservative: an escaped @ anywhere in the block
+makes the annotation grammar untrustworthy at the text layer
+(the same class as the javac-parse migration residual, #264).
+PROBES: RED cell — the bot exact fixture (the escaped
+\u0040WrapPath(@Path("/leak")) class header): the row declines
+with the marker (RED at 772a6ef3: /leak trusted, no marker).
+Controls: the four leak cells, cell 6f, the escape-free cells
+unchanged. The JLS 3.3 receipt: javac 17 probed.
+
+### 29.2 R13-2 (thread 5009206408 — the one-segment type prefix skipped)
+
+SPEC (verbatim): "For an unnamed-package public class a { public
+@interface Path {} }, a named-package file can contain import
+a.*; ... That import is invalid: an imported type must belong to
+a named package ... Resolve the prefix before treating a
+one-segment name as package-only. If it resolves to an
+unnamed-package type, retain abstention evidence. Keep an
+ordinary package import such as import p.*; eligible."
+
+FIX: the one-segment skip at typeOnDemandSupplierReasons:1248
+gains the resolution — a one-segment prefix that RESOLVES as a
+type whose file is BLANK-package ⇒ the reason
+on_demand_type_supplier:<prefix> (the import line is invalid,
+the javac oracle "an imported type must belong to a named
+package" — the round-12.5 oracle family); a one-segment prefix
+resolving as a PACKAGED type ⇒ the type-supplier consult owns it
+(the R13-2 fold: the skip was the residual of the pre-T-6
+"package form" comment — a one-segment TYPE was never package
+content); a one-segment prefix resolving NOWHERE ⇒ the package
+consult's (skip, as today). The package supplier's own skip
+(:1421-1423) unchanged — the type-supplier reason covers the
+shape.
+
+PROBES: RED cell — the bot exact fixture (the unnamed-package
+a with the nested @interface Path, import a.*; + the canonical
+wildcard + a simple @Path): UNPROVABLE with the reason (RED at
+772a6ef3: PROVEN_CANONICAL). Controls: the ordinary
+import p.*; cells unchanged; the round-12 blank-package cells
+unchanged.
+
+### 29.3 R13-3 (thread 5009206418 — the qualified back edge and the cycle guard) — HEAVY LIFT, THE OPEN DESIGN
+
+SPEC (verbatim): "For a same-file cycle such as class A extends
+p.B and class B extends p.A, the cycle guard does not abstain.
+The back-edge name p.A never equals the occurrence's simple name
+A ... The cycle check should compare the resolved declaration of
+each back-edge name with the occurrence declaration, not the raw
+token. Abstaining on any unresolved qualified back edge is
+another option, but it also removes verdicts for valid qualified
+hierarchies. The choice is open."
+
+FIX (the design decision, made per the adapter's own doctrine —
+abstention over fabrication when identity cannot be established
+cheaply): the guard's name-matched pre-check GAINS the qualified
+back-edge resolution — a back-edge name containing a DOT is
+RESOLVED through resolveDottedResolution; a resolution whose
+declaration sits in the same physical file AND whose
+declarationStart equals the occurrence declaration's start ⇒
+CYCLIC (the identity comparison the bot names); an ABSTAINING
+resolution (ambiguous/unresolvable) ⇒ CYCLIC (fail-closed — a
+qualified back edge that cannot be identity-resolved is the
+undeterminable state); a resolution to a DIFFERENT declaration ⇒
+not-cyclic (the valid qualified hierarchy keeps its verdict).
+The raw-token pre-check stays as the fast path; the resolution
+runs only for qualified names (bounded, same-file).
+
+PROBES: RED cell — the bot's exact cycle (A extends p.B, B
+extends p.A in one file, the Path member in B): UNPROVABLE (RED
+at 772a6ef3: SHADOWED). Control — the valid qualified hierarchy
+(A extends p.B, B extends q.C, the member in C... simplified:
+B extends p.C with C real): the verdict unchanged. javac oracle:
+the cyclic pair errors ("cyclic inheritance" — the r11-8
+receipt's own family).
+
+### 29.4 Execution order (TDD)
+
+1. RED: the three cells — RED at 772a6ef3.
+2. GREEN: the escape sentinel; the one-segment resolution; the
+   qualified back-edge identity.
+3. Gates, push, three inline replies (≥65 s apart),
+   @coderabbitai full review, the watch re-armed.
