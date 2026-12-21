@@ -1088,6 +1088,90 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q13b-cr10 (RED, the round-10 thread 5004770248): the BARE
+   * MARKER followed by whitespace and a declaration —
+   * `@Path` + newline + `public String call()` — the round-9
+   * whitespace skip moved the identifier-part test onto the
+   * post-skip char, rejecting the marker occurrence as a prefix
+   * namesake (a FALSE DEFINITE over a shadowed site). The
+   * two-stage boundary: the identifier test on the DIRECT char,
+   * the whitespace skip only for the dot check.
+   */
+  @Test
+  void bareMarkerFollowedByDeclarationFiresTheSensor()
+      throws IOException {
+    Path root = root("q13b-marker-newline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    class Path { }\n"
+            + "    @Path\n"
+            + "    public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q13b-marker-newline", root).verdict(),
+        "a bare marker annotation followed by whitespace and a"
+            + " declaration is a SIMPLE occurrence — the sensor"
+            + " fires over the shadowed site (the two-stage"
+            + " boundary)");
+  }
+
+  /**
+   * Q-cr10 (RED, the round-10 thread 5004770234, the guard
+   * seam): the AMBIGUOUS OWNER render — the local L renders
+   * `p.Holder$1L` (the first local's ordinal) colliding with the
+   * literal-`$` top-level, AND L declares a member class `C`
+   * rendering `p.Holder$1L$C` (the owner name now ambiguous);
+   * the top-level's own `Produces` member must STILL shadow at
+   * the real `C` (the identity-based owner check, never the
+   * count).
+   */
+  @Test
+  void ambiguousOwnerRenderKeepsTheLegitimateShadow()
+      throws IOException {
+    Path root = root("q-cr10-owner-identity");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public class C { }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Holder$1L {\n"
+            + "  public @interface Produces { }\n"
+            + "  public class C {\n"
+            + "    public void m() { }\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q-cr10-owner-identity", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("p.Holder").orElseThrow();
+    Assertions.assertTrue(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Produces", "p.Holder$1L$C"),
+        "the top-level's own Produces member shadows at the real C"
+            + " — the identity-based owner check, never the render"
+            + " count");
+    Assertions.assertTrue(
+        SourceMetadataScannerTextLayer12
+            .memberTypeShadowsImportForHeader(
+                file, "Produces", "p.Holder$1L$C"),
+        "the header variant keeps the same identity-based check");
+    Assertions.assertFalse(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Path", "p.Holder$1L$C"),
+        "the round-9 collision control: no Path member anywhere —"
+            + " no shadow");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —

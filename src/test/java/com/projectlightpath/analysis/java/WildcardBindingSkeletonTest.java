@@ -968,6 +968,41 @@ final class WildcardBindingSkeletonTest {
    */
 
   /**
+   * Cell 6o (RED, the round-10 thread 5004770223): the EXPLICIT
+   * single-type import — `import jakarta.ws.rs.Path;` binds the
+   * occurrence definitely (JLS 6.4.1); the nested-wrapper marker
+   * branch fires the WILDCARD-ambiguity label over a definite
+   * binding. The marker must stay EMPTY for the explicit
+   * provenance (ladderTrustedArguments still declines the row —
+   * the wrapper value is never trusted under either provenance;
+   * the canonical-channel handling of the nested value is the
+   * #262 residual family).
+   */
+  @Test
+  void explicitImportNestedWrapperCarriesNoMarker()
+      throws IOException {
+    Path root = root("leak-explicit-import");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "@jakarta.ws.rs.Path(\"/api\")"
+        + " @WrapPath(@Path(\"/leak\")) public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the wildcard-ambiguity label never fires over an"
+            + " explicit-import definite binding (the round-10"
+            + " wildcard-bound condition)");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker
