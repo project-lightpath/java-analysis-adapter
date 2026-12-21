@@ -190,4 +190,15 @@ Derived additions (spec-derived, one contract each):
 - h55c pins the REAL substitution helper after finding 3:
   `MavenEvidenceRequests.fillTokens` widened private→package-private
   (visibility-only, plan-sanctioned by this section).
+- CodeRabbit round (PR #378, head 009daca4): 2 findings, both verified
+  valid and fixed RED-first — thread 5009467010 (MAJOR, false-DEFINITE:
+  an inherited protected producer missed by the leaf-only lookup fell
+  back to the runtime product class and fabricated a row inside the
+  gate) and thread 5009467002 (Minor: a generic-interface producer's
+  bridge method marked the single producer ambiguous). RED 60289e43
+  (h52c/h52d both fail as raised), GREEN 5a65843c (hierarchy walk,
+  most-specific-per-signature with override shadowing; bridge/synthetic
+  excluded in every loop). Gates green on 5a65843c: adapter-test zero
+  failures, java-lint zero findings. Inline replies with receipts on
+  both threads; resolution left to the owner. The lane is now 41 cells.
 
