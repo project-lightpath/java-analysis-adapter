@@ -178,8 +178,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6478ef545f2ee7e8beb8004ac8076ec44bc365e31d9211780324969cd49131a8",
-        "rationale": "#321 round-12 fold refresh: qualifiedSpellingResolution's cyclomatic complexity (44, was the round-7 fold's 42) — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..11 folds, and the round-12 R1-8 blank-package gate at the (b) candidate stage; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
+        "fingerprint": "1a33a12e0c1852b03ce530f2ef2ad8f74d486c66f807011c735f2bf75437b957",
+        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's cyclomatic complexity — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..12 folds, and the strengthened unconditional blank-package gate; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
       },
       {
         "classification": "maintainability",
@@ -198,8 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2e1dfbb9a146a83a77f8136e00d10ef76fc6d241dca0162e84485f9d820ecb09",
-        "rationale": "#321 round-12 fold refresh: qualifiedSpellingResolution's cognitive complexity (69, was the round-11 fold's 66) — the JLS 6.5.2 stage ladder with the round-12 R1-8 blank-package gate at the (b) candidate stage; the same shape as the cyclomatic entry."
+        "fingerprint": "aa54bfc01ed88f8e054ec5366068461a0f70f7a6b609c0d0b934b00d1002a180",
+        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's cognitive complexity — the JLS 6.5.2 stage ladder with the strengthened unconditional blank-package gate at the (b) candidate stage (the plan-review javac oracle fold); the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",
@@ -208,8 +208,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "681e513bb856da650edb23b4188e66aacb44fafaf7b5c3396fbefd112969feee",
-        "rationale": "#321 round-12 fold refresh: qualifiedSpellingResolution's NPath — the JLS 6.5.2 stage ladder's composition matrix with the (a) head health/accessibility gates, the (c) missing-member gate, and the round-12 (b) blank-package gate; the interaction-matrix shape (the T-5 receipt: the cells pin every branch — the extends-arm cells plus the round-5..12 gate families)."
+        "fingerprint": "a634b1480848b190c2a75c33adf00b1f5d43068507e58f9f1838185d77e6cfb9",
+        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's NPath — the JLS 6.5.2 stage ladder's composition matrix with the (a) head health/accessibility gates, the (c) missing-member gate, and the strengthened unconditional (b) blank-package gate; the interaction-matrix shape (the T-5 receipt: the cells pin every branch — the extends-arm cells plus the round-5..12.5 gate families)."
       },
       {
         "classification": "maintainability",
@@ -228,13 +228,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "dc021a708ce26626dc350eea68ac78687d0c49ec16526ae681c1e8b0bfb9ffcc",
-        "rationale": "#321 round-12 fold refresh: the WBU class-CC entry (715, highest method 44, was the round-11 fold's 713) — the round-12 blank-package gate joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "fingerprint": "d15d250fa932127bdd675636094e5179e95dcca7383981d26a6dd5bee180f3f3",
+        "rationale": "#321 round-12.5 fold refresh: the WBU class-CC entry — the strengthened unconditional blank-package gate joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "57db2e20676c65dd882743b57686840ff9759cab4f9a726b4a5868b74c89df9e",
-        "rationale": "#321 round-12 fold refresh: the WBU GodClass entry (WMC=715, ATFD=51, was the round-11 fold's 713) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-12 blank-package gate at the (b) candidate stage joined the class total (same fold as the class-CC entry)."
+        "fingerprint": "9106a8f64c3e74ba765d66d01eb2b05a49631082d7501b25312e847b404fb726",
+        "rationale": "#321 round-12.5 fold refresh: the WBU GodClass entry — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the strengthened unconditional blank-package gate joined the class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",

@@ -881,6 +881,65 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * R12.5a (RED, the §28.5 strengthening): the BLANK-OCCURRENCE
+   * mirror — `import a.*;` is illegal from ANY occurrence package
+   * (javac 17.0.21.1+2: "package a does not exist", exit 1, from a
+   * default-package CU too — an on-demand import can never legally
+   * name an unnamed-package type); the strengthened (b) gate
+   * abstains UNCONDITIONALLY on a blank-package candidate.
+   */
+  @Test
+  void blankPackageOnDemandFromDefaultOccurrenceAbstains()
+      throws IOException {
+    Path root = root("r125-blank-default-occurrence");
+    write(root, "a.java",
+        "public class a {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "Usage.java",
+        "import a.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("r125-blank-default-occurrence", root);
+    abstains(scanner, file(scanner, "Usage"), "Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * R12.5b (pin, the bot's dotted-prefix shape): `import
+   * Outer.Inner.*;` naming an unnamed-package type — the prefix
+   * resolution finds the member, the (b) candidate consult reaches
+   * the blank-package candidate, and the strengthened gate
+   * abstains (the same javac oracle: the import line errors).
+   */
+  @Test
+  void blankPackageDottedPrefixOnDemandAbstains() throws IOException {
+    Path root = root("r125-blank-dotted-prefix");
+    write(root, "Outer.java",
+        "public class Outer {\n"
+            + "  public static class Inner {\n"
+            + "    public static class Head {\n"
+            + "      public static class Tail {\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import Outer.Inner.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("r125-blank-dotted-prefix", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
    * Q5c (RED, the round-6 thread 4996439511): the DUPLICATE
    * INTERMEDIATE QUALIFIER — two sources declaring `other.Outer`,
    * one carrying the nested `Base`; the full-spelling match is

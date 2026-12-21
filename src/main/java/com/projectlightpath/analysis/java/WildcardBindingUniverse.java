@@ -1183,7 +1183,11 @@ final class WildcardBindingUniverse {
    * {@link #resolveDottedResolution} — duplicates (within OR
    * across packages) abstain BEFORE any binary consult (R21-5); a
    * unique candidate passes the accessibility gate (the P-k22
-   * discipline, per-candidate fail-closed per the R3-7 receipt); a
+   * discipline, per-candidate fail-closed per the R3-7 receipt;
+   * since the round-12 R12-1 fold a BLANK-PACKAGE candidate
+   * abstains UNCONDITIONALLY — an on-demand import can never
+   * legally name an unnamed-package type, the javac oracle
+   * "package a does not exist" from any occurrence package); a
    * declared-binary-only head abstains
    * PRESENT-BUT-UNENUMERABLE; an UNREADABLE probe abstains
    * (R10-7 — never prove). (c) the PACKAGE reading (a TYPE head
@@ -1426,16 +1430,20 @@ final class WildcardBindingUniverse {
       // abstains where javac binds the accessible one — PLAN-321
       // §6).
       ResolvedType candidate = candidates.get(0);
-      // The CodeRabbit round-12 R12-1 fold (thread 5008593755):
-      // the R1-8 blank-package visibility gate — a candidate
-      // declared in the UNNAMED package is invisible from a
-      // packaged CU (javac: "package a does not exist"); its
-      // dotted form (a.Head) masquerades as a package-qualified
-      // candidate under `import a.*;` — ABSTAIN, never the
-      // definite tail-walked HIT (the same oracle as the (c)
-      // stage's R1-8 gate).
-      if (candidate.file().packageName().isBlank()
-          && !file.packageName().isBlank()) {
+      // The CodeRabbit round-12 R12-1 fold (thread 5008593755),
+      // STRENGTHENED by the §28.5 amendment (the plan-review
+      // javac oracle): a candidate declared in the UNNAMED
+      // package can NEVER be legally named by an on-demand
+      // import — from ANY occurrence package (javac 17.0.21.1+2:
+      // "package a does not exist", exit 1, from a default-package
+      // CU too); its dotted form (a.Head) masquerades as a
+      // package-qualified candidate under `import a.*;` —
+      // ABSTAIN UNCONDITIONALLY on the blank-package candidate,
+      // never the definite tail-walked HIT (the same oracle as
+      // the (c) stage's R1-8 gate; the (c) shape differs — a
+      // same-package qualified name there involves NO import
+      // line, which is why that gate stays conditional).
+      if (candidate.file().packageName().isBlank()) {
         return TypeResolution.abstainOf();
       }
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
