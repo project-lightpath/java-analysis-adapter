@@ -851,6 +851,62 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6j (RED, the round-9 thread 5003807124): the malformed
+   * STATIC WILDCARD — `import static.other.*;` (`static` is a
+   * reserved keyword, never a package; javac errors the CU) — the
+   * on-demand extractor accepts `static.other` as a package, and
+   * the malformed-static patterns match only the `;`-terminated
+   * single-type forms, so the reason slot stays empty and the
+   * rung-8 baseline PROVENs an error-typed file. The third
+   * pattern records the reason; the gate abstains.
+   */
+  @Test
+  void malformedStaticWildcardImportAbstains() throws IOException {
+    Path root = root("malformed-static-wildcard");
+    write(root, "demo/Usage.java",
+        usage("import static.other.*;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(
+        routeDiagnostics(facts, CALLEE)
+            .contains("malformed_static_import:"),
+        "the malformed static wildcard import records its reason —"
+            + " `static` is a keyword, never a package");
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the rung-8 baseline abstains over the error-typed file");
+  }
+
+  /**
+   * Cell 6k (RED, the round-9 thread 5003807152): the SPACED
+   * qualified namesake — `@Path . Marker` (whitespace before the
+   * qualification dot; JLS 3: whitespace does not change the
+   * qualified name) — the round-8 dot exclusion reads
+   * charAt(after) directly and the space slips past; the sensor
+   * must inspect the next NON-WHITESPACE token.
+   */
+  @Test
+  void spacedQualifiedNamesakeInBodyDoesNotBlockProven()
+      throws IOException {
+    Path root = root("body-spaced-qualified-namesake");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r) {\n"
+        + "    class Path { @interface Marker { } }\n"
+        + "    @Path . Marker String value = \"\";\n"
+        + "    return value;\n"
+        + "  }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the spaced qualified namesake never blocks the rung-8"
+            + " PROVEN — the next non-whitespace token is the"
+            + " qualification dot");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker
