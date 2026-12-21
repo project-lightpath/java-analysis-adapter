@@ -2055,6 +2055,203 @@ The inline reply quotes 2e8fcc91 and the cell name; no code change.
    five inline replies (≥65 s apart, quoting the pushed hash),
    `@coderabbitai full review`, and the PR watch re-armed.
 
+## 22. The CodeRabbit ROUND 6 on PR #367 — the three-finding resolution plan (at a9dff5b5)
+
+The bot's third CHANGES_REQUESTED pass, three Minors, all
+verified against the code at a9dff5b5 and probed against javac
+17.0.21.1+2 ground truth (scratch, /tmp, uncommitted).
+
+### 22.1 R6-1 (thread 4996439504, MINOR — foreign qualified wrappers hide nested @Path values)
+
+SPEC (verbatim): "`simpleOccurrenceNestedInWrapperValue` skips
+every occurrence whose name ends in `.Path`. That includes foreign
+wrappers, not only the row's own canonical spellings. With `import
+jakarta.ws.rs.*`, a block such as this one triggers the defect:
+`@other.Path(@Path("/leak"))`. The outer `other.Path` is skipped,
+so its argument list is never scanned, and the predicate returns
+false. `ladderTrustedArguments` then collects the inner `@Path`
+arguments (`"/leak"`) as trusted route arguments. ... Limit the
+exclusion to the row's own spellings: the simple `name` and the
+canonical qualified names in `AnnotationSurfaceRegistry
+.canonicalSet(row)`. Pass that set into the predicate from both
+call sites (`AnnotationSurfaceWildcard.java:122` and `:181`).
+Foreign qualified wrappers are then scanned, and the existing
+marker path declines the row. Direct `@Path` and canonical
+`@jakarta.ws.rs.Path` annotations keep their current trust."
+
+VERIFIED at TextLayer09:90-93 — the skip is
+`fullName.equals(name) || fullName.endsWith("." + name)`, so
+`other.Path` (endsWith ".Path", NOT canonical) is skipped as a
+wrapper. Valid.
+
+FIX: the predicate gains the canonical set —
+`simpleOccurrenceNestedInWrapperValue(String block, String name,
+Set<String> canonicalFqns)`; the skip becomes
+`fullName.equals(name) || canonicalFqns.contains(fullName)`
+(the row's simple spelling + the registry's canonical FQNs; the
+bot's exact rule). Both call sites (ladderTrustedArguments,
+ladderAmbiguityEvidence) pass
+`AnnotationSurfaceRegistry.canonicalSet(row)`.
+
+SIBLING SWEEP: the endsWith filter inside `annotationOccurrences`
+(TextLayer09:37-38) is the row-occurrence ACCEPT filter — it must
+keep accepting qualified spellings of the row's name (simple or
+not) so the trust loop still collects them; only the PREDICATE's
+wrapper-skip narrows. The two call sites are the only consumers.
+The canonical-parity spellings (jakarta + javax) are both in
+canonicalSet → both skipped as wrappers (the parity pair is the
+row's own). The QUALIFIED nested spelling inside a foreign
+wrapper (`@other.Path(@jakarta.ws.rs.Path("/leak"))`) stays the
+#262 residual — the nested scan flags SIMPLE spellings only
+(unchanged).
+
+PROBES: RED cell `foreignQualifiedWrapperLeakDeclines` —
+`other/Path.java` declares `public @interface Path { Path value();
+}` (a foreign wrapper whose simple name IS the row name), the
+usage block `@other.Path(@Path("/leak"))` under
+`import jakarta.ws.rs.*; import other.*;` ⇒ the foreign wrapper is
+SCANNED, the nested simple occurrence fires the decline:
+["/api"] + the marker (RED at a9dff5b5: the predicate misses it,
+the leak extracts). Controls: the four leak cells (simple
+`WrapPath` wrappers — unaffected), cell 6f (direct), and the
+canonical-wrapper skip (`@jakarta.ws.rs.Path("/api")` outer is
+name-bound+canonical — skipped, existing cells). Boundary probes
+(scratch): foreign qualified wrapper detected; canonical-qualified
+wrapper skipped; canonical-parity javax spelling skipped.
+
+STALE PROSE: the predicate javadoc (TextLayer09:70-80) — the
+"row's OWN spellings" clause becomes "the simple name and the
+canonical qualified names"; the round-5 fold comments in
+AnnotationSurfaceWildcard name the new parameter.
+
+### 22.2 R6-2 (thread 4996439510, MINOR — check imported heads for accessibility before walking a qualified tail)
+
+SPEC (verbatim): "A qualified spelling can resolve through a
+single-type import of an inaccessible head. For example, `p.Hidden`
+is package-private and declares a public static member `Base`. In
+`demo.Usage`, `import p.Hidden;` followed by `extends Hidden.Base`
+is a compile-time error, because `Hidden` is not accessible (JLS
+§7.5). ... Validate the head's accessibility from the occurrence
+package before the tail walk. Use the same accessibility gate that
+the on-demand and package-reading stages already apply
+(WildcardBindingUniverse.java:1384 and :1428). Public imported
+heads and accessible heads must still resolve."
+
+GROUND TRUTH (javac 17.0.21.1+2, run): the exact fixture errors
+`Hidden is not public in p; cannot be accessed from outside
+package` — ON THE IMPORT LINE; the public control compiles (exit
+0). Valid.
+
+FIX: at the (a) hit branch (Universe:1203-1223), after the round-5
+health gate and before `tailWalk`:
+`WildcardBindingSuppliers.prefixAccessibleToImporter(hit.file(),
+hit.declaredName(), file.packageName())` — the SAME gate as the (b)
+candidate stage (:1384 region) and the R1-9 package-reading gate
+(:1428) — inaccessible ⇒ ABSTAIN, never a definite tail-walked
+binding.
+
+SIBLING SWEEP (every path that mints an (a) head HIT):
+  - lexical / same-CU rungs — same file/package ⇒ accessible by
+    the gate's own rules (public/interface-enclosed/same-package);
+    no flip.
+  - same-package unique — same package ⇒ accessible; no flip.
+  - single-type import — THE hole; closed by the gate.
+  - single-static import (T-5) — its own consult already applies
+    the P-r1c accessibility discipline; the new gate is
+    defense-in-depth (agrees, never contradicts).
+  - The SIMPLE-spelling analogue (an imported package-private head
+    at a SIMPLE extends — the same import rung minting a definite
+    for `extends Hidden`) is the same hole in the simple ladder:
+    OUT OF SCOPE per the bot's own framing ("Before this change,
+    the qualified spelling abstained" — the round-5 GROUP D
+    preserve receipt covers the simple ladder); REGISTERED as a
+    residual for the owner (the bot's preserve list each round has
+    kept the simple ladder untouched).
+  - `tailWalk`'s own member gate (qualifiedMemberAccessible) —
+    unchanged; it checks the MEMBER, the new gate checks the HEAD.
+  - The R1-5 binary head / java.lang consult — post-(a)-miss
+    stages, both abstention-only; unaffected.
+
+PROBES: RED cell `importedInaccessibleHeadAbstains` — the bot's
+exact fixture (package-private p.Hidden with public static Base,
+`import p.Hidden;`, `extends Hidden.Base`) ⇒ ABSTAIN (RED at
+a9dff5b5: the definite hit `p.Hidden$Base`). Control
+`importedPublicHeadResolves` — the public Hidden compiles and
+resolves (the javac control's mirror). Control: the Q3g
+import-based health-gate cell stays green (demo.Outer is public).
+
+STALE PROSE: the qualifiedSpellingResolution javadoc's (a)
+paragraph gains the accessibility clause; the (a)-branch inline
+comment; the prefixAccessibleToImporter javadoc's consumer list
+(if it enumerates callers).
+
+### 22.3 R6-3 (thread 4996439511, MINOR — duplicate intermediate qualifiers can resolve through the package reading)
+
+SPEC (verbatim): "The package reading checks duplicates only for
+the full spelling. For `p.Outer.Base`, two sources that declare
+`p.Outer` and one that declares `Base` give one full-spelling
+match. The code then returns a HIT. ... Before accepting the leaf,
+abstain when any type-bearing proper prefix of the spelling has
+more than one declaration. A unique `p.Outer.Base` must still
+resolve. Keep the existing full-spelling duplicate check. The
+on-demand arms already abstain on duplicate candidates and
+imported prefixes. Do not change them for this issue."
+
+GROUND TRUTH (javac 17.0.21.1+2, run): the exact fixture (two
+top-level `class Outer` in package p — one public with nested
+Base, one package-private) errors `duplicate class: p.Outer` —
+the CU set is error-typed; the unique control compiles (exit 0).
+Valid.
+
+FIX (resolveDottedResolution, Universe:4432-4468): before the
+matches decision, scan the spelling's type-bearing PROPER
+PREFIXES: for a dotted spelling with n≥2 segments, consult
+`resolveDottedResolution(scanner, segments[0..n-2])` — the ONE
+recursive consult at n-1 transitively covers every shorter prefix
+(each level checks its own n-1 prefix); the consult's ABSTENTION
+(a duplicate prefix declaration) PROPAGATES as the terminal
+abstention. Placement BEFORE the matches decision (not only the
+HIT): an ambiguous prefix makes the site error-typed at javac for
+EVERY leaf outcome — a leaf HIT is a fabricated binding AND a
+provable miss (noneOf) under an ambiguous prefix would fabricate
+a PROVEN absence (the rung-8 gate trusts noneOf); both fail
+closed. The full-spelling duplicate check is preserved verbatim;
+the on-demand arms' CODE is untouched (their own consults'
+semantics gain the prefix check through the shared helper —
+fail-closed, consistent with their existing duplicate discipline).
+
+PROBES: RED cell `duplicatePrefixPackageReadingAbstains` — the
+bot's fixture (two p.Outer declarations, one with nested Base;
+`extends p.Outer.Base` from demo, NO import) ⇒ ABSTAIN (RED at
+a9dff5b5: the (c) package-reading HIT p.Outer$Base). Control —
+the unique p.Outer fixture resolves (the javac control's mirror;
+existing (c) cells also cover). Flip audit: the Q3b same-package
+ambiguity cell (abstains at the (a) rung already) and the R19-1/
+R21-5 duplicate cells — the suite run is the oracle; any cell
+relying on a noneOf/HIT over an ambiguous prefix would flip (none
+known — the shapes are illegal Java, the fixtures never declare
+them).
+
+STALE PROSE: the resolveDottedResolution javadoc (4432-4438)
+gains the prefix-duplicate clause; the (c) package-reading
+comment block cites it.
+
+### 22.4 Execution order (TDD)
+
+1. RED: the three new cells (22.1 foreign-wrapper leak, 22.2
+   inaccessible imported head, 22.3 duplicate prefix) — all RED
+   at a9dff5b5; the three controls alongside.
+2. GREEN: the minimal folds (22.1 predicate signature + skip,
+   22.2 the (a) accessibility gate, 22.3 the recursive prefix
+   consult).
+3. The boundary-probe scratch run (22.1's three additions; the
+   javac probes already run, receipted above).
+4. Gates: adapter-test, java-lint (baseline refresh on drift —
+   the (a) branch and resolveDottedResolution gain branches, the
+   WBU metrics WILL drift), adapter-coverage.
+5. Push, three inline replies (≥65 s apart, quoting the hash),
+   `@coderabbitai full review`, the PR watch re-armed.
+
 ### 21.8 The execution receipts (the round-5 fold + the rebase)
 
 - RED run (at 2e8fcc91): 8 failures across the four predicted
