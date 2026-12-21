@@ -831,6 +831,13 @@ final class WildcardBinaryUniverseTest {
     SemanticCallFacts facts = scan("canonical-identity", root,
         classes, null, null);
     if (!routes(facts, "jakarta.ws.rs.Usage#h").isEmpty()) {
+      // The round-5 path pin (the bot's thread 4995032527): the
+      // route-observable arm also pins the TRUSTED EXTRACTION —
+      // the class /api composed with the wildcard-bound method
+      // /items (a consumer dropping /items cannot pass; kept
+      // separate from the permitted marker alternatives below).
+      assertRoutePaths(facts, "jakarta.ws.rs.Usage#h",
+          List.of("/api/items"));
       // The T-6 fold (#321): the PROVEN baseline trusts the
       // wildcard-bound value — no marker (the mirror lane's
       // authoritative answer bypasses the ladder entirely; an

@@ -787,6 +787,41 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q10g (RED, the bot's thread 4995195870 — the round-5
+   * per-spelling fold): the canonical classfile spelling ABSENT
+   * while a NESTED $-join spelling is FOUND
+   * (`jakarta/ws$rs$Path.class`, the split=1 reading of
+   * memberClassfiles("jakarta.ws.rs","Path")) — the aggregate
+   * `probes.found()` marks the supplier canonical and the wildcard
+   * mints a FALSE PROVEN; the exclusion must read the canonical
+   * spelling's OWN state (absent ⇒ the supplier reasons ⇒
+   * UNPROVABLE).
+   */
+  @Test
+  void canonicalSpellingAbsentNestedFoundReasons() throws IOException {
+    Path root = root("q10-nested-canonical");
+    Path classes = temp.resolve("q10-nested-canonical/classes");
+    Files.createDirectories(classes.resolve("jakarta"));
+    Files.writeString(classes.resolve("jakarta/ws$rs$Path.class"),
+        "stub");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seamBinary("q10-nested-canonical", root, classes, null);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a supplier found only at a NESTED spelling — the canonical"
+            + " classfile itself absent — is a competitor, never the"
+            + " canonical identity (the per-spelling state)");
+    Assertions.assertTrue(
+        adjudication.reasons().contains(
+            "on_demand_package_supplier:jakarta.ws.rs"),
+        "the nested-found supplier reasons: "
+            + adjudication.reasons());
+  }
+
+  /**
    * Q10f (RED): an UNREADABLE probe at {@code other/Path.class} —
    * R10-7: UNREADABLE abstains, never proves ⇒ the reason rides.
    * The unreadable entry is a zip DIRECTORY entry named exactly

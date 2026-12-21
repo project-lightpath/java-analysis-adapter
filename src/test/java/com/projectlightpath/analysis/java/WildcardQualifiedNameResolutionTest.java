@@ -361,6 +361,139 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
+  // Q3-cr5 — the round-5 health-gate family (the bot's thread
+  // 4995032514): the (a) head consult's same-package-unique mint is
+  // UNIQUENESS-DEPENDENT — under an unhealthy declared universe (a
+  // declared-but-missing source root can hide the duplicate
+  // namesake) the qualified spelling ABSTAINS, never a definite
+  // tail-walked HIT; the import-based definite exits, the same-CU
+  // mint, and the healthy universe keep the HIT (PLAN-321 §21.1).
+  // ------------------------------------------------------------------
+
+  /**
+   * The scanner over a DECLARED-BUT-MISSING source root (the
+   * SameCU-test r2b fixture pattern): the walk records a missing
+   * declared root — the unhealthy universe.
+   */
+  private SourceMetadataScanner unhealthyScanner(
+      String id, Path sourceRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-321-seam")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(id + "/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/declared/java",
+            temp.resolve(id + "/absent-root"),
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  /**
+   * Q3e (RED, the bot's exact trigger): the unique same-package
+   * qualified head under the unhealthy universe — the missing
+   * declared root can hide a duplicate namesake, so the
+   * count-based mint is unprovable ⇒ ABSTAIN, never the definite
+   * tail-walked HIT (the M-2 propagation rule carried into the
+   * (a) head stage).
+   */
+  @Test
+  void qualifiedSamePackageHeadUnhealthyAbstains() throws IOException {
+    Path root = root("q3-unhealthy");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = unhealthyScanner("q3-unhealthy", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Outer.Base");
+  }
+
+  /**
+   * Q3f (control, the bot's "a healthy, unique demo.Outer must
+   * still resolve"): the same fixture under the HEALTHY universe —
+   * the same builder shape minus the missing declared root.
+   */
+  @Test
+  void qualifiedSamePackageHeadHealthyControl() throws IOException {
+    Path root = root("q3-healthy-control");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-healthy-control", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the healthy, unique same-package head still resolves");
+  }
+
+  /**
+   * Q3g (control, the bot's "preserve import-based definite
+   * exits"): the single-type import of the head keeps the HIT under
+   * the unhealthy universe — the import rung mints it (JLS 6.4.1,
+   * ahead of the same-package rung), the uniqueness gate never
+   * fires.
+   */
+  @Test
+  void qualifiedImportHeadUnhealthyStaysDefinite() throws IOException {
+    Path root = root("q3-import-unhealthy");
+    write(root, "demo/Outer.java",
+        "package demo;\n"
+            + "public class Outer {\n"
+            + "  public static class Base {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import demo.Outer;\n"
+            + "public class Usage extends Outer.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = unhealthyScanner("q3-import-unhealthy", root);
+    Assertions.assertEquals("demo.Outer$Base",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Outer.Base"),
+        "the import-based definite exit is preserved under the"
+            + " unhealthy universe (GROUP D)");
+  }
+
+  /**
+   * Q3h was the plan-review amendment-2 co-existence control; the
+   * RED run showed the shape is UNREACHABLE as a HIT at this seam —
+   * the #346 same-CU rung's own co-presence guard abstains a
+   * same-CU top-level head beside a same-package namesake
+   * (fail-closed, more conservative than javac's 6.4.1 same-CU
+   * wins). Receipted in PLAN-321 §21.6: the identity
+   * discriminator's same-CU protection is therefore vacuously
+   * satisfied; its load-bearing halves are pinned by Q3e (the
+   * gate), Q3f (the healthy control), and Q3g (the import-based
+   * exclusion).
+   */
+
+  // ------------------------------------------------------------------
   // Q4 — the on-demand head family.
   // ------------------------------------------------------------------
 

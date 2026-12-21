@@ -2005,6 +2005,14 @@ The inline reply quotes 2e8fcc91 and the cell name; no code change.
    OWN CU + a same-package top-level namesake + unhealthy ⇒ STILL
    definite (the same-CU rung minted it; the identity check fails
    and the gate stays off). Pins amendment 1.
+   [EXECUTION RECEIPT: the RED run showed the shape is
+   UNREACHABLE as a HIT at this seam — the #346 same-CU rung's own
+   co-presence guard already abstains it (fail-closed, more
+   conservative than javac's 6.4.1 same-CU-wins). The cell was
+   withdrawn; the identity discriminator's same-CU protection is
+   vacuously satisfied, and its load-bearing halves are pinned by
+   the Q3e gate cell, the Q3f healthy control, and the Q3g
+   import-based exclusion.]
 3. NEW CELL (§21.3): mixed direct+wrapper — a direct simple
    `@Path("/items")` AND a `@WrapPath(@Path("/leak"))` on the same
    block under the wildcard: the decline is PER-ROW (pre-T-6

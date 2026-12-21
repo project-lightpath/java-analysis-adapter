@@ -25,7 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
  * wiring (an entry-gate abstention degrades every definite exit and
  * its reason rides the fact-level {@code
  * javacRouteAbstentionDiagnostics} slot); the leak-under-wildcard
- * flips across all four route arms; the marker riding the AFFECTED
+ * family declines across all four route arms (the round-5
+ * re-decline — a wrapper's nested value is never the member's
+ * metadata); the marker riding the AFFECTED
  * fact's evidence (callee-scoped, never a global findFirst).
  *
  * <p>The fixtures follow the #288 R18-5 specification shape: the
@@ -597,11 +599,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   // ------------------------------------------------------------------
-  // Cells 6a-6d — the leak-under-wildcard flip family: a value-nested
-  // wildcard-bound simple occurrence under a wrapper annotation. Main
-  // extracts each leak today (the trust-and-mark fold); T-1 declines
-  // it with the marker (PLAN-316 §5 — the full sweep across all four
-  // route arms).
+  // Cells 6a-6d — the leak-under-wildcard family: a value-nested
+  // wildcard-bound simple occurrence under a wrapper annotation.
+  // The T-6 rung-8 PROVEN briefly trusted it (the round-4 flip);
+  // the CodeRabbit round-5 fold (thread 4995032534, PLAN-321 §21.3)
+  // RE-DECLINES the whole row with the marker — a nested value is
+  // the WRAPPER's metadata, never the class's or method's, and
+  // proving the nested binding canonical does not make its value
+  // route metadata. The direct wildcard-bound annotations keep
+  // producing their values (cell 6f).
   // ------------------------------------------------------------------
 
   @Test
@@ -620,15 +626,14 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The T-6 flip (#321, PLAN-321 §3's audit — the leak family's
-    // PLAN-316 §5 interim closes): the full ladder PROVENs the
-    // wildcard-bound nested occurrence (no competitor anywhere),
-    // so the leak value is TRUSTED — javac binds the canonical and
-    // the route carries both class-level paths, NO marker.
-    assertRoutePaths(facts, CALLEE, List.of("/api", "/leak"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the class-arm leak is PROVEN-trusted: the nested"
-            + " wildcard-bound occurrence binds the canonical");
+    // The round-5 fold: the wrapper's nested value declines with
+    // the marker (the pre-T-6 behavior restored); the canonical
+    // fallback still extracts the qualified class path.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the class-arm leak declines under the abstention guard"
+            + " (the round-5 re-decline)");
   }
 
   @Test
@@ -648,13 +653,13 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The T-6 flip (#321): the method-arm leak is PROVEN-trusted —
-    // the wildcard-bound nested value joins the class path, NO
-    // marker.
-    assertRoutePaths(facts, CALLEE, List.of("/api/leak"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the method-arm leak is PROVEN-trusted: the nested"
-            + " wildcard-bound occurrence binds the canonical");
+    // The round-5 fold: the method-arm leak declines with the
+    // marker; the class path alone carries the route.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the method-arm leak declines under the abstention guard"
+            + " (the round-5 re-decline)");
   }
 
   @Test
@@ -674,12 +679,12 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The T-6 flip (#321): the class-arm media leak is
-    // PROVEN-trusted — the wildcard-bound media value extracts, NO
-    // marker.
-    assertRouteProduces(facts, CALLEE, List.of("text/csv"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the class-arm media leak is PROVEN-trusted");
+    // The round-5 fold: the media leak declines with the marker.
+    assertRouteProduces(facts, CALLEE, List.of());
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the class-arm media leak declines under the abstention"
+            + " guard (the round-5 re-decline)");
   }
 
   @Test
@@ -699,12 +704,69 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The T-6 flip (#321): the method-arm media leak is
-    // PROVEN-trusted — the wildcard-bound media value extracts, NO
-    // marker.
-    assertRouteConsumes(facts, CALLEE, List.of("text/csv"));
+    // The round-5 fold: the method-arm media leak declines with
+    // the marker.
+    assertRouteConsumes(facts, CALLEE, List.of());
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the method-arm media leak declines under the abstention"
+            + " guard (the round-5 re-decline)");
+  }
+
+  /**
+   * Cell 6e (the plan-review amendment 3, the round-5 mixed
+   * shape): a DIRECT wildcard-bound {@code @Path("/items")} BESIDE
+   * the wrapper leak on the same block — the decline is PER-ROW
+   * (the pre-T-6 parity): the whole row's trust declines, the
+   * canonical fallback extracts only the qualified class path,
+   * and the leak never reaches the route.
+   */
+  @Test
+  void wildcardLeakWithDirectOccurrenceDeclinesPerRow()
+      throws IOException {
+    Path root = root("leak-mixed");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @WrapPath(@Path(\"/leak\"))"
+        + " @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the per-row decline: the direct occurrence's row declines"
+            + " with the leak, the wrapper value never extracts");
+  }
+
+  /**
+   * Cell 6f (the round-5 control, the bot's keep clause): the
+   * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
+   * the rung-8 PROVEN trust stands, the value extracts, no marker
+   * (the predicate must stay silent when nothing wraps).
+   */
+  @Test
+  void directWildcardPathExtractsUnderProven() throws IOException {
+    Path root = root("direct-wildcard");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the method-arm media leak is PROVEN-trusted");
+        "the direct wildcard-bound value keeps the PROVEN trust");
   }
 
   // ------------------------------------------------------------------
