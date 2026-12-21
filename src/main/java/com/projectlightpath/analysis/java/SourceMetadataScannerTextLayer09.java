@@ -73,14 +73,20 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * (#321, thread 4995032534, PLAN-321 §21.3): such an occurrence
    * applies to the WRAPPER's own member, never to the class or
    * method, and its value is never the site's route metadata. The
-   * row's OWN spellings (simple or qualified-canonical) are never
-   * wrappers; a QUALIFIED nested spelling inside a wrapper
+   * row's OWN spellings are never wrappers — the round-6
+   * narrowing (thread 4996439504, PLAN-321 §22.1): the skip is
+   * the SIMPLE name plus the row's CANONICAL QUALIFIED names
+   * (the canonicalFqns argument — the jakarta/javax parity pair
+   * included), NEVER a bare endsWith suffix match (a FOREIGN
+   * qualified wrapper `@other.Path(@Path("/leak"))` ends in
+   * `.Path` but is a WRAPPER — its argument list IS scanned);
+   * a QUALIFIED nested spelling inside a wrapper
    * ({@code @Wrap(@jakarta...Path)}) is the #262 canonical-import
    * residual and is NOT flagged (the owner's carve-out). Reuses
    * the #300-hardened occurrence machinery — no new regex.
    */
   static boolean simpleOccurrenceNestedInWrapperValue(
-      String block, String name) {
+      String block, String name, java.util.Set<String> canonicalFqns) {
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
     Matcher matcher = ANNOTATION_OCCURRENCE.matcher(searchSource);
@@ -88,8 +94,12 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       String fullName = normalizedAnnotationCapture(
           matcher.group().substring(1), searchSource, matcher.end());
       if (fullName == null
-          || fullName.equals(name) || fullName.endsWith("." + name)) {
-        // The row's own spellings are never wrappers.
+          || fullName.equals(name)
+          || canonicalFqns.contains(fullName)) {
+        // The row's own spellings — the simple name and the
+        // canonical qualified names — are never wrappers (the
+        // round-6 narrowing: a FOREIGN qualified wrapper does NOT
+        // match and IS scanned).
         continue;
       }
       int end = matcher.end();

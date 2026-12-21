@@ -1350,7 +1350,11 @@ final class WildcardBindingSuppliers {
    * possibly supplying) the simple name — a DECLARED top-level type
    * (the count-exposing {@link WildcardBindingUniverse
    * .resolveDottedResolution}; duplicates in the package are the
-   * ambiguity's own supplier), a BINARY classfile
+   * ambiguity's own supplier; since the round-6 R6-3 fold
+   * (PLAN-321 §22.3) the shared consult also abstains on
+   * duplicate TYPE-BEARING PROPER PREFIXES — the supplier
+   * semantics widen fail-closed through the helper: more
+   * abstention, never more trust), a BINARY classfile
    * (present-but-unenumerable is still a supplier — javac would bind
    * it ambiguously against the canonical wildcard), or an UNREADABLE
    * probe (R10-7 — abstain, never prove; an unreadable entry can

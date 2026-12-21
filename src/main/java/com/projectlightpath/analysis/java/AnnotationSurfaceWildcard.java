@@ -120,7 +120,8 @@ final class AnnotationSurfaceWildcard {
     // (unflagged); the direct wildcard-bound annotations keep the
     // PROVEN trust (the predicate stays silent with no wrapper).
     if (SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
-        rawBlock, row.simpleName())) {
+        rawBlock, row.simpleName(),
+        AnnotationSurfaceRegistry.canonicalSet(row))) {
       return null;
     }
     List<String> result = new ArrayList<>();
@@ -179,7 +180,8 @@ final class AnnotationSurfaceWildcard {
       if (adjudication.verdict()
               == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
           && SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
-              rawBlock, row.simpleName())) {
+              rawBlock, row.simpleName(),
+              AnnotationSurfaceRegistry.canonicalSet(row))) {
         return new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity,
             List.of("nested_wrapper_value_occurrence:"

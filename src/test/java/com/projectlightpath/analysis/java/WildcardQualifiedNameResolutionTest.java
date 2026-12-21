@@ -553,6 +553,15 @@ final class WildcardQualifiedNameResolutionTest {
             + " mirror)");
   }
 
+  /**
+   * Q3k was the §22.5 amendment-1 pin cell (the self-nested
+   * private head); WITHDRAWN at the GREEN run — the shape never
+   * reaches the head gate: the class header is outside its own
+   * members' scope (JLS 6.3), the (a) consult returns noneOf, and
+   * javac's own reading is "package Hidden does not exist" (the
+   * probed ground truth). Receipted in PLAN-321 §22.5.
+   */
+
   // ------------------------------------------------------------------
   // Q4 — the on-demand head family.
   // ------------------------------------------------------------------

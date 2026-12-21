@@ -2109,7 +2109,9 @@ PROBES: RED cell `foreignQualifiedWrapperLeakDeclines` —
 `other/Path.java` declares `public @interface Path { Path value();
 }` (a foreign wrapper whose simple name IS the row name), the
 usage block `@other.Path(@Path("/leak"))` under
-`import jakarta.ws.rs.*; import other.*;` ⇒ the foreign wrapper is
+`import jakarta.ws.rs.*;` — the wrapper used QUALIFIED (no
+`import other.*` — the bot's exact fixture; the simple `@Path`
+binds the canonical) ⇒ the foreign wrapper is
 SCANNED, the nested simple occurrence fires the decline:
 ["/api"] + the marker (RED at a9dff5b5: the predicate misses it,
 the leak extracts). Controls: the four leak cells (simple
@@ -2251,6 +2253,60 @@ comment block cites it.
    WBU metrics WILL drift), adapter-coverage.
 5. Push, three inline replies (≥65 s apart, quoting the hash),
    `@coderabbitai full review`, the PR watch re-armed.
+
+### 22.5 The plan-review amendments (adversarial round, confidence 90%)
+
+1. MUST-FIX (§22.2): the sibling-sweep sentence "lexical/same-CU
+   rungs ⇒ no flip" is WRONG — `importableToImporter` returns
+   false on `private` BEFORE any same-package check
+   (Suppliers:303-305), so a same-CU PRIVATE nested head that
+   resolves today through the (a) lexical rung will newly ABSTAIN
+   under the gate. [EXECUTION CORRECTION: the adversarial
+   reviewer called this a legal-Java false abstention (JLS
+   6.6.1) — the extends-clause seam says otherwise; BOTH shapes
+   probed against javac 17.0.21.1+2 error: a self-nested private
+   head errors "package Hidden does not exist" (the class's own
+   header is outside its members' scope, JLS 6.3) and a
+   sibling-CU private head errors "Hidden has private access in
+   Usage" (6.6.1 private is top-level-class-scoped). The gate's
+   abstention MATCHES javac at this seam — not a residual but the
+   correct direction, coherent with the tail's own
+   qualifiedMemberAccessible private-first rule.] A PIN CELL (Q3k,
+   the self-nested shape) asserts the abstention. [SECOND
+    EXECUTION RECEIPT — the pin cell was WITHDRAWN: the shape
+    never REACHES the gate. The (a) head consult for the
+    self-nested private head MISSES (the class header is outside
+    its own members' scope, JLS 6.3 — the adapter's lexical rung
+    agrees, returning noneOf, and javac's own reading is "package
+    Hidden does not exist": it falls back to the PACKAGE reading).
+    The reviewer's "resolves today through the (a) lexical rung"
+    premise was wrong; the gate's private arm is defense-in-depth
+    for imported-head shapes the import machinery already filters
+    — unreachable at this seam, no cell can pin it.]
+ 2. MUST-FIX (§22.1): the probe prose said the 6g fixture carries
+   `import other.*` — the committed cell deliberately does NOT
+   (the bot's exact fixture: the wrapper used QUALIFIED, the
+   simple `@Path` binding the canonical). Plan text corrected to
+   match the committed cell.
+3. NICE (§22.3 stale prose): the list extends to
+   `resolveDotted`'s own javadoc (the duplicates clause now
+   includes prefixes), the qualifiedSpellingResolution (b)/(c)
+   duplicate clauses, and the two Suppliers reason-method
+   javadocs whose consult semantics widen through the shared
+   helper. [EXECUTION RECEIPT: the packageOnDemandSupplierReasons
+   javadoc carries the widening note; the
+   typeOnDemandSupplierReasons javadoc keeps its committed form —
+   it makes no prefix-duplicate claim and its
+   resolveDottedResolution reference transitively carries the
+   fold's own javadoc, the authoritative location.]
+4. NICE: the resolveDottedResolution scan-cost delta receipted
+   (one (n-1)-prefix consult per level — linear, each a
+   walkedSources×typeDeclarations scan, bounded, the same cost
+   class as the existing per-stage consults).
+5. NICE: the simple-ladder accessibility residual (an imported
+   package-private head at a SIMPLE extends — Universe:1123 has
+   no accessibility check) is registered on the parent #264 in
+   the inline reply; the tracker issue is the owner's call.
 
 ### 21.8 The execution receipts (the round-5 fold + the rebase)
 

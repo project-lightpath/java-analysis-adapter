@@ -1169,7 +1169,10 @@ final class WildcardBindingUniverse {
    * beats it, JLS 6.5.2): the full dotted spelling over
    * {@link #resolveDottedResolution} (the {@code $}-form
    * discipline — the package verbatim, only nesting joins
-   * convert); a BLANK-package match is
+   * convert); duplicates abstain BEFORE the binary split-point
+   * probes (R19-1) — including the round-6 type-bearing
+   * PROPER-PREFIX duplicates, the R6-3 fold inside the shared
+   * helper); a BLANK-package match is
    * invisible from a packaged CU (the R1-8 gate); the R1-9
    * accessibility gate on the HIT; duplicates abstain BEFORE the
    * binary split-point probes (R19-1); a FOUND binary type portion abstains
@@ -1216,6 +1219,25 @@ final class WildcardBindingUniverse {
       if (!declaredUniverseHealthy(scanner)
           && samePackageUniqueHeadMint(
               scanner, file, head, inScope.resolved(), inProgress)) {
+        return TypeResolution.abstainOf();
+      }
+      // The CodeRabbit round-6 R6-2 fold (thread 4996439510,
+      // PLAN-321 §22.2): the head's OWN accessibility from the
+      // occurrence package gates the tail walk — the SAME
+      // prefixAccessibleToImporter discipline as the (b) candidate
+      // stage and the R1-9 package-reading gate. A single-type
+      // import of a package-private head is a compile error at
+      // the use site (javac ground truth: "Hidden is not public
+      // in p; cannot be accessed from outside package") — never a
+      // definite tail-walked binding. RESIDUAL (the §22.5
+      // receipt): a same-CU PRIVATE nested head (legal Java, JLS
+      // 6.6.1) also abstains — the private-first rule matches the
+      // tail's own qualifiedMemberAccessible stance (fail-closed,
+      // pinned by the Q3k cell).
+      if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
+          inScope.resolved().file(),
+          inScope.resolved().declaredName(),
+          file.packageName())) {
         return TypeResolution.abstainOf();
       }
       return tailWalk(scanner, inScope.resolved(), tail,
@@ -4437,9 +4459,33 @@ final class WildcardBindingUniverse {
    * (duplicates must abstain BEFORE any binary consult, never read
    * as a package miss). Duplicates ⇒ the TERMINAL abstention; one
    * match ⇒ the hit; none ⇒ the provable miss ({@code noneOf()}).
+   * The round-6 R6-3 fold (PLAN-321 §22.3): duplicates include
+   * the TYPE-BEARING PROPER PREFIXES — a duplicate declaration of
+   * any prefix (two sources declaring {@code p.Outer}) makes the
+   * site javac-error-typed ("duplicate class", the probed ground
+   * truth) for every leaf outcome, so the prefix's own
+   * abstention PROPAGATES before the leaf is accepted (one
+   * recursive consult at n-1 covers every shorter prefix).
    */
   static TypeResolution resolveDottedResolution(
       SourceMetadataScanner scanner, String dotted) {
+    // The CodeRabbit round-6 R6-3 fold (thread 4996439511,
+    // PLAN-321 §22.3): the TYPE-BEARING PROPER-PREFIX consult —
+    // a duplicate declaration of any prefix (two sources
+    // declaring p.Outer) makes the site javac-error-typed
+    // ("duplicate class", the probed ground truth) for EVERY
+    // leaf outcome: a leaf HIT would be a fabricated binding,
+    // and a noneOf miss a fabricated PROVEN absence (the M2
+    // callers trust it). ONE recursive consult at n-1 covers
+    // every shorter prefix (each level checks its own) —
+    // linear, bounded; the full-spelling duplicate check below
+    // is unchanged; the on-demand arms' own code is untouched.
+    int lastDot = dotted.lastIndexOf('.');
+    if (lastDot > 0
+        && resolveDottedResolution(
+            scanner, dotted.substring(0, lastDot)).abstain()) {
+      return TypeResolution.abstainOf();
+    }
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
