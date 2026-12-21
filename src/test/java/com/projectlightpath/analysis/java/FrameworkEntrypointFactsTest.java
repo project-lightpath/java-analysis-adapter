@@ -20301,4 +20301,109 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the bare trailing dot (.;) vetoes too; facts: " + injections);
   }
+
+  /**
+   * K378 (CodeRabbit round 1, thread 500151624689): a NON-STATIC
+   * inherited member class binds nothing through a single-static
+   * import — {@code import static x.Holder378.Inject;} with
+   * {@code public class Inject {}} inherited from x.Parent378 (a
+   * member CLASS, not static) fails to import from demo (javac binds
+   * no member type), so the wildcard-bound {@code @Inject} ADMITS.
+   * The round-1 name-set consult vetoed it (a false decline on a
+   * compiling-or-not file); the declaration-level recheck
+   * (staticImportableMemberType) restores the admit. The inherited
+   * ANNOTATION-type veto (implicitly static) stays pinned by k349.
+   */
+  @Test
+  void k378NonStaticInheritedMemberTypeDoesNotBindTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k378/src/main/java");
+    write(root, "demo/Widget378.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget378 { }
+        """);
+    write(root, "x/Parent378.java", """
+        package x;
+        public class Parent378 {
+          public class Inject { }
+        }
+        """);
+    write(root, "x/Holder378.java", """
+        package x;
+        public class Holder378 extends Parent378 { }
+        """);
+    write(root, "demo/Host378.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder378.Inject;
+        \u0040ApplicationScoped
+        public class Host378 {
+          \u0040Inject Widget378 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host378#widget"))
+            .count(),
+        "the non-static inherited member class binds nothing through "
+            + "the single-static import — the wildcard admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K379 (CodeRabbit round 1, thread 500151624689): a PROTECTED
+   * inherited member type inaccessible across packages binds nothing
+   * through a single-static import — {@code protected @interface
+   * Inject} inside x.Parent379 is inherited into x.Holder379 but NOT
+   * accessible from demo.Host379's unit, so the import fails and the
+   * wildcard-bound {@code @Inject} ADMITS. Public inherited
+   * annotation types keep vetoing (k349).
+   */
+  @Test
+  void k379ProtectedInheritedMemberTypeInaccessibleCrossPackageDoesNotBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k379/src/main/java");
+    write(root, "demo/Widget379.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget379 { }
+        """);
+    write(root, "x/Parent379.java", """
+        package x;
+        public class Parent379 {
+          protected \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder379.java", """
+        package x;
+        public class Holder379 extends Parent379 { }
+        """);
+    write(root, "demo/Host379.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder379.Inject;
+        \u0040ApplicationScoped
+        public class Host379 {
+          \u0040Inject Widget379 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host379#widget"))
+            .count(),
+        "the protected inherited member type is inaccessible from the "
+            + "requesting unit — the single-static import binds "
+            + "nothing, the wildcard admit stands; facts: " + injections);
+  }
 }
