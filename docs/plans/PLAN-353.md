@@ -15,6 +15,13 @@ Major — cross-file `\u` residual enumerated + receipted, the
 stale-prose sites; 4 Minor — convenience-ctor arg, JAE method-level
 add, line-budget receipt, detector probe cells; 2 Nits — citations,
 pre-decided prose dispositions).
+Revision 3 — round 2 folded (88% → target >90%): the guard's
+`\b`-left-boundary transplanted as the presence arm's fixed
+lookbehind (thread-4995031241 class, a third MintArbitration
+deviation); the :57/:73 rewrite directions corrected to the actual
+post-S2a mechanics; TL19 pre-decided production-dead (unit-only
+seam); BFM citation tree-labeled; 10-arg wording; zero-hex-digit
+semantics aligned between §2.1 and §5.
 
 ## 0. Spec of record
 
@@ -89,9 +96,10 @@ pre-decided prose dispositions).
      strip pass — translation precedes comment recognition, javac's
      own order; not decoding at all covers the whole class,
      fail-closed). Detection: a backslash run of ODD length whose
-     last `\` is followed by one-or-more `u` and then a hex-digit run
-     (malformed escapes count — a non-compiling file's bindings are
-     unprovable). PLACEMENT IS LOAD-BEARING (review finding 2): the
+     last `\` is followed by one-or-more `u` and then ZERO-OR-MORE
+     hex digits (an empty digit run COUNTS — a `\`+`u` with no
+     digits is a non-compiling file; malformed escapes count — a
+     non-compiling file's bindings are unprovable). PLACEMENT IS LOAD-BEARING (review finding 2): the
      conjunct lives in `wildcardSimpleNameAdmitted` — the shared core
      that BOTH arbiter entries delegate to
      (`arbitratedSimpleInjectAdmit` → `wildcardMarkerAdmitted` → it,
@@ -112,6 +120,22 @@ pre-decided prose dispositions).
      with the full manifestation enumeration. Same-file residual:
      over-declines a file with a `\u` anywhere (even in a string
      literal, even `\\u`-spelled) — decline-direction, receipted.
+   - **Guard left-boundary deviation** (round-2 review finding 1): the
+     reference guard's loose matcher opens with `\bimport` — `\b`
+     matches INSIDE `$import` (`$` is a non-word char), so a legal
+     `int $import = a.b.Inject;` line yields body `= a.b.Inject`,
+     `endsWith(".Inject")` fires a SPURIOUS veto on a compiling file —
+     the exact thread-4995031241 class the in-tree presence arm
+     (MalformedImportScanning:66-80) already fixed with the
+     identifier-part lookbehind. Transplant the guard's loose matcher
+     with the lookbehind form
+     `(?<![\p{javaJavaIdentifierPart}])import` (the sibling's fixed
+     left boundary — one more lane of the same discipline), NOT the
+     reference's `\b`; receipt the divergence in the guard's javadoc
+     (main-parity with the presence arm; the reference's `\b` was the
+     pre-fix shape). A DOT-preceded `foo.import a.b.Inject;` still
+     matches (a dot is not an identifier part) and declines
+     fail-closed — same as the presence arm.
    - **Javadoc re-audits for THIS tree** (stale-prose class): the
      `wildcardSimpleNameAdmitted` consumers list (veto + gate consults
      ride S2b/S3b); `witnessPointDefensesDecline`'s caller
@@ -124,7 +148,8 @@ pre-decided prose dispositions).
    `wildcardAdmitsConstructorShape` helper (its javadoc REWRITTEN to
    cite the K119 identification cut WITHOUT the
    `ArcVetoScanning.arcConstructorEligible` forward reference — S3b),
-   and the `wildcardMint` marker args on both 9-arg constructions.
+   and the `wildcardMint` marker args on both constructions (10-arg
+   after the §2.4 canonical-ctor growth).
 3. **JavacFrameworkQualifierFamilies** — the
    `wildcardResourceAdmit` flag hunk (8th param, javadoc from the
    reference; both callers updated, no other callers exist).
@@ -136,15 +161,17 @@ pre-decided prose dispositions).
    `JavacAbstentionEvidence.NONE` or it will not compile; that compile
    break in RED-phase is EXPECTED, not a transplant error).
 5. **FrameworkInjectionScanning — hunk A ONLY**: the constructor
-   mint's 9-arg `InjectionPoint` construction with the K119
+   mint's 10-arg `InjectionPoint` construction with the K119
    registry-only ruling comment. Hunk B (`memberGatewayAllows`
    producerEvidenceOwners/witness supplier) is S3a — DO NOT TOUCH the
    6-arg signature or the filter call in BoundedFrameworkModel:133-146.
-6. **BoundedFrameworkModel :841-846** — the
+6. **BoundedFrameworkModel** (REFERENCE-tree cite: :841-846) — the
    `siteAttributes.putAll(injection.wildcardMint()
    .injectionWildcardAttributes())` hunk (the ONLY publication path of
-   `injection_wildcard_ambiguous` that k222 asserts). The
-   producerEvidenceOwners filter block is S3a — not this slice.
+   `injection_wildcard_ambiguous` that k222 asserts; on main the
+   putAll sits in `siteAttributes` around the same region — locate by
+   content, not line). The producerEvidenceOwners filter block is
+   S3a — not this slice.
 7. **JavacAbstentionEvidence** — a METHOD-LEVEL ADD of
    `injectionWildcardAttributes()` (its only caller is the putAll).
    Do NOT restore the reference javadoc block around it: main's
@@ -239,7 +266,12 @@ the literal backslash-u bytes.
   (including the k366 boundary cell against the buggy transplant).
 - Timing/rejected-shape probes: the SINGLE_STATIC_IMPORT pattern is
   unchanged from the reference (its tightDot receipts stand); the new
-  detector is a linear char scan (no regex backtracking).
+  detector is a linear char scan (no regex backtracking). Guard
+  lookbehind probes (the §2.1 third deviation): `int $import =
+  a.b.Inject;` must NOT fire the guard (lookbehind blocks);
+  `foo.import a.b.Inject;` must fire (dot is not an identifier part);
+  a well-formed `import static x.Outer.Inject;` must still fire
+  (lookbehind is about the LEFT boundary only).
 
 ## 6. Stale-prose re-audit list (this slice makes these TRUE→FALSE or FALSE→TRUE)
 
@@ -266,28 +298,40 @@ the literal backslash-u bytes.
   unparsedImportMentions arbiter's territory" → the guard lands
   in-tree here (#353); the count-mint residual itself STAYS open —
   rewrite to name the in-tree guard and keep the tracker receipt.
-  :57 "a receipted S2b-arbiter residual" (missing-semicolon import
-  invisible to the loose pattern — the in-tree guard's loose matcher
-  has the same blindness) → rewrite to "receipted arbiter residual
-  (#353 guard, in-tree; tracker #302)". :63-64 "receipted S2b/T-5
-  territory" (malformed STATIC lines invisible to THIS producer-path
-  presence arm by main-parity design) → the #353 guard's loose
-  matcher DOES see static lines; the producer-path blindness stays —
-  rewrite to cite T-5/#350 for the kind gate and keep the
-  main-parity receipt, dropping the "S2b" attribution.
-  :73 "the same S2b-arbiter lane as the static shapes" → same
-  treatment.
+  :57 "a receipted S2b-arbiter residual" → rewrite with the ACTUAL
+  post-S2a mechanism (round-2 finding 2): the guard's loose body
+  class `[^;]*` CROSSES newlines (unlike the presence arm's
+  line-bounded `[^;\n]*`), so a missing-semicolon import DOES match —
+  but the body swallows the following code and the
+  `endsWith(".<simpleName>")` veto practically never fires on the
+  intended line (and may fire spuriously on a far-away `.Name;` —
+  decline-direction). State the body-pollution mechanism, not "same
+  blindness".
+  :63-64 "receipted S2b/T-5 territory" (malformed STATIC lines
+  invisible to THIS producer-path presence arm by main-parity
+  design) → the #353 guard's loose matcher DOES see static lines;
+  the producer-path blindness stays — rewrite to cite T-5/#350 for
+  the kind gate and keep the main-parity receipt, dropping the
+  "S2b" attribution.
+  :73 "the same S2b-arbiter lane as the static shapes" → rewrite to
+  state the DIVERGENCE (round-2 finding 1): the presence arm uses the
+  identifier-part lookbehind and does NOT fire on `$import a..b;`;
+  the #353 guard (transplanted WITH the same lookbehind, §2.1's
+  third deviation) now matches that neither — the two lanes share the
+  left boundary by the same discipline; a DOT-preceded shape still
+  fires both, fail-closed.
 - SourceMetadataScannerTextLayer19:163-170 (in the LEGACY
   `injectionQualifiers` method) — FALSE on two counts after S2a: a
   wildcard-bound simple spelling ADMITS (via the arbiter) and the
-  per-marker Resource binding decision lands HERE. Rewrite to say:
-  wildcard-bound spellings admit only through the S2a arbiter's mint
-  path (`JavacFrameworkQualifierFamilies.injectionQualifiers`, the
-  `wildcardResourceAdmit` flag); THIS legacy path keeps the declining
-  textual predicate. Verify at implementation that the legacy
-  method's callers genuinely never see wildcard-admitted points
-  (expected: both injection mints route through JFQF; receipt the
-  caller list in the commit message).
+  per-marker Resource binding decision lands HERE. PRE-DECIDED fact
+  (round-2 finding 3, verified by the reviewer): the legacy method
+  has ZERO production callers on main — its only callers are six
+  unit sites in WsQualifiedAnnotationNameTest:1343-1378; it is a
+  production-dead, unit-test-only seam. Rewrite to say: wildcard-
+  bound spellings admit only through the S2a arbiter's mint path
+  (`JavacFrameworkQualifierFamilies.injectionQualifiers`, the
+  `wildcardResourceAdmit` flag); THIS production-dead legacy seam
+  keeps the declining textual predicate (unit-lane only).
 - SourceMetadataScannerTextLayer17:248-249 — "the k225 pin cell rides
   the S2b slice of the #352 split": FALSE — k225 lands HERE. Rewrite
   to "(pinned in-tree by the S2a slice's k225 cell, #353)".
