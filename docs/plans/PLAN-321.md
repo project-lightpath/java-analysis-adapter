@@ -2988,3 +2988,49 @@ code gains the guard).
    the guards; the owner receipt recorded on signature.
 3. Gates (lint drift expected), push, four inline replies
    (≥65 s apart), @coderabbitai full review, the watch re-armed.
+
+### 27.6 The plan-review amendments (adversarial round, confidence 90%)
+
+1. MUST (§27.2): SIX call sites enumerated — Universe:1261 (the
+   (a) qualified head), :1430 (the (b) candidate), :1474 (the
+   (c) package reading); Suppliers:122 (the P-k22 single-static
+   kind gate), :1444 (the R1-3 declared supplier arm), :1653
+   (onDemandSupplierPresent). FINAL SIGNATURE: the `declared`
+   render param is DEAD after identity selection — dropped;
+   prefixAccessibleToImporter(file, int declarationStart, String
+   importerPackage), the level selected by
+   type.start() == declarationStart. SIBLING SWEEP: Universe:1576
+   (the tailWalk member match — already positionally bounded,
+   RECEIPT covered); Universe:4117 and :4891 (ResolvedType
+   declaredName minted from the typeContaining render while the
+   START is the identity — RECEIPT: the render is the DISPLAY
+   identity for the ResolvedType consumers, all render-sensitive
+   consumers (the tail walk, the member consults) already
+   positionally keyed; the collision would need a same-file
+   literal-$ render AND a consumer comparing renders without
+   position — the memberTypesOfName/declaredMemberType/guard
+   conjuncts close those since round 9/10); the prefixAccessible
+   javadoc (Suppliers:330-334) updated for identity selection.
+2. MUST (§27.4): the sweep is REPO-WIDE — the empty-expected
+   cells lacking a preceding paths assertion, enumerated by
+   method per file: WildcardBindingSkeletonTest (cell 6o —
+   guarded; the media cells 6c/6d carry assertRouteProduces/
+   Consumes expectations that pin the route implicitly — receipt
+   excludes them), WildcardStaticImportKindGateTest (the
+   mixed-pair-collapse cell ~:1719), WildcardInheritedMemberRungTest
+   (the qualified-superclass arm, cell 18 second half ~:394).
+   The nonempty-expected cells are SELF-GUARDING (a dropped route
+   fails the code assertion) — excluded by receipt.
+3. MUST (§27.3): the boundary probes RUN (a scratch family):
+   `@` as the block's last char; `@` + whitespace + end;
+   the name extending past blockEnd; the foo@Path left-boundary
+   PARITY (the old contiguous search matched it too — the fix is
+   exact parity, stated); the tab/newline spellings. The
+   sensor javadoc + the R10-3 inline comment record the
+   spaced-head fold. NICE receipts registered on #264: the
+   `@/*c*/Path` comment form (the whitespace-only skip misses
+   it); the comment-resident match parity (the masked source is
+   not comment-stripped — a pre-existing fail-closed class).
+4. NICE: §23.3 "unfindable" receipt superseded; the round-9
+   prefixAccessibleToImporter residual registration on #264
+   closed by this fix.
