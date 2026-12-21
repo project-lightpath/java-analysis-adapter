@@ -2565,3 +2565,65 @@ suite run.
 5. Gates (lint WILL drift — the WBU shapes again), push, four
    inline replies (≥65 s apart), `@coderabbitai full review`,
    the watch re-armed.
+
+## 24. The CodeRabbit ROUND 8 on PR #367 — the single finding + the merge receipt (at 8930021a)
+
+### 24.1 The merge of main b86ff653 (the conflict resolution receipt)
+
+Main's #363/#369 PR-3 (the lexical/compact/walk residuals) advanced
+during round 7; the per-commit replay of the T-6 history would have
+resolved the same regions 20+ times, so the branch MERGED main
+(the repo squash-merges — the branch history is reviewable only;
+one semantic pass, receipted in the merge commit). The weave:
+InterleavedState became the FIVE-field record (chainEstablished
+composed with main's #351-item-20 AMBIGUOUS bit; every mint site
+re-keyed; the ambiguous null-chain branch carries BOTH flags; the
+anonymous-owner branch keeps chainEstablished=true — the abstained
+bit is its degrade channel); the sensor family joined with main's
+switchGroupScopeEnd/isSwitchLabelAt; the lint baseline re-derived
+at the merge head (11 retired, 3 added, 55→47). Full suite green
+at the merge (both sides' cells together); lint PASS.
+
+### 24.2 R8-1 (thread 5002107392 — exclude qualified annotations from the simple-occurrence sensor)
+
+SPEC (verbatim): "If a route method contains this body, the sensor
+incorrectly blocks its canonical @Path binding: `class Path {
+@interface Marker {} }` / `@Path.Marker String value = \"\";`.
+`@Path.Marker` passes this boundary check because `.` is not an
+identifier part. It is not a simple @Path occurrence. The local
+Path also does not shadow the method's annotation before the
+body. Java 17 permits the nested annotation declaration in this
+local class. Check the complete annotation type before reporting
+a simple occurrence. Preserve detection of an actual simple
+@Path after the local declaration."
+
+VERIFIED at blockLocalInScopeAtOccurrence (the sensor's scan):
+the token boundary check rejects identifier-part continuations
+but a `.` continuation (@Path.Marker, a QUALIFIED spelling)
+passes. Valid.
+
+FIX: the boundary check gains the `.` exclusion — a qualified
+spelling (@Path.Marker, and the dotted canonical @jakarta...Path
+forms that could ever match the token) is never a simple
+occurrence. The dot-exclusion is the COMPLETE-TYPE check in the
+masked scan's own grammar (the parser-selection ruling's
+import-line/token-scan exemption class — same as the round-6/7
+predicate narrows, no new regex).
+
+SIBLING SWEEP: main's #363 B8 blockLocalShadowBetween is
+POSITION-based (the innerLevel's declaration start — no token
+scan, no flaw); the K90 namesakeDeclarations filter excludes
+locals wholesale; the round-5/6/7 wrapper predicates already
+carry the type-based discipline. The sensor's scan is the only
+token-boundary site.
+
+PROBES: RED cell `qualifiedNamesakeAnnotationInBodyDoesNotBlockProven`
+(the bot's exact fixture: a local class Path with a nested
+@interface Marker, `@Path.Marker String value = \"\";` in the
+body, the canonical method @Path outside) ⇒ /api/items, empty
+marker (RED at 8930021a: the sensor fires, the rung-8 PROVEN
+blocks, the marker rides). Controls: the existing simple-local
+cells (the R3-3 family) still fire; boundary scratch probes
+(@Path("/x") after the local fires; @Path.Marker never;
+@Pathx never — the identifier-part check; the canonical
+qualified spelling never matches the token).
