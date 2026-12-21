@@ -991,6 +991,7 @@ final class WildcardBindingSkeletonTest {
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
         + "@jakarta.ws.rs.Path(\"/api\")"
         + " @WrapPath(@Path(\"/leak\")) public class Usage {\n"
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"

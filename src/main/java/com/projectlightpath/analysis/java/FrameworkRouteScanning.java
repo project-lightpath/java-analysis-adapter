@@ -308,7 +308,9 @@ final class FrameworkRouteScanning {
         // PROVEN baseline), every other verdict keeps the canonical
         // fallback, and the marker below fires on UNPROVABLE — and,
         // since the round-5 fold, on the PROVEN-with-nested-leak
-        // decline (the wrapper's value is never the site's).
+        // decline for WILDCARD-BOUND bindings (an explicit
+        // single-type-import PROVEN carries no marker since the
+        // round-10 fold; the wrapper's value is never the site's).
         // Since T-3 (#318) the landed rungs also answer definite
         // SHADOWED (the same-package source/binary namesakes); since
         // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,

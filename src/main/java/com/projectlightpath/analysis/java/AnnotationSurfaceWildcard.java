@@ -152,9 +152,12 @@ final class AnnotationSurfaceWildcard {
    * UNPROVABLE verdict — PROVEN_CANONICAL and SHADOWED are definite,
    * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous —
    * with the round-5 exception (thread 4995032534): a PROVEN
-   * binding with a wildcard-bound occurrence nested inside a
-   * wrapper's value declines WITH the marker (the pre-T-6
-   * behavior restored). The collected reasons ride the evidence's
+   * binding that is WILDCARD-BOUND with a wildcard-bound
+   * occurrence nested inside a wrapper's value declines WITH the
+   * marker (the pre-T-6 behavior restored; since the round-10
+   * fold (thread 5004770223) an EXPLICIT single-type-import
+   * PROVEN never carries the marker — the label is wrong for a
+   * definite binding). The collected reasons ride the evidence's
    * indexDiagnostics — fact-level visibility through the
    * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
    * abstention is a shape under a healthy universe rather than a
@@ -177,8 +180,18 @@ final class AnnotationSurfaceWildcard {
       // site's metadata — the pre-T-6 behavior restored, thread
       // 4995032534); the reason is fact-level visibility through
       // the same javacRouteAbstentionDiagnostics slot.
+      // The round-10 R10-1 fold (thread 5004770223): the
+      // WILDCARD-BOUND condition — a PROVEN binding through an
+      // EXPLICIT single-type import (JLS 6.4.1) is definite, and
+      // the wildcard-ambiguity label never fires over it; the
+      // effective single-static TYPE import never coexists with
+      // PROVEN here (the P-k1a SHADOWED invariant — namesakeOrArmVerdict
+      // answers SHADOWED whenever one is present), so no static
+      // consult is needed.
       if (adjudication.verdict()
               == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
+          && WildcardBindingResolution.singleTypeImportFqns(
+              file, row.simpleName()).isEmpty()
           && SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
               rawBlock, row.simpleName(),
               AnnotationSurfaceRegistry.canonicalSet(row))) {

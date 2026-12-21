@@ -1868,11 +1868,12 @@ final class WildcardBindingUniverse {
    * the block span AFTER the local's declaration — the javac scope
    * test (JLS 6.3: the local spans declaration-to-block-end). The
    * scan runs on the LITERAL-MASKED source (a string literal's
-   * {@code @Path} never matches) with the identifier boundary after
-   * the name (a prefix namesake never matches); the boundary reads
-   * the next NON-WHITESPACE token (the round-9 R9-3 fold:
-   * whitespace never changes the qualified name) and a `.`
-   * continuation is a QUALIFIED spelling, never a simple
+   * {@code @Path} never matches) with the identifier boundary on
+   * the char DIRECTLY after the name (a prefix namesake
+   * {@code @Pathx} never matches; a bare marker followed by
+   * whitespace and a declaration — the round-10 R10-3 fold — IS
+   * simple); the whitespace skip runs only for the dot check and
+   * a `.` continuation is a QUALIFIED spelling, never a simple
    * occurrence (the round-8 R8-1 fold).
    */
   private static boolean blockLocalInScopeAtOccurrence(
@@ -1886,14 +1887,22 @@ final class WildcardBindingUniverse {
         return false;
       }
       int after = found + token.length();
-      // The CodeRabbit round-9 R9-3 fold (thread 5003807152,
-      // PLAN-321 §25.3): the next NON-WHITESPACE token decides —
-      // whitespace never changes the qualified annotation name
-      // (JLS 3), so `@Path . Marker` is the same qualified
-      // spelling as `@Path.Marker`. The skip's own loop condition
-      // checks the bound before charAt (the ordering receipt,
-      // §25.5 item 2); `@Path("/x")` stops at the paren, `@Pathx`
-      // never skips.
+      // The CodeRabbit round-10 R10-3 fold (thread 5004770248):
+      // the identifier boundary reads the char DIRECTLY after the
+      // token (a prefix namesake @Pathx never skips; a bare marker
+      // followed by whitespace and a declaration — @Path + newline
+      // + public — IS a simple occurrence); the whitespace skip
+      // runs ONLY for the dot check (@Path . Marker stays
+      // qualified, JLS 3). The direct read is OOB-guarded
+      // (a bare marker at end of source falls to the skip and the
+      // after-bound arm below).
+      if (after < masked.length()
+          && Character.isJavaIdentifierPart(masked.charAt(after))) {
+        // A prefix namesake such as @Pathx: never a simple
+        // occurrence.
+        occurrence = found + 1;
+        continue;
+      }
       while (after < masked.length()
           && Character.isWhitespace(masked.charAt(after))) {
         after++;
@@ -1904,8 +1913,7 @@ final class WildcardBindingUniverse {
       // complete-type check in the masked scan's own grammar.
       if (found > localStart
           && (after >= masked.length()
-              || (!Character.isJavaIdentifierPart(masked.charAt(after))
-                  && masked.charAt(after) != '.'))) {
+              || masked.charAt(after) != '.')) {
         return true;
       }
       // Not in scope (before the local) or a prefix namesake —

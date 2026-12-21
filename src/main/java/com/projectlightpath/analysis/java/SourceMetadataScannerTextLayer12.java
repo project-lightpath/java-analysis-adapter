@@ -286,15 +286,23 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * The round-9 R9-2 identity tie (PLAN-321 §25.5): true when the
+   * The round-9 R9-2 identity tie (PLAN-321 §25.5), re-derived by
+   * the round-10 R10-2 fold (thread 5004770234): true when the
    * member's ACTUAL enclosing declaration — its INNERMOST enclosing
-   * type by POSITION — contains the owner's declaration. A render
-   * collision (a local's `$`-ordinal render string-equals a
-   * literal-`$` type) never passes: the member sits inside the
-   * LOCAL, the owner does not. A TOP-LEVEL namesake passes
-   * vacuously (no encloser — the enclosing render already matched
-   * the file's top level, whose scope is the whole CU); an
-   * unresolvable owner identity fails closed (no shadow).
+   * type by POSITION — contains a declaration rendering
+   * {@code ownerTypeName}. The decision is IDENTITY-based, never
+   * count-based: an ambiguous owner render (a local's `$`-ordinal
+   * member rendering the same name as the literal-`$` type's
+   * member) does not drop a legitimate shadow — the real owner
+   * inside the member's encloser satisfies the existence check.
+   * A TOP-LEVEL namesake passes vacuously (no encloser — the
+   * enclosing render already matched the file's top level, whose
+   * scope is the whole CU; preserved for the implicit-class
+   * zero-depth shapes, the K154 family). DELIBERATE over-shadow
+   * (receipted): a straddle shape — the real owner rendering the
+   * name OUTSIDE the encloser while a decoy renders it INSIDE —
+   * over-shadows; the safe direction (a precision loss, never a
+   * false definite).
    */
   private static boolean enclosingPositionallyContainsOwner(
       SourceFile file, SourceMetadataScannerState.TypeInfo member,
@@ -311,16 +319,13 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     if (innermost == null) {
       return true;
     }
-    java.util.List<SourceMetadataScannerState.TypeInfo> owners =
-        SourceMetadataScanner.typeDeclarations(file).stream()
-            .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
-                .equals(ownerTypeName))
-            .toList();
-    if (owners.size() != 1) {
-      return false;
-    }
-    return innermost.start() <= owners.get(0).start()
-        && owners.get(0).start() < innermost.end();
+    final SourceMetadataScannerState.TypeInfo encloser = innermost;
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(owner ->
+            SourceMetadataScanner.typeContaining(file, owner.start())
+                .equals(ownerTypeName)
+            && encloser.start() <= owner.start()
+            && owner.start() < encloser.end());
   }
 
   /**

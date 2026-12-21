@@ -312,7 +312,9 @@ final class FrameworkRouteValues {
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires on the seam's
     // UNPROVABLE verdict — and, since the round-5 fold, on the
-    // PROVEN-with-nested-leak decline — the entry-gate abstention reasons
+    // PROVEN-with-nested-leak decline for WILDCARD-BOUND bindings
+    // (an explicit single-type-import PROVEN carries no marker
+    // since the round-10 fold) — the entry-gate abstention reasons
     // riding the evidence's diagnostics (the snapshot is consumed —
     // never the live scanner field — so the interleaved class/method
     // arms cannot clobber each other).

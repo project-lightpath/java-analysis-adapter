@@ -228,13 +228,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c54b1565ed50f8bba3844878dfa1e09ed3a3c24e787293d9cae9a14de88421e5",
-        "rationale": "#321 round-9 fold refresh: the WBU class-CC entry (709, highest method 42, was the round-8 fold's 705) — the round-9 sensor whitespace-skip and the positional-identity conjuncts joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "fingerprint": "dec5688e0f4c79ce757410649b1ae52b9cbc5e8ee4eece9e4b2d6e307c3c97e8",
+        "rationale": "#321 round-10 fold refresh: the WBU class-CC entry (710, highest method 42, was the round-9 fold's 709) — the round-10 two-stage sensor boundary joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f83ccddb87c50d5b0839f886e11d3e079bc927d9e5d47df259b31a9451aa42cc",
-        "rationale": "#321 round-9 fold refresh: the WBU GodClass entry (WMC=709, was the round-8 fold's 705) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-9 sensor whitespace-skip and the positional-identity conjuncts joined the class total (same fold as the class-CC entry)."
+        "fingerprint": "4bfc08334b45d4f758dd5928de32313b9ab8eb7dfbeb8b9edb169c7d61bed831",
+        "rationale": "#321 round-10 fold refresh: the WBU GodClass entry (WMC=710, was the round-9 fold's 709) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-10 two-stage sensor boundary joined the class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
