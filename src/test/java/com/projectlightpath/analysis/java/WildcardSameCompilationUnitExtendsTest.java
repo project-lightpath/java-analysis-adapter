@@ -6162,5 +6162,57 @@ final class WildcardSameCompilationUnitExtendsTest {
         "the adapter channel: the ambiguous occurrence level"
             + " abstains — never a first-match header's fabricated"
             + " clear over the collision");
+
+    // The CROSS-FILE NAMESAKE regression arm (CodeRabbit round 1 on
+    // #369, comment 4996330679): a separate same-package file
+    // declaring demo.Path beside the EXPLICIT canonical import. The
+    // ambiguous-owner suppression must skip ONLY the render-keyed
+    // member lookup — the explicit-import arm still runs and its
+    // PROVEN degrades through clauseAbstained to UNPROVABLE BEFORE
+    // the same-package rung can mint a definite SHADOWED over the
+    // import (JLS 6.4.1: a same-package type ranks BELOW a
+    // single-type import — the pre-suppression tree answered
+    // UNPROVABLE; the whole-call suppression answered SHADOWED, the
+    // fabricated definite this arm pins).
+    Path namesakeRoot = root("render-collision-namesake");
+    write(namesakeRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n");
+    write(namesakeRoot, "demo/Path.java",
+        "package demo;\n"
+            + "public class Path {\n"
+            + "}\n");
+    SourceMetadataScanner namesakeScanner = scanner(
+        "render-collision-namesake", namesakeRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(namesakeScanner,
+                namesakeScanner.sourceFile("demo.Top").orElseThrow(),
+                "demo.Top$1L",
+                namesakeScanner.sourceFile("demo.Top").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the cross-file namesake arm: the EXPLICIT canonical import's"
+            + " tentative PROVEN degrades over the ambiguous owner"
+            + " (UNPROVABLE, the pre-suppression answer) — the"
+            + " same-package demo.Path namesake must NOT replace it"
+            + " with a definite SHADOWED (JLS 6.4.1: same-package"
+            + " types rank below single-type imports)");
   }
 }
