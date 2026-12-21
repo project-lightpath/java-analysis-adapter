@@ -41,8 +41,10 @@ import java.util.regex.Pattern;
  * can return a malformed entry (e.g. {@code my..Widget}) as a resolved
  * type FQN. That mint is MAIN-PARITY pre-existing (main's dot-in-class
  * capture fed them the same garbage; the S1 forward scan had
- * accidentally closed it), never canonical, and stays the S2b
- * unparsedImportMentions arbiter's territory — receipted, not fixed
+ * accidentally closed it), never canonical, and stays the
+ * unparsedImportMentions arbiter's territory (the guard is in-tree
+ * as of the S2a slice, #353 — MintArbitration; the count-mint
+ * residual itself stays open, tracker #302) — receipted, not fixed
  * here (out of the thread's producer-path ask). Punctuation garbage
  * fails the charset filter and stays invisible (main-parity);
  * {@code import ;} is skipped (noise, main-parity). The one superset
@@ -53,15 +55,21 @@ final class SourceMetadataScannerMalformedImportScanning {
 
   /**
    * The loose import-line shape. Line-bounded body ({@code [^;\n]} — a
-   * missing-semicolon import followed by code is INVISIBLE here, a
-   * receipted S2b-arbiter residual), {@code \s++} after the keyword may
+   * missing-semicolon import followed by code is INVISIBLE here — the
+   * #353 arbiter's guard DOES match it (its loose body class
+   * crosses newlines) but the body swallows the following code, so
+   * the endsWith veto practically never fires on the intended line
+   * (receipted decline-direction residual, tracker #302), {@code \s++} after the keyword may
    * cross newlines (legal {@code import\na.b;}), and STATIC lines are
    * excluded at EVERY spacing (the possessive cannot backtrack past the
    * {@code (?!static\b)} gate — a multi-space
    * {@code import   static x..y;} spelling is excluded exactly like the
    * compact one; the T-5/#350 kind gate owns static shapes, and a
    * MALFORMED static line stays invisible HERE by design: main was
-   * equally blind to it, receipted S2b/T-5 territory). Linear by
+   * equally blind to it (receipted
+   * T-5/#350 territory — the #353 arbiter's guard does see static
+   * lines via its optional static group; THIS producer-path presence
+   * arm stays blind by main-parity design). Linear by
    * construction (a single greedy class plus a literal tail). The
    * LEFT boundary is an identifier-part lookbehind, NOT `\b` —
    * `\b` treats `$` as a non-word char, so a legal field
@@ -69,8 +77,11 @@ final class SourceMetadataScannerMalformedImportScanning {
    * arm falsely refused a compiling file (round-2 thread
    * 4995031241). Residual, receipted: a garbage statement whose
    * `import` token is identifier-preceded
-   * ({@code $import a..b;}) no longer fires the presence arm either
-   * — the same S2b-arbiter lane as the static shapes. A DOT-preceded
+   * ({@code $import a..b;}) no longer fires the presence arm
+   * either; the #353 arbiter's guard carries the SAME identifier-part
+   * lookbehind (thread 4995031241 class — see its javadoc), so the
+   * two lanes share the left boundary and this shape fires neither;
+   * a DOT-preceded shape fires both, fail-closed. A DOT-preceded
    * shape ({@code foo.import a..b;}) still matches the loose pattern
    * (a dot is not an identifier part) — no legal Java line contains
    * `.import` (keyword after a member-select is a compile error), and

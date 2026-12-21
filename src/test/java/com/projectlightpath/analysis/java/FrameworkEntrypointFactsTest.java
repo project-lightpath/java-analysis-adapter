@@ -18300,8 +18300,9 @@ final class FrameworkEntrypointFactsTest {
   // K205/K205b/K206 (#302 D1 registry-path gap cells): the spaced and
   // ignorable-tailed canonical single-type Inject imports admit through
   // the REGISTRY path, and the JLS 6.4.1 import-beats-same-package
-  // boundary holds. (S1 slice #352: the D1 wildcard-path ARBITER
-  // section — the K222 head cell onward — rides the S2b slice.)
+  // boundary holds. (S2a slice #353: the D1 wildcard-path ARBITER
+  // section — the K222 head cell onward — lands HERE; the S1-era
+  // "rides the S2b slice" banner is superseded by the re-split.)
   // ------------------------------------------------------------------
 
   /**
@@ -18310,9 +18311,9 @@ final class FrameworkEntrypointFactsTest {
    * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
    * through the REGISTRY path (no arbiter, no marker). The no-marker
    * assertion pins the registry path's UNMARKED admit; the
-   * {@code javacInjectionWildcard} marker mint itself rides the S2b
-   * slice of the #352 split (no production site mints the attribute
-   * in this tree).
+   * {@code javacInjectionWildcard} marker mint lives in this tree as
+   * of the S2a slice (#353 — BoundedFrameworkModel publishes it for
+   * the ARBITER path only; the registry path stays unmarked).
    */
   @Test
   void k205SpacedCanonicalSingleTypeInjectAdmits() throws IOException {

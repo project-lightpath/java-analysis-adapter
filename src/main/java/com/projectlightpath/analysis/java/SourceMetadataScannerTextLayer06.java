@@ -101,8 +101,10 @@ static List<String> extractImportedNames(String source) {
     // fails closed IN-TREE for the producer path (the PR #366 CR1
     // presence arm) and for charset-passing bodies on the explicit
     // -name path (the entries append below); charset-rejected bodies
-    // and the count-mint resolver surfaces stay the S2b arbiter's
-    // lane (receipted). `*`
+    // and the count-mint resolver surfaces stay receipted arbiter-
+    // lane residuals (the in-tree unparsedImportMentions guard, #353,
+    // owns the injection mint's fail-closure; the count-mint surfaces
+    // stay main-parity, tracker #302). `*`
     // STAYS OUT of every segment class: the on-demand `.*` line fails
     // the `\s*;` tail exactly as before (an on-demand line must never
     // become an explicit import name), and
