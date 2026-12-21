@@ -1172,6 +1172,34 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q13b-cr11 (RED, the round-11 thread 5005389872): the SPACED
+   * HEAD — `@ Path("/items")` (JLS: whitespace between @ and the
+   * name is legal; the occurrence reader normalizes it) — the
+   * sensor's contiguous token search misses the spelling and a
+   * shadowed site PROVENs. The scan searches the @, skips
+   * whitespace, and matches the identifier.
+   */
+  @Test
+  void spacedHeadMarkerFiresTheSensor() throws IOException {
+    Path root = root("q13b-spaced-head");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  void h() {\n"
+            + "    class Path { }\n"
+            + "    @ Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String call() { return null; }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q13b-spaced-head", root).verdict(),
+        "the spaced @ Path spelling is the same occurrence — the"
+            + " sensor fires over the shadowed site");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —

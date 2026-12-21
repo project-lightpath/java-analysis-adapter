@@ -530,6 +530,45 @@ final class WildcardQualifiedNameResolutionTest {
             + " loop (the §23.6 scoping receipt)");
   }
 
+  /**
+   * Q3-cr11 (RED, the round-11 thread 5005389859): the PRIVATE
+   * head under the render collision — the local L renders
+   * `p.Holder$1L` (the first local's ordinal) with a public
+   * member X; the top-level `Holder$1L` declares its own PRIVATE
+   * X with the nested Base. `import p.Holder$1L.X;` resolves the
+   * PRIVATE X (the local is locally-enclosed-excluded), and the
+   * accessibility gate must check THAT declaration — the first
+   * render match (the public local) is the WRONG one. javac
+   * errors the import; the adapter must abstain.
+   */
+  @Test
+  void privateHeadUnderRenderCollisionAbstains() throws IOException {
+    Path root = root("q3-private-collision");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public class X { }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Holder$1L {\n"
+            + "  private static class X {\n"
+            + "    public static class Base {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Usage.java",
+        "package p;\n"
+            + "import p.Holder$1L.X;\n"
+            + "public class Usage extends X.Base {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q3-private-collision", root);
+    abstains(scanner, file(scanner, "p.Usage"), "p.Usage",
+        "X.Base");
+  }
+
   // ------------------------------------------------------------------
   // Q3-cr6 — the round-6 (a) head accessibility family (the bot's
   // thread 4996439510): a single-type import of an INACCESSIBLE

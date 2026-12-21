@@ -5,8 +5,10 @@ import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteProduces;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.quarkusRoutes;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routeAbstentionCode;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routes;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -997,6 +999,12 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The round-11 R11-4 fold (thread 5005389885): the route-existence
+    // guard — a dropped route would make the empty-code assertion
+    // pass vacuously.
+    assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the route exists — the marker assertion never passes on a"
+            + " dropped route");
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the wildcard-ambiguity label never fires over an"
             + " explicit-import definite binding (the round-10"
