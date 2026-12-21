@@ -6058,4 +6058,74 @@ final class WildcardSameCompilationUnitExtendsTest {
             AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
     return new SourceMetadataScanner(builder.build());
   }
+
+  /**
+   * Cell 51 — #351 item 20 / B9: the positional header reads (born
+   * GREEN, probe-verified — the reachability amendment). The
+   * collision class: a local's {@code $}-ordinal render colliding
+   * with a literal-{@code $} top-level name
+   * ({@code class Top$1L} beside a local {@code L} in Top — the
+   * R351-15 family; javac renames the local's binary, so the pair is
+   * LEGAL, the round-6 probe). The pre-fix name-render
+   * {@code typeHeader} picked the FIRST match's header; since PR-1
+   * every caller of the retargeted readers null-checks the chain
+   * FIRST (edgeKindPermitsAdmit's HIGH-2 sweep, the WBR interleave's
+   * null-chain edge), so the collision ABSTAINS through those
+   * closures pre AND post — this cell PINS that closure (a consult
+   * reordering that loses the null-check would flip it, exactly the
+   * HIGH-2 receipt's discipline). The retarget itself
+   * ({@code headerAtDeclaration} at the unique render match; the
+   * uniqueRenderDeclaration locator with per-reader fail-closed
+   * polarity; the WBS identity reads) is DEFENSE-IN-DEPTH for that
+   * reordering — probe-verified behavior-identical on every
+   * reachable input of this tree.
+   */
+  @Test
+  void literalDollarRenderCollisionAbstainsEverywhere() throws IOException {
+    Path root = root("render-collision");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  void m() {\n"
+            + "    class L extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Top$1L {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n");
+    // The seam channel: the ambiguous render ("demo.Top$1L" matches
+    // BOTH the local L and the literal-$ top-level) collects the
+    // abstention through the null-chain edge — pre and post.
+    SourceMetadataScanner collisionScanner = scanner("render-collision",
+        root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(collisionScanner,
+                collisionScanner.sourceFile("demo.Top").orElseThrow(),
+                "demo.Top$1L",
+                collisionScanner.sourceFile("demo.Top").orElseThrow()
+                    .source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the literal-$ render collision (R351-15 family, LEGAL Java —"
+            + " javac renames the local's binary) is AMBIGUOUS: the"
+            + " null-chain edge collects the abstention and the arm's"
+            + " PROVEN degrades — the wrong-header read can never"
+            + " mint a definite over it");
+    // The adapter channel: resolving the local's extends spelling
+    // also abstains over the ambiguous occurrence level.
+    Assertions.assertTrue(
+        abstains(root, "demo.Top", "demo.Top$1L", "Base"),
+        "the adapter channel: the ambiguous occurrence level"
+            + " abstains — never a first-match header's fabricated"
+            + " clear over the collision");
+  }
 }
