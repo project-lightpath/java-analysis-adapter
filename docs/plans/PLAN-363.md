@@ -74,10 +74,14 @@ moves Holder's Base from method-local — excluded by the local filters
 — to a depth-0 implicit-class member — excluded only by compact
 gates; which exclusion carries the assertion is non-obvious). Cell 22
 stays cross-package (demo/Usage.java) — it never exercises B5's NEW
-WBU compact exclusion (package-equality-filtered); it exercises the
-EXISTING ISR compact gates (ISR:130/245) — item-16 RED coverage lives
-in the new B5 cell 48. Java-25 lane (cell-22 builder pattern). No
-production change.
+WBU compact exclusion (package-equality-filtered); the
+MUTATION-PROBED load-bearing exclusion is the same-package scans'
+PACKAGE-EQUALITY filter (the compact sibling is unnamed-package; a
+packaged observer never sees it; probed with BOTH ISR gates disabled
+— the cell still passes), and the ISR compact gates (ISR:130/245)
+exist in the resolution path but are NOT load-bearing for this cell —
+item-16 RED coverage lives in the new B5 cell 48. Java-25 lane
+(cell-22 builder pattern). No production change.
 
 ### B1 (item 10) — final CLASS superclass is error-typed
 New check `superclassIsFinal(prefix)` mirroring `superclassIsSealed`:
@@ -140,7 +144,11 @@ a local-free fixture) — the plan-of-record's "stays SHADOWED"
 described the javac binding, not the seam channel. Controls:
 same-group (abstain), arrow-form (other.Base, unchanged), `default:`
 both sides, adjacent label, depth shielding, literal and comment
-masking.
+masking. PRE-PUSH PROBE RECEIPT (fresh-eyes round): a local declared
+DIRECTLY in a switch block before any label is javac PARSE-ILLEGAL
+("case, default, or '}' expected" — probed under the pinned Temurin
+17), so the unconditional depth-0 cap cannot mint a false DEFINITE on
+legal source; no direct-in-block discriminator is needed.
 
 ### B3 (item 12) — cyclic-pair guard before the enclosing member hit
 In `enclosingInheritedScopeType`, insert
@@ -148,10 +156,19 @@ In `enclosingInheritedScopeType`, insert
 inProgress)` AFTER `resolved` is obtained (1623) and BEFORE
 `edgeKindPermitsAdmit` (1633) — the 4-before-4b order mirroring the walk
 edge (539→549). The `inProgress` set is already a parameter. javac
-receipt R351-12. RED cell: the R351-12 fixture (Top { Outer extends
-Usage; Usage extends Outer }) abstains at the inherited-member consult
-where the pre-fix tree fabricates a member hit over the error-typed
-cycle.
+receipt R351-12. RED cell (IMPLEMENTATION AMENDMENT, probe-verified):
+the enclosing consult fires for a level NESTED INSIDE the cyclic side
+(demo.Top$Outer$Deep — Outer is an ENCLOSING level of the
+occurrence); at level demo.Top$Outer the member consult at Top
+resolves demo.Top$Usage with no cyclic involvement. Arms 3-4 (the
+adapter channel) carry the RED flip and the acyclic control; arms 1-2
+are the born-green SEAM pins (the walk-edge guard already abstains
+the direct pair there — the seam shape alone pins nothing about item
+12). The mutation run (guard stashed) reds exactly arm 3 — the
+effective red-first receipt; the d3f33452 RED commit quotes the
+SUPERSEDED flat shape (its quoted assertion was corrected to the
+nested shape before GREEN; the commit history is immutable under the
+no-force-push rule — this note is the receipt of record).
 
 ### B4 (item 13) — cell 9 fixture hygiene (issue-sanctioned test edit)
 Cell 9 (`nestedOwnNameBypassesTheImportGuard`, test:703): add a
@@ -275,7 +292,12 @@ Retarget the two name-render header readers to POSITIONAL reads:
   consult (memberTypeShadowsImportFor — render-keyed, reading the
   WRONG declaration's members over the ambiguous render): the fix
   adds the AMBIGUOUS bit to InterleavedState (set only at the
-  null-chain edge) and skips the fallback consult when set (RED
+  null-chain edge) and suppresses the whole namesakeOrArmVerdict call
+  (the fallback member consult, the in-file namesake rung, and the
+  single-type arm — PRE-PUSH FOLD: the implementation suppresses all
+  three, an unreceipted-over-plan-letter but SAFE-direction
+  over-abstention: a true namesake/arm answer over an ambiguous owner
+  is itself render-risk) when set (RED
   receipt: the seam SHADOWED over the collision flipped to UNPROVABLE;
   the render-independent rungs still run).
 Sibling sweep over the remaining first-render-match readers, each
@@ -292,11 +314,15 @@ unique-render-match with per-reader fail-closed polarity:
   resolution and the inherited-member consults; each reads by
   `declaredName()` render where the resolved `(file, declarationStart)`
   is already in hand, and each keeps its existing `maskStringLiterals`
-  wrapper): positional discipline with the polarities fixed NOW
-  (round-2 finding 4): 195 and 255 feed `KindDecision` — missing or
-  ambiguous render ⇒ `UNKNOWN` (the existing abstain value); 1228 and
-  1261 are boolean supplier-abstain consults — missing or ambiguous ⇒
-  `true` (rejecting; never the empty-header clear at 1236-1237);
+  wrapper). PRE-PUSH FOLD: implemented as IDENTITY reads
+  (headerAtDeclaration at the resolved declarationStart) — the
+  render-ambiguity premise of the round-2 polarity prescription
+  dissolves (no render matching at all); the residual
+  declarationStart < 0 path yields "" (the empty-header semantics:
+  NON_TYPE at 195/255, the empty-header clear at 1228/1261),
+  unreachable for real resolved identities. The prescribed
+  polarities are recorded here as the discipline for any future
+  render-based re-introduction;
 - outside WBU: `InheritedSuperclassResolution.firstSuperclassSpelling`
   (ISR:87-90) and `SpiClauseResolution:74` — RECEIPTED, not fixed
   (DECIDED at plan time, round-3 finding 4, per PLAN-351 round-3
@@ -335,7 +361,9 @@ Cell allocation (8 new cells):
 - 49: B6 anonymous-body abstain (RED, seam channel) + no-anonymous-body
   control + no-member-holder residual pin;
 - 50: B8 compact block-local shadow (RED, Java-25) + no-local control;
-- 51: B9 literal-$ render collision (RED) + unambiguous control;
+- 51: B9 literal-$ render collision (RED — the fallback-consult
+  suppression flip; the adapter arm pins the ladder's null-chain
+  abstention; the full suite carries the retargets' behavior-identity);
 - 52: B9 sweep pins (per-reader polarity arms incl. the
   WildcardBindingSuppliers sites) as one multi-arm cell.
   REACHABILITY AMENDMENT (implementation, probe-verified): the
@@ -365,13 +393,29 @@ per item:
 - B1's prefix boundary probes: `final` adjacent to the declaration
   (no whitespace), `finalx`/`xfinal` lookalikes, `final` inside an
   annotation argument (mask), `final` inside a comment (strip),
-  boundary-length shapes (empty prefix, single-char prefix);
+  boundary-length shapes (empty prefix, single-char prefix). RUN
+  RECEIPT (pre-push): the in-repo pins are cell 45 arms 5-7
+  (comment-strip, annotation-arg mask, the `Final` lookalike —
+  case-sensitivity); the `finalx`/`xfinal` and adjacency shapes ride
+  the SAME identifier-boundary pattern as the sealed modifier (the
+  R351-F7b-probed discipline; both sides' lookarounds are
+  structurally identical), and the empty/single-char prefix shapes
+  are covered by the declarationPrefix window construction
+  (bounded by the last `}`/`{`/`;` — probed by cell 45's plain
+  control) — receipted by discipline, not re-probed;
 - B5's Java-25 probes on the merged tree (re-run, the tree moved):
   unnamed-package sibling pair, i16c negative, same-CU control, PLUS
   the package-unfiltered arms (round-1 review finding F11): a compact
   member's dotted render matching an imported/qualified spelling from a
   PACKAGED observer (`import X.Base;`-shape / qualified permits token)
-  — the pre-fix false DEFINITE, post-fix abstain/null;
+  — the pre-fix false DEFINITE, post-fix abstain/null. RUN RECEIPT
+  (PRE-PUSH PROBE CENSUS, each gate individually disabled via a
+  scratch flag-gate): the SAME-PACKAGE gate is PINNED (cell 48 arm 1
+  reds exactly); the crossCuBinaryCollision, permitsEntrySources,
+  qualifiedSupertypeIdentity, and resolveDotted gates are
+  DEFENSE-IN-DEPTH (51/51 green with each disabled — the census arms
+  abstain through independent guards: the static-import prefix cannot
+  resolve the implicit class at all). Receipted in cell 48's javadoc;
 - B6's adapter-side reachability probe: pre-fix, the empty-chain window
   is reached and the arm PROVENs on the R351-17 fixture (the RED run);
   post-fix UNPROVABLE; controls keep their verdicts (finding F9);
@@ -463,3 +507,29 @@ separate residual; the no-member-holder over-abstention remains, cell
   SpiClauseResolution branch DECIDED: receipted, call-graph
   re-verification during implementation, contradiction escalates.
   Confidence 88 → READY for the RED phase after these folds.
+- Round 4 (pre-push pair, 2026-12-20, HEAD 91b52077): the
+  implementation-alignment review (87, FOR-REVISE — production
+  faithful at every fix site; 2 MAJOR documentation-fidelity
+  findings) and the fresh-eyes review (82, FOR-REVISE). All folded:
+  fresh-eyes F1 REFUTED by javac probe (a local declared directly in
+  a switch block before any label is PARSE-ILLEGAL — "case, default
+  or '}' expected"; the unconditional cap cannot mint a false
+  DEFINITE on legal source; receipt in §2.B2); fresh-eyes F3 folded
+  into the PRE-PUSH PROBE CENSUS (each B5 gate individually disabled
+  via a scratch flag-gate: samePackage PINNED by cell 48 arm 1;
+  crossCu/permitsEntry/qualifiedToken/resolveDotted
+  DEFENSE-IN-DEPTH — cell 48 arm 3's prose corrected: it abstains
+  through the prefix-UNKNOWN path); fresh-eyes F2 (cell 51 javadoc
+  vs its RED receipt) rewritten; impl F1 (the cell-21(10) stale
+  comment) corrected; impl F2 (B3's cell amendment + the d3f33452
+  superseded RED receipt) folded into §2.B3 with the no-force-push
+  receipt of record; impl F3/F4/F5 plan folds (C2's load-bearing
+  exclusion sentence, B9's broader suppression, the WBS identity-read
+  polarity dissolution); fresh-eyes F5 (the B6 nested-containment
+  render) receipted with a scanner-level assertion in cell 49 arm 4;
+  the duplicate declarationChain computation hoisted (the chain
+  computed once in rungGuardsAbstain and shared with the B8 check —
+  the perf fold, with a fail-closed null guard documented); the WBR
+  degrade comment rewrapped; blockLocalShadowBetween's javadoc names
+  the B2 cap; §3's cell-51 line corrected; §4's B1/B5 run receipts
+  recorded.

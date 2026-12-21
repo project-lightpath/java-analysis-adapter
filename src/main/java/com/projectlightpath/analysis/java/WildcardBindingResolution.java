@@ -399,12 +399,11 @@ final class WildcardBindingResolution {
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse);
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
-        // The arm's PROVEN degraded by an unestablishable clause
-        // scope (2b), an unenumerable inherited set (rung 4), or the
-        // #351-PR3 anonymous-owner abstention (B6 — the walk's
-        // marker short-circuit): the
-        // wildcard binding cannot be proven over the competitor
-        // window — the safe direction per AGENTS.
+        // The arm's PROVEN degraded by an unestablishable clause scope
+        // (2b), an unenumerable inherited set (rung 4), or the
+        // #351-PR3 anonymous-owner abstention (B6 — the walk's marker
+        // short-circuit): the wildcard binding cannot be proven over
+        // the competitor window — the safe direction per AGENTS.
         return Verdict.UNPROVABLE;
       }
     }

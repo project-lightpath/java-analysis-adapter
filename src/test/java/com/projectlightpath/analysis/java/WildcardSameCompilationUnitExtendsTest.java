@@ -2299,9 +2299,11 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " isLocalType missed");
 
     // (10) the round-14 pin: a method-local namesake in another
-    // same-package file (a compact-file shape with no enclosing
-    // declaration span) never blocks a valid same-CU superclass —
-    // the other-file namesake scan excludes locals.
+    // same-package PACKAGED file (Holder.m's local Base — excluded by
+    // the local filter; NOT a compact-unit shape, which is cell
+    // 48's territory under the release-25 context) never blocks a
+    // valid same-CU superclass — the other-file namesake scan
+    // excludes locals.
     Path jRoot = root("other-file-local-namesake");
     write(jRoot, "other/Holder.java",
         "package other;\n"
@@ -5691,7 +5693,16 @@ final class WildcardSameCompilationUnitExtendsTest {
    * control (the member stays the only same-CU Base — the i16-sameCU
    * javac receipt: the exclusion is CROSS-FILE only). Both arms run
    * under the release-25 context (compact units are a Java-25
-   * feature; the cell-22 builder pattern).
+   * feature; the cell-22 builder pattern). PROBE CENSUS (the
+   * pre-push fresh-eyes round, run with each gate individually
+   * disabled via a scratch flag-gate): the SAME-PACKAGE gate is
+   * PINNED by arm 1 (reds exactly arm 1 when disabled); the
+   * crossCuBinaryCollision, permitsEntrySources,
+   * qualifiedSupertypeIdentity, and resolveDotted gates are
+   * DEFENSE-IN-DEPTH (51/51 green with each individually disabled;
+   * arm 3 abstains through the prefix-UNKNOWN path: the implicit
+   * class X has no textual declaration, so the static import's
+   * prefix cannot resolve at all).
    */
   @Test
   void compactFileMemberNeverResolvesAcrossFiles() throws Exception {
@@ -5759,8 +5770,13 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (3) the PACKAGE-UNFILTERED dotted arm (round-1 F11): a PACKAGED
     // observer static-importing the compact member's dotted render —
     // javac cannot resolve X.Base at all (the compact member has no
-    // canonical standing, JEP 512); the pre-fix resolveDotted HIT it
-    // and the static-import consult resolved a fabricated TYPE.
+    // canonical standing, JEP 512); the consult ABSTAINS through the
+    // prefix-UNKNOWN path (the implicit class X has no textual
+    // declaration — no prefix to resolve). PROBE CENSUS (run, each
+    // gate individually disabled): this arm does NOT pin the
+    // resolveDotted compact gate (51/51 with it disabled) — the gate
+    // is defense-in-depth; only the SAME-PACKAGE gate is pinned
+    // (arm 1 reds when it is disabled).
     Path dottedRoot = root("compact-dotted");
     write(dottedRoot, "X.java",
         "void main() {}\n"
@@ -5780,9 +5796,10 @@ final class WildcardSameCompilationUnitExtendsTest {
         "the package-unfiltered dotted arm: `import static X.Base;`"
             + " cannot resolve (the compact member has no canonical"
             + " name, JEP 512 — javac: 'cannot find symbol') — the"
-            + " static-import consult ABSTAINS (the pre-fix"
-            + " resolveDotted hit the compact member and fabricated"
-            + " a TYPE decision over it)");
+            + " static-import consult ABSTAINS through the"
+            + " prefix-UNKNOWN path (the implicit class X has no"
+            + " textual declaration); the resolveDotted compact gate"
+            + " is defense-in-depth (probe census: unpinned)");
   }
 
   /**
@@ -5951,6 +5968,23 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "}\n");
     SourceMetadataScanner declaringScanner =
         scanner("anonymous-declaring", declaringRoot);
+    // The nested-containment render receipt (the pre-push fresh-eyes
+    // round): the annotation inside U (a type DECLARED in the
+    // anonymous body) renders the MARKER through the scanner's own
+    // computeContainingName — the nested shape cannot bypass the
+    // short-circuit under a demo.Usage$1$U-style render.
+    SourceMetadataScannerState.SourceFile declaringFile =
+        declaringScanner.sourceFile("demo.Holder").orElseThrow();
+    int annotationOffset = declaringFile.source().indexOf("@Path");
+    Assertions.assertEquals(
+        SourceMetadataScanner.ANONYMOUS_OWNER,
+        SourceMetadataScannerTextLayer16.computeContainingName(
+            declaringFile, annotationOffset).name(),
+        "the nested-containment receipt: an occurrence inside a type"
+            + " declared in the anonymous body renders the MARKER"
+            + " (the anonymous range covers every offset inside it —"
+            + " TextLayer16:82-91 fires before the declared-containment"
+            + " branch), never a bypassing render");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         WildcardBindingResolution.adjudicate(
@@ -6060,25 +6094,23 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 51 — #351 item 20 / B9: the positional header reads (born
-   * GREEN, probe-verified — the reachability amendment). The
+   * Cell 51 — #351 item 20 / B9: the literal-$ render collision. The
    * collision class: a local's {@code $}-ordinal render colliding
    * with a literal-{@code $} top-level name
    * ({@code class Top$1L} beside a local {@code L} in Top — the
    * R351-15 family; javac renames the local's binary, so the pair is
-   * LEGAL, the round-6 probe). The pre-fix name-render
-   * {@code typeHeader} picked the FIRST match's header; since PR-1
-   * every caller of the retargeted readers null-checks the chain
-   * FIRST (edgeKindPermitsAdmit's HIGH-2 sweep, the WBR interleave's
-   * null-chain edge), so the collision ABSTAINS through those
-   * closures pre AND post — this cell PINS that closure (a consult
-   * reordering that loses the null-check would flip it, exactly the
-   * HIGH-2 receipt's discipline). The retarget itself
-   * ({@code headerAtDeclaration} at the unique render match; the
-   * uniqueRenderDeclaration locator with per-reader fail-closed
-   * polarity; the WBS identity reads) is DEFENSE-IN-DEPTH for that
-   * reordering — probe-verified behavior-identical on every
-   * reachable input of this tree.
+   * LEGAL, the round-6 probe). The retargeted readers themselves are
+   * DEFENSE-IN-DEPTH (probe-verified behavior-identical on reachable
+   * inputs: every caller null-checks the chain first). The seam arm
+   * is the RED FLIP of the B9 AMBIGUOUS-bit fallback suppression:
+   * the pre-fix post-loop fallback member consult
+   * (memberTypeShadowsImportFor) is render-keyed and minted a
+   * definite SHADOWED over the top-level Top$1L's member at a site
+   * inside the unrelated local L (RED receipt, e698b5bb: expected
+   * UNPROVABLE but was SHADOWED); with the AMBIGUOUS bit the
+   * fallback is suppressed and the render-independent rungs answer.
+   * The adapter arm pins the resolution ladder's own null-chain
+   * abstention over the ambiguous occurrence level.
    */
   @Test
   void literalDollarRenderCollisionAbstainsEverywhere() throws IOException {
@@ -6117,9 +6149,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             "Path", registryCanonicals("Path")).verdict(),
         "the literal-$ render collision (R351-15 family, LEGAL Java —"
             + " javac renames the local's binary) is AMBIGUOUS: the"
-            + " null-chain edge collects the abstention and the arm's"
-            + " PROVEN degrades — the wrong-header read can never"
-            + " mint a definite over it");
+            + " AMBIGUOUS bit suppresses the render-keyed fallback"
+            + " member consult (the pre-fix wrong-declaration SHADOWED"
+            + " over the unrelated top-level Top$1L's member — the"
+            + " e698b5bb RED receipt) and the collected abstention"
+            + " degrades the arm's PROVEN — never a definite over the"
+            + " collision");
     // The adapter channel: resolving the local's extends spelling
     // also abstains over the ambiguous occurrence level.
     Assertions.assertTrue(

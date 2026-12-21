@@ -1141,7 +1141,11 @@ final class WildcardBindingUniverse {
    * between a type's start and its extends clause), positioned in the
    * band between the outer and inner chain levels (the scope order
    * javac consults at the transition), and IN SCOPE — its immediately
-   * enclosing block (JLS 6.3) still open at the occurrence. A local
+   * enclosing block (JLS 6.3) still open at the occurrence, the
+   * switch-group scope CAPPED at the next {@code case}/{@code default}
+   * label for a colon-group local (#351 item 11 / B2,
+   * {@link #switchGroupScopeEnd}; an arrow-group local's block is its
+   * own braces, unchanged). A local
    * in a different method, a closed block, or below the occurrence
    * never fires; chain levels are excluded (a chain level named the
    * spelling is the own-name candidate, never a sibling shadow — the
@@ -2102,6 +2106,8 @@ final class WildcardBindingUniverse {
     if (!declaredUniverseHealthy(scanner)) {
       return true;
     }
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
     // The #351 item-19 / B8 compact-unit block-local shadow: with a
     // SIZE-ONE chain (the implicit-class file's local occurrence —
     // the implicit class has no declaration) the band guards never
@@ -2113,16 +2119,18 @@ final class WildcardBindingUniverse {
     // over it. Multi-level chains stay with the band guards
     // (pre-existing); chain levels named the spelling are the
     // own-name candidates, never sibling shadows (the cell-8a
-    // discipline).
-    if (blockLocalShadowsOccurrence(scanner, file, level, spelling)) {
+    // discipline). The chain is computed ONCE here and shared with
+    // the kind gate below (the perf fold of the pre-push review).
+    if (blockLocalShadowsOccurrence(occurrenceChain, file, spelling)) {
       return true;
     }
-    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
     // The D3 implements-context variant: the kind gate is
     // EXTENDS-specific; an implements clause legally binds the
     // class↔interface pairing, so the consult skips ONLY this gate
     // (an unresolvable occurrence level still abstains).
+    if (occurrenceChain == null) {
+      return true;
+    }
     if (implementsContext) {
       return occurrenceChain.isEmpty();
     }
@@ -3877,15 +3885,14 @@ final class WildcardBindingUniverse {
    * between levels), and a top-level occurrence is never inside a
    * method block, so the containment test alone keeps it inert
    * there. Chain levels are excluded (the own-name candidate is
-   * never a sibling shadow).
+   * never a sibling shadow). The caller's chain rides in (the perf
+   * fold; a NULL chain — unreachable here by consult order, the
+   * HIGH-2 receipt — reads as no shadow).
    */
   private static boolean blockLocalShadowsOccurrence(
-      SourceMetadataScanner scanner,
+      List<SourceMetadataScannerState.TypeInfo> chain,
       SourceMetadataScannerState.SourceFile file,
-      String level,
       String spelling) {
-    List<SourceMetadataScannerState.TypeInfo> chain =
-        declarationChain(scanner, file, level);
     if (chain == null || chain.size() != 1) {
       return false;
     }
