@@ -3034,3 +3034,90 @@ code gains the guard).
 4. NICE: §23.3 "unfindable" receipt superseded; the round-9
    prefixAccessibleToImporter residual registration on #264
    closed by this fix.
+
+## 28. The CodeRabbit ROUND 12 on PR #367 + the OCR pass — the three-finding resolution plan (at 4c6fb7ac)
+
+### 28.1 R12-1 (thread 5008593755 — the blank-package gate missing from the on-demand candidate stage)
+
+SPEC (verbatim): "The package-reading stage abstains when it
+matches a declaration from the unnamed package and the occurrence
+file has a package (the R1-8 gate) ... The on-demand candidate
+stage has no such gate ... A type in the unnamed package is
+invisible from a packaged compilation unit, so javac rejects the
+import line. The adapter still returns a definite HIT ... Add
+the same check as Line 1462-1466 before the accessibility gate.
+Then add a cell next to blankPackageMatchInvisibleFromPackagedCu
+for the on-demand shape. The same gap applies to a dotted
+type-on-demand prefix that names an unnamed-package type, such
+as `import Outer.Inner.*;`."
+
+VERIFIED at Universe:1416-1434 — the (b) candidate HIT path
+runs the health and accessibility gates but NOT the R1-8
+blank-package visibility gate; the unnamed-package member's
+dotted form (`a.Head`) masquerades as a package-qualified
+candidate.
+
+FIX: the R1-8 conjunct added at the (b) candidate stage before
+the accessibility gate — a candidate whose file has a BLANK
+package while the occurrence file is packaged ⇒ ABSTAIN (javac:
+"package a does not exist" — the same oracle as the R1-8 fold).
+SIBLING SWEEP: the (a) head stage cannot see unnamed-package
+declarations (the head is simple; the same-package rung requires
+package equality); the (b')/(b'') stages consult suppliers, not
+candidates; the dotted type-on-demand prefix shape
+(`import Outer.Inner.*;`) routes through the SAME (b) candidate
+stage — covered by the one gate.
+
+PROBES: RED cell `blankPackageOnDemandCandidateAbstains` — the
+bot exact repro (the unnamed-package `a` with nested Head.Tail,
+`import a.*;` + `extends Head.Tail` from packaged demo):
+ABSTAIN (RED at 4c6fb7ac: the HIT a$Head$Tail). Controls: the
+R1-8 cell blankPackageMatchInvisibleFromPackagedCu (the (c)
+shape) unchanged; the default-package OCCURRENCE control keeps
+the match (the R1-8 control's mirror).
+
+### 28.2 R12-2 (thread 5008593778 — the rung-2 collision cell pins nothing) — THE CELL CORRECTION
+
+SPEC (verbatim): "The top-level class is Holder$2L, so the
+rung-2 lookup on p.Holder$2L never matches the local member.
+The cell passes even when the isDirectMemberOf conjunct in
+declaredMemberType is removed. Rename the top-level class to
+Holder$1L ... Revert that conjunct and run the cell to confirm
+it fails."
+
+VERIFIED — the round-9 diagnostic rename (Holder$1L → Holder$2L,
+the collision-breaking control) was left in the committed cell;
+the assertion message still names Holder$1L. The cell is a
+no-op pin.
+
+FIX: the bot exact diff — the fixture restored to Holder$1L
+(the colliding render); the FAULT-INJECTION check run on the
+committed tree (revert the isDirectMemberOf conjunct in
+declaredMemberType, confirm the cell fails, restore — the §14
+discipline). RECEIPT: the declaredMemberAmbiguous conjunct
+needs two same-named members — not covered by this fixture, the
+bot's own note; the Q-cr10 guard cell covers the
+memberTypeShadowsImportFor arm.
+
+### 28.3 OCR-1 (the OpenCodeReview pass — the formatting glitch)
+
+The ocr_review run (origin/main..HEAD, 7 findings, 11 files)
+surfaced: typePrefixClassfiles (Suppliers:1307) — the first
+statement on the opening-brace line (`{    String[] segments`),
+a MERGE ARTIFACT from the b86ff653 merge (the same-line shape
+visible at the merge). FIXED: the statement moved to its own
+line (behavior identical, cosmetic). The run's remaining six
+findings could not be extracted (the first response's giant
+per-finding thinking field consumed the output budget; the
+re-run reused the cache and emitted nothing) — the next OCR run
+at the new head re-reports fresh.
+
+### 28.4 Execution order (TDD)
+
+1. RED: the 28.1 cell — RED at 4c6fb7ac; 28.2 is the fixture
+   correction + the fault-injection check; 28.3 cosmetic.
+2. GREEN: the R1-8 conjunct at the (b) stage; the cell rename;
+   the formatting fix.
+3. Gates, push, three inline replies (≥65 s apart) — 28.3
+   carries no thread, its receipt rides the commit —
+   @coderabbitai full review, the watch re-armed.
