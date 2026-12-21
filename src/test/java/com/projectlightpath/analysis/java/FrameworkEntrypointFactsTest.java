@@ -20012,7 +20012,7 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Host372.java", """
         package demo;
-        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.beans.factory.annotation.*;
         import org.springframework.stereotype.Component;
         \u0040Component
         public class Host372 {
@@ -20075,11 +20075,15 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget373 widget;
         }
         """);
+    write(root, "inertmarkers/Other.java", """
+        package inertmarkers;
+        public class Other { }
+        """);
     write(root, "demo/InertHost373.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
-        import foreignmarkers.*;
+        import inertmarkers.*;
         \u0040ApplicationScoped
         public class InertHost373 {
           \u0040Inject Widget373 inert;
