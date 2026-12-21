@@ -20658,4 +20658,208 @@ final class FrameworkEntrypointFactsTest {
             + "import (terminated, imports the FIELD) — no veto, the "
             + "wildcard admit stands; facts: " + injections);
   }
+
+  /**
+   * K385 (CodeRabbit round 7, thread 5009133079): a SECONDARY
+   * top-level interface in the holder's own compilation unit —
+   * Holder385.java also declares {@code interface Markers385} after
+   * the class — does not resolve through the primary-name lookup, so
+   * the member annotation type never vetoed. Same-CU resolution runs
+   * before the delegated resolver (JLS 6.4.1 precedence).
+   */
+  @Test
+  void k385SecondarySameUnitSuperinterfaceBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k385/src/main/java");
+    write(root, "demo/Widget385.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget385 { }
+        """);
+    write(root, "x/Holder385.java", """
+        package x;
+        public class Holder385 implements Markers385 { }
+        interface Markers385 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Host385.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder385.Inject;
+        \u0040ApplicationScoped
+        public class Host385 {
+          \u0040Inject Widget385 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host385#widget"))
+            .count(),
+        "the SECONDARY same-unit superinterface resolves — the member "
+            + "annotation type binds the static import; facts: "
+            + injections);
+  }
+
+  /**
+   * K386 (CodeRabbit round 7, thread 5009133079): an UNRESOLVABLE
+   * direct superinterface (out-of-scan, e.g. a classpath type) makes
+   * the holder's inherited member types UNKNOWN — the wildcard admit
+   * DECLINES (fail-closed, the unresolved-holder veto precedent;
+   * receipted over-decline: the common {@code implements Serializable}
+   * shape declines too — decline-direction, same class).
+   */
+  @Test
+  void k386UnresolvableSuperinterfaceDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k386/src/main/java");
+    write(root, "demo/Widget386.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget386 { }
+        """);
+    write(root, "x/Holder386.java", """
+        package x;
+        public class Holder386 implements java.io.Serializable {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host386.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder386.Inject;
+        \u0040ApplicationScoped
+        public class Host386 {
+          \u0040Inject Widget386 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host386#widget"))
+            .count(),
+        "the unresolvable superinterface makes the holder's inherited "
+            + "members unknown — the wildcard admit declines (the "
+            + "receipted fail-closed over-decline); facts: "
+            + injections);
+  }
+
+  /**
+   * K387 (CodeRabbit round 7, thread 5009133096): a SECONDARY
+   * top-level type in a foreign on-demand-imported package —
+   * p/Holder/SomeFile.java's second top-level type {@code Inject} —
+   * was missed by the competing-supplier guard's primary-name
+   * pre-filter; the two on-demand suppliers make the name ambiguous
+   * (a compile error at the use site), so the wildcard declines. The
+   * INERT control (a package with no same-named type) still admits.
+   */
+  @Test
+  void k387SecondaryTopLevelCompetingSupplierDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k387/src/main/java");
+    write(root, "demo/Widget387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget387 { }
+        """);
+    write(root, "p/Holder/SomeFile.java", """
+        package p.Holder;
+        public class SomeFile { }
+        \u0040interface Inject { }
+        """);
+    write(root, "q/Inert/Other.java", """
+        package q.Inert;
+        public class Other { }
+        """);
+    write(root, "demo/Host387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Holder.*;
+        \u0040ApplicationScoped
+        public class Host387 {
+          \u0040Inject Widget387 widget;
+        }
+        """);
+    write(root, "demo/InertHost387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.Inert.*;
+        \u0040ApplicationScoped
+        public class InertHost387 {
+          \u0040Inject Widget387 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host387#widget"))
+            .count(),
+        "the SECONDARY top-level competing supplier makes the binding "
+            + "ambiguous — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost387#inert"))
+            .count(),
+        "control: the inert on-demand import still admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K388 (CodeRabbit round 7, thread 5009133107): a CONTINUED
+   * WILDCARD tail — {@code import static x.Inject.} newline
+   * {@code *;} — is the legal dot-split spelling of the k202b
+   * static-on-demand form and must ADMIT; the join's continuation
+   * recognizes the star and consumes the terminating semicolon.
+   */
+  @Test
+  void k388ContinuedWildcardTailStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k388/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget388.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget388 { }
+        """);
+    write(root, "demo/Host388.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        *;
+        \u0040ApplicationScoped
+        public class Host388 {
+          \u0040Inject Widget388 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host388#widget"))
+            .count(),
+        "the continued wildcard tail is the legal static-on-demand "
+            + "spelling — no veto, the wildcard admit stands; facts: "
+            + injections);
+  }
 }
