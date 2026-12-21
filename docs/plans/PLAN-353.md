@@ -9,6 +9,13 @@ Reference tree for every fact: `javac-ctor-gate` @ 1cfc22a3 (the
 all-green #340 branch). ALWAYS diff the reference file against current
 main per file before transplanting any hunk.
 
+Revision 2 — adversarial plan-review round 1 folded (9 findings: 3
+Major — cross-file `\u` residual enumerated + receipted, the
+`wildcardResourceAdmitted` coverage made explicit, three missed
+stale-prose sites; 4 Minor — convenience-ctor arg, JAE method-level
+add, line-budget receipt, detector probe cells; 2 Nits — citations,
+pre-decided prose dispositions).
+
 ## 0. Spec of record
 
 - Issue #353 body (production hunks, cell list, pitfalls, acceptance).
@@ -39,6 +46,9 @@ main per file before transplanting any hunk.
   the reference arbiter's separate conjunct (c) is SUBSUMED. Keep the
   conjunct byte-faithful (decline-idempotent defense-in-depth) and
   javadoc the subsumption.
+- Citation note (review finding 8): `typeDeclarations` lives in
+  TextLayer08, `typeContaining` in TextLayer16, `enclosingType` in
+  TL11:76 — all exist on main.
 - `literalMaskedSource = maskStringLiterals(stripComments(raw))` —
   ALREADY comment-stripped (TextLayer07:59, FileExtracts:91): the
   round-4 "comment-stripped view" requirement is satisfied BY
@@ -70,23 +80,38 @@ main per file before transplanting any hunk.
      file-start fallback.
    - **Fail-closed `\u`-drop** (rounds 5-7): a new final conjunct in
      `wildcardSimpleNameAdmitted` — when the RAW source
-     (`file.source()`) contains a JLS 3.3 unicode escape, the wildcard
-     path DECLINES (the file's import lines are unmatchable-raw:
-     escaped keywords `\u0069mport` and escaped bodies
-     `x.Outer.\u0049nject` are invisible to every matcher, and
-     escape-formed comments `\u002f\u002ac\u002a\u002f` would
-     reintroduce comments after the strip pass — translation precedes
-     comment recognition, javac's own order; not decoding at all
-     covers the whole class, fail-closed). Detection: a backslash run
-     of ODD length whose last `\` is followed by one-or-more `u` and
-     then a hex-digit run (malformed escapes count — a non-compiling
-     file's bindings are unprovable). Scope: the arbiter's wildcard
-     path ONLY — explicit-import-required paths decline anyway when
-     escapes drop their lines (sibling receipt: the only false-ADMIT
-     exposure of this class is the wildcard arbiter; the S2b producer
-     consult wiring rides #354). Residual: over-declines files with a
-     `\u` anywhere (even in a string literal, even `\\u`-spelled) —
-     decline-direction, receipted.
+     (`file.source()`) of the REQUESTING compilation unit contains a
+     JLS 3.3 unicode escape, the wildcard path DECLINES (the file's
+     import lines are unmatchable-raw: escaped keywords
+     `\u0069mport` and escaped bodies `x.Outer.\u0049nject` are
+     invisible to every matcher, and escape-formed comments
+     `\u002f\u002ac\u002a\u002f` would reintroduce comments after the
+     strip pass — translation precedes comment recognition, javac's
+     own order; not decoding at all covers the whole class,
+     fail-closed). Detection: a backslash run of ODD length whose
+     last `\` is followed by one-or-more `u` and then a hex-digit run
+     (malformed escapes count — a non-compiling file's bindings are
+     unprovable). PLACEMENT IS LOAD-BEARING (review finding 2): the
+     conjunct lives in `wildcardSimpleNameAdmitted` — the shared core
+     that BOTH arbiter entries delegate to
+     (`arbitratedSimpleInjectAdmit` → `wildcardMarkerAdmitted` → it,
+     AND `wildcardResourceAdmitted` → `wildcardMarkerAdmitted` → it),
+     so the Resource marker's binding decision gets the same drop by
+     construction — a wildcard-bound `@Resource` in an escaped file
+     cannot fabricate a `ResourceDefault:` enrichment. Scope: the
+     arbiter's wildcard path ONLY — explicit-import-required paths
+     decline anyway when escapes drop their lines; the S2b producer
+     consult wiring rides #354. CROSS-FILE RESIDUAL (review finding
+     1, receipted in §7): the drop covers the REQUESTING file only;
+     escaped DECLARATIONS in consulted sibling files (same-package
+     candidate files via TL17, inherited-member chain files,
+     single-static holder files) are invisible to the tree's
+     declared-type extraction — a PRE-EXISTING tree-wide blindness
+     (extractTypeDeclarations never decodes) that affects every
+     name-resolution consumer, not newly introduced here; receipted
+     with the full manifestation enumeration. Same-file residual:
+     over-declines a file with a `\u` anywhere (even in a string
+     literal, even `\\u`-spelled) — decline-direction, receipted.
    - **Javadoc re-audits for THIS tree** (stale-prose class): the
      `wildcardSimpleNameAdmitted` consumers list (veto + gate consults
      ride S2b/S3b); `witnessPointDefensesDecline`'s caller
@@ -105,19 +130,28 @@ main per file before transplanting any hunk.
    reference; both callers updated, no other callers exist).
 4. **SourceMetadataScannerState.InjectionPoint** — the
    `wildcardMint` component hunks (:804-821: record component, compact
-   constructor NONE, null-default).
+   constructor NONE, null-default, AND the 3-arg convenience
+   constructor's positional `NONE` — the canonical constructor grows
+   to 10 args, so the convenience delegate at :808-811 gains the extra
+   `JavacAbstentionEvidence.NONE` or it will not compile; that compile
+   break in RED-phase is EXPECTED, not a transplant error).
 5. **FrameworkInjectionScanning — hunk A ONLY**: the constructor
    mint's 9-arg `InjectionPoint` construction with the K119
    registry-only ruling comment. Hunk B (`memberGatewayAllows`
    producerEvidenceOwners/witness supplier) is S3a — DO NOT TOUCH the
    6-arg signature or the filter call in BoundedFrameworkModel:133-146.
-6. **BoundedFrameworkModel :838-843** — the
+6. **BoundedFrameworkModel :841-846** — the
    `siteAttributes.putAll(injection.wildcardMint()
    .injectionWildcardAttributes())` hunk (the ONLY publication path of
    `injection_wildcard_ambiguous` that k222 asserts). The
    producerEvidenceOwners filter block is S3a — not this slice.
-7. **JavacAbstentionEvidence** — restore
+7. **JavacAbstentionEvidence** — a METHOD-LEVEL ADD of
    `injectionWildcardAttributes()` (its only caller is the putAll).
+   Do NOT restore the reference javadoc block around it: main's
+   surrounding javadoc carries the T-5/#320 prose
+   (`duplicate_single_type_import` static-flavor coverage, rung-6)
+   that the reference predates — keep main's, add the method with its
+   own reference-derived javadoc.
 8. **TextLayer16 javadoc re-audit** — `hasCanonicalResourceAnnotation`
    (:339-364): the S1 "rides the S2b slice" prose becomes FALSE (the
    wildcardResourceAdmit flag lands HERE); restore the reference's
@@ -189,8 +223,15 @@ the literal backslash-u bytes.
 - `\u`-detector boundary probes (scratch, not committed): `A\u0041B`
   (escape), `A\\u0041B` (escaped backslash — NOT an escape by JLS 3.3,
   but the conservative detector may fire: record which and receipt),
-  `\uu0041` (multi-u legal escape), `\u00` truncated (malformed —
-  counts), `\u004` at EOF (counts), no-`\u` control.
+  `\uu0041` (multi-u legal escape), `\\u0041` at run-start,
+  `\\\u0041` (odd run of 3 — eligible by JLS 3.3, MUST fire), `\u00`
+  truncated (malformed — counts), `\u004` at EOF (counts), `\u` with
+  ZERO hex digits at EOF (decide the empty-hex-run semantics and pin:
+  a `\`+`u` with no hex digits is not a well-formed escape but IS a
+  non-compiling file — count it), a lone `\` as the file's LAST
+  character (run of 1, no `u` — must NOT fire), a lone `\` as the ONLY
+  character (empty-file cell), escape at position 0
+  (`\u0041` alone), and the no-`\u` control.
 - Boundary-scan probes: exact-boundary length (the `{};` at
   type.start()-1), boundary at file start, 500/501/600-char argument
   spans, prefix-suffix overlap shapes.
@@ -220,7 +261,49 @@ the literal backslash-u bytes.
   {@code javacInjectionWildcard} marker mint itself rides the S2b
   slice (no production site mints the attribute in this tree)": FALSE
   now — BoundedFrameworkModel mints it here. Rewrite.
+- SourceMetadataScannerMalformedImportScanning — FOUR stale "S2b"
+  attributions (review finding 3): :44-45 "stays the S2b
+  unparsedImportMentions arbiter's territory" → the guard lands
+  in-tree here (#353); the count-mint residual itself STAYS open —
+  rewrite to name the in-tree guard and keep the tracker receipt.
+  :57 "a receipted S2b-arbiter residual" (missing-semicolon import
+  invisible to the loose pattern — the in-tree guard's loose matcher
+  has the same blindness) → rewrite to "receipted arbiter residual
+  (#353 guard, in-tree; tracker #302)". :63-64 "receipted S2b/T-5
+  territory" (malformed STATIC lines invisible to THIS producer-path
+  presence arm by main-parity design) → the #353 guard's loose
+  matcher DOES see static lines; the producer-path blindness stays —
+  rewrite to cite T-5/#350 for the kind gate and keep the
+  main-parity receipt, dropping the "S2b" attribution.
+  :73 "the same S2b-arbiter lane as the static shapes" → same
+  treatment.
+- SourceMetadataScannerTextLayer19:163-170 (in the LEGACY
+  `injectionQualifiers` method) — FALSE on two counts after S2a: a
+  wildcard-bound simple spelling ADMITS (via the arbiter) and the
+  per-marker Resource binding decision lands HERE. Rewrite to say:
+  wildcard-bound spellings admit only through the S2a arbiter's mint
+  path (`JavacFrameworkQualifierFamilies.injectionQualifiers`, the
+  `wildcardResourceAdmit` flag); THIS legacy path keeps the declining
+  textual predicate. Verify at implementation that the legacy
+  method's callers genuinely never see wildcard-admitted points
+  (expected: both injection mints route through JFQF; receipt the
+  caller list in the commit message).
+- SourceMetadataScannerTextLayer17:248-249 — "the k225 pin cell rides
+  the S2b slice of the #352 split": FALSE — k225 lands HERE. Rewrite
+  to "(pinned in-tree by the S2a slice's k225 cell, #353)".
+- SourceMetadataScannerTextLayer06:104 — "charset-rejected bodies and
+  the count-mint resolver surfaces stay the S2b arbiter's lane
+  (receipted)": the count-mint (TL14/TL21 `size()==1`) surfaces stay
+  a receipted residual after S2a (the in-tree guard owns the
+  injection mint's fail-closure, not the count-mint) — rewrite to
+  name the in-tree #353 guard and keep the tracker receipt; drop the
+  "S2b" attribution.
 - TextLayer16:339-364 — §2.8 above.
+- PRE-DECIDED no-edits (review finding 9): TextLayer05:145-147
+  (`explicitCdiProducerImport`'s cross-file consumer
+  QualifiedCanonicalResolution still rides S2b) — the prose REMAINS
+  TRUE after S2a; no edit. AnnotationSurfaceWildcard:294-297 and
+  TextLayer05:96-97 DO get edits (above).
 - Every transplanted hunk's own comments audited against this tree
   (the reference's "K158"/"#301 D5" receipts stay; the
   arcConstructorEligible forward reference goes).
@@ -231,8 +314,30 @@ the literal backslash-u bytes.
   unchanged by this slice; k225 keeps pinning the compact-unit vacuity
   ON THIS TREE (re-probe: main's samePackageTypeCandidates may have
   moved since 1cfc22a3; pin the probed outcome, do not assume).
-- The `\u`-drop over-decline (§2.1) — decline-direction; receipted in
-  the MintArbitration javadoc and this plan.
+- CROSS-FILE unicode-escape blindness (review finding 1): the
+  `\u`-drop fires on the REQUESTING file only. A sibling file whose
+  DECLARED type names are escape-spelled (`class \u0049nject`) is
+  invisible to `extractTypeDeclarations` — a pre-existing, tree-wide
+  blindness (no decoder anywhere in the scan pipeline) that this
+  slice neither introduces nor uniquely exposes. Full manifestation
+  enumeration against the arbiter's consults: (i) conjunct (d)
+  `samePackageTypeCandidates` (TL17) can miss an escaped same-package
+  top-level namesake that legally outranks the on-demand import
+  (JLS 6.4.1) → wildcard admit on a shadowed marker (false DEFINITE);
+  (ii) conjunct (c) `inheritedMemberTypeNames` chain files — same
+  miss; (iii) conjunct (e) holder files — an escaped member-type
+  declaration mis-resolves as FIELD form → no veto → admit. All
+  three also afflict the CANONICAL path's shadow machinery on main
+  today (the same extractors feed it). NOT fixed in this slice
+  because the fix requires threading a decline predicate through
+  three consults owned by shared machinery outside the issue's hunk
+  charter (TL17/InheritedMemberNames/typeDeclarations) — the
+  tree-wide decoder decision belongs to the owner (candidate
+  follow-up under #302, same class as the scan-coverage residual).
+  Receipted in the `wildcardSimpleNameAdmitted` javadoc with the
+  tracker link.
+- The same-file `\u`-drop over-decline (§2.1) — decline-direction;
+  receipted in the MintArbitration javadoc and this plan.
 - Unresolved-holder veto (decline-direction, PLAN-302 (e)) —
   unchanged.
 - Producer-evidence residuals: NONE — S3a carries them; this slice
@@ -257,7 +362,17 @@ the literal backslash-u bytes.
 
 ## 9. Acceptance (per #353)
 
-One commit onto merged S1; under ~2.2k lines (~1.8k expected);
+One commit onto merged S1; under ~2.2k lines. LINE-BUDGET RECEIPT
+(review finding 6): measured arithmetic lands ≈2.2k — production
+≈690 + 17 transplanted reference cells ≈1,200 + 5 new cells ≈300 +
+banner/javadoc. The AGENTS.md ~2k HARD WARNING is acknowledged; the
+owner's own issue body sets this slice's acceptance ceiling at "~2.2k"
+(the spec of record, adversarially reviewed twice), and the cell bulk
+is TRANSPLANTED REVIEW-REVIEWED reference material — trimming reviewed
+fixtures would create NEW unreviewed diff, the worse trade. The
+review-loop guard stays armed: if CodeRabbit rounds exceed ~10 or
+findings stop decaying, STOP and escalate the split further per
+AGENTS.md.
 adapter-test + java-lint + adapter-coverage EXIT 0 under pinned JDKs;
 no false DEFINITE; no scan-global certainty change (the
 `injection_wildcard_ambiguous` marker is a DEDICATED visibility-only
