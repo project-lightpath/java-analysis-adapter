@@ -1,0 +1,623 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import javax.tools.JavaCompiler;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+
+/**
+ * The capture-harness test lane machinery (issue #371, S1): compiles the
+ * behavioral stub tree under {@code src/test/resources/capture/stubs/}
+ * together with fixture-declared application sources into a scratch
+ * directory under the caller's temp root — OUTSIDE {@code target/}, so
+ * the JaCoCo bundle denominator is unaffected — loads them in a private
+ * {@link URLClassLoader}, boots the stub Spring surface headlessly, and
+ * exposes the {@link CaptureRun} observables plus the live loader for
+ * direct mini-container probes.
+ *
+ * <p>Ownership (issue #371): S1 owns the stub tree semantics and this
+ * machinery. S2–S6 PRs may ADD registration modes, observables, and mini
+ * knobs their cells need (additive only, motivating #315 thread linked in
+ * the PR body); S1 semantics must not change without a receipt.
+ *
+ * <p>S1 boot mode: the capture harness itself is S2 scope, so with no
+ * {@link Fixture#harnessSource(Path)} the machinery boots the stub
+ * surface directly, mirroring the harness's sequence — a programmatic
+ * {@code setWebApplicationType(NONE)} before the boot (the setter value
+ * the harness will record in S2), the default headless run argument, and
+ * a reflective close of the booted context after the observables are
+ * read. S2's harness mode replaces the boot caller, not these S1 legs.
+ */
+final class CaptureLaneSupport {
+
+  /** The stub tree is read from the SOURCE tree (surefire's working
+   *  directory is the module basedir), never the copied
+   *  target/test-classes tree (AGENTS #231 stale-fixture lesson). */
+  private static final Path STUB_ROOT = Path.of("src/test/resources/capture/stubs");
+
+  private CaptureLaneSupport() {}
+
+  /** One cell's fixture: stub set, app sources, bean registrations. */
+  static final class Fixture {
+    final List<String> sources = new ArrayList<>();
+    final List<String> excludedStubs = new ArrayList<>();
+    final List<Object[]> beans = new ArrayList<>();
+    String appPackages = "demo";
+    boolean contextNull;
+    boolean factoryLookupFails;
+    boolean instanceRunFailsWithClassNotFound;
+    String outputOverride;
+    final List<String> extraArgs = new ArrayList<>();
+    boolean skipHeadlessArg;
+    Path harnessSource;
+
+    /** S2 integration point: the capture harness source, compiled FIRST
+     *  alone under --release 8 with an empty classpath and sourcepath
+     *  (a direct harness reference to any stub fails that compile).
+     *  Absent in S1 — the machinery boots the stub surface directly. */
+    Fixture harnessSource(Path source) {
+      this.harnessSource = source;
+      return this;
+    }
+
+    /** The S1 SERVLET-boot probe: omit the default headless run argument
+     *  so the modeled {@code bindToSpringApplication} property default
+     *  wins over the setter (receipt: #315 thread 4962696365). */
+    Fixture skipHeadlessArg() {
+      this.skipHeadlessArg = true;
+      return this;
+    }
+
+    Fixture sources(String... files) {
+      sources.addAll(List.of(files));
+      return this;
+    }
+
+    Fixture appPackages(String packages) {
+      appPackages = packages;
+      return this;
+    }
+
+    Fixture excludeStub(String relativePath) {
+      excludedStubs.add(relativePath);
+      return this;
+    }
+
+    Fixture contextNull(boolean value) {
+      contextNull = value;
+      return this;
+    }
+
+    /** The context's getBeanFactory throws (ClosableFailingContext). */
+    Fixture factoryLookupFails(boolean value) {
+      factoryLookupFails = value;
+      return this;
+    }
+
+    Fixture instanceRunFailsWithClassNotFound() {
+      instanceRunFailsWithClassNotFound = true;
+      return this;
+    }
+
+    Fixture outputOverride(String value) {
+      outputOverride = value;
+      return this;
+    }
+
+    Fixture extraArgs(String... args) {
+      extraArgs.addAll(List.of(args));
+      return this;
+    }
+
+    Fixture bean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "singleton", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture prototype(String name, String type) {
+      Object[] row = {name, type, new String[0], "prototype", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture notInstantiated(String name, String type) {
+      Object[] row = {name, type, new String[0], "lazy", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture nonAutowireCandidate(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "nonCandidate", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture producer(String name, String type, String factoryBean, String factoryMethod,
+        String[] dependencies) {
+      Object[] row = {name, type, dependencies, "producer", factoryBean, factoryMethod, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture staticProducer(String name, String type, String factoryMethod,
+        String configClass, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "staticProducer", configClass,
+          factoryMethod, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture proxied(String name, String runtimeType, String definitionClass,
+        String[] dependencies) {
+      Object[] row = {name, runtimeType, dependencies, "proxied", definitionClass, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture definitionLess(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "definitionLess", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture factoryBean(String name, String factoryInstanceClass, String productType,
+        boolean instantiated) {
+      Object[] row = {name, productType, new String[0], "factory", factoryInstanceClass,
+          Boolean.valueOf(instantiated), null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A FactoryBean whose product was created and came back null
+     *  (Spring's package-private NullBean sentinel under the name). */
+    Fixture factoryBeanNullProduct(String name, String factoryInstanceClass,
+        String productType, boolean instantiated) {
+      Object[] row = {name, productType, new String[0], "factoryNullProduct",
+          factoryInstanceClass, Boolean.valueOf(instantiated), null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A factory-shaped bean with an INBOUND edge that never dereferenced
+     *  the product — the product cache stays empty and capture must
+     *  abstain without probing. */
+    Fixture factoryBeanProductNotCached(String name, String factoryInstanceClass,
+        String productType, boolean instantiated) {
+      Object[] row = {name, productType, new String[] {name}, "factoryNoProduct",
+          factoryInstanceClass, Boolean.valueOf(instantiated), null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture configuredCtorArgBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "configuredCtorArg", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A child definition inheriting a factory method from its parent. */
+    Fixture parentFactoryMethod(String name, String type, String factoryMethodName,
+        String[] dependencies) {
+      Object[] row = {name, type, dependencies, "parentFactoryMethod",
+          factoryMethodName, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    Fixture secondLazyDefinition(String name, String type) {
+      Object[] row = {name, type, new String[0], "secondLazy", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** An ABSTRACT definition whose bean class is concrete and whose
+     *  singleton exists — template-ness on the definition. */
+    Fixture abstractTemplate(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "abstractTemplate", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A null-returning producer (NullBean sentinel; getType reads null). */
+    Fixture nullBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "nullBean", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A child bean with a parent property value. */
+    Fixture parentPropertyBean(String name, String type, String[] dependencies,
+        String parentName, String propertyName) {
+      Object[] row = {name, type, dependencies, "parentProperty", propertyName, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** An explicit property value overriding a setter. */
+    Fixture explicitPropertyBean(String name, String type, String[] dependencies,
+        String propertyName) {
+      Object[] row = {name, type, dependencies, "explicitProperty", propertyName, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A supplier-created bean. */
+    Fixture supplierBean(String name, String type, String[] dependencies) {
+      Object[] row = {name, type, dependencies, "supplierBean", null, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A supplier-registered FactoryBean instance (the definition names a
+     *  non-FactoryBean class; the registered singleton implements it). */
+    Fixture supplierFactoryBean(String name, String productType, String declaredClass,
+        String instanceClass) {
+      Object[] row = {name, productType, new String[0], "supplierFactory",
+          instanceClass, declaredClass, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A @Bean method returning a FactoryBean. */
+    Fixture factoryBeanProducer(String name, String productType, String factoryMethod,
+        String configClass, String factoryInstanceClass, String[] dependencies,
+        boolean instantiated) {
+      Object[] row = {name, productType, dependencies, "factoryProducer",
+          factoryInstanceClass, Boolean.valueOf(instantiated), configClass, factoryMethod};
+      beans.add(row);
+      return this;
+    }
+
+    /** A lazy definition with a created factory (the product's creation
+     *  state is unobservable even when the factory reports eager init). */
+    Fixture lazyFactoryBean(String name, String factoryInstanceClass, String productType) {
+      Object[] row = {name, productType, new String[0], "lazyFactory",
+          factoryInstanceClass, null, null};
+      beans.add(row);
+      return this;
+    }
+  }
+
+  /** One capture execution's observable outcome: the five issue observables
+   *  (legacyBoots, headlessEffective, getBeanCalls, typeLookupInitialized,
+   *  contextClosed) plus machinery-internal exitCode/outputFile (exitCode
+   *  is 0 after a completed S1 direct boot; harness mode fills it from
+   *  runCapture in S2). */
+  record CaptureRun(int exitCode, Path outputFile, boolean typeLookupInitialized,
+      boolean contextClosed, int legacyBoots, boolean headlessEffective, int getBeanCalls) {}
+
+  /** A booted lane: the observables plus the live classloader and factory
+   *  for direct mini-container probes. Close to release the loader. */
+  static final class BootSession implements AutoCloseable {
+    final CaptureRun run;
+    private final URLClassLoader loader;
+    final Object factory;
+
+    BootSession(CaptureRun run, URLClassLoader loader, Object factory) {
+      this.run = run;
+      this.loader = loader;
+      this.factory = factory;
+    }
+
+    Class<?> type(String name) throws ClassNotFoundException {
+      return loader.loadClass(name);
+    }
+
+    @Override
+    public void close() throws IOException {
+      loader.close();
+    }
+  }
+
+  /** Compiles the stubs + fixture sources, boots the stub Spring surface
+   *  in a private classloader, and reads the observables. */
+  static BootSession compileAndBoot(Fixture fixture, Path tempRoot) throws Exception {
+    Path scratch = Files.createTempDirectory(tempRoot, "capture-");
+    Path classes = scratch.resolve("classes");
+    Files.createDirectories(classes);
+    copyStubTree(fixture, scratch);
+    writeFixtureSources(fixture, scratch);
+    if (fixture.harnessSource != null) {
+      assertTrue(compilesAlone(fixture.harnessSource, classes, tempRoot),
+          "the harness must compile standalone against no stubs");
+    }
+    compileTree(scratch, classes);
+    URLClassLoader loader = new URLClassLoader(
+        new java.net.URL[] {classes.toUri().toURL()},
+        CaptureLaneSupport.class.getClassLoader());
+    BootSession session = bootAndObserve(fixture, loader, tempRoot);
+    return session;
+  }
+
+  /** The harness-first split-compile pass: one source ALONE, --release 8,
+   *  a FRESH EMPTY classpath dir (OpenJDK 17 treats an empty-string
+   *  -classpath as the working directory, so a stray compiled stub in the
+   *  checkout would satisfy a direct reference) and the same empty
+   *  sourcepath — a direct reference from the source to any stub fails
+   *  here. Returns the compile result; the negative probe asserts false. */
+  static boolean compilesAlone(Path source, Path classesOut, Path tempRoot)
+      throws IOException {
+    assertTrue(Files.exists(source), "source must exist: " + source);
+    Path emptyDir = Files.createTempDirectory(tempRoot, "empty-cp-");
+    JavaCompiler compiler = requireCompiler();
+    try (StandardJavaFileManager fileManager =
+        compiler.getStandardFileManager(null, null, null)) {
+      return compiler.getTask(null, fileManager, null,
+          List.of("--release", "8",
+              "-classpath", emptyDir.toString(),
+              "-sourcepath", emptyDir.toString(),
+              "-d", classesOut.toString()),
+          null,
+          fileManager.getJavaFileObjectsFromFiles(List.of(source.toFile()))).call();
+    }
+  }
+
+  private static void copyStubTree(Fixture fixture, Path scratch) throws IOException {
+    assertTrue(Files.isDirectory(STUB_ROOT),
+        "the behavioral stub tree must exist at " + STUB_ROOT);
+    try (Stream<Path> files = Files.walk(STUB_ROOT)) {
+      for (Path file : files.filter(Files::isRegularFile).toList()) {
+        String relative = STUB_ROOT.relativize(file).toString();
+        if (fixture.excludedStubs.contains(relative)) {
+          continue;
+        }
+        Path target = scratch.resolve(relative);
+        Files.createDirectories(target.getParent());
+        Files.copy(file, target);
+      }
+    }
+  }
+
+  private static void writeFixtureSources(Fixture fixture, Path scratch) throws IOException {
+    boolean hasApplication = fixture.sources.stream()
+        .anyMatch(source -> source.contains("class Application"));
+    List<String> allSources = new ArrayList<>(fixture.sources);
+    if (!hasApplication) {
+      allSources.add("package demo;\npublic class Application {}\n");
+    }
+    for (String source : allSources) {
+      String packageName = packageNameOf(source);
+      String typeName = typeNameOf(source);
+      Path file = packageName.isEmpty()
+          ? scratch.resolve(typeName + ".java")
+          : scratch.resolve(packageName.replace('.', '/') + "/" + typeName + ".java");
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, source);
+    }
+  }
+
+  private static void compileTree(Path scratch, Path classes) throws IOException {
+    List<Path> sources = new ArrayList<>();
+    try (Stream<Path> files = Files.walk(scratch)) {
+      files.filter(Files::isRegularFile)
+          .filter(file -> file.toString().endsWith(".java"))
+          .forEach(sources::add);
+    }
+    JavaCompiler compiler = requireCompiler();
+    try (StandardJavaFileManager fileManager =
+        compiler.getStandardFileManager(null, null, null)) {
+      boolean compiled = compiler.getTask(null, fileManager, null,
+          List.of("--release", "8", "-d", classes.toString()),
+          null,
+          fileManager.getJavaFileObjectsFromFiles(
+              sources.stream().map(Path::toFile).toList())).call();
+      assertTrue(compiled, "capture lane compilation failed");
+    }
+  }
+
+  /** Boots the stub Spring surface and reads the observables. S1 mode
+   *  (no harness): the machinery itself performs the harness's sequence —
+   *  programmatic setter, static run with the default headless run
+   *  argument, reflective close of the booted context. */
+  private static BootSession bootAndObserve(Fixture fixture, URLClassLoader loader,
+      Path tempRoot) throws Exception {
+    Object factory = loader.loadClass("minicontainer.MiniFactory")
+        .getDeclaredConstructor().newInstance();
+    Class<?> miniFactory = loader.loadClass("minicontainer.MiniFactory");
+    miniFactory.getField("GET_BEAN_CALLS").setInt(null, 0);
+    registerBeans(fixture, loader, miniFactory, factory);
+    Object context = null;
+    if (fixture.factoryLookupFails) {
+      context = loader.loadClass("minicontainer.ClosableFailingContext")
+          .getDeclaredConstructor().newInstance();
+    } else if (!fixture.contextNull) {
+      context = loader.loadClass("minicontainer.MiniContext")
+          .getDeclaredConstructor(miniFactory)
+          .newInstance(factory);
+    }
+    Class<?> captureControl = loader.loadClass("org.springframework.boot.CaptureControl");
+    captureControl.getField("CONTEXT").set(null, context);
+    Class<?> springApp = loader.loadClass("org.springframework.boot.SpringApplication");
+    Class<?> webType = loader.loadClass("org.springframework.boot.WebApplicationType");
+    Object noneType = Enum.valueOf(webType.asSubclass(Enum.class), "NONE");
+    springApp.getField("STATIC_RUN_COUNT").setInt(null, 0);
+    springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
+    springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").set(null, null);
+    captureControl.getField("INSTANCE_RUN_FAILURE").set(null, null);
+    if (fixture.instanceRunFailsWithClassNotFound) {
+      captureControl.getField("INSTANCE_RUN_FAILURE").set(null,
+          new ClassNotFoundException("simulated starting-listener failure"));
+    }
+
+    Class<?> appClass = loader.loadClass("demo.Application");
+    // The harness's programmatic setter — the value the boot's modeled
+    // bindToSpringApplication may replace (S1 supplies the actor).
+    Object app = springApp.getConstructor(Class[].class)
+        .newInstance(new Object[] {new Class<?>[] {appClass}});
+    springApp.getMethod("setWebApplicationType", webType).invoke(app, noneType);
+    List<String> args = new ArrayList<>();
+    if (!fixture.skipHeadlessArg) {
+      args.add("--spring.main.web-application-type=none");
+    }
+    args.addAll(fixture.extraArgs);
+    Object booted = springApp.getMethod("run", Class.class, String[].class)
+        .invoke(null, appClass, (Object) args.toArray(new String[0]));
+
+    boolean typeLookupInitialized =
+        (Boolean) miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null);
+    int legacyBoots = springApp.getField("STATIC_RUN_COUNT").getInt(null);
+    Object lastSet = springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").get(null);
+    Object effectiveType = springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").get(null);
+    boolean headlessEffective = "NONE".equals(((Enum<?>) effectiveType).name());
+    boolean setterRecorded = "NONE".equals(((Enum<?>) lastSet).name());
+    int getBeanCalls = miniFactory.getField("GET_BEAN_CALLS").getInt(null);
+
+    // The harness's close-after-capture duty (machinery-owned in S1).
+    if (booted != null) {
+      try {
+        Method close = booted.getClass().getMethod("close");
+        close.invoke(booted);
+      } catch (NoSuchMethodException notClosable) {
+        // A context with no close() is tolerated (reflection-only rule).
+      }
+    }
+    boolean contextClosed = false;
+    if (fixture.factoryLookupFails) {
+      contextClosed = (Boolean) loader.loadClass("minicontainer.ClosableFailingContext")
+          .getField("CLOSED").get(null);
+    }
+    Path outputFile = fixture.outputOverride != null
+        ? Path.of(fixture.outputOverride)
+        : tempRoot.resolve("bindings.json");
+    CaptureRun run = new CaptureRun(0, outputFile, typeLookupInitialized, contextClosed,
+        legacyBoots, headlessEffective, getBeanCalls);
+    assertTrue(setterRecorded,
+        "the machinery's pre-boot setter must be recorded by the stub");
+    return new BootSession(run, loader, factory);
+  }
+
+  private static void registerBeans(Fixture fixture, URLClassLoader loader,
+      Class<?> miniFactory, Object factory) throws Exception {
+    Method addBean = miniFactory.getMethod("addBean", String.class, Class.class,
+        boolean.class, boolean.class, String[].class);
+    Method addBeanNonCandidate = miniFactory.getMethod("addBean", String.class, Class.class,
+        boolean.class, boolean.class, String[].class, boolean.class);
+    Method addProducer = miniFactory.getMethod("addProducerBean", String.class, Class.class,
+        String.class, String.class, String[].class);
+    Method addStaticProducer = miniFactory.getMethod("addStaticProducerBean",
+        String.class, Class.class, String.class, Class.class, String[].class);
+    Method addProxied = miniFactory.getMethod("addProxiedBean", String.class, Class.class,
+        Class.class, String[].class);
+    Method addDefinitionLess = miniFactory.getMethod("addDefinitionLessSingleton",
+        String.class, Class.class, String[].class);
+    Method addFactoryBean = miniFactory.getMethod("addFactoryBean", String.class,
+        Class.class, Class.class, boolean.class, boolean.class);
+    Method addFactoryBeanReturningNull = miniFactory.getMethod(
+        "addFactoryBeanReturningNull", String.class, Class.class, Class.class,
+        boolean.class, boolean.class);
+    Method addFactoryBeanProducer = miniFactory.getMethod("addFactoryBeanProducer",
+        String.class, Class.class, String.class, Class.class, Class.class,
+        String[].class, boolean.class, boolean.class);
+    Method addSupplierBean = miniFactory.getMethod("addSupplierBean", String.class,
+        Class.class, String[].class);
+    Method addSupplierFactoryBean = miniFactory.getMethod("addSupplierFactoryBean",
+        String.class, Class.class, Class.class, Class.class, boolean.class);
+    Method addLazyFactoryBean = miniFactory.getMethod("addLazyFactoryBean", String.class,
+        Class.class, Class.class);
+    Method addNullBean = miniFactory.getMethod("addNullBean", String.class, Class.class,
+        String[].class);
+    Method addConfiguredCtorArgBean = miniFactory.getMethod("addConfiguredCtorArgBean",
+        String.class, Class.class, String[].class);
+    Method addExplicitPropertyBean = miniFactory.getMethod("addExplicitPropertyBean",
+        String.class, Class.class, String[].class, String.class);
+    Method addParentPropertyBean = miniFactory.getMethod("addParentPropertyBean",
+        String.class, Class.class, String[].class, String.class, String.class);
+    Method addParentFactoryMethod = miniFactory.getMethod("addParentFactoryMethod",
+        String.class, Class.class, String.class, String[].class);
+    Method addSecondLazyDefinition = miniFactory.getMethod("addSecondLazyDefinition",
+        String.class, Class.class);
+    Method addNotInstantiated = miniFactory.getMethod("addNotInstantiated",
+        String.class, Class.class);
+    Method addAbstractTemplate = miniFactory.getMethod("addAbstractTemplate",
+        String.class, Class.class, String[].class);
+
+    // The product-dereference proof: a bean referenced by another bean's
+    // dependency edge had its product created (and cached).
+    Set<String> referenced = new HashSet<>();
+    for (Object[] row : fixture.beans) {
+      for (String dep : (String[]) row[2]) {
+        referenced.add(dep);
+      }
+    }
+    for (Object[] row : fixture.beans) {
+      String name = (String) row[0];
+      Class<?> type = row[1] == null ? null : loader.loadClass((String) row[1]);
+      String[] deps = (String[]) row[2];
+      String mode = (String) row[3];
+      boolean productCreated = referenced.contains(name);
+      switch (mode) {
+        case "producer" -> addProducer.invoke(factory, name, type, row[4], row[5], deps);
+        case "staticProducer" -> addStaticProducer.invoke(factory, name, type, row[5],
+            loader.loadClass((String) row[4]), deps);
+        case "proxied" -> addProxied.invoke(factory, name, type,
+            loader.loadClass((String) row[4]), deps);
+        case "definitionLess" -> addDefinitionLess.invoke(factory, name, type, deps);
+        case "factory" -> addFactoryBean.invoke(factory, name,
+            loader.loadClass((String) row[4]), type, row[5], productCreated);
+        case "factoryNullProduct" -> addFactoryBeanReturningNull.invoke(factory, name,
+            loader.loadClass((String) row[4]), type, row[5], productCreated);
+        case "factoryNoProduct" -> addFactoryBean.invoke(factory, name,
+            loader.loadClass((String) row[4]), type, row[5], Boolean.FALSE);
+        case "factoryProducer" -> addFactoryBeanProducer.invoke(factory, name, type,
+            row[7], loader.loadClass((String) row[6]), loader.loadClass((String) row[4]),
+            deps, row[5], productCreated);
+        case "lazyFactory" -> addLazyFactoryBean.invoke(factory, name,
+            loader.loadClass((String) row[4]), type);
+        case "supplierBean" -> addSupplierBean.invoke(factory, name, type, deps);
+        case "configuredCtorArg" -> addConfiguredCtorArgBean.invoke(factory, name, type, deps);
+        case "explicitProperty" -> addExplicitPropertyBean.invoke(factory, name, type,
+            deps, row[4]);
+        case "parentProperty" -> addParentPropertyBean.invoke(factory, name, type, deps,
+            "parentDef", row[4]);
+        case "nullBean" -> addNullBean.invoke(factory, name, type, deps);
+        case "secondLazy" -> addSecondLazyDefinition.invoke(factory, name, type);
+        case "abstractTemplate" -> addAbstractTemplate.invoke(factory, name, type, deps);
+        case "parentFactoryMethod" -> addParentFactoryMethod.invoke(factory, name, type,
+            row[4], deps);
+        case "supplierFactory" -> addSupplierFactoryBean.invoke(factory, name, type,
+            loader.loadClass((String) row[5]), loader.loadClass((String) row[4]),
+            productCreated);
+        case "nonCandidate" -> addBeanNonCandidate.invoke(factory, name, type, true,
+            false, deps, false);
+        case "lazy" -> addNotInstantiated.invoke(factory, name, type);
+        case "prototype" -> addBean.invoke(factory, name, type, false, false, deps);
+        default -> addBean.invoke(factory, name, type, true, false, deps);
+      }
+    }
+  }
+
+  private static JavaCompiler requireCompiler() {
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    if (compiler == null) {
+      throw new IllegalStateException("a JDK compiler is required for the capture test lane");
+    }
+    return compiler;
+  }
+
+  private static String packageNameOf(String source) {
+    java.util.regex.Matcher matcher =
+        java.util.regex.Pattern.compile("package\\s+([\\w.]+)\\s*;").matcher(source);
+    return matcher.find() ? matcher.group(1) : "";
+  }
+
+  private static String typeNameOf(String source) {
+    // [$\w]+: legal Java identifiers may contain '$'.
+    java.util.regex.Matcher matcher = java.util.regex.Pattern
+        .compile("(?:class|interface|record|enum)\\s+([$\\w]+)").matcher(source);
+    assertTrue(matcher.find(), "a fixture source must declare a type");
+    return matcher.group(1);
+  }
+}

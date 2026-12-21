@@ -1,0 +1,156 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The single S1 machinery cell (issue #371): proves the behavioral stub
+ * tree and the lane machinery compile under the split-compile discipline
+ * and that the mini container boots headlessly. The capture harness and
+ * every H-lane behavior cell are S2–S6 scope; the six {@code h11*}
+ * boundary probes belong to S2 (S2 owns the gate).
+ */
+class CaptureLaneS1SmokeTest {
+
+  @TempDir Path temp;
+
+  /**
+   * A reflection-only probe source: compiles alone under --release 8
+   * with an empty classpath and sourcepath (the reflection-only contract
+   * the S2 harness must satisfy).
+   */
+  private static final String REFLECTION_ONLY_PROBE = """
+      public class ReflectionProbe {
+        public static void main(String[] args) throws Exception {
+          Class<?> factoryClass = Class.forName("minicontainer.MiniFactory");
+          Object factory = factoryClass.getDeclaredConstructor().newInstance();
+          factoryClass.getMethod("getBeanDefinitionNames").invoke(factory);
+        }
+      }
+      """;
+
+  /**
+   * A stub-referencing probe source: a DIRECT reference to a stub FQN
+   * must FAIL the alone-compile — the empty classpath/sourcepath
+   * discipline is what mechanically enforces the reflection-only rule.
+   */
+  private static final String STUB_REFERENCING_PROBE = """
+      public class StubProbe {
+        Object factory = new org.springframework.beans.factory.FactoryBean() {
+          public Object getObject() { return null; }
+          public Class<?> getObjectType() { return Object.class; }
+          public boolean isSingleton() { return true; }
+        };
+      }
+      """;
+
+  /** s1StubsCompileAndBootSmoke: stub tree + machinery compile under the
+   *  split-compile discipline and the mini container boots headlessly. */
+  @Test
+  void s1StubsCompileAndBootSmoke() throws Exception {
+    // Leg 2 — the split-compile discipline, proved mechanically with
+    // probe sources (the real harness is S2 scope). The negative probe
+    // compiles into its OWN throwaway dir, never the boot classes dir.
+    Path reflectionProbe = temp.resolve("ReflectionProbe.java");
+    Files.writeString(reflectionProbe, REFLECTION_ONLY_PROBE);
+    Path probeOut = Files.createTempDirectory(temp, "probe-out-");
+    assertTrue(CaptureLaneSupport.compilesAlone(reflectionProbe, probeOut, temp),
+        "a reflection-only probe must compile standalone");
+
+    Path stubProbe = temp.resolve("StubProbe.java");
+    Files.writeString(stubProbe, STUB_REFERENCING_PROBE);
+    Path stubProbeOut = Files.createTempDirectory(temp, "stub-probe-out-");
+    assertFalse(CaptureLaneSupport.compilesAlone(stubProbe, stubProbeOut, temp),
+        "a direct stub reference must FAIL the standalone compile");
+
+    // Leg 1 + 3 — the stub tree + fixture sources compile, the mini
+    // container boots headlessly in the private classloader.
+    try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
+        new CaptureLaneSupport.Fixture()
+            .bean("accountService", "demo.AccountService", new String[0]),
+        temp)) {
+      CaptureLaneSupport.CaptureRun run = session.run;
+      assertEquals(0, run.exitCode(), "the S1 direct boot completes");
+      assertEquals(1, run.legacyBoots(), "exactly one boot");
+      assertTrue(run.headlessEffective(),
+          "the default headless run argument makes the EFFECTIVE type NONE");
+      assertFalse(run.typeLookupInitialized(),
+          "nothing probed the container during the boot");
+      assertEquals(0, run.getBeanCalls(),
+          "the machinery never calls getBean");
+
+      // Leg 4 — direct mini probes closing the S1-owned contracts.
+      Object factory = session.factory;
+      Class<?> miniFactory = session.type("minicontainer.MiniFactory");
+
+      // The throw-not-null contract (Spring 5.3.31
+      // ConfigurableListableBeanFactory#getBeanDefinition throws
+      // NoSuchBeanDefinitionException for unknown names) and its guard.
+      Method getBeanDefinition =
+          miniFactory.getMethod("getBeanDefinition", String.class);
+      InvocationTargetException unknown = assertThrows(InvocationTargetException.class,
+          () -> getBeanDefinition.invoke(factory, "unknownBean"),
+          "getBeanDefinition must THROW for unknown names");
+      assertTrue(unknown.getCause() instanceof IllegalArgumentException,
+          "the mini models Spring's throw with a runtime exception");
+      Method containsBeanDefinition =
+          miniFactory.getMethod("containsBeanDefinition", String.class);
+      assertFalse((Boolean) containsBeanDefinition.invoke(factory, "unknownBean"),
+          "the containsBeanDefinition guard reads false");
+
+      // The one-arg type-lookup initialization side effect and the
+      // explicit flag-honoring forms (Spring 5.3.31
+      // ConfigurableBeanFactory#getType(String) delegates to
+      // getType(String, boolean) with allowInit=true).
+      Method getTypeOneArg = miniFactory.getMethod("getType", String.class);
+      Method getTypeTwoArg = miniFactory.getMethod("getType", String.class, boolean.class);
+      miniFactory.getField("TYPE_LOOKUP_INITIALIZED").setBoolean(null, false);
+      getTypeTwoArg.invoke(factory, "accountService", Boolean.FALSE);
+      assertFalse((Boolean) miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null),
+          "the explicit no-init form honors its flag");
+      getTypeOneArg.invoke(factory, "accountService");
+      assertTrue((Boolean) miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null),
+          "the one-arg form models the initialization side effect");
+
+      // The detected hazard vs the non-creating cache read (Spring
+      // 5.3.31 FactoryBeanRegistrySupport#getCachedObjectForFactoryBean
+      // never creates; getBean does).
+      Method getCachedObjectForFactoryBean =
+          miniFactory.getMethod("getCachedObjectForFactoryBean", String.class);
+      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "accountService"),
+          "a cache miss reads null without creating");
+      assertEquals(0, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
+          "the cache read never counts as a getBean call");
+      miniFactory.getMethod("getBean", String.class).invoke(factory, "accountService");
+      assertEquals(1, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
+          "getBean CREATES on a miss and counts its calls");
+    }
+
+    // Leg 3b — the bindToSpringApplication modeling: without the run
+    // argument the application property (SERVLET) outranks the setter.
+    try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
+        new CaptureLaneSupport.Fixture().skipHeadlessArg(), temp)) {
+      assertFalse(session.run.headlessEffective(),
+          "the modeled SERVLET property default must beat the setter"
+              + " (receipt: #315 thread 4962696365)");
+      assertEquals(1, session.run.legacyBoots());
+    }
+
+    // Leg 4b — the close-after-capture duty: a context whose
+    // getBeanFactory() throws is still closed (ClosableFailingContext).
+    try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
+        new CaptureLaneSupport.Fixture().factoryLookupFails(true), temp)) {
+      assertTrue(session.run.contextClosed(),
+          "the machinery closes the booted context even when the lookup fails");
+    }
+  }
+}
