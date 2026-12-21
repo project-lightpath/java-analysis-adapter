@@ -138,8 +138,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4b658c19ad3938819615e17f72e21c07f862c7f771671aebb22325122c0ccd54",
-        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward."
+        "fingerprint": "af88ed0ccce7f156850e19862a3affdb305309d5bb3c99ad093fd87519f8e2fe",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain)."
       },
       {
         "classification": "maintainability",
