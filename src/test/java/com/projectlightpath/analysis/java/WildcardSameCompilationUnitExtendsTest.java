@@ -5968,6 +5968,74 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " bodies' levels)");
   }
 
+  /**
+   * Cell 50 — #351 item 19 / B8: the compact-unit block-local shadow
+   * at the same-CU rung. In a compact unit
+   * ({@code void main(){ class Base{} class Usage extends Base{} }
+   * class Base{}}), the block-local Base is IN SCOPE at the
+   * occurrence and shadows the implicit-class member (JLS 6.4.1; the
+   * i19b receipt: compiles — the local wins; the no-local control
+   * binds the member, i19c: "cannot inherit from final X.Base").
+   * The local occurrence's chain is SIZE ONE (the implicit class has
+   * no declaration), so the band guards — which need an enclosing
+   * level — never run, and the pre-fix same-CU rung counted the
+   * depth-zero member as the top-level match (the wrong selection).
+   * The fix: before the rung's hit, a block-local of the spelling
+   * whose immediately enclosing block still contains the occurrence
+   * (the innermostEnclosingBlock discipline, generalized beyond the
+   * band form; the B2 switch-group cap composes) ⇒ ABSTAIN. Arm 1 is
+   * the RED flip (adapter channel); arm 2 the no-local control (the
+   * member hit stands). Java-25 context (the cell-48 builder).
+   */
+  @Test
+  void compactBlockLocalShadowAbstainsTheRungHit() throws Exception {
+    // (1) RED: the block-local Base shadows the implicit-class
+    // member — the rung must abstain, never bind X$Base.
+    Path localRoot = root("compact-block-local");
+    write(localRoot, "X.java",
+        "void main() {\n"
+            + "  class Base { }\n"
+            + "  class Usage extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base { }\n");
+    SourceMetadataScanner localScanner =
+        release25Scanner("compact-block-local", localRoot);
+    Assertions.assertTrue(
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            localScanner,
+            localScanner.sourceFile("X").orElseThrow(),
+            "X$1Usage", "Base").abstain(),
+        "B8 (item 19): the block-local Base is IN SCOPE at the local"
+            + " Usage's extends clause (JLS 6.4.1; i19b: compiles — the"
+            + " local wins) — the size-one chain never reaches the"
+            + " band guards, so the rung itself must abstain over the"
+            + " in-scope block-local, never bind the depth-zero"
+            + " member X$Base (the pre-fix wrong selection)");
+
+    // (2) the no-local control: without the block-local, the member
+    // is the same-CU superclass (i19c analog: javac binds X.Base) —
+    // the rung's hit stands.
+    Path noLocalRoot = root("compact-no-local");
+    write(noLocalRoot, "X.java",
+        "void main() {\n"
+            + "  class Usage extends Base {\n"
+            + "    public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Base { }\n");
+    SourceMetadataScanner noLocalScanner =
+        release25Scanner("compact-no-local", noLocalRoot);
+    Assertions.assertEquals("X$Base",
+        resolvedDeclaredName(noLocalScanner,
+            noLocalScanner.sourceFile("X").orElseThrow(),
+            "X$1Usage", "Base"),
+        "the no-local control: the implicit-class member X$Base is"
+            + " the same-CU superclass (javac binds X.Base) — the"
+            + " rung's hit stands, pre and post");
+  }
+
   /** The release-25 scanner of the cell-22 builder pattern. */
   private SourceMetadataScanner release25Scanner(String id, Path sourceRoot)
       throws Exception {
