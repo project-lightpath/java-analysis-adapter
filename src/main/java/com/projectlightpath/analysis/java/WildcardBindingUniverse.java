@@ -2061,6 +2061,21 @@ final class WildcardBindingUniverse {
     if (!declaredUniverseHealthy(scanner)) {
       return true;
     }
+    // The #351 item-19 / B8 compact-unit block-local shadow: with a
+    // SIZE-ONE chain (the implicit-class file's local occurrence —
+    // the implicit class has no declaration) the band guards never
+    // run (they need an enclosing level); a block-local of the
+    // spelling IN SCOPE at the occurrence (its immediately enclosing
+    // block still open there, the B2 switch-group cap composing)
+    // shadows the rung's top-level match in javac (JLS 6.4.1; the
+    // i19b receipt: the local wins) — ABSTAIN, never bind the member
+    // over it. Multi-level chains stay with the band guards
+    // (pre-existing); chain levels named the spelling are the
+    // own-name candidates, never sibling shadows (the cell-8a
+    // discipline).
+    if (blockLocalShadowsOccurrence(scanner, file, level, spelling)) {
+      return true;
+    }
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     // The D3 implements-context variant: the kind gate is
@@ -3800,6 +3815,49 @@ final class WildcardBindingUniverse {
     return occurrenceKind.equals(matchKind)
         && ("class".equals(occurrenceKind)
             || "interface".equals(occurrenceKind));
+  }
+
+  /**
+   * True when a BLOCK-LOCAL class of the spelling is IN SCOPE at the
+   * occurrence over a SIZE-ONE declaration chain (#351 item 19 /
+   * B8): declared before the occurrence, its immediately enclosing
+   * block still open there (the {@code innermostEnclosingBlock}
+   * discipline generalized beyond the band form; the B2 switch-group
+   * cap composes — a colon-group local out of scope past the next
+   * label never shadows). Only size-one chains reach this check —
+   * multi-level chains are the band guards' territory (they fire
+   * between levels), and a top-level occurrence is never inside a
+   * method block, so the containment test alone keeps it inert
+   * there. Chain levels are excluded (the own-name candidate is
+   * never a sibling shadow).
+   */
+  private static boolean blockLocalShadowsOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, file, level);
+    if (chain == null || chain.size() != 1) {
+      return false;
+    }
+    int occurrence = chain.get(0).start();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (!spelling.equals(type.name())
+          || type.start() == occurrence
+          || !SourceMetadataScannerTextLayer13.isLocalType(file, type)
+          || type.start() >= occurrence) {
+        continue;
+      }
+      int[] block = innermostEnclosingBlock(file, type.start());
+      if (block != null && block[0] < occurrence
+          && occurrence < switchGroupScopeEnd(file, type.start(),
+              block)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
