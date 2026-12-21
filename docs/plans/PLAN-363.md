@@ -426,7 +426,9 @@ per item:
   receipt covers javac; the adapter channel needs its own RED run);
 - C2's pre-fix probe run (round-3 finding 2): the retargeted cell-22
   fixture on the pre-fix tree asserts `demo.Base`, and the run names
-  the load-bearing exclusion (method-local filter vs compact gate).
+  the load-bearing exclusion (the §2.C2 receipt: the same-package
+  scans' PACKAGE-EQUALITY filter — the method-local filter and both
+  ISR compact gates were probed NON-load-bearing).
 Boundary-condition discipline (AGENTS): every new index/substring
 arithmetic probed for empty, single-char, prefix/suffix-overlap, and
 exact-boundary lengths.

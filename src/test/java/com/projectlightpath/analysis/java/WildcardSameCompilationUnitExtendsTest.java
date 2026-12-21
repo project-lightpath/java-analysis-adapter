@@ -2298,12 +2298,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " receipt) — the locallyEnclosed form catches what"
             + " isLocalType missed");
 
-    // (10) the round-14 pin: a method-local namesake in another
-    // same-package PACKAGED file (Holder.m's local Base — excluded by
-    // the local filter; NOT a compact-unit shape, which is cell
-    // 48's territory under the release-25 context) never blocks a
-    // valid same-CU superclass — the other-file namesake scan
-    // excludes locals.
+    // (10) the round-14 pin: a method-local namesake in an
+    // OTHER-package PACKAGED file (Holder.m's local Base — excluded
+    // by the package-equality filter BEFORE the local filter ever
+    // sees it; NOT a compact-unit shape, which is cell 48's
+    // territory under the release-25 context) never blocks a valid
+    // same-CU superclass.
     Path jRoot = root("other-file-local-namesake");
     write(jRoot, "other/Holder.java",
         "package other;\n"
