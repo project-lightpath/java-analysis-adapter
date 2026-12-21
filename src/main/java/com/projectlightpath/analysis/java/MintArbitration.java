@@ -333,7 +333,7 @@ final class MintArbitration {
     // The unicode-escape fail-closed (the class javadoc's drop): a
     // requesting file whose raw source carries an eligible escape has
     // unmatchable-raw import lines — decline the whole wildcard path.
-    return !unicodeEscapePresent(file);
+    return !MintArbitrationImportGuards.unicodeEscapePresent(file);
   }
 
   /**
@@ -483,178 +483,12 @@ final class MintArbitration {
       }
       return true;
     }
-    return unterminatedRelevantImportPresent(source, simpleName);
+    return MintArbitrationImportGuards.unterminatedRelevantImportPresent(
+        source, simpleName);
   }
 
-  /**
-   * CodeRabbit round 1 (thread 5001512352): the UNTERMINATED-relevant
-   * pass — a {@code ;}-less import line is invisible to every bounded
-   * parser, and the loose matcher above swallows it into the NEXT
-   * import's body (its cross-newline {@code [^;]*} ends at the next
-   * line's semicolon), so a relevant dropped line could hide. This
-   * LINE-BOUNDED pass finds every import-start whose line-captured
-   * body ends without its own terminator: the LEGAL cross-line
-   * terminator ({@code import a.B} newline {@code ;} — whitespace
-   * between tokens) is honored by skipping ASCII whitespace
-   * (newlines included — ASCII only, the thread-4995031244 class)
-   * after the body and accepting a following {@code ;}; anything
-   * else (EOF included) is UNTERMINATED, and a body whose last name
-   * segment is the simple name vetoes — a dropped relevant line is
-   * never proof the marker is unshadowed (#353's fail-closed
-   * requirement; the file does not compile, bindings unprovable,
-   * PLAN-302 :513-521). Irrelevant unterminated bodies do not veto
-   * (same relevance predicate as the terminated pass — suffix
-   * overlaps like {@code XInject} stay out). DANGLING-DOT
-   * continuations ({@code import x.} newline {@code Inject}, no
-   * terminator) are JOINED before the relevance check — the body
-   * spans lines with no semicolon and both bounded passes are blind
-   * to it (the fresh-eyes fold; the join stops at a fresh identifier
-   * start after a COMPLETE segment — a new statement, e.g. the
-   * {@code import} keyword).
-   */
-  private static boolean unterminatedRelevantImportPresent(
-      String source, String simpleName) {
-    java.util.regex.Matcher lines = java.util.regex.Pattern
-        // CodeRabbit round 5 (thread 5005062208): CR is a Java line
-        // terminator (JLS 3.4) and the masked source keeps it — a
-        // CR-only file's body must stop at CR exactly like LF, or
-        // the next line's semicolon masquerades as the terminator.
-        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\r\\n;]*[^\\s;\\n])")
-        .matcher(source);
-    while (lines.find()) {
-      String body = unterminatedBodyOf(source, lines);
-      if (body == null) {
-        continue;
-      }
-      // Round 3 (thread 5003797677): the same trailing-dot tolerance
-      // for the joined body (the dangling-dot join stops before a
-      // non-identifier char, leaving the dot in the body).
-      if (SourceMetadataScannerState.normalizeAnnotationText(body)
-          .replaceAll("\\.+$", "")
-          .endsWith("." + simpleName)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * The joined UNTERMINATED body of one import-start match — the
-   * line-captured body with the COMPLETE continued qualified name
-   * (dangling-dot and post-segment-dot continuations alike:
-   * {@code import x.} newline {@code Inject.REGION;} is a legal
-   * TERMINATED static import — the join must reach its semicolon, or
-   * a mid-name body would falsely veto) — or NULL when the import
-   * turns out to be terminated (any semicolon the continuation
-   * reaches; the legal cross-line form {@code import a.B} newline
-   * {@code ;} included). A fresh IDENTIFIER start after a COMPLETE
-   * segment (no dot) is a NEW statement (the {@code import} keyword
-   * or code) and stops the join.
-   */
-  private static String unterminatedBodyOf(
-      String source, java.util.regex.Matcher lines) {
-    StringBuilder body = new StringBuilder(lines.group(1));
-    int after = lines.end();
-    while (true) {
-      after = skipAsciiWhitespace(source, after);
-      if (after < source.length() && source.charAt(after) == ';') {
-        return null;
-      }
-
-      if (after < source.length() && source.charAt(after) == '.') {
-        // A DOT always continues the qualified name (a dot never
-        // starts a statement) - including the post-segment form
-        // (import x.Inject newline .REGION;).
-        body.append('.');
-        after++;
-        continue;
-      }
-      if (after < source.length()
-          && body.charAt(body.length() - 1) == '.'
-          && Character.isJavaIdentifierStart(source.charAt(after))) {
-        while (after < source.length()
-            && Character.isJavaIdentifierPart(source.charAt(after))) {
-          body.append(source.charAt(after));
-          after++;
-        }
-        continue;
-      }
-      return body.toString();
-    }
-  }
-
-  /**
-   * Skips ASCII whitespace only (space, tab, newline, CR, form feed) —
-   * the thread-4995031244 class: the broader
-   * {@code Character.isWhitespace} would silently accept U+2028/U+0085
-   * and the terminator probe would mis-classify an illegal file.
-   */
-  private static int skipAsciiWhitespace(String source, int index) {
-    while (index < source.length()
-        && (source.charAt(index) == ' '
-            || source.charAt(index) == '\t'
-            || source.charAt(index) == '\n'
-            || source.charAt(index) == '\r'
-            || source.charAt(index) == '\f')) {
-      index++;
-    }
-    return index;
-  }
-
-  /**
-   * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
-   * (e)): TRUE when the RAW source contains an eligible JLS 3.3
-   * unicode escape — a backslash run of ODD length whose last
-   * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
-   * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
-   * no digits is a non-compiling file whose bindings are unprovable).
-   * A single left-to-right pass — no regex, no backtracking; each
-   * character is visited once (a 100k-backslash run scans in ~2ms,
-   * probed). Probed boundaries
-   * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
-   * runs, multi-{@code u}, truncated and empty digit runs.
-   */
-  static boolean unicodeEscapePresent(
-      SourceMetadataScannerState.SourceFile file) {
-    String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
-    int index = 0;
-    while (index < source.length()) {
-      int run = 0;
-      while (index < source.length() && source.charAt(index) == '\\') {
-        run++;
-        index++;
-      }
-      if (run == 0) {
-        index++;
-        continue;
-      }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index) {
-          // One-or-more u consumed; ANY trailing hex run (including
-          // empty) keeps the escape eligible.
-          return true;
-        }
-        // An odd run NOT followed by u is a plain escape (\n, \\,
-        // ...) — step past the escaped char (the char after a plain
-        // escape can never complete an eligible escape itself).
-        if (index < source.length()) {
-          index++;
-        }
-      }
-      // An even run is all pairs; the char at index is fresh.
-    }
-    return false;
-  }
-
+  
+  
   /**
    * True when the holder's file declares — or INHERITS — a member TYPE
    * of the simple name that a single-static import from the REQUESTING
@@ -737,6 +571,59 @@ final class MintArbitration {
   }
 
   /**
+   * Strips LEADING TYPE_USE annotations from one clause spelling
+   * (CodeRabbit round 6, thread 5005511704): the annotation grammar
+   * is a qualified name with optional balanced-parenthesis arguments
+   * ({@code @Tag}, {@code @a.b.Tag}, {@code @Tag(x = 1)}), possibly
+   * repeated, followed by whitespace. Token-level arithmetic on the
+   * already-masked clause text — the typeNames clause parse is
+   * already textual, and the residual (an annotation argument
+   * containing an unbalanced paren inside a masked literal) cannot
+   * survive the mask.
+   */
+  private static String stripLeadingTypeAnnotations(String spelling) {
+    String text = spelling.strip();
+    while (text.startsWith("@")) {
+      int index = 1;
+      while (index < text.length()
+          && Character.isJavaIdentifierPart(text.codePointAt(index))) {
+        index += Character.charCount(text.codePointAt(index));
+      }
+      while (index < text.length() && text.charAt(index) == '.') {
+        index++;
+        while (index < text.length()
+            && Character.isJavaIdentifierPart(text.codePointAt(index))) {
+          index += Character.charCount(text.codePointAt(index));
+        }
+      }
+      if (index < text.length() && text.charAt(index) == '(') {
+        index = consumeBalancedParentheses(text, index);
+      }
+      text = text.substring(index).strip();
+    }
+    return text;
+  }
+
+  /**
+   * Consumes one balanced-parenthesis argument list from the clause
+   * text starting at the opening paren, returning the index AFTER the
+   * matching close (or the text end — a malformed annotation on a
+   * non-compiling file consumes the rest, fail-closed for the strip).
+   */
+  private static int consumeBalancedParentheses(String text, int index) {
+    int depth = 0;
+    do {
+      if (text.charAt(index) == '(') {
+        depth++;
+      } else if (text.charAt(index) == ')') {
+        depth--;
+      }
+      index++;
+    } while (index < text.length() && depth > 0);
+    return index;
+  }
+
+  /**
    * CodeRabbit round 5 (thread 5005062225): whether a DIRECT
    * SUPERINTERFACE of the holder declares an ACCESSIBLE STATIC member
    * type of the simple name that a single-static import binds (JLS
@@ -763,8 +650,16 @@ final class MintArbitration {
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
     int end = permitsIndex >= 0 ? permitsIndex : header.length();
-    for (String spelling : SourceMetadataScanner.typeNames(
+    for (String rawSpelling : SourceMetadataScanner.typeNames(
         header.substring(from, end))) {
+      // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
+      // on the interface (implements @Tag Markers) stays in the clause
+      // spelling and resolves to nothing — strip leading annotations
+      // (qualified names, balanced argument parentheses) first.
+      String spelling = stripLeadingTypeAnnotations(rawSpelling);
+      if (spelling.isEmpty()) {
+        continue;
+      }
       java.util.Optional<String> interfaceTypeName =
           scanner.resolveReferenceType(spelling, holderFile);
       if (interfaceTypeName.isEmpty()) {
