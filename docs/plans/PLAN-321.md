@@ -2773,3 +2773,105 @@ pinned by the existing boundary cells.
    simple before and after, a regression pin) and the
    whitespace-spelled malformed wildcard
    (`import static . other . * ;`).
+
+## 26. The CodeRabbit ROUND 10 on PR #367 — the three-finding resolution plan (at d732db15)
+
+Three Minors, all precision follow-ups on the round-9 folds,
+verified against the code.
+
+### 26.1 R10-1 (thread 5004770223 — the nested-wrapper marker fires for explicit single-type imports)
+
+SPEC (verbatim): "The branch at lines 180-184 checks only the
+verdict and the nested-occurrence predicate. It does not check
+whether the binding came from a wildcard import. A single-type
+import such as `import jakarta.ws.rs.Path;` also returns
+PROVEN_CANONICAL ... the branch emits route_values_wildcard_
+ambiguous. The documented scope of this exception is a
+wildcard-bound occurrence, so the wildcard label is wrong for
+this definite binding. Limit the wildcard-ambiguity marker to
+wildcard-bound bindings. Choose the replacement for the
+explicit-import case deliberately. Do not change
+ladderTrustedArguments."
+
+FIX: the marker branch gains the WILDCARD-BOUND condition — the
+occurrence is wildcard-bound only when NO explicit import names
+the binding (JLS 6.4.1: a single-type import — or an effective
+single-static TYPE import — outranks every wildcard): the
+condition consults the file's single-type imports of the row
+name and the effective single-static prefixes (the same views
+the ladder itself uses). For the EXPLICIT-import PROVEN with a
+nested wrapper: NO marker (the label is wrong for a definite
+binding); ladderTrustedArguments still declines the row (the
+bot's keep-clause — the wrapper value is never trusted as route
+metadata under either provenance), the canonical fallback
+extracts, and the nested value's canonical-channel handling is
+the #262 residual family (receipted in the reply).
+
+PROBES: RED cell `explicitImportNestedWrapperCarriesNoMarker` —
+`import jakarta.ws.rs.Path;` (the canonical single-type) +
+@WrapPath(@Path("/leak")): the marker stays EMPTY (RED at
+d732db15: route_values_wildcard_ambiguous), the direct class
+path extracts. Controls: cell 6a (the WILDCARD leak family)
+keeps the marker; cell 6f unchanged.
+
+### 26.2 R10-2 (thread 5004770234 — ambiguous owner renders drop a legitimate member shadow)
+
+SPEC (verbatim): "The positional check in
+enclosingPositionallyContainsOwner returns false whenever more
+than one declaration renders as ownerTypeName. A local class can
+produce that count ... When the literal type declares its own
+Produces member and an annotated producer method uses it, the
+member's shadow is dropped ... The shadow decision should depend
+on the identity of the owner declaration, not on how many
+declarations share its rendered name. The same change also needs
+to apply to memberTypeShadowsImportForHeader."
+
+FIX: the ambiguity COUNT branch is replaced by the IDENTITY
+question — the member's innermost encloser E (by position) must
+contain SOME declaration rendering ownerTypeName (positionally:
+E.start <= owner.start < E.end). The collision fixture (the
+local L encloser) contains no owner-rendering declaration → no
+shadow ✓; the bot's shape (the member inside the TOP-LEVEL, the
+owner nested in the SAME top-level) → the owner IS inside E →
+shadow ✓ regardless of the render ambiguity. Both guard variants
+share the helper — one change covers both.
+
+PROBES: RED cell at the guard seam — the top-level literal-$
+Holder$1L declaring its own Produces member beside the local
+collision; memberTypeShadowsImportFor(file, "Produces",
+"p.Holder$1L$C") must fire (RED at d732db15: false — the count
+branch). Controls: the round-9 collision cells (6l/6m shapes)
+stay unshadowed; the K133/K147 cells unchanged.
+
+### 26.3 R10-3 (thread 5004770248 — a bare @Name marker followed by whitespace and an identifier)
+
+SPEC (verbatim): "The round-9 whitespace skip also moved the
+identifier-part test ... A marker annotation followed by
+whitespace and a declaration is now rejected as a prefix
+namesake ... blockLocalNamesakeShadows then returns false. The
+rung-8 gate can return PROVEN_CANONICAL over a shadowed
+occurrence. This is the direction the repository forbids: a
+false definite. Fix: test the identifier boundary on the
+character directly after the name. Skip whitespace only for the
+`.` check."
+
+FIX: the bot's exact diff — the identifier-part test runs on
+the char DIRECTLY after the token (reject @Pathx, accept
+@Produces + newline + declaration); the whitespace skip runs
+only for the `.` check (@Path . Marker stays qualified; @Path
+("/x") stays simple).
+
+PROBES: RED cell at the Q13b seam — a local `class Produces { }`
+before a marker `@Produces` + newline + method declaration in
+the same body: the sensor fires (UNPROVABLE; RED at d732db15:
+PROVEN). Controls: cells 6i/6k (the qualified forms), the
+Q13b-cr9 spaced-paren control, the R3-3 family unchanged.
+
+### 26.4 Execution order (TDD)
+
+1. RED: the three cells (26.1 route-level, 26.2 guard-level,
+   26.3 seam-level) — all RED at d732db15.
+2. GREEN: the wildcard-bound condition; the identity-based
+   owner check; the two-stage boundary test.
+3. Gates (lint drift expected), push, three inline replies
+   (≥65 s apart), @coderabbitai full review, the watch re-armed.
