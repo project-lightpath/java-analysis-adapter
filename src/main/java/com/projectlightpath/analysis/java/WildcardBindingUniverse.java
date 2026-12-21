@@ -482,8 +482,26 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String simpleName) {
+    // The #351 item-20 / B9 POSITIONAL header read: the name-render
+    // typeHeader picks the FIRST declaration rendering to the level —
+    // a local's $-ordinal render can collide with a literal-$
+    // top-level name and the name-based read yields the WRONG
+    // declaration's header (clearing or fabricating a deeper
+    // hierarchy). The level is located by its UNIQUE render match
+    // (declarationChain); ambiguous or missing ⇒ ABSTAIN,
+    // fail-closed (the round-4 discipline applied to the walk entry).
+    // The existing maskStringLiterals wrapper is preserved
+    // (headerAtDeclaration returns a raw substring); the
+    // comment-stripping divergence from the D3-T8 sites is receipted
+    // on #264 (a `/* extends X */` comment fabricates a clause
+    // pre-existing at the name-based sites).
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, file, level);
+    if (chain == null || chain.isEmpty()) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(file, level));
+        headerAtDeclaration(file, chain.get(0).start()));
     // The shared extends-clause prologue (the PMD-forced extraction —
     // behavior identical, shared with the enclosing consult).
     ExtendsClause clause = extendsClauseOf(header);
@@ -1269,7 +1287,19 @@ final class WildcardBindingUniverse {
    * (clause-less) header, fabricating a clear over a superclass that
    * has its own extends clause.
    */
-  private static String headerAtDeclaration(
+  /** The resolved declaration's header text, read at its POSITIONAL
+   * identity (CodeRabbit round 4 on #349): the name-resolved
+   * {@code typeHeader} picks the FIRST declaration rendering to the
+   * name — a local type's {@code $}-ordinal render can collide with
+   * a literal-{@code $} top-level name and yield the LOCAL's
+   * (clause-less) header, fabricating a clear over a superclass that
+   * has its own extends clause. Package-private for the kind gate's
+   * hierarchy consult (the T-5 clauseEnd visibility precedent, #320;
+   * visibility-only, placement documented per AGENTS). RAW text —
+   * callers wrap {@code maskStringLiterals} (the D3-T8
+   * comment-stripping divergence is receipted on #264).
+   */
+  static String headerAtDeclaration(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     if (declarationStart < 0) {
       return "";
@@ -1674,8 +1704,19 @@ final class WildcardBindingUniverse {
       String enclosingDeclared,
       String spelling,
       Set<String> inProgress) {
+    // The #351 item-20 / B9 POSITIONAL header read (mirroring the
+    // walk entry): the level is located by its UNIQUE render match;
+    // ambiguous or missing ⇒ ABSTAIN, fail-closed — never the
+    // name-based first-match header over a literal-$ collision. The
+    // maskStringLiterals wrapper is preserved; the comment-stripping
+    // divergence is receipted on #264.
+    List<SourceMetadataScannerState.TypeInfo> enclosingChain =
+        declarationChain(scanner, file, enclosingDeclared);
+    if (enclosingChain == null || enclosingChain.isEmpty()) {
+      return TypeResolution.abstainOf();
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.typeHeader(file, enclosingDeclared));
+        headerAtDeclaration(file, enclosingChain.get(0).start()));
     // The shared extends-clause prologue (the PMD-forced extraction —
     // behavior identical, shared with the walk entry; placement
     // documented per AGENTS): an ABSENT clause continues when the
@@ -2965,18 +3006,43 @@ final class WildcardBindingUniverse {
    * True when the extending declaration is LOCAL or locally
    * enclosed (a member of a local class — no canonical name, JLS
    * 6.7; the CodeRabbit round-13 receipt: both are barred from
-   * extending a sealed class).
+   * extending a sealed class). #351 item 20 / B9: the declaration is
+   * located by its UNIQUE render match — ambiguous (a literal-$
+   * render collision) or missing reads TRUE (fail-closed: the caller
+   * consumes this inside an ADMIT condition, so true rejects — never
+   * a wrong first-match admission over the collision).
    */
   private static boolean extendingDeclarationIsLocallyEnclosed(
       SourceMetadataScannerState.SourceFile file, String level) {
+    SourceMetadataScannerState.TypeInfo declaration =
+        uniqueRenderDeclaration(file, level);
+    if (declaration == null) {
+      return true;
+    }
+    return locallyEnclosed(file, declaration);
+  }
+
+  /**
+   * The UNIQUE declaration rendering to the level (#351 item 20 /
+   * B9): the first-render-match readers' positional replacement —
+   * NULL on missing or AMBIGUOUS (a local's {@code $}-ordinal render
+   * colliding with a literal-{@code $} top-level name); every caller
+   * fails closed by its per-reader polarity.
+   */
+  private static SourceMetadataScannerState.TypeInfo uniqueRenderDeclaration(
+      SourceMetadataScannerState.SourceFile file, String level) {
+    SourceMetadataScannerState.TypeInfo match = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (SourceMetadataScanner.typeContaining(file, type.start())
           .equals(level)) {
-        return locallyEnclosed(file, type);
+        if (match != null) {
+          return null;
+        }
+        match = type;
       }
     }
-    return false;
+    return match;
   }
 
   /**
@@ -2984,31 +3050,18 @@ final class WildcardBindingUniverse {
    * modifier (final, sealed, or non-sealed) required of every direct
    * subclass of a sealed class (JLS 8.1.6, the round-10 javac
    * receipt: "sealed, non-sealed or final modifiers expected"). The
-   * declaration is located by its render; unresolvable levels
-   * abstain (fail-closed).
-   */
-    /**
-   * True when the extending declaration carries the sealed-hierarchy
-   * modifier (final, sealed, or non-sealed) required of every direct
-   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
-   * receipt: "sealed, non-sealed or final modifiers expected"). The
    * declaration's start is the class KEYWORD — the modifiers live in
    * the bounded PREFIX before it (the round-10 debug receipt:
    * typeHeader yields "class Usage extends Base" with no "final");
-   * the masked source is offset-preserving. Unresolvable levels
-   * abstain (fail-closed).
+   * the masked source is offset-preserving. #351 item 20 / B9: the
+   * declaration is located by its UNIQUE render match — ambiguous or
+   * missing reads FALSE (fail-closed: the rejecting value, never a
+   * wrong first-match admission over a literal-$ collision).
    */
   private static boolean extendingDeclarationHasSealedModifier(
       SourceMetadataScannerState.SourceFile file, String level) {
-    SourceMetadataScannerState.TypeInfo declaration = null;
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (SourceMetadataScanner.typeContaining(file, type.start())
-          .equals(level)) {
-        declaration = type;
-        break;
-      }
-    }
+    SourceMetadataScannerState.TypeInfo declaration =
+        uniqueRenderDeclaration(file, level);
     if (declaration == null) {
       return false;
     }
@@ -3030,22 +3083,17 @@ final class WildcardBindingUniverse {
    * True when the extending declaration carries the `non-sealed`
    * modifier specifically (the #351 item-5 gate's occurrence-side
    * probe, hyphen-aware: the whole token matches, the inner `sealed`
-   * never does). Unresolvable levels read as absent (fail-open here —
-   * the CALLER rejects only when the modifier IS present).
+   * never does). #351 item 20 / B9: ambiguous or missing renders
+   * read TRUE (fail-closed: the caller's disjunct rejects when the
+   * modifier is unestablishable — never a wrong first-match
+   * admission over a literal-$ collision).
    */
   private static boolean extendingDeclarationIsNonSealed(
       SourceMetadataScannerState.SourceFile file, String level) {
-    SourceMetadataScannerState.TypeInfo declaration = null;
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (SourceMetadataScanner.typeContaining(file, type.start())
-          .equals(level)) {
-        declaration = type;
-        break;
-      }
-    }
+    SourceMetadataScannerState.TypeInfo declaration =
+        uniqueRenderDeclaration(file, level);
     if (declaration == null) {
-      return false;
+      return true;
     }
     return java.util.regex.Pattern.compile(
         "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"

@@ -267,6 +267,17 @@ Retarget the two name-render header readers to POSITIONAL reads:
   divergence from the D3-T8 sites (WBU:1647-1650) is RECEIPTED on #264
   (a `/* extends X */` comment fabricates a clause pre-existing at
   these sites — the probe demonstrates it pre-fix).
+  REACHABILITY AMENDMENT (implementation, probe-verified):
+  typeDeclaration's render match equals declarationChain's, and every
+  caller null-checks the chain first — the two retargets are
+  DEFENSE-IN-DEPTH (behavior-identical on reachable inputs); the LIVE
+  exposure of the collision class is the POST-LOOP FALLBACK member
+  consult (memberTypeShadowsImportFor — render-keyed, reading the
+  WRONG declaration's members over the ambiguous render): the fix
+  adds the AMBIGUOUS bit to InterleavedState (set only at the
+  null-chain edge) and skips the fallback consult when set (RED
+  receipt: the seam SHADOWED over the collision flipped to UNPROVABLE;
+  the render-independent rungs still run).
 Sibling sweep over the remaining first-render-match readers, each
 unique-render-match with per-reader fail-closed polarity:
 - `extendingDeclarationHasSealedModifier` — ambiguous/missing ⇒ false
@@ -324,9 +335,16 @@ Cell allocation (8 new cells):
 - 49: B6 anonymous-body abstain (RED, seam channel) + no-anonymous-body
   control + no-member-holder residual pin;
 - 50: B8 compact block-local shadow (RED, Java-25) + no-local control;
-- 51: B9 literal-$ header-read collision (RED) + unambiguous control;
+- 51: B9 literal-$ render collision (RED) + unambiguous control;
 - 52: B9 sweep pins (per-reader polarity arms incl. the
   WildcardBindingSuppliers sites) as one multi-arm cell.
+  REACHABILITY AMENDMENT (implementation, probe-verified): the
+  per-reader polarity arms are UNREACHABLE by construction — every
+  caller of the retargeted readers null-checks the chain first, so an
+  ambiguous render never reaches them (a pins-nothing fixture);
+  cell 51 pins the one REACHABLE closure (the fallback member
+  consult), the full suite pins the retargets' behavior-identity, and
+  no cell 52 is cut.
 
 ## 4. Probe matrix (all run, none by inspection)
 

@@ -379,7 +379,15 @@ final class WildcardBindingResolution {
     }
     boolean clauseAbstained =
         methodClause == TypeParameterState.ABSTAIN || chain.abstained();
-    if (chain.shadowed()) {
+    if (chain.ambiguous()) {
+      // The #351 item-20 / B9 fail-closed polarity: an AMBIGUOUS owner
+      // render (a literal-$ collision) identifies MULTIPLE declarations
+      // — the post-loop fallback member consult is render-keyed and
+      // would read the WRONG declaration's members (a false-DEFINITE
+      // SHADOWED, probe-verified by cell 51); the render-independent
+      // rungs below still run.
+      definite = null;
+    } else if (chain.shadowed()) {
       definite = Verdict.SHADOWED;
     } else {
       // Rung 2 and the single-type arm run only when the walk did
@@ -880,13 +888,19 @@ final class WildcardBindingResolution {
    * ladder answers UNPROVABLE with the marker), a COLLECTED
    * abstention (degrades only the PROVEN exits), and/or a definite
    * member/inherited SHADOWED (the DEFINITE channel — flows to the
-   * poison wrapper).
+   * poison wrapper). AMBIGUOUS marks the null-chain edge (#351 item
+   * 20 / B9): the owner render identifies MULTIPLE declarations —
+   * the post-loop fallback member consult (render-keyed) must not
+   * mint a wrong-declaration definite over the collision; every
+   * other consult (the same-package rungs, the arm's import
+   * machinery) is render-independent and still runs.
    */
   private record InterleavedState(
-      boolean namesake, boolean abstained, boolean shadowed) {
+      boolean namesake, boolean abstained, boolean shadowed,
+      boolean ambiguous) {
 
     static final InterleavedState CONTINUE =
-        new InterleavedState(false, false, false);
+        new InterleavedState(false, false, false, false);
   }
 
   /**
@@ -979,13 +993,18 @@ final class WildcardBindingResolution {
     // abstain over-declines that legal PROVEN; pinned by cell 49
     // arm 3.
     if (SourceMetadataScanner.isAnonymousOwner(owner)) {
-      return new InterleavedState(false, true, false);
+      return new InterleavedState(false, true, false, false);
     }
     List<SourceMetadataScannerState.TypeInfo> chain =
         WildcardBindingUniverse.declarationChain(scanner, file, owner);
     if (chain == null) {
-      // Ambiguous declaration (multiple matches) — fail closed.
-      return new InterleavedState(false, true, false);
+      // Ambiguous declaration (multiple matches — a literal-$ render
+      // collision) — fail closed: the abstention collects AND the
+      // AMBIGUOUS bit suppresses the post-loop fallback member
+      // consult, whose render key would read the WRONG declaration's
+      // members (the #351 item-20 / B9 polarity; the wrong-declaration
+      // SHADOWED over the collision is a false DEFINITE).
+      return new InterleavedState(false, true, false, true);
     }
     if (chain.isEmpty()) {
       // The unresolved-owner window (the registered #264 residual):
@@ -1009,17 +1028,17 @@ final class WildcardBindingResolution {
           scanner, file, masked, levelType, levelIndex, simpleName,
           headerScoped, inheritedHeaderScoped);
       if (level.namesake()) {
-        return new InterleavedState(true, false, false);
+        return new InterleavedState(true, false, false, false);
       }
       if (level.shadowed()) {
         // Definite beats abstention: the member/inherited SHADOWED
         // stands over any flag collected so far (only PROVEN
         // degrades), and every weaker scope is outranked — stop.
-        return new InterleavedState(false, abstained, true);
+        return new InterleavedState(false, abstained, true, false);
       }
       abstained |= level.abstained();
     }
-    return new InterleavedState(false, abstained, false);
+    return new InterleavedState(false, abstained, false, false);
   }
 
   /**
@@ -1049,14 +1068,14 @@ final class WildcardBindingResolution {
     if (!(headerScoped && levelIndex == 0)
         && SourceMetadataScannerTextLayer12
             .levelDeclaresMemberType(file, level, simpleName)) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, false);
     }
     Set<String> names = classTypeParameterNames(file, masked, level);
     if (names == null) {
-      return new InterleavedState(false, true, false);
+      return new InterleavedState(false, true, false, false);
     }
     if (names.contains(simpleName)) {
-      return new InterleavedState(true, false, false);
+      return new InterleavedState(true, false, false, false);
     }
     if (inheritedHeaderScoped && levelIndex == 0) {
       return InterleavedState.CONTINUE;
@@ -1064,10 +1083,10 @@ final class WildcardBindingResolution {
     Verdict inherited = WildcardBindingUniverse.levelInheritedVerdict(
         scanner, file, level, simpleName);
     if (inherited == Verdict.SHADOWED) {
-      return new InterleavedState(false, false, true);
+      return new InterleavedState(false, false, true, false);
     }
     return new InterleavedState(
-        false, inherited == Verdict.UNPROVABLE, false);
+        false, inherited == Verdict.UNPROVABLE, false, false);
   }
 
   /**
