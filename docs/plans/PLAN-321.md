@@ -2875,3 +2875,116 @@ Q13b-cr9 spaced-paren control, the R3-3 family unchanged.
    owner check; the two-stage boundary test.
 3. Gates (lint drift expected), push, three inline replies
    (≥65 s apart), @coderabbitai full review, the watch re-armed.
+
+## 27. The CodeRabbit ROUND 11 on PR #367 — the four-finding resolution plan (at 7e47658d)
+
+Four Minors: two are residuals registered in earlier rounds now
+demanded as fixes; one is test hygiene; one is an OWNER-RECEIPT
+question.
+
+### 27.1 R11-1 (thread 5005389846 — the wrapper predicate regex lacks an owner receipt) — THE OWNER DECISION
+
+SPEC (verbatim): "AGENTS.md requires an explicit owner-receipted
+justification for each regex site that handles Java syntax ...
+docs/plans/PLAN-321.md does not contain that receipt for this
+helper ... Either parse the nested annotations with
+JavacTask.parse() in this helper, or record the owner's receipt
+for this specific site before merge."
+
+THE DRAFT RECEIPT (presented to the owner for signature — the
+agent cannot self-receipt): the
+simpleOccurrenceNestedInWrapperValue predicate reuses the
+#300-hardened ANNOTATION_OCCURRENCE machinery VERBATIM — the same
+possessive pattern, the same normalizedAnnotationCapture
+post-match comparison, the same matchingDelimiter — that
+annotationOccurrences (its sibling in the same layer, the
+occurrence reader the whole annotation surface depends on) has
+run under since #300, with the possessive-backtracking fix
+hardened by two plan-review probe rounds. The predicate adds NO
+new regex; its edge behavior is cell- and probe-pinned (the
+round-5 eleven-probe family, the round-6 canonicalSet narrowing,
+the round-7 annotationType narrowing, each with boundary classes
+run at the fold). The javac-parse migration is registered as a
+follow-up on the parent #264 (the same migration question INFO-5
+left open for the block-local token scan — the two scans share
+the migration). PENDING THE OWNER SIGNATURE — the reply states
+the receipt is recorded on signature.
+
+### 27.2 R11-2 (thread 5005389859 — accessibility by the resolved declaration offset)
+
+SPEC (verbatim): "This call discards declarationStart().
+prefixAccessibleToImporter then selects the first declaration
+with the same rendered name ... Pass the resolved offset into
+the accessibility helper. Apply this identity check to the
+qualified head, on-demand candidate and package-reading call
+sites. Public imported heads must remain eligible."
+
+VERIFIED at Suppliers:343-349 — the FIRST render match wins; the
+#349 collision checks the WRONG declaration (the bot exact repro:
+a public local X beside a private literal-$ Holder$1L.X; the
+import resolves the private one; the helper checks the public
+local). The round-9 residual registration on #264 superseded by
+this fix.
+
+FIX: prefixAccessibleToImporter gains the declarationStart
+parameter; the level is selected by IDENTITY
+(type.start() == declarationStart), never the first render; the
+chain walk above (innermostEnclosing) is already positional.
+All call sites pass resolved.declarationStart() (the qualified
+head gate, the (b) candidate stage, the (c) package reading, the
+onDemandSupplierPresent consult).
+
+PROBES: RED cell `privateHeadUnderRenderCollisionAbstains` —
+the bot exact repro (the public local X in Holder.m(), the
+private X inside the top-level Holder$1L, `import p.Holder$1L.X;`
++ extends X.Base from another file): ABSTAIN (RED at 7e47658d:
+the HIT through the wrong declaration's accessibility).
+Controls: the public-imported-head cells (Q3j etc.) unchanged;
+the round-9/10 collision cells unchanged.
+
+### 27.3 R11-3 (thread 5005389872 — the spaced @ Name head form)
+
+SPEC (verbatim): "Java permits `@ Path(\"/items\")`. The
+occurrence reader normalizes this spelling, but this sensor
+searches only for contiguous @Path ... Skip whitespace after
+@ before matching the identifier. Preserve the immediate
+identifier-boundary check and the separate qualification-dot
+check."
+
+VERIFIED at Universe:1882 — the contiguous token search. The
+pre-existing gap, receipted in §23.3 as unfindable — now fixed.
+
+FIX: the scan searches the @ then skips whitespace to the name
+start; startsWith(simpleName) matches the identifier; the
+round-10 two-stage boundary checks follow unchanged (identifier
+on the direct char; whitespace skip only for the dot). The
+@ Pathx spaced-prefix form rejects via the direct-char test;
+the @ jakarta... qualified forms never match the name at the
+whitespace-skipped position.
+
+PROBES: RED cell `spacedHeadMarkerFiresTheSensor` (the Q13b
+in-scope fixture with `@ Path("/items")` — UNPROVABLE, RED at
+7e47658d: PROVEN_CANONICAL). Controls: the Q13b family (the
+contiguous spellings) and the round-8/10 boundary cells
+unchanged; `@ Path . Marker` stays qualified.
+
+### 27.4 R11-4 (thread 5005389885 — assert the route exists before the marker)
+
+SPEC (verbatim): "If extraction drops this route,
+routeAbstentionCode returns \"\" from its empty-stream fallback.
+This test then passes without checking any route evidence.
+Assert that routes(facts, CALLEE) is nonempty before this
+assertion."
+
+FIX: cell 6o gains the nonempty-routes assertion (test-only;
+also applied to the other marker-only cells in the family — the
+sibling sweep: every SkeletonTest cell that asserts only the
+code gains the guard).
+
+### 27.5 Execution order (TDD)
+
+1. RED: 27.2 + 27.3 cells — RED at 7e47658d; 27.4 is test-only.
+2. GREEN: the identity-selected level; the spaced-head scan;
+   the guards; the owner receipt recorded on signature.
+3. Gates (lint drift expected), push, four inline replies
+   (≥65 s apart), @coderabbitai full review, the watch re-armed.
