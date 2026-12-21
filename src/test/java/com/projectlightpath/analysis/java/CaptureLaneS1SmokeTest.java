@@ -73,10 +73,23 @@ class CaptureLaneS1SmokeTest {
         "a direct stub reference must FAIL the standalone compile");
 
     // Leg 1 + 3 — the stub tree + fixture sources compile, the mini
-    // container boots headlessly in the private classloader.
+    // container boots headlessly in the private classloader. The lazy
+    // factory bean makes the product-cache leg NON-trivial: the factory
+    // singleton exists while the product cache stays empty.
     try (CaptureLaneSupport.BootSession session = CaptureLaneSupport.compileAndBoot(
         new CaptureLaneSupport.Fixture()
-            .bean("application", "demo.Application", new String[0]),
+            .bean("application", "demo.Application", new String[0])
+            .lazyFactoryBean("lazyRepo", "demo.LazyFactory", "demo.LazyRepo")
+            .sources(
+                "package demo;\n"
+                    + "public interface LazyRepo {}\n",
+                "package demo;\n"
+                    + "public class LazyFactory\n"
+                    + "    implements org.springframework.beans.factory.FactoryBean {\n"
+                    + "  public Object getObject() { throw new IllegalStateException(); }\n"
+                    + "  public Class<?> getObjectType() { return LazyRepo.class; }\n"
+                    + "  public boolean isSingleton() { return true; }\n"
+                    + "}\n"),
         temp)) {
       CaptureLaneSupport.CaptureRun run = session.run;
       assertEquals(0, run.exitCode(), "the S1 direct boot completes");
@@ -126,8 +139,14 @@ class CaptureLaneS1SmokeTest {
       // never creates; getBean does).
       Method getCachedObjectForFactoryBean =
           miniFactory.getMethod("getCachedObjectForFactoryBean", String.class);
+      Method getSingleton = miniFactory.getMethod("getSingleton", String.class);
+      assertTrue(getSingleton.invoke(factory, "lazyRepo") != null,
+          "the lazy factory's FACTORY singleton exists (created on demand)");
+      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "lazyRepo"),
+          "a lazy factory's un-created product reads null — the factory"
+              + " alone caches NOTHING");
       assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "application"),
-          "a cache miss reads null without creating");
+          "a cache miss on a plain bean reads null without creating");
       assertEquals(0, miniFactory.getField("GET_BEAN_CALLS").getInt(null),
           "the cache read never counts as a getBean call");
       miniFactory.getMethod("getBean", String.class).invoke(factory, "application");

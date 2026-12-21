@@ -338,7 +338,9 @@ public final class MiniFactory {
 
   /** A CHILD bean whose PARENT definition carries the explicit property
    *  value: the merge exposes the parent's value on the effective
-   *  definition. */
+   *  definition. The parent's NAME is recorded for fixture fidelity (the
+   *  merge model exposes the registered parent values directly; it does
+   *  not need the parent to be separately registered). */
   public void addParentPropertyBean(String name, Class<?> type,
       String[] dependencies, String parentName, String propertyName) {
     types.put(name, type);
@@ -424,11 +426,13 @@ public final class MiniFactory {
    *  the parent's property values and inherited factory method, with
    *  isAbstract, getInstanceSupplier, hasConstructorArgumentValues, and
    *  the property names all surviving the merge copy (receipt: PR #315
-   *  threads 4969623911-family, sweep-close). */
+   *  threads 4969623911-family, sweep-close). Like Spring, THROWS for
+   *  unknown names, never returns null. */
   public MiniBeanDefinition getMergedBeanDefinition(String name) {
     MiniBeanDefinition child = definitions.get(name);
     if (child == null) {
-      return child;
+      throw new IllegalArgumentException(
+          "No bean named '" + name + "' is defined");
     }
     String inheritedMethod = inheritedFactoryMethods.get(name);
     if (inheritedMethod != null
@@ -451,11 +455,16 @@ public final class MiniFactory {
   }
 
   /** The merged definition for a child inheriting ONLY the factory
-   *  method (the getMergedBeanDefinition arm without parent values). */
+   *  method (the getMergedBeanDefinition arm without parent values).
+   *  Like Spring, THROWS for unknown names, never returns null. */
   public MiniBeanDefinition getMergedBeanDefinitionFor(String name) {
     MiniBeanDefinition child = definitions.get(name);
     String inherited = inheritedFactoryMethods.get(name);
-    if (child == null || inherited == null) {
+    if (child == null) {
+      throw new IllegalArgumentException(
+          "No bean named '" + name + "' is defined");
+    }
+    if (inherited == null) {
       return child;
     }
     return withFactoryMethod(child, inherited);

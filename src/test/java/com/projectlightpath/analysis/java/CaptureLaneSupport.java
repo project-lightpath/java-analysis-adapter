@@ -192,8 +192,12 @@ final class CaptureLaneSupport {
     }
 
     /** A factory-shaped bean with an INBOUND edge that never dereferenced
-     *  the product — the product cache stays empty and capture must
-     *  abstain without probing. */
+     *  the product. The row's self-edge puts the name in the global
+     *  referenced set, but the dispatch FORCES {@code productCreated}
+     *  false for this mode — the row expresses the &-dereference reading
+     *  of an edge (the factory, not the product, was obtained), so the
+     *  product cache stays empty and capture must abstain without
+     *  probing. */
     Fixture factoryBeanProductNotCached(String name, String factoryInstanceClass,
         String productType, boolean instantiated) {
       Object[] row = {name, productType, new String[] {name}, "factoryNoProduct",
@@ -241,7 +245,8 @@ final class CaptureLaneSupport {
     /** A child bean with a parent property value. */
     Fixture parentPropertyBean(String name, String type, String[] dependencies,
         String parentName, String propertyName) {
-      Object[] row = {name, type, dependencies, "parentProperty", propertyName, null, null};
+      Object[] row = {name, type, dependencies, "parentProperty", propertyName,
+          parentName, null};
       beans.add(row);
       return this;
     }
@@ -428,6 +433,7 @@ final class CaptureLaneSupport {
         .getDeclaredConstructor().newInstance();
     Class<?> miniFactory = loader.loadClass("minicontainer.MiniFactory");
     miniFactory.getField("GET_BEAN_CALLS").setInt(null, 0);
+    miniFactory.getField("TYPE_LOOKUP_INITIALIZED").setBoolean(null, false);
     registerBeans(fixture, loader, miniFactory, factory);
     Object context = null;
     if (fixture.factoryLookupFails) {
@@ -581,7 +587,7 @@ final class CaptureLaneSupport {
         case "explicitProperty" -> addExplicitPropertyBean.invoke(factory, name, type,
             deps, row[4]);
         case "parentProperty" -> addParentPropertyBean.invoke(factory, name, type, deps,
-            "parentDef", row[4]);
+            row[5], row[4]);
         case "nullBean" -> addNullBean.invoke(factory, name, type, deps);
         case "secondLazy" -> addSecondLazyDefinition.invoke(factory, name, type);
         case "abstractTemplate" -> addAbstractTemplate.invoke(factory, name, type, deps);
