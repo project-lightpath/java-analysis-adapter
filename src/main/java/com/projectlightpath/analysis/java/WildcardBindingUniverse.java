@@ -1172,7 +1172,10 @@ final class WildcardBindingUniverse {
    * convert); duplicates abstain BEFORE the binary split-point
    * probes (R19-1) — including the round-6 type-bearing
    * PROPER-PREFIX duplicates, the R6-3 fold inside the shared
-   * helper); a BLANK-package match is
+   * helper); the round-7 R7-2 missing-member gate rides the
+   * miss (a prefix resolving as a declared source type makes
+   * the leaf "cannot find symbol" — never the proven absence); a
+   * BLANK-package match is
    * invisible from a packaged CU (the R1-8 gate); the R1-9
    * accessibility gate on the HIT; duplicates abstain BEFORE the
    * binary split-point probes (R19-1); a FOUND binary type portion abstains
@@ -1460,6 +1463,19 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
       return packageReading;
+    }
+    // The CodeRabbit round-7 R7-2 fold (thread 5001444513,
+    // PLAN-321 §23.2, the SCOPED design): a MISS whose proper
+    // prefix resolves as a declared SOURCE type is a MISSING
+    // MEMBER ("cannot find symbol" at javac, JLS 6.5 — the
+    // probed ground truth), never the package miss whose proven
+    // absence the M2 callers trust ⇒ ABSTAIN. Scoped to THIS
+    // consult deliberately: the (b) candidate loop's noneOf
+    // means CONTINUE (the flip shape — `import other.Outer.*`
+    // beside `p2.*` with the member absent — is legal Java,
+    // probed exit 0, and must keep its definite).
+    if (dottedTypePrefixResolves(scanner, spelling)) {
+      return TypeResolution.abstainOf();
     }
     // The binary split-point probes: the spelling is ambiguous
     // between package/type/member readings (JLS 6.5.2), so EVERY
@@ -4476,16 +4492,60 @@ final class WildcardBindingUniverse {
     // ("duplicate class", the probed ground truth) for EVERY
     // leaf outcome: a leaf HIT would be a fabricated binding,
     // and a noneOf miss a fabricated PROVEN absence (the M2
-    // callers trust it). ONE recursive consult at n-1 covers
-    // every shorter prefix (each level checks its own) —
-    // linear, bounded; the full-spelling duplicate check below
-    // is unchanged; the on-demand arms' own code is untouched.
+    // callers trust it). The round-7 R7-3 fold (thread
+    // 5001444528, PLAN-321 §23.3) made the consult ITERATIVE:
+    // every proper prefix, shortest to longest, through the
+    // non-recursive single-level helper — the SAME abstention
+    // set as the round-6 recursion (which checked exactly these
+    // prefixes, transitively) with ZERO added stack frames (the
+    // SourceMetadataScannerState:95 overflow precedent). The
+    // full-spelling duplicate check is unchanged; the on-demand
+    // arms' own code is untouched.
     int lastDot = dotted.lastIndexOf('.');
-    if (lastDot > 0
-        && resolveDottedResolution(
-            scanner, dotted.substring(0, lastDot)).abstain()) {
-      return TypeResolution.abstainOf();
+    if (lastDot > 0) {
+      for (int split = dotted.indexOf('.');
+          split > 0;
+          split = dotted.indexOf('.', split + 1)) {
+        if (dottedSingleLevelResolution(
+            scanner, dotted.substring(0, split)).abstain()) {
+          return TypeResolution.abstainOf();
+        }
+      }
     }
+    return dottedSingleLevelResolution(scanner, dotted);
+  }
+
+  /**
+   * The round-7 R7-2 helper (PLAN-321 §23.2, the SCOPED design):
+   * whether any PROPER PREFIX of the dotted spelling resolves as
+   * a declared SOURCE type — the (c) package reading's miss
+   * gate. BINARY-only prefixes stay with the binary split-point
+   * probes (their members are unenumerable — the probes abstain
+   * on the prefix's own classfile).
+   */
+  private static boolean dottedTypePrefixResolves(
+      SourceMetadataScanner scanner, String dotted) {
+    for (int split = dotted.indexOf('.');
+        split > 0;
+        split = dotted.indexOf('.', split + 1)) {
+      if (dottedSingleLevelResolution(
+          scanner, dotted.substring(0, split)).resolved() != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The single-level dotted resolution (the round-7 R7-3
+   * extraction, PLAN-321 §23.3): one walked-sources scan with
+   * the locally-enclosed filter — the duplicate/unique/miss
+   * tri-state for ONE dotted spelling, no prefix recursion (the
+   * public {@link #resolveDottedResolution} owns the prefix
+   * iteration).
+   */
+  private static TypeResolution dottedSingleLevelResolution(
+      SourceMetadataScanner scanner, String dotted) {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {

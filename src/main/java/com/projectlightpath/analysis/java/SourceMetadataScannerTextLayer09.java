@@ -117,7 +117,14 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       String argumentText = source.substring(end + 1, closing);
       for (SourceMetadataScannerState.AnnotationOccurrence nested
           : annotationOccurrences(argumentText, name)) {
-        if (nested.source().startsWith("@" + name)) {
+        // The round-7 R7-1 fold (thread 5001444480): the parsed
+        // TYPE, never the raw text prefix — a QUALIFIED foreign
+        // nested spelling (`@PathGroup.Path(...)`) starts with
+        // `@Path` but is not the row name; a qualified CANONICAL
+        // nested spelling (the #262 residual) parses to its
+        // dotted FQN and is likewise unflagged.
+        if (SourceMetadataScanner.annotationType(nested.source())
+            .equals(name)) {
           return true;
         }
       }

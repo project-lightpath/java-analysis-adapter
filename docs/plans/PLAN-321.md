@@ -2391,8 +2391,11 @@ The OUTER wrapper detection was fixed in round 6; this closes
 the INNER dual.
 
 PROBES: RED cell `foreignQualifiedNestedValueDoesNotDeclineTheRow`
-— the bot's exact fixture (`@Path("/items")` direct beside
-`@Wrap(@PathGroup.Path("/ignored"))` under the wildcard import)
+— the committed cell 6h shape (`@Path("/items")` direct beside
+`@PathGroup(@PathGroup.Path("/ignored"))` — the WRAPPER is the
+simple `@PathGroup`, its nested value the qualified foreign
+`@PathGroup.Path`; the bot's original prose named the wrapper
+`@Wrap`, corrected per the plan review)
 ⇒ the row keeps the PROVEN trust: /api/items, empty marker (RED
 at 17c0ae37: the row declines). Controls: cell 6a (the simple
 nested leak still declines), cell 6f (direct), cell 6g (the
@@ -2500,6 +2503,54 @@ first half (the simple RuntimeException arm) is unaffected.
 PROBES: the cell itself (the UNPROVABLE verdict must survive
 WITH the classfile present — a true binary-probe pin); the
 suite run.
+
+### 23.6 The plan-review amendments (adversarial round, confidence 88%)
+
+1. MUST-FIX (§23.2, the blast-radius receipt): the
+   anyTypePrefix abstain INSIDE resolveDottedResolution flips a
+   LEGAL shape at the (b) on-demand candidate loop — `import
+   other.Outer.*; import p2.*;` with `other.Outer` a declared
+   source type lacking `Head`, `p2.Head` declared, `extends
+   Head`: javac GROUND-TRUTH PROBED (exit 0, Usage.class
+   produced) — p2.Head binds. Today the `other.Outer.Head`
+   candidate consult returns noneOf ⇒ the loop CONTINUES and the
+   site resolves DEFINITE; an in-helper abstain would terminate
+   before p2 is consulted — a false abstention on a compilable
+   program. RESOLUTION: the missing-member abstain is SCOPED to
+   the (c) package-reading consult — the one caller that TRUSTS
+   noneOf as a proven absence (the bot's own harm statement);
+   resolveDottedResolution keeps its pure R6-3 public semantics
+   (duplicate-prefix abstain only, itself a javac-error class);
+   the (c) stage consults a new package-private
+   `dottedTypePrefixResolves` helper (the same iterative
+   single-level scan, any proper prefix resolving as a declared
+   SOURCE type) at its miss, BEFORE the binary split-point
+   probes — a source prefix with a missing leaf is
+   "cannot find symbol" regardless of binary members (javac
+   binds the SOURCE type). The two-valued consumers (:1123,
+   Suppliers:109, Universe:2438, Resolution:565) collapse
+   abstain≡noneOf to null — unchanged under either design; the
+   Suppliers' noneOf→binary-probe continuation is the CORRECT
+   javac semantics for member-type on-demand imports (verified:
+   no member named Head in other.Outer ⇒ no supplier). The
+   (b'')/:1341 directHead consult discards abstain (checks
+   .resolved() only) — the R6-3 asymmetry noted here, unchanged.
+2. MUST-FIX (stale prose): §23.5 step 3 gains — the
+   resolveDottedResolution comment ("ONE recursive consult at
+   n-1" → the iterative loop), the qualifiedSpellingResolution
+   (c)-clause javadoc (the miss now carries the missing-member
+   gate beside the binary probes), and the round-6 Suppliers
+   widening notes stand unchanged (their consults keep pure
+   R6-3 semantics under the scoped design).
+3. NICE (prose): §23.1's fixture text corrected to the committed
+   cell 6h shape (`@PathGroup(@PathGroup.Path("/ignored"))`).
+4. NICE (boundary pin, RECEIPTED not celled): duplicate full
+   spelling under a resolved prefix — both paths abstain (the
+   duplicate check inside the helper fires first, the (c) gate
+   second); the ordering is immaterial to the verdict; a unique
+   prefix with a duplicate full spelling requires a same-file
+   literal-`$` collision (the P18 family's own residuals) — no
+   new cell.
 
 ### 23.5 Execution order (TDD)
 

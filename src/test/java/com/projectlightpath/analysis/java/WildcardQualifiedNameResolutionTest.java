@@ -493,6 +493,43 @@ final class WildcardQualifiedNameResolutionTest {
    * exclusion).
    */
 
+  /**
+   * Q4-cr7 (pin, the §23.6 scoping receipt): the (b) candidate
+   * loop's noneOf means CONTINUE — `import other.Outer.*;` (a
+   * declared type lacking the member) beside `import p2.*;` with
+   * `p2.Head` declared is LEGAL Java (the javac probe, exit 0 —
+   * p2.Head binds); the site keeps its DEFINITE resolution (the
+   * round-7 missing-member gate is scoped to the (c) package
+   * reading, where noneOf is trusted as proven absence).
+   */
+  @Test
+  void memberlessTypeOnDemandCandidateKeepsDefinite() throws IOException {
+    Path root = root("q4-cr7-scoping");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "}\n");
+    write(root, "p2/Head.java",
+        "package p2;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Outer.*;\n"
+            + "import p2.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-cr7-scoping", root);
+    Assertions.assertEquals("p2.Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the memberless type-on-demand candidate CONTINUES past the"
+            + " noneOf — the missing-member gate never reaches the (b)"
+            + " loop (the §23.6 scoping receipt)");
+  }
+
   // ------------------------------------------------------------------
   // Q3-cr6 — the round-6 (a) head accessibility family (the bot's
   // thread 4996439510): a single-type import of an INACCESSIBLE
