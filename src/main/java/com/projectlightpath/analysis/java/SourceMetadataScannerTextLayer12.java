@@ -149,7 +149,18 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       if (enclosing == null) {
         continue;
       }
-      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)) {
+      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
+          // The CodeRabbit round-9 R9-2 third-order sibling fold
+          // (PLAN-321 §25.5, the execution extension): the
+          // enclosing-side IDENTITY tie — the member's ACTUAL
+          // enclosing declaration (by position) must contain the
+          // owner. The K90 filter never excludes MEMBERS of local
+          // classes (isLocalType is false for them), and a local's
+          // `$`-ordinal render string-equals a literal-`$` type,
+          // so the render alone lies (the #349 collision; the
+          // owner is not inside the local, the shadow never
+          // fires at javac).
+          && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
     }
@@ -171,11 +182,21 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * flag carries the safety).
    */
   static boolean levelDeclaresMemberType(
-      SourceFile file, String levelDeclaredName, String simpleName) {
+      SourceFile file, String levelDeclaredName,
+      int levelDeclarationStart, String simpleName) {
     for (SourceMetadataScannerState.TypeInfo type
         : namesakeDeclarations(file, simpleName)) {
       String enclosing = namesakeEnclosingOwner(file, type);
-      if (levelDeclaredName.equals(enclosing)) {
+      // The CodeRabbit round-9 R9-2 sibling fold (PLAN-321 §25.5):
+      // the render equality PLUS the positional identity — a
+      // member of a LOCAL class (whose `$`-ordinal render
+      // string-equals a literal-`$` top-level level name) never
+      // satisfies the level's member consult (the #349
+      // discipline; the javadoc's K90-exemption claim did not
+      // cover members-of-locals).
+      if (levelDeclaredName.equals(enclosing)
+          && WildcardBindingUniverse.isDirectMemberOf(
+              file, type, levelDeclaredName, levelDeclarationStart)) {
         return true;
       }
     }
@@ -252,11 +273,54 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       // zero-depth members are body-scoped for BODY occurrences (the
       // k149b probe direction), never a proper-ancestor header here.
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
-          && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)) {
+          && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)
+          // The round-9 R9-2 third-order sibling fold: the same
+          // enclosing-side IDENTITY tie as the body-scoped form
+          // (the #349 render collision never shadows at the
+          // header either).
+          && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The round-9 R9-2 identity tie (PLAN-321 §25.5): true when the
+   * member's ACTUAL enclosing declaration — its INNERMOST enclosing
+   * type by POSITION — contains the owner's declaration. A render
+   * collision (a local's `$`-ordinal render string-equals a
+   * literal-`$` type) never passes: the member sits inside the
+   * LOCAL, the owner does not. A TOP-LEVEL namesake passes
+   * vacuously (no encloser — the enclosing render already matched
+   * the file's top level, whose scope is the whole CU); an
+   * unresolvable owner identity fails closed (no shadow).
+   */
+  private static boolean enclosingPositionallyContainsOwner(
+      SourceFile file, SourceMetadataScannerState.TypeInfo member,
+      String ownerTypeName) {
+    SourceMetadataScannerState.TypeInfo innermost = null;
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.start() < member.start()
+          && member.start() < candidate.end()
+          && (innermost == null || candidate.start() > innermost.start())) {
+        innermost = candidate;
+      }
+    }
+    if (innermost == null) {
+      return true;
+    }
+    java.util.List<SourceMetadataScannerState.TypeInfo> owners =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(type -> SourceMetadataScanner.typeContaining(file, type.start())
+                .equals(ownerTypeName))
+            .toList();
+    if (owners.size() != 1) {
+      return false;
+    }
+    return innermost.start() <= owners.get(0).start()
+        && owners.get(0).start() < innermost.end();
   }
 
   /**

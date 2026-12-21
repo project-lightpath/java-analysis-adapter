@@ -168,8 +168,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0e90cc901e1e833f22494130ba26e93942e6b844ec7fab39588a8da69fd6d891",
-        "rationale": "#321 CodeRabbit-round-1 refresh: the WBS GodClass entry (WMC=264, was the fold-era 250) — the T-6 consults, the shared prefix view, and the round-1 $-join helpers; the degenerate TCC class of an all-static seam (the #244 precedent), not god-object growth."
+        "fingerprint": "cd2090389648e0929cbe55b86fc414dc8e34d46323d06c4612d6fc2e19c950e0",
+        "rationale": "#321 round-9 fold refresh: the WBS GodClass entry (WMC=265, was the round-1 fold's 264) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-9 memberTypesOfName positional conjunct joined the consult surface (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3434ecbb756f81f78508c272adfe7f6fc1eaae890ee9cdb7a2ac021834109875",
-        "rationale": "#321 CodeRabbit-round-1 refresh: the WBS class-CC entry (264, was the fold-era 250) — same fold as the WBS GodClass entry; the consults, the shared view, and the $-join helpers ride the class."
+        "fingerprint": "29a2e098cd990641f6477ef78f46a2a268de8921fab77f2a6edb1445c979c507",
+        "rationale": "#321 round-9 fold refresh: the WBS class-CC entry (265, highest method 30, was the round-1 fold's 264) — same fold as the WBS GodClass entry; the round-9 memberTypesOfName positional conjunct rides the class."
       },
       {
         "classification": "maintainability",
@@ -228,18 +228,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "833761fd8a66e6cc80d2ca4c1bf5d040d101df9670a24313fe9afe93e7bec0ad",
-        "rationale": "#321 round-8 fold refresh: the WBU class-CC entry (705, highest method 42, was the merge-head 704) — the round-8 sensor dot-exclusion joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "fingerprint": "c54b1565ed50f8bba3844878dfa1e09ed3a3c24e787293d9cae9a14de88421e5",
+        "rationale": "#321 round-9 fold refresh: the WBU class-CC entry (709, highest method 42, was the round-8 fold's 705) — the round-9 sensor whitespace-skip and the positional-identity conjuncts joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "716293a995a19259dc5e90e8ac3c962377af3fd8c439e7b7e231c930ce22d764",
-        "rationale": "#321 round-8 fold refresh: the WBU GodClass entry (WMC=705, was the merge-head 704) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-8 sensor dot-exclusion joined the class total (same fold as the class-CC entry)."
+        "fingerprint": "f83ccddb87c50d5b0839f886e11d3e079bc927d9e5d47df259b31a9451aa42cc",
+        "rationale": "#321 round-9 fold refresh: the WBU GodClass entry (WMC=709, was the round-8 fold's 705) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-9 sensor whitespace-skip and the positional-identity conjuncts joined the class total (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a615a2061cc1cd36f80ae18264f9e91383828ba4c343aae3efbee5ffa5c455f5",
-        "rationale": "#321 merge-of-main refresh (b86ff653): the WBR GodClass entry (WMC=98, was the #363-era 95) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate and the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState; the degenerate TCC class (the #244 precedent)."
+        "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
+        "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       }
     ],
     "includeTests": false,

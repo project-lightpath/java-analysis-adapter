@@ -932,8 +932,10 @@ final class WildcardBindingSkeletonTest {
         + "      public static class Path { }\n"
         + "    }\n"
         + "  }\n"
-        + "}\n"
-        + "class Holder$1L { }\n");
+        + "}\n");
+    write(root, "p/Holder$1L.java",
+        "package p;\n"
+        + "public class Holder$1L { }\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
         + "import p.Holder$1L.*;\n"
@@ -951,40 +953,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6m (RED, the §25.5 sibling-sweep cell — the rung-2
-   * member consult): the same render collision through
-   * declaredMemberType — the @Path occurrence's owner chain
-   * reaches the top-level `p.Holder$1L`, whose member consult
-   * matches the LOCAL's Path by render and mints a false
-   * DEFINITE member shadow where javac binds the canonical.
+   * Cell 6m moved to the adjudication seam (the route harness
+   * mints no fact for a method nested inside a literal-`$`
+   * top-level file — the seam asserts the verdict directly): see
+   * {@code WildcardOnDemandSupplierRungTest#localMemberRenderCollisionDoesNotShadowRungTwo}.
    */
-  @Test
-  void localMemberRenderCollisionDoesNotShadowRungTwo()
-      throws IOException {
-    Path root = root("rung2-render-collision");
-    write(root, "p/Holder.java",
-        "package p;\n"
-        + "import jakarta.ws.rs.*;\n"
-        + "public class Holder {\n"
-        + "  void m() {\n"
-        + "    class L {\n"
-        + "      public static class Path { }\n"
-        + "    }\n"
-        + "  }\n"
-        + "}\n"
-        + "class Holder$1L {\n"
-        + "  @jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-        + "    @Path(\"/items\") @jakarta.ws.rs.GET"
-        + " public String h(String r) { return r; }\n"
-        + "  }\n"
-        + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, "p.Holder$1L$Usage#h", List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, "p.Holder$1L$Usage#h"),
-        "the local's member is not the top-level Holder$1L's"
-            + " member — rung 2 never shadows over the render"
-            + " collision (the positional identity)");
-  }
 
   /**
    * Cell 6n moved to the Q13b seam family (the §25.5 control): the

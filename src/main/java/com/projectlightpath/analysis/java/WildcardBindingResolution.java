@@ -841,6 +841,27 @@ final class WildcardBindingResolution {
       addDeduplicated(reasons,
           "malformed_static_import:" + keywordDot.group(1).replaceAll("\\s+", ""));
     }
+    // The CodeRabbit round-9 R9-1 fold (thread 5003807124): the
+    // ON-DEMAND tail — `import static.other.*;` (`static` is a
+    // reserved keyword, never a package; javac errors the CU).
+    // The keywordDot body plus the on-demand `\.\*` tail (the
+    // \s*+ tolerance mirroring onDemandImportedPackages); the
+    // capture whitespace-stripped (one deduplicated reason for
+    // the spaced and compact spellings), the detail carrying the
+    // `.*` suffix (distinct from the single-type form). The
+    // LEGAL `import static other.Outer.*;` does NOT match — no
+    // dot immediately after `static`'s whitespace.
+    Matcher keywordWildcard = Pattern
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s*+\\.\\s*+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"
+            + "\\s*+\\.\\s*+\\*\\s*+;")
+        .matcher(masked);
+    while (keywordWildcard.find()) {
+      addDeduplicated(reasons,
+          "malformed_static_import:"
+              + keywordWildcard.group(1).replaceAll("\\s+", "") + ".*");
+    }
     return reasons;
   }
 
@@ -1208,7 +1229,8 @@ final class WildcardBindingResolution {
         file, levelType.start());
     if (!(headerScoped && levelIndex == 0)
         && SourceMetadataScannerTextLayer12
-            .levelDeclaresMemberType(file, level, simpleName)) {
+            .levelDeclaresMemberType(file, level,
+                levelType.start(), simpleName)) {
       return new InterleavedState(false, false, true, true, false);
     }
     Set<String> names = classTypeParameterNames(file, masked, level);

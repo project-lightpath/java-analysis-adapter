@@ -1869,7 +1869,11 @@ final class WildcardBindingUniverse {
    * test (JLS 6.3: the local spans declaration-to-block-end). The
    * scan runs on the LITERAL-MASKED source (a string literal's
    * {@code @Path} never matches) with the identifier boundary after
-   * the name (a prefix namesake never matches).
+   * the name (a prefix namesake never matches); the boundary reads
+   * the next NON-WHITESPACE token (the round-9 R9-3 fold:
+   * whitespace never changes the qualified name) and a `.`
+   * continuation is a QUALIFIED spelling, never a simple
+   * occurrence (the round-8 R8-1 fold).
    */
   private static boolean blockLocalInScopeAtOccurrence(
       String masked, int blockStart, int blockEnd,
@@ -1882,6 +1886,18 @@ final class WildcardBindingUniverse {
         return false;
       }
       int after = found + token.length();
+      // The CodeRabbit round-9 R9-3 fold (thread 5003807152,
+      // PLAN-321 §25.3): the next NON-WHITESPACE token decides —
+      // whitespace never changes the qualified annotation name
+      // (JLS 3), so `@Path . Marker` is the same qualified
+      // spelling as `@Path.Marker`. The skip's own loop condition
+      // checks the bound before charAt (the ordering receipt,
+      // §25.5 item 2); `@Path("/x")` stops at the paren, `@Pathx`
+      // never skips.
+      while (after < masked.length()
+          && Character.isWhitespace(masked.charAt(after))) {
+        after++;
+      }
       // The CodeRabbit round-8 R8-1 fold (thread 5002107392,
       // PLAN-321 §24.2): a `.` continuation (@Path.Marker, a
       // QUALIFIED spelling) is NOT a simple occurrence — the
@@ -2094,7 +2110,8 @@ final class WildcardBindingUniverse {
     if (index + 1 < chain.size()
         && declaredMemberAmbiguous(file,
             SourceMetadataScanner.typeContaining(file,
-                chain.get(index + 1).start()), spelling)) {
+                chain.get(index + 1).start()),
+            chain.get(index + 1).start(), spelling)) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(
@@ -2270,11 +2287,13 @@ final class WildcardBindingUniverse {
       String enclosingDeclared =
           SourceMetadataScanner.typeContaining(file, enclosingType.start());
       ResolvedType direct =
-          declaredMemberType(file, enclosingDeclared, spelling);
+          declaredMemberType(file, enclosingDeclared,
+              enclosingType.start(), spelling);
       if (direct != null) {
         return TypeResolution.hitOf(direct);
       }
-      if (declaredMemberAmbiguous(file, enclosingDeclared, spelling)) {
+      if (declaredMemberAmbiguous(file, enclosingDeclared,
+              enclosingType.start(), spelling)) {
         return TypeResolution.abstainOf();
       }
       // CR-1 interleaved (the CodeRabbit round on PR #348): at the
@@ -2339,13 +2358,20 @@ final class WildcardBindingUniverse {
   private static ResolvedType declaredMemberType(
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
+      int enclosingDeclarationStart,
       String spelling) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (spelling.equals(member.name())
           && SourceMetadataScanner.typeContaining(file, member.start())
-              .equals(enclosingDeclared + "$" + spelling)) {
+              .equals(enclosingDeclared + "$" + spelling)
+          // The round-9 R9-2 sibling fold (PLAN-321 §25.5): the
+          // render equality PLUS the positional identity — a
+          // local class's render collision never satisfies the
+          // level's member lookup (the #349 discipline).
+          && isDirectMemberOf(file, member, enclosingDeclared,
+              enclosingDeclarationStart)) {
         matches.add(member);
       }
     }
@@ -2360,13 +2386,16 @@ final class WildcardBindingUniverse {
   private static boolean declaredMemberAmbiguous(
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,
+      int enclosingDeclarationStart,
       String spelling) {
     int count = 0;
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (spelling.equals(member.name())
           && SourceMetadataScanner.typeContaining(file, member.start())
-              .equals(enclosingDeclared + "$" + spelling)) {
+              .equals(enclosingDeclared + "$" + spelling)
+          && isDirectMemberOf(file, member, enclosingDeclared,
+              enclosingDeclarationStart)) {
         count++;
       }
     }
@@ -5015,7 +5044,7 @@ final class WildcardBindingUniverse {
    * literal-{@code $} top-level name; the local's members are not
    * the top-level type's members).
    */
-  private static boolean isDirectMemberOf(
+  static boolean isDirectMemberOf(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member,
       String ownerRender,

@@ -126,7 +126,7 @@ final class WildcardBindingSuppliers {
     }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
-            simpleName);
+            prefixType.declarationStart(), simpleName);
     if (memberTypes.size() > 1) {
       // Illegal Java (scanned textually past the duplicate): the
       // fail-closed divergence from the reference's anyMatch.
@@ -231,7 +231,7 @@ final class WildcardBindingSuppliers {
         superResolution.resolved();
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
-            simpleName);
+            resolved.declarationStart(), simpleName);
     if (inheritedTypes.size() > 1) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
@@ -274,18 +274,27 @@ final class WildcardBindingSuppliers {
    * The member TYPES of the name declared DIRECTLY on one declared
    * level ({@code typeContaining == declared + "$" + name}), in
    * declaration order — the callers' count discipline (duplicates
-   * are illegal Java, scanned textually).
+   * are illegal Java, scanned textually). The CodeRabbit round-9
+   * R9-2 fold (thread 5003807142): the render equality PLUS the
+   * resolved-declaration positional identity — a local class's
+   * {@code $}-ordinal render can string-equal a literal-{@code $}
+   * top-level name and its members are NOT the resolved type's
+   * members (the #349 discipline, mirroring
+   * {@link WildcardBindingUniverse#directMembersOf}).
    */
   private static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
       SourceMetadataScannerState.SourceFile file,
       String declared,
+      int ownerDeclarationStart,
       String simpleName) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (simpleName.equals(member.name())
           && SourceMetadataScanner.typeContaining(file, member.start())
-              .equals(declared + "$" + simpleName)) {
+              .equals(declared + "$" + simpleName)
+          && WildcardBindingUniverse.isDirectMemberOf(
+              file, member, declared, ownerDeclarationStart)) {
         matches.add(member);
       }
     }
@@ -1648,7 +1657,7 @@ final class WildcardBindingSuppliers {
     }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
-            simpleName);
+            prefixType.declarationStart(), simpleName);
     if (!memberTypes.isEmpty()) {
       // Determinate: the declared member cuts the inherited chain
       // (JLS 8.5); the inherited consult never runs.
@@ -1697,7 +1706,7 @@ final class WildcardBindingSuppliers {
         superResolution.resolved();
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
-            simpleName);
+            resolved.declarationStart(), simpleName);
     if (inheritedTypes.isEmpty()) {
       // The #351 item-20 / B9 identity read (the resolved
       // superclass's own header, at its declarationStart).

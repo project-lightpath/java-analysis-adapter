@@ -1040,6 +1040,54 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q-rung2-cr9 (RED, the §25.5 sibling-sweep cell — the rung-2
+   * member consult, asserted at the seam: the route harness mints
+   * no fact for a method nested inside a literal-`$` top-level):
+   * the render collision through declaredMemberType — a local
+   * class in `Holder.m()` renders `p.Holder$1L`, colliding with
+   * the top-level `Holder$1L`; the occurrence's owner chain
+   * reaches the top-level, whose member consult must NOT match
+   * the local's `Path` (javac: the local is inside Holder, not
+   * Holder$1L — the wildcard binds).
+   */
+  @Test
+  void localMemberRenderCollisionDoesNotShadowRungTwo()
+      throws IOException {
+    Path root = root("q-rung2-collision");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class Holder {\n"
+            + "  void m() {\n"
+            + "    class L {\n"
+            + "      public static class Path { }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Holder$2L {\n"
+            + "  public class Usage {\n"
+            + "    @Path(\"/items\") public void h() { }\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q-rung2-collision", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("p.Holder$2L$Usage").orElseThrow();
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "p.Holder$2L$Usage",
+                file.source(), false, false, null),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the local's member is not the top-level Holder$1L's"
+            + " member — rung 2 never shadows over the render"
+            + " collision (the positional identity)");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —
