@@ -414,7 +414,9 @@ final class WildcardBindingUniverse {
    * for a top-level type literally named {@code Usage$Nested}); the
    * EMPTY list when no declaration matches (the defense-in-depth
    * branch — a declared owner always matches its own chain; the
-   * anonymous-owner window is registered on parent #264).
+   * anonymous-owner window is closed upstream since #363 B6 — the
+    * walk short-circuits on the marker before consulting this chain;
+    * other empty-chain owners remain the registered #264 residual).
    */
   static List<SourceMetadataScannerState.TypeInfo> declarationChain(
       SourceMetadataScanner scanner,

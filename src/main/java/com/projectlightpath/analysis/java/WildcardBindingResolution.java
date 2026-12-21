@@ -392,7 +392,9 @@ final class WildcardBindingResolution {
           canonicalFqns, sameTypeCollapse);
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause
-        // scope (2b) or an unenumerable inherited set (rung 4): the
+        // scope (2b), an unenumerable inherited set (rung 4), or the
+        // #351-PR3 anonymous-owner abstention (B6 — the walk's
+        // marker short-circuit): the
         // wildcard binding cannot be proven over the competitor
         // window — the safe direction per AGENTS.
         return Verdict.UNPROVABLE;
@@ -944,7 +946,12 @@ final class WildcardBindingResolution {
    * continue; the member consult is vacuous there under the K90
    * filter). Edges, identical to the T-4 composition: a blank owner
    * walks nothing; an AMBIGUOUS chain (null) collects; an EMPTY
-   * chain (the unresolved-owner window) collects nothing.
+   * chain (the unresolved-owner window) collects nothing — EXCEPT
+   * the ANONYMOUS-OWNER marker (#351 item 17 / B6), which collects
+   * the abstention unconditionally at the entry (the marker-keyed
+   * chain either matches nothing — a fabricated arm PROVEN — or
+   * matches UNRELATED anonymous bodies' levels — a fabricated
+   * SHADOWED; both directions fail closed through the collect).
    */
   private static InterleavedState interleavedOwnerChain(
       SourceMetadataScanner scanner,
@@ -955,6 +962,24 @@ final class WildcardBindingResolution {
       boolean inheritedHeaderScoped) {
     if (owner == null || owner.isBlank()) {
       return InterleavedState.CONTINUE;
+    }
+    // The ANONYMOUS-OWNER window (#351 item 17 / B6): containment
+    // through an anonymous-class body renders the
+    // ANONYMOUS_OWNER marker — the marker-keyed chain either matches
+    // nothing (a declaring-free body: the walk collected NO
+    // abstention and the arm PROVEN'd a fabricated canonical binding
+    // where javac binds the INHERITED member — the R351-17 receipt)
+    // or matches types from UNRELATED anonymous bodies (a fabricated
+    // SHADOWED over wrong-chain levels). Short-circuit: collect the
+    // abstention, skip the walk — the bit flows through
+    // chain.abstained() into clauseAbstained and degrades the arm's
+    // PROVEN (the established safe-direction channel). RECEIPTED
+    // over-abstention (registered on #264): a holder declaring no
+    // member of the name binds the import in javac — the blanket
+    // abstain over-declines that legal PROVEN; pinned by cell 49
+    // arm 3.
+    if (SourceMetadataScanner.isAnonymousOwner(owner)) {
+      return new InterleavedState(false, true, false);
     }
     List<SourceMetadataScannerState.TypeInfo> chain =
         WildcardBindingUniverse.declarationChain(scanner, file, owner);
