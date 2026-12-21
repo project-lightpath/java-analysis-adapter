@@ -88,6 +88,7 @@ class CaptureLaneS1SmokeTest {
         new CaptureLaneSupport.Fixture()
             .bean("application", "demo.Application", new String[] {"nullRepo"})
             .lazyFactoryBean("lazyRepo", "demo.LazyFactory", "demo.LazyRepo")
+            .lazyFactoryBean("eagerLazy", "demo.EagerSmartFactory", "demo.EagerRepo")
             .nullBean("voidBean", "demo.VoidBean", new String[0])
             .factoryBeanNullProduct("nullRepo", "demo.NullProductFactory",
                 "demo.NullRepo", true)
@@ -100,6 +101,22 @@ class CaptureLaneS1SmokeTest {
                     + "}\n",
                 "package demo;\n"
                     + "public interface LazyRepo {}\n",
+                "package demo;\n"
+                    + "public interface EagerRepo {}\n",
+                "package demo;\n"
+                    // An EAGER SmartFactoryBean under a LAZY definition,
+                    // with NO dependency edge: Spring's refresh never
+                    // pre-instantiates lazy definitions, so the eager
+                    // flag alone must not populate the product cache
+                    // (the PLAN-269 round-10 probe; CodeRabbit's
+                    // sharpened follow-up).
+                    + "public class EagerSmartFactory\n"
+                    + "    implements org.springframework.beans.factory.SmartFactoryBean {\n"
+                    + "  public Object getObject() { throw new IllegalStateException(); }\n"
+                    + "  public Class<?> getObjectType() { return EagerRepo.class; }\n"
+                    + "  public boolean isSingleton() { return true; }\n"
+                    + "  public boolean isEagerInit() { return true; }\n"
+                    + "}\n",
                 "package demo;\n"
                     // The bot's sharpened probe shape: the ONLY "class
                     // Application" text is inside a string literal —
@@ -187,6 +204,13 @@ class CaptureLaneS1SmokeTest {
       assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "lazyRepo"),
           "a lazy factory's un-created product reads null — the factory"
               + " alone caches NOTHING");
+      // The eager-SmartFactoryBean-under-a-lazy-definition, no-edge probe:
+      // eagerness alone must not populate the cache on the lazy path.
+      assertTrue(getSingleton.invoke(factory, "eagerLazy") != null,
+          "the lazy eager factory's FACTORY singleton exists (created on demand)");
+      assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "eagerLazy"),
+          "a lazy definition is never eagerly pre-instantiated — the eager"
+              + " flag alone must not cache the product");
       assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "application"),
           "a cache miss on a plain bean reads null without creating");
 

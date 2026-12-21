@@ -352,7 +352,12 @@ final class CaptureLaneSupport {
     try {
       return bootAndObserve(fixture, loader, tempRoot);
     } catch (Throwable bootFailure) {
-      loader.close();
+      try {
+        loader.close();
+      } catch (Throwable closeFailure) {
+        // The close failure must not replace the original boot failure.
+        bootFailure.addSuppressed(closeFailure);
+      }
       throw bootFailure;
     }
   }

@@ -304,7 +304,12 @@ public final class MiniFactory {
 
   /** The product is cached when a real consumer dereferenced it
    *  ({@code productCreated}) and the factory reports a singleton
-   *  product. */
+   *  product. The EAGER-REFRESH ARM IS DELIBERATELY ABSENT here: a lazy
+   *  definition is never eagerly pre-instantiated (Spring 5.3.31
+   *  preInstantiateSingletons skips lazy definitions — a lazy
+   *  SmartFactoryBean reporting isEagerInit() true still had its product
+   *  created zero times after refresh), so eagerness alone must never
+   *  populate the cache on this path. */
   public void addLazyFactoryBean(String name, Class<?> factoryInstanceClass,
       Class<?> productType, boolean productCreated) throws Exception {
     types.put(name, productType);
@@ -314,7 +319,7 @@ public final class MiniFactory {
     instantiatedSingletons.add(name);
     Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
     singletonInstances.put(name, factoryInstance);
-    if (cacheProduct(factoryInstance, productCreated)) {
+    if (productCreated && factoryReportsSingleton(factoryInstance)) {
       productInstances.put(name, new Object());
     }
   }
