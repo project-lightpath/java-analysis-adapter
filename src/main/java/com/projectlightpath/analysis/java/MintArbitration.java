@@ -466,7 +466,10 @@ final class MintArbitration {
    * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
    * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
    * no digits is a non-compiling file whose bindings are unprovable).
-   * A linear char scan — no regex, no backtracking. Probed boundaries
+   * A single left-to-right pass — no regex, no backtracking; each
+   * backslash re-walks only its own run (bounded by the longest
+   * backslash run in the file), and the plain-escape step-past keeps
+   * the scan decline-safe. Probed boundaries
    * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
    * runs, multi-{@code u}, truncated and empty digit runs.
    */

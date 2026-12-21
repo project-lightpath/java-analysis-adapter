@@ -19956,7 +19956,7 @@ final class FrameworkEntrypointFactsTest {
    * {@code .Inject} — a genuinely dropped relevant line vetoes the
    * admit. An ORDINARY malformed line ({@code import foreign..Inject;})
    * declines via the explicit-import arm instead (S1 restored malformed-
-   * entry visibility to extractImportNames — the fixture pins the line
+   * entry visibility to extractImportedNames — the fixture pins the line
    * ONLY the guard can see). A non-compiling file's bindings are
    * unprovable — DECLINE, never a false {@code @Inject} DEFINITE.
    */
