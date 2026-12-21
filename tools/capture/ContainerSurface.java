@@ -45,7 +45,9 @@ final class ContainerSurface {
 
   private ContainerSurface() {}
 
-  /** Invokes a no-arg method on the live container surface. The mini
+  /** Invokes a method on the live container surface reflectively,
+   *  matching the parameter types this harness passes (String, Class,
+   *  boolean primitive, else the argument's own class). The mini
    *  surface uses reference types only, so a plain lookup suffices for
    *  primitives (the boxed getClass() mismatch never arises). */
   static Object invoke(Object target, String method, Object... args)
@@ -141,10 +143,10 @@ final class ContainerSurface {
    * definition the container uses — a child inherits scope, factory
    * method, template-ness and property values through the merge
    * (receipt: PR #315 threads 4962696385/4962696398/4969623950). A
-   * reflective lookup on the factory, falling back to the raw
-   * definition; absent surfaces read as the raw definition. Like
-   * Spring, a merge surface that throws is NOT papered over here — the
-   * caller decides whether the raw definition is acceptable.
+   * reflective lookup on the factory; absent OR THROWING merge surfaces
+   * read as the raw definition (the container surface the definition
+   * came from is the best remaining evidence — never a failure that
+   * abstains the whole scan).
    */
   static Object mergedDefinition(Object factory, String name,
       Object rawDefinition) {

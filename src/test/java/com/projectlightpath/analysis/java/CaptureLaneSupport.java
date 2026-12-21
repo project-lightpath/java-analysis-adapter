@@ -369,6 +369,8 @@ final class CaptureLaneSupport {
           ? bootAndObserve(fixture, loader, tempRoot)
           : bootAndObserveViaHarness(fixture, loader, tempRoot);
     } catch (Throwable bootFailure) {
+      // A machinery failure must not leak the loader (and its handle on
+      // the scratch classes dir) — the session never reaches the caller.
       try {
         loader.close();
       } catch (Throwable closeFailure) {

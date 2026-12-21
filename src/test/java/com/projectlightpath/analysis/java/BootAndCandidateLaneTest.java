@@ -206,9 +206,10 @@ class BootAndCandidateLaneTest {
     JsonNode envelope = capture(harnessFixture()
         .bean("plainBean", "PlainBean", new String[0])
         .sources("public class PlainBean {}\n")
-        .appPackages(""));
+        .appPackages("demo"));
     assertEquals(0, envelope.path("candidates").size(),
-        "a dot-less (default-package) class name is outside the gate");
+        "a dot-less (default-package) class name is outside the gate"
+            + " even against a non-empty package list");
   }
 
   @Test
@@ -816,21 +817,13 @@ class BootAndCandidateLaneTest {
         "the quote-bearing path must round-trip");
   }
 
-  /** Single-pass token substitution: every token substitutes through one
-   *  Matcher.appendReplacement sweep with quoteReplacement, so a
-   *  replacement containing a token (or a '$' or '\\') is never rescanned
-   *  or reinterpreted. */
+  /** Single-pass token substitution pinned through the REAL helper:
+   *  MavenEvidenceRequests.fillTokens — the #315 round-13 receipt's
+   *  converted production-side substitution (made package-private for
+   *  this cell; plan-sanctioned visibility-only edit). */
   private static String fillTokens(String template,
       java.util.Map<String, String> tokens) {
-    java.util.regex.Matcher matcher = java.util.regex.Pattern
-        .compile("@(ENVELOPE|T|SRC|CLS)@").matcher(template);
-    StringBuilder document = new StringBuilder();
-    while (matcher.find()) {
-      matcher.appendReplacement(document,
-          java.util.regex.Matcher.quoteReplacement(tokens.get(matcher.group(1))));
-    }
-    matcher.appendTail(document);
-    return document.toString();
+    return MavenEvidenceRequests.fillTokens(template, tokens);
   }
 
   /** Serializes a path as a complete JSON string via Jackson: every JSON
@@ -877,6 +870,9 @@ class BootAndCandidateLaneTest {
           "the metadata pass must use only the non-initializing type lookup");
       assertEquals(0, session.run.getBeanCalls(),
           "the metadata pass must never call getBean");
+    } finally {
+      System.clearProperty("h63.marker");
+      Files.deleteIfExists(marker);
     }
   }
 
