@@ -201,8 +201,13 @@ class CaptureLaneS1SmokeTest {
           "the null-produced bean's singleton IS the NullBean sentinel");
       assertEquals(null, getCachedObjectForFactoryBean.invoke(factory, "voidBean"),
           "an ordinary null bean never enters the factory product cache");
-      assertEquals(null, getTypeOneArg.invoke(factory, "voidBean"),
-          "getType reads null for the sentinel-held name");
+      // Spring 5.3.31 AbstractBeanFactory#getType skips a cached NullBean
+      // and predicts from the definition — the declared type survives.
+      assertTrue(getTypeOneArg.invoke(factory, "voidBean") != null
+              && "demo.VoidBean".equals(
+                  ((Class<?>) getTypeOneArg.invoke(factory, "voidBean")).getName()),
+          "getType keeps the declared type for the sentinel-held name"
+              + " (a null product does not erase type metadata)");
 
       // The POSITIVE counterpart (the preserved insertion in
       // addFactoryBeanReturningNull): a FactoryBean whose dereferenced

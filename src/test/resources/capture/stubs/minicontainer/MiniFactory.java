@@ -320,14 +320,17 @@ public final class MiniFactory {
   }
 
   /** A bean whose producer returned NULL: Spring 5.3.31 caches the NullBean
-   *  sentinel under the name in the SINGLETON cache (a plain null-created
-   *  bean is not a FactoryBean product, so the factory product cache is
-   *  not involved — getCachedObjectForFactoryBean stays a miss for it)
-   *  and {@code getType} returns null — the REAL observable surface (no
-   *  isNullBean() method exists). */
+   *  sentinel under the name in the SINGLETON cache, and
+   *  AbstractBeanFactory#getType SKIPS a cached NullBean when inspecting
+   *  the singleton instance — it predicts the type from the bean
+   *  definition instead, so a null product does NOT erase known type
+   *  metadata: getType keeps returning the declared type while
+   *  getSingleton exposes the sentinel. A plain null-created bean is not
+   *  a FactoryBean product, so the factory product cache stays a miss
+   *  for it. */
   public void addNullBean(String name, Class<?> type, String[] dependencies)
       throws Exception {
-    types.put(name, null);
+    types.put(name, type);
     definitions.put(name, new MiniBeanDefinition(
         type == null ? null : type.getName(), null, null, true, false, true));
     this.dependencies.put(name, dependencies);
