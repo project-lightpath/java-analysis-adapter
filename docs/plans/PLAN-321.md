@@ -2736,3 +2736,40 @@ pinned by the existing boundary cells.
 3. Gates (lint drift expected — the WBU/WBS shapes), push, three
    inline replies (≥65 s apart), @coderabbitai full review, the
    watch re-armed.
+
+### 25.5 The plan-review amendments (adversarial round, confidence 92%)
+
+1. MUST-FIX (§25.2 sibling sweep CLOSED): `declaredMemberType` /
+   `declaredMemberAmbiguous` (Universe:2339-2374) carry the SAME
+   render-only matching — FIXED with the isDirectMemberOf
+   conjunct, threading the enclosing level's declaration start
+   at all three call sites (the rung-2 loop :2273/:2277 and the
+   ambiguity guard :2095); a rung-2 RED cell added (the
+   primary-bug-class shape: a false DEFINITE member shadow).
+   RECEIPTED: the tailWalk member match (Universe:1572-1587)
+   already applies the positional bounds AND the local filters —
+   covered; `prefixAccessibleToImporter` (Suppliers:334-342)
+   selects the level by bare render — the #349 collision would
+   flip an accessibility verdict, REGISTERED on the parent #264
+   residual register (the threading ripples through every
+   accessibility caller; the single-static T-5 cells pin the
+   well-formed shapes).
+2. MUST (§25.3): the whitespace skip's own loop condition checks
+   `after < masked.length()` BEFORE charAt — the boundary check's
+   existing `after >= masked.length()` arm covers end-of-source;
+   the ordering is safe by construction (stated per the review).
+3. NICE (§25.1): the third pattern's capture is
+   whitespace-stripped (the keywordDot discipline, one
+   deduplicated reason for the spaced and compact spellings) and
+   the tail mirrors onDemandImportedPackages'
+   `\s*+\.\s*+\*\s*+;` tolerance; the reason detail carries the
+   `.*` suffix (distinct from the single-type form).
+4. NICE (§25.4 step 2.5, the stale-prose pass):
+   blockLocalInScopeAtOccurrence's doc (the whitespace-skipped
+   boundary + the dot exclusion), memberTypesOfName's doc (the
+   positional conjunct, mirroring directMembersOf),
+   malformedStaticImportReasons' doc (the third `.*` shape).
+5. NICE (control cells): `@Path  ("x")` (space before the paren —
+   simple before and after, a regression pin) and the
+   whitespace-spelled malformed wildcard
+   (`import static . other . * ;`).
