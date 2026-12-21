@@ -2627,3 +2627,112 @@ cells (the R3-3 family) still fire; boundary scratch probes
 (@Path("/x") after the local fires; @Path.Marker never;
 @Pathx never — the identifier-part check; the canonical
 qualified spelling never matches the token).
+
+## 25. The CodeRabbit ROUND 9 on PR #367 — the three-finding resolution plan (at 8b1eaa7f)
+
+Three Minors, all verified against the code.
+
+### 25.1 R9-1 (thread 5003807124 — malformed static wildcard imports reach the PROVEN baseline)
+
+SPEC (verbatim): "import static.other.*; does not compile, because
+static is a reserved keyword. The extractor accepts it as a
+package ... The malformed-static checks match only import static
+Name; and import static.a.b; They do not record the .* form, so
+the reason slot stays empty ... The baseline gate then returns
+PROVEN_CANONICAL ... Extend the malformed-static check so a static
+import with a .* tail records a reason. The gate then abstains
+for this file. The same helper also drives the abstention at
+WildcardBindingUniverse.java:2546, so that path abstains as well."
+
+VERIFIED: onDemandImportedPackages (Resolution:965-979) captures
+`static.other` as a package (reserved words pass the identifier
+char classes); malformedStaticImportReasons (821-845) — the
+oneSegment pattern ends at `;`, the keywordDot pattern ends at
+`;` with no `.*` tail — neither matches `import static.other.*;`.
+
+FIX: a THIRD pattern in malformedStaticImportReasons —
+`import static <dot-joined segments> .* ;` (the keywordDot body
+plus the on-demand `\.\*` tail), recording
+`malformed_static_import:<segments>`. The legal `import static
+other.Outer.*;` does NOT match (no dot immediately after
+`static`'s whitespace — verified against the existing cells'
+shapes).
+
+PROBES: RED cell `malformedStaticWildcardImportAbstains` — the
+bot's fixture (import static.other.*; + the canonical wildcard +
+a top-level type) ⇒ UNPROVABLE with the reason (RED at 8b1eaa7f:
+PROVEN_CANONICAL on the empty slot). Controls: the existing
+malformed-static cells (R18-5), the LEGAL static on-demand import
+cells (the T-5 family) unchanged. javac ground truth: `import
+static.other.*;` errors (reserved keyword).
+
+### 25.2 R9-2 (thread 5003807142 — local-class members match a top-level type's direct member lookup)
+
+SPEC (verbatim): "memberTypesOfName selects members by simple
+name and rendered owner only. It does not check that the member
+is declared inside the type it is matched against. A member of a
+local class can therefore satisfy a lookup for a literal
+top-level type whose name equals the local's rendered name ...
+Require each match to sit positionally inside the resolved
+declaration, using declarationStart(). Apply this to every caller
+of memberTypesOfName, including the single-static callers.
+directMembersOf already applies this rule for the same
+collision."
+
+VERIFIED: memberTypesOfName (Suppliers:272-292) matches by render
+equality (`typeContaining == declared + "$" + name`) with NO
+positional identity; directMembersOf/isDirectMemberOf
+(Universe:4984-5035, the #349 round-2 discipline) is the exact
+precedent. Four callers (singleStaticImportKindDecisionResolving
+:127, prefixHierarchyKindResolving :232, onDemandSupplierPresent
+:1649/:1698), each with the ResolvedType in scope.
+
+FIX: memberTypesOfName gains the ownerDeclarationStart parameter
+and the isDirectMemberOf conjunct (isDirectMemberOf drops
+`private` → package-private for the cross-class call, same
+package); all four callers pass prefixType.declarationStart() /
+resolved.declarationStart().
+
+PROBES: RED cell mirroring the #349 cell-7 shape at the supplier
+seam — a top-level literal-`$` type `p.Holder$1L`, a local class
+inside Holder rendering `Holder$1L` whose member namesake
+collides; the single-static/type-on-demand consult must see the
+TOP-LEVEL's truth (the local's member never satisfies the
+lookup). Control: the #349 cells and the T-5 kind-gate cells
+unchanged (the suite is the oracle).
+
+### 25.3 R9-3 (thread 5003807152 — the token after whitespace before classifying a simple occurrence)
+
+SPEC (verbatim): "With class Path { @interface Marker {} }
+followed by @Path . Marker String value = \"\";, charAt(after) is
+a space. This condition reports a simple @Path occurrence ...
+Whitespace does not change the qualified annotation name. Inspect
+the next non-whitespace token, or compare the complete parsed
+annotation type. Preserve detection of simple @Path and rejection
+of @Pathx."
+
+VERIFIED: the round-8 boundary check (Universe:1889-1894) reads
+charAt(after) directly — the spaced `@Path . Marker` form slips
+past the dot exclusion.
+
+FIX: skip whitespace forward from `after` before the boundary
+check (the next non-whitespace token decides: `.` ⇒ qualified,
+identifier-part ⇒ the prefix-namesake rejection, `(`/end ⇒
+simple). The spaced `@ Path` head form remains unfindable by the
+contiguous token search (the pre-existing gap, unchanged).
+
+PROBES: RED cell `spacedQualifiedNamesakeInBodyDoesNotBlockProven`
+— the round-8 cell 6i fixture with `@Path . Marker` spelled with
+whitespace ⇒ /api/items, empty marker (RED at 8b1eaa7f: the
+sensor fires). Controls: cell 6i (the compact `@Path.Marker`)
+and the simple-local R3-3 cells unchanged; @Pathx rejection
+pinned by the existing boundary cells.
+
+### 25.4 Execution order (TDD)
+
+1. RED: the three cells — all RED at 8b1eaa7f.
+2. GREEN: the third malformed pattern; the memberTypesOfName
+   positional identity; the whitespace-skip.
+3. Gates (lint drift expected — the WBU/WBS shapes), push, three
+   inline replies (≥65 s apart), @coderabbitai full review, the
+   watch re-armed.
