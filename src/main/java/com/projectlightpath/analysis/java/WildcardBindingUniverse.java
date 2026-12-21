@@ -166,7 +166,8 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile candidate
         : walkedSources(scanner)) {
       if (samePhysicalFile(candidate, file)
-          || !candidate.packageName().equals(file.packageName())) {
+          || !candidate.packageName().equals(file.packageName())
+          || isCompactUnit(scanner, candidate)) {
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
@@ -3276,6 +3277,9 @@ final class WildcardBindingUniverse {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile source
         : walkedSources(scanner)) {
+      if (isCompactUnit(scanner, source)) {
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(source)) {
         if (locallyEnclosed(source, type)
@@ -3378,6 +3382,26 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The release-25 COMPACT-UNIT gate (#351 item 16 / B5): a compact
+   * source file's depth-zero members belong to its implicit class and
+   * have NO simple-name or canonical standing in sibling compilation
+   * units (JEP 512; the i16c receipt: "cannot find symbol") — every
+   * WBU cross-file scan that counts top-level declarations excludes
+   * them. CROSS-FILE ONLY: a compact unit's OWN members stay admitted
+   * at the same-CU rung (the i16-sameCU receipt: the member is the
+   * only same-CU Base and javac binds it). The shape only arises in
+   * the unnamed package for the package-equality scans (a compact
+   * unit IS unnamed-package); the dotted/qualified arms iterate all
+   * walked sources UNFILTERED, so their exclusion is
+   * package-unfiltered too.
+   */
+  private static boolean isCompactUnit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return CompactSourceFileDetection.isCompactUnit(scanner.context, file);
+  }
+
+  /**
    * The entry-resolution sources (round 15): the occurrence's own
    * file first, then the same-package walked sources.
    */
@@ -3390,6 +3414,7 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
       if (!samePhysicalFile(walked, file)
+          && !isCompactUnit(scanner, walked)
           && walked.packageName().equals(file.packageName())) {
         sources.add(walked);
       }
@@ -3747,7 +3772,8 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
       if (samePhysicalFile(walked, file)
-          || !walked.packageName().equals(file.packageName())) {
+          || !walked.packageName().equals(file.packageName())
+          || isCompactUnit(scanner, walked)) {
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
@@ -3853,6 +3879,12 @@ final class WildcardBindingUniverse {
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
+      if (isCompactUnit(scanner, walked)) {
+        // The #351 item-16 exclusion: a compact unit's members have
+        // no canonical name a dotted import could spell (JEP 512) —
+        // package-UNFILTERED here (this scan ignores packages).
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
         // The CodeRabbit round on #343: a method-local class (and any

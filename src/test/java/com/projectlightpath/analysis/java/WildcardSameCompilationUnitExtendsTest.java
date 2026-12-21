@@ -5755,6 +5755,34 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " the same-CU superclass (i16-sameCU compiles) — the"
             + " exclusion never fires same-file; the member-free"
             + " hierarchy clears and the arm's PROVEN stands");
+
+    // (3) the PACKAGE-UNFILTERED dotted arm (round-1 F11): a PACKAGED
+    // observer static-importing the compact member's dotted render —
+    // javac cannot resolve X.Base at all (the compact member has no
+    // canonical standing, JEP 512); the pre-fix resolveDotted HIT it
+    // and the static-import consult resolved a fabricated TYPE.
+    Path dottedRoot = root("compact-dotted");
+    write(dottedRoot, "X.java",
+        "void main() {}\n"
+            + "class Base { }\n");
+    write(dottedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import static X.Base;\n"
+            + "public class Usage extends Base {\n"
+            + "}\n");
+    SourceMetadataScanner dottedScanner = release25Scanner(
+        "compact-dotted", dottedRoot);
+    Assertions.assertTrue(
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            dottedScanner,
+            dottedScanner.sourceFile("demo.Usage").orElseThrow(),
+            "demo.Usage", "Base").abstain(),
+        "the package-unfiltered dotted arm: `import static X.Base;`"
+            + " cannot resolve (the compact member has no canonical"
+            + " name, JEP 512 — javac: 'cannot find symbol') — the"
+            + " static-import consult ABSTAINS (the pre-fix"
+            + " resolveDotted hit the compact member and fabricated"
+            + " a TYPE decision over it)");
   }
 
   /** The release-25 scanner of the cell-22 builder pattern. */
