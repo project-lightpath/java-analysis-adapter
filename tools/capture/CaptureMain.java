@@ -22,7 +22,7 @@ import java.util.Set;
  * javac -encoding UTF-8 -cp &lt;app-classes:app-runtime-classpath&gt; -d &lt;out&gt; \
  *       tools/capture/CaptureMain.java tools/capture/ContainerSurface.java \
  *       tools/capture/CandidateScanner.java tools/capture/BindingScanner.java \
- *       tools/capture/GenericQualifierMatcher.java
+ *       tools/capture/GenericQualifierMatcher.java tools/capture/FactoryProductRules.java
  * java  -cp &lt;out&gt;:&lt;app-classes:app-runtime-classpath&gt; CaptureMain \
  *       &lt;app-main-class&gt; --output=&lt;bindings.json&gt; --app-packages=com.example
  * </pre>
