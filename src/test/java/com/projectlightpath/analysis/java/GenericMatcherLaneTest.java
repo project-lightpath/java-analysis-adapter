@@ -1598,6 +1598,72 @@ class GenericMatcherLaneTest {
             + " still rejects");
   }
 
+  /** H64t (derived, CodeRabbit thread 5012117207): an EXPLICIT
+   *  candidate argument overrides the outer instantiation —
+   *  {@code Base<T> implements Repo<Base<Integer>>, Tag<T>} with
+   *  {@code StringRepo extends Base<String>} realizes
+   *  {@code Repo<Base<Integer>>} (the candidate argument is the
+   *  explicit {@code Base<Integer>}, whose Tag realization is
+   *  {@code Tag<Integer>}) — so a {@code Repo<? extends Tag<String>}
+   *  member must REJECT even though the outer traversal recorded
+   *  {@code T -> String}. */
+  @Test
+  void h64tExplicitCandidateArgumentOverridesOuterBindingRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Base<Integer>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the explicit Base<Integer> candidate realizes Tag<Integer> —"
+            + " a Tag<String> member rejects");
+  }
+
+  /** H64u (derived, control for CodeRabbit thread 5012117207): the
+   *  complementary bound — a {@code Repo<? extends Tag<Integer>}
+   *  member — ACCEPTS the explicit {@code Base<Integer>} candidate. */
+  @Test
+  void h64uExplicitCandidateArgumentComplementaryBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Base<Integer>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<Integer>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the explicit Base<Integer> candidate realizes Tag<Integer>");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
