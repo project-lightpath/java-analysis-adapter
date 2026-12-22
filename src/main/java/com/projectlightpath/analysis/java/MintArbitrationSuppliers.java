@@ -30,7 +30,7 @@ final class MintArbitrationSuppliers {
    */
   private static final java.util.regex.Pattern STATIC_ON_DEMAND_IMPORT =
       java.util.regex.Pattern.compile(
-          "(?m)\\bimport\\s+static\\s+"
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+static\\s+"
               + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
               + "(?:\\s*+\\.\\s*+"
               + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"

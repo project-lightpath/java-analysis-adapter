@@ -37,12 +37,25 @@ final class MintArbitrationInterfaces {
       String holder, String simpleName) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(holderFile, holder));
-    int implementsIndex =
+    // OCR round 3 (finding 2): an INTERFACE holder declares its
+    // superinterfaces via the EXTENDS clause — an implements-only
+    // read misses interface Holder extends A, B entirely (a
+    // fail-open hole). When the holder carries no implements clause,
+    // the extends clause IS the superinterface list (for a CLASS
+    // holder the first extends name is the superclass — already
+    // walked by the inherited arm — so the class-holder fallback
+    // re-checks the superclass's member types, decline-idempotent).
+    int clauseIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
-    if (implementsIndex < 0) {
+    if (clauseIndex < 0) {
+      clauseIndex = SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    }
+    if (clauseIndex < 0) {
       return false;
     }
-    int from = implementsIndex + "implements".length();
+    int from = clauseIndex
+        + (SourceMetadataScanner.topLevelKeywordIndex(header, "implements") >= 0
+            ? "implements".length() : "extends".length());
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
     int end = permitsIndex >= 0 ? permitsIndex : header.length();
@@ -145,24 +158,53 @@ final class MintArbitrationInterfaces {
   private static String stripLeadingTypeAnnotations(String spelling) {
     String text = spelling.strip();
     while (text.startsWith("@")) {
-      int index = 1;
-      while (index < text.length()
-          && Character.isJavaIdentifierPart(text.codePointAt(index))) {
-        index += Character.charCount(text.codePointAt(index));
-      }
-      while (index < text.length() && text.charAt(index) == '.') {
-        index++;
-        while (index < text.length()
-            && Character.isJavaIdentifierPart(text.codePointAt(index))) {
-          index += Character.charCount(text.codePointAt(index));
-        }
-      }
-      if (index < text.length() && text.charAt(index) == '(') {
-        index = consumeBalancedParentheses(text, index);
-      }
-      text = text.substring(index).strip();
+      text = text.substring(consumeOneTypeAnnotation(text)).strip();
     }
     return text;
+  }
+
+  /**
+   * Consumes ONE leading type annotation (the {@code @} plus its
+   * qualified name, optional whitespace, and optional balanced-paren
+   * argument list — OCR round 3, finding 5: whitespace between the
+   * name and the arguments is legal, JLS 3), returning the index
+   * after it.
+   */
+  private static int consumeOneTypeAnnotation(String text) {
+    int index = 1;
+    index = consumeQualifiedName(text, index);
+    index = consumeAsciiWhitespace(text, index);
+    if (index < text.length() && text.charAt(index) == '(') {
+      index = consumeBalancedParentheses(text, index);
+    }
+    return index;
+  }
+
+  /** Consumes a dotted qualified name of identifier segments (code points). */
+  private static int consumeQualifiedName(String text, int index) {
+    while (index < text.length()) {
+      if (Character.isJavaIdentifierPart(text.codePointAt(index))) {
+        index += Character.charCount(text.codePointAt(index));
+      } else if (text.charAt(index) == '.'
+          && index + 1 < text.length()
+          && Character.isJavaIdentifierPart(text.codePointAt(index + 1))) {
+        index++;
+      } else {
+        return index;
+      }
+    }
+    return index;
+  }
+
+  /** Consumes ASCII whitespace (space, tab, newline, CR, form feed). */
+  private static int consumeAsciiWhitespace(String text, int index) {
+    while (index < text.length()
+        && (text.charAt(index) == ' ' || text.charAt(index) == '\t'
+            || text.charAt(index) == '\n' || text.charAt(index) == '\r'
+            || text.charAt(index) == '\f')) {
+      index++;
+    }
+    return index;
   }
 
 /**

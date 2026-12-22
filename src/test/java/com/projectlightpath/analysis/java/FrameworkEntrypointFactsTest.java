@@ -20908,4 +20908,98 @@ final class FrameworkEntrypointFactsTest {
             + "holder — the fail-closed unresolved-holder veto fires; "
             + "facts: " + injections);
   }
+
+  /**
+   * K392 (OCR round 3, finding 1): a member type inherited from an
+   * IMPLEMENTED INTERFACE of the REQUESTING owner provably wins the
+   * binding over the on-demand import (JLS 8.1.5/6.4.1) — the
+   * superclass-chain walk cannot see it, so conjunct (c) now also
+   * runs the direct-superinterface machinery for the owner. Pre-fix
+   * the wildcard admit stood — a false DEFINITE.
+   */
+  @Test
+  void k392OwnerImplementedInterfaceMemberShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k392/src/main/java");
+    write(root, "demo/Marker.java", """
+        package demo;
+        public interface Marker {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget392.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget392 { }
+        """);
+    write(root, "demo/Host392.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host392 implements Marker {
+          \u0040Inject Widget392 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host392#widget"))
+            .count(),
+        "the interface-inherited member annotation type shadows the "
+            + "wildcard for the implementing owner — DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K393 (OCR round 3, finding 2): an INTERFACE holder declares its
+   * superinterfaces via the EXTENDS clause — the implements-only read
+   * missed them entirely. {@code interface Holder393 extends B393}
+   * with B393 declaring the member {@code @interface Inject}: the
+   * single-static import binds the inherited type and shadows the
+   * wildcard. Pre-fix the admit stood — a false DEFINITE.
+   */
+  @Test
+  void k393InterfaceHolderExtendsClauseSuperinterfacesBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k393/src/main/java");
+    write(root, "demo/Widget393.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget393 { }
+        """);
+    write(root, "x/B393.java", """
+        package x;
+        public interface B393 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder393.java", """
+        package x;
+        public interface Holder393 extends B393 { }
+        """);
+    write(root, "demo/Host393.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder393.Inject;
+        \u0040ApplicationScoped
+        public class Host393 {
+          \u0040Inject Widget393 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host393#widget"))
+            .count(),
+        "the INTERFACE holder's extends-clause superinterface binds "
+            + "the static import — DECLINE; facts: " + injections);
+  }
 }

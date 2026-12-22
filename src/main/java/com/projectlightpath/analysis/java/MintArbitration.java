@@ -145,7 +145,7 @@ final class MintArbitration {
           // declines a genuinely dropped relevant line. NEVER widen
           // extractImportedNames itself — every importedTypes
           // consumer rides it.
-          "(?m)\\bimport\\s+static\\s+"
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+static\\s+"
               + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+"
               + "(?:\\s*+\\.\\s*+"
               + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"
@@ -328,9 +328,18 @@ final class MintArbitration {
       return false;
     }
     // (c) the inherited member namesake, BODY/IncludingSelf (see the
-    // class javadoc's subsumption note — defense-in-depth).
+    // class javadoc's subsumption note — defense-in-depth). OCR
+    // round 3 (finding 1): member types inherited from IMPLEMENTED
+    // INTERFACES of the requesting owner also provably win the
+    // binding over the on-demand import (JLS 8.1.5/6.4.1) — the
+    // superclass-chain walk cannot see them, so the SAME
+    // direct-superinterface machinery the holder family uses runs
+    // for the owner (same-compilation-unit owners; an owner declared
+    // elsewhere stays the receipted house residual).
     if (InheritedMemberNames.inheritedMemberTypeNames(
-            scanner, file, owner, true).contains(simpleName)) {
+            scanner, file, owner, true).contains(simpleName)
+        || MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
+            scanner, file, file, owner, simpleName)) {
       return false;
     }
     // (d) the same-package namesake in another SCANNED CU (the walk

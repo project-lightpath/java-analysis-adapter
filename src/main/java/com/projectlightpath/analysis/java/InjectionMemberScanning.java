@@ -238,18 +238,20 @@ final class InjectionMemberScanning {
       // stays REGISTRY-ONLY, and a genuine method sharing the owner's
       // simple name declines on the wildcard path only — the
       // decline-direction over-approximation receipted in the plan).
+      // OCR round 3 (finding 6): the constructor-NAME cut runs before
+      // the registry consult (the merge-base order — the consult must
+      // not fire for constructor-named members it used to skip); the
+      // remaining cheap declines (the #340 CR2 constructor-shape cut
+      // — the K119 rule, the constructor mint stays REGISTRY-ONLY;
+      // the #246 item C NON-STATIC rule, CDI 4.1 §3.6; the #246 item
+      // A anonymous-owner gate, the K134 mint discipline) then gate
+      // the expensive arbiter consult.
+      if (method.name().equals(file.simpleTypeName())) {
+        continue;
+      }
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           scanner, file, owner, method.annotationBlock());
-      // OCR fold (PR #370): the CHEAP declines run BEFORE the arbiter
-      // (behavior-identical — pure conjunctions; the expensive consult
-      // must not fire for members declined anyway): the constructor-
-      // shape cut (the K119 rule; the constructor mint stays
-      // REGISTRY-ONLY), the #246 item C NON-STATIC rule (CDI 4.1
-      // §3.6), and the #246 item A anonymous-owner gate (the K134
-      // mint discipline; the owner keeps the #77/#90 declarationStart
-      // normalization).
-      if (method.name().equals(file.simpleTypeName())
-          || wildcardAdmitsConstructorShape(declared, method.name(), owner)
+      if (wildcardAdmitsConstructorShape(declared, method.name(), owner)
           || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")
           || SourceMetadataScanner.isAnonymousOwner(owner)) {
         continue;
