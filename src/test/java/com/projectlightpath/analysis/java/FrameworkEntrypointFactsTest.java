@@ -21200,4 +21200,166 @@ final class FrameworkEntrypointFactsTest {
             + "line — the fail-closed veto fires; facts: "
             + injections);
   }
+
+  /**
+   * K398 (CodeRabbit round 10, thread 5010699464): a CROSS-PACKAGE
+   * interface implemented by the REQUESTING owner — {@code class
+   * Host398 implements foreign.Marker398} with the in-scan
+   * foreign.Marker398 declaring the member {@code @interface Inject}
+   * — binds the annotation to the inherited member type (JLS 8.1.5),
+   * not the wildcard: DECLINE. This is k392's cross-package twin
+   * (k392's Marker was same-package); the (c) consult resolves the
+   * owner's implements clause through the requesting file's imports.
+   */
+  @Test
+  void k398CrossPackageOwnerInterfaceMemberShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k398/src/main/java");
+    write(root, "demo/Widget398.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget398 { }
+        """);
+    write(root, "foreign/Marker398.java", """
+        package foreign;
+        public interface Marker398 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Host398.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker398;
+        \u0040ApplicationScoped
+        public class Host398 implements Marker398 {
+          \u0040Inject Widget398 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host398#widget"))
+            .count(),
+        "the cross-package implemented interface's member annotation "
+            + "type shadows the wildcard for the requesting owner — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K399 (CodeRabbit thread 5009133096 follow-up): a member type of a
+   * CLASS named by a type-on-demand import — {@code import p.Holder.*;}
+   * where p.Holder is a CLASS — is a MALFORMED import (JLS 7.5.2
+   * requires a package name; the file does not compile). The
+   * fail-closed policy declines: the type-on-demand arm now resolves
+   * the imported name as a TYPE too, and a class carrying an
+   * accessible member type of the simple name is a competing supplier
+   * (the non-compiling ambiguity class). Inert control: a class with
+   * no same-named member still admits (the open-world residual stays
+   * receipted).
+   */
+  @Test
+  void k399MemberOfClassViaTypeOnDemandDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k399/src/main/java");
+    write(root, "demo/Widget399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget399 { }
+        """);
+    write(root, "p/Holder.java", """
+        package p;
+        public class Holder {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "q/InertHolder.java", """
+        package q;
+        public class InertHolder { }
+        """);
+    write(root, "demo/Host399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Holder.*;
+        \u0040ApplicationScoped
+        public class Host399 {
+          \u0040Inject Widget399 widget;
+        }
+        """);
+    write(root, "demo/InertHost399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.InertHolder.*;
+        \u0040ApplicationScoped
+        public class InertHost399 {
+          \u0040Inject Widget399 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host399#widget"))
+            .count(),
+        "the member of a CLASS named by the malformed type-on-demand "
+            + "import is a competing supplier — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost399#inert"))
+            .count(),
+        "control: the INERT class import still admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K400 (CodeRabbit thread 5005645123 follow-up): a supplementary
+   * character INSIDE a continued segment — the identifier
+   * {@code A\uD801\uDC00} (A + U+10400) — the low-surrogate join
+   * mid-identifier completes like any other code point.
+   */
+  @Test
+  void k400SupplementaryInsideSegmentContinues() throws IOException {
+    Path root = quarkusRoot("quarkus-k400/src/main/java");
+    write(root, "demo/Widget400.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget400 { }
+        """);
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String A\uD801\uDC00 = "r";
+        }
+        """);
+    write(root, "demo/Host400.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        A\uD801\uDC00;
+        \u0040ApplicationScoped
+        public class Host400 {
+          \u0040Inject Widget400 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host400#widget"))
+            .count(),
+        "the supplementary char inside the continued segment completes "
+            + "the member-static import — no veto, the wildcard admit "
+            + "stands; facts: " + injections);
+  }
 }

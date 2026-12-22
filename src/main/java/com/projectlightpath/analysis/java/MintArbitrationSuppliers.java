@@ -79,6 +79,28 @@ final class MintArbitrationSuppliers {
             scanner, file, simpleName, canonicalPackages, scannedPackages)) {
       return true;
     }
+    // CodeRabbit thread 5009133096 follow-up: a type-on-demand
+    // spelling that names a CLASS (import p.Holder.*; where p.Holder
+    // is a class — a MALFORMED import, JLS 7.5.2 requires a package;
+    // the file does not compile) is a competing-supplier shape under
+    // the fail-closed policy: resolve the imported name as a TYPE and
+    // check its accessible member types, exactly like the static arm.
+    // An INERT class (no same-named member) still admits; an
+    // unresolvable name stays the open-world residual.
+    for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
+      if (canonicalPackages.contains(imported)) {
+        continue;
+      }
+      java.util.Optional<String> resolved =
+          scanner.resolveReferenceType(imported, file);
+      if (resolved.isEmpty()) {
+        continue;
+      }
+      if (MintArbitrationHolders.holderMemberTypeCanBind(
+              scanner, file, resolved.orElseThrow(), simpleName)) {
+        return true;
+      }
+    }
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {
