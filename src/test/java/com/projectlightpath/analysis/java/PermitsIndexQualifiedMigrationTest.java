@@ -85,8 +85,8 @@ final class PermitsIndexQualifiedMigrationTest {
         + "  @Path(\"/items\") @jakarta.ws.rs.GET"
         + " public String h(String r) { return r; }\n"
         + "}\n"
-        + "sealed interface Base permits " + permitsClause + " {\n"
-        + "  @interface Path { String value() default \"\"; }\n"
+        + "sealed class Base permits " + permitsClause + " {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n";
   }
 
@@ -102,12 +102,12 @@ final class PermitsIndexQualifiedMigrationTest {
     // the listed direct subtype stays SHADOWED.
     Path root = root("qualified-annotated-candidate");
     write(root, "demo/Usage.java",
-        explicitOver("Usage", "implements @Deprecated Base"));
+        explicitOver("Usage", "extends @Deprecated Base"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-annotated-candidate", root, "demo.Usage",
             "Path").verdict(),
-        "an annotated implements entry NAMES the sealed interface — the"
+        "an annotated extends entry NAMES the sealed interface — the"
             + " listed final direct subtype validates and stays SHADOWED"
             + " (the text layer kept the whole @Deprecated slice and"
             + " abstained the entry)");
@@ -121,12 +121,12 @@ final class PermitsIndexQualifiedMigrationTest {
     // abstains; the parsed IdentifierTree carries the folded name.
     Path root = root("qualified-unicode-candidate");
     write(root, "demo/Usage.java",
-        explicitOver("Usage", "implements B\\u0061se"));
+        explicitOver("Usage", "extends B\\u0061se"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-unicode-candidate", root, "demo.Usage",
             "Path").verdict(),
-        "the unicode-escaped implements spelling NAMES the sealed"
+        "the unicode-escaped extends spelling NAMES the sealed"
             + " interface — the listed final direct subtype validates"
             + " and stays SHADOWED");
   }
@@ -134,14 +134,14 @@ final class PermitsIndexQualifiedMigrationTest {
   @Test
   void brokenCandidateHeaderNeverValidatesEntry() throws IOException {
     // The T-4 uniform empty-slice rule, candidate side: a broken
-    // candidate header (`implements Base<`) never validates an entry —
+    // candidate header (`extends Base<`) never validates an entry —
     // the plan §4 error-attribution rule generalized to the candidate
     // (a parse error inside the candidate's header window makes its
     // clause reads malformed). javac rejects the CU either way; the
     // verdict is UNPROVABLE before and after the swap.
     Path root = root("qualified-broken-candidate");
     write(root, "demo/Usage.java",
-        explicitOver("Usage", "implements Base<"));
+        explicitOver("Usage", "extends Base<"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("qualified-broken-candidate", root, "demo.Usage", "Path")
@@ -161,7 +161,7 @@ final class PermitsIndexQualifiedMigrationTest {
     // SHADOWED.
     Path root = root("qualified-entry-admits");
     write(root, "demo/Usage.java",
-        explicitOver("demo.Usage", "implements Base"));
+        explicitOver("demo.Usage", "extends Base"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-entry-admits", root, "demo.Usage", "Path")

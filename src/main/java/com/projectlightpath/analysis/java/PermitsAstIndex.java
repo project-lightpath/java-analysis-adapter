@@ -123,7 +123,8 @@ final class PermitsAstIndex {
       int parseErrorsInHeader, long modifiersEnd, long treeEnd,
       boolean locallyEnclosed,
       List<SupertypeEntry> extendsEntries,
-      List<SupertypeEntry> implementsEntries) {}
+      List<SupertypeEntry> implementsEntries,
+      String dottedName) {}
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
@@ -210,6 +211,7 @@ final class PermitsAstIndex {
     Nesting nesting = nestingOf(path);
     boolean locallyEnclosed = locallyEnclosed(path);
     String binary = binaryName(path, pkg, simple);
+    String dotted = dottedName(path, pkg, simple);
     ModifiersTree mods = clazz.getModifiers();
     boolean sealed = mods.getFlags().contains(Modifier.SEALED);
     boolean nonSealed = mods.getFlags().contains(Modifier.NON_SEALED);
@@ -236,7 +238,7 @@ final class PermitsAstIndex {
         extendsClause, List.copyOf(implementsClause), List.copyOf(permits),
         header, headerErrors, spans.end(mods), spans.end(clazz),
         locallyEnclosed, List.copyOf(extendsEntries),
-        List.copyOf(implementsEntries));
+        List.copyOf(implementsEntries), dotted);
   }
 
   private static Nesting nestingOf(TreePath path) {
@@ -322,15 +324,38 @@ final class PermitsAstIndex {
 
   /** The binary name built from the enclosing named-class chain. */
   private static String binaryName(TreePath path, String pkg, String simple) {
-    String chain = simple;
+    List<String> chain = nameChain(path, simple);
+    String joined = String.join("$", chain);
+    return pkg.isEmpty() ? joined : pkg + "." + joined;
+  }
+
+  /**
+   * The DOTTED name of the declaration (the #368 item-5 fact): the
+   * package, then the enclosing named-class chain of SIMPLE names
+   * verbatim (a literal {@code $} inside one identifier preserved —
+   * only the nesting JOINS become dots), joined with dots — the parsed
+   * counterpart of the textual dotted form the entry matcher's
+   * two-form rule compares.
+   */
+  private static String dottedName(TreePath path, String pkg, String simple) {
+    List<String> chain = nameChain(path, simple);
+    String joined = String.join(".", chain);
+    return pkg.isEmpty() ? joined : pkg + "." + joined;
+  }
+
+  /** The enclosing name chain, outermost first. */
+  private static List<String> nameChain(TreePath path, String simple) {
+    List<String> chain = new ArrayList<>();
+    chain.add(simple);
     for (TreePath p = path.getParentPath(); p != null;
         p = p.getParentPath()) {
       if (p.getLeaf() instanceof ClassTree enclosing
           && !enclosing.getSimpleName().isEmpty()) {
-        chain = enclosing.getSimpleName() + "$" + chain;
+        chain.add(enclosing.getSimpleName().toString());
       }
     }
-    return pkg.isEmpty() ? chain : pkg + "." + chain;
+    java.util.Collections.reverse(chain);
+    return chain;
   }
 
   private static PermitsEntry permitsEntry(
@@ -403,10 +428,20 @@ final class PermitsAstIndex {
     return out;
   }
 
+  /**
+   * The errors inside one span, INCLUSIVE of the end position (the
+   * #368 item-5 boundary receipt): the header window ends AT the
+   * body-opening brace, and a header that cannot terminate cleanly
+   * (`class G extends Base< {`) has its recovery error reported
+   * exactly THERE — the round-3 boundary fact extended by one
+   * position. An error at the opening brace is always a
+   * header-termination failure, never a body error (body errors sit
+   * strictly after it).
+   */
   private static int countInside(List<long[]> errors, Span span) {
     int count = 0;
     for (long[] e : errors) {
-      if (e[0] >= span.start() && e[0] < span.end()) {
+      if (e[0] >= span.start() && e[0] <= span.end()) {
         count++;
       }
     }

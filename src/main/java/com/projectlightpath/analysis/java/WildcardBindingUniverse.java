@@ -503,8 +503,15 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(file, chain.get(0).start()));
     // The shared extends-clause prologue (the PMD-forced extraction —
-    // behavior identical, shared with the enclosing consult).
-    ExtendsClause clause = extendsClauseOf(header);
+    // behavior identical, shared with the enclosing consult). The
+    // #368 item-5 FACTS-FIRST read: the parsed clause entries replace
+    // the token slice — an annotated or unicode-escaped extends naming
+    // resolves at the walk edge; the textual arm is the R3 fallback.
+    PermitsAstIndex.TypeFacts occurrenceFacts = parsedFactsAt(file,
+        chain.get(0).start());
+    ExtendsClause clause = occurrenceFacts != null
+        ? extendsClauseOfFacts(occurrenceFacts, chain.get(0).kind())
+        : extendsClauseOf(header);
     if (!clause.present()) {
       return clause.implementsClause()
           ? WildcardBindingResolution.Verdict.UNPROVABLE : null;
@@ -1691,6 +1698,43 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The #368 item-5 facts-first extends-clause parse — the structural
+   * mirror of {@link #extendsClauseOf} (the semantics of record, not
+   * the text mechanism): the javac representation fact applies (an
+   * INTERFACE's extends naming rides the implements entries — its
+   * {@code getExtendsClause()} is null — and the illegal interface
+   * {@code implements} shape recovers with NO entries and a header
+   * error, carried by the malformed arm); the header-window error
+   * attribution carries the UNIFORM empty-slice rule (a parse error
+   * inside the window parses present with NO names — never a
+   * fabricated "no hierarchy" clear). The textual arm is the R3
+   * fallback for the files the index does not own.
+   */
+  private static ExtendsClause extendsClauseOfFacts(
+      PermitsAstIndex.TypeFacts facts, String kind) {
+    if (facts.parseErrorsInHeader() > 0) {
+      // The empty-slice rule: both consumers abstain on present-with-
+      // no-names — the error-typed CU never flows a hierarchy clear.
+      return new ExtendsClause(true, true, List.of());
+    }
+    boolean isInterface = "interface".equals(kind);
+    List<PermitsAstIndex.SupertypeEntry> ext = isInterface
+        ? facts.implementsEntries() : facts.extendsEntries();
+    List<PermitsAstIndex.SupertypeEntry> impl = isInterface
+        ? List.of() : facts.implementsEntries();
+    if (ext.isEmpty()) {
+      return new ExtendsClause(false, !impl.isEmpty(), List.of());
+    }
+    List<String> names = new ArrayList<>();
+    for (PermitsAstIndex.SupertypeEntry entry : ext) {
+      if (entry.extractable()) {
+        names.add(entry.spelling());
+      }
+    }
+    return new ExtendsClause(true, !impl.isEmpty(), names);
+  }
+
+  /**
    * The ENCLOSING level's single-level inherited member of the
    * spelling (P8/P11b): the enclosing level's superclass is resolved
    * through the same full-universe consult (recursion-guarded — the
@@ -1726,8 +1770,15 @@ final class WildcardBindingUniverse {
     // documented per AGENTS): an ABSENT clause continues when the
     // header is implements-free; the empty/malformed/multi-name and
     // implements-clause shapes all abstain (the UNIFORM empty-slice
-    // rule, PLAN-319 §2.3).
-    ExtendsClause clause = extendsClauseOf(header);
+    // rule, PLAN-319 §2.3). The #368 item-5 FACTS-FIRST read: the
+    // parsed clause entries replace the token slice; the textual arm
+    // is the R3 fallback.
+    PermitsAstIndex.TypeFacts enclosingFacts = parsedFactsAt(file,
+        enclosingChain.get(0).start());
+    ExtendsClause clause = enclosingFacts != null
+        ? extendsClauseOfFacts(enclosingFacts,
+            enclosingChain.get(0).kind())
+        : extendsClauseOf(header);
     if (!clause.present()) {
       return clause.implementsClause()
           ? TypeResolution.abstainOf() : TypeResolution.noneOf();
@@ -2805,6 +2856,36 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo sibling,
       String superSimpleName, String superDotted) {
+    // The #368 item-5 FACTS-FIRST read: the kind-paired clause
+    // ENTRIES replace the masked-header token slice (the clause
+    // selection mirrored verbatim — the interface representation fact
+    // applies: an interface sibling's extends naming rides the
+    // implements entries); the textual arm is the R3 fallback.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        sibling.start());
+    if (facts != null) {
+      String kind = typeKindOfDeclaration(file, sibling);
+      boolean superIsInterface =
+          "interface".equals(typeKindOfDeclaration(file, sibling));
+      String clause = "interface".equals(kind)
+          ? "extends" : (superIsInterface ? "implements" : "extends");
+      List<PermitsAstIndex.SupertypeEntry> entries =
+          "extends".equals(clause)
+              ? ("interface".equals(kind)
+                  ? facts.implementsEntries() : facts.extendsEntries())
+              : facts.implementsEntries();
+      String packageRelative = dropPackagePrefix(superDotted,
+          file.packageName());
+      // The namesInClauseSpelling guard of record: the package-relative
+      // spelling only matches when distinct from the other two.
+      String matched = matchedEntrySpelling(entries, superSimpleName,
+          superDotted);
+      if (matched == null && !packageRelative.equals(superDotted)
+          && !packageRelative.equals(superSimpleName)) {
+        matched = matchedEntrySpelling(entries, packageRelative);
+      }
+      return matched;
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(file, sibling.start())));
@@ -3462,7 +3543,7 @@ final class WildcardBindingUniverse {
           : SourceMetadataScanner.typeDeclarations(candidate)) {
         if (!entryMatchesCandidate(entry, topLevelReading,
             enclosingRenders, candidate, type)
-            || locallyEnclosed(candidate, type)) {
+            || locallyEnclosedOrFact(candidate, type)) {
           continue;
         }
         matched++;
@@ -3527,15 +3608,55 @@ final class WildcardBindingUniverse {
       String superSimpleName,
       String superDotted,
       Set<String> inProgress) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(
-            headerAtDeclaration(candidate, type.start())));
     // The round-7 D5-3 spelling set: the package-relative form of
     // the dotted name in the CANDIDATE's package, and the declared
     // literal-`$` spelling itself.
     String superPackageRelative = dropPackagePrefix(superDotted,
         candidate.packageName());
     String declaredName = resolved.declaredName();
+    // The #368 item-5 FACTS-FIRST read: the candidate's kind-paired
+    // clause entries replace the masked-header token slice — an
+    // annotated or unicode-escaped candidate naming (invisible to the
+    // tokenizer) validates the entry; the plan-§4 error-attribution
+    // rule generalizes to the candidate side (a parse error inside the
+    // candidate's header window makes its clause reads malformed — the
+    // T-4 uniform empty-slice rule, fail-closed). The textual arm is
+    // the R3 fallback for the files the index does not own.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(candidate,
+        type.start());
+    if (facts != null) {
+      if (facts.parseErrorsInHeader() > 0) {
+        return null;
+      }
+      List<PermitsAstIndex.SupertypeEntry> entries =
+          kindPairedEntries(facts, type.kind(), typeKind(resolved));
+      if (entries == null
+          || !entriesNameSpellings(entries, superSimpleName, superDotted,
+              superPackageRelative, declaredName)) {
+        return null;
+      }
+      if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
+        return null;
+      }
+      String matchedToken = matchedEntrySpelling(entries,
+          superSimpleName, superDotted, superPackageRelative,
+          declaredName);
+      if (matchedToken == null) {
+        matchedToken = superSimpleName;
+      }
+      if (!permitsEntryExtendsSealedDeclaration(scanner, candidate,
+          resolved, type, superSimpleName, matchedToken, inProgress)) {
+        return null;
+      }
+      if (!InheritedSuperclassResolution.isInheritedIntoPackage(
+              scanner, candidate, type, file.packageName())) {
+        return null;
+      }
+      return candidate.path() + "#" + type.start();
+    }
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(candidate, type.start())));
     if (!entrySupertypeNamesHeader(header, superSimpleName,
         superDotted, superPackageRelative, declaredName, type.kind(),
         typeKind(resolved))) {
@@ -3567,6 +3688,59 @@ final class WildcardBindingUniverse {
       return null;
     }
     return candidate.path() + "#" + type.start();
+  }
+
+  /**
+   * The #368 item-5 kind-paired clause ENTRIES of one parsed
+   * candidate: NULL for the javac error-typed pairings (the
+   * {@link #supertypeClauseKeyword} semantics of record); the javac
+   * representation fact applies — an interface candidate's extends
+   * naming rides the implements entries.
+   */
+  private static List<PermitsAstIndex.SupertypeEntry> kindPairedEntries(
+      PermitsAstIndex.TypeFacts facts, String kind, String superKind) {
+    String clause = supertypeClauseKeyword(kind, superKind);
+    if (clause == null) {
+      return null;
+    }
+    if ("extends".equals(clause)) {
+      return "interface".equals(kind)
+          ? facts.implementsEntries() : facts.extendsEntries();
+    }
+    return facts.implementsEntries();
+  }
+
+  /**
+   * The #368 item-5 facts-first spelling gate — the structural mirror
+   * of {@link #entrySupertypeNamesHeader}'s namesInClauseAny: any
+   * extractable entry equals any spelling.
+   */
+  private static boolean entriesNameSpellings(
+      List<PermitsAstIndex.SupertypeEntry> entries,
+      String... spellings) {
+    return matchedEntrySpelling(entries, spellings) != null;
+  }
+
+  /**
+   * The #368 item-5 facts-first matched-token extract — the structural
+   * mirror of {@link #entryMatchedClauseToken}: the entry spelling that
+   * matched, or NULL (the callers' defensive simple-name fallback
+   * preserved).
+   */
+  private static String matchedEntrySpelling(
+      List<PermitsAstIndex.SupertypeEntry> entries,
+      String... spellings) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (!entry.extractable()) {
+        continue;
+      }
+      for (String spelling : spellings) {
+        if (entry.spelling().equals(spelling)) {
+          return entry.spelling();
+        }
+      }
+    }
+    return null;
   }
 
   /**
@@ -3645,7 +3819,7 @@ final class WildcardBindingUniverse {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(source)) {
-        if (locallyEnclosed(source, type)
+        if (locallyEnclosedOrFact(source, type)
             || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
                 source, type.start()) != null) {
           continue;
@@ -4331,6 +4505,21 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The #368 item-5 facts-first local gate: the parsed locallyEnclosed
+   * fact when the index owns the file, the textual containment walk
+   * otherwise (the R3 fallback).
+   */
+  private static boolean locallyEnclosedOrFact(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, type.start());
+    if (facts != null) {
+      return facts.locallyEnclosed();
+    }
+    return locallyEnclosed(file, type);
+  }
+
+  /**
    * True when the declaration IS a local type or its containment
    * chain passes through one — the {@link #resolveDotted} exclusion
    * (local classes have no canonical name, JLS 6.7).
@@ -4374,6 +4563,14 @@ final class WildcardBindingUniverse {
   private static String dottedFormOf(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
+    // The #368 item-5 facts-first read: the parsed DOTTED name (the
+    // package, then the enclosing named-class chain of simple names
+    // verbatim — only the nesting joins become dots) replaces the
+    // textual containment chain; the textual arm is the R3 fallback.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, type.start());
+    if (facts != null) {
+      return facts.dottedName();
+    }
     List<String> chain = new ArrayList<>();
     chain.add(type.name());
     SourceMetadataScannerState.TypeInfo current = type;
