@@ -353,3 +353,16 @@ beans and emit — probe receipts at EVIDENCE).
   check covers all four same-raw comparison sites. Lane: 57 cells;
   gates green. Inline disposition with coverage map posted. Thread
   resolution left to the owner.
+- CodeRabbit incremental pass 5 (PR #380, head 4476bf25): ONE Minor
+  thread (5012686327 — the candidate's owner instantiation governs an
+  inner type's supertypes; the seed sites installed only the inner
+  type's own arguments, resolving Tag<O> through the stale outer
+  O -> String — the inversion of Java member substitution). Verified
+  valid, fixed red-first: h65d (false-ACCEPT 1-vs-0) / h65e
+  (complementary 0-vs-1) RED, GREEN 9ee59937 — seedOwnerArguments
+  (outermost-inward, resolved-then-guarded, installed-after) at the
+  three named sites only, per the dispatcher's minimal-fix constraint
+  (PR2's producer branch re-touches the seeding sites). The owner
+  quartet and the seed-loop rule cells all green. Lane: 59 cells;
+  gates green. Inline disposition with coverage map posted. Thread
+  resolution left to the owner.
