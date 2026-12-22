@@ -183,6 +183,19 @@ final class CaptureLaneSupport {
       return this;
     }
 
+    /** A JDK-proxied bean (issue #372, CodeRabbit thread 5009793604):
+     *  the runtime type is a REAL java.lang.reflect.Proxy class created
+     *  against the interface, while the definition carries the source
+     *  interface — the shape getType(factoryBean) faces for a JDK-proxied
+     *  config bean. */
+    Fixture jdkProxied(String name, String interfaceName, String definitionClass,
+        String[] dependencies) {
+      Object[] row = {name, interfaceName, dependencies, "jdkProxied", null,
+          definitionClass, null};
+      beans.add(row);
+      return this;
+    }
+
     Fixture definitionLess(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "definitionLess", null, null, null};
       beans.add(row);
@@ -720,6 +733,14 @@ final class CaptureLaneSupport {
             loader.loadClass((String) row[4]), deps);
         case "proxied" -> addProxied.invoke(factory, name, type,
             loader.loadClass((String) row[4]), deps);
+        case "jdkProxied" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addProxied.invoke(factory, name, proxy.getClass(),
+              loader.loadClass((String) row[5]), deps);
+        }
         case "definitionLess" -> addDefinitionLess.invoke(factory, name, type, deps);
         case "factory" -> addFactoryBean.invoke(factory, name,
             loader.loadClass((String) row[4]), type, row[5], productCreated);

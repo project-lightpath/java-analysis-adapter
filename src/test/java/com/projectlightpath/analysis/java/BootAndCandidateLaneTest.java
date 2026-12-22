@@ -660,6 +660,97 @@ class BootAndCandidateLaneTest {
     assertEquals("producer", row.path("kind").asText());
   }
 
+  /** CodeRabbit thread 5009793604 (Minor, the false-DEFINITE class): a
+   *  JDK-proxied CONFIG bean — getType returns a real
+   *  java.lang.reflect.Proxy class whose sourceClass walk lands on
+   *  java.lang.reflect.Proxy — must recover its source interface from the
+   *  definition, both for declaringType and for the producer-declaration
+   *  lookup; the runtime product class must never become the identity. */
+  @Test
+  void h28bJdkProxiedConfigBeanWalksToSource() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .jdkProxied("config", "demo.ConfigApi", "demo.ConfigApi", new String[0])
+        .producer("widget", "demo.Widget", "config", "widget", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public interface ConfigApi {\n"
+                + "  Widget widget();\n"
+                + "  vendor.Gateway gateway();\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode widgetRow = candidateRow(envelope, "widget");
+    assertEquals("demo.ConfigApi", widgetRow.path("declaringType").asText(),
+        "the JDK-proxied config bean recovers its source interface as the"
+            + " declaring type — never java.lang.reflect.Proxy");
+    assertEquals("demo.Widget", widgetRow.path("candidateType").asText());
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "the declared vendor.Gateway return (found through the source"
+            + " interface) gates the row out — the runtime product class"
+            + " must not become the identity");
+  }
+
+  /** CodeRabbit thread 5009793584 (Minor, the false-DEFINITE class): a
+   *  lambda class identity (HotSpot's $$Lambda spelling) has no stable
+   *  source spelling — the row abstains at the final identity check ONLY
+   *  (a producer's DECLARED interface return keeps its row even when the
+   *  runtime product is a lambda; isGeneratedName is not widened). */
+  @Test
+  void h33dLambdaClassIdentityAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("runner", "demo.App$$Lambda$12", new String[0])
+        .bean("config", "demo.Config", new String[0])
+        .producer("maker", "demo.Maker$$Lambda$3", "config", "maker",
+            new String[0])
+        .sources(
+            "package demo;\npublic class App$$Lambda$12 {}\n",
+            "package demo;\npublic interface Maker {}\n",
+            "package demo;\npublic class Maker$$Lambda$3 {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Maker maker() { return null; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "runner").isEmpty(),
+        "a lambda class identity abstains — never emit a runtime-address"
+            + " spelling as a candidate identity");
+    JsonNode makerRow = candidateRow(envelope, "maker");
+    assertEquals("demo.Maker", makerRow.path("candidateType").asText(),
+        "a producer's declared interface return keeps its row even when"
+            + " the runtime product is a lambda class");
+  }
+
+  /** CodeRabbit thread 5009793594 (Minor, the false-DEFINITE class): a
+   *  type-variable factory return declares no class — abstain rather than
+   *  let the runtime product class become the producer identity (a
+   *  <T extends vendor.Gateway> producer behind a demo.StripeGateway
+   *  product must not fabricate a row inside the gate). The runtime-class
+   *  fallback survives only for a null declaration (no declaration found
+   *  anywhere). */
+  @Test
+  void h52eTypeVariableProducerReturnAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static <T extends vendor.Gateway> T gateway() { return null; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a type-variable factory return resolves to no declared class —"
+            + " abstain rather than let the runtime product class become"
+            + " the identity");
+  }
+
   /** S2 stacking boundary: candidates-row leg only. The binding legs are
    *  S3's named legs of this cell. */
   @Test
