@@ -256,3 +256,12 @@ beans and emit — probe receipts at EVIDENCE).
     here, not fixed (fixing means seeding owner arguments into the BFS
     — a behavior expansion out of PR1 scope; no corpus cell covers the
     shape).
+- EVIDENCE (f00c6859): `make adapter-test` BUILD SUCCESS (7:17) —
+  3040 tests, 0 failures, 0 errors across the default, large-archive
+  and sootup executions; `make java-lint` exit 0 (zero findings,
+  digest-verified Temurin 17.0.21.1). Final LOC: net code+test 2161
+  (matcher 809 incl. the -27 interim-body removal, lane 1388,
+  BindingScanner comment-only 21) — 8% over the bare 2k figure, in
+  line with S3's receipted 2097 and S2's 2.02k ceilings; the overage
+  is the five review-closed derived cells (h9b/h62e/h64k/h64l/h64m).
+  The owner can order the derived cells moved to PR2 before merge.
