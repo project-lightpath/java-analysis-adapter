@@ -836,23 +836,21 @@ final class GenericQualifierMatcher {
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
       Type[] otherArguments = other.getActualTypeArguments();
       for (int i = 0; i < variables.length && i < otherArguments.length; i++) {
-        // CodeRabbit thread 5011972573: reseeding the candidate's own
-        // variable can replace an ESTABLISHED entry with a
-        // self-reference (Base<T> re-seeding T -> Base<T> clobbers the
-        // retained T -> String) — resolve the argument through the
-        // incoming map and never overwrite an established binding.
-        // An argument with no resolution stays as-is (the walk's
-        // comparison-time resolution handles it); the mismatched
+        // CodeRabbit threads 5011972573 + 5012117207: the candidate's
+        // argument is installed OVER the outer instantiation — an
+        // EXPLICIT argument (Base<Integer>) overrides the outer binding
+        // (the candidate really realizes Tag<Integer>, not the outer
+        // Tag<String>) — EXCEPT a SELF-REFERENCE (the argument still
+        // contains the variable being mapped, e.g. Base<T> re-seeding
+        // T -> Base<T>): installing it would clobber the established
+        // binding with a cycle, so the established binding stays and
+        // the walk resolves through it (h64r). The argument is resolved
+        // through the incoming map first so other classes' variables
+        // do not leak unresolved into the seed; the mismatched
         // candidate still rejects through the normal rules (h64s).
         Type argument = otherArguments[i];
-        if (argument instanceof TypeVariable) {
-          Type resolved = resolveThrough(argument, substitution);
-          if (resolved != argument) {
-            argument = resolved;
-          }
-        }
-        if (!substitution.containsKey(variables[i])) {
-          seed.put(variables[i], argument);
+        if (!containsVariable(argument, variables[i])) {
+          seed.put(variables[i], substituteNested(argument, substitution));
         }
       }
       Object[] resolution = genericArgumentsOf(boundRaw, otherRaw, seed);
@@ -860,6 +858,48 @@ final class GenericQualifierMatcher {
         return true;
       }
       return compareResolvedArguments(bound, resolution);
+    }
+    return false;
+  }
+
+  /** True when the type tree contains the variable (identity: a
+   *  TypeVariable carries no equals). Type trees are finite, so the
+   *  recursion terminates. */
+  private static boolean containsVariable(Type type, TypeVariable<?> variable) {
+    if (type == null) {
+      return false;
+    }
+    if (type == variable) {
+      return true;
+    }
+    if (type instanceof ParameterizedType) {
+      ParameterizedType parameterized = (ParameterizedType) type;
+      if (containsVariable(parameterized.getOwnerType(), variable)) {
+        return true;
+      }
+      for (Type argument : parameterized.getActualTypeArguments()) {
+        if (containsVariable(argument, variable)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (type instanceof GenericArrayType) {
+      return containsVariable(
+          ((GenericArrayType) type).getGenericComponentType(), variable);
+    }
+    if (type instanceof WildcardType) {
+      WildcardType wildcard = (WildcardType) type;
+      for (Type bound : wildcard.getUpperBounds()) {
+        if (containsVariable(bound, variable)) {
+          return true;
+        }
+      }
+      for (Type bound : wildcard.getLowerBounds()) {
+        if (containsVariable(bound, variable)) {
+          return true;
+        }
+      }
     }
     return false;
   }
