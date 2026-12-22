@@ -2727,6 +2727,155 @@ class GenericMatcherLaneTest {
             + " a producer owner mismatch rejects");
   }
 
+  /** H40h (derived, CodeRabbit thread 5019427479): the TOP-LEVEL owner
+   *  of the same-raw direct compare — a producer declared
+   *  {@code Outer<Order>.Inner} must not satisfy a member
+   *  {@code Outer<String>.Inner}: both argument arrays are EMPTY (the
+   *  owner carries the variable), so an arguments-only compare accepts
+   *  any owner. h40g checks an owner NESTED inside Repo; this cell
+   *  covers the top level. */
+  @Test
+  void h40hProducerTopLevelOwnerMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.Outer$Inner", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.OwnerService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Outer<Order>.Inner repoBean() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Outer<String>.Inner owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the same-raw direct compare must compare TOP-LEVEL owners");
+  }
+
+  /** H40i (derived, control for CodeRabbit thread 5019427479): the
+   *  matching top-level owner still emits. */
+  @Test
+  void h40iProducerTopLevelOwnerMatchEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.Outer$Inner", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.OwnerService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Outer<Order>.Inner repoBean() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Outer<Order>.Inner owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean", onlyBinding(envelope).path("candidateId").asText(),
+        "a matching top-level owner emits");
+  }
+
+  /** H40j (derived, CodeRabbit thread 5019427502): owner identity is
+   *  not carried through the assignable-raw hierarchy walk — a
+   *  producer declared {@code Outer<Order>.Narrow} (extends
+   *  {@code Outer<T>.Base}) must not match a member
+   *  {@code Outer<String>.Base}: Base has no own arguments, so the
+   *  comparison cannot see the resolved owner. The walk cannot
+   *  establish owner identity, so the owner-qualified assignable-raw
+   *  shape ABSTAINS (the conservative direction; carrying owners
+   *  through the walk is the receipted heavy-lift alternative). */
+  @Test
+  void h40jOwnerNotCarriedThroughHierarchyAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.Outer$Narrow", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.OwnerService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Base {}\n"
+                + "  public class Narrow<X> extends Base {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Outer<Order>.Narrow<Integer> repoBean() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Outer<String>.Base owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the assignable-raw walk cannot establish owner identity —"
+            + " the owner-qualified shape abstains");
+  }
+
+  /** H40k (derived, CodeRabbit thread 5019427494): a declared return
+   *  carrying the DECLARING CLASS'"'"'s unresolved type variables must not
+   *  seed cross-variable chains — an instance factory method
+   *  {@code Factory<A,B> implements Repo<A> { Factory<B,String> make(); }}
+   *  with a config bean {@code Holder extends Factory<Order,Integer>}:
+   *  the seed previously chained {@code A -> B -> String} and matched a
+   *  {@code Repo<String>} member, though the factory bean'"'"'s real
+   *  {@code A} is {@code Order}. Declared-return type variables
+   *  declare no resolvable identity here — abstain (the producer-side
+   *  h40f rule, extended to variables nested inside the return). */
+  @Test
+  void h40kDeclaredReturnTypeVariablesAbstain() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Holder", new String[0])
+        .producer("repoBean", "demo.Factory", "config", "make", new String[0])
+        .bean("service", "demo.FactoryService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class Factory<A, B> implements Repo<A> {\n"
+                + "  public Factory<B, String> make() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Holder extends Factory<Order, Integer> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryService {\n"
+                + "  @Autowired(required = false) Repo<String> stringRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a declared return carrying declaring-class type variables"
+            + " cannot establish an identity — abstain");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
