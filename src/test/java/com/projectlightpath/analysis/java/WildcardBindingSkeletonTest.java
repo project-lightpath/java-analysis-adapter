@@ -1068,6 +1068,88 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6r (RED, the round-15 thread 5009969255): the ESCAPED
+   * PARENTHESIS — `\u0028` before the nested annotation; JLS 3.2
+   * translates the escape before tokenization, javac reads the
+   * wrapper's argument list, but the text layer sees no `(`. The
+   * round-13 sentinel matched only \u0040; the round-15 widening
+   * declines the row on ANY Unicode escape in the masked view.
+   */
+  @Test
+  void escapedParenthesisWrapperDeclines() throws IOException {
+    Path root = root("escaped-paren-wrapper");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@WrapPath\\u0028@Path(\"/leak\"))\n"
+        + "public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped parenthesis never mints a route — any Unicode"
+            + " escape in the masked view declines the row");
+  }
+
+  /**
+   * Cell 6s (RED, the round-15 \u0020 spelling): the escaped
+   * WHITESPACE before the parenthesis — same class, same decline.
+   */
+  @Test
+  void escapedSpaceWrapperDeclines() throws IOException {
+    Path root = root("escaped-space-wrapper");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@WrapPath\\u0020(@Path(\"/leak\"))\n"
+        + "public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped space never mints a route — the widened"
+            + " sentinel declines the row");
+  }
+
+  /**
+   * Cell 6t (RED, the round-15 \u0057 spelling): the escaped NAME
+   * CHARACTER in the wrapper head — same class, same decline.
+   */
+  @Test
+  void escapedNameCharWrapperDeclines() throws IOException {
+    Path root = root("escaped-name-wrapper");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@\\u0057rapPath(@Path(\"/leak\"))\n"
+        + "public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped name character never mints a route — the"
+            + " widened sentinel declines the row");
+  }
+
+  /**
    * Cell 6f (the round-5 control, the bot's keep clause): the
    * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
    * the rung-8 PROVEN trust stands, the value extracts, no marker
