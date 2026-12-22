@@ -175,11 +175,13 @@ final class InjectionMemberScanning {
       // precede the arbiter consult (the anonymous-owner and kind
       // gates are pure conjunctions — the expensive consult must not
       // fire for members they decline anyway).
-      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
-          declared ? Optional.empty()
-              : MintArbitration.arbitratedSimpleInjectAdmit(
-                  scanner, file, owner, annotations);
-      if (!declared && wildcardRow.isEmpty()) {
+      boolean wildcardAdmitted =
+          !declared && MintArbitration.arbitratedSimpleInjectAdmit(
+              scanner, file, owner, annotations);
+      // The registry ∨ arbiter disjunction: a REGISTRY-declared member
+      // is never skipped here (wildcardAdmitted is false by
+      // construction when declared holds).
+      if (!declared && !wildcardAdmitted) {
         continue;
       }
       // Issue #197 slice 1: the decline is authoritative (fail closed,
@@ -214,9 +216,8 @@ final class InjectionMemberScanning {
           // #302 D1: the wildcard-admit mint's DEDICATED visibility
           // marker (coexists with the qualifier decline by construction
           // — separate components; never enters the #202 cap slot).
-          wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
-              : MintArbitration.injectionWildcardEvidence(
-                  owner, memberName, -1)));
+          wildcardAdmitted ? MintArbitration.injectionWildcardEvidence(
+              owner, memberName, -1) : JavacAbstentionEvidence.NONE));
     }
     return result;
   }
@@ -256,11 +257,11 @@ final class InjectionMemberScanning {
           || SourceMetadataScanner.isAnonymousOwner(owner)) {
         continue;
       }
-      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
-          declared ? Optional.empty()
-              : MintArbitration.arbitratedSimpleInjectAdmit(
-                  scanner, file, owner, method.annotationBlock());
-      if (!declared && wildcardRow.isEmpty()) {
+      boolean wildcardAdmitted =
+          !declared && MintArbitration.arbitratedSimpleInjectAdmit(
+              scanner, file, owner, method.annotationBlock());
+      // The registry ∨ arbiter disjunction (the field site's note).
+      if (!declared && !wildcardAdmitted) {
         continue;
       }
       FrameworkInjectionScanning.InjectionSite site = new FrameworkInjectionScanning.InjectionSite(file, owner, method.name(), "method");
@@ -301,9 +302,9 @@ final class InjectionMemberScanning {
                 : outcome.abstention(),
             // #302 D1: the wildcard-admit mint's DEDICATED visibility
             // marker (separate component from the qualifier decline).
-            wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
-                : MintArbitration.injectionWildcardEvidence(
-                    owner, method.name(), parameters.size())));
+            wildcardAdmitted ? MintArbitration.injectionWildcardEvidence(
+                owner, method.name(), parameters.size())
+                : JavacAbstentionEvidence.NONE));
       }
     }
     return result;

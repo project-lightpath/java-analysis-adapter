@@ -83,6 +83,16 @@ final class MintArbitration {
       java.nio.file.Path file, String owner, String masked, String marker) {}
 
   /**
+   * The loose TERMINATED import-line matcher (OCR round 2, finding 2:
+   * hoisted to a precompiled constant like its SINGLE_STATIC_IMPORT
+   * sibling — the per-call recompile repeated for every declined
+   * candidate consult).
+   */
+  private static final java.util.regex.Pattern LOOSE_TERMINATED_IMPORT =
+      java.util.regex.Pattern.compile(
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^;]*);");
+
+  /**
    * The SINGLE-STATIC import probe (#302 D1 conjunct (e),
    * REVIEW_302_2 finding 1 — CRITICAL): {@code extractImportedNames} is
    * INVISIBLE to every {@code import static ...} form (the capture CAN
@@ -115,16 +125,6 @@ final class MintArbitration {
    * captured with the comment blanked to spaces and vetoes like the
    * compact form (k367 pins the decline).
    */
-  /**
-   * The loose TERMINATED import-line matcher (OCR round 2, finding 2:
-   * hoisted to a precompiled constant like its SINGLE_STATIC_IMPORT
-   * sibling — the per-call recompile repeated for every declined
-   * candidate consult).
-   */
-  private static final java.util.regex.Pattern LOOSE_TERMINATED_IMPORT =
-      java.util.regex.Pattern.compile(
-          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^;]*);");
-
   private static final java.util.regex.Pattern SINGLE_STATIC_IMPORT =
       java.util.regex.Pattern.compile(
           // #340 CR3 (thread 4981861849, both sub-findings): the forward
@@ -202,19 +202,17 @@ final class MintArbitration {
    * arbiter's simple-occurrence probe short-circuits before any import
    * machinery when the block carries no simple occurrence).
    */
-  static Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow>
-      arbitratedSimpleInjectAdmit(
-          SourceMetadataScanner scanner,
-          SourceMetadataScannerState.SourceFile file,
-          String owner, String rawBlock) {
+  static boolean arbitratedSimpleInjectAdmit(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     for (String marker : INJECTION_MARKERS) {
       if (wildcardMarkerAdmitted(scanner, file, owner, masked, marker)) {
-        return Optional.of(AnnotationSurfaceRegistry.row(
-            AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker));
+        return true;
       }
     }
-    return Optional.empty();
+    return false;
   }
 
   /**

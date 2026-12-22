@@ -1,6 +1,6 @@
 package com.projectlightpath.analysis.java;
 
-/**
+  /**
  * The mint arbiter's COMPETING-SUPPLIER and BINDABILITY arms,
  * extracted from {@link MintArbitration} as a PMD-forced placement
  * change (PR #370 round-7 gates: the GodClass metric — a
@@ -18,7 +18,7 @@ final class MintArbitrationSuppliers {
 
   private MintArbitrationSuppliers() {}
 
-/**
+  /**
    * The static-on-demand import probe (CodeRabbit round 1, thread
    * 5001512333 — conjunct (g)): the HOLDERS named by
    * {@code import static p.Holder.*;} lines. Same identifier classes
@@ -35,7 +35,7 @@ final class MintArbitrationSuppliers {
               + "(?:\\s*+\\.\\s*+"
               + "[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)"
               + "\\s*+\\.\\s*+\\*\\s*+;");
-/**
+  /**
    * Conjunct (g) — the competing wildcard supplier (CodeRabbit round
    * 1, thread 5001512333 — MAJOR): TRUE when a NON-canonical
    * on-demand import can SUPPLY an accessible type of the simple name
@@ -111,7 +111,7 @@ final class MintArbitrationSuppliers {
     return false;
   }
 
-/**
+  /**
    * Whether the candidate file's TOP-LEVEL type named simpleName is
    * PUBLIC — the accessibility filter of conjunct (g)'s type-on-demand
    * arm (a package-private namesake cannot be supplied cross-package,
@@ -146,7 +146,7 @@ final class MintArbitrationSuppliers {
     return false;
   }
 
-/**
+  /**
    * #340 CR1 (thread 4980952609): whether one matched member TYPE is
    * accessible and static from the requesting compilation unit. The
    * modifier text sits BEFORE the declaration keyword
@@ -231,7 +231,7 @@ final class MintArbitrationSuppliers {
         || enclosingTypeIsInterface(holderFile, type);
   }
 
-/**
+  /**
    * Whether the member type's IMMEDIATE enclosing type is an
    * interface kind (#340 CR3, thread 4981861818 — "immediate
    * interface ownership"; annotation interfaces render kind

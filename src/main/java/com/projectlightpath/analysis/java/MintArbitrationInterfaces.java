@@ -1,6 +1,6 @@
 package com.projectlightpath.analysis.java;
 
-/**
+  /**
  * The mint arbiter's DIRECT-SUPERINTERFACE arm with its clause
  * parsing, extracted from {@link MintArbitrationHolders} as a
  * PMD-forced placement change (PR #370 round-7 gates: the GodClass
@@ -19,7 +19,7 @@ final class MintArbitrationInterfaces {
 
   private MintArbitrationInterfaces() {}
 
-/**
+  /**
    * CodeRabbit round 5 (thread 5005062225): whether a DIRECT
    * SUPERINTERFACE of the holder declares an ACCESSIBLE STATIC member
    * type of the simple name that a single-static import binds (JLS
@@ -76,9 +76,11 @@ final class MintArbitrationInterfaces {
       // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
       // delegated resolver's same-package arm sees only primary type
       // names, so a SECONDARY top-level interface in the holder's
-      // file would otherwise never resolve. A same-unit hit carries
-      // full member knowledge: the member check runs directly in the
-      // holder's file.
+      // file would otherwise never resolve. SINGLE-LEVEL scope: the
+      // member check sees only types IMMEDIATELY owned by the
+      // same-unit interface — its own superinterface-inherited
+      // members are the receipted house residual (the multi-level
+      // chain residual, PLAN-302).
       java.util.Optional<String> sameUnit =
           sameCompilationUnitTopLevelName(holderFile, spelling);
       if (sameUnit.isPresent()) {
@@ -120,7 +122,7 @@ final class MintArbitrationInterfaces {
     return false;
   }
 
-/**
+  /**
    * The holder's OWN compilation unit's TOP-LEVEL type of the given
    * simple spelling (CodeRabbit round 7, thread 5009133079): any
    * position in the file — the SECONDARY top-level interface the
@@ -147,7 +149,7 @@ final class MintArbitrationInterfaces {
     return java.util.Optional.empty();
   }
 
-/**
+  /**
    * Strips LEADING TYPE_USE annotations from one clause spelling
    * (CodeRabbit round 6, thread 5005511704): the annotation grammar
    * is a qualified name with optional balanced-parenthesis arguments
@@ -210,7 +212,7 @@ final class MintArbitrationInterfaces {
     return index;
   }
 
-/**
+  /**
    * Consumes one balanced-parenthesis argument list from the clause
    * text starting at the opening paren, returning the index AFTER the
    * matching close (or the text end — a malformed annotation on a

@@ -1,6 +1,6 @@
 package com.projectlightpath.analysis.java;
 
-/**
+  /**
  * The mint arbiter's HOLDER-RESOLUTION arms, extracted from
  * {@link MintArbitration} as a PMD-forced placement change (PR #370
  * round-7 gates: MintArbitration crossed the GodClass metric —
@@ -19,7 +19,7 @@ final class MintArbitrationHolders {
 
   private MintArbitrationHolders() {}
 
-/**
+  /**
    * True when the holder's file declares — or INHERITS — a member TYPE
    * of the simple name that a single-static import from the REQUESTING
    * compilation unit can bind (#340 CR1, threads 4980952594/4980952609):
@@ -137,7 +137,7 @@ final class MintArbitrationHolders {
     return OwnMemberOutcome.NONE;
   }
 
-/**
+  /**
    * OCR round 4 (finding 1): TRUE when the holder's SUPERCLASS is
    * declared but UNRESOLVABLE or OUT-OF-SCAN — the inherited members
    * are UNKNOWN, and the extends arm vetoes fail-closed (the same
@@ -165,7 +165,7 @@ final class MintArbitrationHolders {
             .selectedTypeFile(scanner, resolved.orElseThrow()).isEmpty();
   }
 
-/**
+  /**
    * CodeRabbit round 1 (thread 500151624689): whether the holder's
    * INHERITED member type of the simple name is an ACCESSIBLE STATIC
    * member from the requesting unit — the declaration-level recheck
@@ -192,7 +192,7 @@ final class MintArbitrationHolders {
         .isPresent();
   }
 
-/**
+  /**
    * Whether the superclass's IMMEDIATELY-OWNED member type of the
    * simple name passes the static-importable check (the same
    * member-owner arithmetic the shared {@code
@@ -214,10 +214,6 @@ final class MintArbitrationHolders {
     }
     return false;
   }
-
-
-
-
 
 /** True when a scanned file's top-level type IS the holder. */
   static boolean typeResolvesInScan(
