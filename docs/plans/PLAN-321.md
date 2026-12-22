@@ -4710,3 +4710,109 @@ EMISSION path past the ladder:
    spellings first/mid/last + text-block marker) — and 20
    green controls/pins. All RED failures observed with the
    current verdicts quoted in the run logs.
+
+## 35. ROUND 19 — the matrix-driven fold-2 rewrite (the owner's option 2, ruled 2026-12-22)
+
+Eleven Minors, all fix-induced by the round-18/19 folds' nine
+production changes. Per the owner's ruling: ONE systematic
+rewrite of the admission logic, not eleven point fixes — the
+#340 lesson (a family stops rippling only when its boundary
+space is exhausted systematically).
+
+### 35.1 The JLS matrix (derived from JLS 8.1, 8.1.1.2, 8.5,
+8.9, 8.10, 9.1, 9.1.1.3/9.1.1.4, 9.6.1)
+
+A prefix P's hierarchy is VALID iff EVERY edge admits:
+
+- EXTENDS edge(s): a CLASS takes exactly one class-kind,
+  non-final, accessible, permits-admitting-if-sealed target; an
+  INTERFACE takes N interface-kind targets (each gated); an
+  @INTERFACE takes NO extends clause (javac: "'extends' not
+  allowed"); a RECORD/ENUM takes none.
+- IMPLEMENTS entries (classes only): EVERY resolved target is
+  interface-kind (a resolved class target is javac-rejected);
+  every resolved SEALED one ADMITS P; an unresolved entry is
+  UNDECIDABLE — retain.
+- MODIFIER rule (evaluated across the COMPLETE supertype list,
+  never the first edge): P with ANY resolved sealed direct
+  supertype (superclass or superinterface) carries
+  final/sealed/non-sealed — or is record/enum (implicitly
+  final). No sealed supertype at all: plain clears, non-sealed
+  rejects.
+- COMPOSITION: the superclass admission AND the superinterface
+  admission must BOTH pass — never either-or (5023297648).
+- SLICE GRAMMAR: the implements slice ends at the first
+  top-level '{' OR a permits clause (5023133790); the kind
+  derivation comes from the TYPE-DECLARATION MATCH at the
+  offset — any whitespace (5023133803), never startsWith.
+- SCOPE: the A6 anySource exemption covers the EXTENDS target
+  only, and scans the WALKED universe (walkedSources), never
+  the selected roots alone (5023133723); the implements
+  validation runs independently of the exemption
+  (5023297625).
+
+### 35.2 The rewrite: ONE predicate
+
+`WildcardBindingSuppliers.hierarchyEdgesValid(scanner,
+prefixType, inProgress)` — parses the prefix header ONCE (the
+extends clause, the implements slice), validates every edge per
+the matrix, and answers the single admit/retain question. The
+three current entry points delegate:
+- directMemberEdgeValid -> the extends half + the implements
+  half (both callers, both lanes);
+- the supplierSealedEdgeAdmits same-file and cross-file arms ->
+  the superclass permits machinery (unchanged) COMPOSED WITH the
+  implements half (5023297648's both-branches composition);
+- the direct-head qualification path (Universe:1368-1376)
+  consults the predicate before accepting a direct head
+  (5023297635).
+
+The mechanical folds ride along: the walkedSources scan
+(5023133723), the same-file permits-on-ordinary reject
+(5023133773), the TypeInfo-match kind derivation
+(5023133803), the permits-bounded slice (5023133790), the two
+test upgrades (5023133831/39 — the Head-adjudicated @interface
+cell and the retained-method-path assertion).
+
+### 35.3 The RED matrix (~26 cells)
+
+Every matrix cell plus the eleven findings' exact fixtures:
+- extends: class-class, class-interface (reject),
+  interface-interface ×2, @interface-extends (reject),
+  final/cyclic/kind/inaccessible superclass (the Q17 controls,
+  unchanged), record-enum prefixes.
+- implements: sealed-admitting I (clear), sealed-admitting I +
+  ordinary J (clear — 5023133708's fixture), sealed I +
+  non-admitting sealed K (reject), ordinary I + ordinary J
+  (plain clear / non-sealed reject), CLASS target in implements
+  (reject — 5023133820), unresolved entry beside an admitting
+  one (retain), record-implements-sealed (clear),
+  newline-record (clear — 5023133803), implements-with-permits
+  slice (5023133790), the complete-list evaluation order
+  variants.
+- composition: sealed superclass admitting + sealed
+  superinterface admitting (clear); sealed superclass
+  admitting + sealed superinterface NOT admitting (reject —
+  5023297648); binary superclass + source sealed superinterface
+  (reject — 5023297625); binary superclass, no implements
+  (clear — the extends Thread control).
+- lanes: the direct-head fixture (5023297635), the unselected-
+  root declaration (5023133723), the same-file
+  permits-on-ordinary (5023133773).
+- test upgrades: the Head-adjudicated @interface cell
+  (5023133839), the retained-method-path assertion
+  (5023133831).
+
+### 35.4 Execution order
+
+1. Verification sweep (the 11 against current code) + the
+   adversarial plan review (the matrix's completeness is the
+   bar — the rewrite must close the family's boundary space,
+   not relocate it).
+2. RED_cr19_02 (the matrix cells).
+3. GREEN_cr19_02 (the rewrite — behavior-identical on the
+   existing 371 cells by construction, the matrix's new cells
+   green).
+4. The pre-push topology with the FULL matrix as the
+   preemption charter.
+5. Gates, coverage-map fill, push, the eleven replies.
