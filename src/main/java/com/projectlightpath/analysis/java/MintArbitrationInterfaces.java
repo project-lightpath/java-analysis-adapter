@@ -7,13 +7,17 @@ package com.projectlightpath.analysis.java;
  * metric's WMC threshold; behavior identical, receipted in the commit
  * message per the AGENTS placement rule).
  *
- * <p>The family answers whether a DIRECT superinterface of the holder
+ * <p>The family answers whether a DIRECT superinterface of a holder
  * (JLS 8.1.5) declares an accessible static member type the import
  * binds: the implements-clause parse (TYPE_USE annotation stripping,
  * the permits-aware clause end), the same-CU top-level resolution
  * (the secondary-interface shape), the fail-closed unknowns
  * (unresolvable or classpath-resolved-but-out-of-scan interfaces
- * veto), and the member check shared with the inherited arms.
+ * veto), and the member check shared with the inherited arms. The
+ * owner-chain wrapper (CodeRabbit reply 5018916905) consults every
+ * positionally-enclosing level for the REQUESTING owner — the
+ * holder-side single-static-import consults stay single-level (JLS
+ * 7.5.4 imports members of the NAMED type only).
  */
 final class MintArbitrationInterfaces {
 
@@ -40,6 +44,51 @@ final class MintArbitrationInterfaces {
       String holder, String simpleName) {
     return directSuperinterfaceMemberTypeBinds(
         scanner, requestingFile, holderFile, holder, simpleName, true);
+  }
+
+  /**
+   * CodeRabbit reply 5018916905 (thread 5010699464): the OWNER-side
+   * consult walks the {@code $}-chain — the zeroth level (the owner
+   * itself, today's exact call) plus every positionally-enclosing
+   * level's implements clause, the SAME guard and loop shape
+   * {@link InheritedMemberNames#inheritedMemberTypeNames} uses for the
+   * extends arm. Member types a class inherits from its DIRECT
+   * superinterfaces (JLS 8.1.5) are in scope throughout its body
+   * INCLUDING nested class bodies (JLS 6.3), so a
+   * {@code class Host implements foreign.Markers} puts
+   * {@code foreign.Markers.Inject} in scope in {@code Host.Inner}.
+   * Per level: DIRECT clauses only, one level (the AGENTS-documented
+   * house residual stands); {@code failClosedOnUnknown = false} at
+   * EVERY level (the round-8 owner-side policy extends to enclosing
+   * levels — a classpath-implements ENCLOSING owner keeps its admits,
+   * the Serializable-everywhere shape; only RESOLVED in-scan
+   * interfaces contribute a veto). Any level's veto short-circuits;
+   * the OR over levels is order-independent (no memo, no cross-level
+   * state).
+   */
+  static boolean ownerChainSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String simpleName) {
+    if (directSuperinterfaceMemberTypeBinds(
+        scanner, file, file, owner, simpleName, false)) {
+      return true;
+    }
+    int cursor = owner.length();
+    while (true) {
+      int dollar = owner.lastIndexOf('$', cursor - 1);
+      if (dollar < 0) {
+        return false;
+      }
+      String enclosing = owner.substring(0, dollar);
+      if (InheritedMemberNames.positionallyEncloses(
+          scanner, file, owner, enclosing)
+          && directSuperinterfaceMemberTypeBinds(
+              scanner, file, file, enclosing, simpleName, false)) {
+        return true;
+      }
+      cursor = dollar;
+    }
   }
 
   /**

@@ -278,8 +278,12 @@ final class MintArbitration {
    * owner-side direct-superinterface consult (JLS 8.1.5 — the probe
    * has NO interface arm), which CAN flip an admit the probe passed:
    * an in-scan resolved interface declaring the namesake member type
-   * provably wins the binding. OCR round 8 (finding 2): the
-   * owner-side consult is NOT fail-closed on unknown interfaces (a
+   * provably wins the binding. CodeRabbit reply 5018916905 (thread
+   * 5010699464): the consult CHAIN-WALKS the owner's positionally
+   * enclosing {@code $}-levels — a member type an ENCLOSING class
+   * inherits from its superinterfaces is in scope in the nested
+   * owner's body (JLS 6.3) and wins the same way. OCR round 8
+   * (finding 2): the owner-side consult is NOT fail-closed on unknown interfaces (a
    * classpath-implements owner keeps its admits — the
    * Serializable-everywhere shape); only RESOLVED in-scan interfaces
    * contribute. The HOLDER-side arms keep the fail-closed veto.
@@ -338,11 +342,15 @@ final class MintArbitration {
     // superclass-chain walk cannot see them, so the SAME
     // direct-superinterface machinery the holder family uses runs
     // for the owner (same-compilation-unit owners; an owner declared
-    // elsewhere stays the receipted house residual).
+    // elsewhere stays the receipted house residual). CodeRabbit
+    // reply 5018916905 (thread 5010699464): the consult CHAIN-WALKS
+    // the owner's positionally-enclosing $-levels — a member type an
+    // ENCLOSING class inherits from its superinterfaces is in scope
+    // in the nested owner's body (JLS 6.3) and wins the same way.
     if (InheritedMemberNames.inheritedMemberTypeNames(
             scanner, file, owner, true).contains(simpleName)
-        || MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
-            scanner, file, file, owner, simpleName, false)) {
+        || MintArbitrationInterfaces.ownerChainSuperinterfaceMemberTypeBinds(
+            scanner, file, owner, simpleName)) {
       return false;
     }
     // (d) the same-package namesake in another SCANNED CU (the walk
