@@ -164,19 +164,22 @@ final class GenericQualifierMatcher {
             Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
             TypeVariable<?>[] variables = returnRaw.getTypeParameters();
             Type[] returnArguments = returnParameterized.getActualTypeArguments();
-            for (int i = 0; i < variables.length && i < returnArguments.length; i++) {
-              // CodeRabbit thread 5019427494: a BARE type-variable
-              // argument is the DECLARING CLASS'"'"'s unresolved variable
-              // (the instance factory bean'"'"'s instantiation governs it,
-              // unobservable here) — installing it seeds a cross-variable
-              // chain (A -> B -> String) that can match the wrong
-              // producer. Skipping the install leaves the variable
-              // unmapped and the comparison rejects downstream (h40k;
-              // the producer-side mirror of the h65c rule; nested
-              // variable carriers reject through the normal rules).
-              if (returnArguments[i] instanceof TypeVariable) {
-                continue;
+            for (Type returnArgument : returnArguments) {
+              // CodeRabbit thread 5019427494 (follow-up): a type
+              // variable ANYWHERE in the return'"'"'s arguments is the
+              // DECLARING CONTEXT'"'"'s unresolved variable (the instance
+              // factory bean'"'"'s instantiation governs it, unobservable
+              // here) — a bare one seeds a cross-variable chain
+              // (A -> B -> String, h40k) and a NESTED one resolves
+              // through the seed at comparison time (A -> List<B> with
+              // B -> String, h40l). The identity is unestablishable —
+              // the whole comparison abstains (the producer-side mirror
+              // of the h65c rule).
+              if (containsTypeVariable(returnArgument)) {
+                return false;
               }
+            }
+            for (int i = 0; i < variables.length && i < returnArguments.length; i++) {
               seed.put(variables[i], returnArguments[i]);
             }
             Object[] resolution = genericArgumentsOf(declaredRaw, returnRaw, seed);
@@ -1060,6 +1063,48 @@ final class GenericQualifierMatcher {
         }
       }
     }
+  }
+
+  /** True when the type tree contains ANY type variable (the
+   *  declaring-context rule of the producer branch — CodeRabbit thread
+   *  5019427494). Type trees are finite, so the recursion terminates. */
+  private static boolean containsTypeVariable(Type type) {
+    if (type == null) {
+      return false;
+    }
+    if (type instanceof TypeVariable) {
+      return true;
+    }
+    if (type instanceof ParameterizedType) {
+      ParameterizedType parameterized = (ParameterizedType) type;
+      if (containsTypeVariable(parameterized.getOwnerType())) {
+        return true;
+      }
+      for (Type argument : parameterized.getActualTypeArguments()) {
+        if (containsTypeVariable(argument)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (type instanceof GenericArrayType) {
+      return containsTypeVariable(
+          ((GenericArrayType) type).getGenericComponentType());
+    }
+    if (type instanceof WildcardType) {
+      WildcardType wildcard = (WildcardType) type;
+      for (Type bound : wildcard.getUpperBounds()) {
+        if (containsTypeVariable(bound)) {
+          return true;
+        }
+      }
+      for (Type bound : wildcard.getLowerBounds()) {
+        if (containsTypeVariable(bound)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** True when the type tree contains the variable (identity: a

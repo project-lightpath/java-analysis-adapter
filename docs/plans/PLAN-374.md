@@ -454,3 +454,13 @@ beans and emit — probe receipts at EVIDENCE).
   helper's pattern), assertions inside the scope; lane sweep clean (the
   only other compileAndBoot call site is the capture helper itself).
   Behavior-identical: 84/84.
+- CodeRabbit follow-up (PR #382, thread 5019427494): the bot correctly
+  re-opened the NESTED carrier — Factory<List<B>,String> seeded
+  A -> List<B> and B -> String, and the comparison-time substitution
+  resolved the nested B through the seed (my earlier trace was wrong:
+  the seed's own B -> String install makes the nested carrier
+  resolvable). Fixed red-first: h40l RED 1-vs-0, GREEN — a type
+  variable ANYWHERE in the return's arguments abstains the whole
+  producer comparison (containsTypeVariable; the bare-variable skip
+  was insufficient and is subsumed; h40k stays green through the
+  whole-branch abstention). Lane: 85 cells; all lanes green.
