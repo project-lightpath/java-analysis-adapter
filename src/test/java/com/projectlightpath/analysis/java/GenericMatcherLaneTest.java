@@ -1934,6 +1934,73 @@ class GenericMatcherLaneTest {
             + " abstain");
   }
 
+  /** H65d (derived, CodeRabbit thread 5012686327): the candidate'"'"'s
+   *  OWNER instantiation governs an inner type'"'"'s supertypes —
+   *  {@code Outer<O> implements Repo<Outer<Integer>.Inner>} with
+   *  {@code Inner implements Tag<O>}: a candidate
+   *  {@code Outer<Integer>.Inner} realizes {@code Tag<Integer>}, NOT
+   *  the outer traversal'"'"'s {@code Tag<String>} (from
+   *  {@code Bean extends Outer<String>}). A
+   *  {@code Repo<? extends Tag<String>} member must REJECT. */
+  @Test
+  void h65dOwnerInstantiationGovernsInnerSupertypesRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("bean", "demo.Bean", new String[0])
+        .bean("service", "demo.TagService", new String[] {"bean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<O> implements Repo<Outer<Integer>.Inner> {\n"
+                + "  public class Inner implements Tag<O> {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Bean extends Outer<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the candidate Outer<Integer>.Inner realizes Tag<Integer> —"
+            + " a Tag<String> member rejects");
+  }
+
+  /** H65e (derived, control for CodeRabbit thread 5012686327): the
+   *  complementary bound — a {@code Repo<? extends Tag<Integer>}
+   *  member — ACCEPTS the {@code Outer<Integer>.Inner} candidate
+   *  (Java member substitution through the owner). */
+  @Test
+  void h65eOwnerInstantiationComplementaryBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("bean", "demo.Bean", new String[0])
+        .bean("service", "demo.TagService", new String[] {"bean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<O> implements Repo<Outer<Integer>.Inner> {\n"
+                + "  public class Inner implements Tag<O> {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Bean extends Outer<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<Integer>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("bean", onlyBinding(envelope).path("candidateId").asText(),
+        "the candidate Outer<Integer>.Inner realizes Tag<Integer>");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
