@@ -27,8 +27,9 @@ import org.junit.jupiter.api.io.TempDir;
  * S2-owned cells. {@code h94d}/{@code h94e} discriminate through the
  * candidates row only. Factory-shaped beans (FactoryBean definitions,
  * FactoryBean-returning producers, supplier-registered factory
- * instances) abstain their candidates row at this boundary — S5 owns
- * factory-product observability.
+ * instances) route to the S5 factory-product observability rule
+ * (issue #375) — this lane's fixtures carry none, so its verdicts are
+ * unchanged (the S5 GREEN receipt).
  *
  * <p>The harness sources are read from the SOURCE tree (surefire's
  * working directory is the module basedir), never the copied
@@ -40,18 +41,21 @@ class BootAndCandidateLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  /** The five harness files (S3 widened the S2 trio, issue #373,
-   *  PLAN-373 sanctioned edit): CaptureMain references BindingScanner,
-   *  and the lane's empty-classpath compile fails any harness file not
-   *  in this list — the additions are behavior-neutral at the S2
-   *  boundary (bindings only emit where injection points exist, and no
-   *  S2 fixture declares any). */
+  /** The six harness files (S3 widened the S2 trio, issue #373, and S5
+   *  added FactoryProductRules, issue #375 — the PLAN-373 sanctioned-edit
+   *  precedent): CandidateScanner references BindingScanner and
+   *  FactoryProductRules, and the lane's empty-classpath compile fails
+   *  any harness file not in this list — the additions are
+   *  behavior-neutral for this lane's fixtures (no S2 fixture is
+   *  factory-shaped; verified zero-verdict-change by the PLAN-375
+   *  blast-radius pass). */
   private static final List<Path> HARNESS = List.of(
       Path.of("tools/capture/CaptureMain.java"),
       Path.of("tools/capture/ContainerSurface.java"),
       Path.of("tools/capture/CandidateScanner.java"),
       Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"));
+      Path.of("tools/capture/GenericQualifierMatcher.java"),
+      Path.of("tools/capture/FactoryProductRules.java"));
 
   /** The legacy-only Boot surface (an old Boot without the instance
    *  API): only the static run exists, so the harness's modern LOOKUP

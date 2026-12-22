@@ -23,13 +23,15 @@ import java.util.Set;
  * row keeps that return type as identity (h94e); an abstract definition
  * abstains even when prediction yields a concrete class (h94d).
  *
- * <p>S5 stacking boundary (issue #372): factory-shaped beans — a
- * definition class assignable to {@code FactoryBean}, a producer whose
- * declared return is assignable to {@code FactoryBean}, or a registered
- * singleton instance implementing {@code FactoryBean} — ABSTAIN their
- * candidates row at this boundary. S5 replaces that abstention with the
- * scoped factory-product observability rule; abstention is the safe
- * direction meanwhile.
+ * <p>Factory-shaped beans (issue #375, S5): a definition class
+ * assignable to {@code FactoryBean}, a producer whose declared return is
+ * assignable to it, a producer whose registered singleton implements
+ * it, or a supplier-registered FactoryBean instance — route to
+ * {@code FactoryProductRules.factoryProductRow}, the scoped
+ * observability rule: a row only when the product's identity, scope,
+ * creation, and non-nullness are all observable; abstention otherwise.
+ * The S2/S3 boundary abstentions were replaced by that rule (receipt in
+ * the GREEN_375 commit).
  *
  * <p>The binding pass (loop-2) lives in {@code BindingScanner} (issue
  * #373, S3), which consumes the {@link #scanDetailed} surface — the same
@@ -75,6 +77,17 @@ final class CandidateScanner {
         "getBeanDefinitionNames");
     Class<?> repositoryMarker = ContainerSurface.tryLoad(
         ContainerSurface.REPOSITORY_MARKER);
+    // PLAN-269 CR3 (issue #375): a recorded dependency edge naming a bean
+    // proves that bean's PRODUCT was created (Spring records edges only
+    // through real product-dereference interactions) — one of the two
+    // proven-creation legs of the factory-product observability rule.
+    Set<String> inboundEdges = new LinkedHashSet<>();
+    for (String edgeSource : names) {
+      for (String dep : (String[]) ContainerSurface.invoke(factory,
+          "getDependenciesForBean", edgeSource)) {
+        inboundEdges.add(dep);
+      }
+    }
     for (String name : names) {
       Object definition = ContainerSurface.invoke(factory, "getBeanDefinition", name);
       Object merged = ContainerSurface.mergedDefinition(factory, name, definition);
@@ -94,7 +107,21 @@ final class CandidateScanner {
         continue;
       }
       if (isFactoryShaped(identityDefinition)) {
-        // S5 boundary: factory-product observability is S5's slice.
+        // PLAN-269 CR3 (issue #375): a FactoryBean-created bean is three
+        // different observations (factory instance, factory scope,
+        // product type) — never a loop-2 injection owner, and a
+        // candidates row only through the scoped observability rule.
+        // (An abstract definition is never instantiated, so the
+        // getSingleton-null guard inside covers the isAbstract case
+        // implicitly here.) The row identity is the observed product
+        // type — getType resolves the product for a definition-class
+        // factory.
+        String row = FactoryProductRules.factoryProductRow(factory, name,
+            identityDefinition, type, type, repositoryMarker, packages,
+            inboundEdges);
+        if (row != null) {
+          rows.add(row);
+        }
         continue;
       }
       // The SOURCE identity is recovered BEFORE the gate: a JDK-proxied
@@ -116,9 +143,16 @@ final class CandidateScanner {
         if (productType == null) {
           continue;
         }
-        // S5 boundary: a @Bean method RETURNING a FactoryBean instance
-        // (or declared to return one) makes the bean factory-produced —
-        // the product identity/scope/activeness rule is S5's slice.
+        // CodeRabbit round-10/15 (rebuilt at issue #375): a @Bean method
+        // that RETURNS a FactoryBean instance makes the bean
+        // factory-produced — the product identity comes from getType,
+        // the product scope and activeness from the factory instance
+        // (the singleton), and the CR3 observability rule applies. The
+        // declared return (the FactoryBean class, resolved by
+        // producerIdentityType above) is the row identity — the
+        // joinable producer identity. The REGISTERED INSTANCE also
+        // recognizes a factory declared through a non-FactoryBean
+        // interface, without creating the product.
         Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
             ContainerSurface.FACTORY_BEAN_INTERFACE);
         if (factoryBeanInterface != null) {
@@ -128,21 +162,34 @@ final class CandidateScanner {
               && factoryBeanInterface.isInstance(singletonInstance);
           if (factoryInstanceRecognized
               || factoryBeanInterface.isAssignableFrom(productType)) {
+            String row = FactoryProductRules.factoryProductRow(factory, name,
+                identityDefinition, type, productType, repositoryMarker,
+                packages, inboundEdges);
+            if (row != null) {
+              rows.add(row);
+            }
             continue;
           }
         }
       } else {
         productType = identityType;
-        // S5 boundary: a SUPPLIER-registered instance that is a
-        // FactoryBean (the definition names a non-FactoryBean class)
-        // routes to the factory-product checks — S5's slice.
-        Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
+        // CodeRabbit round-17 (rebuilt at issue #375): a
+        // SUPPLIER-registered instance that is a FactoryBean (definition
+        // names a non-FactoryBean class, no factory method) routes to
+        // the product checks in the candidate pass too.
+        Class<?> supplierFactoryInterface = ContainerSurface.tryLoad(
             ContainerSurface.FACTORY_BEAN_INTERFACE);
-        if (factoryBeanInterface != null) {
+        if (supplierFactoryInterface != null) {
           Object registeredInstance = ContainerSurface.invoke(factory,
               "getSingleton", name);
           if (registeredInstance != null
-              && factoryBeanInterface.isInstance(registeredInstance)) {
+              && supplierFactoryInterface.isInstance(registeredInstance)) {
+            String row = FactoryProductRules.factoryProductRow(factory, name,
+                identityDefinition, type, productType, repositoryMarker,
+                packages, inboundEdges);
+            if (row != null) {
+              rows.add(row);
+            }
             continue;
           }
         }
@@ -240,9 +287,9 @@ final class CandidateScanner {
 
   /** True when the definition's bean class is a {@code FactoryBean}
    *  (the interface is loaded reflectively; absent = inert = not
-   *  factory-shaped). Package-private at S3 (issue #373):
-   *  {@code BindingScanner}'s factory-shaped BOUND-target abstention
-   *  imports it. */
+   *  factory-shaped). Package-private since S3 (issue #373):
+   *  {@code BindingScanner} and {@code FactoryProductRules} import it —
+   *  never a second shape test. */
   static boolean isFactoryShaped(Object definition) throws Exception {
     Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
         ContainerSurface.FACTORY_BEAN_INTERFACE);
@@ -450,8 +497,11 @@ final class CandidateScanner {
   }
 
   /** One candidates row, or null when the identity is ambiguous
-   *  (abstain). */
-  private static String candidateRow(Object factory, String name,
+   *  (abstain). Package-private since S5 (issue #375):
+   *  {@code FactoryProductRules.factoryProductRow} emits through this
+   *  builder — never a second row implementation (the S3
+   *  visibility-only widening receipt class). */
+  static String candidateRow(Object factory, String name,
       Class<?> identityType, Object definition, Class<?> repositoryMarker,
       Set<String> packages, boolean active) throws Exception {
     String factoryMethod = ContainerSurface.text(
