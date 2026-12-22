@@ -361,6 +361,8 @@ class FactoryProductLaneTest {
             + " sibling survives");
     assertEquals("repoB",
         onlyBinding(nonSingletonLeg.envelope()).path("injectionMember").asText());
+    assertEquals(0, nonSingletonLeg.run().getBeanCalls(),
+        "the abstaining boot never probes getBean either");
   }
 
   /** H70: the binding pass classifies @Bean-FactoryBean targets — a
@@ -973,7 +975,7 @@ class FactoryProductLaneTest {
   @Test
   void h94hProducerKeyingIgnoresConfigClassSiblings() throws Exception {
     CaptureOutcome outcome = capture(harnessFixture()
-        .bean("config", "demo.Config", new String[0])
+        .bean("config", "demo.Config", new String[] {"repo"})
         .notInstantiated("configTwo", "demo.Config")
         .staticProducer("widgetA", "demo.Widget", "make", "demo.Config",
             new String[] {"repo"})
@@ -986,14 +988,18 @@ class FactoryProductLaneTest {
                 + "  @Autowired Repo repo;\n"
                 + "}\n",
             "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class Config {\n"
+                + "  @Autowired Repo configRepo;\n"
                 + "  public static Widget make() { return new Widget(); }\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(1, outcome.envelope().path("resolvedBindings").size(),
-        "the producer's product-class key is complete (1/1) — its binding"
-            + " emits; the lazy Config sibling is a partial observation of"
-            + " the CONFIG class only");
+        "BOTH legs pin: the producer's product-class key is complete"
+            + " (1/1) so its binding emits (corpus keying would abstain it"
+            + " — 0 rows), AND the Config class is a partial observation"
+            + " (2 defined > 1 active) so its own configRepo binding"
+            + " abstains (a missing guard would emit it — 2 rows)");
     assertEquals("demo.Widget",
         onlyBinding(outcome.envelope()).path("injectionOwner").asText());
     assertEquals(0, outcome.run().getBeanCalls());

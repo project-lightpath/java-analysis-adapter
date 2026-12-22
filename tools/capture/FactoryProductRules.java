@@ -215,12 +215,13 @@ final class FactoryProductRules {
 
   /**
    * The binding-pass observability arm for a factory-produced BOUND
-   * target. The binding edge itself proves the product was created (an
-   * edge is recorded only through a product-dereference interaction —
-   * the #315 {@code &name} dereference caveat is resolved by the cache
-   * read below), so the observable checks are the factory singleton's
-   * existence, the product's singleton semantics, and the non-null
-   * cached product.
+   * target. The binding edge is the PROVEN-CREATION leg (an edge is
+   * recorded only through a product-dereference interaction) — NOT
+   * proof of a non-null product: an edge can be a
+   * {@code getBean("&name")} factory dereference, which the non-creating
+   * cache read below resolves (the #315 residual; tracker #287/#297).
+   * The observable checks are the factory singleton's existence, the
+   * product's singleton semantics, and the non-null cached product.
    */
   static boolean factoryTargetObservable(Object factory, String bound)
       throws Exception {

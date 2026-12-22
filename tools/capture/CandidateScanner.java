@@ -80,10 +80,10 @@ final class CandidateScanner {
     // PLAN-269 CR3 (issue #375): a recorded dependency edge naming a bean
     // is the PROVEN-CREATION leg of the factory-product observability
     // rule — Spring records edges only through product-dereference
-    // interactions, each of which fully creates the product first. The
-    // leg is not proof of a NON-NULL product: an edge can be a
-    // getBean("&name") factory dereference (the #315 residual), which
-    // the non-creating cache read inside factoryProductRow resolves.
+    // interactions. The leg is not proof of a NON-NULL product: an edge
+    // can be a getBean("&name") factory dereference (the #315 residual),
+    // which the non-creating cache read inside factoryProductRow
+    // resolves.
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
       for (String dep : (String[]) ContainerSurface.invoke(factory,

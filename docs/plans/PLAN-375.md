@@ -434,3 +434,17 @@ candidates-empty assertion does not port and is NOT copied.
     (corpus-identical, safe direction); all boundary probes safe; the
     mini hunk sound (all five sites, no behavior change for public
     classes); BothPasses cells assert both passes; D2/F5 untouched.
+- Chained synthesis pass (2026-12-22): all nine round-1 fixes verified
+  landed; four MINOR residuals + one INFO folded in the same commit —
+  the third sibling site of the edge-proves-creation prose
+  (factoryTargetObservable javadoc), the self-contradictory
+  "fully creates the product first" clause in the CandidateScanner
+  comment, the factoryBeanProductNotCached javadoc (the mode's own
+  dependency array is INERT — the cell's consumer bean is the real edge
+  supplier), h94h strengthened to pin BOTH legs (the Config source
+  gains @Autowired configRepo so a missing Config abstention would emit
+  a second row), and h30's abstaining boot gains the getBeanCalls
+  assertion. Probes receipted: cache-gate removal flips h29g
+  (1 failure observed); lazy-check removal leaves h59 green (the
+  defense-in-depth receipt). Verdict GO conditional on the full gate
+  re-run (below).

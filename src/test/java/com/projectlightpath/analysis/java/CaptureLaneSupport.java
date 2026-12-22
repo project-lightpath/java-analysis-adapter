@@ -248,12 +248,12 @@ final class CaptureLaneSupport {
     }
 
     /** A factory-shaped bean with an INBOUND edge that never dereferenced
-     *  the product. The row's self-edge puts the name in the global
-     *  referenced set, but the dispatch FORCES {@code productCreated}
-     *  false for this mode — the row expresses the &-dereference reading
-     *  of an edge (the factory, not the product, was obtained), so the
-     *  product cache stays empty and capture must abstain without
-     *  probing. */
+     *  the product (the {@code getBean("&name")} shape). The mode FORCES
+     *  {@code productCreated} false — the row's own dependency array is
+     *  INERT for this mode (the dispatch ignores it; the mini registers
+     *  empty deps), so the CELL supplies a second, ordinary bean whose
+     *  dependency edge is the real inbound edge while the product cache
+     *  stays empty and capture must abstain without probing. */
     Fixture factoryBeanProductNotCached(String name, String factoryInstanceClass,
         String productType, boolean instantiated) {
       Object[] row = {name, productType, new String[] {name}, "factoryNoProduct",
