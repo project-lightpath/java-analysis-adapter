@@ -240,3 +240,19 @@ beans and emit — probe receipts at EVIDENCE).
     h64d re-receipted (pins the null-resolution reject; the direction
     guard is pinned by h64a), h64j's parameterized-component claim
     struck as unpinned, h90 fixture's dead UserRepo source dropped.
+  - Synthesis pass (chained, 2026-12-21): finding 1 (dedupe conflict on
+    arrayComponentsCompatible PR1 reachability) — the tree carries the
+    CORRECT receipt (PR1-reachable, pinned by PR2's h49/h49b);
+    area-2's "PR1-dead" wording existed only in the review report.
+    Finding 2 (MAJOR, mixed owner-qualified/raw form accepted — a
+    false-DEFINITE candidate): RED f8e69729 (h64m fails 0-vs-1),
+    GREEN — the h65 raw-equal branch abstains owner-qualified declared
+    types; a real Spring probe is the receipted residual. Finding 3
+    (BindingScanner class-header javadoc stale) and 4 (h64j code/test
+    comment mismatch) — fixed comment-only. Finding 5 (genericArgumentsOf
+    drops supertype OWNER arguments — `Inner extends Repo<T>` inside
+    `Outer<T>` walked through `Outer<String>.Inner` loses T→String and
+    abstains): FALSE-ABSTENTION residual, the safe direction; receipted
+    here, not fixed (fixing means seeding owner arguments into the BFS
+    — a behavior expansion out of PR1 scope; no corpus cell covers the
+    shape).

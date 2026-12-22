@@ -42,10 +42,12 @@ import java.util.Set;
  * definition (S2's {@code ContainerSurface.mergedDefinition}) — never a
  * second merge path.
  *
- * <p>Interim Rule E seam (issue #373): {@code emitBinding} calls
- * {@code GenericQualifierMatcher.compatible(...)}; S4 replaces the body.
- * The bare type-variable abstention below is a member-shape rule of THIS
- * pass and stays.
+ * <p>Rule E seam (issues #373/#374): {@code emitBinding} calls
+ * {@code GenericQualifierMatcher.compatible(...)}, whose body S4
+ * REPLACED — parameterized members are verified against the bound
+ * bean's generic instantiation; raw/erased members pass; a bare
+ * type-variable member passes the seam and abstains through the
+ * member-shape rule of THIS pass, which stays regardless of the body.
  *
  * <p>S5 stacking boundary (declared abstention): a factory-shaped BOUND
  * target — the definition's bean class assignable to {@code FactoryBean},

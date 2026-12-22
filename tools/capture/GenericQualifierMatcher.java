@@ -250,7 +250,16 @@ final class GenericQualifierMatcher {
       // (PR #315 round-12: Spring compares nested arguments
       // invariantly — an assignable-but-unequal subclass like OrderList
       // under List<User> is a mismatch; the raw List component control
-      // still matches exactly). h65.
+      // still matches exactly). h65. EXCEPT an owner-qualified declared
+      // type (Outer<String>.Inner) against a raw inner Class
+      // (Outer.Inner): the raw class carries no owner and the corpus
+      // raw-equal probe never covered owner-qualified shapes —
+      // compatibility cannot be ESTABLISHED, so the mixed owner form
+      // abstains (synthesis finding 2; a real Spring probe is the
+      // residual). h64m.
+      if (((ParameterizedType) declared).getOwnerType() != null) {
+        return false;
+      }
       Class<?> declaredRaw = (Class<?>) ((ParameterizedType) declared).getRawType();
       return declaredRaw.equals(resolvedBean);
     }
@@ -687,8 +696,10 @@ final class GenericQualifierMatcher {
       // PR #315 round-2 review (h64j): a component that resolved to a
       // CLASS rebuilds as the runtime array class — the bound side
       // carries String[].class, and a GenericArrayType wrapper never
-      // equals it. Parameterized components (List<String>[]) keep the
-      // GenericArrayType representation.
+      // equals it. (The parameterized-component half of the corpus
+      // claim — List<String>[] components keep the GenericArrayType
+      // representation — is corpus behavior left UNPINNED at PR1;
+      // only the Class-rebuild half is discriminated, h64j.)
       if (substitutedComponent instanceof Class) {
         return java.lang.reflect.Array
             .newInstance((Class<?>) substitutedComponent, 0).getClass();
