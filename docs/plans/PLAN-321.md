@@ -3263,9 +3263,13 @@ receipt's own family).
 
 1. MUST (§29.3): the TRI-STATE mapping split — abstainOf ⇒
    CYCLIC (the undeterminable state, fail-closed); noneOf ⇒
-   NOT-CYCLIC (a noneOf qualified name is provably not the
-   occurrence declaration — the occurrence IS a walked source;
-   the classpath-qualified back edge keeps its verdict); hit ⇒
+   NOT-CYCLIC **AMENDED (R15-2, thread 5010190269): a noneOf
+   miss does NOT prove non-cyclic identity until the spelling
+   is also ruled out RELATIVE TO THE OCCURRENCE'S PACKAGE —
+   the noneOf arm re-resolves with the occurrence's package
+   prefix (the package-relative retry, §31.2) before any
+   not-cyclic verdict; the classpath-qualified back edge
+   keeps its verdict**; hit ⇒
    samePhysicalFile ∧ declarationStart == occurrenceStart ?
    CYCLIC : NOT-CYCLIC. The classpath control cell added (the
    same-file superclass extending a qualified BINARY name —
@@ -3995,3 +3999,137 @@ MINOR FOLDS (round-2 nits):
 ROUND-3 CONFIDENCE: ~91% (adversarial review, 2026-12-22). The
 plan §33.1-33.12 is the SPEC OF RECORD; implementation may begin
 with RED_cr17_01 per §33.9.
+
+### 33.13 The coverage map (coderabbit-review-loop skill, requirement | location | probe/evidence | observed result)
+
+Columns: requirement | code location | probe or evidence |
+observed result (filled after implementation, before push; a
+probe name with no observed output is blank). "I" = the Issue
+field, "P" = the Prompt-for-AI-agents field of each thread.
+
+R17-1 (5011238084):
+- I/P "detect escapes comment stripping would remove" |
+  TextLayer09 containsUnicodeEscapedAnnotationHead (new
+  comment-aware masker view) | RED cell a (\\u000a in //
+  comment, wrapper activated, row declines) | ______
+- P "preserve the string/char literal exemption" | same view,
+  literal interiors masked | RED cell b (in-literal escape,
+  no decline) | ______
+- P "keep the wrapper argument from becoming a class-level
+  Path value" | trust ladder ordering (sentinel fires before
+  ladder) | RED cell a asserts reason, not /leak | ______
+- A1 boundary probes: comment-quote, comment-apostrophe,
+  `"""`-in-comment, `\\uu0041`, `\\\\u000a` | masker states |
+  5 cells | ______
+- sibling sites enumerated (wrapper guards keep stripped view;
+  migration-scope: TextLayer16:188, JavacFrameworkQualifier
+  Families:60-61, TextLayer18:131-133, Universe:4497-4500) |
+  §33.10/33.12 receipts | enumerated (fact-cited) | ______
+
+R17-2 (5011238089):
+- I/P "validate the immediate superclass edge before the
+  direct-member clear" | Suppliers shared validator before
+  :1722-1735 arm (and the :127-157 T-5 mirror) | RED cell a
+  (final other.Base + private member -> retained) | ______
+- P "keep validation separate from inherited-member
+  enumeration" | validator is a distinct predicate, both arms
+  call it | code review + RED cell a runs with memberTypes
+  non-empty | ______
+- P "preserve private-member hiding when the edge is valid" |
+  same arm behavior on valid edges | RED cell b (public member,
+  clear preserved) | ______
+- A3 probes: binary superclass (extends Thread) CONTROL clear;
+  non-sealed-no-extends fail-closed; inProgress cycle pinning
+  cell | 3 cells | ______
+
+R17-3 (5011238093):
+- I/P "sealed superclass permits + subclass modifiers before
+  clear; same in prefixHierarchyKindResolving" | shared
+  validator (permits predicate reused from
+  sealedPermitsOccurrence/edgeKindPermitsAdmit) | RED cells a
+  (not-permitted -> retained), c (non-sealed-of-sealed clear
+  when permitted) | ______
+- P "preserve the clear for a permitted, final, member-free
+  subclass" | the empty-inherited arm | RED cell b (permitted
+  final member-free -> clear) | ______
+- A3(ii)/A6 scope: source-resolved only; same-CU admission
+  (JLS 8.1.1.2); same-CU-omitted-permits cell; permits-on-
+  non-sealed cell | 2 cells + receipt | ______
+
+R17-4 (5011238098):
+- I/P "retain supplier-UNKNOWN for non-sealed without a valid
+  sealed direct supertype, before the clear; both static-import
+  and type-on-demand callers via the shared helper" | the
+  modifier check in the shared validator; all FOUR call sites
+  (Suppliers:1240/:1340, Universe:1318/:1375) | RED cell (the
+  bot fixture) + four-lane assertions | ______
+- P "preserve plain Child extends Base" | modifier check
+  no-ops without modifiers | CONTROL cell | ______
+
+R17-5 (5011238104):
+- I/P "compatibleSuperclassKind(typeKind(resolved),
+  typeKind(backEdge.resolved())) before accepting the resolved
+  edge" | Universe:4526-4583 qualified arm | RED cell a
+  (A extends p.B, B extends p.Face -> UNPROVABLE, was
+  SHADOWED) | ______
+- P "same validation in the package-relative retry" |
+  Universe:4543-4568 | RED cell d | ______
+- P "preserve compatible class and interface cases" |
+  reject/return-true semantics (A2) | CONTROL cells b, c |
+  ______
+- A2 mixed-clause probe (incompatible qualified + compatible
+  simple) | the §32 hoist composition | RED cell e | ______
+
+R17-6 (5011238109):
+- I "either decode (expect /api/a@b) or decline with the
+  reason + abstention marker" | DEFAULT (owner-overridable):
+  DECLINE via containsUnicodeEscapeInLiteral on the
+  wildcard-bound trust ladder (A4) | RED cell a (6q rebuilt:
+  no route + unicode_escaped_annotation_head:Path + marker) |
+  ______
+- P "preserve masked-literal design unless declining" |
+  the second view is additive; the sentinel unchanged |
+  RED cell b (canonical-bound control unchanged) | ______
+- A4 probes: value first/last char, unrelated literal
+  (scoping), char-literal form, text-block form; A7 explicit-
+  import row (no decline) | 5 cells | ______
+- blast radius receipt (grammar-neutral over-decline) |
+  §33.11 A4 | receipted (fact-cited) | ______
+
+R17-7 (threadless nitpick, cr-comment e07440504b2a4c676fd1abba):
+- P "sentinel accepts each escaped-code spelling, rejects the
+  string-literal control" | sentinel layer (out-of-literal
+  cells) + row/trust-ladder layer (in-literal decline per A5
+  naming) | 4 cells upgraded, layer-specific assertions |
+  ______
+- P "trust/evidence result null with the
+  unicode_escaped_annotation_head:Path reason" | 4 cells
+  (6p/6r/6s/6t) | reason assertions | ______
+- P "keep the existing route assertions" | isEmpty stays |
+  unchanged assertions | ______
+- mutation probe (sentinel commented out) — EMPIRICAL, run at
+  GREEN; disposition recorded with run output; class-level
+  mint vector (round-3 correction) | ______
+
+Legacy threads (dispositions, not new requirements):
+- 4995032527 / 4995385584 / 5001444513 / 5001444541 —
+  fixed+replied in prior rounds; re-derive check at the next
+  bot pass (skill: persisted findings re-derived from current
+  code).
+- 5005389846 — owner receipt; answered per §33.8(c) with the
+  migration-issue link at push time.
+- 5010190269 — §29.5 rule text AMENDED this commit (the
+  noneOf arm now names the package-relative retry); reply
+  quotes the docs hash.
+
+### 33.14 Pre-push review topology (skill mandate)
+
+Post-implementation, before push: PARALLEL area subagents over
+the CUMULATIVE PR diff, fresh context, narrow charters, raw
+findings only — (i) implementation-vs-plan conformance, (ii)
+finding-grounded fresh-eyes (both fields, never the plan),
+(iii) risk lenses (test hygiene, stale/overclaiming prose,
+pattern-matching complexity) — then ONE chained synthesis
+subagent over the union + fix shapes (second-order
+interactions). Loop until no actionable items and per-finding
+confidence >90%.
