@@ -3351,3 +3351,76 @@ other.Base; import p.Holder.*; + the canonical wildcard + a simple
 PROVEN_CANONICAL). Controls: the non-final member-free superclass
 cells unchanged (the Q10 family); the edge-gate cells (the B1
 family) unchanged; the suite as the flip oracle.
+
+## 31. The CodeRabbit ROUND 15 on PR #367 — the four-finding resolution plan (at e545b6ac)
+
+### 31.1 R15-1 (thread 5009969255 — the escape sentinel widened)
+
+SPEC (verbatim): "Adding only \u0028 does not cover these spellings.
+Decline the row on any Unicode escape in the masked view ... Update
+the Javadoc to state that any Unicode escape outside literals and
+comments declines the row. Add regression fixtures for \u0028 before
+the nested annotation, \u0020 before (, and \u0057 in the wrapper
+name. Each fixture should decline. Keep the literal ( case and
+escapes inside string literals and comments unchanged."
+
+FIX: the bot's exact one-line diff — the sentinel pattern becomes
+`\\u++[0-9A-Fa-f]{4}` (ANY Unicode escape in the masked view);
+the javadoc updated; the three fixtures added; the 6q control and
+the literal-`(` cells unchanged.
+
+### 31.2 R15-2 (thread 5010190269 — the package-relative qualified back edge)
+
+SPEC (verbatim): "The rule treats a qualified back-edge lookup miss
+as proof that the spelling is not the occurrence. That proof does
+not hold when the spelling is relative to the occurrence's
+package ... Require that a qualified back-edge miss does not
+establish non-cyclic identity until the package-relative spelling
+is also ruled out. Either resolve the spelling against the
+occurrence's package as well as canonically, or abstain. Keep the
+classpath-qualified control verdict unchanged. Update the rule in
+PLAN-321."
+
+FIX: the noneOf arm gains the PACKAGE-RELATIVE retry — a noneOf
+qualified spelling is re-resolved with the occurrence file's
+package prefix (p.Outer.A for Outer.A in package p); the retry's
+tri-state maps through the same identity discipline (abstain ⇒
+cyclic, hit ⇒ the identity comparison, noneOf ⇒ the classpath
+not-cyclic). The PLAN §29.3 rule text updated.
+
+### 31.3 R15-3 (thread 5010190278 — the imported superclass's accessibility)
+
+SPEC (verbatim): "Test the superclass before the inherited-member
+lookup in onDemandSupplierPresent. If it is not public and not in
+the importing package, record supplier-UNKNOWN ... Preserve the
+existing result for accessible superclasses, including public,
+non-final superclasses with no matching members."
+
+FIX: the superclass accessibility check (prefixAccessibleToImporter
+on the RESOLVED SUPERCLASS — the P-k22 discipline, the round-11
+identity-selected form) placed BEFORE the final gate and the
+inherited-member lookup; an inaccessible superclass ⇒ TRUE (the
+supplier-UNKNOWN reason rides).
+
+### 31.4 R15-4 (thread 5010190287 — the supplier edge KIND validation)
+
+SPEC (verbatim): "Validate the supplier's resolved edge kind before
+accepting its clear result. Cover both supplier calls (Universe
+:1318-1319 and :1375-1376). Preserve continuation for a
+member-free, kind-compatible superclass."
+
+FIX: the extends target's KIND validated in onDemandSupplierPresent
+(the resolved superclass's declaration kind — an INTERFACE target
+is a compile error for a class extends clause, javac: "no interface
+expected here" — the supplier records TRUE, the reason rides).
+Both Universe call paths route through the one helper — one gate
+covers both. The kind read: declaringKind/typeKind on the resolved
+declaration (the existing kind machinery).
+
+### 31.5 Execution order (TDD)
+
+1. RED: the four cells — RED at e545b6ac.
+2. GREEN: the widened sentinel; the package-relative retry; the
+   accessibility gate; the kind gate. The plan rule text updated.
+3. Gates, push, four inline replies (≥65 s apart),
+   @coderabbitai full review, the watch re-armed.
