@@ -93,11 +93,100 @@ final class PermitsTypeDeclarations {
         // No balanced body: the regex's own skip semantics.
         continue;
       }
+      if (!kindSpelledAt(maskedSource, start,
+          sourceKindSpelling(factsOfType.kind()))) {
+        // SYNTHESIZED, not declared: under a 25+ runtime JVM javac wraps
+        // a compact-shaped source in an implicit class named after the
+        // in-memory unit (probe Item2Probe3: tree [0..77) — a real
+        // extent under jvm 27, NOPOS under 25), which would pass the
+        // containment guard as a superset and pollute the
+        // containing-chain rendering (the j11e lane failure). A real
+        // declaration ALWAYS spells its kind keyword at its computed
+        // start (unicode-escape-folded, JLS 3.3); a synthesized wrapper
+        // never does. The java25-lane compact-unit pass (item 6) must
+        // revisit this filter with the file-named unit.
+        continue;
+      }
       out.add(new SourceMetadataScannerState.TypeInfo(
           kindOf(factsOfType.kind()), factsOfType.simpleName(), start,
           (int) treeEnd - 1));
     }
     return List.copyOf(out);
+  }
+
+  /** The kind keyword spelling the source must show at the start. */
+  private static String sourceKindSpelling(Tree.Kind kind) {
+    return switch (kind) {
+      // The computed start points AT the 'i' of "interface" for
+      // @interface (the ModifiersTree extent ends after the '@').
+      case INTERFACE, ANNOTATION_TYPE -> "interface";
+      default -> kindOf(kind);
+    };
+  }
+
+  /**
+   * Whether the kind keyword is spelled at {@code start} in the masked
+   * source, folding unicode escapes per JLS 3.3 (escape translation
+   * happens before tokenization, so {@code \\u0063lass} IS a class
+   * keyword). A bounded lexical fold of a known token — never a syntax
+   * parse.
+   */
+  private static boolean kindSpelledAt(
+      String maskedSource, int start, String keyword) {
+    if (keyword.isEmpty()) {
+      return false;
+    }
+    int position = start;
+    for (int index = 0; index < keyword.length(); index++) {
+      if (position >= maskedSource.length()) {
+        return false;
+      }
+      char expected = keyword.charAt(index);
+      char actual = maskedSource.charAt(position);
+      int consumed = 1;
+      if (actual == '\\') {
+        int[] folded = foldUnicodeEscape(maskedSource, position);
+        if (folded == null) {
+          return false;
+        }
+        actual = (char) folded[0];
+        consumed = folded[1];
+      }
+      if (actual != expected) {
+        return false;
+      }
+      position += consumed;
+    }
+    return true;
+  }
+
+  /**
+   * Folds one unicode escape at {@code position}: backslash, one or
+   * more {@code u}s, then exactly four hex digits (JLS 3.3). Returns
+   * {@code {value, consumed}} or null when malformed.
+   */
+  private static int[] foldUnicodeEscape(String maskedSource, int position) {
+    int cursor = position + 1;
+    int us = 0;
+    while (cursor < maskedSource.length()
+        && (maskedSource.charAt(cursor) == 'u'
+            || maskedSource.charAt(cursor) == 'U')
+        && us < 8) {
+      cursor++;
+      us++;
+    }
+    if (us == 0 || cursor + 4 > maskedSource.length()) {
+      return null;
+    }
+    int value = 0;
+    for (int digit = 0; digit < 4; digit++) {
+      int hex = Character.digit(maskedSource.charAt(cursor + digit), 16);
+      if (hex < 0) {
+        return null;
+      }
+      value = (value << 4) | hex;
+    }
+    return new int[] {value, cursor + 4 - position};
   }
 
   private static String kindOf(Tree.Kind kind) {

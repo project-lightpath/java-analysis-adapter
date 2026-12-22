@@ -129,6 +129,17 @@ class PermitsTypeDeclarationsTest {
   }
 
   @Test
+  void unicodeEscapedInteriorKeywordLetterStillFolds() {
+    // The fold's interior-escape shape (JLS 3.3): the escape may sit
+    // anywhere in the keyword — boundary probe for kindSpelledAt.
+    String raw = "cla\\u0073s V { }";
+    String masked = masked(raw);
+    assertTrue(textLayer(masked).isEmpty());
+    assertEquals(List.of(type("class", "V", 0, 15)),
+        PermitsTypeDeclarations.of(raw, masked, false));
+  }
+
+  @Test
   void commentedOutDeclarationIsInvisibleOnBothLayers() {
     // Through the PRODUCTION chain the comment is stripped before the
     // regex runs, so the text layer does not see the ghost either — the
