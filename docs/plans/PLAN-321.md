@@ -4247,6 +4247,49 @@ for this."
 3. Gates, the pre-push topology (fan-out + synthesis), the
    coverage-map fill, push, replies.
 
+#### 34.6 The verification-sweep amendments (A16)
+
+1. R18-1: the wildcard-bound predicate is the entryDecline idiom
+   (WildcardBindingResolution :624-631) — BOTH halves: the
+   simple-occurrence presence AND the canonical FQN's package
+   prefix in the on-demand import packages. The helpers exist
+   (SourceMetadataScanner.onDemandImportPackages /
+   WildcardBindingResolution.onDemandImportedPackages). One
+   helper change covers both callers (the trust lane and the
+   evidence twin). The hoisted SENTINEL's binding-independent
+   scope stays (its stated whole-row rationale is deliberate);
+   the in-literal javadoc's "wildcard-bound" claim becomes TRUE
+   of the code.
+2. R18-2: the verification found a WORSE sibling — a PLAIN
+   (modifier-less) prefix implementing a sealed interface is
+   javac-REJECTED ("sealed, non-sealed or final modifiers
+   expected") but the !sealedSuperclass branch returns TRUE — a
+   false DEFINITE over an error-typed hierarchy (the primary
+   bug class). The full fix: resolve the implements-clause
+   names via the implements-context consult, then for each
+   sealed resolved superinterface run the same permits admission
+   as the superclass path; the non-sealed prefix clears when ANY
+   sealed direct supertype admits it; the modifier-less prefix
+   is rejected when ANY sealed direct supertype exists; UNKNOWN
+   when a superinterface cannot be resolved or decided. The
+   AGENTS implements-clause residual does NOT cover this cell
+   (it scopes the inherited-member enumeration, and the
+   supplier-lane's own receipt covers only the no-extends
+   shape).
+3. R18-3: the fix is a package-private same-CU tri-state consult
+   on WildcardBindingUniverse (resolveSameCompilationUnitUnique
+   wrapper answering hit/noneOf/reject): directMemberEdgeValid
+   exempts ONLY a genuine miss (no same-CU declaration — the
+   extends Thread control); a same-CU REJECT (final, kind,
+   duplicates) retains; the other abstention causes map RETAIN
+   per the sweep's cause map (cycles, malformed imports,
+   ambiguous namesakes, health gates — the conservative
+   direction, each receipted).
+4. R18-4: expose the scanner from seamBinary (a small record or
+   overload); the 4-arg package-private fullUniverseTypeFile
+   overload is directly callable from the test; add the
+   no-classfile noneOf control via the plain seam helper.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
