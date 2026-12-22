@@ -1,0 +1,542 @@
+package com.projectlightpath.analysis.java;
+
+import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.ParameterizedTypeTree;
+import com.sun.source.tree.Tree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.Trees;
+import java.io.IOException;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.lang.model.element.Modifier;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
+
+/**
+ * The #368 item-1 parse-only permits AST index (PLAN-368 §4): ONE
+ * {@code JavacTask.parse()} pass over a source string derives every
+ * syntax fact the permits-family migration consumes — kind, simple and
+ * binary names, modifier flags (sealed / non-sealed structurally, never
+ * textually), clause names with spellings and spans, the permits
+ * entries with their malformed flags, and the per-type parse-error
+ * attribution.
+ *
+ * <p>PARSE-ONLY DISCIPLINE (the 2026-12-18 owner ruling's HARD
+ * requirement): this class invokes {@code task.parse()} and NEVER
+ * {@code task.analyze()}. Parse is robust and compile-insensitive — the
+ * right mechanism for gates and admission decisions; the mint channel
+ * stays textual-authoritative and is untouched by this index.
+ *
+ * <p>ERROR ATTRIBUTION (PLAN-368 §4, the round-3 receipt): a type's
+ * header window runs from the declaration start to the end of its
+ * header (the {@code clauseEnd} discipline), NOT the
+ * {@code SourcePositions} tree extent — for {@code class U extends B)
+ * \{} javac reports the error at position 17, exactly AT the extends
+ * extent boundary {@code [16..17]} but inside the window
+ * {@code [0..19)}. A parse-error position inside the window makes the
+ * type's clause reads malformed; an unrelated error elsewhere in the
+ * unit (a broken method body) never poisons the read — the current
+ * entry-local semantics, preserved.
+ *
+ * <p>MALFORMED PERMITS: javac recovery yields permits entries whose
+ * source span is EMPTY ({@code permits \{\}} and the {@code A,,B} hole
+ * both parse as a zero-width identifier — receipt: spelling empty at
+ * span {@code [27..27]}). An entry is malformed iff its span is empty,
+ * its identifier name is empty, or recovery produced a non-identifier
+ * ({@code ErroneousTree}) entry.
+ *
+ * <p>COMPACT UNITS (ruling R1): parsing runs under the lane JVM; under
+ * JDK 17 a compact unit parses as ERRONEOUS top-level trees and
+ * {@link #parse} still returns what recovery produced — compact-unit
+ * shapes ride the java25-lane discipline, mirroring the coverage lane's
+ * two-invocation design.
+ */
+final class PermitsAstIndex {
+
+  enum Nesting { TOP_LEVEL, MEMBER, LOCAL }
+
+  /** A half-open source span {@code [start, end)}. */
+  record Span(long start, long end) {}
+
+  /**
+   * One permits entry: whether it is a simple identifier or a qualified
+   * member select, its rendered spelling and dotted form (identical for
+   * source-level names), its source span, and whether recovery marked
+   * it malformed.
+   */
+  record PermitsEntry(
+      boolean simple, String spelling, String dottedForm, long start,
+      long end, boolean malformed) {}
+
+  /**
+   * One extends/implements clause entry (the #368 item-4 shape, modeled
+   * on {@link PermitsEntry}): the CLEAN NAME — type-use annotations and
+   * generic arguments stripped by TREE DESCENT, never by string surgery
+   * (probe receipts, pinned Temurin 17.0.21.1+2: an annotated
+   * supertype parses as {@code AnnotatedTypeTree} wrapping the
+   * identifier, a generic one as {@code ParameterizedTypeTree} carrying
+   * it as the type, and an annotation on the QUALIFIER renders into the
+   * {@code MemberSelectTree} slice, so the qualified spelling is
+   * rebuilt from the tree parts; a unicode-escaped name is the JLS 3.3
+   * folded {@code IdentifierTree} name) — plus its source span and
+   * whether the name was extractable at all (recovered
+   * {@code ErroneousTree}/empty entries are not: they read as the
+   * classpath shape the sibling gates already ignore, the #264
+   * sibling-side residual).
+   */
+  record SupertypeEntry(
+      boolean simple, String spelling, String dottedForm, long start,
+      long end, boolean extractable) {}
+
+  /**
+   * The parsed facts of one class-like declaration, in document order.
+   * {@code modifiersEnd} is the ModifiersTree extent end (NOPOS {@code -1}
+   * exactly when the declaration has no modifiers/annotations; for
+   * {@code @interface} it ends right after the {@code '@'} — the
+   * item-2 probe receipts), and {@code treeEnd} is the ClassTree extent
+   * end (the character before it is the body's closing brace for every
+   * complete declaration). {@code locallyEnclosed} (item 4) is true
+   * when the declaration itself or any enclosing class parses as LOCAL
+   * nesting (a local class has no canonical name, JLS 6.7 — the
+   * textual containment-walk counterpart); the entry lists are the
+   * clean-name supertype clause entries the sibling machinery matches.
+   */
+  record TypeFacts(
+      Tree.Kind kind, String simpleName, String binaryName,
+      Nesting nesting, java.util.Set<Modifier> flags,
+      boolean sealed, boolean nonSealed,
+      String extendsClause, List<String> implementsClause,
+      List<PermitsEntry> permits, Span headerWindow,
+      int parseErrorsInHeader, long modifiersEnd, long treeEnd,
+      boolean locallyEnclosed,
+      List<SupertypeEntry> extendsEntries,
+      List<SupertypeEntry> implementsEntries,
+      String dottedName) {}
+
+  /** The parsed facts of one compilation unit. */
+  record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
+
+  private PermitsAstIndex() {}
+
+  /**
+   * Parses one source string (a whole compilation unit). Never returns
+   * null; a source javac cannot make usable trees of yields
+   * {@code parseFailed} rather than silently empty facts (the
+   * incomplete-scan-visibility rule).
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  static UnitFacts parse(String source) {
+    return parse(source, "PermitsAstIndex");
+  }
+
+  /**
+   * Parses one source string with the in-memory unit named after the
+   * FILE it came from (the #368 item-6 phantom-wrapper defect fix):
+   * under a 25+ JVM javac synthesizes the compact-unit implicit class
+   * NAMED AFTER THE UNIT — with the pre-item-6 fixed name every such
+   * wrapper was a phantom {@code class PermitsAstIndex} (the item-2
+   * j11e receipt); named after the file, the wrapper is identifiable
+   * and the permits facts of the members it carries (probe receipts,
+   * pinned Temurin 25.0.5.1+2: wrapper {@code [CLASS, file-named,
+   * final, TOP_LEVEL, NOPOS extent]}, members as {@code MEMBER} trees
+   * with their own permits entries).
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  static UnitFacts parse(String source, String unitName) {
+    try {
+      return parseUnit(source, unitName);
+    } catch (IOException | RuntimeException parseFailure) {
+      // Fail-closed: a throwing parse is parseFailed, never silent.
+      // RuntimeException included deliberately (the AdvisoryJavacPartitioner
+      // containment discipline): javac's recovery can throw on pathological
+      // input, and the whole unit must degrade, not the scan.
+      return new UnitFacts(List.of(), true);
+    }
+  }
+
+  private static UnitFacts parseUnit(String source, String unitName)
+      throws IOException {
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    DiagnosticCollector<JavaFileObject> collector =
+        new DiagnosticCollector<>();
+    JavacTask task = (JavacTask) compiler.getTask(
+        null, null, collector,
+        List.of("-proc:none", "-encoding", "UTF-8"), null,
+        List.of(new MemSource(source, unitName)));
+    Iterable<? extends CompilationUnitTree> parsed = task.parse();
+    Trees trees = Trees.instance(task);
+    List<TypeFacts> types = new ArrayList<>();
+    boolean anyTree = false;
+    for (CompilationUnitTree cut : parsed) {
+      anyTree = true;
+      collect(cut, trees, source, collector, types);
+    }
+    return new UnitFacts(List.copyOf(types), !anyTree);
+  }
+
+  /**
+   * Scans the whole unit with a {@code TreePathScanner} (never
+   * {@code TreePath.getPath}, which returns null for some recovered
+   * trees): every named class-like declaration is recorded with its
+   * nesting (top-level / member / local) and its binary name built
+   * from the enclosing class chain, in document order.
+   */
+  private static void collect(
+      CompilationUnitTree cut,
+      Trees trees,
+      String source,
+      DiagnosticCollector<JavaFileObject> collector,
+      List<TypeFacts> out) {
+    List<long[]> errors = errorPositions(collector, cut);
+    String pkg = cut.getPackageName() == null
+        ? "" : cut.getPackageName().toString();
+    // CodeRabbit round 1 (PR #381, the quick win): the mask is built
+    // ONCE per compilation unit — the per-declaration call made the
+    // masking work O(D*N) in file size (every typeFacts call copied
+    // and scanned the whole source). CodeRabbit r5019256419 (the
+    // retained second finding): comments are stripped FIRST
+    // (offset-preserving), then literals masked — the production
+    // chain (SourceMetadataScannerFileExtracts: maskStringLiterals
+    // over the comment-stripped structural source), mirrored here. A
+    // comment paren never elevates the paren shield and a comment
+    // brace never truncates the window (the two r5019256419 RED
+    // receipts), and a quote inside a comment never opens a bogus
+    // literal span (the ordering probe). Both transforms preserve
+    // offsets, so all positions stay valid against the raw source.
+    String masked =
+        JavaSourceText.maskStringLiterals(JavaSourceText.stripComments(source));
+    new TreePathScanner<Void, Void>() {
+      @Override
+      public Void visitClass(ClassTree node, Void unused) {
+        if (!node.getSimpleName().isEmpty()) {
+          TreePath path = getCurrentPath();
+          out.add(typeFacts(cut, trees, source, masked, path, node, errors, pkg));
+        }
+        return super.visitClass(node, unused);
+      }
+    }.scan(cut, null);
+  }
+
+  private static TypeFacts typeFacts(
+      CompilationUnitTree cut,
+      Trees trees,
+      String source,
+      String masked,
+      TreePath path,
+      ClassTree clazz,
+      List<long[]> errors,
+      String pkg) {
+    SourcePositionsSpans spans = new SourcePositionsSpans(cut, trees);
+    Span header = headerWindow(masked, cut, trees, path);
+    String simple = clazz.getSimpleName().toString();
+    Nesting nesting = nestingOf(path);
+    boolean locallyEnclosed = locallyEnclosed(path);
+    String binary = binaryName(path, pkg, simple);
+    String dotted = dottedName(path, pkg, simple);
+    ModifiersTree mods = clazz.getModifiers();
+    boolean sealed = mods.getFlags().contains(Modifier.SEALED);
+    boolean nonSealed = mods.getFlags().contains(Modifier.NON_SEALED);
+    String extendsClause = clazz.getExtendsClause() == null
+        ? null : render(source, spans, clazz.getExtendsClause());
+    List<String> implementsClause = new ArrayList<>();
+    for (Tree t : clazz.getImplementsClause()) {
+      implementsClause.add(render(source, spans, t));
+    }
+    List<SupertypeEntry> extendsEntries = clazz.getExtendsClause() == null
+        ? List.of()
+        : List.of(supertypeEntry(spans, clazz.getExtendsClause()));
+    List<SupertypeEntry> implementsEntries = new ArrayList<>();
+    for (Tree t : clazz.getImplementsClause()) {
+      implementsEntries.add(supertypeEntry(spans, t));
+    }
+    List<PermitsEntry> permits = new ArrayList<>();
+    for (Tree t : clazz.getPermitsClause()) {
+      permits.add(permitsEntry(source, spans, t));
+    }
+    int headerErrors = countInside(errors, header);
+    return new TypeFacts(clazz.getKind(), simple, binary, nesting,
+        java.util.Set.copyOf(mods.getFlags()), sealed, nonSealed,
+        extendsClause, List.copyOf(implementsClause), List.copyOf(permits),
+        header, headerErrors, spans.end(mods), spans.end(clazz),
+        locallyEnclosed, List.copyOf(extendsEntries),
+        List.copyOf(implementsEntries), dotted);
+  }
+
+  private static Nesting nestingOf(TreePath path) {
+    TreePath parent = path.getParentPath();
+    if (parent == null || parent.getLeaf() instanceof CompilationUnitTree) {
+      return Nesting.TOP_LEVEL;
+    }
+    return parent.getLeaf() instanceof ClassTree
+        ? Nesting.MEMBER : Nesting.LOCAL;
+  }
+
+  /**
+   * True when the declaration itself or any enclosing class parses as
+   * LOCAL nesting (the #368 item-4 fact): a direct local class, a
+   * member of one, or any deeper descendant — the parsed counterpart
+   * of the textual containment walk through {@code isLocalType}.
+   */
+  private static boolean locallyEnclosed(TreePath path) {
+    for (TreePath p = path; p != null; p = p.getParentPath()) {
+      if (p.getLeaf() instanceof ClassTree
+          && nestingOf(p) == Nesting.LOCAL) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The clean-name entry of one supertype clause expression: descends
+   * through type-use annotations and generic arguments (never string
+   * surgery — the probe receipts), folds the identifier name (JLS 3.3),
+   * and rebuilds a qualified spelling from the member-select parts so a
+   * qualifier annotation stays out of the comparable form. An
+   * expression that recovers to anything else carries NO extractable
+   * name (the classpath shape the sibling gates ignore).
+   */
+  private static SupertypeEntry supertypeEntry(
+      SourcePositionsSpans spans, Tree t) {
+    Tree name = cleanNameTree(t);
+    if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
+      String spelling = id.getName().toString();
+      return new SupertypeEntry(true, spelling, spelling,
+          spans.start(t), spans.end(t), true);
+    }
+    if (name instanceof MemberSelectTree memberSelect) {
+      String qualifier = dottedQualifier(memberSelect.getExpression());
+      if (qualifier != null) {
+        String spelling = qualifier + "." + memberSelect.getIdentifier();
+        return new SupertypeEntry(false, spelling, spelling,
+            spans.start(t), spans.end(t), true);
+      }
+    }
+    return new SupertypeEntry(false, "", "",
+        spans.start(t), spans.end(t), false);
+  }
+
+  /** Strips type-use annotations and generic arguments from a type. */
+  private static Tree cleanNameTree(Tree t) {
+    while (true) {
+      if (t instanceof AnnotatedTypeTree annotated) {
+        t = annotated.getUnderlyingType();
+      } else if (t instanceof ParameterizedTypeTree parameterized) {
+        t = parameterized.getType();
+      } else {
+        return t;
+      }
+    }
+  }
+
+  /** The dotted spelling of a qualified name expression, or null. */
+  private static String dottedQualifier(Tree t) {
+    Tree name = cleanNameTree(t);
+    if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
+      return id.getName().toString();
+    }
+    if (name instanceof MemberSelectTree memberSelect) {
+      String qualifier = dottedQualifier(memberSelect.getExpression());
+      return qualifier == null
+          ? null : qualifier + "." + memberSelect.getIdentifier();
+    }
+    return null;
+  }
+
+  /** The binary name built from the enclosing named-class chain. */
+  private static String binaryName(TreePath path, String pkg, String simple) {
+    List<String> chain = nameChain(path, simple);
+    String joined = String.join("$", chain);
+    return pkg.isEmpty() ? joined : pkg + "." + joined;
+  }
+
+  /**
+   * The DOTTED name of the declaration (the #368 item-5 fact): the
+   * package, then the enclosing named-class chain of SIMPLE names
+   * verbatim (a literal {@code $} inside one identifier preserved —
+   * only the nesting JOINS become dots), joined with dots — the parsed
+   * counterpart of the textual dotted form the entry matcher's
+   * two-form rule compares.
+   */
+  private static String dottedName(TreePath path, String pkg, String simple) {
+    List<String> chain = nameChain(path, simple);
+    String joined = String.join(".", chain);
+    return pkg.isEmpty() ? joined : pkg + "." + joined;
+  }
+
+  /** The enclosing name chain, outermost first. */
+  private static List<String> nameChain(TreePath path, String simple) {
+    List<String> chain = new ArrayList<>();
+    chain.add(simple);
+    for (TreePath p = path.getParentPath(); p != null;
+        p = p.getParentPath()) {
+      if (p.getLeaf() instanceof ClassTree enclosing
+          && !enclosing.getSimpleName().isEmpty()) {
+        chain.add(enclosing.getSimpleName().toString());
+      }
+    }
+    java.util.Collections.reverse(chain);
+    return chain;
+  }
+
+  private static PermitsEntry permitsEntry(
+      String source, SourcePositionsSpans spans, Tree t) {
+    boolean simple = t instanceof IdentifierTree;
+    long start = spans.start(t);
+    long end = spans.end(t);
+    String spelling = render(source, spans, t);
+    boolean malformed = !(t instanceof IdentifierTree
+        || t instanceof MemberSelectTree)
+        || spelling.isEmpty()
+        || (t instanceof IdentifierTree id && id.getName().isEmpty());
+    return new PermitsEntry(simple, spelling, spelling, start, end,
+        malformed);
+  }
+
+  /**
+   * The header window (PLAN-368 §4): declaration start through the end
+   * of the header — the position of the class body's opening brace when
+   * present, else the tree end. This is the {@code clauseEnd}
+   * discipline, NOT the {@code SourcePositions} tree extent (the
+   * round-3 receipt's boundary case).
+   */
+  private static Span headerWindow(
+      String maskedSource, CompilationUnitTree cut, Trees trees, TreePath path) {
+    long start =
+        trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
+    long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
+    // The fresh-eyes M2 / review F1 receipts plus CodeRabbit
+    // r5019256419: the scan runs over the COMMENT-STRIPPED,
+    // literal-masked source (both offset-preserving, built once per
+    // unit by the caller) and skips braces at paren depth — a header
+    // annotation's argument braces (@SuppressWarnings({"x"})) and the
+    // braces/semicolons inside its string literals never terminate
+    // the window, an unbalanced paren inside an annotation string
+    // cannot poison the paren depth (the textual arm's own masking
+    // discipline, mirrored here), and a comment is GONE before the
+    // scan: its parens never elevate the shield and its braces never
+    // terminate the window (the two r5019256419 RED receipts).
+    long body = bodyOpening(maskedSource, start);
+    if (body >= 0 && (end < 0 || body <= end)) {
+      end = body;
+    }
+    if (end < 0) {
+      end = maskedSource.length();
+    }
+    return new Span(start, end);
+  }
+
+  /**
+   * The position of the body's opening brace (or a top-level
+   * {@code ;} for a bodyless declaration), PAREN-SHIELDED (the
+   * fresh-eyes M2 receipt): an annotation-array brace
+   * ({@code @SuppressWarnings({"x"})}) is always inside the
+   * annotation's argument parentheses, so braces at paren depth
+   * greater than zero never terminate the header — the unshielded
+   * first-brace scan truncated the window at the annotation's
+   * {@code {} and left the header's own recovery errors
+   * unattributed (probe: the annotated
+   * {@code class U extends B) {}} reported headerErrors=0 where the
+   * unannotated shape reports 1 — the false-DEFINITE direction).
+   */
+  private static long bodyOpening(String source, long start) {
+    int parenDepth = 0;
+    for (int i = (int) start; i < source.length(); i++) {
+      char c = source.charAt(i);
+      if (c == '(') {
+        parenDepth++;
+      } else if (c == ')' && parenDepth > 0) {
+        parenDepth--;
+      } else if (parenDepth == 0 && (c == '{' || c == ';')) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private static String render(
+      String source, SourcePositionsSpans spans, Tree t) {
+    long s = spans.start(t);
+    long e = spans.end(t);
+    if (s < 0 || e < s || e > source.length()) {
+      return t.toString();
+    }
+    return source.substring((int) s, (int) e);
+  }
+
+  private static List<long[]> errorPositions(
+      DiagnosticCollector<JavaFileObject> collector,
+      CompilationUnitTree cut) {
+    List<long[]> out = new ArrayList<>();
+    for (Diagnostic<? extends JavaFileObject> d
+        : collector.getDiagnostics()) {
+      if (d.getKind() == Diagnostic.Kind.ERROR && d.getSource() != null
+          && d.getSource().toUri().equals(cut.getSourceFile().toUri())) {
+        out.add(new long[] {d.getStartPosition(), d.getEndPosition()});
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The errors inside one span, INCLUSIVE of the end position (the
+   * #368 item-5 boundary receipt): the header window ends AT the
+   * body-opening brace, and a header that cannot terminate cleanly
+   * (`class G extends Base< {`) has its recovery error reported
+   * exactly THERE — the round-3 boundary fact extended by one
+   * position. An error at the opening brace is always a
+   * header-termination failure, never a body error (body errors sit
+   * strictly after it).
+   */
+  private static int countInside(List<long[]> errors, Span span) {
+    int count = 0;
+    for (long[] e : errors) {
+      if (e[0] >= span.start() && e[0] <= span.end()) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private record SourcePositionsSpans(CompilationUnitTree cut, Trees trees) {
+    long start(Tree t) {
+      return trees.getSourcePositions().getStartPosition(cut, t);
+    }
+
+    long end(Tree t) {
+      return trees.getSourcePositions().getEndPosition(cut, t);
+    }
+  }
+
+  private static final class MemSource extends SimpleJavaFileObject {
+    private final String source;
+
+    MemSource(String source, String unitName) {
+      super(URI.create("mem:///" + unitName + ".java"), Kind.SOURCE);
+      this.source = source;
+    }
+
+    @Override
+    public String getCharContent(boolean ignoreEncodingErrors) {
+      return source;
+    }
+
+    @Override
+    public boolean isNameCompatible(String simpleName, Kind kind) {
+      return true;
+    }
+  }
+}
