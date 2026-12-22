@@ -227,24 +227,9 @@
         "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cyclomatic — the blank-package retention; receipted at the fold."
       },
       {
-        "fingerprint": "2f0c607cec9a0720a878f663b0615f04f79c63242429b21c1c1b586734fda082",
-        "classification": "maintainability",
-        "rationale": "Round 18 area-review folds: WildcardBindingSuppliers GodClass — the class totals; the same receipt class the prior baseline entry carried."
-      },
-      {
         "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
         "classification": "maintainability",
         "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cognitive — the blank-package retention; receipted."
-      },
-      {
-        "fingerprint": "4cc9a55afb6d6a9a02c22fd537910c25c3ef90366219fc2003547dc8a798da9b",
-        "classification": "maintainability",
-        "rationale": "Round 18 area-review folds: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
-      },
-      {
-        "fingerprint": "0f771db909cdea48b138035cce6acf6ee8dfc367a4be834e42cb5f6206fb68de",
-        "classification": "maintainability",
-        "rationale": "Round 19 fold-5: WildcardBindingUniverse class cyclomatic — the scope-discipline folds in cyclicPairWithOccurrence; receipted at the fold."
       },
       {
         "fingerprint": "3d714b6e804b9dbbe8102964513da2bb642416a355f36276062183a6e47883d7",
@@ -262,9 +247,24 @@
         "rationale": "Round 19 fold-5: cyclicPairWithOccurrence cognitive — the scoped consult branches; receipted."
       },
       {
-        "fingerprint": "ffe87e68734eaee51685ceed500759eba2b897f62c04c7a9e4390e5277a43434",
+        "fingerprint": "321526f73de637da8706cf66b89a7d0a717638154271b889e06b681fc9559f82",
         "classification": "maintainability",
-        "rationale": "Round 19 fold-5: WildcardBindingUniverse GodClass — the class totals follow the fold; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 19 §35 rewrite: WildcardBindingSuppliers GodClass — the hierarchyEdgesValid predicate consolidation; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "fingerprint": "68d6555e28fcc6a4cf08fc98defb511cf45a0ed04e6b29b7310602684a3e2b02",
+        "classification": "maintainability",
+        "rationale": "Round 19 §35 rewrite: WildcardBindingSuppliers class cyclomatic — the predicate; receipted at the fold."
+      },
+      {
+        "fingerprint": "ab631c6bb8c46b678864c4853cd18ce4072ea3597d86a460be4ad0a255a15e22",
+        "classification": "maintainability",
+        "rationale": "Round 19 §35 rewrite: WildcardBindingUniverse class cyclomatic — the implementsNames/slice/composition folds; receipted."
+      },
+      {
+        "fingerprint": "ca2ca8f235040039d7ad5b7c284e2b38bfbf3a503d1e84fc795c066de5625bf4",
+        "classification": "maintainability",
+        "rationale": "Round 19 §35 rewrite: WildcardBindingUniverse GodClass — the class totals follow the folds; the same receipt class the prior baseline entry carried."
       }
     ],
     "includeTests": false,
