@@ -4000,6 +4000,50 @@ ROUND-3 CONFIDENCE: ~91% (adversarial review, 2026-12-22). The
 plan §33.1-33.12 is the SPEC OF RECORD; implementation may begin
 with RED_cr17_01 per §33.9.
 
+### 33.16 The coverage map, observed results (GREEN at f221fdfb, local runs; the gate receipts ride the EVIDENCE commit)
+
+Every §33.13 row's observed result, by the run logs at the GREEN
+head (all local runs 2026-12-22; the helios08 gate run and the
+pushed hash complete the receipt):
+
+- R17-1: RED cell a GREEN (6u — the comment escape declines; the
+  pre-fix run showed the trust returning ["/leak"]); the five A1
+  boundary probes GREEN (comment-quote, comment-apostrophe,
+  text-block-in-comment, multi-u, double-backslash) — fold 1
+  (maskLiteralsKeepComments) is the location.
+- R17-2: cells a-d GREEN (directMemberEdgeValid at Suppliers; the
+  A6 binary-exemption control and the valid-edge private-hiding
+  control GREEN from the start and unchanged); the inProgress
+  cycle pinning cell GREEN (Q17d, cyclicPairWithOccurrence through
+  supplierEdgeValid).
+- R17-3: cells GREEN (Universe.supplierEdgeValid +
+  supplierSealedEdgeAdmits — same-file delegation and the
+  CROSS-FILE directional extension); the permitted-final control,
+  permitted-non-sealed control, same-CU omitted-permits control,
+  and the r16-3 permits-on-non-sealed cell (was RED) all GREEN.
+- R17-4: the four caller lanes GREEN (type lane Q17j, static lane
+  Q17k — the reason prefix corrected to accept
+  static_on_demand_supplier:, the no-extends cell Q17m, the
+  extends-resolution abstention Q17n); the plain-extends controls
+  GREEN (Q17l, Q17o).
+- R17-5: cells a-e GREEN (the qualified arm and the
+  package-relative retry kind gates, reject/return-true per A2);
+  the compatible class/interface controls and the round-16
+  mixed-clause + identity cells unchanged GREEN.
+- R17-6: the four decline cells GREEN at the A8 class-carried
+  pattern (route at /api + marker + unicode reason; the raw
+  spellings /api/a\\u0040b, /api/\\u0040/items, /api/items\\u0040
+  never mint — observed in the pre-fix runs); the unrelated-
+  literal and explicit-import controls GREEN from the start.
+- R17-7: the seam pins GREEN on all six cells; the MUTATION PROBE
+  RUN: 6/6 RED with the sentinel disabled, the isEmpty assertions
+  alone PASSING under the mutation (the Quarkus class gate
+  satisfies them — the bot's pins-nothing claim proven
+  empirically, stronger than the round-3 prediction), so the seam
+  assertions are the sole load-bearing pins (§33.15.3's fold).
+- Full local suite: 335 tests, zero failures (serial default
+  lane, 2026-12-22 09:30).
+
 ### 33.13 The coverage map (coderabbit-review-loop skill, requirement | location | probe/evidence | observed result)
 
 Columns: requirement | code location | probe or evidence |
@@ -4109,7 +4153,14 @@ R17-7 (threadless nitpick, cr-comment e07440504b2a4c676fd1abba):
   unchanged assertions | ______
 - mutation probe (sentinel commented out) — EMPIRICAL, run at
   GREEN; disposition recorded with run output; class-level
-  mint vector (round-3 correction) | ______
+  mint vector (round-3 correction) | RUN 2026-12-22 at f221fdfb:
+  6/6 cells RED with the sentinel disabled (6p/6r/6s/6t/6u/6z,
+  the seam assertNull firing first with the trust returning
+  ["/leak"]) — and EMPIRICALLY STRONGER than the round-3
+  prediction: the isEmpty assertions PASSED with the sentinel
+  disabled (the Quarkus class gate satisfies them alone — the
+  bot's pins-nothing claim proven by run), so the seam
+  assertions are the sole load-bearing pins | observed | ______
 
 Legacy threads (dispositions, not new requirements):
 - 4995032527 / 4995385584 / 5001444513 / 5001444541 —
