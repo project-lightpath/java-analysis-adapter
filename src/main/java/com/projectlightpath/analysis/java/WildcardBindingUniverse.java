@@ -500,18 +500,14 @@ final class WildcardBindingUniverse {
     if (chain == null || chain.isEmpty()) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    String header = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(file, chain.get(0).start()));
     // The shared extends-clause prologue (the PMD-forced extraction —
-    // behavior identical, shared with the enclosing consult). The
+    // behavior identical, shared with the walk entry). The
     // #368 item-5 FACTS-FIRST read: the parsed clause entries replace
     // the token slice — an annotated or unicode-escaped extends naming
-    // resolves at the walk edge; the textual arm is the R3 fallback.
-    PermitsAstIndex.TypeFacts occurrenceFacts = parsedFactsAt(file,
-        chain.get(0).start());
-    ExtendsClause clause = occurrenceFacts != null
-        ? extendsClauseOfFacts(occurrenceFacts, chain.get(0).kind())
-        : extendsClauseOf(header);
+    // resolves at the walk edge; the textual arm is the R3 fallback
+    // (the shared reader, extendsClauseOfDeclaration).
+    ExtendsClause clause = extendsClauseOfDeclaration(file,
+        chain.get(0));
     if (!clause.present()) {
       return clause.implementsClause()
           ? WildcardBindingResolution.Verdict.UNPROVABLE : null;
@@ -1698,6 +1694,28 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The #368 item-5 shared extends-clause reader — the prologue of the
+   * walk entry ({@link #levelInheritedVerdict}) and the enclosing
+   * consult ({@link #enclosingInheritedScopeType}): the parsed clause
+   * entries when the index owns the declaration, the textual token
+   * slice otherwise (the R3 fallback). The PMD-forced extraction of
+   * the item-5 facts branch (behavior identical, placement documented
+   * per AGENTS).
+   */
+  private static ExtendsClause extendsClauseOfDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo declaration) {
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declaration.start());
+    if (facts != null) {
+      return extendsClauseOfFacts(facts, declaration.kind());
+    }
+    String header = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(file, declaration.start()));
+    return extendsClauseOf(header);
+  }
+
+  /**
    * The #368 item-5 facts-first extends-clause parse — the structural
    * mirror of {@link #extendsClauseOf} (the semantics of record, not
    * the text mechanism): the javac representation fact applies (an
@@ -1763,22 +1781,16 @@ final class WildcardBindingUniverse {
     if (enclosingChain == null || enclosingChain.isEmpty()) {
       return TypeResolution.abstainOf();
     }
-    String header = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(file, enclosingChain.get(0).start()));
     // The shared extends-clause prologue (the PMD-forced extraction —
-    // behavior identical, shared with the walk entry; placement
-    // documented per AGENTS): an ABSENT clause continues when the
-    // header is implements-free; the empty/malformed/multi-name and
-    // implements-clause shapes all abstain (the UNIFORM empty-slice
-    // rule, PLAN-319 §2.3). The #368 item-5 FACTS-FIRST read: the
-    // parsed clause entries replace the token slice; the textual arm
-    // is the R3 fallback.
-    PermitsAstIndex.TypeFacts enclosingFacts = parsedFactsAt(file,
-        enclosingChain.get(0).start());
-    ExtendsClause clause = enclosingFacts != null
-        ? extendsClauseOfFacts(enclosingFacts,
-            enclosingChain.get(0).kind())
-        : extendsClauseOf(header);
+    // behavior identical, shared with the walk entry): an ABSENT clause
+    // continues when the header is implements-free; the
+    // empty/malformed/multi-name and implements-clause shapes all
+    // abstain (the UNIFORM empty-slice rule, PLAN-319 §2.3). The
+    // #368 item-5 FACTS-FIRST read: the parsed clause entries replace
+    // the token slice; the textual arm is the R3 fallback (the shared
+    // reader, extendsClauseOfDeclaration).
+    ExtendsClause clause = extendsClauseOfDeclaration(file,
+        enclosingChain.get(0));
     if (!clause.present()) {
       return clause.implementsClause()
           ? TypeResolution.abstainOf() : TypeResolution.noneOf();
