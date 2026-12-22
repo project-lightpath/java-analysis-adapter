@@ -31,14 +31,17 @@ import java.util.Set;
  * scoped factory-product observability rule; abstention is the safe
  * direction meanwhile.
  *
- * <p>The binding pass (loop-2) does not exist here — S3 owns it.
+ * <p>The binding pass (loop-2) lives in {@code BindingScanner} (issue
+ * #373, S3), which consumes the {@link #scanDetailed} surface — the same
+ * classification, never a second merge path.
  */
 final class CandidateScanner {
 
   /** Marker: overloaded factory methods with disagreeing return types —
    *  which method produced the bean is not observable, so the row
-   *  abstains. */
-  private static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
+   *  abstains. Package-private at S3 (issue #373): the S4 matcher body
+   *  imports it. */
+  static final Type AMBIGUOUS_FACTORY_RETURN = new Type() {
     @Override
     public String toString() {
       return "<ambiguous factory return type>";
@@ -50,7 +53,24 @@ final class CandidateScanner {
   /** One candidates-row JSON string per emitted bean, in definition
    *  order; abstained beans simply contribute nothing. */
   static List<String> scan(Object factory, Set<String> packages) throws Exception {
+    return scanDetailed(factory, packages).rows();
+  }
+
+  /**
+   * The S3 additive surface (issue #373): the loop-1 pass plus the ACTIVE
+   * scanned beans the binding pass consumes — each entry
+   * {@code {name, runtimeType, productType, identityDefinition}}:
+   * the runtime {@code getType(name, FALSE)} class (the binding-owner
+   * input and S5's count-pass key), the loop-1 producer/source identity,
+   * and the merged-then-raw effective definition. {@code instantiated} is
+   * IMPLICIT in membership — loop-2 never re-probes it. Behavior-identical
+   * to the S2 loop (the S2 lane stays green; receipt in the GREEN_373
+   * commit message).
+   */
+  static ScanResult scanDetailed(Object factory, Set<String> packages)
+      throws Exception {
     List<String> rows = new ArrayList<>();
+    List<Object[]> activeBeans = new ArrayList<>();
     String[] names = (String[]) ContainerSurface.invoke(factory,
         "getBeanDefinitionNames");
     Class<?> repositoryMarker = ContainerSurface.tryLoad(
@@ -158,20 +178,46 @@ final class CandidateScanner {
       boolean instantiated = (Boolean) ContainerSurface.invoke(factory,
           "containsSingleton", name)
           && !ContainerSurface.isNullBean(factory, name);
+      if (instantiated) {
+        activeBeans.add(new Object[] {name, type, productType,
+            identityDefinition});
+      }
       String candidate = candidateRow(factory, name, productType,
           identityDefinition, repositoryMarker, packages, instantiated);
       if (candidate != null) {
         rows.add(candidate);
       }
     }
-    return rows;
+    return new ScanResult(rows, activeBeans);
+  }
+
+  /** The loop-1 result the S3 binding pass consumes (issue #373). */
+  static final class ScanResult {
+
+    private final List<String> rows;
+    private final List<Object[]> activeBeans;
+
+    ScanResult(List<String> rows, List<Object[]> activeBeans) {
+      this.rows = rows;
+      this.activeBeans = activeBeans;
+    }
+
+    List<String> rows() {
+      return rows;
+    }
+
+    List<Object[]> activeBeans() {
+      return activeBeans;
+    }
   }
 
   /** The source identity: the definition's bean class when it resolves
    *  to an app-package class, else the observed type; an enhanced
    *  configuration bean (whose runtime AND definition class are the
-   *  CGLIB subclass) is walked to its source ancestor. */
-  private static Class<?> resolveSourceType(Class<?> type, Object definition,
+   *  CGLIB subclass) is walked to its source ancestor. Package-private
+   *  at S3 (issue #373): {@code BindingScanner.bindingOwnerType} imports
+   *  it — never a second source-recovery implementation. */
+  static Class<?> resolveSourceType(Class<?> type, Object definition,
       Set<String> packages) throws Exception {
     String definitionClass = ContainerSurface.text(
         ContainerSurface.invoke(definition, "getBeanClassName"));
@@ -194,8 +240,10 @@ final class CandidateScanner {
 
   /** True when the definition's bean class is a {@code FactoryBean}
    *  (the interface is loaded reflectively; absent = inert = not
-   *  factory-shaped). */
-  private static boolean isFactoryShaped(Object definition) throws Exception {
+   *  factory-shaped). Package-private at S3 (issue #373):
+   *  {@code BindingScanner}'s factory-shaped BOUND-target abstention
+   *  imports it. */
+  static boolean isFactoryShaped(Object definition) throws Exception {
     Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
         ContainerSurface.FACTORY_BEAN_INTERFACE);
     if (factoryBeanInterface == null) {
@@ -255,8 +303,11 @@ final class CandidateScanner {
    *  factory bean with an unresolvable source (a JDK proxy with no
    *  definition class name) is AMBIGUOUS too — never a runtime-class
    *  fallback; only the static arm's absent declaration reads null (the
-   *  runtime product class stays the fallback identity). */
-  private static Type factoryMethodGenericReturnType(Object factory, Object definition)
+   *  runtime product class stays the fallback identity). Package-private
+   *  at S3 (issue #373): the S4 GenericQualifierMatcher body and
+   *  BindingScanner's factory-shaped target check import it — never a
+   *  second factory-return resolver. */
+  static Type factoryMethodGenericReturnType(Object factory, Object definition)
       throws Exception {
     String factoryMethod = ContainerSurface.text(
         ContainerSurface.invoke(definition, "getFactoryMethodName"));
