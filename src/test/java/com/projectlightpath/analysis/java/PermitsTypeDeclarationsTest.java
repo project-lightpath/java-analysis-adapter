@@ -216,6 +216,41 @@ class PermitsTypeDeclarationsTest {
   }
 
   @Test
+  void synthesizedImplicitWrapperIsNeverADeclaration() {
+    // The JDK-27 lane receipt (probe Item2Probe3, jvm 27.0.1.0.3): for a
+    // COMPACT-SHAPED source javac synthesizes an implicit top-level class
+    // named after the in-memory unit (tree [0..len) — a REAL extent,
+    // unlike JDK 25's NOPOS), which would pass the containment guard and
+    // pollute the containing-chain rendering ("PermitsAstIndex$Helper",
+    // the j11e failure). The mapping's structural filter: a declaration
+    // whose computed keyword position does not spell its kind keyword
+    // (unicode-escape-folded, JLS 3.3) does not exist in the source —
+    // the regex finds no such declaration either, so the guard sees
+    // parity without the phantom.
+    String raw = "void main() { }\nclass Helper {\n"
+        + "  public static void main(String[] args) { }\n}\n";
+    String masked = masked(raw);
+    int end = 77; // the probe receipt: both trees end at 77, before the trailing \n
+    PermitsAstIndex.TypeFacts wrapper = new PermitsAstIndex.TypeFacts(
+        Tree.Kind.CLASS, "PermitsAstIndex", "PermitsAstIndex",
+        PermitsAstIndex.Nesting.TOP_LEVEL,
+        Set.of(javax.lang.model.element.Modifier.FINAL),
+        false, false, null, List.of(), List.of(),
+        new PermitsAstIndex.Span(0, end), 0, -1, end);
+    PermitsAstIndex.TypeFacts helper = new PermitsAstIndex.TypeFacts(
+        Tree.Kind.CLASS, "Helper", "PermitsAstIndex$Helper",
+        PermitsAstIndex.Nesting.MEMBER,
+        Set.of(), false, false, null, List.of(), List.of(),
+        new PermitsAstIndex.Span(16, end), 0, -1, end);
+    List<SourceMetadataScannerState.TypeInfo> expected = textLayer(masked);
+    assertEquals(List.of(type("class", "Helper", 16, 76)), expected);
+    assertEquals(expected,
+        PermitsTypeDeclarations.indexOrText(
+            new PermitsAstIndex.UnitFacts(List.of(wrapper, helper), false),
+            masked, false));
+  }
+
+  @Test
   void implicitClassRoutingKeepsTheTextLayer() {
     // R1: a compact unit parses as ERRONEOUS under the JDK-17 default
     // lane (the members ride the implicit class only under JDK 25), so
