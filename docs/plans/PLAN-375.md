@@ -517,8 +517,8 @@ candidates-empty assertion does not port and is NOT copied.
     product class is unobservable; AGENTS — a false DEFINITE is the
     primary bug class, and a silently skipped input is a defect). The
     enumerated-overload alternative (abstain only keys matching some
-    overload's return) is receipted as a follow-up candidate: it needs
-    a second factory-return resolver surface, which the ownership
+    overload's return) is CAPTURED as follow-up issue #385: it needs
+    a shared factory-return resolver surface, which the ownership
     contract (never re-implement factoryMethodGenericReturnType)
     forbids adding mid-review. OWNER-DIRECTION NOTE: the abstain-all
     scope is the author's call per the thread — the conservative
