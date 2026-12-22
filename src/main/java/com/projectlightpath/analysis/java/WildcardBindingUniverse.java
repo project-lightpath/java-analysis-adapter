@@ -1861,15 +1861,17 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (members.isEmpty()) {
-      // The D3-T8 comment-stripping sweep (the round-3 review's
-      // finding 1): an `/* extends X */` comment in the superclass
-      // header must not fabricate a phantom deeper-hierarchy clause.
-      String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.stripComments(
-              headerAtDeclaration(resolved.file(),
-                  resolved.declarationStart())));
-      if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
-          || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
+      // The deeper-hierarchy abstention, parsed clause presence first
+      // (the CodeRabbit round-2 fix, PR #381): the shared
+      // deeperHierarchyAbstains reader — an escaped keyword
+      // (JLS 3.3) still declares a further hierarchy and the
+      // unenumerable inherited set abstains (the RED receipt: the
+      // literal read missed it and the outward rung selected the
+      // same-package namesake — the false-DEFINITE direction); the
+      // D3-T8 comment-stripping sweep (the round-3 review's finding
+      // 1: an `/* extends X */` comment never fabricates a phantom
+      // clause) rides in the reader's textual arm.
+      if (deeperHierarchyAbstains(resolved)) {
         return TypeResolution.abstainOf();
       }
       return TypeResolution.noneOf();

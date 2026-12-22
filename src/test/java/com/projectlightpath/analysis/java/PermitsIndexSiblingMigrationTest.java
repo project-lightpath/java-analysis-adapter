@@ -357,7 +357,7 @@ final class PermitsIndexSiblingMigrationTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "  void m() {\n"
-            + "    class L { class Sib2 extends Base {} }\n"
+            + "    class L { final class Sib2 extends Base {} }\n"
             + "  }\n"
             + "}\n"
             + "sealed class Base {\n"
