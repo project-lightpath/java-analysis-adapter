@@ -1106,10 +1106,11 @@ class GenericMatcherLaneTest {
    *  candidate wildcard can ONLY arise from a producer's declared return
    *  type — a component bean cannot implement a wildcard instantiation
    *  (javac rejects `implements Repo<? extends User>`) — so at PR1 the
-   *  member abstains through the unresolved-`T` path before the
-   *  candidate-wildcard branch is reachable. PR2's declared-return branch
-   *  is this cell's discriminating environment; PR2's acceptance probe
-   *  inverts that branch. */
+   *  member abstained through the producer guard before the
+   *  candidate-wildcard branch was reachable. PR2's declared-return
+   *  branch IS this cell's discriminating environment: the probe that
+   *  makes the `resolvedBean instanceof WildcardType` branch accept
+   *  fails this cell and h51b (verified on the PR2 head). */
   @Test
   void h51CandidateWildcardDoesNotProveConcreteBinding() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -1320,8 +1321,8 @@ class GenericMatcherLaneTest {
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
-        "a producer-bound parameterized member abstains until the"
-            + " declared-return branch lands (PR2)");
+        "the declared-return branch resolves the producer identity —"
+            + " the candidate wildcard rejects the concrete binding");
   }
 
   /** H62e (derived, area-3 review finding 2): the upper-bound RAW
@@ -2277,7 +2278,11 @@ class GenericMatcherLaneTest {
    *  ambiguous — which method produced the bean is unobservable, so the
    *  binding abstains. The member requests {@code Repo<? extends Parent>}
    *  so EITHER overload alone would be compatible: the zero-binding
-   *  assertion detects selection of either one. */
+   *  assertion detects selection of either one. Discrimination note
+   *  (adversarial review): this cell alone is WEAK — its runtime class
+   *  leaves T unresolved, so dropping the AMBIGUOUS check abstains here
+   *  either way; h46 carries the AMBIGUOUS arm's pin (its concrete
+   *  runtime class would emit). */
   @Test
   void h43cOverloadedFactoryMethodsAbstain() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -2533,6 +2538,78 @@ class GenericMatcherLaneTest {
                 + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H40c (derived, PR2 adversarial review finding 1): a RAW-CLASS
+   *  declared return carries no generic identity — the branch falls
+   *  through to the runtime-class path (the corpus's fall-through arm)
+   *  and a {@code @Bean UserRepo repoBean()} producer bound to a
+   *  {@code Repo<User>} member EMITS through the product class. Under
+   *  PR1's guard this shape abstained; the pin guards the lift. */
+  @Test
+  void h40cRawClassDeclaredReturnFallsThroughEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.UserRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryGenericService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static UserRepo repoBean() { return new UserRepo(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryGenericService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean", onlyBinding(envelope).path("candidateId").asText(),
+        "a raw-Class declared return carries no generic identity — the"
+            + " runtime-class path applies");
+  }
+
+  /** H40d (derived, PR2 adversarial review finding 1): an ABSENT
+   *  declaration (the synthetic-registration shape — the Config class
+   *  does not declare the producer) reads null and falls through to the
+   *  runtime class (the corpus receipted this shape for the test
+   *  lane's synthetic producers); the product class
+   *  resolves the member. */
+  @Test
+  void h40dAbsentDeclarationFallsThroughEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.UserRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.FactoryGenericService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static UserRepo otherBean() { return new UserRepo(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryGenericService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean", onlyBinding(envelope).path("candidateId").asText(),
+        "an absent declaration reads null — the runtime-class fallback"
+            + " resolves the member");
   }
 
   // ---------------------------------------------------------------------

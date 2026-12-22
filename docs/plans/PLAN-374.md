@@ -379,3 +379,36 @@ beans and emit — probe receipts at EVIDENCE).
   (structural GAT-pair and mixed-array compares; unresolved candidate
   components still reject). Lane: 61 cells; gates green. Inline
   disposition posted; single review triggered on the new head.
+
+## PR2 receipts (branch rebuild-308-s4-pr2 off main @ 440129e0)
+
+- RED (69592a7e): 14 PR2 cells against the PR1 producer guard — 75
+  run / 3 fail, exactly the three emitting producer cells (h40b, h43b,
+  h45b) abstained by the guard; the abstention cells and born-green
+  controls (h41b/h42/h48*/h49* — the last closing the PR1-unpinned
+  arrayComponentsCompatible receipt) green as predicted.
+- GREEN (c71cc0a4): the declared-return branch lifts the guard —
+  AMBIGUOUS abstains (h43c/h46); same-raw direct compare with the
+  corpus empty map (h40/h40b, h43/h43b); assignable-raw seeds and
+  resolves (h45/h45b), null REJECTS; null/unrelated/Class returns fall
+  through to the runtime-class path (the corpus's fall-through arm).
+  The resolver is CandidateScanner.factoryMethodGenericReturnType BY
+  IMPORT; AMBIGUOUS compared by identity. Also cleans 17 shell-escape
+  comment artifacts from the PR1 round-2 python-heredoc slip.
+  Lanes: 75/75 + S3 44/44 + S2 49/49 + smoke 1/1 (zero regressions).
+  Probes: candidate-wildcard accept -> h51/h51b fail 2/2 (the
+  pin-nothing-at-PR1 receipt CLOSES); provider guards removed ->
+  h97/h97b/h97c fail 3/3 (the S3 handoff re-verified).
+- Pre-push adversarial review (single area, fresh context): finding 1
+  (MAJOR — the three fall-through arms unpinned) fixed with h40c
+  (raw-Class declared return emits via the runtime path) / h40d (absent
+  declaration emits via the runtime fallback; the corpus's
+  synthetic-registration shape), probe-verified: fall-through removed
+  -> both fail 2/2. Finding 2/3 (stale h51/h51b prose; PR2 receipts
+  absent from the plan) fixed here. Finding 4 (h43c weakly
+  discriminates the AMBIGUOUS arm; h46 carries the pin) receipted in
+  the h43c javadoc. Finding 5 (arity defaults deviate from the corpus's
+  accept) receipted as the PR1 arity-family disposition. Lane: 77
+  cells.
+- Gates: make adapter-test BUILD SUCCESS, make java-lint PASS on the
+  GREEN head; final head re-gated before the PR.
