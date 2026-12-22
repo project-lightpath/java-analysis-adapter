@@ -212,31 +212,6 @@
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
       {
-        "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): prefixHierarchyKindResolving cognitive 24 — the round-17 A3(ii)/R17-3 folds added the non-sealed fail-closed and the supplierEdgeValid consult; receipted at the fold, gates green."
-      },
-      {
-        "fingerprint": "64bea4f3b55826b9835d113229c57f3fcdcfc005338f81a79ea8019eadd7082a",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingSuppliers class cyclomatic 287 — the round-17 validator folds (directMemberEdgeValid, inheritedEdgeGatesValid) raised the class total; receipted at the fold."
-      },
-      {
-        "fingerprint": "7a04fcfe5b069a971d18469ba1c8cefec55423c99fc31810c3c2c7368709a5b9",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): onDemandSupplierPresent cognitive 23 — the R17-2/3/4 wiring (the direct-member validation and the consolidated shared gates) added branches; receipted at the fold."
-      },
-      {
-        "fingerprint": "9102c2549243fb97babc837fbe20219256df5b4d81f48ccfb4706298a1d7b552",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): prefixHierarchyKindResolving cyclomatic 23 — the round-17 folds; receipted at the fold."
-      },
-      {
-        "fingerprint": "a41ad5ade5b87624dcd5420e4dd5f5e40bd6581ac2962e73b186b9a66232589e",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingSuppliers GodClass — the class totals follow the round-17 validator folds; the same receipt class the cr15 baseline entry carried."
-      },
-      {
         "fingerprint": "b53e64e836c7425ecc7cb2f0fd01f387702b7c67a26ff7f1875d81e6dfe38204",
         "classification": "maintainability",
         "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cognitive 52 (was 45) — the R17-5 symmetric kind gates in the qualified arm and the package-relative retry; receipted at the fold."
@@ -247,11 +222,6 @@
         "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse GodClass — the supplier-lane consults (supplierEdgeValid/supplierSealedEdgeAdmits/declaresNonSealed) joined the class; the same receipt class the cr15 baseline entry carried."
       },
       {
-        "fingerprint": "f480bf23b7d2c35113007606ca241316ded11516103e932e01b9fe12068180f9",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): onDemandSupplierPresent cyclomatic 17 — the round-17 folds; receipted at the fold."
-      },
-      {
         "fingerprint": "f636da27a0ff62e000fd7cf40154d23c7275bb105399395fdca28f392fbfff7f",
         "classification": "maintainability",
         "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cyclomatic 32 — the R17-5 kind gates; receipted at the fold."
@@ -260,6 +230,36 @@
         "fingerprint": "fe455cc82c20fe191dd2ae4e26ace72e9cf1824d446fb6e1b05d0c76f61b02a0",
         "classification": "maintainability",
         "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse class cyclomatic 751 — the supplier-lane consults raised the class total; the same receipt class the cr15 baseline entry carried."
+      },
+      {
+        "fingerprint": "18ad2f9a14bfb5d3d200811a29a1c07a90fbbe0e3529caf9f4717027524705e2",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: onDemandSupplierPresent cognitive — the ExtendsClauseParse extraction moved the header-parse preamble out; receipted at the refactor."
+      },
+      {
+        "fingerprint": "2430b8e394d89eb374e2b1cde62ccce1aab6c54f876fd0f16a9e5d82ee91d051",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: WildcardBindingSuppliers class cyclomatic — the extraction shifted the total; receipted at the refactor."
+      },
+      {
+        "fingerprint": "381d7310e2ec8537474e4f21811a00f327c2477ec0f4be02261f3962f2c24354",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: prefixHierarchyKindResolving cognitive — the extraction moved the header-parse preamble out; receipted at the refactor."
+      },
+      {
+        "fingerprint": "8a47515e9178a85ab6dd0de17d3c134217bb9c6109842a39c8cd016fafe0a747",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: prefixHierarchyKindResolving cyclomatic — the extraction; receipted at the refactor."
+      },
+      {
+        "fingerprint": "ab61cd5021bda4d6b7af1f1920f8dcf05bba2775676f6ac4aeff3f9b5c0aeeb3",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: WildcardBindingSuppliers GodClass — the class totals follow the extraction; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "fingerprint": "c05e4938756b229de80fd2b3f2fa3ed65ce3f21b68589676fef1047e538ea676",
+        "classification": "maintainability",
+        "rationale": "REFACTOR_cr17_01: onDemandSupplierPresent cyclomatic — the extraction; receipted at the refactor."
       }
     ],
     "includeTests": false,

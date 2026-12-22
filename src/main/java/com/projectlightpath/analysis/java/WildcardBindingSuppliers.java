@@ -209,15 +209,8 @@ final class WildcardBindingSuppliers {
     // declarationStart is in hand — never re-resolve the header by
     // name render (a literal-$ collision picks the wrong
     // declaration).
-    String header = SourceMetadataScanner.maskStringLiterals(
-        WildcardBindingUniverse.headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
-    int extendsIndex =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
-    boolean implementsClause =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
-            >= 0;
-    if (extendsIndex < 0) {
+    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    if (!clause.hasExtends()) {
       // The round-17 A3(ii)/R17-4 fold: non-sealed with no extends
       // clause fails closed (UNKNOWN), never a NON_TYPE clear; the
       // plain and implements-only shapes are unchanged.
@@ -225,25 +218,20 @@ final class WildcardBindingSuppliers {
               prefixType.file(), prefixType.declarationStart())) {
         return KindDecision.of(StaticImportKind.UNKNOWN);
       }
-      return implementsClause
+      return clause.implementsClause()
           ? KindDecision.of(StaticImportKind.UNKNOWN)
           : KindDecision.of(StaticImportKind.NON_TYPE);
     }
     // The T-4 uniform empty-slice rule: an empty or unparseable
     // slice is never a fabricated "no hierarchy" clear.
-    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return KindDecision.of(StaticImportKind.UNKNOWN);
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty() || names.size() > 1 || implementsClause) {
+    if (!clause.parseable() || !clause.singleName()
+        || clause.implementsClause()) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(), names.get(0),
-            inProgress);
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
@@ -1781,38 +1769,26 @@ final class WildcardBindingSuppliers {
     // declarationStart is in hand — never re-resolve the header by
     // name render (a literal-$ collision picks the wrong
     // declaration).
-    String header = SourceMetadataScanner.maskStringLiterals(
-        WildcardBindingUniverse.headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
-    int extendsIndex =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
-    boolean implementsClause =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
-            >= 0;
-    if (extendsIndex < 0) {
+    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    if (!clause.hasExtends()) {
       // The round-17 A3(ii)/R17-4 fold (thread 5011238098): the
       // modifier check runs even past the extendsIndex < 0 clear —
       // a non-sealed declaration with NO extends clause (and an
       // unconsultable implements-only shape, the documented
       // residual) fails closed; the plain no-extends clear is
       // unchanged (the control cell).
-      return implementsClause
+      return clause.implementsClause()
           || WildcardBindingUniverse.declaresNonSealed(
               prefixType.file(), prefixType.declarationStart());
     }
-    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return true;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty() || names.size() > 1 || implementsClause) {
+    if (!clause.parseable() || !clause.singleName()
+        || clause.implementsClause()) {
       return true;
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(), names.get(0),
-            inProgress);
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }
@@ -1871,6 +1847,59 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * The REFACTOR_cr17_01 extraction: the parsed extends clause of one
+   * resolved prefix's masked header — the identical
+   * header-parse preamble (the #351 item-20 / B9 identity read: the
+   * resolved prefix's declarationStart is in hand, never a
+   * name-render re-resolution) that {@code directMemberEdgeValid},
+   * {@code onDemandSupplierPresent}, and
+   * {@code prefixHierarchyKindResolving} each carried inline.
+   * BEHAVIOR-IDENTICAL restructuring under the green suite; the
+   * verdict mapping stays at each caller.
+   *
+   * <p>Shapes: {@code hasExtends} false — no extends keyword in the
+   * header (the implements clause still reported);
+   * {@code parseable} false — an unparseable (empty or bad) clause
+   * slice, never a fabricated "no hierarchy" clear (the T-4 uniform
+   * empty-slice rule); {@code names} — the clause's type names
+   * (empty when unparseable).
+   */
+  private record ExtendsClauseParse(
+      boolean hasExtends,
+      boolean implementsClause,
+      boolean parseable,
+      List<String> names) {
+
+    boolean singleName() {
+      return parseable && names.size() == 1;
+    }
+  }
+
+  private static ExtendsClauseParse parseExtendsClause(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
+    int extendsIndex =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
+            >= 0;
+    if (extendsIndex < 0) {
+      return new ExtendsClauseParse(false, implementsClause, false,
+          List.of());
+    }
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return new ExtendsClauseParse(true, implementsClause, false,
+          List.of());
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    return new ExtendsClauseParse(true, implementsClause, true, names);
+  }
+
+  /**
    * The round-17 R17-2 immediate-edge validation for the
    * DIRECT-MEMBER path (thread 5011238089, PLAN-321 §33.2/§33.9):
    * resolves the prefix's single extends name and runs the shared
@@ -1888,12 +1917,8 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        WildcardBindingUniverse.headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
-    int extendsIndex =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
-    if (extendsIndex < 0) {
+    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    if (!clause.hasExtends()) {
       // A3(ii)/R17-4: the modifier check runs even with NO extends
       // clause — non-sealed without a sealed direct supertype is
       // error-typed; the implements-only shape is unconsultable
@@ -1901,16 +1926,13 @@ final class WildcardBindingSuppliers {
       return !WildcardBindingUniverse.declaresNonSealed(
           prefixType.file(), prefixType.declarationStart());
     }
-    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
+    if (!clause.parseable()) {
       // The fresh-eyes round-17 finding 3: the unparseable clause
       // RETAINS (fail-closed), matching the inherited arm's
       // discipline — never a clear over an unreadable hierarchy.
       return false;
     }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty() || names.size() > 1) {
+    if (!clause.singleName()) {
       // Multi-name extends on a CLASS is error-typed ("'{'
       // expected") and the empty slice is never a clear — both
       // RETAIN, matching the inherited arm's discipline.
@@ -1918,8 +1940,8 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(), names.get(0),
-            inProgress);
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
     // A6: source-unresolvable — the direct-member path keeps its
     // pre-fix clear (extends Thread); the inherited arm keeps its
     // own fail-closed abstain mapping.
