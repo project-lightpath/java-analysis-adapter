@@ -266,7 +266,46 @@ Consumption discipline:
    the index does not own.
 4. **Sibling machinery migration** — `siblingNamingKind`/naming readers/
    `siblingClauseKindsClean`/`inferredPermitsAdmit` ride the index's
-   nesting path and clause facts.
+   nesting path and clause facts. DONE (2026-12-22): the facts-first
+   sibling sweep — `siblingNamingKind` reads the parsed clean-name
+   entries through `namingOfEntries` -> `interfaceNamingOfEntries`/
+   `classNamingOfEntries` (the R351-F5 pairing semantics of record);
+   `everyNamingSiblingAdmits` and
+   `extendingDeclarationIsLocallyEnclosed` read the parsed
+   `locallyEnclosed` fact (anonymous containment stays textual —
+   javac records anonymous classes as name-empty trees the index
+   skips); `siblingClauseKindsClean` iterates the clean
+   implement-entry spellings. `PermitsAstIndex` gained the
+   `SupertypeEntry` shape (clean name by TREE DESCENT: type-use
+   annotations and generic arguments stripped structurally, qualified
+   spellings rebuilt from the member-select parts — a qualifier
+   annotation renders into the MemberSelect slice, the Item4Probe
+   receipt — unicode-escaped names folded per JLS 3.3) and the
+   `locallyEnclosed` fact. LOAD-BEARING FACTS: (a) interface
+   supertypes ride `getImplementsClause()` (feasibility probe 3.9,
+   re-probed at item 4 via NamingProbe) — the interface sibling's
+   extends naming and every kind-paired kind-gate clause read the
+   implements entries; (b) the illegal interface-implements shape
+   recovers with NO entries and headerErrors=1, so the naming
+   carries the section-4 error-attribution rule generalized to the
+   sibling side (a parse error inside the sibling's own header
+   window rejects the sweep). NEW COVERAGE: type-use-annotated
+   supertype entries (the text tokenizer keeps the whole
+   `@Deprecated Base` slice and never sees the name),
+   unicode-escaped supertype names. Commit chain: RED `3d243e99`
+   (7 cells, 5 discriminating with the pre-swap SHADOWED verdicts
+   quoted) -> GREEN `fd2eb4a0` (focused 107/107 incl. the 51-cell
+   pinned contract ZERO-FLIP; the mid-implementation flip of
+   `permitsSubinterfaceEntriesCarryTheModifier` arm (2) was fact
+   (a) — bisected to the naming branch, NamingProbe receipt). Gate
+   receipts: full-lane `make adapter-test` exit 0 (06:59, zero
+   failures across the default/large-archive/sootup executions);
+   `make java-lint` PASS after the class-level baseline
+   re-derivation (WBU GodClass/total-CC re-derived at WMC/CC=639,
+   PermitsAstIndex GodClass added at WMC=63 with the
+   degenerate-TCC all-static rationale; fingerprints computed
+   through the validator's own canonical-JSON path, the Fp368
+   harness recipe), both under pinned Temurin 17.0.21.1+2.
 5. **Qualified-identity/render migration** —
    `qualifiedSupertypeIdentity`/`dottedFormOf`/matched-token readers use the
    index's `{SIMPLE|QUALIFIED, spelling, dotted form}` entries; closes T-4
