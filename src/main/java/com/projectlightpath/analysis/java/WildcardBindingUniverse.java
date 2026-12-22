@@ -2153,7 +2153,7 @@ final class WildcardBindingUniverse {
     // declaration in ANOTHER file rendering to the match FQN
     // collides in binary names ("duplicate class", the r6-2
     // receipt) — never legal, always abstains. The own file's
-    // nested collision is the guard above; locals are skipped
+    // nested collision is the guard below; locals are skipped
     // (javac renames their binary forms).
     if (crossCuBinaryCollision(scanner, file, matchFqn)) {
       return true;
@@ -2543,13 +2543,17 @@ final class WildcardBindingUniverse {
     // annotated implements entry (invisible to the tokenizer as the
     // unresolvable "@Deprecated I" token) is REAL to javac; the
     // sibling-side twin (siblingClauseKindsClean) took the same read
-    // at item 4. The kind-paired discipline preserves parity: an
-    // INTERFACE occurrence has no implements clause (its supertypes
-    // ride the implements ENTRIES in the javac representation), so
-    // only a non-interface occurrence reads them. The plan-§4
-    // error-attribution rule: a parse error inside the occurrence's
-    // header window declines (this gate feeds a DISJUNCTION — false
-    // is the over-decline, the safe direction). The textual arm is
+    // at item 4. The kind-pairing preserves PARITY, not emptiness: an
+    // interface occurrence's implementsEntries DO carry its extends
+    // list in the javac representation, but the TEXTUAL arm reads the
+    // source's `implements` keyword — absent on an interface — so the
+    // facts arm reads List.of() for interface occurrences to mirror
+    // it. Registered #264-family residual (the round-3 review): a
+    // non-sealed INTERFACE occurrence extending a sealed interface
+    // over-declines here (javac admits it) — the safe direction; the
+    // plan-§4 error-attribution rule: a parse error inside the
+    // occurrence's header window declines (this gate feeds a
+    // DISJUNCTION — false is the over-decline). The textual arm is
     // the R3 fallback.
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         occurrence.start());

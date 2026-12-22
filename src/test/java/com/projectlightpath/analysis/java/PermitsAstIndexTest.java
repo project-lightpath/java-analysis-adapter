@@ -200,6 +200,26 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void anonymousBodyEnclosureIsLocallyEnclosed() {
+    // The review F-1 pin (the M1 widening's load-bearing divergence): a
+    // class declared inside an ANONYMOUS body parses locallyEnclosed=TRUE
+    // (an unnamed ClassTree with LOCAL nesting sits in its parent chain)
+    // while the textual named-type containment walk can never see the
+    // enclosure — the fact the resolveDotted/permits-identity local gates
+    // now read (reverting them fails zero tests without this pin).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class O { class Member {} void m() {"
+            + " new Object() { class Deep extends Base {} };"
+            + "} } class Base {}");
+    PermitsAstIndex.TypeFacts deep = facts.types().stream()
+        .filter(t -> "Deep".equals(t.simpleName())).findFirst().orElseThrow();
+    assertTrue(deep.locallyEnclosed());
+    PermitsAstIndex.TypeFacts member = facts.types().stream()
+        .filter(t -> "Member".equals(t.simpleName())).findFirst().orElseThrow();
+    assertFalse(member.locallyEnclosed());
+  }
+
+  @Test
   void annotatedImplementsEntriesCarryCleanNames() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "class F implements @Deprecated Base, java.io.Serializable {}");

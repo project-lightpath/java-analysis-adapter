@@ -342,6 +342,45 @@ final class PermitsIndexSiblingMigrationTest {
   }
 
   @Test
+  void anonymousEnclosedEntryNeverResolves() throws IOException {
+    // The review F-1 end-to-end pin (the M1 widening's false-DEFINITE
+    // closure): a permits entry whose only render-match is a class
+    // inside an ANONYMOUS body — javac rejects the whole hierarchy (a
+    // no-canonical-name class cannot be permitted, JLS 6.7), so the
+    // verdict must be UNPROVABLE. Pre-fix, the textual local gate
+    // never saw the anonymous enclosure, the dotted form matched the
+    // entry, and the walk minted SHADOWED over the rejected CU (the
+    // probe receipt: Deep inside 'new Object() { ... }' parses
+    // locallyEnclosed=true; reverting the local gates to the textual
+    // walk fails this cell).
+    Path root = root("sibling-anonymous-enclosed-entry");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  public static final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "  void m() {\n"
+            + "    new Object() { final class Deep extends Base {} };\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits Top.Usage, Top.Deep {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-anonymous-enclosed-entry", root, "demo.Top$Usage",
+            "Path").verdict(),
+        "the anonymous-enclosed entry has no canonical name — the"
+            + " permits list never resolves it and the walk abstains"
+            + " (pre-fix: the textual local gate missed the enclosure"
+            + " and minted SHADOWED over the javac-rejected CU)");
+  }
+
+  @Test
   void annotatedSealedSuperinterfaceSatisfiesNonSealed() throws IOException {
     // The fresh-eyes M3 closure (the occurrence-side twin of the
     // item-4 sibling kind gate): a NON-SEALED occurrence IMPLEMENTING
