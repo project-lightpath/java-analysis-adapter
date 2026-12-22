@@ -69,21 +69,24 @@ either migrated or per-site receipted (R4). Ownership contracts are cut by
 METHOD NAME (the #280 lesson), so every name above is in the contract.
 
 Cross-file SAME-PATTERN siblings (verified by line, adversarial review
-round 1, finding 2 — each does its own `permits`-clause header slicing and
-would otherwise become a second, textual source of syntax facts for the same
-headers, a divergence risk): `SourceMetadataScannerConfigurationLayer.java:81`,
-`SourceMetadataScannerFragmentLayer.java:161`,
-`SourceMetadataScannerFrameworkLayer00.java:296`,
-`SourceMetadataScannerFrameworkLayer01.java:31,79`,
-`SourceMetadataScannerTextLayer09.java:164-166`,
-`SourceMetadataScannerTextLayer10.java:24-35`,
-`SourceMetadataScannerTextLayer12.java:445-450`,
-`SourceMetadataScannerTextLayer22.java:118-124`,
-`InheritedSuperclassResolution.java:98-102`, `SpiClauseResolution.java:86-88`.
-Every sibling is dispositioned per R4: migrate to the index or a per-site
-owner receipt — none is silently left textual.
-`WildcardBindingSuppliers` is NOT a consumer (its only "permits" match is
-javadoc prose at line 1069 — false positive, removed from the list).
+round 1, finding 2) — CORRECTED at item 3 (2026-12-22): the ten listed
+sites (`SourceMetadataScannerConfigurationLayer.java:81`,
+`FragmentLayer.java:161`, `FrameworkLayer00.java:296`,
+`FrameworkLayer01.java:31,79`, `TextLayer09.java:164-166`,
+`TextLayer10.java:24-35`, `TextLayer12.java:445-450`,
+`TextLayer22.java:118-124`, `InheritedSuperclassResolution.java:98-102`,
+`SpiClauseResolution.java:86-88`) use `SourceMetadataScanner`'s OWN legacy
+two-arg `topLevelKeywordIndex`/`keywordIndexAfter` copies — NONE consume
+the census family. They remain under R4 as same-pattern regex sites (the
+ruling's jurisdiction: migrate to the index or per-site receipt), but they
+are NOT consumers of the census members and cannot diverge from them. The
+GENUINE cross-file consumer of the census family is
+`WildcardBindingSuppliers` — verified by grep (lines 199-204, 213, 261-277,
+1238-1278): it calls `WildcardBindingUniverse.headerAtDeclaration`,
+`topLevelKeywordIndex`, and `clauseEnd` directly, so its call sites join
+the item-3/5 migration surface. (Round 1's "prose-only false consumer"
+disposition was wrong — the prose match at line 1069 exists, but so do the
+real calls; the correction is receipted here rather than left standing.)
 `CompactSourceFileDetection` (`.java:55`) already discusses
 `permits`/`yield` as valid names in compact files and overlaps the proposed
 `compactUnit` marker: item 1 states whether the index absorbs or coexists
