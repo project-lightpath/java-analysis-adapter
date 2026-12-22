@@ -1,0 +1,191 @@
+# PLAN-374 — S4 — Capture rebuild: Rule E generic-qualifier matcher (#308)
+
+Issue: project-lightpath/java-analysis-adapter#374 (parent #308).
+Branch: `rebuild-308-s4`, cut off `origin/main` @ 980a4a4c (S3, PR #379).
+Receipt corpus: closed PR #315's tree (`split-258-capture-harness`,
+worktree `../jaa-258`) — SEMANTICS and thread receipts only, no code.
+
+## Scope (from the issue body)
+
+`GenericQualifierMatcher` — Spring's generic-type-arguments-as-qualifiers
+verification, behind the S3 seam
+`static boolean compatible(Object factory, String bound,
+Object boundMergedDefinition, Type declaredGenericType)`. The seam
+SIGNATURE and S3's `BindingScanner.emitBinding` call site are FROZEN
+(S3-owned); S4 owns the body and the lane. Delivered as TWO stacked PRs
+(round-2 review's LOC ruling): PR1 matcher core (substitution + bounds),
+PR2 producer generic identity + arrays.
+
+Out: Rules A–D (S3, merged), factory-product observability (S5),
+envelope/loader round-trip (S6).
+
+## Verified preflight facts (code-grounded)
+
+- The S3 seam body is `return declaredGenericType instanceof Class;` —
+  raw accepted, everything else abstained. `BindingScanner.emitBinding`
+  calls it BEFORE the bare-TypeVariable shape rule (which stays in
+  `emitBinding` regardless of the body).
+- S3 widened `CandidateScanner.factoryMethodGenericReturnType` and
+  `AMBIGUOUS_FACTORY_RETURN` to package-private FOR THIS IMPORT (the
+  S4 body must never re-implement the factory-return resolver). The S3
+  resolver is RICHER than the corpus's (hierarchy walk with
+  most-specific-per-signature shadowing, bridge/synthetic exclusion,
+  interface defaults, static/instance mode filter) — verified ⊇ the
+  corpus's Rule E promises: disagreeing/unreadable overloads read
+  AMBIGUOUS (h43c/h46), absent declarations read null (runtime class
+  stays the fallback), the mode filter only EXCLUDES other-mode
+  overloads the corpus never probed.
+- The mini container supports `getType(name, false)` (non-initializing;
+  `TYPE_LOOKUP_INITIALIZED` set only by the initializing forms) and
+  `getBeanNamesForType(Class, boolean, boolean)` — both already used by
+  the merged tree; no new mini knobs are needed for any of the 48 cells.
+- `CaptureLaneSupport.Fixture` carries every registration mode the 48
+  fixtures need (`bean`, `staticProducer`; the generic-path lookups ride
+  the existing reflective surface).
+- PMD does not analyze `tools/capture` (S2-verified): the matcher lives
+  there and stays Java-8, default package, reflection-only.
+- Old corpus semantics (PR #315 lines 1360–2205): the Rule E entry
+  resolves the bound bean's generic instantiation of the declared raw
+  type through `genericArgumentsOf` (BFS over the bean's
+  generic-superclass/interface closure with an accumulated substitution
+  map, raw realization REJECTS), compares arguments via
+  `argumentCompatible` (invariant concrete equality, covariant class
+  arrays, structural generic arrays, wildcard bounds on the INJECTION
+  side only, candidate-side wildcard rejects, nested raw-equal matches,
+  unresolved forms reject), and the declared-return branch reads the
+  factory method's DECLARED generic return type (ambiguous overloads
+  abstain; same-raw compares; assignable-raw seeds and resolves through
+  the return type's hierarchy).
+
+## Design
+
+### PR1 — matcher core (~2.0k: body ~0.7k + 34 cells)
+
+`GenericQualifierMatcher.compatible` body REPLACED (same signature):
+
+- `Class` member → TRUE (unchanged; S3's raw-member emitting cells).
+- `TypeVariable` member → FALSE (redundant with the `emitBinding` shape
+  rule, kept for the seam's own safety; h90 pins the shape rule).
+- `ParameterizedType` member → the core verification:
+  `boundType = getType(bound, FALSE)` (non-initializing, h41b's slice),
+  `resolution = genericArgumentsOf(declaredRaw, boundType, null)`;
+  null (raw/unresolvable) REJECTS — the false-binding direction;
+  otherwise `compareResolvedArguments` with the retained substitution.
+  NO declared-return branch at PR1 (producer generic identity is PR2;
+  PR1 cells' fixtures use component beans, and a producer bean reaches
+  the core only through its runtime class — the unresolved-`T` reject
+  keeps every producer-shaped member abstained at PR1, matching the
+  corpus verdicts for every PR1 cell).
+
+Helpers ported from the corpus semantics (receipt-linked comments):
+`genericArgumentsOf` (substitution-accumulating BFS, raw realization
+returns null), `compareResolvedArguments`, `argumentCompatible`
+(candidate-wildcard reject, wildcard bounds, mixed array forms,
+nested-raw-equal, invariant classes, covariant class arrays,
+exact nested raws), `wildcardAccepts` (upper and lower bounds, all four
+raw/parameterized pairs, multi-hop lower bounds through the bound's
+hierarchy, raw-resolution rejection), `lowerArgumentAccepts` (the
+round-24 direction fix), `substituteNested` (path-tracked cycle guard,
+CONTINUES inside replacements, OWNER substitution h64i, Class-array
+component rebuild h64j), `parameterizedWithinBound` (seeds the INCOMING
+substitution first — h78), `resolveThrough` (cycle guard),
+`isUnresolved`, `arrayComponentsCompatible`.
+
+PR1 cells (34): qualifier semantics `h36`, `h36b`, `h90`; wildcard
+bounds `h37`, `h37b`, `h62a`–`h62d`, `h64a`–`h64e`, `h64f`–`h64j`,
+`h65`, `h66`, `h66b`, `h67a`, `h67b`; nested substitution `h39`, `h78`,
+`h78b`; concrete invariance `h38`, `h44`, `h44b`, `h50`; array core
+`h61a`, `h61b`; candidate wildcard `h51`.
+
+- **h51 fixture rebuild (receipted deviation, the one fixture-shape
+  change):** the corpus shape used a static producer
+  (`Repo<? extends User>` declared return) — that shape cannot
+  discriminate the core at PR1 (a producer reaches the core only
+  through the runtime class, which abstains on unresolved `T` before
+  the candidate-wildcard branch). PR1's h51 uses a COMPONENT bean
+  `WildcardRepo implements Repo<? extends User>` against a `Repo<User>`
+  member — the core branch (`resolvedBean instanceof WildcardType →
+  reject`) is probed directly. PR2 EXTENDS h51 with the corpus's
+  producer leg (born-green control: the same core branch reached
+  through the declared-return path), so both receipts survive.
+
+### PR2 — producer generic identity + arrays (~1.5k: body + 14 cells)
+
+The `ParameterizedType` branch gains the declared-return arm, IMPORTING
+`CandidateScanner.factoryMethodGenericReturnType` /
+`AMBIGUOUS_FACTORY_RETURN`:
+
+- AMBIGUOUS → FALSE (h43c, h46).
+- ParameterizedType return, same raw → compare arguments directly
+  (h40/h40b, h43/h43b).
+- ParameterizedType return, `declaredRaw.isAssignableFrom(returnRaw)` →
+  seed the return type's variables and resolve through its hierarchy
+  (h45/h45b); raw/unresolvable REJECTS.
+- Otherwise fall through to the PR1 runtime-class path (null return,
+  unrelated return, Class return).
+
+PR2 cells (14): `h40`, `h40b`, `h41b`, `h42`, `h43`, `h43b`, `h43c`,
+`h45`, `h45b`, `h46`, `h48`, `h48b`, `h49`, `h49b`, plus the h51
+producer leg. `h42` is a born-green control at the S3 boundary (the
+raw/generic parameter-count skip is S3-shipped); it pins that the
+rebuild does not break it. `h41b` pins the non-initializing lookups on
+both the runtime and producer paths.
+
+### Lane (`GenericMatcherLaneTest`, S4-owned)
+
+New test class in `com.projectlightpath.analysis.java`, mirroring
+`BindingRulesLaneTest`'s `@TempDir`/`capture`/`onlyBinding` helpers and
+the FIVE-file HARNESS list. No edits to S2/S3 lanes or
+`CaptureLaneSupport` — the seam body swap is invisible to their
+fixtures (verified: S3's parameterized-member cells all assert
+ABSTENTION and stay abstained under the real matcher; its raw-member
+emitting cells keep the `Class → true` arm).
+
+### S3 lane blast radius (PR1 acceptance, binding)
+
+PR1's acceptance MUST re-run `BindingRulesLaneTest` (S3's lane) and
+must fail if any provider FQCN guard is removed from
+`isBindableShape` — that re-run is where h97/h97b/h97c's
+discrimination is RESTORED (at S3 the interim seam abstained their
+parameterized members regardless of the guard; with the real matcher a
+removed guard lets `ObjectFactory<Repo>`/`Provider<Repo>`/
+`ObjectProvider<Repo>` members pass Rule E against the typed wrapper
+beans and emit — probe receipts at EVIDENCE).
+
+## Ownership contracts honored
+
+- Seam signature `compatible(...)` and the `emitBinding` call site are
+  S3's — untouched. The bare-TypeVariable member-shape rule stays in
+  `emitBinding`.
+- `factoryMethodGenericReturnType` / `AMBIGUOUS_FACTORY_RETURN` /
+  `resolveSourceType` / `isFactoryShaped` imported from
+  `CandidateScanner` — never re-implemented.
+- Type lookups on the generic path are NON-INITIALIZING
+  (`getType(name, false)`) — `h41b` pins it slice-side.
+- The D2/F5 most-specific repository-interface question stays an OPEN
+  OWNER CALL (PLAN-373's receipt) — not acted on.
+
+## TDD sequencing and gates
+
+- RED_374 (PR1): `GenericMatcherLaneTest` with the 34 PR1 cells against
+  the INTERIM seam — the 18 positive-emission cells fail (the interim
+  body abstains parameterized members); the abstention cells pass
+  trivially against the interim body (their discrimination is probed by
+  guard inversion at EVIDENCE, per the AGENTS mutation-probe
+  discipline). Committed with receipts of which cells are red.
+- GREEN_374 (PR1): the core body; lane 34/34; S3 lane re-run green.
+- REFACTOR_374: only if needed.
+- EVIDENCE_374 (PR1): `make adapter-test` zero failures, `make
+  java-lint` zero findings, the provider-guard discrimination probes,
+  LOC measurement (PR1 target ≤2k; if over, receipt in the PR body per
+  the S3 precedent — the owner can order the split moved).
+- PR1 opens against main; ONE CodeRabbit round; owner merges.
+- RED/GREEN/EVIDENCE for PR2 on a branch stacked on PR1's; PR2 opens
+  AFTER PR1 merges (base retargeted, gates re-run) per the
+  merge-gated stacking policy.
+- Pre-push adversarial review per kubernaut topology; OCR gate pass at
+  0 before each `gh pr create`.
+
+## Receipts (filled as the slice lands)
+
+- (pending)
