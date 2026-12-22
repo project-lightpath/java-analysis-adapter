@@ -145,6 +145,22 @@ public final class MiniFactory {
     singletonInstances.put(name, new Object());
   }
 
+  /** A bean produced by an INSTANCE factory method (Spring 5.3.31's
+   *  RootBeanDefinition for a @Bean product): the definition's bean class
+   *  name is EMPTY — the factory bean name and factory method carry the
+   *  production identity, and getType resolves the product (issue #372,
+   *  CodeRabbit thread 5010020190: the empty-class-name instance case the
+   *  JDK-proxy source recovery faces). */
+  public void addInstanceFactoryProduct(String name, Class<?> productType,
+      String factoryBeanName, String factoryMethodName) {
+    types.put(name, productType);
+    definitions.put(name, new MiniBeanDefinition(
+        null, factoryBeanName, factoryMethodName, true, false, true));
+    dependencies.put(name, new String[0]);
+    instantiatedSingletons.add(name);
+    singletonInstances.put(name, new Object());
+  }
+
   /** A factory-shaped bean: the definition's bean class name is the
    *  FACTORY class and {@code getType} resolves the PRODUCT type. The
    *  five-arg form derives the product cache from the eager-refresh rule
