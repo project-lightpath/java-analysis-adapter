@@ -24,20 +24,15 @@ import java.util.Set;
  * be proven abstains (an absent row keeps the adapter's source-only
  * grade; fail-open is forbidden).
  *
- * <p>Rules (receipts: PLAN-258/PLAN-269, PR #315): A — factory-product
+ * <p>Rules A–D and the F3 restriction are documented at their sites with
+ * their receipts (PLAN-258/PLAN-269, PR #315): Rule A — factory-product
  * and supplier-created constructors were invoked by the factory/supplier,
- * never Spring: the whole constructor abstains, fields and methods keep
- * scanning. B — a type requested by more than one member abstains for ALL
- * of them (a singleton edge cannot say which member received it). C — a
- * type-match that is not an autowire candidate was never Spring's
- * selection. D — qualifier-annotated members/parameters (Spring
- * {@code @Qualifier}, javax/jakarta {@code @Qualifier}/{@code @Named},
- * direct or one meta-annotation level deep), {@code @Value} points
- * (direct or composed through any depth of meta-annotations), and
- * {@code @Lazy} points abstain. F3 — a binding row is emitted only when
- * the parameter's type-match set intersected with the owner's recorded
- * dependency edges is a singleton ({@code getDependenciesForBean} alone
- * is never selection evidence).
+ * never Spring. Rule B — a type requested by more than one member
+ * abstains for all of them. Rule C — a non-autowire-candidate type-match
+ * was never Spring's selection. Rule D — qualifier-annotated,
+ * @Value-annotated (direct or composed), and @Lazy points abstain. F3 —
+ * a type-match set intersected with the recorded dependency edges must
+ * be a singleton (getDependenciesForBean alone is never evidence).
  *
  * <p>Owner identity: the binding OWNER is the product class for
  * factory-method beans (Spring injects the product's members), the
@@ -48,10 +43,9 @@ import java.util.Set;
  * second merge path.
  *
  * <p>Interim Rule E seam (issue #373): {@code emitBinding} calls
- * {@code GenericQualifierMatcher.compatible(...)}, whose body at this
- * boundary accepts raw/erased matches and abstains parameterized members.
- * S4 replaces the body; the bare type-variable abstention below is a
- * member-shape rule of THIS pass and stays.
+ * {@code GenericQualifierMatcher.compatible(...)}; S4 replaces the body.
+ * The bare type-variable abstention below is a member-shape rule of THIS
+ * pass and stays.
  *
  * <p>S5 stacking boundary (declared abstention): a factory-shaped BOUND
  * target — the definition's bean class assignable to {@code FactoryBean},

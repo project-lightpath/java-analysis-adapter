@@ -11,12 +11,10 @@ import java.lang.reflect.Type;
  *
  * <p>INTERIM semantics at the S3 boundary (the issue body's receipt): a
  * raw/erased {@code Class} member reads TRUE — S3's emitting cells bind
- * raw-type members — and a PARAMETERIZED member reads FALSE (its
- * compatibility cannot be established without the matcher). The
+ * raw-type members — and a PARAMETERIZED member reads FALSE. The
  * parameterized-abstaining half is PROVISIONAL and replaced by S4-PR1,
- * whose acceptance MUST re-run the S3 lane and must fail if any provider
- * FQCN guard is removed (the h97/h97b/h97c cells' discriminating
- * environment).
+ * whose acceptance MUST re-run the S3 lane (the h97/h97b/h97c cells'
+ * discriminating environment).
  *
  * <p>Ownership (issue #373): {@code BindingScanner} calls this seam but
  * owns nothing inside it; S4 owns the body. S4's implementation resolves

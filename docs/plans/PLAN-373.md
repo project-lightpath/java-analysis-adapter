@@ -288,6 +288,27 @@ Binding legs of S2-owned cells (named legs, this lane):
 
 ## Receipts (filled as the slice lands)
 
+- LOC measurement at GREEN: net code+test 2058 lines (lane 1265,
+  BindingScanner 656, matcher 47, stub 11, S2-surface edits 79) —
+  3% over the bare 2k figure, 2% over S2's receipted
+  at-the-ceiling 2.02k. Decision: ONE PR (the fallback split would move
+  h14/h22b — cells whose only injection point is a CONSTRUCTOR — out of
+  the discovery PR, entangling the issue's cell-to-PR mapping, and double
+  the review surface for a 58-line overage). The measurement is
+  receipted in the PR body; the owner can order the split before merge
+  (the PR re-splits cheaply: constructor selection + its 11 cells are
+  cleanly separable hunks).
+- RED: 357974a7 — 44 cells, 44/44 failing at the missing-harness boundary
+  (`source must exist: tools/capture/BindingScanner.java`), the S2 RED
+  precedent; plus the additive ObjectProvider stub.
+- GREEN: 7085d156 — BindingScanner + the interim seam + the receipted
+  S2-surface hunks. Lanes: BindingRulesLaneTest 44/44,
+  BootAndCandidateLaneTest 49/49 (untouched verdicts), S1 smoke 1/1.
+  h22b's candidates assertion was corrected to the corpus's widget-row
+  form before the commit (a RED transcription error caught at GREEN).
+  Gates on 7085d156: `make adapter-test` zero failures (BUILD SUCCESS,
+  default + sootup executions), `make java-lint` PASS (no findings
+  outside the reviewed baseline).
 - Adversarial plan review (fresh-context subagent, 2026-12-21): 9
   findings — BLOCKER 1 (the S2 lane's three-file HARNESS compile breaks
   when CaptureMain references BindingScanner; the two-line HARNESS-list
