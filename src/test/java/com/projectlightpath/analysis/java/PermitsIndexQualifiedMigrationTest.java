@@ -31,8 +31,9 @@ import org.junit.jupiter.api.io.TempDir;
  * error-attribution rule generalized to the candidate side), and the
  * T-4 qualified-entry form end-to-end.
  *
- * <p>The 51 pinned cells of
- * {@code WildcardSameCompilationUnitExtendsTest} (including the
+ * <p>The 52 pinned cells of
+ * {@code WildcardSameCompilationUnitExtendsTest} (the contract grew
+ * 51 -> 52 with this PR's cell-48 round-2 addition; including the
  * member-shadow render pair and the qualified-entry identity cells)
  * run UNCHANGED as the zero-flip contract — the §7 member-shadow
  * re-probe.
@@ -261,6 +262,97 @@ final class PermitsIndexQualifiedMigrationTest {
             + " (fail-closed; the revert-trace receipt: removing the"
             + " samePhysicalFile conjunct flips this cell to"
             + " SHADOWED)");
+  }
+
+  @Test
+  void literalDollarEnclosingLevelNeverPhantoms() throws IOException {
+    // The round-7 fan-out F1 fix (the fresh-eyes HIGH): the render-
+    // string $-stripping level walk treated a LITERAL $ inside a
+    // simple name as a nesting join — a candidate inside `class A$B`
+    // walked the PHANTOM level `demo.A` and its member check decided
+    // the entry from an out-of-scope type (the typeContainingJoins
+    // discipline, PLAN-342 §9). The positional walk (spans over the
+    // served list) never phantoms: A$B is the only enclosing level,
+    // it declares no member named Top, the head resolves to the
+    // top-level Top, and the LEGAL type-qualified binding survives —
+    // SHADOWED (pre-fix: the phantom-level member A$Top declined a
+    // legal hierarchy — the over-decline direction).
+    Path root = root("qualified-literal-dollar-level");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " demo.A$B.Other {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/api\") public static final class"
+            + " Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class A {\n"
+            + "  public static class Top {\n"
+            + "  }\n"
+            + "}\n"
+            + "class A$B {\n"
+            + "  public final class Other extends"
+            + " Top.@Deprecated Base { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-literal-dollar-level", root, "demo.Top$Usage",
+            "Path").verdict(),
+        "a literal $ in the enclosing name is NOT a nesting join — the"
+            + " positional walk sees only A$B, the unshadowed head"
+            + " resolves to the top-level Top, and the legal"
+            + " type-qualified binding survives (pre-fix: the phantom"
+            + " level demo.A declined it)");
+  }
+
+  @Test
+  void ownMembersNeverShadowTheHeaderClause() throws IOException {
+    // The round-7 fan-out F2 pin (the javac probe receipt: javac
+    // compiles `class Mid extends head.Base { static class head { } }`
+    // CLEANLY — the extends clause binds the top-level head, the
+    // candidate's own members are not in scope in its own header,
+    // JLS 6.5.1): a candidate declaring its OWN member named as the
+    // head still names the top-level head's nested sealed type — the
+    // binding is legal and stays SHADOWED. Pins the exclusion against
+    // a future fix that wrongly walks the candidate's own level.
+    Path root = root("qualified-own-member-header");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " Mid.Other {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/api\") public static final class"
+            + " Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Mid {\n"
+            + "  public static final class Other extends"
+            + " Top.@Deprecated Base {\n"
+            +    " class Top { }\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-own-member-header", root, "demo.Top$Usage",
+            "Path").verdict(),
+        "the candidate's own member named as the head never shadows"
+            + " its extends clause (the javac probe receipt) — the"
+            + " legal type-qualified binding survives");
   }
 
   @Test

@@ -3907,7 +3907,11 @@ final class WildcardBindingUniverse {
    * file, the head IS the matched target's enclosing declaration
    * (JLS 6.5.2 binds the head to the in-file type and the qualified
    * name to its member — exactly what javac resolves for
-   * {@code extends Top.Base} inside {@code Top}); the shadowed
+   * {@code extends Top.Base} inside {@code Top}) — SURVIVING WHEN the
+   * head resolves, from the candidate's enclosing scope, to that
+   * enclosure (the round-7 {@link #headResolvesToTargetEnclosure}
+   * refinement: a shadowing member at any enclosing level kills the
+   * allowance); the shadowed
    * PACKAGE interpretation never satisfies it (its token equals the
    * FULL dotted form with a non-empty package head); in the UNNAMED
    * package dotted == relative — there is no package interpretation
@@ -3992,20 +3996,25 @@ final class WildcardBindingUniverse {
    * the head at any enclosing level of the candidate shadows the
    * outer name (JLS 6.4.1: the innermost such member is the
    * resolution); the candidate's own members are NOT in scope in its
-   * own header (the extends clause precedes the body, JLS 6.5.1).
-   * With no enclosing-level shadow, the head resolves to the
-   * same-file top-level type — which, for the relative-form match in
-   * the same file, IS the target's outermost enclosing type.
-   * Cross-file matches decline (the round-6 same-file conjunct).
-   * Full JLS 6.5.2/6.4.1 scope resolution (imports, inherited
-   * shadowing, cross-file heads) stays T-6 territory per the standing
-   * deferral — the registered #264-family residual.
+   * own header (probe receipt: javac compiles
+   * {@code class Mid extends head.Base { static class head { } }}
+   * cleanly — the extends clause binds the top-level head). The
+   * enclosing-level walk is POSITIONAL (spans over the served
+   * declaration list — never render-string {@code $}-stripping: a
+   * literal {@code $} in a simple name is not a nesting join, the
+   * typeContainingJoins discipline). With no enclosing-level shadow,
+   * the head resolves to the same-file top-level type — which, for
+   * the relative-form match in the same file, IS the target's
+   * outermost enclosing type. Cross-file matches decline (the
+   * round-6 same-file conjunct). Full JLS 6.5.2/6.4.1 scope
+   * resolution (imports, inherited shadowing, cross-file heads)
+   * stays T-6 territory per the standing deferral — the registered
+   * #264-family residual.
    */
   private static boolean headResolvesToTargetEnclosure(
       SourceMetadataScannerState.SourceFile candidateFile,
       SourceMetadataScannerState.TypeInfo candidateType,
       ResolvedType match, String token) {
-
     if (!samePhysicalFile(match.file(), candidateFile)) {
       // The round-6 same-file conjunct: the cross-file relative-form
       // match never rides the allowance (the target's enclosing type
@@ -4018,44 +4027,52 @@ final class WildcardBindingUniverse {
       return false;
     }
     String head = token.substring(0, firstDot);
-    String targetEnclosingRender = SourceMetadataScanner.typeContaining(
-        match.file(), match.declarationStart());
-    // Walk the candidate's ENCLOSING levels, innermost first.
-    String level = SourceMetadataScanner.typeContaining(candidateFile,
-        candidateType.start());
-    while (level != null && level.indexOf('$') >= 0) {
-      level = level.substring(0, level.lastIndexOf('$'));
-      String memberRender = level + "$" + head;
+    // The POSITIONAL enclosing-level walk (the fresh-eyes F1 fix):
+    // innermost first, spans over the served list. The candidate's
+    // own level is never walked (its members are not in scope in its
+    // own header — the F2 probe receipt).
+    SourceMetadataScannerState.TypeInfo level =
+        innermostEnclosingDeclaration(candidateFile, candidateType);
+    while (level != null) {
       for (SourceMetadataScannerState.TypeInfo member
           : SourceMetadataScanner.typeDeclarations(candidateFile)) {
-        if (head.equals(member.name())
-            && SourceMetadataScanner.typeContaining(candidateFile,
-                member.start()).equals(memberRender)) {
-          // The INNERMOST enclosing-level member named as the head is
-          // the candidate's scope resolution — allow only when it IS
-          // the matched target's enclosing type.
-          return memberRender.equals(targetEnclosingRender);
+        if (head.equals(member.name())) {
+          SourceMetadataScannerState.TypeInfo memberEnclosing =
+              innermostEnclosingDeclaration(candidateFile, member);
+          if (memberEnclosing != null
+              && memberEnclosing.start() == level.start()) {
+            // The INNERMOST enclosing-level member named as the head
+            // is the candidate's scope resolution (JLS 6.4.1) — allow
+            // only when it IS the matched target's enclosing type
+            // (positional containment, literal-{@code $} safe).
+            return member.start() < match.declarationStart()
+                && match.declarationStart() < member.end();
+          }
         }
       }
+      level = innermostEnclosingDeclaration(candidateFile, level);
     }
     return true;
   }
 
   /**
-   * The OWNER-RULED conservative in-file head check (CodeRabbit round
-   * 3 on PR #381, option A — the PMD-forced extraction, behavior
-   * identical): true when the qualified token's FIRST SEGMENT names a
-   * type declared in the candidate's OWN FILE — the JLS 6.5.2 lexical
-   * scope shadows the package, so the package-qualified match must
-   * not fire. Closes both the annotated spelling (the PR's widening)
-   * and the pre-existing plain spelling for the in-file case; full
-   * scope resolution (imports, inherited shadowing, cross-file heads)
-   * stays T-6 territory per the standing deferral — the registered
-   * #264-family residual. The caller's ROUND-6 REFINEMENT allows the
-   * match when the token is the unique match's own package-relative
-   * dotted form in the candidate's own file (the TYPE-QUALIFIED
-   * interpretation — the head IS the enclosing declaration).
+   * The innermost strictly-enclosing named declaration of one type,
+   * by spans over the served list (never render-string arithmetic).
    */
+  private static SourceMetadataScannerState.TypeInfo innermostEnclosingDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    SourceMetadataScannerState.TypeInfo innermost = null;
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.start() < type.start() && type.start() < candidate.end()
+          && (innermost == null || candidate.start() > innermost.start())) {
+        innermost = candidate;
+      }
+    }
+    return innermost;
+  }
+
   private static boolean inFileHeadShadowsPackage(
       SourceMetadataScannerState.SourceFile candidateFile, String token) {
     int firstDot = token.indexOf('.');
