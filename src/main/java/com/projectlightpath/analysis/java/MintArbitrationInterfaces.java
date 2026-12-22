@@ -91,7 +91,7 @@ final class MintArbitrationInterfaces {
     for (String rawSpelling : SourceMetadataScanner.typeNames(
         header.substring(from, end))) {
       if (oneSuperinterfaceSpellingBinds(
-          scanner, requestingFile, holderFile, rawSpelling, simpleName,
+          scanner, requestingFile, holderFile, holder, rawSpelling, simpleName,
           failClosedOnUnknown)) {
         return true;
       }
@@ -111,13 +111,13 @@ final class MintArbitrationInterfaces {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
-      String rawSpelling, String simpleName,
+      String holder, String rawSpelling, String simpleName,
       boolean failClosedOnUnknown) {
     // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
     // on the interface (implements @Tag Markers) stays in the clause
     // spelling and resolves to nothing — strip leading annotations
     // (qualified names, balanced argument parentheses) first.
-    String spelling = stripLeadingTypeAnnotations(rawSpelling);
+    String spelling = MintArbitrationClauseParsing.stripLeadingTypeAnnotations(rawSpelling);
     if (spelling.isEmpty()) {
       return false;
     }
@@ -130,6 +130,18 @@ final class MintArbitrationInterfaces {
     // same-unit interface — its own superinterface-inherited
     // members are the receipted house residual (the multi-level
     // chain residual, PLAN-302).
+    // CodeRabbit round 10 (thread 5019093853): the owner's ENCLOSING
+    // member interface shadows the top-level namesake (JLS 6.3/6.4.1)
+    // — resolve the enclosing scope FIRST: for holder demo.Outer$Host,
+    // a member type Markers of demo.Outer wins over the top-level
+    // demo.Markers. Only when no enclosing member matches does the
+    // top-level lookup run (the same-compilation-unit precedence).
+    java.util.Optional<String> enclosing =
+        enclosingMemberTypeName(scanner, holderFile, holder, spelling);
+    if (enclosing.isPresent()) {
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, enclosing.orElseThrow(), simpleName);
+    }
     java.util.Optional<String> sameUnit =
         sameCompilationUnitTopLevelName(holderFile, spelling);
     if (sameUnit.isPresent()) {
@@ -166,6 +178,36 @@ final class MintArbitrationInterfaces {
   }
 
   /**
+   * The ENCLOSING member type of the given simple spelling (CodeRabbit
+   * round 10, thread 5019093853): walks the holder's {@code $}-chain
+   * from the innermost-1 level outward, checking each enclosing
+   * level's member types for the spelling (JLS 6.3/6.4.1 — an
+   * enclosing member interface shadows the top-level namesake within
+   * the owner's scope). Returns the {@code $}-rendered qualified name
+   * ({@code demo.Outer$Markers}) or empty when no enclosing level
+   * declares it.
+   */
+  private static java.util.Optional<String> enclosingMemberTypeName(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String spelling) {
+    int dollar = holder.indexOf('$');
+    while (dollar >= 0) {
+      String level = holder.substring(0, dollar);
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(holderFile)) {
+        if (spelling.equals(type.name())
+            && (level + "$" + spelling)
+                .equals(scanner.typeContaining(holderFile, type.start()))) {
+          return java.util.Optional.of(level + "$" + spelling);
+        }
+      }
+      dollar = holder.indexOf('$', dollar + 1);
+    }
+    return java.util.Optional.empty();
+  }
+
+  /**
    * The holder's OWN compilation unit's TOP-LEVEL type of the given
    * simple spelling (CodeRabbit round 7, thread 5009133079): any
    * position in the file — the SECONDARY top-level interface the
@@ -192,86 +234,9 @@ final class MintArbitrationInterfaces {
     return java.util.Optional.empty();
   }
 
-  /**
-   * Strips LEADING TYPE_USE annotations from one clause spelling
-   * (CodeRabbit round 6, thread 5005511704): the annotation grammar
-   * is a qualified name with optional balanced-parenthesis arguments
-   * ({@code @Tag}, {@code @a.b.Tag}, {@code @Tag(x = 1)}), possibly
-   * repeated, followed by whitespace. Token-level arithmetic on the
-   * already-masked clause text — the typeNames clause parse is
-   * already textual, and the residual (an annotation argument
-   * containing an unbalanced paren inside a masked literal) cannot
-   * survive the mask.
-   */
-  private static String stripLeadingTypeAnnotations(String spelling) {
-    String text = spelling.strip();
-    while (text.startsWith("@")) {
-      text = text.substring(consumeOneTypeAnnotation(text)).strip();
-    }
-    return text;
-  }
-
-  /**
-   * Consumes ONE leading type annotation (the {@code @} plus its
-   * qualified name, optional whitespace, and optional balanced-paren
-   * argument list — OCR round 3, finding 5: whitespace between the
-   * name and the arguments is legal, JLS 3), returning the index
-   * after it.
-   */
-  private static int consumeOneTypeAnnotation(String text) {
-    int index = 1;
-    index = consumeQualifiedName(text, index);
-    index = consumeAsciiWhitespace(text, index);
-    if (index < text.length() && text.charAt(index) == '(') {
-      index = consumeBalancedParentheses(text, index);
-    }
-    return index;
-  }
-
-  /** Consumes a dotted qualified name of identifier segments (code points). */
-  private static int consumeQualifiedName(String text, int index) {
-    while (index < text.length()) {
-      if (Character.isJavaIdentifierPart(text.codePointAt(index))) {
-        index += Character.charCount(text.codePointAt(index));
-      } else if (text.charAt(index) == '.'
-          && index + 1 < text.length()
-          && Character.isJavaIdentifierPart(text.codePointAt(index + 1))) {
-        index++;
-      } else {
-        return index;
-      }
-    }
-    return index;
-  }
-
-  /** Consumes ASCII whitespace (space, tab, newline, CR, form feed). */
-  private static int consumeAsciiWhitespace(String text, int index) {
-    while (index < text.length()
-        && (text.charAt(index) == ' ' || text.charAt(index) == '\t'
-            || text.charAt(index) == '\n' || text.charAt(index) == '\r'
-            || text.charAt(index) == '\f')) {
-      index++;
-    }
-    return index;
-  }
-
-  /**
-   * Consumes one balanced-parenthesis argument list from the clause
-   * text starting at the opening paren, returning the index AFTER the
-   * matching close (or the text end — a malformed annotation on a
-   * non-compiling file consumes the rest, fail-closed for the strip).
-   */
-  private static int consumeBalancedParentheses(String text, int index) {
-    int depth = 0;
-    do {
-      if (text.charAt(index) == '(') {
-        depth++;
-      } else if (text.charAt(index) == ')') {
-        depth--;
-      }
-      index++;
-    } while (index < text.length() && depth > 0);
-    return index;
-  }
-
+  
+  
+  
+  
+  
 }

@@ -21362,4 +21362,122 @@ final class FrameworkEntrypointFactsTest {
             + "the member-static import — no veto, the wildcard admit "
             + "stands; facts: " + injections);
   }
+
+  /**
+   * K401 (CodeRabbit round 10, thread 5019093841): an EMBEDDED
+   * type annotation in the qualified superinterface spelling —
+   * {@code implements foreign.@Tag Markers401} — was not stripped
+   * (only leading annotations were); the spelling resolved to
+   * nothing and the owner-side consult missed the in-scan
+   * foreign.Marker401 declaring the member {@code @interface
+   * Inject}. The strip now removes annotations after qualifier dots.
+   */
+  @Test
+  void k401EmbeddedAnnotationInQualifiedSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k401/src/main/java");
+    write(root, "demo/Widget401.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.context.ApplicationScoped as AScoped;
+        \u0040ApplicationScoped
+        public class Widget401 { }
+        """.replace(" as AScoped;", ""));
+    write(root, "foreign/Marker401.java", """
+        package foreign;
+        public interface Marker401 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Tag401.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag401 { }
+        """);
+    write(root, "demo/Host401.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker401;
+        import demo.Tag401;
+        \u0040ApplicationScoped
+        public class Host401 implements foreign.@Tag401 Marker401 {
+          \u0040Inject Widget401 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host401#widget"))
+            .count(),
+        "the embedded annotation strips — foreign.Marker401 resolves "
+            + "and its member annotation type shadows the wildcard — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K402 (CodeRabbit round 10, thread 5019093853): an ENCLOSING
+   * member interface shadows the top-level namesake (JLS 6.3/6.4.1)
+   * — {@code interface Markers402} top-level AND
+   * {@code Outer402.Markers402} (declaring the member
+   * {@code @interface Inject}); Host402 (a nested class of Outer402)
+   * implements the INNER one. The enclosing-scope resolution runs
+   * BEFORE the top-level lookup: the inner Markers402's member
+   * vetoes; the unrelated top-level interface supplies nothing.
+   */
+  @Test
+  void k402EnclosingMemberInterfaceShadowsTopLevelNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k402/src/main/java");
+    write(root, "demo/Widget402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget402 { }
+        """);
+    write(root, "demo/Top402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        // The UNRELATED top-level namesake — supplies nothing.
+        interface Markers402 { }
+        \u0040ApplicationScoped
+        public class Top402 { }
+        """);
+    write(root, "demo/Outer402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Outer402 {
+          interface Markers402 {
+            \u0040interface Inject { }
+          }
+          static class Host402 implements Markers402 {
+            \u0040Inject Widget402 widget;
+          }
+        }
+        """);
+    write(root, "demo/Host402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host402 extends Outer402.Host402 {
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host402"))
+            .count(),
+        "the ENCLOSING member interface (Outer402.Markers402) wins "
+            + "over the top-level namesake — its member annotation "
+            + "type shadows the wildcard — DECLINE; facts: "
+            + injections);
+  }
 }
