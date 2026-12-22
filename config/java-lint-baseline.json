@@ -188,11 +188,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1a33a12e0c1852b03ce530f2ef2ad8f74d486c66f807011c735f2bf75437b957",
-        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's cyclomatic complexity \u2014 the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..12 folds, and the strengthened unconditional blank-package gate; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
       },
@@ -213,11 +208,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "321526f73de637da8706cf66b89a7d0a717638154271b889e06b681fc9559f82",
-        "rationale": "Round 19 \u00a735 rewrite: WildcardBindingSuppliers GodClass \u2014 the hierarchyEdgesValid predicate consolidation; the same receipt class the prior baseline entry carried."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
         "rationale": "#321 refresh: adjudicateRaw's cyclomatic complexity (27, was the T-5-era 26) \u2014 the rung-8 PROVEN baseline gate and the two remaining supplier consults joined the ladder seam; same shape as the cognitive entry."
       },
@@ -230,21 +220,6 @@
         "classification": "maintainability",
         "fingerprint": "5c2ee2361d6ed86f50c5d3cc6e042b68e4c889ad19efb3a260bd0df1973b562e",
         "rationale": "Round 19 fold-5 + the #381 merge: cyclicPairWithOccurrence cyclomatic \u2014 the scoped consult branches over the parse-based backEdgeNames list; receipted at the merge."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "68d6555e28fcc6a4cf08fc98defb511cf45a0ed04e6b29b7310602684a3e2b02",
-        "rationale": "Round 19 \u00a735 rewrite: WildcardBindingSuppliers class cyclomatic \u2014 the predicate; receipted at the fold."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "a634b1480848b190c2a75c33adf00b1f5d43068507e58f9f1838185d77e6cfb9",
-        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's NPath \u2014 the JLS 6.5.2 stage ladder's composition matrix with the (a) head health/accessibility gates, the (c) missing-member gate, and the strengthened unconditional (b) blank-package gate; the interaction-matrix shape (the T-5 receipt: the cells pin every branch \u2014 the extends-arm cells plus the round-5..12.5 gate families)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "aa54bfc01ed88f8e054ec5366068461a0f70f7a6b609c0d0b934b00d1002a180",
-        "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's cognitive complexity \u2014 the JLS 6.5.2 stage ladder with the strengthened unconditional blank-package gate at the (b) candidate stage (the plan-review javac oracle fold); the same shape as the cyclomatic entry."
       },
       {
         "classification": "maintainability",
@@ -263,13 +238,48 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "eda8f2d834542733dd8d5f148c6ec32dee66a17c4e8089ad94a3dc45be3b54f1",
-        "rationale": "Round 19 \u00a735 rewrite + the #381 merge: WildcardBindingUniverse class cyclomatic \u2014 the implementsNames/slice/composition folds over the parse-based permits family; receipted at the merge."
+        "fingerprint": "5f005221f989b6a66a60a95e846fe52f5ff2bb5f160d2b7e2ec270272c57c76b",
+        "rationale": "Round 19 \u00a735 + cr19_03: WildcardBindingUniverse GodClass \u2014 the class totals follow the fold families (the isAnnotationType read, the sealedSuperclassPresent flag, the composition arms); the same receipt class the prior baseline entry carried."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f9f9c5fde4d5e70f5b141b29656a8c1f36fa6e4588bd7df65a618209bdd59a63",
-        "rationale": "Round 19 \u00a735 rewrite + the #381 merge: WildcardBindingUniverse GodClass \u2014 the class totals follow the fold families; the same receipt class the prior baseline entry carried."
+        "fingerprint": "5f0baf6672c294170a5ca1d1ecf0398e06c3e5b9c9c30ca706bd0fadaeef0edf",
+        "rationale": "Round 19 \u00a735 + cr19_03: hierarchyEdgesValid cognitive \u2014 the ONE predicate carrying the JLS admission matrix (the kind derivations, the sealed-superclass flag, the extends/implements halves, the composition); every branch cell-pinned by the Q17/Q4 matrix families."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6478ef545f2ee7e8beb8004ac8076ec44bc365e31d9211780324969cd49131a8",
+        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution cyclomatic \u2014 the direct-head arm's edge validation fold; same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "79289eeaaa483841eee390e9bfd8a8804796ac5f4341cbddd1a4c510243994f2",
+        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution cognitive \u2014 the direct-head arm's edge validation fold (the JLS 6.5.2 stage ladder plus the supplier-edge consult); receipted at the fold."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7c92f0873c9301344a4b4cc9911ef8c28d070c43faa157c7a1317f296e52e681",
+        "rationale": "Round 19 \u00a735 + cr19_03: WildcardBindingSuppliers GodClass \u2014 the predicate consolidation plus the F1/F2 folds; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b6054afafadb0b574806da44f47431c2a1e2cd6ae01255ccada7b90d8b96f96f",
+        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution NPath \u2014 the direct-head arm's edge validation fold; the interaction-matrix shape."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "bd7de775aba27f7cbde92d1e7eae3968ea2f62a125d8a9a73739e74f8192761b",
+        "rationale": "Round 19 \u00a735 + cr19_03: WildcardBindingSuppliers class cyclomatic \u2014 the predicate plus the F1 flag threading; receipted at the fold."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "cc74ffa73d6e3c78f46ee9e5e0c77ae063f84c75f816c9475f32834cbca7bfd2",
+        "rationale": "Round 19 \u00a735 + cr19_03: hierarchyEdgesValid cyclomatic \u2014 the ONE predicate's branch matrix; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f60be649e000990b45bbbae2501c97023bc11f90a20f164f8e2f138f03760967",
+        "rationale": "Round 19 \u00a735 + cr19_03: WildcardBindingUniverse class cyclomatic \u2014 the isAnnotationType/flag/composition folds; receipted."
       }
     ],
     "includeTests": false,
