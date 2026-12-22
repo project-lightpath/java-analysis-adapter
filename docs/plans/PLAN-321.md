@@ -4116,8 +4116,37 @@ triaged per the loop discipline:
   comment-divergence residual on #264.
 
 Final state: 359/359 across the six round-17 suites; the full
-local suite green; the helios08 gates at e85340c6 are the push
-receipt.
+local suite green; the helios08 gates at the REFACTOR_cr17_01
+head f71f8541 are the push receipt.
+
+### 33.20 The thread-5005389846 owner decision (2026-12-22)
+
+Derived from the corpus (the Engram-session fact-base digest:
+PLAN-321 §27.1/§33.8, PLAN-368 §2/§8, the AGENTS parser-selection
+ruling, two Engram docs-bank owner-ruling records) and decided by
+the owner: SIGN the §27.1 wrapper-predicate receipt as
+TRANSITIONAL, never permanent; the javac-parse migration of the
+wrapper/trust seam proceeds as **#383** (under #264), the
+already-ruled continuation of the #368 R4 deferral whose trigger
+is THIS PR's merge.
+
+The grounds (all corpus-verified):
+- The bot accepts EITHER the migration OR a signed per-site
+  receipt (thread 5005389846's own text).
+- Migrating inside this PR would contradict the standing #368
+  owner ruling (2026-12-22) deferring the same surface until
+  #367 merges.
+- The receipt is strong: verbatim reuse of the #300-hardened
+  ANNOTATION_OCCURRENCE machinery, no new regex, edges pinned
+  through rounds 5/6/7.
+- A PERMANENT receipt would contradict the parse-first ordering
+  and the family's seven-finding debt history; the #383 trigger
+  is what makes it transitional.
+- The per-site justification for why parse was not used HERE:
+  the standing deferral ruling plus the landed-migration trigger
+  (the ruling's own receipt terms).
+
+The receipt retires with #383's migration.
 
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
