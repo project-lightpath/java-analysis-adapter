@@ -220,7 +220,8 @@ class PermitsTypeDeclarationsTest {
     PermitsAstIndex.TypeFacts onlyB = new PermitsAstIndex.TypeFacts(
         Tree.Kind.CLASS, "B", "B", PermitsAstIndex.Nesting.TOP_LEVEL,
         Set.of(), false, false, null, List.of(), List.of(),
-        new PermitsAstIndex.Span(12, 23), 0, -1, 23);
+        new PermitsAstIndex.Span(12, 23), 0, -1, 23,
+        false, List.of(), List.of());
     assertEquals(textList,
         PermitsTypeDeclarations.indexOrText(
             new PermitsAstIndex.UnitFacts(List.of(onlyB), false),
@@ -248,12 +249,14 @@ class PermitsTypeDeclarationsTest {
         PermitsAstIndex.Nesting.TOP_LEVEL,
         Set.of(javax.lang.model.element.Modifier.FINAL),
         false, false, null, List.of(), List.of(),
-        new PermitsAstIndex.Span(0, end), 0, -1, end);
+        new PermitsAstIndex.Span(0, end), 0, -1, end,
+        false, List.of(), List.of());
     PermitsAstIndex.TypeFacts helper = new PermitsAstIndex.TypeFacts(
         Tree.Kind.CLASS, "Helper", "PermitsAstIndex$Helper",
         PermitsAstIndex.Nesting.MEMBER,
         Set.of(), false, false, null, List.of(), List.of(),
-        new PermitsAstIndex.Span(16, end), 0, -1, end);
+        new PermitsAstIndex.Span(16, end), 0, -1, end,
+        false, List.of(), List.of());
     List<SourceMetadataScannerState.TypeInfo> expected = textLayer(masked);
     assertEquals(List.of(type("class", "Helper", 16, 76)), expected);
     assertEquals(expected,
@@ -318,7 +321,8 @@ class PermitsTypeDeclarationsTest {
     PermitsAstIndex.TypeFacts onlyB = new PermitsAstIndex.TypeFacts(
         Tree.Kind.CLASS, "B", "B", PermitsAstIndex.Nesting.TOP_LEVEL,
         Set.of(), false, false, null, List.of(), List.of(),
-        new PermitsAstIndex.Span(12, 23), 0, -1, 23);
+        new PermitsAstIndex.Span(12, 23), 0, -1, 23,
+        false, List.of(), List.of());
     PermitsTypeDeclarations.Authority guardFallback =
         PermitsTypeDeclarations.authorityOrText(
             new PermitsAstIndex.UnitFacts(List.of(onlyB), false),

@@ -2628,7 +2628,17 @@ final class WildcardBindingUniverse {
       if (naming == SiblingNaming.NONE) {
         continue;
       }
-      if (locallyEnclosed(file, type)
+      // The #368 item-4 facts-first local read: the parsed
+      // locallyEnclosed fact (self or an enclosing class parses as
+      // LOCAL nesting) replaces the textual containment walk; the
+      // anonymous containment keeps its textual reader (javac records
+      // anonymous classes as name-empty trees the index skips — no
+      // parsed counterpart).
+      PermitsAstIndex.TypeFacts siblingFacts =
+          parsedFactsAt(file, type.start());
+      boolean enclosed = siblingFacts != null
+          ? siblingFacts.locallyEnclosed() : locallyEnclosed(file, type);
+      if (enclosed
           || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
               file, type.start()) != null
           || naming == SiblingNaming.ILLEGAL) {
@@ -2680,12 +2690,36 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String clause = "interface".equals(sibling.kind())
         ? "extends" : "implements";
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(
-            headerAtDeclaration(file, sibling.start())));
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    for (String name : namesInClauseTokens(header, clause)) {
+    // The #368 item-4 FACTS-FIRST read: the clean-name entries replace
+    // the masked-header token slice — an annotated implements entry
+    // tokenizes as an unresolvable "@Deprecated Usage" and silently
+    // rides the classpath-blindness guard, while javac carries the
+    // resolvable name (the #264 sibling-side residual widening the
+    // structural read closes). The javac representation fact (probe
+    // §3.9): an interface's supertypes ride the implements clause, so
+    // the kind-paired clause of EVERY kind reads the implements
+    // entries. An UNEXTRACTABLE (recovered erroneous) entry keeps the
+    // classpath ignore. The textual arm is the R3 fallback for the
+    // files the index does not own.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, sibling.start());
+    List<String> names;
+    if (facts != null) {
+      names = new ArrayList<>();
+      for (PermitsAstIndex.SupertypeEntry entry
+          : facts.implementsEntries()) {
+        if (entry.extractable()) {
+          names.add(entry.spelling());
+        }
+      }
+    } else {
+      String header = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(file, sibling.start())));
+      names = namesInClauseTokens(header, clause);
+    }
+    for (String name : names) {
       if (name.indexOf('.') >= 0 || name.indexOf('$') >= 0) {
         continue;
       }
@@ -2845,11 +2879,21 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type,
       String superKind, String superSimpleName, String superDotted) {
+    String packageRelative = dropPackagePrefix(superDotted,
+        file.packageName());
+    // The #368 item-4 FACTS-FIRST read: the clean-name clause entries
+    // replace the masked-header slicing — an annotated or
+    // unicode-escaped supertype spelling is invisible to the tokenizer
+    // (the item-4 probe receipts) but real to javac; the textual arm is
+    // the R3 fallback for the files the index does not own.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, type.start());
+    if (facts != null) {
+      return namingOfEntries(facts, type.kind(), superKind,
+          superSimpleName, superDotted, packageRelative);
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(file, type.start())));
-    String packageRelative = dropPackagePrefix(superDotted,
-        file.packageName());
     if ("interface".equals(type.kind())) {
       return interfaceSiblingNaming(header,
           "interface".equals(superKind), superSimpleName, superDotted,
@@ -2864,6 +2908,122 @@ final class WildcardBindingUniverse {
           true, superSimpleName, superDotted, packageRelative);
     }
     return SiblingNaming.NONE;
+  }
+
+  /**
+   * The #368 item-4 facts-first kind dispatch — the structural mirror
+   * of the {@link #interfaceSiblingNaming}/{@link #classSiblingNaming}
+   * pairing over the parsed clean-name entries (the kind strings are
+   * already index-authoritative from item 2, with {@code @interface}
+   * mapped to {@code "interface"}). The plan §4 error-attribution
+   * rule, generalized to the sibling side (adversarial round 2
+   * generalized it over all header clauses): a parse error INSIDE the
+   * sibling's own header window makes its clause reads malformed and
+   * the sweep rejects — never a SHADOWED over an error-typed CU; an
+   * error elsewhere in the unit never poisons the window.
+   */
+  private static SiblingNaming namingOfEntries(
+      PermitsAstIndex.TypeFacts facts, String kind, String superKind,
+      String superSimpleName, String superDotted,
+      String packageRelative) {
+    if (facts.parseErrorsInHeader() > 0) {
+      return SiblingNaming.ILLEGAL;
+    }
+    boolean superIsInterface = "interface".equals(superKind);
+    if ("interface".equals(kind)) {
+      return interfaceNamingOfEntries(facts, superIsInterface,
+          superSimpleName, superDotted, packageRelative);
+    }
+    if ("class".equals(kind) || "record".equals(kind)
+        || "enum".equals(kind)) {
+      return classNamingOfEntries(facts, superIsInterface,
+          "record".equals(kind) || "enum".equals(kind), superSimpleName,
+          superDotted, packageRelative);
+    }
+    return SiblingNaming.NONE;
+  }
+
+  /**
+   * The #368 item-4 facts-first INTERFACE arm — the structural mirror
+   * of {@link #interfaceSiblingNaming} (the R351-F5 receipt semantics
+   * of record, not the text mechanism). The javac representation fact
+   * (the item-3 feasibility probe §3.9, re-probed at item 4): an
+   * interface's supertypes ride {@code getImplementsClause()} —
+   * {@code getExtendsClause()} is null — so the extends NAMING reads
+   * the implements entries (a named entry can only have come from the
+   * legal {@code extends} keyword: the illegal interface
+   * {@code implements} shape recovers with NO entries and a parse
+   * error inside the header window — the NamingProbe receipt — so the
+   * ILLEGAL implements naming is carried by the header-error decline
+   * in {@link #siblingNamingKind}, javac's own rejection).
+   */
+  private static SiblingNaming interfaceNamingOfEntries(
+      PermitsAstIndex.TypeFacts facts, boolean superIsInterface,
+      String superSimpleName, String superDotted,
+      String packageRelative) {
+    if (entriesName(facts.implementsEntries(), superSimpleName,
+        superDotted, packageRelative)) {
+      return superIsInterface
+          ? SiblingNaming.LEGAL : SiblingNaming.ILLEGAL;
+    }
+    return SiblingNaming.NONE;
+  }
+
+  /**
+   * The #368 item-4 facts-first CLASS/RECORD/ENUM arm — the structural
+   * mirror of {@link #classSiblingNaming}.
+   */
+  private static SiblingNaming classNamingOfEntries(
+      PermitsAstIndex.TypeFacts facts, boolean superIsInterface,
+      boolean implicitFinal, String superSimpleName, String superDotted,
+      String packageRelative) {
+    if (superIsInterface) {
+      if (entriesName(facts.extendsEntries(), superSimpleName,
+          superDotted, packageRelative)) {
+        return SiblingNaming.ILLEGAL;
+      }
+      return entriesName(facts.implementsEntries(), superSimpleName,
+              superDotted, packageRelative)
+          ? SiblingNaming.LEGAL : SiblingNaming.NONE;
+    }
+    if (entriesName(facts.extendsEntries(), superSimpleName, superDotted,
+        packageRelative)) {
+      return implicitFinal
+          ? SiblingNaming.ILLEGAL : SiblingNaming.LEGAL;
+    }
+    return entriesName(facts.implementsEntries(), superSimpleName,
+            superDotted, packageRelative)
+        ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
+  }
+
+  /**
+   * The #368 item-4 facts-first spelling check — the structural mirror
+   * of {@link #namesInClauseSpelling}: the entry's clean spelling
+   * equals the simple, dotted, or (guarded) package-relative spelling.
+   */
+  private static boolean entriesName(
+      List<PermitsAstIndex.SupertypeEntry> entries, String superSimpleName,
+      String superDotted, String packageRelative) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (entry.extractable()
+          && (entry.spelling().equals(superSimpleName)
+              || entry.spelling().equals(superDotted))) {
+        return true;
+      }
+    }
+    return !packageRelative.equals(superDotted)
+        && !packageRelative.equals(superSimpleName)
+        && entriesContainSpelling(entries, packageRelative);
+  }
+
+  private static boolean entriesContainSpelling(
+      List<PermitsAstIndex.SupertypeEntry> entries, String spelling) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (entry.extractable() && entry.spelling().equals(spelling)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -3128,6 +3288,14 @@ final class WildcardBindingUniverse {
         uniqueRenderDeclaration(file, level);
     if (declaration == null) {
       return true;
+    }
+    // The #368 item-4 facts-first read: the parsed locallyEnclosed
+    // fact replaces the textual containment walk; the textual arm is
+    // the R3 fallback for the files the index does not own.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declaration.start());
+    if (facts != null) {
+      return facts.locallyEnclosed();
     }
     return locallyEnclosed(file, declaration);
   }

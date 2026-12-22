@@ -1,10 +1,12 @@
 package com.projectlightpath.analysis.java;
 
+import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
@@ -80,13 +82,37 @@ final class PermitsAstIndex {
       long end, boolean malformed) {}
 
   /**
+   * One extends/implements clause entry (the #368 item-4 shape, modeled
+   * on {@link PermitsEntry}): the CLEAN NAME — type-use annotations and
+   * generic arguments stripped by TREE DESCENT, never by string surgery
+   * (probe receipts, pinned Temurin 17.0.21.1+2: an annotated
+   * supertype parses as {@code AnnotatedTypeTree} wrapping the
+   * identifier, a generic one as {@code ParameterizedTypeTree} carrying
+   * it as the type, and an annotation on the QUALIFIER renders into the
+   * {@code MemberSelectTree} slice, so the qualified spelling is
+   * rebuilt from the tree parts; a unicode-escaped name is the JLS 3.3
+   * folded {@code IdentifierTree} name) — plus its source span and
+   * whether the name was extractable at all (recovered
+   * {@code ErroneousTree}/empty entries are not: they read as the
+   * classpath shape the sibling gates already ignore, the #264
+   * sibling-side residual).
+   */
+  record SupertypeEntry(
+      boolean simple, String spelling, String dottedForm, long start,
+      long end, boolean extractable) {}
+
+  /**
    * The parsed facts of one class-like declaration, in document order.
    * {@code modifiersEnd} is the ModifiersTree extent end (NOPOS {@code -1}
    * exactly when the declaration has no modifiers/annotations; for
    * {@code @interface} it ends right after the {@code '@'} — the
    * item-2 probe receipts), and {@code treeEnd} is the ClassTree extent
    * end (the character before it is the body's closing brace for every
-   * complete declaration).
+   * complete declaration). {@code locallyEnclosed} (item 4) is true
+   * when the declaration itself or any enclosing class parses as LOCAL
+   * nesting (a local class has no canonical name, JLS 6.7 — the
+   * textual containment-walk counterpart); the entry lists are the
+   * clean-name supertype clause entries the sibling machinery matches.
    */
   record TypeFacts(
       Tree.Kind kind, String simpleName, String binaryName,
@@ -94,7 +120,10 @@ final class PermitsAstIndex {
       boolean sealed, boolean nonSealed,
       String extendsClause, List<String> implementsClause,
       List<PermitsEntry> permits, Span headerWindow,
-      int parseErrorsInHeader, long modifiersEnd, long treeEnd) {}
+      int parseErrorsInHeader, long modifiersEnd, long treeEnd,
+      boolean locallyEnclosed,
+      List<SupertypeEntry> extendsEntries,
+      List<SupertypeEntry> implementsEntries) {}
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
@@ -179,6 +208,7 @@ final class PermitsAstIndex {
     Span header = headerWindow(source, cut, trees, path);
     String simple = clazz.getSimpleName().toString();
     Nesting nesting = nestingOf(path);
+    boolean locallyEnclosed = locallyEnclosed(path);
     String binary = binaryName(path, pkg, simple);
     ModifiersTree mods = clazz.getModifiers();
     boolean sealed = mods.getFlags().contains(Modifier.SEALED);
@@ -189,6 +219,13 @@ final class PermitsAstIndex {
     for (Tree t : clazz.getImplementsClause()) {
       implementsClause.add(render(source, spans, t));
     }
+    List<SupertypeEntry> extendsEntries = clazz.getExtendsClause() == null
+        ? List.of()
+        : List.of(supertypeEntry(spans, clazz.getExtendsClause()));
+    List<SupertypeEntry> implementsEntries = new ArrayList<>();
+    for (Tree t : clazz.getImplementsClause()) {
+      implementsEntries.add(supertypeEntry(spans, t));
+    }
     List<PermitsEntry> permits = new ArrayList<>();
     for (Tree t : clazz.getPermitsClause()) {
       permits.add(permitsEntry(source, spans, t));
@@ -197,7 +234,9 @@ final class PermitsAstIndex {
     return new TypeFacts(clazz.getKind(), simple, binary, nesting,
         java.util.Set.copyOf(mods.getFlags()), sealed, nonSealed,
         extendsClause, List.copyOf(implementsClause), List.copyOf(permits),
-        header, headerErrors, spans.end(mods), spans.end(clazz));
+        header, headerErrors, spans.end(mods), spans.end(clazz),
+        locallyEnclosed, List.copyOf(extendsEntries),
+        List.copyOf(implementsEntries));
   }
 
   private static Nesting nestingOf(TreePath path) {
@@ -207,6 +246,78 @@ final class PermitsAstIndex {
     }
     return parent.getLeaf() instanceof ClassTree
         ? Nesting.MEMBER : Nesting.LOCAL;
+  }
+
+  /**
+   * True when the declaration itself or any enclosing class parses as
+   * LOCAL nesting (the #368 item-4 fact): a direct local class, a
+   * member of one, or any deeper descendant — the parsed counterpart
+   * of the textual containment walk through {@code isLocalType}.
+   */
+  private static boolean locallyEnclosed(TreePath path) {
+    for (TreePath p = path; p != null; p = p.getParentPath()) {
+      if (p.getLeaf() instanceof ClassTree
+          && nestingOf(p) == Nesting.LOCAL) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The clean-name entry of one supertype clause expression: descends
+   * through type-use annotations and generic arguments (never string
+   * surgery — the probe receipts), folds the identifier name (JLS 3.3),
+   * and rebuilds a qualified spelling from the member-select parts so a
+   * qualifier annotation stays out of the comparable form. An
+   * expression that recovers to anything else carries NO extractable
+   * name (the classpath shape the sibling gates ignore).
+   */
+  private static SupertypeEntry supertypeEntry(
+      SourcePositionsSpans spans, Tree t) {
+    Tree name = cleanNameTree(t);
+    if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
+      String spelling = id.getName().toString();
+      return new SupertypeEntry(true, spelling, spelling,
+          spans.start(t), spans.end(t), true);
+    }
+    if (name instanceof MemberSelectTree memberSelect) {
+      String qualifier = dottedQualifier(memberSelect.getExpression());
+      if (qualifier != null) {
+        String spelling = qualifier + "." + memberSelect.getIdentifier();
+        return new SupertypeEntry(false, spelling, spelling,
+            spans.start(t), spans.end(t), true);
+      }
+    }
+    return new SupertypeEntry(false, "", "",
+        spans.start(t), spans.end(t), false);
+  }
+
+  /** Strips type-use annotations and generic arguments from a type. */
+  private static Tree cleanNameTree(Tree t) {
+    while (true) {
+      if (t instanceof AnnotatedTypeTree annotated) {
+        t = annotated.getUnderlyingType();
+      } else if (t instanceof ParameterizedTypeTree parameterized) {
+        t = parameterized.getType();
+      } else {
+        return t;
+      }
+    }
+  }
+
+  /** The dotted spelling of a qualified name expression, or null. */
+  private static String dottedQualifier(Tree t) {
+    Tree name = cleanNameTree(t);
+    if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
+      return id.getName().toString();
+    }
+    if (name instanceof MemberSelectTree memberSelect) {
+      String qualifier = dottedQualifier(memberSelect.getExpression());
+      return qualifier == null
+          ? null : qualifier + "." + memberSelect.getIdentifier();
+    }
+    return null;
   }
 
   /** The binary name built from the enclosing named-class chain. */

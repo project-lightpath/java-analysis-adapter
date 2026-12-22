@@ -90,6 +90,125 @@ class PermitsAstIndexTest {
     assertEquals(List.of("I", "J"), m.implementsClause());
   }
 
+  // ------------------------------------------------------------------
+  // #368 item 4: clean-name supertype entries + the locallyEnclosed
+  // fact (the probe receipts ground every shape)
+  // ------------------------------------------------------------------
+
+  @Test
+  void annotatedSupertypeEntryCarriesTheCleanName() {
+    // Probe receipt: `extends @Deprecated Base` parses as
+    // AnnotatedTypeTree wrapping the IDENTIFIER — the clean name is the
+    // underlying identifier, never the annotation-prefixed render.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class A extends @Deprecated Base {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).extendsEntries();
+    assertEquals(1, entries.size());
+    assertTrue(entries.get(0).extractable());
+    assertTrue(entries.get(0).simple());
+    assertEquals("Base", entries.get(0).spelling());
+    assertEquals("Base", entries.get(0).dottedForm());
+  }
+
+  @Test
+  void genericSupertypeEntryCarriesTheBaseName() {
+    // Probe receipt: `extends Base<String>` parses as
+    // ParameterizedTypeTree carrying the identifier as its type — the
+    // clean name excludes the type argument the way the text
+    // tokenizer's stripBalancedGenericArguments includes it (parity).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class B extends Base<String> implements p.I<java.util.List<String>> {}");
+    PermitsAstIndex.TypeFacts b = facts.types().get(0);
+    assertEquals("Base", b.extendsEntries().get(0).spelling());
+    assertEquals("p.I", b.implementsEntries().get(0).spelling());
+    assertFalse(b.implementsEntries().get(0).simple());
+  }
+
+  @Test
+  void annotatedQualifierIsRebuiltOutOfTheMemberSelectSlice() {
+    // Probe receipt: `extends @Deprecated p.Base` parses as
+    // MEMBER_SELECT(expr=ANNOTATED_TYPE) whose RENDER includes the
+    // annotation — the clean dotted form is rebuilt from the tree
+    // parts, never sliced from the render.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class H extends @Deprecated p.Base {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).extendsEntries();
+    assertTrue(entries.get(0).extractable());
+    assertFalse(entries.get(0).simple());
+    assertEquals("p.Base", entries.get(0).spelling());
+    assertEquals("p.Base", entries.get(0).dottedForm());
+  }
+
+  @Test
+  void unicodeEscapedSupertypeNameIsFolded() {
+    // JLS 3.3: escape translation precedes tokenization — the
+    // IdentifierTree name is the FOLDED spelling.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class S extends B\\u0061se {}");
+    assertEquals("Base",
+        facts.types().get(0).extendsEntries().get(0).spelling());
+  }
+
+  @Test
+  void recoveredGenericSupertypeEntryKeepsTheCleanName() {
+    // Probe receipt: `extends Base<` recovers a ParameterizedTypeTree
+    // with a clean type but ERROR arguments — the clean-name descent
+    // still yields `Base`; the (ERROR) type arguments are not part of
+    // the name. A shape whose name tree is NEITHER an identifier nor a
+    // member-select would carry no extractable name — the classpath
+    // ignore the sibling gates already apply.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class G extends Base< {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).extendsEntries();
+    assertEquals(1, entries.size());
+    assertTrue(entries.get(0).extractable());
+    assertEquals("Base", entries.get(0).spelling());
+  }
+
+  @Test
+  void localAndMemberOfLocalDeclarationsAreLocallyEnclosed() {
+    // Probe receipts: a direct local parses as LOCAL nesting; a member
+    // of a local class as MEMBER with a LOCAL ancestor — the
+    // locallyEnclosed fact is the parsed counterpart of the textual
+    // containment walk (self or any enclosing class is LOCAL).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class Outer { void m() {"
+            + " class L extends Base {}"
+            + " class M { class Sib extends Base {} }"
+            + " class T { class U { class Deep extends Base {} } }"
+            + "} } class Base {}");
+    assertFalse(facts.types().get(0).locallyEnclosed());
+    assertTrue(facts.types().get(1).locallyEnclosed());
+    assertTrue(facts.types().get(3).locallyEnclosed());
+    assertTrue(facts.types().get(5).locallyEnclosed());
+    assertTrue(facts.types().get(6).locallyEnclosed());
+    assertFalse(facts.types().get(7).locallyEnclosed());
+  }
+
+  @Test
+  void memberOfNonLocalDeclarationIsNotLocallyEnclosed() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class Outer { class Inner { class Deep {} } }");
+    for (PermitsAstIndex.TypeFacts type : facts.types()) {
+      assertFalse(type.locallyEnclosed());
+    }
+  }
+
+  @Test
+  void annotatedImplementsEntriesCarryCleanNames() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class F implements @Deprecated Base, java.io.Serializable {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).implementsEntries();
+    assertEquals(2, entries.size());
+    assertEquals("Base", entries.get(0).spelling());
+    assertEquals("java.io.Serializable", entries.get(1).spelling());
+    assertFalse(entries.get(1).simple());
+  }
+
   @Test
   void qualifiedPermitsEntriesKeepTheirSpellingAndDottedForm() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
