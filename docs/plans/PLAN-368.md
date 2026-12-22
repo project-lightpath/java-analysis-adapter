@@ -14,10 +14,12 @@ probes complete; implementation gated on the sequencing ruling (§9).
 - PARSE vs COMPILE (the ruling's distinction): PARSE is robust and
   compile-insensitive — the right mechanism for this family (gates and
   admission decisions). The mint channel is untouched.
-- The 44 methods of `WildcardSameCompilationUnitExtendsTest` are the
+- The pinned cells of `WildcardSameCompilationUnitExtendsTest` are the
   behavioral contract: a migration that flips a pinned cell's verdict is
   either a fix with a receipt or a regression. Every cell re-probed under the
-  parsed facts; every flip receipted.
+  parsed facts; every flip receipted. (Post-#363 rebase re-verification,
+  2026-12-21: the file grew 5,042 → 6,222 lines and now pins **50** `@Test`
+  cells — 44 at the `ec4ddca7` cut plus 6 added by PR #369's items.)
 - Diagnostics are scan-global (AGENTS.md): a diagnostic added for
   unparseable files downgrades certainty for the WHOLE scan. Parse-error
   handling must preserve the current decline semantics without adding new
@@ -46,11 +48,11 @@ and the `SiblingNaming` enum):
 |---|---|
 | Clause keyword/name slicing | `entrySupertypeNamesHeader`, `supertypeClauseKeyword`, `namesInClause(Tokens\|Any\|Spelling)`, `clauseSpanNamesSpelling`, `clauseEnd`, `typeClauseSpan` |
 | Matched-token extraction | `matchedClauseToken`, `entryMatchedClauseToken` |
-| Modifier-prefix reads | `permitsEntryCarriesRequiredModifier`, `declarationPrefix`, `commentStrippedPrefix`, `superclassIsSealed`, `extendingDeclarationHasSealedModifier`, `extendingDeclarationIsNonSealed` |
+| Modifier-prefix reads | `permitsEntryCarriesRequiredModifier`, `declarationPrefix`, `commentStrippedPrefix`, `superclassIsSealed`, `superclassIsFinal`, `extendingDeclarationHasSealedModifier`, `extendingDeclarationIsNonSealed` |
 | Permits boundary classification | `positionalPermitsIndex`, `malformedPermitsIndex`, `malformedPermitsFollower`, `permitsClauseFollows`, `permitsListAdmits`, `permitsEntryMatches` |
 | Sibling clause reads | `siblingNamingKind`, `classSiblingNaming`, `interfaceSiblingNaming`, `siblingClauseKindsClean`, `inferredPermitsAdmit`, `everyNamingSiblingAdmits`, `explicitPermitsCoverSiblings`, `siblingResolvesTo`, `occurrenceHasSealedSuperinterface`, `enclosingRendersOf` |
 | Header slicing/depth | `implementsNamesOf`, `headerAtDeclaration`, `topLevelKeywordIndex`, `HeaderDepths`, `typeSlicesOf`, `inTypeNameSlice`, `extendsClauseOf` |
-| Render matching / dotted identity | `qualifiedSupertypeIdentity`, `dottedFormOf`, `resolveDotted`, `permitsEntryIdentity`, `entryMatchesCandidate`, `permitsEntryValidatedIdentity`, `permitsEntryExtendsSealedDeclaration`, `dropPackagePrefix` |
+| Render matching / dotted identity | `qualifiedSupertypeIdentity`, `dottedFormOf`, `resolveDotted`, `permitsEntryIdentity`, `entryMatchesCandidate`, `permitsEntryValidatedIdentity`, `permitsEntryExtendsSealedDeclaration`, `uniqueRenderDeclaration`, `dropPackagePrefix` |
 | Text layer | `SourceMetadataScannerTextLayer08.extractTypeDeclarations` + the `TYPE_DECLARATION` pattern; `SourceMetadataScannerState.TYPE_DECLARATION` state; `typeKindOfDeclaration` |
 
 In-file census completion (adversarial review round 1, finding 1): the
@@ -86,6 +88,18 @@ javadoc prose at line 1069 — false positive, removed from the list).
 `permits`/`yield` as valid names in compact files and overlaps the proposed
 `compactUnit` marker: item 1 states whether the index absorbs or coexists
 with it before any behavior swap.
+
+Post-#363 rebase re-verification (2026-12-21, post-`b86ff653` tree): the
+rebase onto main `641c5dd3` was clean (docs-only branch). Every census name
+above still exists in `WildcardBindingUniverse` (now 4,200 lines). PR #369
+ADDED same-family members, folded into the rows above:
+`superclassIsFinal` (modifier-prefix), `uniqueRenderDeclaration` (render
+matching), and an `isCompactUnit` member now inside `WildcardBindingUniverse`
+itself (the compact-unit disposition in §2 now has an in-file counterpart to
+reconcile). Boundary noted, out of permits scope: the walk/lexical additions
+`switchGroupScopeEnd`, `isSwitchLabelAt`, `blockLocalShadowsOccurrence` are
+#363's items 10-13 machinery — NOT census sites, but item 1's shadow-parity
+pass must not regress them (they consume the same text-layer state slot).
 
 ## 3. Feasibility probe receipts (parse-only, both pinned JDKs)
 
