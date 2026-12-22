@@ -306,10 +306,40 @@ Consumption discipline:
    degenerate-TCC all-static rationale; fingerprints computed
    through the validator's own canonical-JSON path, the Fp368
    harness recipe), both under pinned Temurin 17.0.21.1+2.
-5. **Qualified-identity/render migration** —
-   `qualifiedSupertypeIdentity`/`dottedFormOf`/matched-token readers use the
-   index's `{SIMPLE|QUALIFIED, spelling, dotted form}` entries; closes T-4
-   and the member-shadow render pair.
+ 5. **Qualified-identity/render migration** — DONE (2026-12-22), core:
+    `permitsEntryValidatedIdentity` reads the kind-paired entries (with
+    the 3.9 representation fact and the section-4 candidate-side
+    error-attribution decline); `permitsEntryIdentity`/
+    `qualifiedSupertypeIdentity` gate through the parsed `locallyEnclosed`
+    fact; `dottedFormOf` reads the new parsed `dottedName` fact;
+    `matchedClauseToken` reads the kind-paired entries; and the WALK ENTRY
+    (`levelInheritedVerdict`) + the enclosing consult
+    (`enclosingInheritedScopeType`) parse the occurrence's extends clause
+    through `extendsClauseOfDeclaration`/`extendsClauseOfFacts` — the
+    empirical finding: the annotated/unicode candidate cells abstained
+    BEFORE the permits gate (the occurrence-side extends read choked on
+    the token), so the walk edge joined the surface. CLOSED: the T-4
+    qualified-spelling family (`permits demo.Usage` was UNPROVABLE
+    pre-swap — the section-6 qualified-admit flip), the candidate-side
+    over-decline family (annotated/unicode candidate clauses), the
+    member-shadow render pair re-probe. Boundary receipt: the countInside
+    attribution is INCLUSIVE of the window end (`class G extends Base< {`
+    reports its recovery error exactly AT the body-opening brace — an
+    error there is always a header-termination failure). Commit chain:
+    RED `2860dee5` (4 cells, 3 discriminating) → GREEN `6dcf61d9` →
+    REFACTOR + baseline `d62181a4` (the PMD-forced
+    `extendsClauseOfDeclaration` extraction — the method-level finding
+    fixed by the extraction, the CC=17 row restored; WBU re-derived at
+    WMC/CC=677, PermitsAstIndex GodClass at WMC=66). Gate receipts:
+    full-lane `make adapter-test` exit 0 (04:55 on the final tree; the
+    pre-refactor tree also exit 0), `make java-lint` PASS 0 new / 0
+    resolved, both under pinned Temurin 17.0.21.1+2; focused 111/111 +
+    FrameworkEntrypointFactsTest 457/457 zero-flip. PENDING OWNER
+    RULING: the two `WildcardBindingSuppliers` census-consumer blocks
+    (lines 199-269, 1238-1278) — migrate facts-first now vs defer with
+    the R4 per-site receipt until PR #367 (T-6, OPEN, same machinery)
+    lands; recommendation: defer. The `{SIMPLE|QUALIFIED, spelling,
+    dotted form}` entry vision is carried by `SupertypeEntry`.
 6. **Cell re-probe + residual register** — every pinned cell re-probed under
    parsed facts; flips receipted; #264 residual register updated with the
    closures (T-4 family, unbalanced-paren mask decline, token-local
