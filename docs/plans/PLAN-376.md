@@ -120,7 +120,7 @@ helper returning the parsed envelope. Additive lane-local helpers:
 - `contextDocument(String envelopeJson, Map<String,String> tokenValues)` —
   builds the 0.2.0 context document through
   `MavenEvidenceRequests.fillTokens` (the REAL single-pass helper) with
-  `@ENVELOPE@` / `@ROOT@` / `@CLASSES@` / `@SRC@` tokens, writing the
+  `@ENVELOPE@` / `@ROOT@` / `@CLS@` / `@SRC@` tokens, writing the
   result to a file; h12b/h12c drive their path spellings through the same
   template. The template is the minimal loadable shape (legacy
   no-coordinates form; `dependencyClasspathRequired: false`).

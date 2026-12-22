@@ -51,6 +51,13 @@ class AssemblyLaneTest {
       Path.of("tools/capture/GenericQualifierMatcher.java"),
       Path.of("tools/capture/FactoryProductRules.java"));
 
+  /** One capture's outcome: the RAW envelope file bytes (what the
+   *  harness wrote — embedded into context documents VERBATIM, so the
+   *  strict loader MAPPER faces the writer's bytes, never a test-side
+   *  re-serialization) and the parsed envelope for expected-side
+   *  assertions. */
+  private record Captured(String raw, JsonNode envelope) {}
+
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
         .harnessSource(HARNESS.toArray(Path[]::new));
@@ -74,12 +81,14 @@ class AssemblyLaneTest {
         .appPackages("demo");
   }
 
-  /** Runs the harness and parses the written envelope; asserts success. */
-  private JsonNode capture(CaptureLaneSupport.Fixture fixture) throws Exception {
+  /** Runs the harness, asserts success, and returns the RAW envelope
+   *  file bytes plus their parsed form. */
+  private Captured capture(CaptureLaneSupport.Fixture fixture) throws Exception {
     try (CaptureLaneSupport.BootSession session =
         CaptureLaneSupport.compileAndBoot(fixture, temp)) {
       assertEquals(0, session.run.exitCode(), "capture must succeed");
-      return JSON.readTree(Files.readString(session.run.outputFile()));
+      String raw = Files.readString(session.run.outputFile());
+      return new Captured(raw, JSON.readTree(raw));
     }
   }
 
@@ -105,7 +114,7 @@ class AssemblyLaneTest {
    *  pass, S4 matcher, and S5 guard surfaces. */
   @Test
   void h1HappyPathEmitsRepositoryCandidateAndSelectedBinding() throws Exception {
-    JsonNode envelope = capture(happyPathFixture());
+    JsonNode envelope = capture(happyPathFixture()).envelope();
     JsonNode repositoryRow = candidateRow(envelope, "accountRepository");
     assertEquals("demo.AccountRepository",
         repositoryRow.path("candidateType").asText(),
@@ -141,19 +150,26 @@ class AssemblyLaneTest {
   // ---------------------------------------------------------------------
 
   /** H12: the capture envelope round-trips through the adapter-side
-   *  {@code AnalysisContextLoader} — embedded VERBATIM (the file bytes
-   *  the harness wrote) into a full 0.2.0 context document, loaded
-   *  WITHOUT adapter changes, and materialized as
-   *  {@code AnalysisContext.FrameworkBindingMetadata}. */
+   *  {@code AnalysisContextLoader} — the RAW envelope file bytes (what
+   *  the harness wrote) are embedded into a full 0.2.0 context
+   *  document, loaded WITHOUT adapter changes, and materialized as
+   *  {@code AnalysisContext.FrameworkBindingMetadata}. Embedding the
+   *  raw bytes (never a test-side re-serialization) makes the strict
+   *  loader MAPPER face the writer's actual escaping and formatting —
+   *  a writer regression cannot be laundered by a Jackson round-trip. */
   @Test
   void h12EnvelopeRoundTripsThroughTheContextLoader() throws Exception {
-    JsonNode envelope = capture(happyPathFixture());
+    Captured captured = capture(happyPathFixture());
     Path repositoryRoot = Files.createDirectories(temp.resolve("h12-root"));
-    AnalysisContext context = loadContext(envelope,
+    AnalysisContext context = loadContext(captured,
         repositoryRoot, repositoryRoot.resolve("classes"),
         repositoryRoot.resolve("src"));
     AnalysisContext.FrameworkBindingMetadata metadata =
         context.frameworkBindingMetadata();
+    assertTrue(captured.raw().contains("\"schemaVersion\": \"0.1.0\""),
+        "the WRITER emits the envelope schemaVersion — the loader would"
+            + " silently default a missing one, so the writer side is"
+            + " pinned on the raw bytes");
     assertEquals("0.1.0", metadata.schemaVersion(),
         "the bare envelope's schemaVersion is the loader's accepted value");
     assertEquals(2, metadata.candidates().size());
@@ -183,10 +199,12 @@ class AssemblyLaneTest {
     assertEquals(Boolean.TRUE, binding.active());
     assertEquals("runtime-observed container binding",
         binding.selectionReason());
-    assertEquals(envelope.path("resolvedBindings").get(0).path("id").asText(),
+    assertEquals(captured.envelope().path("resolvedBindings").get(0)
+            .path("id").asText(),
         binding.bindingId(),
-        "the binding id digest round-trips VERBATIM — the writer/loader"
-            + " contract, not a Jackson-to-Jackson tautology");
+        "the binding id digest round-trips through the writer's raw bytes"
+            + " — the strict loader MAPPER parsed the harness's own"
+            + " serialization, not a test-side re-serialization");
     assertEquals(List.of(), binding.qualifiers());
     assertTrue(metadata.proxyTargets().isEmpty(),
         "the S2-frozen envelope carries no proxyTargets rows");
@@ -198,20 +216,27 @@ class AssemblyLaneTest {
 
   /** H12b: quote and control characters in serialized paths round-trip
    *  through the context document into the loader (receipt: #315
-   *  round-12; the writer-side pin is S2's h55b — this cell re-pins the
-   *  escaping from the document/loader side, the bot's Windows-path
-   *  citation shape). */
+   *  round-12). The PATH assertions pin the single-pass substitution's
+   *  {@code quoteReplacement} over backslash-bearing values and the
+   *  loader's normalization/containment over the weird names; the
+   *  WRITER-side escaping pin is the quote/control-bearing bean name,
+   *  which flows through {@code CaptureMain.jsonString}'s named escapes
+   *  AND its four-hex-digit unicode arm (the \u0007 BEL beyond
+   *  h55b's \n/\t shape) before the strict loader re-parses the raw
+   *  bytes. The quote/control directory spellings are legal on the
+   *  macOS dev host and the ubuntu-latest CI lane; a Windows port
+   *  would reject the file names, not the escaping. */
   @Test
   void h12bContextDocumentEscapesPathsWithQuotes() throws Exception {
     Path quoteRoot = Files.createDirectories(temp.resolve("we\"ird"));
     Path controlClasses =
         Files.createDirectories(quoteRoot.resolve("con\ntrol"));
     Path quoteSource = Files.createDirectories(quoteRoot.resolve("src"));
-    String weirdName = "we\"ird\\line\nTab\tName";
-    JsonNode envelope = capture(happyPathFixture()
+    String weirdName = "we\"ird\\line\nTab\tName\u0007end";
+    Captured captured = capture(happyPathFixture()
         .bean(weirdName, "demo.Bean", new String[0])
         .sources("package demo;\npublic class Bean {}\n"));
-    AnalysisContext context = loadContext(envelope,
+    AnalysisContext context = loadContext(captured,
         quoteRoot, controlClasses, quoteSource);
     assertEquals(quoteRoot, context.repositoryRoot(),
         "the quote-bearing repositoryRoot must round-trip");
@@ -224,30 +249,36 @@ class AssemblyLaneTest {
             .filter(candidate -> weirdName.equals(candidate.candidateId()))
             .findFirst().orElseThrow().candidateId(),
         "a quote/control-bearing bean name round-trips through the"
-            + " envelope into the loader");
+            + " envelope's raw bytes into the loader — the writer's"
+            + " named escapes and the \\u0007 unicode arm both re-parse");
   }
 
   /** H12c: token-bearing paths substitute in a SINGLE pass and
    *  round-trip through the loader (receipts: #315 rounds 13 and 20) —
    *  {@code Matcher.appendReplacement} never rescans the replacement, so
    *  a serialized path that ITSELF contains a token literal cannot
-   *  corrupt the document. S2's h55c pinned the writer side; this cell
-   *  re-pins it from the loader/document side. */
+   *  corrupt the document. The fixture names its directories after the
+   *  OTHER token's literal (@CLS@ nested inside @SRC@), so ANY
+   *  sequential-replace order rewrites one of the two paths — the S2
+   *  h55c discrimination, now proven at the loader seam. */
   @Test
   void h12cTokenBearingPathRoundTrips() throws Exception {
     Path tokenRoot = Files.createDirectories(temp.resolve("@CLS@"));
     Path tokenClasses = Files.createDirectories(tokenRoot.resolve("@SRC@"));
-    JsonNode envelope = capture(happyPathFixture());
-    Path contextFile = writeContextDocument(envelope, Map.of(
+    Captured captured = capture(happyPathFixture());
+    Path contextFile = writeContextDocument(captured.raw(), Map.of(
         "ROOT", jsonPath(temp),
-        "CLASSES", jsonPath(tokenRoot),
-        "SRC", jsonPath(tokenClasses)));
+        "CLS", jsonPath(tokenClasses),
+        "SRC", jsonPath(tokenRoot)));
     AnalysisContext context = AnalysisContextLoader.load(contextFile);
-    assertEquals(tokenRoot, context.applicationClasses(),
-        "the @CLS@-named path must round-trip UN-rewritten");
-    assertEquals(tokenClasses, context.sourceRoots().get(0).path(),
-        "the nested @SRC@ path must round-trip — a sequential .replace"
-            + " chain would have rewritten one of them");
+    assertEquals(tokenClasses, context.applicationClasses(),
+        "the @SRC@-nested path must round-trip UN-rewritten — its value"
+            + " contains the @SRC@ token literal, which a sequential"
+            + " CLS-then-SRC chain would have rewritten");
+    assertEquals(tokenRoot, context.sourceRoots().get(0).path(),
+        "the @CLS@-named path must round-trip — its value contains the"
+            + " @CLS@ token literal, which a sequential SRC-then-CLS"
+            + " chain would have rewritten");
     assertEquals("accountRepository",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> "accountRepository".equals(candidate.candidateId()))
@@ -272,7 +303,7 @@ class AssemblyLaneTest {
     Files.deleteIfExists(marker);
     System.setProperty("h41.marker", marker.toString());
     try {
-      JsonNode envelope;
+      String rawEnvelope;
       try (CaptureLaneSupport.BootSession session =
           CaptureLaneSupport.compileAndBoot(happyPathFixture()
               .notInstantiated("lazyRepository", "demo.LazyStatic")
@@ -293,8 +324,9 @@ class AssemblyLaneTest {
             "NO pass may use the initializing one-arg type lookup");
         assertEquals(0, session.run.getBeanCalls(),
             "NO pass may call getBean — the whole-envelope guarantee");
-        envelope = JSON.readTree(Files.readString(session.run.outputFile()));
+        rawEnvelope = Files.readString(session.run.outputFile());
       }
+      JsonNode envelope = JSON.readTree(rawEnvelope);
       assertFalse(Files.exists(marker),
           "the lazy bean's static initializer must never run during a"
               + " full capture");
@@ -323,19 +355,21 @@ class AssemblyLaneTest {
     return envelope.path("resolvedBindings").get(0);
   }
 
-  /** Embeds the VERBATIM capture envelope into a full 0.2.0 context
-   *  document built through the REAL single-pass substitution helper
-   *  ({@code MavenEvidenceRequests.fillTokens} — the #315 round-13
-   *  receipt's production-side contract, pinned by S2's h55c) and loads
-   *  it through the adapter-side loader. */
-  private AnalysisContext loadContext(JsonNode envelope, Path repositoryRoot,
+  /** Embeds the RAW capture envelope bytes into a full 0.2.0 context
+   *  document built through the shared single-pass substitution helper
+   *  ({@code MavenEvidenceRequests.fillTokens} — the #315 round-13/20
+   *  conversion; test-support surface, pinned writer-side by S2's h55c
+   *  and loader-side by h12c here) and loads it through the
+   *  adapter-side loader. The raw bytes — never a re-serialized tree —
+   *  are what the strict loader MAPPER parses. */
+  private AnalysisContext loadContext(Captured captured, Path repositoryRoot,
       Path applicationClasses, Path sourceRoot) throws Exception {
     Files.createDirectories(repositoryRoot);
     Files.createDirectories(applicationClasses);
     Files.createDirectories(sourceRoot);
-    Path contextFile = writeContextDocument(envelope, Map.of(
+    Path contextFile = writeContextDocument(captured.raw(), Map.of(
         "ROOT", jsonPath(repositoryRoot),
-        "CLASSES", jsonPath(applicationClasses),
+        "CLS", jsonPath(applicationClasses),
         "SRC", jsonPath(sourceRoot)));
     return AnalysisContextLoader.load(contextFile);
   }
@@ -344,14 +378,14 @@ class AssemblyLaneTest {
    *  no-coordinates shape; every required root field mirrors
    *  {@code SerializedDependencyCoordinateHandoffTest.writeContext}) with
    *  the capture envelope as {@code frameworkBindingMetadata}. All
-   *  variable values — including the ENVELOPE and every path — flow
+   *  variable values — including the RAW envelope and every path — flow
    *  through the single-pass token substitution, never string
    *  concatenation, so the document cells exercise the serialization
    *  contract they pin. */
-  private Path writeContextDocument(JsonNode envelope,
+  private Path writeContextDocument(String rawEnvelope,
       Map<String, String> pathTokens) throws Exception {
     Map<String, String> tokens = new java.util.HashMap<>(pathTokens);
-    tokens.put("ENVELOPE", JSON.writeValueAsString(envelope));
+    tokens.put("ENVELOPE", rawEnvelope);
     String document = MavenEvidenceRequests.fillTokens("""
         {
           "schemaVersion": "0.2.0",
@@ -365,7 +399,7 @@ class AssemblyLaneTest {
           "sourceRevision": "test-revision",
           "selectedProfile": "production",
           "analysisScope": "production",
-          "applicationClasses": @CLASSES@,
+          "applicationClasses": @CLS@,
           "dependencyClasspathRequired": false,
           "dependencyClasspath": [],
           "sourceRoots": [{
