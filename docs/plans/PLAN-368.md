@@ -231,10 +231,39 @@ Consumption discipline:
    BUILD SUCCESS 05:55 (exit 0) and `make java-lint` PASS, both under
    pinned Temurin 17.0.21.1+2; the failing pre-fix runs are the
    deterministic j11e repro receipts.
-3. **Sealed-modifier/permits-boundary migration** — the
-   `positionalPermitsIndex`/`malformedPermitsIndex`/`permitsClauseFollows`/
-   `permitsListAdmits`/modifier-prefix family reads the index. Malformed
-   semantics = empty-identifier/parse-error flags.
+3. **Sealed-modifier/permits-boundary migration** — DONE (2026-12-22).
+   The facts-first permits gate in `WildcardBindingUniverse`:
+   `parsedFactsAt(file, start)` is the Authority lookup seam (NULL = the
+   R3 fallback signal); `sealedPermitsOccurrence` splits into
+   `indexOwnedPermitsOccurrence` (structural: malformed decline =
+   empty-identifier/ErroneousTree permits entries OR a parse error
+   inside the header window, the §4 attribution rule; clause presence
+   and entry lists from the parsed permits; modifier reads from the
+   ModifiersTree flags) and `textualPermitsOccurrence` (the unchanged
+   pre-#368 arm). The six modifier readers
+   (`superclassIsSealed`/`superclassIsFinal` — signature `(file,
+   start)` — `extendingDeclarationHasSealedModifier`/
+   `IsNonSealed`, `permitsEntryCarriesRequiredModifier`) read facts
+   first; `permitsListAdmits`/`explicitPermitsCoverSiblings` take the
+   pre-extracted entry list. CLOSED residuals (#264 register): the
+   token-local `non - sealed` over-acceptance (the tree carries no
+   flag — principled fail-closed on javac-rejected source) and the
+   unbalanced-paren decline. NEW coverage: unicode-escaped
+   `\u0073ealed`/`\u0066inal` modifiers (JLS 3.3). Commit chain: RED
+   `aa2eb441` (Authority plumbing) → GREEN `2a64a1c4` → RED `8e9b93e4`
+   (5 boundary cells, 4 discriminating with the pre-swap verdicts
+   quoted) → GREEN `35eee645` (zero flips in 539/539 incl. the 51-cell
+   pinned contract and the release-21 Quarkus arm) → REFACTOR +
+   baseline `41e0567f` (the PMD-forced split; the two WBU class-level
+   lint baseline entries re-derived at WMC/CC=608 — the fingerprint
+   harness lesson: the gate's collectPmd relativizes pmd.xml's
+   absolute paths against the worktree root). Gate receipts: full-lane
+   `make adapter-test` exit 0 (05:40 final shape; the pre-extraction
+   run also exit 0), `make java-lint` PASS 0 new / 0 resolved, both
+   under pinned Temurin 17.0.21.1+2. The retained textual arms
+   (positionalPermitsIndex/malformedPermitsIndex/permitsClauseFollows)
+   are the R3 fallback, receipted here — they serve exactly the files
+   the index does not own.
 4. **Sibling machinery migration** — `siblingNamingKind`/naming readers/
    `siblingClauseKindsClean`/`inferredPermitsAdmit` ride the index's
    nesting path and clause facts.
