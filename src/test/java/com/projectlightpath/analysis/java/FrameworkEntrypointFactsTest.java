@@ -21420,6 +21420,61 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K401b (CodeRabbit round 10 follow-up, thread 5019093841): the
+   * WHITESPACE form of the embedded annotation —
+   * {@code implements foreign. @Tag401 Marker401} (whitespace
+   * between the qualifier dot and the annotation, JLS 3) — is the
+   * same TYPE_USE position; the strip handles it like the compact
+   * form. k401 pins the compact spelling; this cell pins the spaced
+   * one.
+   */
+  @Test
+  void k401bSpacedEmbeddedAnnotationInSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k401b/src/main/java");
+    write(root, "demo/Widget401b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget401b { }
+        """);
+    write(root, "foreign/Marker401b.java", """
+        package foreign;
+        public interface Marker401b {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Tag401b.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag401b { }
+        """);
+    write(root, "demo/Host401b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker401b;
+        import demo.Tag401b;
+        \u0040ApplicationScoped
+        public class Host401b implements foreign. @Tag401b Marker401b {
+          \u0040Inject Widget401b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host401b#widget"))
+            .count(),
+        "the SPACED embedded annotation strips — foreign.Marker401b "
+            + "resolves and its member annotation type shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
    * K402 (CodeRabbit round 10, thread 5019093853): an ENCLOSING
    * member interface shadows the top-level namesake (JLS 6.3/6.4.1)
    * — {@code interface Markers402} top-level AND

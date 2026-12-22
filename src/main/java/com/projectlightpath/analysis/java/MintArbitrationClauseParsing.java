@@ -34,16 +34,35 @@ final class MintArbitrationClauseParsing {
       text = text.substring(consumeOneTypeAnnotation(text)).strip();
     }
     // CodeRabbit round 10 (thread 5019093841): an annotation AFTER a
-    // qualifier dot ({@code foreign.@Tag Markers}) is a legal TYPE_USE
-    // position — strip it too, or the spelling resolves to nothing and
-    // the owner-side consult misses the namesake. The embedded strip
-    // removes every {@code @name(args)} sequence that follows a dot.
-    while (text.contains(".@")) {
-      int at = text.indexOf(".@") + 1;
-      int after = consumeOneTypeAnnotation(text.substring(at));
-      text = text.substring(0, at) + text.substring(at + after).stripLeading();
-      text = text.strip();
+    // qualifier dot ({@code foreign.@Tag Markers} — and the round-10
+    // follow-up: whitespace between the dot and the annotation,
+    // {@code foreign. @Tag Markers}, is legal too, JLS 3) is a legal
+    // TYPE_USE position — strip it, or the spelling resolves to
+    // nothing and the owner-side consult misses the namesake. The
+    // embedded strip removes every {@code @name(args)} sequence that
+    // follows a dot, with any intervening whitespace.
+    int dot = text.indexOf('.');
+    while (dot >= 0) {
+      int probe = dot + 1;
+      while (probe < text.length()
+          && (text.charAt(probe) == ' ' || text.charAt(probe) == '\t'
+              || text.charAt(probe) == '\n' || text.charAt(probe) == '\r'
+              || text.charAt(probe) == '\f')) {
+        probe++;
+      }
+      if (probe < text.length() && text.charAt(probe) == '@') {
+        int after = consumeOneTypeAnnotation(text.substring(probe));
+        text = (text.substring(0, dot + 1)
+            + text.substring(probe + after)).strip();
+        dot = text.indexOf('.');
+        continue;
+      }
+      dot = text.indexOf('.', dot + 1);
     }
+    // Whitespace between the dot and the (now-annotation-free) name is
+    // handled by the downstream normalizeAnnotationText at the
+    // resolution boundary; collapse the dot-adjacent form here so the
+    // spelling is a plain qualified name.
     return text;
   }
 
