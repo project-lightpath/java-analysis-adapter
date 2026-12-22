@@ -340,4 +340,40 @@ final class PermitsIndexSiblingMigrationTest {
             + " inferred sweep — the parsed locallyEnclosed fact and the"
             + " textual containment walk agree");
   }
+
+  @Test
+  void annotatedSealedSuperinterfaceSatisfiesNonSealed() throws IOException {
+    // The fresh-eyes M3 closure (the occurrence-side twin of the
+    // item-4 sibling kind gate): a NON-SEALED occurrence IMPLEMENTING
+    // a sealed interface through a type-use annotation — legal Java,
+    // javac carries the clean name — was textually INVISIBLE (the
+    // implements token sliced to the unresolvable "@Deprecated Base")
+    // and the non-sealed edge gate over-declined a legal hierarchy.
+    // The parsed implements entries carry the name and the gate
+    // passes — SHADOWED.
+    Path root = root("sibling-annotated-sealed-superinterface");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-sealed class"
+            + " Usage extends Base implements @Deprecated I {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n"
+            + "sealed interface I permits Usage {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("sibling-annotated-sealed-superinterface", root,
+            "demo.Usage", "Path").verdict(),
+        "the annotated implements entry NAMES the sealed interface —"
+            + " the non-sealed modifier is satisfied and the inherited"
+            + " member flows (the text layer kept the whole @Deprecated"
+            + " slice and over-declined)");
+  }
 }

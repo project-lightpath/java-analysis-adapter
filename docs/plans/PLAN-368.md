@@ -18,8 +18,11 @@ probes complete; implementation gated on the sequencing ruling (§9).
   behavioral contract: a migration that flips a pinned cell's verdict is
   either a fix with a receipt or a regression. Every cell re-probed under the
   parsed facts; every flip receipted. (Post-#363 rebase re-verification,
-  2026-12-21: the file grew 5,042 → 6,222 lines and now pins **50** `@Test`
-  cells — 44 at the `ec4ddca7` cut plus 6 added by PR #369's items.)
+  2026-12-21: the file grew 5,042 to 6,222 lines and pinned **50** `@Test`
+  cells - 44 at the `ec4ddca7` cut plus 6 added by PR #369's items;
+  the item-2 kind/name migration grew the contract to **51** (the
+  receipted count every items-3-6 gate ran against - the fresh-eyes
+  Minor 6 reconciliation).
 - Diagnostics are scan-global (AGENTS.md): a diagnostic added for
   unparseable files downgrades certainty for the WHOLE scan. Parse-error
   handling must preserve the current decline semantics without adding new

@@ -182,7 +182,9 @@ class PermitsAstIndexTest {
             + "} } class Base {}");
     assertFalse(facts.types().get(0).locallyEnclosed());
     assertTrue(facts.types().get(1).locallyEnclosed());
+    assertTrue(facts.types().get(2).locallyEnclosed());
     assertTrue(facts.types().get(3).locallyEnclosed());
+    assertTrue(facts.types().get(4).locallyEnclosed());
     assertTrue(facts.types().get(5).locallyEnclosed());
     assertTrue(facts.types().get(6).locallyEnclosed());
     assertFalse(facts.types().get(7).locallyEnclosed());

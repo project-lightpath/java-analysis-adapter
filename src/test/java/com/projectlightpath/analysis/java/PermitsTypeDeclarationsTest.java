@@ -178,10 +178,13 @@ class PermitsTypeDeclarationsTest {
   @Test
   void indexTrimsRecoveryAtTheFirstBraceBoundary() {
     // The index-level facts behind the guard (pinned so the mapping's
-    // skip/trim rules are observable, not just the fallback): A has no
-    // body (';' before the tree end), B is unterminated ('{' before the
-    // tree end), C is trimmed at its FIRST '}' (the mismatched-brace
-    // probe), D closes at its own '}'.
+    // skip/trim rules are observable, not just the fallback): the
+    // INDEX list carries all four trees — A ends at its ';' (treeEnd
+    // past it), B is unterminated (its recovery spans into C's
+    // region; the MAPPING skips it: no balanced body), C is trimmed
+    // at its FIRST '}' (the mismatched-brace probe), D closes at its
+    // own '}'. The (start, window-end, treeEnd) tuples pin the
+    // skip/trim EXTENTS themselves (the fresh-eyes Minor 4 fix).
     String raw = String.join("\n",
         "class A; ",
         "class B {",
@@ -190,8 +193,22 @@ class PermitsTypeDeclarationsTest {
     List<PermitsAstIndex.TypeFacts> facts =
         PermitsAstIndex.parse(raw).types();
     assertEquals(4, facts.size());
-    assertTrue(facts.get(2).simpleName().equals("C"));
-    assertTrue(facts.get(3).simpleName().equals("D"));
+    assertEquals("A", facts.get(0).simpleName());
+    assertEquals(0, (int) facts.get(0).headerWindow().start());
+    assertEquals(raw.indexOf(';'), (int) facts.get(0).headerWindow().end());
+    assertEquals("B", facts.get(1).simpleName());
+    assertEquals(raw.indexOf("class B"),
+        (int) facts.get(1).headerWindow().start());
+    assertEquals(raw.indexOf('{'), (int) facts.get(1).headerWindow().end());
+    assertEquals("C", facts.get(2).simpleName());
+    assertEquals(raw.indexOf("class C"),
+        (int) facts.get(2).headerWindow().start());
+    assertEquals(raw.indexOf('{', raw.indexOf("class C")),
+        (int) facts.get(2).headerWindow().end());
+    assertEquals(raw.indexOf('}', raw.indexOf("class C")),
+        (int) facts.get(2).treeEnd() - 1);
+    assertEquals("D", facts.get(3).simpleName());
+    assertEquals(raw.lastIndexOf('}'), (int) facts.get(3).treeEnd() - 1);
   }
 
   // ------------------------------------------------------------------

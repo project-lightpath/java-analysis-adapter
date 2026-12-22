@@ -166,6 +166,29 @@ final class PermitsIndexBoundaryMigrationTest {
   }
 
   @Test
+  void annotatedUnbalancedParenHeaderDeclines() throws IOException {
+    // The fresh-eyes M2 closure: an annotation-ARRAY brace must not
+    // truncate the header window (probe: the pre-fix window ended at
+    // the annotation's '{' and the recovery error at the unbalanced
+    // ')' went unattributed — headerErrors=0 where the unannotated
+    // shape reports 1 — the false-DEFINITE direction). The
+    // paren-shielded bodyOpening keeps the error inside the window
+    // and the gate declines.
+    Path root = root("permits-index-annotated-unbalanced-paren");
+    write(root, "demo/Usage.java",
+        usageOver("public final",
+            "@SuppressWarnings({\"x\"}) sealed class Base extends Q)"
+                + " permits Usage"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-index-annotated-unbalanced-paren", root,
+            "demo.Usage", "Path").verdict(),
+        "the annotation-array brace is paren-shielded — the recovery"
+            + " error at the unbalanced ')' stays inside the header"
+            + " window and the gate declines");
+  }
+
+  @Test
   void unicodeEscapedFinalSiblingAdmitsInferred() throws IOException {
     // JLS 3.3 NEW COVERAGE on the INFERRED arm: `\u0066inal` IS the
     // final modifier (probe: flags=[final]) — the inferred-permits

@@ -209,25 +209,40 @@ final class SourceMetadataScannerFileExtracts {
 
   /**
    * The parse unit name of one file path: the file base name when it
-   * is a valid identifier (the implicit wrapper a 25+ JVM synthesizes
-   * for compact units is named after it), the pre-item-6 fixed name
-   * otherwise — a derived String, never the retained {@link Path}
-   * (the retention contract).
+   * is a valid ASCII identifier (the implicit wrapper a 25+ JVM
+   * synthesizes for compact units is named after it; non-ASCII
+   * identifiers would break {@code URI.create} in the in-memory file
+   * object — the fresh-eyes Minor 7 receipt — so they fall back to
+   * the fixed name and keep the R3 routing), never the retained
+   * {@link Path} (the retention contract).
    */
   private static String unitNameOf(Path path) {
     Path fileName = path == null ? null : path.getFileName();
     String name = fileName == null ? "" : fileName.toString();
     int dot = name.lastIndexOf('.');
     String base = dot > 0 ? name.substring(0, dot) : name;
-    if (base.isEmpty() || !Character.isJavaIdentifierStart(base.charAt(0))) {
+    if (base.isEmpty() || base.length() > 64
+        || !isAsciiIdentifier(base)) {
       return "PermitsAstIndex";
     }
-    for (int index = 1; index < base.length(); index++) {
-      if (!Character.isJavaIdentifierPart(base.charAt(index))) {
-        return "PermitsAstIndex";
+    return base;
+  }
+
+  private static boolean isAsciiIdentifier(String value) {
+    char first = value.charAt(0);
+    if (!(Character.isLetter(first) && first < 128) && first != '$'
+        && first != '_') {
+      return false;
+    }
+    for (int index = 1; index < value.length(); index++) {
+      char c = value.charAt(index);
+      boolean part = (Character.isLetterOrDigit(c) && c < 128)
+          || c == '$' || c == '_';
+      if (!part) {
+        return false;
       }
     }
-    return base;
+    return true;
   }
 
   synchronized List<TypeInfo> typeDeclarations() {

@@ -412,10 +412,28 @@ final class PermitsAstIndex {
     return new Span(start, end);
   }
 
+  /**
+   * The position of the body's opening brace (or a top-level
+   * {@code ;} for a bodyless declaration), PAREN-SHIELDED (the
+   * fresh-eyes M2 receipt): an annotation-array brace
+   * ({@code @SuppressWarnings({"x"})}) is always inside the
+   * annotation's argument parentheses, so braces at paren depth
+   * greater than zero never terminate the header — the unshielded
+   * first-brace scan truncated the window at the annotation's
+   * {@code {} and left the header's own recovery errors
+   * unattributed (probe: the annotated
+   * {@code class U extends B) {}} reported headerErrors=0 where the
+   * unannotated shape reports 1 — the false-DEFINITE direction).
+   */
   private static long bodyOpening(String source, long start) {
+    int parenDepth = 0;
     for (int i = (int) start; i < source.length(); i++) {
       char c = source.charAt(i);
-      if (c == '{' || c == ';') {
+      if (c == '(') {
+        parenDepth++;
+      } else if (c == ')' && parenDepth > 0) {
+        parenDepth--;
+      } else if (parenDepth == 0 && (c == '{' || c == ';')) {
         return i;
       }
     }

@@ -2160,7 +2160,7 @@ final class WildcardBindingUniverse {
     }
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (isNested(file, type) && !locallyEnclosed(file, type)
+      if (isNested(file, type) && !locallyEnclosedOrFact(file, type)
           && matchFqn.equals(SourceMetadataScanner.typeContaining(
               file, type.start()))) {
         return true;
@@ -2292,7 +2292,6 @@ final class WildcardBindingUniverse {
    * own (unparseable units, implicit-class compact files,
    * containment-guard fallbacks). The comment-stripped FIRST then
    * literal-masked superHeader (both offset-preserving) feeds every
-   * literal-masked superHeader (both offset-preserving) feeds every
    * textual read — a REAL comment-separated clause
    * (`permits /* c *&#47; Usage`) routes through the EXPLICIT branch
    * (the round-4 probe).
@@ -2377,16 +2376,15 @@ final class WildcardBindingUniverse {
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
-    return permitsListAdmits(scanner,
-        SourceMetadataScanner.typeNames(
-            superHeader.substring(permitsIndex + "permits".length(),
-                close)),
+    // The #368 fresh-eyes hoist: the entry list is computed ONCE (the
+    // duplicated typeNames slice was behavior-identical churn from the
+    // item-3 signature change).
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    return permitsListAdmits(scanner, permitted,
         level, file, resolved, inProgress)
         && explicitPermitsCoverSiblings(scanner, file, level, resolved,
-            SourceMetadataScanner.typeNames(
-                superHeader.substring(
-                    permitsIndex + "permits".length(), close)),
-            inProgress);
+            permitted, inProgress);
   }
 
   /**
@@ -2540,10 +2538,37 @@ final class WildcardBindingUniverse {
       String level,
       SourceMetadataScannerState.TypeInfo occurrence,
       Set<String> inProgress) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(
-            headerAtDeclaration(file, occurrence.start())));
-    List<String> names = implementsNamesOf(header);
+    // The #368 item-6 M3 sweep (the fresh-eyes finding): the parsed
+    // implements ENTRIES replace the masked-header token slice — an
+    // annotated implements entry (invisible to the tokenizer as the
+    // unresolvable "@Deprecated I" token) is REAL to javac; the
+    // sibling-side twin (siblingClauseKindsClean) took the same read
+    // at item 4. The kind-paired discipline preserves parity: an
+    // INTERFACE occurrence has no implements clause (its supertypes
+    // ride the implements ENTRIES in the javac representation), so
+    // only a non-interface occurrence reads them. The plan-§4
+    // error-attribution rule: a parse error inside the occurrence's
+    // header window declines (this gate feeds a DISJUNCTION — false
+    // is the over-decline, the safe direction). The textual arm is
+    // the R3 fallback.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        occurrence.start());
+    List<String> names;
+    if (facts != null) {
+      if (facts.parseErrorsInHeader() > 0) {
+        return false;
+      }
+      names = "interface".equals(occurrence.kind())
+          ? List.of()
+          : facts.implementsEntries().stream()
+              .filter(PermitsAstIndex.SupertypeEntry::extractable)
+              .map(PermitsAstIndex.SupertypeEntry::spelling).toList();
+    } else {
+      String header = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(file, occurrence.start())));
+      names = implementsNamesOf(header);
+    }
     // The D5-1 whole-clause validation: hasSealed is computed but
     // returned only after EVERY entry validated — never an early
     // true.
@@ -2863,6 +2888,15 @@ final class WildcardBindingUniverse {
    * sibling's header (the D3-T2 matched-spelling extract): the
    * simple or the qualified spelling, whichever appears in the
    * kind-paired clause; NULL when neither is extractable.
+   *
+   * <p>The #368 item-6 fresh-eyes receipt (Minor 2): the clause
+   * selection keeps the PRE-EXISTING textual spelling verbatim —
+   * {@code superIsInterface} is computed from the SIBLING's kind (not
+   * the superclass's), so a class sibling's clause is always
+   * "extends" and an implements naming extracts NULL (fail-closed:
+   * the caller keeps flipping). The facts arm mirrors it exactly —
+   * parity over quirk; the head-qualification revisit is T-6
+   * territory (PR #367).
    */
   private static String matchedClauseToken(
       SourceMetadataScannerState.SourceFile file,
@@ -4346,7 +4380,7 @@ final class WildcardBindingUniverse {
           : SourceMetadataScanner.typeDeclarations(walked)) {
         if (matchFqn.equals(SourceMetadataScanner.typeContaining(
                 walked, type.start()))
-            && !locallyEnclosed(walked, type)) {
+            && !locallyEnclosedOrFact(walked, type)) {
           return true;
         }
       }
@@ -4500,7 +4534,15 @@ final class WildcardBindingUniverse {
         // them identically) but has no canonical name — JLS 6.7 — so
         // no dotted import can ever name it; counting it would
         // double-match a legal import into a spurious abstention.
-        if (locallyEnclosed(walked, type)) {
+        // The #368 item-6 M1 sweep: the parsed locallyEnclosed fact
+        // (locallyEnclosedOrFact) is BROADER than the textual chain —
+        // a class inside an ANONYMOUS body is JLS-locally-enclosed (no
+        // canonical name) while the named-type chain never sees the
+        // anonymous enclosure (probe receipt: Deep inside
+        // new Object() { class Deep {} } parses localEnclosed=true) —
+        // the textual miss let the dotted form count it toward the
+        // UNIQUE match, the false-DEFINITE direction.
+        if (locallyEnclosedOrFact(walked, type)) {
           continue;
         }
         if (dottedFormOf(walked, type).equals(dotted)) {
