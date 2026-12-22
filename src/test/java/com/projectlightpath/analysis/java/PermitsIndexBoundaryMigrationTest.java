@@ -189,6 +189,73 @@ final class PermitsIndexBoundaryMigrationTest {
   }
 
   @Test
+  void escapedDeeperHierarchyClauseStillAbstains() throws IOException {
+    // CodeRabbit round 1 (outside diff, WBU 607-608): the
+    // deeper-hierarchy abstention read the superclass header's LITERAL
+    // `extends`/`implements` keywords — an escaped spelling
+    // (`\u0065xtends`, JLS 3.3) is REAL to javac but invisible to the
+    // keyword read, so a superclass with a further hierarchy read as
+    // CLEAR and the walk minted a definite verdict over an
+    // unenumerated inherited set (the false-DEFINITE direction). The
+    // parsed clause-presence read sees the escaped clause and the
+    // deeper-hierarchy abstention fires — UNPROVABLE.
+    Path root = root("permits-escaped-deeper-hierarchy");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base \\u0065xtends Far {\n"
+            + "}\n"
+            + "class Far {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-escaped-deeper-hierarchy", root, "demo.Usage",
+            "Path").verdict(),
+        "an escaped extends keyword still declares a further hierarchy"
+            + " — the unenumerated inherited set abstains, never a"
+            + " definite verdict over it");
+  }
+
+  @Test
+  void escapedBackEdgeIsStillCyclic() throws IOException {
+    // CodeRabbit round 1 (outside diff, WBU 4254-4255): the cyclic
+    // back-edge guard compared the tokenized extends slice against
+    // the occurrence's simple name — an escaped back-edge spelling
+    // (`\u0065xtends Usage` / `extends Us\u0061ge`) is REAL to javac
+    // but the literal comparison missed it, so a cyclic
+    // (error-typed) CU flowed toward a definite verdict. The parsed
+    // back-edge entries carry the folded spellings; the cycle is
+    // detected and the pair abstains — UNPROVABLE.
+    Path root = root("permits-escaped-back-edge");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-sealed"
+            + " interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base \\u0065xtends Usage permits Usage {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-escaped-back-edge", root, "demo.Usage", "Path")
+            .verdict(),
+        "an escaped back-edge naming the occurrence is still the"
+            + " direct cycle — javac errors the CU and the pair"
+            + " abstains, never a definite verdict over it");
+  }
+
+  @Test
   void unicodeEscapedFinalSiblingAdmitsInferred() throws IOException {
     // JLS 3.3 NEW COVERAGE on the INFERRED arm: `\u0066inal` IS the
     // final modifier (probe: flags=[final]) — the inferred-permits
