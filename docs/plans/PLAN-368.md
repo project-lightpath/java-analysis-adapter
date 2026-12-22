@@ -203,9 +203,31 @@ Consumption discipline:
    `make java-lint` PASS (no findings outside the reviewed baseline),
    both under pinned Temurin 17.0.21.1+2. No behavior change: nothing
    consumes the index yet.
-2. **Kind/name migration** — `extractTypeDeclarations`/`TYPE_DECLARATION`
-   feeding `typeKindOfDeclaration` and the universe's kind readers; the
-   text-layer state slot updated. Shadow-parity receipts before the swap.
+2. **Kind/name migration** — DONE (2026-12-22). `PermitsTypeDeclarations`
+   is the typeDeclarations memo slot's kind/name authority: the parse-only
+   index list is authoritative iff the parse produced usable trees (R3
+   fallback otherwise), the file is not an implicitly-declared compact
+   unit (R1), and every regex `(kind,name,start,end)` tuple is covered
+   (fail-closed: unbalanced sources keep the text layer whole-file).
+   Position convention probe-receipted: start = kind-keyword position
+   (`skipWhitespace(masked, modifiersEnd)`, NOPOS when bare), end =
+   `treeEnd-1`; ANNOTATION_TYPE maps to "interface" (the
+   `\binterface`-inside-`@interface` regex parity). The TextLayer15
+   same-pattern sibling (appendEnumConstantBodyRanges) rides the same
+   slot via the two-arg `extractAnonymousTypes`. Commit chain: RED
+   `002748f1` (11 cells) → GREEN `28f2b756` (125/125 focused, zero
+   pinned-cell flips) → RED `918210ca` + GREEN `42b66429` (the gate-found
+   defect: on a 25+ JVM javac synthesizes an implicit wrapper named after
+   the in-memory unit URI — `mem:///PermitsAstIndex.java` → phantom
+   `class PermitsAstIndex` with a real extent under jvm 27, polluting the
+   chain rendering; fixed by the structural kind-spelling filter, JLS 3.3
+   escape-folded, plus the gates-script JDK pin — the unpinned homebrew-27
+   default was the failing lane's runtime). ITEM-6 BOUNDARY: the java25-lane
+   compact-unit pass must name the parse unit after the FILE and revisit
+   the wrapper filter there. Gate receipts: full-lane `make adapter-test`
+   BUILD SUCCESS 05:55 (exit 0) and `make java-lint` PASS, both under
+   pinned Temurin 17.0.21.1+2; the failing pre-fix runs are the
+   deterministic j11e repro receipts.
 3. **Sealed-modifier/permits-boundary migration** — the
    `positionalPermitsIndex`/`malformedPermitsIndex`/`permitsClauseFollows`/
    `permitsListAdmits`/modifier-prefix family reads the index. Malformed
