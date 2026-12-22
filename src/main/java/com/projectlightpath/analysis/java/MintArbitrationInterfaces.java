@@ -48,8 +48,11 @@ final class MintArbitrationInterfaces {
     // holder the first extends name is the superclass — already
     // walked by the inherited arm — so the class-holder fallback
     // re-checks the superclass's member types, decline-idempotent).
-    int clauseIndex =
+    // OCR round 6 (finding 2): the implements index is captured
+    // once (the double lookup re-scanned the whole header).
+    int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    int clauseIndex = implementsIndex;
     if (clauseIndex < 0) {
       clauseIndex = SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
     }
@@ -57,8 +60,7 @@ final class MintArbitrationInterfaces {
       return false;
     }
     int from = clauseIndex
-        + (SourceMetadataScanner.topLevelKeywordIndex(header, "implements") >= 0
-            ? "implements".length() : "extends".length());
+        + (implementsIndex >= 0 ? "implements".length() : "extends".length());
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
     int end = permitsIndex >= 0 ? permitsIndex : header.length();

@@ -456,10 +456,20 @@ final class MintArbitration {
       }
       String holder =
           imported.substring(0, imported.length() - simpleName.length() - 1);
-      if (MintArbitrationHolders.holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
+      // OCR round 6 (finding 1): the holder spelling resolves
+      // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1) — the
+      // resolved name feeds BOTH the bind walk and the resolution
+      // check, so a same-package or on-demand-resolved simple holder
+      // gets the TRUE verdict instead of the raw-name veto.
+      java.util.Optional<String> resolvedHolder =
+          scanner.resolveReferenceType(holder, file);
+      String matchName = resolvedHolder.isEmpty()
+          ? holder : resolvedHolder.orElseThrow();
+      if (MintArbitrationHolders.holderMemberTypeCanBind(
+              scanner, file, matchName, simpleName)) {
         return true;
       }
-      if (!MintArbitrationHolders.typeResolvesInScan(scanner, holder)) {
+      if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
         unresolvedShadows = true;
       }
       // A resolved holder with no type member of the name is the

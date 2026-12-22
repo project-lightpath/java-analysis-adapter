@@ -46,6 +46,18 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       String holder, String simpleName) {
+    // OCR round 6 (finding 1): the holder spelling resolves
+    // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1 — a simple
+    // "Holder" binds the same-package type or an on-demand-imported
+    // one, not whatever a raw-name walk hits first); an ambiguous or
+    // unresolvable spelling leaves holderMemberTypeCanBind with no
+    // match, and the CALLER's typeResolvesInScan veto owns the
+    // fail-closed decline. A duplicate match on the RESOLVED name is
+    // illegal input — fail-closed veto (the reviewer's guard).
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, requestingFile);
+    String matchName = resolvedHolder.isEmpty() ? holder : resolvedHolder.orElseThrow();
+    SourceMetadataScannerState.SourceFile matched = null;
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       // OCR round 2 (findings 7+8): COMPACT units are skipped like
       // every sibling resolution arm (the selectedTypeFile CR2-4/#266
@@ -56,11 +68,21 @@ final class MintArbitrationHolders {
       if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
         continue;
       }
-      if (!candidate.typeName().equals(holder)) {
+      if (!candidate.typeName().equals(matchName)) {
         continue;
       }
+      if (matched != null) {
+        return true;
+      }
+      matched = candidate;
+    }
+    if (matched == null) {
+      return false;
+    }
+    {
+      SourceMetadataScannerState.SourceFile candidate = matched;
       OwnMemberOutcome ownOutcome = ownMemberBindOutcome(
-          scanner, requestingFile, candidate, holder, simpleName);
+          scanner, requestingFile, candidate, matchName, simpleName);
       if (ownOutcome == OwnMemberOutcome.BINDS) {
         return true;
       }
@@ -91,19 +113,18 @@ final class MintArbitrationHolders {
       // OCR round 4 (finding 1): the extends arm's fail-closed
       // unknown-superclass veto (the helper's javadoc carries the
       // receipts).
-      if (superclassUnknownToScan(scanner, candidate, holder)) {
+      if (superclassUnknownToScan(scanner, candidate, matchName)) {
         return true;
       }
       if (InheritedMemberNames.inheritedMemberTypeNames(
-              scanner, candidate, holder, true).contains(simpleName)
+              scanner, candidate, matchName, true).contains(simpleName)
           && inheritedMemberTypeBindsFromHolder(
-              scanner, requestingFile, candidate, holder, simpleName)) {
+              scanner, requestingFile, candidate, matchName, simpleName)) {
         return true;
       }
       return MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
-          scanner, requestingFile, candidate, holder, simpleName);
+          scanner, requestingFile, candidate, matchName, simpleName);
     }
-    return false;
   }
 
   /** The own-member loop's tri-state (the PMD-forced extraction). */
