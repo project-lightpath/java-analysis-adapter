@@ -66,10 +66,15 @@ class PermitsAstIndexTest {
     assertTrue(clean.types().get(1).nonSealed());
     PermitsAstIndex.UnitFacts spaced = PermitsAstIndex.parse(
         "sealed interface I {} non - sealed class C1 extends I {}");
-    // The spaced form is NOT the non-sealed token: the type parses without
-    // the flag and its header window carries the parse error instead.
-    assertFalse(spaced.types().get(1).nonSealed());
-    assertTrue(spaced.types().get(1).parseErrorsInHeader() > 0);
+    // The spaced form is NOT the non-sealed token (JLS 3.2): the type
+    // parses WITHOUT the flag and with its extends fact intact — the
+    // principled fact the consumer-side modifier gate declines on. The
+    // parse error lands in the ERRONEOUS region BEFORE the declaration,
+    // outside this type's header window (the no-poisoning rule).
+    PermitsAstIndex.TypeFacts c1 = spaced.types().get(1);
+    assertFalse(c1.nonSealed());
+    assertEquals("I", c1.extendsClause());
+    assertEquals(0, c1.parseErrorsInHeader());
   }
 
   // ------------------------------------------------------------------
@@ -204,14 +209,15 @@ class PermitsAstIndexTest {
           }
         }""");
     List<PermitsAstIndex.TypeFacts> types = facts.types();
-    assertEquals(4, types.size());
+    assertEquals(5, types.size());
     assertEquals("Outer", types.get(0).simpleName());
     assertEquals(PermitsAstIndex.Nesting.TOP_LEVEL, types.get(0).nesting());
     assertEquals(PermitsAstIndex.Nesting.MEMBER, types.get(1).nesting());
-    assertEquals("Outer.Inner", types.get(1).binaryName());
+    assertEquals("Outer$Inner", types.get(1).binaryName());
     assertEquals(PermitsAstIndex.Nesting.MEMBER, types.get(2).nesting());
-    assertEquals("Outer.Inner.S", types.get(2).binaryName());
-    assertEquals(PermitsAstIndex.Nesting.LOCAL, types.get(3).nesting());
+    assertEquals("Outer$Inner$S", types.get(2).binaryName());
+    assertEquals(PermitsAstIndex.Nesting.MEMBER, types.get(3).nesting());
+    assertEquals(PermitsAstIndex.Nesting.LOCAL, types.get(4).nesting());
     assertEquals(List.of("Outer.Path"),
         types.get(2).permits().stream()
             .map(PermitsAstIndex.PermitsEntry::dottedForm).toList());
