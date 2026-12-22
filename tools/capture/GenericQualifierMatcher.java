@@ -191,6 +191,10 @@ final class GenericQualifierMatcher {
             // time (nested type variables included — PR #315 finding 5).
             Type[] actualArguments = parameterized.getActualTypeArguments();
             Map<TypeVariable<?>, Type> nested = new LinkedHashMap<>(substitution);
+            // CodeRabbit thread 5012686327: an owner-parameterized
+            // supertype seeds its owner chain first — the inner type'"'"'s
+            // supertypes use the owner'"'"'s variables.
+            seedOwnerArguments(parameterized, nested, substitution);
             TypeVariable<?>[] variables = raw.getTypeParameters();
             for (int i = 0; i < variables.length && i < actualArguments.length; i++) {
               nested.put(variables[i], actualArguments[i]);
@@ -531,6 +535,10 @@ final class GenericQualifierMatcher {
             return false;
           }
           Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
+          // CodeRabbit thread 5012686327: the BOUND type'"'"'s owner chain
+          // seeds before its own arguments — the walk through the
+          // bound'"'"'s hierarchy resolves the owner'"'"'s variables.
+          seedOwnerArguments(lowerParameterized, seed, substitution);
           TypeVariable<?>[] variables = lowerRaw.getTypeParameters();
           Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
           for (int i = 0; i < variables.length && i < lowerArguments.length; i++) {
@@ -859,6 +867,10 @@ final class GenericQualifierMatcher {
       // dropping it abstains a valid binding), then the OTHER type's own
       // arguments so its variables resolve through the hierarchy. h78/h78b.
       Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
+      // CodeRabbit thread 5012686327: the CANDIDATE'"'"'s owner chain seeds
+      // before its own arguments — the candidate'"'"'s owner instantiation
+      // overrides the stale outer traversal bindings.
+      seedOwnerArguments(other, seed, substitution);
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
       Type[] otherArguments = other.getActualTypeArguments();
       for (int i = 0; i < variables.length && i < otherArguments.length; i++) {
@@ -896,6 +908,46 @@ final class GenericQualifierMatcher {
       return compareResolvedArguments(bound, resolution);
     }
     return false;
+  }
+
+  /**
+   * Seeds the OWNER chain'"'"'s arguments into the walk substitution
+   * (CodeRabbit thread 5012686327): a non-static inner type'"'"'s
+   * supertypes use the owner'"'"'s variables, and the candidate'"'"'s owner
+   * instantiation ({@code Outer<Integer>.Inner}) is the authoritative
+   * binding for them — it overrides the stale outer traversal
+   * bindings ({@code Outer.O -> String} from
+   * {@code Bean extends Outer<String>}). Walked from the outermost
+   * owner inward, each owner'"'"'s raw-type parameters map to its actual
+   * arguments (resolved through the incoming substitution first);
+   * installed AFTER the incoming substitution so they override stale
+   * entries. The explicit-argument override and unresolved-variable
+   * rejection rules of the seed loop apply here too.
+   */
+  private static void seedOwnerArguments(Type type,
+      Map<TypeVariable<?>, Type> seed, Map<TypeVariable<?>, Type> substitution) {
+    if (!(type instanceof ParameterizedType)) {
+      return;
+    }
+    Type owner = ((ParameterizedType) type).getOwnerType();
+    if (owner == null) {
+      return;
+    }
+    // Outermost owner first, so inner owners override outer ones.
+    seedOwnerArguments(owner, seed, substitution);
+    if (owner instanceof ParameterizedType) {
+      ParameterizedType ownerParameterized = (ParameterizedType) owner;
+      Class<?> ownerRaw = (Class<?>) ownerParameterized.getRawType();
+      TypeVariable<?>[] variables = ownerRaw.getTypeParameters();
+      Type[] arguments = ownerParameterized.getActualTypeArguments();
+      for (int i = 0; i < variables.length && i < arguments.length; i++) {
+        Type resolved = substituteNested(arguments[i], substitution);
+        if (!isUnresolved(resolved)
+            && !containsVariable(resolved, variables[i])) {
+          seed.put(variables[i], resolved);
+        }
+      }
+    }
   }
 
   /** True when the type tree contains the variable (identity: a
