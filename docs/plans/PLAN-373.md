@@ -297,7 +297,18 @@ Binding legs of S2-owned cells (named legs, this lane):
   the review surface for a 58-line overage). The measurement is
   receipted in the PR body; the owner can order the split before merge
   (the PR re-splits cheaply: constructor selection + its 11 cells are
-  cleanly separable hunks).
+  cleanly separable hunks). Final head after the review rounds:
+  2097 net (the pins-nothing reworks and the S5-residual javadoc added
+  39 lines; synthesis-reviewed, receipted here so a diff of the receipt
+  against the head matches).
+- Pre-push review topology (2026-12-21): area fan-out (harness-vs-corpus
+  conformance; test hygiene/pins-nothing) + chained synthesis, all
+  findings closed: h82/h79 reworked with probes (see GREEN round 2),
+  h6 comment, the S5 partial-observation fail-open residual now
+  documented in BindingScanner's javadoc, h82's inert otherC bean
+  dropped, LOC receipt refreshed. Probes: hasValue walk disabled →
+  h82 1-vs-3 / h86 / h92 fail; Optional guard removed → h79-raw 0-vs-1,
+  all others green (h9/h97* pin-nothing receipts confirmed empirically).
 - RED: 357974a7 — 44 cells, 44/44 failing at the missing-harness boundary
   (`source must exist: tools/capture/BindingScanner.java`), the S2 RED
   precedent; plus the additive ObjectProvider stub.

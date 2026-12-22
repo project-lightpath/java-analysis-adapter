@@ -725,15 +725,13 @@ class BindingRulesLaneTest {
   void h82ValueAnnotatedPointsAbstain() throws Exception {
     JsonNode envelope = capture(harnessFixture()
         .bean("service", "demo.ValueService",
-            new String[] {"repo", "otherB", "otherC", "other"})
+            new String[] {"repo", "otherB", "other"})
         .bean("repo", "demo.Repo", new String[0])
         .bean("otherB", "demo.OtherB", new String[0])
-        .bean("otherC", "demo.OtherC", new String[0])
         .bean("other", "demo.Other", new String[0])
         .sources(
             "package demo;\npublic interface Repo {}\n",
             "package demo;\npublic interface OtherB {}\n",
-            "package demo;\npublic interface OtherC {}\n",
             "package demo;\npublic class Other {}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"

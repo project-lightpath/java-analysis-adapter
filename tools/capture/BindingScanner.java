@@ -53,6 +53,11 @@ import java.util.Set;
  * singleton implementing it — ABSTAINS its binding here. S2 already
  * abstains these beans' candidates rows; S5 owns the factory-product
  * activeness/observability rule and restores the provable-emission path.
+ * The corpus's partial-observation guard (a class with an unscanned
+ * singleton definition abstains whole) is ALSO absent at this boundary —
+ * S5's slice — so a partially-observed owner class can emit here; that
+ * fail-open residual is plan-sanctioned (PLAN-373, no cell covers it)
+ * and closes when S5's guard lands (which must re-run this lane).
  *
  * <p>Reflection-only and Java-8 compatible: compiles against the TARGET
  * application's toolchain with no Spring classes on the compile classpath.
