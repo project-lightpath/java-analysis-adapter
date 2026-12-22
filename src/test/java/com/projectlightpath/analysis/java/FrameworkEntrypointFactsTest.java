@@ -21050,4 +21050,154 @@ final class FrameworkEntrypointFactsTest {
             + "unknown — the fail-closed veto fires (the receipted "
             + "over-decline); facts: " + injections);
   }
+
+  /**
+   * K395 (CodeRabbit round 9, thread 5012615001): a NESTED
+   * static-on-demand holder — {@code import static p.Outer.Holder.*;}
+   * where Holder is a nested public static type declaring the member
+   * {@code @interface Inject} — supplies the simple name through the
+   * on-demand arm, making the binding ambiguous. The declaring-file
+   * match now resolves by the typeContaining rendering (any
+   * nesting); pre-fix the primary-typeName-only match missed it and
+   * the wildcard admitted a false DEFINITE.
+   */
+  @Test
+  void k395NestedStaticOnDemandHolderSuppliesCompetingMarker() throws IOException {
+    Path root = quarkusRoot("quarkus-k395/src/main/java");
+    write(root, "demo/Widget395.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget395 { }
+        """);
+    write(root, "p/Outer.java", """
+        package p;
+        public class Outer {
+          public static class Holder {
+            public \u0040interface Inject { }
+          }
+        }
+        """);
+    write(root, "demo/Host395.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Outer.Holder.*;
+        \u0040ApplicationScoped
+        public class Host395 {
+          \u0040Inject Widget395 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host395#widget"))
+            .count(),
+        "the nested static-on-demand holder supplies the competing "
+            + "marker — the binding is ambiguous, DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K396 (CodeRabbit round 9, thread 5012615008): an EARLY
+   * non-binding interface must not end the superinterface scan —
+   * {@code Holder implements Empty, Markers} with Markers (listed
+   * SECOND) declaring the member {@code @interface Inject}: the
+   * former loop exited on the first present verdict (Empty's false)
+   * and skipped Markers. Only a veto ends the scan.
+   */
+  @Test
+  void k396EarlyNonBindingInterfaceDoesNotEndTheSuperinterfaceScan() throws IOException {
+    Path root = quarkusRoot("quarkus-k396/src/main/java");
+    write(root, "demo/Widget396.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget396 { }
+        """);
+    write(root, "x/Empty.java", """
+        package x;
+        public interface Empty { }
+        """);
+    write(root, "x/Markers.java", """
+        package x;
+        public interface Markers {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder396.java", """
+        package x;
+        public class Holder396 implements Empty, Markers { }
+        """);
+    write(root, "demo/Host396.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder396.Inject;
+        \u0040ApplicationScoped
+        public class Host396 {
+          \u0040Inject Widget396 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host396#widget"))
+            .count(),
+        "the SECOND-listed superinterface's member type still binds "
+            + "the static import — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K397 (CodeRabbit round 9, thread 5010699476): the malformed
+   * star-without-dot form — {@code import static x.Holder.Inject}
+   * newline {@code *;} — is NOT the legal on-demand grammar (the dot
+   * before the star is required); the star branch no longer consumes
+   * it as terminated, the body falls to the relevance check, and the
+   * dropped relevant import vetoes: DECLINE.
+   */
+  @Test
+  void k397StarWithoutDotDoesNotConsumeTheTermination() throws IOException {
+    Path root = quarkusRoot("quarkus-k397/src/main/java");
+    write(root, "demo/Widget397.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget397 { }
+        """);
+    write(root, "x/Holder397.java", """
+        package x;
+        public class Holder397 {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host397.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder397.Inject
+        *;
+        \u0040ApplicationScoped
+        public class Host397 {
+          \u0040Inject Widget397 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host397#widget"))
+            .count(),
+        "the malformed star-without-dot import is a dropped relevant "
+            + "line — the fail-closed veto fires; facts: "
+            + injections);
+  }
 }

@@ -162,8 +162,8 @@ final class MintArbitrationImportGuards {
       if (body == null) {
         continue;
       }
-      if (SourceMetadataScannerState.normalizeAnnotationText(body)
-          .replaceAll("\\.+$", "")
+      if (MintArbitration.stripTrailingDots(
+              SourceMetadataScannerState.normalizeAnnotationText(body))
           .endsWith("." + simpleName)) {
         return true;
       }
@@ -195,18 +195,7 @@ final class MintArbitrationImportGuards {
       }
 
       if (after < source.length() && source.charAt(after) == '*') {
-        // CodeRabbit round 7 (thread 5009133107): the ON-DEMAND
-        // wildcard tail — {@code import static x.Inject.} newline
-        // {@code *;} is the legal dot-split spelling of the
-        // static-on-demand form (k202b's shape); consume the star and
-        // its terminating semicolon (a star with no semicolon is
-        // malformed — the body falls to the relevance check).
-        after++;
-        after = skipAsciiWhitespace(source, after);
-        if (after < source.length() && source.charAt(after) == ';') {
-          return null;
-        }
-        return body.toString();
+        return onDemandStarContinuation(source, body, after);
       }
 
       if (after < source.length() && source.charAt(after) == '.') {
@@ -225,6 +214,30 @@ final class MintArbitrationImportGuards {
       }
       return body.toString();
     }
+  }
+
+  /**
+   * The ON-DEMAND star continuation (CodeRabbit round 7, thread
+   * 5009133107 + round 9, thread 5010699476): the legal dot-split
+   * spelling {@code import static x.Inject.} newline {@code *;} — the
+   * star consumed with its terminating semicolon, TERMINATED (null).
+   * The grammar REQUIRES the dot before the star — a body not ending
+   * in a dot ({@code import static x.Holder.Inject} newline
+   * {@code *;}) is the MALFORMED shape: the body returns for the
+   * relevance check instead of being consumed as terminated. A star
+   * with no semicolon is malformed the same way.
+   */
+  private static String onDemandStarContinuation(
+      String source, StringBuilder body, int after) {
+    if (body.charAt(body.length() - 1) != '.') {
+      return body.toString();
+    }
+    after++;
+    after = skipAsciiWhitespace(source, after);
+    if (after < source.length() && source.charAt(after) == ';') {
+      return null;
+    }
+    return body.toString();
   }
 
   /**

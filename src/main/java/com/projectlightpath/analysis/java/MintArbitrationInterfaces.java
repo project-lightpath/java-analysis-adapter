@@ -84,13 +84,16 @@ final class MintArbitrationInterfaces {
     int permitsIndex =
         SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
     int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    // CodeRabbit round 9 (thread 5012615008): ONLY a veto (true) ends
+    // the scan — a resolved interface that did not bind, and an
+    // unknown under the non-fail-closed owner consult, both CONTINUE
+    // to the later spellings (the former early-exit skipped them).
     for (String rawSpelling : SourceMetadataScanner.typeNames(
         header.substring(from, end))) {
-      java.util.Optional<Boolean> verdict = oneSuperinterfaceSpellingBinds(
+      if (oneSuperinterfaceSpellingBinds(
           scanner, requestingFile, holderFile, rawSpelling, simpleName,
-          failClosedOnUnknown);
-      if (verdict.isPresent()) {
-        return verdict.orElseThrow();
+          failClosedOnUnknown)) {
+        return true;
       }
     }
     return false;
@@ -104,7 +107,7 @@ final class MintArbitrationInterfaces {
    * spelling, or an unknown interface under the non-fail-closed
    * owner-side consult). The per-spelling receipts live inline.
    */
-  private static java.util.Optional<Boolean> oneSuperinterfaceSpellingBinds(
+  private static boolean oneSuperinterfaceSpellingBinds(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
@@ -116,7 +119,7 @@ final class MintArbitrationInterfaces {
     // (qualified names, balanced argument parentheses) first.
     String spelling = stripLeadingTypeAnnotations(rawSpelling);
     if (spelling.isEmpty()) {
-      return java.util.Optional.empty();
+      return false;
     }
     // CodeRabbit round 7 (thread 5009133079): the holder's OWN
     // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
@@ -131,9 +134,8 @@ final class MintArbitrationInterfaces {
         sameCompilationUnitTopLevelName(holderFile, spelling);
     if (sameUnit.isPresent()) {
       String unitTypeName = sameUnit.orElseThrow();
-      return java.util.Optional.of(
-          MintArbitrationHolders.inheritedMemberDeclarationBinds(
-              scanner, requestingFile, holderFile, unitTypeName, simpleName));
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, unitTypeName, simpleName);
     }
     java.util.Optional<String> interfaceTypeName =
         scanner.resolveReferenceType(spelling, holderFile);
@@ -145,9 +147,7 @@ final class MintArbitrationInterfaces {
       // over-decline: the common implements-Serializable shape
       // declines too — decline-direction, same class. The
       // OWNER-side consult (round 8, finding 2) skips instead.
-      return failClosedOnUnknown
-          ? java.util.Optional.of(Boolean.TRUE)
-          : java.util.Optional.empty();
+      return failClosedOnUnknown;
     }
     String typeName = interfaceTypeName.orElseThrow();
     // Round 7 follow-through: the delegated resolver can succeed
@@ -158,14 +158,11 @@ final class MintArbitrationInterfaces {
     java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
         InheritedSuperclassResolution.selectedTypeFile(scanner, typeName);
     if (interfaceFile.isEmpty()) {
-      return failClosedOnUnknown
-          ? java.util.Optional.of(Boolean.TRUE)
-          : java.util.Optional.empty();
+      return failClosedOnUnknown;
     }
-    return java.util.Optional.of(
-        MintArbitrationHolders.inheritedMemberDeclarationBinds(
-            scanner, requestingFile, interfaceFile.orElseThrow(),
-            typeName, simpleName));
+    return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+        scanner, requestingFile, interfaceFile.orElseThrow(),
+        typeName, simpleName);
   }
 
   /**

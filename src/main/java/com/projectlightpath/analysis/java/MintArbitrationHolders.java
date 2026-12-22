@@ -54,27 +54,40 @@ final class MintArbitrationHolders {
     // — fail-closed veto (the round-6 reviewer's guard).
     String matchName = holder;
     SourceMetadataScannerState.SourceFile matched = null;
+    String rendering = null;
+    // CodeRabbit round 9 (thread 5012615001): the holder resolves to
+    // its DECLARING FILE by the typeContaining rendering — a NESTED
+    // holder (import static p.Outer.Holder.*, JLS 7.5.4) or a
+    // SECONDARY top-level holder never equals the file's primary
+    // typeName, so the former typeName-only match missed both (the
+    // on-demand arm's false DEFINITE). The rendering $-joins NESTING
+    // levels while the import spelling dots them — the comparison
+    // normalizes ($->.), and the RAW rendering ($-joined) becomes the
+    // member-identity name the own/inherited arithmetic expects.
+    // Compact units stay skipped (the CR2-4/#266 receipt); a
+    // duplicate declaring file is illegal input — fail-closed veto.
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      // OCR round 2 (findings 7+8): COMPACT units are skipped like
-      // every sibling resolution arm (the selectedTypeFile CR2-4/#266
-      // receipt) — the implicit class's file-derived name is not
-      // source-referenceable (probe P16), so it can never be the
-      // import's holder; matching it would kill the fail-closed
-      // unresolved-holder veto.
       if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
         continue;
       }
-      if (!candidate.typeName().equals(matchName)) {
-        continue;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String containing =
+            scanner.typeContaining(candidate, type.start());
+        if (matchName.equals(containing.replace('$', '.'))) {
+          if (matched != null) {
+            return true;
+          }
+          matched = candidate;
+          rendering = containing;
+          break;
+        }
       }
-      if (matched != null) {
-        return true;
-      }
-      matched = candidate;
     }
     if (matched == null) {
       return false;
     }
+    matchName = rendering;
     {
       SourceMetadataScannerState.SourceFile candidate = matched;
       OwnMemberOutcome ownOutcome = ownMemberBindOutcome(
@@ -237,10 +250,25 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner, String holder) {
     // OCR round 2 (findings 7+8): compact units' implicit names are
     // never resolvable holders (not source-referenceable, P16).
-    return scanner.files().stream()
-        .anyMatch(candidate -> !CompactSourceFileDetection
-                .isCompactUnit(scanner.context, candidate)
-            && candidate.typeName().equals(holder));
+    // CodeRabbit round 9 (thread 5012615001): the SAME declaration
+    // identity as holderMemberTypeCanBind — the typeContaining
+    // rendering, so nested and secondary-top-level holders resolve
+    // identically in both checks.
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        // The same $->. normalization as holderMemberTypeCanBind.
+        if (holder.equals(
+                scanner.typeContaining(candidate, type.start())
+                    .replace('$', '.'))) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
 }

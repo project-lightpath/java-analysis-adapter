@@ -561,8 +561,10 @@ final class MintArbitration {
       // suffix check misses it — strip trailing dots for the
       // relevance check ONLY; the captured-set exclusions stay on the
       // RAW body (a stripped body must never masquerade as a line the
-      // bounded parsers actually captured).
-      if (!body.replaceAll("\\.+$", "").endsWith("." + simpleName)
+      // bounded parsers actually captured). CodeRabbit round 9
+      // (thread 5010699472): the strip is a BACKWARD SCAN — the
+      // former regex was quadratic on adversarial dot runs.
+      if (!stripTrailingDots(body).endsWith("." + simpleName)
           || explicit.contains(body)
           || statics.contains(body)) {
         continue;
@@ -571,6 +573,20 @@ final class MintArbitration {
     }
     return MintArbitrationImportGuards.unterminatedRelevantImportPresent(
         source, simpleName);
+  }
+
+  /**
+   * Strips TRAILING DOTS (the backward scan — CodeRabbit round 9,
+   * thread 5010699472: the former trailing-dot REGEX was quadratic
+   * on adversarial dot runs; this is one linear pass). Shared by the
+   * terminated pass here and the guards' unterminated pass.
+   */
+  static String stripTrailingDots(String body) {
+    int end = body.length();
+    while (end > 0 && body.charAt(end - 1) == '.') {
+      end--;
+    }
+    return end == body.length() ? body : body.substring(0, end);
   }
 
   private MintArbitration() {}
