@@ -1664,6 +1664,80 @@ class GenericMatcherLaneTest {
         "the explicit Base<Integer> candidate realizes Tag<Integer>");
   }
 
+  /** H64v (derived, CodeRabbit thread 5012415207): a NESTED
+   *  self-reference resolves before the install guard —
+   *  {@code Base<T> implements Repo<Base<List<T>>>, Tag<T>} with
+   *  {@code StringRepo extends Base<String>} realizes
+   *  {@code Tag<List<String>>}, so a {@code Repo<? extends Tag<String>}
+   *  member must REJECT (the substituted candidate argument
+   *  {@code List<String>} is installed, overriding the outer
+   *  {@code T -> String}). */
+  @Test
+  void h64vNestedSelfReferenceSubstitutesBeforeGuardRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<Base<List<T>>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the substituted List<String> candidate realizes"
+            + " Tag<List<String>> — a Tag<String> member rejects");
+  }
+
+  /** H64w (derived, control for CodeRabbit thread 5012415207): the
+   *  complementary bound — a {@code Repo<? extends Tag<List<String>>}
+   *  member — ACCEPTS the substituted {@code List<String>} candidate. */
+  @Test
+  void h64wNestedSelfReferenceComplementaryBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<Base<List<T>>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<List<String>>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the substituted List<String> candidate satisfies"
+            + " Tag<List<String>>");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
