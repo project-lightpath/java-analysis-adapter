@@ -3451,3 +3451,547 @@ interface Outer.A extends p.B; interface B extends A, p.Outer.A
 declaring Path): UNPROVABLE (RED at ca660268: SHADOWED). Controls:
 the round-13/15 cycle cells, the classpath control, the
 unrelated-import control (cell 30 (1)), the full suite.
+
+STATUS: GREEN at 6e790428 (GREEN+EVIDENCE_cr16_01); pushed; thread
+5009969273 replied quoting 6e790428 (reply 5011387522).
+
+## 33. The CodeRabbit ROUND 17 on PR #367 — the seven-finding resolution plan (review 6452511194 at ca660268)
+
+All seven findings VERIFIED VALID at head 6e790428 (verification
+sweep, receipted in this section; no prior PLAN/RESOLUTION receipt
+covers any of them). Findings 2-4 are ONE family (the supplier
+lanes lack the hierarchy-validity gates the edge lanes already
+have); findings 1/6/7 are ONE family (the text layer's hand-rolled
+JLS 3.3 approximation — see the §33.8 seam decision).
+
+### 33.1 R17-1 (thread 5011238084 — a `\\u000a` inside a `//` comment activates a wrapper)
+
+SPEC (verbatim): "Update the input to containsUnicodeEscapedAnnotationHead
+so it can detect Unicode escapes that comment stripping would
+remove, while preserving the existing exemption for escapes inside
+string and character literals. Keep the trust check from treating
+the resulting wrapper argument as a class-level Path value."
+
+VERIFIED: TextLayer09:156-159 — the sentinel runs on
+`maskStringLiterals(stripComments(block))`; `stripComments`
+(JavaSourceText:30-36 CommentMasker) removes the `\\u000a` WITH the
+comment, so javac (which translates the escape to a newline BEFORE
+comment recognition, JLS 3.3) sees `@WrapPath(` as active syntax the
+text layer never sees. Siblings on the same masked view:
+simpleOccurrenceNestedInWrapperValue (TextLayer09:88-92),
+annotationOccurrences (TextLayer09:21-24), the two
+AnnotationSurfaceWildcard rawBlock consumers (:137, :221), and the
+cyclicPairWithOccurrence header window (Universe:4497-4500) — all
+read the comment-stripped text and all inherit the same divergence.
+NOTE the sibling sweep is bounded to the SENTINEL and the WRAPPER
+guards this round: the header-window reader is receipted in §33.8
+as migration-scope (a `\\u000a` in a comment inside an extends-clause
+window reshapes the clause for javac; the textual read cannot see
+it without the same pre-strip scan — enumerated, not fixed here,
+because the cycle lanes are resolution-lane consumers whose failure
+mode is abstention, not fabrication).
+
+FIX: the sentinel's input becomes the PRE-STRIP view masked for
+literals only: `containsUnicodeEscapedAnnotationHead` runs on
+`maskStringLiterals(block)` (NO comment stripping), so an escape
+inside a `//` comment is still visible and declines the row; the
+string/char-literal exemption is preserved by the literal masker
+(the R15-1 design unchanged — escapes INSIDE literals remain
+exempt from the sentinel, which is why finding 6 is a separate
+row). The wrapper guard (simpleOccurrenceNestedInWrapperValue)
+keeps its current masked view: the sentinel fires first on the
+pre-strip view, so the wrapper argument never reaches the trust
+ladder. The existing javadoc premise "an escape inside a COMMENT is
+masked away" is STALE PROSE — rewritten to state the pre-strip
+input and the comment-escape decline.
+
+PROBES: RED cells — (a) the bot exact fixture (header comment
+`// \\u000a @WrapPath(` then `@Path("/leak")`): the row DECLINES
+with the unicode_escaped_annotation_head reason, was PROVEN-with-
+`/leak`; (b) the control: an escape inside a STRING literal in the
+same position stays exempt (no decline); (c) an escape inside a
+comment that does NOT activate a wrapper (`// note: \\u0041`) also
+declines — the grammar-neutral-escape over-decline receipt of R15-1
+is RE-RECEIPTED for the comment class (a comment containing a
+legal escape is now an abstention; the alternative — simulating
+JLS 3.3 translation — is the migration, §33.8); (d) boundary: the
+escape at the comment's last character, at the line start, a
+4-hex-digit boundary (`\\u000A` uppercase), a `\\u` followed by a
+non-hex char (not an escape, no decline). Full suite.
+
+### 33.2 R17-2 (thread 5011238089 — the direct-member branch clears the supplier before hierarchy validation)
+
+SPEC (verbatim): "Validate the immediate superclass edge before the
+direct-member branch clears the supplier based on memberTypes; keep
+this validation separate from inherited-member enumeration so
+static-on-demand and type-on-demand resolution reject invalid edges
+such as extending a final class. Preserve private-member hiding
+when the superclass edge is valid."
+
+VERIFIED: Suppliers:1722-1735 — the `!memberTypes.isEmpty()` arm
+returns the importability conjunction with NO hierarchy checks; the
+accessibility/final/kind gates (:1783-1812) are reachable only in
+the empty-inherited arm. Sibling: prefixHierarchyKindResolving's
+direct-member arm (:127-157) has the same ordering — fixed in the
+same fold. Callers (all four): Suppliers:1240, Suppliers:1340,
+Universe:1318, Universe:1375.
+
+FIX: a shared immediate-edge validator (sealed-permits admission,
+required subclass modifiers, final-superclass, kind, accessibility)
+extracted from the inherited arm runs BEFORE the direct-member
+clear; a failed validator RETAINS the supplier (UNKNOWN — the
+abstention direction). Private-member hiding is preserved: when the
+edge is VALID the direct-member branch behaves exactly as today
+(private `Path` still clears — hiding is not the defect; the clear
+over an INVALID edge is).
+
+PROBES: RED cells — (a) `p.Child extends final other.Base` with a
+direct private Path member, `p.Child.*` beside the canonical
+wildcard: PROVEN_CANONICAL was minted, now the supplier consult
+retains UNKNOWN so the row is UNPROVABLE; (b) the same shape with
+an accessible PUBLIC member (the clear is legitimate when the edge
+is valid); (c) `extends an interface` (kind gate, class-extends-
+interface); (d) the plain `Child extends Base` control (unchanged).
+Controls: the existing Q9-Q15 supplier cells. Full suite.
+
+### 33.3 R17-3 (thread 5011238093 — sealed-superclass permits and subclass modifiers unchecked on the supplier paths)
+
+SPEC (verbatim): "Validate superclass eligibility before returning
+a clear result in the `superclassIsFinal` path, including whether a
+sealed superclass permits the subclass and whether the subclass has
+the required modifiers. Apply the same validation in
+`prefixHierarchyKindResolving`; preserve the clear result for a
+permitted, final, member-free subclass."
+
+VERIFIED: Suppliers:1698-1843 and :189-303 gate accessibility,
+final, kind — never permits-clause admission nor the
+final/sealed/non-sealed modifier requirement on the subclass. The
+sealed-permits gate EXISTS in the edge lanes (Universe:2547-2552,
+sealedPermitsOccurrence :2951, matrix receipted in PLAN-346 §A and
+PLAN-351) — the fold REUSES that predicate rather than re-deriving
+one.
+
+FIX: the §33.2 shared validator includes the sealed-permits check
+(sealed superclass must name the subclass in permits — or the
+subclass must be in the same file, JLS 8.1.1.2 same-compilation-
+unit admission) and the modifier check (a subclass of a sealed
+direct supertype must be final, sealed, or non-sealed). The
+permitted-final-member-free control stays clear (bot's preserve
+clause).
+
+PROBES: RED cells — (a) sealed `other.Base permits Allowed`, public
+final `p.Child extends Base` NOT permitted: the clear path is
+blocked, now UNKNOWN; (b) the PERMITTED final member-free subclass:
+still clear (the preserve clause); (c) `non-sealed` subclass of a
+sealed base: clear when permitted; (d) interface superinterface
+arms: the extends-clause residual of the inherited-member-types
+documented residual is NOT widened — interfaces stay
+over-approximated as today (receipted, FLPATH-5124 follow-up).
+Controls: the PLAN-346/351 sealed matrix cells (the reuse must not
+regress them). Full suite.
+
+### 33.4 R17-4 (thread 5011238098 — `non-sealed` with an ordinary direct supertype clears the supplier)
+
+SPEC (verbatim): "Update WildcardBindingSuppliers.onDemandSupplierPresent
+to retain supplier-UNKNOWN for a non-sealed declaration unless it
+has a valid sealed direct supertype, before clearing the supplier;
+apply this through the shared helper to both static-import and
+type-on-demand callers. Preserve the existing behavior for a plain
+Child extends Base declaration."
+
+VERIFIED: same root cause as R17-3 — the modifier check covers it.
+Universe:1316-1322 and :1375-1378 confirmed, plus the two reason-
+lane callers (Suppliers:1240, :1340) the bot did not name — the
+sweep's additions, fixed by the same fold.
+
+FIX: subsumed by the §33.2/33.3 shared validator (a `non-sealed`
+class whose direct supertype is not sealed fails the modifier
+check; the supplier retains UNKNOWN). The plain-`extends` control
+is untouched (no modifiers, ordinary base — validator passes).
+
+PROBES: RED cell — `public non-sealed class Child extends p.Base`
+(ordinary Base, member-free), `import static p.Child.*`,
+`Usage extends Head.Tail`: was SHADOWED from Tail.Path, now the
+supplier consult retains UNKNOWN so the qualified reading
+abstains. Controls: the plain Child-extends-Base cell; the four
+caller lanes each get the fixture (the two reason lanes assert the
+retained-supplier REASON, the two resolution lanes assert
+abstention). Full suite.
+
+### 33.5 R17-5 (thread 5011238104 — the qualified back edge accepts a class-extends-interface edge)
+
+SPEC (verbatim): "In the qualified back-edge resolution branch,
+validate the resolved declaration kinds with
+compatibleSuperclassKind(typeKind(resolved), typeKind(backEdge.resolved()))
+before accepting the edge, so an incompatible interface target does
+not proceed as a valid superclass edge. Apply the same validation
+to the package-relative retry, while preserving compatible class
+and interface cases."
+
+VERIFIED: Universe:4526-4583 (the qualified arm; bot said ~4535 —
+drift) checks only abstain and same-file declaration identity; the
+kind gate exists at :4611-4621 but only behind
+`names.contains(occurrenceSimpleName)` (:4584) — a purely-qualified
+clause never reaches it — and the package-relative retry
+(:4543-4568) has none. The R15-4 SYMMETRIC pairing discipline
+applies unchanged.
+
+FIX: the kind gate applied in the qualified arm after
+resolveDottedResolution and in the package-relative retry — the
+SYMMETRIC `compatibleSuperclassKind(typeKind(prefix-side),
+typeKind(resolved))` pairing, both arms. An incompatible kind
+returns NOT-cyclic-with-this-edge (the classpath shape keeps its
+verdict — same tri-state mapping as R13-2/R15-2: the invalid edge
+does not fabricate a cycle, it abstains from clearing).
+
+PROBES: RED cells — (a) `class A extends p.B`, `class B extends
+p.Face`, source interface `p.Face` with `B.Path`: was SHADOWED, now
+UNPROVABLE; (b) the compatible class control; (c) the compatible
+interface control (interface-to-interface); (d) the package-relative
+retry same shape; (e) the round-16 mixed-clause cell (must stay
+UNPROVABLE — the hoist and the kind gate compose). Controls: cells
+30-cr13/cr13b/cr15/cr16. Full suite.
+
+### 33.6 R17-6 (thread 5011238109 — the in-literal escape route value `/api/a\\u0040b`)
+
+SPEC (verbatim): "Update the wildcard-bound `@Path` fixture and its
+`assertRoutePaths` expectations to reflect Java's Unicode-escape
+semantics: either decode the escape during trusted extraction and
+expect `/api/a@b`, or decline the row with the Unicode-escape
+reason and assert the abstention marker. Preserve the existing
+masked-literal design unless choosing the decline behavior, and
+make the test cover the selected outcome."
+
+VERIFIED: SkeletonTest:1059/1063-1067 — the fixture pins the RAW
+spelling under PROVEN; javac reads `/a@b` (JLS 3.3 translates
+inside literals too). No decode exists anywhere in the value path
+(LiteralMasker preserves verbatim; the sentinel exempts literals).
+
+DECISION (OWNER — surfaced in the round-17 handoff; DEFAULT until
+overridden): DECLINE. The trusted-extraction channel stays
+textual; a wildcard-bound `@Path` whose literal contains a Unicode
+escape DECLINES the row with the unicode_escaped_annotation_head
+reason and the abstention marker. Rationale: the adapter's canon
+(abstention over fabrication) and the masked-literal design is
+preserved (the bot's own alternative). DECODE would change emitted
+route metadata for every escaped literal in the corpus — a
+route-value policy change the owner has not sanctioned. If the
+owner overrides to DECODE, the fold moves to the value-extraction
+channel (decode `\\uXXXX` in trusted string values) and the cell
+asserts `/api/a@b` instead.
+
+FIX (decline default): the sentinel's literal exemption is
+NARROWED for the trust ladder only — a wildcard-bound annotation
+whose STRING VALUE contains an escape declines the row (the
+sentinel already fires for escapes outside literals; the
+in-literal case is the gap). The masked view passed to the
+wrapper/nesting guards is unchanged; only the route-trust decision
+gains the decline. Cell 6q's assertions become: no route, the
+unicode_escaped_annotation_head:Path reason, the abstention marker
+present.
+
+PROBES: RED cells — (a) 6q rebuilt: `/api/a\\u0040b` under PROVEN
+was the old pin, now no route + reason + abstention marker; (b) the
+control: the SAME escape in a CANONICAL-BOUND `@Path` (not
+wildcard-bound) — unchanged behavior (the canonical lane is
+javac-fed, receipted design); (c) boundary: escape at the value's
+first char, last char, `\\u` + non-hex (not an escape — no decline).
+Full suite.
+
+### 33.7 R17-7 (nitpick — the four escape fixtures pin nothing)
+
+SPEC (verbatim): "exercise the Unicode sentinel used by
+FrameworkRouteScanning to verify it accepts each escaped-code
+spelling and rejects the string-literal control, and verify the
+trust/evidence result is null with the unicode_escaped_annotation_head:Path
+reason. Apply the checks to all four fixtures while keeping the
+existing route assertions."
+
+VERIFIED: cells 6p/6r/6s/6t (:1040/:1094/:1120/:1146) assert only
+`routes(...).isEmpty()`, which the Quarkus class gate
+(FrameworkRouteScanning:426) satisfies without the sentinel ever
+firing. Pins-nothing by the AGENTS.md test-hygiene canon.
+
+FIX: all four cells gain the discriminating checks — the sentinel
+accepts each escaped-code spelling (`\\u0028`, `\\u0020`, `\\u0057`
+— the existing spellings), rejects the string-literal control (a
+`"\\u0040"` VALUE in a non-wrapper position per the §33.6 default:
+the wildcard-bound row declines, so the control asserts the
+boundary precisely), and the trust/evidence result is the
+unicode_escaped_annotation_head:Path reason with a null trust
+result. The end-to-end `isEmpty` assertions stay.
+
+PROBES: mutation probe — comment out the sentinel; all four cells
+must go RED (the pin the bot demands). Full suite.
+
+### 33.8 The seam decision (owner — the javac-first ruling applied to the text layer)
+
+Three of the seven findings (R17-1, R17-6, R17-7) are the SAME
+defect class: the text layer (JavaSourceText CommentMasker /
+LiteralMasker, TextLayer09, AnnotationSurfaceWildcard,
+FrameworkRouteScanning sentinel) re-implements javac's lexer
+without JLS 3.3 unicode-escape translation. Rounds 11-17 paid
+interest on this debt (escaped heads, escaped names, escaped
+comments, escaped values). The 2026-12-18 owner ruling (AGENTS.md:
+javac-first for Java SYNTAX) names JavacTask.parse() — the
+parse-ONLY discipline already proven in AdvisoryJavacGroupCompiler
+— as the first option; the bot's thread 5005389846 refuses the
+wrapper-predicate regex receipt and offers the same two
+alternatives.
+
+DEFAULT until the owner rules (surfaced in the round-17 handoff,
+both decision cards): the HYBRID —
+(a) THIS PR closes round 17 with the bounded folds above (R17-1 is
+one more regex fold, receipted per the ruling's per-site
+justification requirement: the pre-strip scan is the minimal
+divergence-closing change; a same-file comment-escape is
+over-declined and the over-decline is receipted rather than
+simulating translation);
+(b) a FOLLOW-UP ISSUE under #264 files the JavacTask.parse()
+migration of the wrapper/trust seam (the sentinel, the wrapper
+guards, and the header-window readers become parse-derived; the
+regex receipts retire with them);
+(c) thread 5005389846 is answered with the follow-up issue link
+plus the per-site receipt — the bot's refusal is honored by NOT
+presenting the draft receipt as final until the owner signs.
+
+### 33.9 Execution order (TDD)
+
+AMENDED (round 3, D1): the §33.10/33.11 amendments are the spec
+of record; this checklist is updated to match. The R17-1 design
+is the six-state COMMENT-AWARE masker (A1, completed by the
+round-2 minor folds: in-literal escape flag + text-block-before-
+literal precedence) — NOT the withdrawn pre-strip input.
+
+1. RED_cr17_01: the §33 per-finding probes PLUS the 14 amendment
+   probes — A1's five (comment-quote, comment-apostrophe, `"""`
+   -in-comment, `\\uu0041`, `\\\\u000a`), A2's mixed-clause
+   (incompatible qualified edge beside compatible simple edge),
+   A3's three (binary-superclass CONTROL cell — see below —
+   plus `non-sealed`-no-extends, plus the inProgress cycle
+   pinning cell), A4's four (value first/last char, unrelated
+   literal, char-literal form, text-block form), A7's one
+   (explicit-import row with an in-literal escape — NO decline).
+   NOTE (D3): the A6 `extends Thread`-CLEAR probe and the plain
+   `Child extends Base` cell are CONTROLS (green from the start),
+   not RED cells.
+2. GREEN_cr17_01: the shared immediate-edge validator (R17-2/3/4
+   one fold, source-resolved scope per A6), the qualified-arm
+   kind gate with reject/return-true semantics (R17-5 per A2),
+   the comment-aware sentinel masker view (R17-1 per A1), the
+   wildcard-bound-guarded in-literal value decline (R17-6 per
+   A4+A7), the discriminating assertions (R17-7 per A5).
+3. Gates on helios08 (verify the box is idle first — the duplicate
+   gate run of 2026-12-22 was killed locally at the 600s timeout
+   and may have left a remote gates.sh running).
+4. Adversarial subagent review of the implementation + fresh-eyes
+   review of the cumulative diff, looped to >90% confidence.
+5. Push, reply inline to all seven threads quoting the hash (>=65s
+   apart), post @coderabbitai full review, re-arm the watch.
+
+### 33.10 Adversarial plan-review amendments (round 1 — five folds)
+
+The plan review (2026-12-22) verified every §33 citation but found
+the design defective in five places; these amendments are the spec
+of record where they conflict with §33.1-33.7.
+
+A1 (R17-1 REDESIGN — the pre-strip `maskStringLiterals(block)`
+input is PROVABLY UNSAFE). LiteralMasker (JavaSourceText:409-475)
+is comment-blind: `startLiteral` fires on any quote, so a quote or
+apostrophe INSIDE a comment (`// broken quote "` or `// don't`)
+puts the masker in literal mode and it blanks the following real
+code — masking away a real out-of-literal escape (the FALSE-EXEMPT
+fabrication direction). The fix is a COMMENT-AWARE single-pass
+masker for the sentinel view: states {code, line-comment,
+block-comment, string, char, text-block}; comment interiors stay
+VISIBLE (an escape in a comment is seen and declines — javac
+translation can reshape syntax); literal interiors stay MASKED
+(the exemption); quote/apostrophe characters inside comments do
+NOT toggle literal state (the corruption is closed by
+construction). This replaces `maskStringLiterals(stripComments(`
+at the SENTINEL call chain only (TextLayer09:156-158); the wrapper
+guards and annotationOccurrences keep today's stripped view. NEW
+PROBES: `// broken quote "` before a real out-of-literal escape
+(declines); `// don't` apostrophe same shape (declines); `"""`
+inside a line comment before a real literal (exemption intact);
+`\\uu0041` multi-u form (JLS 3.3 — legal, declines); `\\\\u000a`
+double-backslash (NOT an escape for javac — receipted
+over-decline, same class as R15-1's grammar-neutral receipt).
+This fold is itself a per-site regex justification under the
+2026-12-18 ruling: the comment-aware masker is the minimal
+divergence-closing change; the migration receipt (§33.8) is
+STRENGTHENED by it — the textual channel now needs a mini-lexer,
+which is the debt signal the owner ruling names.
+
+A2 (R17-5 tri-state CORRECTED). Incompatible kind on a resolved
+qualified edge (or in the package-relative retry) ⇒ the consult
+RETURNS CYCLIC (reject, `return true`) — matching the existing
+kind gates (:4617-4620, :4666-4668) and the §31.2 mapping
+(abstain ⇒ cyclic). NOT "not-cyclic-with-this-edge" — an
+implementer writing `continue` falls out at :4584 to `return
+false` and mints PROVEN over an error-typed CU, failing the
+plan's own probe (a). NEW PROBE: a mixed clause with an
+INCOMPATIBLE qualified edge beside a COMPATIBLE simple edge —
+rejects (the §32 hoist makes it reachable; distinguishes
+reject-the-edge from reject-the-consult).
+
+A3 (R17-2/4 validator edge rules SPECIFIED). (i) BINARY or
+unresolvable superclass: the validator runs against the EXISTING
+binary probes (BinaryProbes — the R15 machinery: final, kind,
+accessibility from classfiles) and retains the supplier only when
+the probes cannot determine; a plain `p.Child extends Thread`
+with a direct private member stays CLEAR (the common legal shape
+must not mass-abstain — the probes resolve Thread as a legal
+non-final accessible superclass). (ii) The `extendsIndex < 0`
+clear at :1750-1751 is a GATE BYPASS: the modifier check runs
+EVEN WITHOUT an extends clause — `non-sealed` with no extends is
+invalid Java and FAILS CLOSED (supplier retained). (iii) Receipt:
+placing the validator before the direct-member arm runs
+superclass resolution on a path where it never did — the
+:1690-1696 null-normalized `inProgress` makes the cycle safe
+(receipted, cost noted). NEW PROBES: binary superclass with a
+direct member (clear, via probes); `non-sealed` prefix, no
+extends clause (retained).
+
+A4 (R17-6 mechanism + blast radius RECEIPTED). The sentinel
+(R17-1 view) still exempts literal interiors — the in-literal
+decline is a SECOND VIEW at the trust site: a named helper (e.g.
+`containsUnicodeEscapeInLiteral`) scanning the literal-interior
+text of the wildcard-bound block's annotation argument, consulted
+ONLY on the wildcard-bound trust ladder (the canonical-bound lane
+is untouched; verify the :137 consult is unreachable for
+explicitly-imported rows before relying on that boundary). BLAST
+RADIUS RECEIPT: the decline fires on ANY `\\uXXXX` in the
+wildcard-bound row's annotation VALUE — an unrelated `"\\u00A9"`
+in the same row's other literals does NOT fire (the scan is
+scoped to the annotation argument, not the whole block) — but an
+in-literal escape in the VALUE itself is ALWAYS grammar-neutral,
+so the decline is an over-decline over legal shapes, receipted
+per the abstention canon and OWNER-OVERRIDABLE to DECODE (decode
+would emit `/api/a@b` and changes corpus metadata). NEW PROBES:
+escape in the annotation value's first char / last char; escape
+in an UNRELATED string literal elsewhere in the row (no decline
+— pins the scoping); char-literal and text-block escape forms in
+the value.
+
+A5 (R17-7 layer naming + mutation probe MADE EMPIRICAL). The
+"rejects the string-literal control" assertion is at the
+ROW/TRUST-LADDER layer (the §33.6 decline produces the
+unicode_escaped_annotation_head:Path reason + null trust), NOT at
+the sentinel layer (the sentinel exempts literals by design).
+The sentinel-level checks assert the sentinel ACCEPTS each
+escaped-code spelling (the out-of-literal cells). The mutation
+probe (comment out the sentinel) is NOT trusted by inspection:
+it is RUN during GREEN — if the Quarkus class gate alone keeps
+6p/6t green (no method-level path to mint), the cells instead
+assert the trust/evidence reason directly, and the probe
+disposition is recorded with the run's output.
+
+MISSED SIBLING (enumerated, migration-scope): the Spring
+explicit-path consult `scanner.hasExplicitMappingPath`
+(TextLayer16:188 -> annotationArguments, consumed at
+FrameworkRouteScanning:419-424) reads comment-stripped text for
+a route-trust decision with NO sentinel anywhere on the path —
+the same R17-1 defect class, enumerated for the §33.8 migration
+issue, not fixed this round (the Spring lane's failure mode
+receipted as over-trust, same abstention-direction argument as
+the header-window reader).
+
+### 33.11 Adversarial plan-review amendments (round 2 — the two blockers + minors)
+
+ROUND-2 VERDICT (2026-12-22): A1/A2/A3(ii)/A3(iii)/A5 fix their
+round-1 defects (the exhaustive fixture search confirmed NO
+existing cell puts an escape in a comment — the comment-visible
+sentinel breaks nothing green); confidence ~80%. Two blockers
+remained; A6/A7 below are the spec of record.
+
+A6 (A3(i) RESOLVED — the "existing BinaryProbes" claim is
+UNIMPLEMENTABLE and is WITHDRAWN). Verified: BinaryProbes
+(Suppliers:1585-1598) is an existence/readability tri-state over
+classfile PRESENCE (WildcardBinaryLookup.binaryEntryState :64-78)
+— no final/kind/accessibility-from-classfile machinery exists
+outside the service-loader ASM lane, and JDK superclasses
+(`java/lang/Thread`) need not be on the probe media
+(applicationClasses + declared dependencyClasspath :1604-1606).
+RESOLUTION: the §33.2/3/4 validator gates SOURCE-RESOLVED
+superclasses ONLY — the same decidable scope the R15 inherited-
+arm gates already carry (accessibility/final/kind at :1783-1812
+gate source declarations; a binary superclass ABSTAINS before
+those gates today — `resolved() == null` retains the supplier at
+:1766-1768 — and the new validator likewise exempts it). A binary or unresolvable
+superclass is EXEMPT from the new gates with an explicit receipt:
+the bot's three fixtures are all source-resolved (`final
+other.Base`, sealed `other.Base permits Allowed`, ordinary
+`p.Base`), so the fold satisfies every finding while `p.Child
+extends Thread` with a direct private member stays CLEAR — no
+mass abstention, no new ASM probe, no contradiction. RECEIPT
+(class the R15 gates already carry): a sealed/final BINARY
+superclass wrongly extends is not caught by the supplier lanes —
+enumerated on the #264 follow-up (classfile modifier probe), not
+fixed this round. NEW PROBES: `extends Thread` (binary, direct
+private member) — CLEAR, pins the exemption; the three bot
+fixtures (source-resolved) — retained.
+
+A7 (A4 RESOLVED — the :137 boundary premise FAILED verification
+and is dispositioned). Verified: `ladderTrustedArguments` gates
+only on `verdict == PROVEN_CANONICAL` (AnnotationSurfaceWildcard
+:108); explicitly-imported rows reach the :136-137 sentinel
+consult TODAY and already decline trust there on an out-of-
+literal escape (currently unobservable — the canonical fallback
+is value-equivalent, the R10-1 comment :196-207). DISPOSITION:
+(i) the NEW in-literal second view (containsUnicodeEscapeInLiteral,
+A4) is gated on the WILDCARD-BOUND path only — an explicit
+import-conditional guard, so explicitly-imported rows keep
+today's in-literal behavior (no new decline); (ii) the
+pre-existing out-of-literal explicit-row decline at :137 is
+RECEIPTED as-is (unobservable value-equivalence, the R10-1
+receipt); (iii) NEW PROBE: an explicitly-imported row with an
+in-literal escape in the annotation value — NO decline (pins the
+guard; goes red if the guard is forgotten).
+
+MINOR FOLDS (round-2 nits):
+- A1 spec completes: the masker state machine MUST carry the
+  in-literal ESCAPE FLAG (a `\\"` does not end the string state —
+  LiteralMasker :367-378/:455-459 already models it) and the
+  TEXT-BEFORE-LITERAL precedence (`"""` checked before `"`,
+  :412 vs :420 — both maskers already model it). The six-state
+  list alone would ship the corruption back.
+- A3(iii) probe added: a cycle cell exercising the newly-earlier
+  superclass resolution on the direct-member path (the
+  :1686-1696 inProgress receipt needs a pinning cell, not just a
+  receipt).
+- A5 corrected: the mutation-probe disposition records all FOUR
+  cells (6p/6r/6s/6t); the mint vector in those fixtures is the
+  CLASS-LEVEL path (the wrapper guard cannot match the escaped
+  head on the stripped view, so the sentinel is the sole
+  blocker), not a method-level path.
+- Missed-sibling class COMPLETED: `JavacFrameworkQualifierFamilies.
+  qualifiers` (:60-61 — mirror-pairing correlation on the
+  stripped+masked view) and `SourceMetadataScannerTextLayer18.
+  qualifierNames` (:131-133 — Spring qualifier extraction, same
+  view) join TextLayer16:188 and the Universe:4497-4500 header
+  window in the §33.8 migration-scope enumeration.
+
+### 33.12 Round-3 folds (D2-D4, documentation-only)
+
+- D2 folded above in A6 (the binary-superclass sentence corrected
+  to the traced behavior: abstain at :1766-1768, not pass-through).
+- D3 folded in §33.9 (the `extends Thread`-CLEAR and plain-extends
+  cells labeled CONTROLS, not RED cells).
+- D4 RECEIPTED: the A7 guard predicate is the R10-1 import-set
+  predicate `singleTypeImportFqns` (the verdict alone does NOT
+  distinguish the two PROVEN_CANONICAL mint sites —
+  WildcardBindingResolution :683 scanned explicit arm vs :527
+  rung-8 wildcard baseline). The `sameTypeCollapse` shape (a
+  textual single-type import whose `scanned` set the collapse
+  empties, minting rung-8) makes the predicate non-empty on a
+  wildcard-path PROVEN, so the A7 guard would treat that row as
+  explicit and skip the in-literal decline. This is INHERITED
+  imprecision — the R10-1 guard at AnnotationSurfaceWildcard:206
+  carries the same shape — receipted for symmetry, not widened;
+  the A7 RED probe uses a plain explicit import, which the
+  predicate classifies correctly.
+
+ROUND-3 CONFIDENCE: ~91% (adversarial review, 2026-12-22). The
+plan §33.1-33.12 is the SPEC OF RECORD; implementation may begin
+with RED_cr17_01 per §33.9.
