@@ -252,14 +252,14 @@
         "rationale": "Round 18: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
       },
       {
-        "fingerprint": "3bb23305f341f996b5641bb7134a6548a2821f7d4365c30dc248fe3d31ae332b",
+        "fingerprint": "54b68e513a26283388dbf9482c1836c3f1eecc8aae73afe64d9a8fee7c462d69",
         "classification": "maintainability",
-        "rationale": "Round 18 CPD-dedup head: WildcardBindingUniverse GodClass (WMC 771) — the permits-admission consolidation; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 18 OCR-fold head: WildcardBindingUniverse class cyclomatic — the any/all discipline added branches to sealedSuperinterfaceAdmits; receipted at the fold."
       },
       {
-        "fingerprint": "beb7a141299e99467bdeba25113fd324305a838624d6ba077e82d2a0b33fa182",
+        "fingerprint": "e1cb0877b3b00c852603625a453b2924a5b1f25e1ee42f8e9f5aabb84648fe26",
         "classification": "maintainability",
-        "rationale": "Round 18 CPD-dedup head: WildcardBindingUniverse class cyclomatic 771 — the consolidation; receipted."
+        "rationale": "Round 18 OCR-fold head: WildcardBindingUniverse GodClass — the class totals follow the any/all fold; the same receipt class the prior baseline entry carried."
       }
     ],
     "includeTests": false,
