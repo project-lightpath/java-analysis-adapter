@@ -46,17 +46,13 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       String holder, String simpleName) {
-    // OCR round 6 (finding 1): the holder spelling resolves
-    // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1 — a simple
-    // "Holder" binds the same-package type or an on-demand-imported
-    // one, not whatever a raw-name walk hits first); an ambiguous or
-    // unresolvable spelling leaves holderMemberTypeCanBind with no
-    // match, and the CALLER's typeResolvesInScan veto owns the
-    // fail-closed decline. A duplicate match on the RESOLVED name is
-    // illegal input — fail-closed veto (the reviewer's guard).
-    java.util.Optional<String> resolvedHolder =
-        scanner.resolveReferenceType(holder, requestingFile);
-    String matchName = resolvedHolder.isEmpty() ? holder : resolvedHolder.orElseThrow();
+    // OCR round 7 (finding 3): the caller passes the CONTEXTUALLY
+    // RESOLVED holder (round 6, finding 1 — the single-static caller
+    // resolves per JLS 6.5.5.1; the static-on-demand caller's
+    // qualified spellings resolve absolutely); no second resolution
+    // here. A duplicate match on the resolved name is illegal input
+    // — fail-closed veto (the round-6 reviewer's guard).
+    String matchName = holder;
     SourceMetadataScannerState.SourceFile matched = null;
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       // OCR round 2 (findings 7+8): COMPACT units are skipped like

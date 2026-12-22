@@ -1,10 +1,8 @@
 package com.projectlightpath.analysis.java;
 
-import com.projectlightpath.analysis.java.SourceMetadataScannerState.InjectionPoint;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * The mint-arbitration seam of the #302 fresh build: the witness-point
@@ -371,7 +369,10 @@ final class MintArbitration {
     // (jakarta.inject.* + javax.inject.*) is the same ambiguity class
     // and is NOT caught here — receipted under the PLAN-302 :513-521
     // policy, out of the round-1 ask.
-    if (MintArbitrationSuppliers.competingWildcardSupplierPresent(scanner, file, simpleName, canonicalFqns)) {
+    if (MintArbitrationImportGuards.fileScoped(
+            scanner, file, simpleName, "supplier:" + canonicalFqns.hashCode(),
+            () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
+                scanner, file, simpleName, canonicalFqns))) {
       return false;
     }
     // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
