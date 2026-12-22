@@ -124,17 +124,15 @@ final class AnnotationSurfaceWildcard {
         AnnotationSurfaceRegistry.canonicalSet(row))) {
       return null;
     }
-    // The CodeRabbit round-13 R13-1 fold (thread 5009206388,
-    // PLAN-321 §29.1/§29.5): a UNICODE-ESCAPED annotation head
-    // (\u0040WrapPath — JLS 3.3 translates the escape to @ before
-    // lexing, so javac reads the wrapper; the text layer matches
-    // only the literal @ and would trust the wrapper's nested
-    // value as route metadata). The sentinel runs on the SAME
-    // MASKED VIEW the predicate uses (a \u0040 inside a string
-    // literal or a comment is masked away — the false-positive
-    // shapes decline nothing); the row declines whole and the
-    // marker rides the evidence seam with the
-    // unicode_escaped_annotation_head reason.
+    // The CodeRabbit round-13 R13-1 fold (thread 5009206388),
+    // widened by the round-15 R15-1 fold (thread 5009969255,
+    // PLAN-321 §31.1): ANY UNICODE ESCAPE in the masked view —
+    // JLS 3.2/3.3 translate escapes BEFORE tokenization, so an
+    // escaped parenthesis, space, or name character reads as
+    // syntax at javac the text layer cannot see; the row declines
+    // whole and the marker rides the evidence seam with the
+    // unicode_escaped_annotation_head reason (the name is
+    // historical — it covers every escape, head or not).
     if (SourceMetadataScannerTextLayer09
         .containsUnicodeEscapedAnnotationHead(rawBlock)) {
       return null;
@@ -203,23 +201,25 @@ final class AnnotationSurfaceWildcard {
       // PROVEN here (the P-k1a SHADOWED invariant — namesakeOrArmVerdict
       // answers SHADOWED whenever one is present), so no static
       // consult is needed.
-      if (adjudication.verdict()
-              == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
+    if (adjudication.verdict()
+            == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
           && WildcardBindingResolution.singleTypeImportFqns(
-              file, row.simpleName()).isEmpty()
-          && (SourceMetadataScanner.simpleOccurrenceNestedInWrapperValue(
-                  rawBlock, row.simpleName(),
-                  AnnotationSurfaceRegistry.canonicalSet(row))
-              // The round-13 R13-1 fold: the escaped annotation
-              // head — the same decline, its own reason (the
-              // round-5 exception arm extended; the R10-1
-              // wildcard-bound gate above still applies).
-              || SourceMetadataScannerTextLayer09
-                  .containsUnicodeEscapedAnnotationHead(rawBlock))) {
-        boolean escaped = !SourceMetadataScanner
-            .simpleOccurrenceNestedInWrapperValue(
-                rawBlock, row.simpleName(),
-                AnnotationSurfaceRegistry.canonicalSet(row));
+              file, row.simpleName()).isEmpty()) {
+      // The round-13 R13-1 / round-15 R15-1 folds: the nested
+      // wrapper predicate OR the widened ANY-ESCAPE sentinel —
+      // one evaluation of each (the escaped reason-selection
+      // reuses the locals, never a second text-layer scan; the
+      // round-15 OCR fold). The R10-1 wildcard-bound gate above
+      // still applies (the explicit-import PROVEN declines the
+      // trust, no marker — the receipted invariant).
+      boolean nested = SourceMetadataScanner
+          .simpleOccurrenceNestedInWrapperValue(
+              rawBlock, row.simpleName(),
+              AnnotationSurfaceRegistry.canonicalSet(row));
+      boolean escaped = !nested
+          && SourceMetadataScannerTextLayer09
+              .containsUnicodeEscapedAnnotationHead(rawBlock);
+      if (nested || escaped) {
         return new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity,
             escaped
@@ -228,6 +228,8 @@ final class AnnotationSurfaceWildcard {
                 : List.of("nested_wrapper_value_occurrence:"
                     + row.simpleName()));
       }
+      return JavacAbstentionEvidence.NONE;
+    }
       return JavacAbstentionEvidence.NONE;
     }
     return new JavacAbstentionEvidence(

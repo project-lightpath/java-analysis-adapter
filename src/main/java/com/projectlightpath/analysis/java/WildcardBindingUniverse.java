@@ -4536,6 +4536,42 @@ final class WildcardBindingUniverse {
         if (backEdge.abstain()) {
           return true;
         }
+        // The CodeRabbit round-15 R15-2 fold (thread 5010190269,
+        // PLAN-321 §31.2): a noneOf qualified spelling does NOT
+        // prove non-cyclic identity until the PACKAGE-RELATIVE
+        // reading is also ruled out — `Outer.A` in package p names
+        // `p.Outer.A` (the same-package qualified form); the
+        // canonical consult is spelling-package-unfiltered and
+        // misses it. The retry (skipped for a blank package — the
+        // retry spelling would equal the original) maps through
+        // the SAME tri-state discipline.
+        if (backEdge.resolved() == null
+            && !file.packageName().isBlank()) {
+          TypeResolution packageRelative =
+              resolveDottedResolution(scanner,
+                  file.packageName() + "." + name);
+          if (packageRelative.abstain()) {
+            return true;
+          }
+          if (packageRelative.resolved() != null
+              && samePhysicalFile(
+                  packageRelative.resolved().file(), file)) {
+            List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+                declarationChain(scanner, file, level);
+            if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+              return true;
+            }
+            if (packageRelative.resolved().declarationStart()
+                == occurrenceChain.get(0).start()) {
+              return true;
+            }
+          }
+          // The retry noneOf: the classpath-qualified back edge —
+          // provably not the occurrence (a walked source); the
+          // verdict is unchanged (the mass-over-decline trap
+          // avoided).
+          continue;
+        }
         if (backEdge.resolved() == null
             || !samePhysicalFile(backEdge.resolved().file(), file)) {
           continue;
@@ -4696,7 +4732,7 @@ final class WildcardBindingUniverse {
    * interface-extends-interface are legal; every other pairing is
    * error-typed (CodeRabbit round 5 on #349).
    */
-  private static boolean compatibleSuperclassKind(
+  static boolean compatibleSuperclassKind(
       String occurrenceKind, String matchKind) {
     return occurrenceKind.equals(matchKind)
         && ("class".equals(occurrenceKind)
@@ -4785,7 +4821,11 @@ final class WildcardBindingUniverse {
     boolean identityMatch = false;
     for (DeclarationMatch match
         : samePackageTopLevelDeclarations(scanner, file, head)) {
-      if (match.file().path().equals(hit.file().path())
+      // The round-15 OCR fold (#8): the real-path identity
+      // discipline — samePhysicalFile, never a raw Path.equals
+      // (an aliased/symlinked root walk would miss the match in
+      // the fail-open direction).
+      if (samePhysicalFile(match.file(), hit.file())
           && match.declarationStart() == hit.declarationStart()) {
         identityMatch = true;
         break;
@@ -4841,7 +4881,7 @@ final class WildcardBindingUniverse {
   }
 
   /** The declared kind of one resolved type's declaration. */
-  private static String typeKind(ResolvedType resolved) {
+  static String typeKind(ResolvedType resolved) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(resolved.file())) {
       if (type.start() == resolved.declarationStart()) {

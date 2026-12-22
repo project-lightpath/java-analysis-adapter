@@ -163,11 +163,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0989e30bd19c8dbe400613b63bee5aec2c5a5beedf29ea73d8822a21a8cfd25e",
-        "rationale": "#321 round-14 fold refresh: the WBS GodClass entry (WMC=269, was the round-13 fold's 267) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-14 final-superclass gate joined the consult surface (same fold as the class-CC entry)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
         "rationale": "#321 refresh: adjudicateRaw's cyclomatic complexity (27, was the T-5-era 26) — the rung-8 PROVEN baseline gate and the two remaining supplier consults joined the ladder seam; same shape as the cognitive entry."
       },
@@ -175,26 +170,6 @@
         "classification": "maintainability",
         "fingerprint": "1a33a12e0c1852b03ce530f2ef2ad8f74d486c66f807011c735f2bf75437b957",
         "rationale": "#321 round-12.5 fold refresh: qualifiedSpellingResolution's cyclomatic complexity — the JLS 6.5.2 (a)/(b')/(b'')/(b)/(c) stage ladder with the M2 abstain-propagation rule, the round-1..12 folds, and the strengthened unconditional blank-package gate; the stages are the JLS's own, extraction would move branches without removing them (the T-5 importConflictState precedent)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fc0df95de6f02ee66a78acb16928479a7c43dca79f29817c46dd8a4fc1a29000",
-        "rationale": "#321 round-14 fold refresh: the WBS class-CC entry (269, was the round-13 fold's 267) — same fold as the WBS GodClass entry; the round-14 final-superclass gate rides the class."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
-        "rationale": "#321 round-14 fold refresh: onDemandSupplierPresent's cyclomatic complexity (16, was the round-1 fold's 15) — the staticRequired fold, the R1-6 inProgress threading, and the round-14 final-superclass gate; the branches are the determinate declared-member cut's own."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "45e18035db6a6de10621c97e968d22274d5fbe5467e1a82d4df2464fe85e5833",
-        "rationale": "#321 round-14 fold: onDemandSupplierPresent's cognitive complexity (20, AT the threshold, a NEW entry) — same shape as the cyclomatic entry; the final-superclass gate rode the same consult."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "89b597f79f56e0343d774a8253053d26d597e713120365c29a974745ed9d0e89",
-        "rationale": "#321 round-14 fold: prefixHierarchyKindResolving's cyclomatic complexity (19, a NEW entry — the final-superclass gate crossed the threshold) — the kind-gate consult with the inherited-member lookup and the final gate; one cohesive kind decision over one prefix, the T-5 cells pinning every arm."
       },
       {
         "classification": "maintainability",
@@ -233,28 +208,58 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d31222dd7926ff5dcd43e7294b21d8b1ce92cb0b9e7b449c6a2d89c3fbcde3b6",
-        "rationale": "#321 round-13 fold refresh: the WBU class-CC entry (722, highest method 43, was the round-12.5 fold's 713+) — the round-13 qualified-back-edge identity mapping joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "831019a9604fabbffbb07c24a94c0e3556b4910bf8cd1d9f34fc41c565a28e45",
-        "rationale": "#321 round-13 fold: cyclicPairWithOccurrence's cognitive complexity (32, a NEW entry — the qualified-back-edge identity mapping crossed the threshold) — the tri-state consult per qualified name inside the r11-8 multi-name loop; one cohesive cyclic-pair predicate over one extends clause, the cells 30/30-cr13 family pinning every arm."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "7cb94ea2390b224d65d4a208839855af28a2660b9a7fe0393e11f0e7d4c8b8b9",
-        "rationale": "#321 round-13 fold: cyclicPairWithOccurrence's cyclomatic complexity (20, a NEW entry) — same shape as the cognitive entry; the tri-state mapping (abstain cyclic, noneOf not-cyclic, hit identity) is the #349 discipline carried into the cycle guard."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "77c44925e89b4f0347e4316571bea61b28b33e534cfe8cd6d74f571ac3d72b8b",
-        "rationale": "#321 round-13 fold refresh: the WBU GodClass entry (WMC=722, was the round-12.5 fold's 713+) — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-13 qualified-back-edge identity mapping joined the class total (same fold as the class-CC entry)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f21c7c06589a5a991394b33b2da6ad9605a31d2fd74ce3108b6ea2a079df52b1",
+        "rationale": "#321 round-15 fold refresh: the WBS GodClass entry — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-15 accessibility and kind gates joined the consult surface (same fold as the class-CC entry)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "0302c7e776e0b7670d1eac85390b57f362c81dc4c7866c76dc57e9aa98321037",
+        "rationale": "#321 round-15 fold refresh: the WBS class-CC entry — the round-15 accessibility and kind gates joined the consult surface in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7e9c7c85f708af41b3136b54034e42a4a1ba73245f329af740aafbb2e0eb89e5",
+        "rationale": "#321 round-15 fold: prefixHierarchyKindResolving cognitive complexity (a NEW entry — the round-15 sibling-sweep gates crossed the threshold) — the kind-gate consult with the final, accessibility, and symmetric-kind gates; one cohesive kind decision over one prefix, the T-5 cells pinning every arm."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8a47515e9178a85ab6dd0de17d3c134217bb9c6109842a39c8cd016fafe0a747",
+        "rationale": "#321 round-15 fold: prefixHierarchyKindResolving cyclomatic complexity (a NEW entry) — same shape as the cognitive entry; the sibling-sweep gates (accessibility, final, symmetric kind) are the R15-3/R15-4 discipline carried into the kind gate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1f4049a7c4d20f9451aba8cf106af854725d81c749d6768ef31e7f34e829c57b",
+        "rationale": "#321 round-15 fold refresh: onDemandSupplierPresent cognitive complexity — the accessibility, final, and symmetric-kind gates before the inherited-member lookup; the branches are the determinate declared-member cut own discipline."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6428c35aa7ed8c844634108784e01509c84229ee0d9a396ff87fa2fc6de5061e",
+        "rationale": "#321 round-15 fold refresh: onDemandSupplierPresent cyclomatic complexity — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b07aa615dd1442071ee77131333d0f1b9c0cc6946d11f084dcb83a3cbe588d12",
+        "rationale": "#321 round-15 fold refresh: the WBU GodClass entry — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-15 package-relative back-edge retry joined the class total (same fold as the class-CC entry)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8748560cd46634762e4c4112d142e3d39472f1c765573f8c1a5e937fe8f62aff",
+        "rationale": "#321 round-15 fold refresh: the WBU class-CC entry — the round-15 package-relative retry and the samePhysicalFile fold joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "45ed38c3c991531f832a83ef6acb060e0e126714ae5d218ff9ef60f100109508",
+        "rationale": "#321 round-15 fold refresh: cyclicPairWithOccurrence cognitive complexity — the round-13 tri-state mapping plus the round-15 package-relative retry (the same discipline, one more resolution layer); one cohesive cyclic-pair predicate over one extends clause, the cells 30/30-cr13/30-cr15 pinning every arm."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55e6d7e9cd3baead7d6a06485b7198f1f9a4a3a6f4fcfc84eed7a90dc35fed9a",
+        "rationale": "#321 round-15 fold refresh: cyclicPairWithOccurrence cyclomatic complexity — same shape as the cognitive entry; the package-relative retry preserves the noneOf classpath arm (the mass-over-decline trap avoided, the 30-cr13b control)."
       }
     ],
     "includeTests": false,

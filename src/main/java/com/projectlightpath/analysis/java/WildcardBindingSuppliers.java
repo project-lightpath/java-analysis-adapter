@@ -229,6 +229,19 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
+    // The CodeRabbit round-15 sibling-sweep fold (PLAN-321 §31.3/
+    // §31.4, the plan-review amendment 2): the SAME accessibility
+    // and kind gates as onDemandSupplierPresent — the T-5 kind
+    // gate's copy of the superclass resolution must never mint a
+    // TYPE or a NON_TYPE clear over an error-typed hierarchy (an
+    // inaccessible cross-package superclass errors the PREFIX's
+    // CU at the extends site — the prefix-package argument, the
+    // amendment-1 discipline).
+    if (!prefixAccessibleToImporter(
+            resolved.file(), resolved.declarationStart(),
+            prefixType.file().packageName())) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
     // FINAL-superclass gate BEFORE the inherited-member lookup —
     // a final superclass makes the hierarchy error-typed; the kind
@@ -238,6 +251,14 @@ final class WildcardBindingSuppliers {
     if (WildcardBindingUniverse.superclassIsFinal(
         WildcardBindingUniverse.commentStrippedPrefix(
             resolved.file(), resolved.declarationStart()))) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    // The round-15 R15-4 fold: the SYMMETRIC kind pairing — an
+    // incompatible extends target (either direction) errors the
+    // CU; the kind is UNKNOWN.
+    if (!WildcardBindingUniverse.compatibleSuperclassKind(
+            WildcardBindingUniverse.typeKind(prefixType),
+            WildcardBindingUniverse.typeKind(resolved))) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
@@ -1498,6 +1519,12 @@ final class WildcardBindingSuppliers {
       // member; bounded at n+1 probes).
       BinaryProbes probes = probeClassfiles(scanner,
           memberClassfiles(importedPackage, simpleName));
+      // The round-15 OCR fold (#4): the probed-spelling list is
+      // loop-invariant over the canonical FQNs — hoisted (the
+      // per-FQN regeneration was pure waste).
+      java.util.Set<String> probedSpellings =
+          new java.util.HashSet<>(
+              memberClassfiles(importedPackage, simpleName));
       if (probes.found() || probes.unreadable()) {
         // R10-7 (the R1-4 fold): an unreadable entry can NEVER
         // prove the canonical identity — the found-flag and the
@@ -1515,8 +1542,7 @@ final class WildcardBindingSuppliers {
         // competing nested reading — can never prove the identity).
         boolean canonical = canonicalFqns.stream().anyMatch(fqn -> {
           String canonicalSpelling = classfileSpellingOf(fqn);
-          return memberClassfiles(importedPackage, simpleName)
-                     .contains(canonicalSpelling)
+          return probedSpellings.contains(canonicalSpelling)
               && probes.spellingFound(canonicalSpelling)
               && !probes.spellingUnreadable(canonicalSpelling)
               && !probes.unreadable();
@@ -1742,6 +1768,23 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
+    // The CodeRabbit round-15 R15-3 fold (thread 5010190278,
+    // PLAN-321 §31.3): the imported superclass's ACCESSIBILITY —
+    // the extends clause lives in the PREFIX's CU, so javac's
+    // error is superclass-vs-PREFIX-package (a package-private
+    // cross-package superclass errors "Base is not public in p3"
+    // AT THE EXTENDS SITE); the gate wires against
+    // prefixType.file().packageName(), NEVER the importer's (the
+    // plan-review amendment 1: a public Child extending its own
+    // same-package package-private Base, imported cross-package,
+    // is LEGAL — the importer-package form would fabricate a
+    // supplier-UNKNOWN over it). Checked BEFORE the final gate
+    // and the inherited-member lookup.
+    if (!prefixAccessibleToImporter(
+            resolved.file(), resolved.declarationStart(),
+            prefixType.file().packageName())) {
+      return true;
+    }
     // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
     // FINAL-superclass gate — the edge gates' own #351-B1
     // discipline, checked BEFORE the inherited-member lookup: a
@@ -1753,6 +1796,18 @@ final class WildcardBindingSuppliers {
     if (WildcardBindingUniverse.superclassIsFinal(
         WildcardBindingUniverse.commentStrippedPrefix(
             resolved.file(), resolved.declarationStart()))) {
+      return true;
+    }
+    // The CodeRabbit round-15 R15-4 fold (thread 5010190287,
+    // PLAN-321 §31.4): the extends-target KIND — the SYMMETRIC
+    // compatibleSuperclassKind pairing (the plan-review
+    // amendment 3: never a one-sided interface test — an
+    // interface prefix whose extends names a class is the same
+    // compile error); an incompatible target errors the CU at the
+    // extends clause; the supplier-UNKNOWN records.
+    if (!WildcardBindingUniverse.compatibleSuperclassKind(
+            WildcardBindingUniverse.typeKind(prefixType),
+            WildcardBindingUniverse.typeKind(resolved))) {
       return true;
     }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =

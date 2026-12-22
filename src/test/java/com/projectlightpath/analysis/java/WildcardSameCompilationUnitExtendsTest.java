@@ -3429,6 +3429,39 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr15 (RED, the round-15 thread 5010190269): the
+   * PACKAGE-RELATIVE qualified back edge — `Outer.A` in package p
+   * names `p.Outer.A` (the same-package qualified form); the
+   * canonical noneOf miss read as "provably not the occurrence"
+   * and the cyclic pair escaped the guard. The retry resolves
+   * the package-prefixed spelling through the same tri-state.
+   */
+  @Test
+  void packageRelativeBackEdgeCycleAbstains() throws IOException {
+    Path root = root("cyclic-package-relative");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Outer {\n"
+            + "  static class A extends B {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class B extends Outer.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-package-relative", root, "p.Outer$A", "Path")
+            .verdict(),
+        "the package-relative back edge (Outer.A — the same-package"
+            + " qualified form, no package prefix) resolves to the"
+            + " occurrence declaration through the package-prefixed"
+            + " retry — the cyclic pair abstains");
+  }
+
+  /**
    * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
    * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
    * occurrence's SIMPLE NAME against the superclass's extends names

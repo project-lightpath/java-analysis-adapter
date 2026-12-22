@@ -1356,6 +1356,156 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q15-cr15a (RED, the round-15 thread 5010190278): the
+   * INACCESSIBLE imported superclass — a public p2.Child
+   * extending the PACKAGE-PRIVATE p3.Base is a compile error at
+   * the extends site ("Base is not public in p3"); the supplier
+   * consult read "no supplier" and PROVEN'd over the error-typed
+   * hierarchy. The gate (wired against the PREFIX's package per
+   * the plan-review amendment 1) records the supplier-UNKNOWN.
+   */
+  @Test
+  void inaccessibleSuperclassSupplierReasons() throws IOException {
+    Path root = root("q15-inaccessible-superclass");
+    write(root, "p3/Base.java",
+        "package p3;\n"
+            + "class Base {\n"
+            + "}\n");
+    write(root, "p2/Child.java",
+        "package p2;\n"
+            + "import p3.Base;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p2.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q15-inaccessible-superclass",
+            root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the inaccessible superclass errors the prefix's CU — the"
+            + " supplier reason rides, never a PROVEN over the"
+            + " error-typed hierarchy");
+  }
+
+  /**
+   * Q15-cr15b (control, the plan-review amendment-1 cell): the
+   * LEGAL same-package superclass — a public p2.Child extending
+   * its OWN package-private p2.Base, imported cross-package by
+   * demo — legal Java (the same-package access at the extends
+   * site); the prefix-package gate must NOT fire.
+   */
+  @Test
+  void samePackageSuperclassStaysClear() throws IOException {
+    Path root = root("q15-same-package-superclass");
+    write(root, "p2/Base.java",
+        "package p2;\n"
+            + "class Base {\n"
+            + "}\n");
+    write(root, "p2/Child.java",
+        "package p2;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p2.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q15-same-package-superclass",
+            root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the same-package superclass is LEGAL at the extends site —"
+            + " the prefix-package gate never fires over it (the"
+            + " amendment-1 discipline)");
+  }
+
+  /**
+   * Q15-cr15c (RED, the round-15 thread 5010190287): the
+   * interface EXTENDS target — `public class p.Child extends
+   * p.Face` with Face an INTERFACE is a compile error ("no
+   * interface expected here"); the supplier cleared and the
+   * package reading could select an unrelated Head.Tail. The
+   * symmetric kind gate records the supplier.
+   */
+  @Test
+  void interfaceSuperclassTargetSupplierReasons() throws IOException {
+    Path root = root("q15-interface-target");
+    write(root, "p/Face.java",
+        "package p;\n"
+            + "public interface Face {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends p.Face {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q15-interface-target", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the interface extends target errors the CU — the"
+            + " supplier-UNKNOWN records, never a definite over"
+            + " the invalid hierarchy");
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —

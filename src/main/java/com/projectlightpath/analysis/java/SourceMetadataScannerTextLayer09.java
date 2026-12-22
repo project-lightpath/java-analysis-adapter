@@ -133,18 +133,29 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
   }
 
   /**
-   * The round-13 R13-1 sentinel (PLAN-321 §29.1/§29.5): true when
-   * the MASKED view of the block contains a UNICODE ESCAPE for
-   * the at-sign — `\u0040` with any number of {@code u} characters
-   * (JLS 3.3 translates the escape to {@code @} BEFORE lexing, so
-   * javac reads an annotation the text layer cannot see). Runs on
-   * the same comment-stripped, literal-masked view the wrapper
-   * predicate uses: an escape inside a STRING LITERAL or a COMMENT
-   * is masked away and never declines a valid row.
+   * The round-13 R13-1 sentinel, widened by the round-15 R15-1
+   * fold (thread 5009969255, PLAN-321 §31.1): true when the
+   * MASKED view of the block contains ANY UNICODE ESCAPE — a
+   * backslash followed by one or more {@code u} characters and
+   * four hex digits (JLS 3.2/3.3 translate the escape BEFORE
+   * tokenization; an escape outside literals can reshape ANY
+   * token — a parenthesis, whitespace, a name character — so the
+   * text layer cannot cheaply separate grammar-bearing escapes
+   * from grammar-neutral ones; the whole row declines, the
+   * fail-closed direction). Runs on the same comment-stripped,
+   * literal-masked view the wrapper predicate uses: an escape
+   * inside a STRING LITERAL or a COMMENT is masked away and never
+   * declines a valid row. DELIBERATE over-decline (receipted): a
+   * grammar-neutral legal escape (an escaped letter in an
+   * identifier) also declines — the fail-closed direction per
+   * the adapter doctrine.
    */
+  private static final Pattern UNICODE_ESCAPE =
+      Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
+
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
     String masked = maskStringLiterals(stripComments(block == null ? "" : block));
-    return Pattern.compile("\\\\u++0040").matcher(masked).find();
+    return UNICODE_ESCAPE.matcher(masked).find();
   }
 
   /** Returns the outermost generic argument text from one declared type. */
