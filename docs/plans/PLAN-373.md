@@ -119,16 +119,6 @@ partial-observation guard (S5), envelope/loader round-trip (S6).
   `AMBIGUOUS_FACTORY_RETURN`, and `isFactoryShaped` widen
   private→package-private (BindingScanner's factory-shaped BOUND-target
   abstention imports `isFactoryShaped` too).
-- `CandidateScanner.java` (S2-owned, ADDITIVE with receipt) — the `scan`
-  loop body moves VERBATIM into `static ScanResult scanDetailed(Object
-  factory, Set<String> packages)`; `scan(...)` becomes
-  `scanDetailed(...).rows()`. `ScanResult` (package-private static nested
-  class) carries `List<String> rows` plus `List<Object[]> activeBeans`
-  (`{name, productType, identityDefinition}` — the beans that passed every
-  loop-1 gate AND read instantiated non-NullBean). Behavior-identical: the
-  S2 lane must stay green with only the sanctioned edit below (zero-edit
-  rule exception, receipted). `resolveSourceType` widens
-  private→package-private for `bindingOwnerType`'s import.
 - `CaptureMain.java` (S2-owned, one hunk with receipt) — `envelope`
   gains the bindings list parameter and serializes
   `BindingScanner.scan(factory, packages, candidatesResult)` output;
