@@ -34,12 +34,13 @@ import org.junit.jupiter.api.io.TempDir;
  * cells' discriminating environment; the {@code other} legs of h97/h97b
  * DO discriminate here).
  *
- * <p>Stacking boundary (issue #373): factory-shaped BOUND targets abstain
- * their binding at this boundary (S5 owns factory-product activeness and
- * observability); the partial-observation guard is S5's; the real Rule E
- * matching is S4's. The binding legs of h17/h20/h22/h52/h53/h56b are
- * re-asserted here as named legs of those S2-owned cells (their
- * candidates legs live in {@code BootAndCandidateLaneTest}).
+ * <p>Stacking boundaries: factory-shaped BOUND targets pass only through
+ * the S5 CR3 binding arm (issue #375); the partial-observation guard is
+ * S5's (both landed — this lane re-runs as their blast-radius check);
+ * the real Rule E matching is S4's (landed). The binding legs of
+ * h17/h20/h22/h52/h53/h56b are re-asserted here as named legs of those
+ * S2-owned cells (their candidates legs live in
+ * {@code BootAndCandidateLaneTest}).
  *
  * <p>The harness sources are read from the SOURCE tree (surefire's
  * working directory is the module basedir), never the copied
@@ -56,7 +57,13 @@ class BindingRulesLaneTest {
       Path.of("tools/capture/ContainerSurface.java"),
       Path.of("tools/capture/CandidateScanner.java"),
       Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"));
+      Path.of("tools/capture/GenericQualifierMatcher.java"),
+      Path.of("tools/capture/FactoryProductRules.java"));
+
+  /** S5 (issue #375): the SIXth harness file — CandidateScanner
+   *  references FactoryProductRules, and the empty-classpath compile
+   *  fails without it. Behavior-neutral for this lane's fixtures (no S3
+   *  fixture is factory-shaped; PLAN-375 blast-radius pass). */
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()

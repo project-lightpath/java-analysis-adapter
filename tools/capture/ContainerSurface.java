@@ -187,12 +187,17 @@ final class ContainerSurface {
   /**
    * True when the bean under the name is (or would read as) Spring's
    * NullBean sentinel: the sentinel under the singleton name or in the
-   * product cache is detected BY CLASS NAME at the REAL FQN
+   * product cache, detected BY CLASS NAME at the REAL FQN
    * {@code org.springframework.beans.factory.support.NullBean} (the S1
-   * deviation receipt — the #315 body's older FQN was wrong), and the
-   * type-null signature (a present singleton whose non-initializing
-   * type lookup reads null) is the sentinel's other observable
-   * surface. Never calls getBean; unreadable surfaces read false.
+   * deviation receipt — the #315 body's older FQN was wrong). Never
+   * calls getBean; unreadable surfaces read false.
+   *
+   * <p>S5 correction (issue #375 body-correction comment, PR #377 thread
+   * 5005042285): Spring 5.3.31's AbstractBeanFactory#getType SKIPS a
+   * cached NullBean singleton and predicts the type from the bean
+   * definition, so a null type reading is NOT the sentinel's signature
+   * — the old type-null leg was the over-modeling the correction
+   * removed. The abstention keys on the SINGLETON-CACHE sentinel (h89).
    */
   static boolean isNullBean(Object factory, String name) {
     try {
@@ -205,12 +210,8 @@ final class ContainerSurface {
         return true;
       }
       Object product = cachedFactoryProduct(factory, name);
-      if (product != null
-          && NULL_BEAN_CLASS_NAME.equals(product.getClass().getName())) {
-        return true;
-      }
-      Class<?> type = (Class<?>) invoke(factory, "getType", name, Boolean.FALSE);
-      return type == null;
+      return product != null
+          && NULL_BEAN_CLASS_NAME.equals(product.getClass().getName());
     } catch (Throwable noSurface) {
       return false;
     }
