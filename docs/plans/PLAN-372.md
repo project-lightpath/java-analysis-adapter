@@ -223,4 +223,15 @@ Derived additions (spec-derived, one contract each):
   method), non-proxy shapes keep the receipted absent semantics. RED
   c663d33c-family (h28c/h28d both red against the faithful shapes),
   GREEN e16615c6 (lane 46/46, gates green). Inline reply 5010109816.
+- CodeRabbit incremental pass on dee1b9ef (round 5, executed under the
+  explicitly-loaded coderabbit-review-loop skill): 3 Minor threads,
+  all fixed red-first in one batch — 5010180246 (static/instance mode
+  filter after ConstructorResolver; h52f; h52/h56/h33d/h52e fixture
+  alignment), 5010180251 (interface defaults always join the
+  disagreement comparison with class-declaration shadowing; h52g),
+  5010180260 (factory-metadata holder rejection in
+  factoryBeanSourceClass; h28e via the jdkProxiedStaticProduct
+  machinery mode). RED 7df29642, GREEN 1b2b8959 (lane 49/49, gates
+  green). Per-requirement coverage maps in the inline replies
+  (5010493737/5010493949/5010494126).
 
