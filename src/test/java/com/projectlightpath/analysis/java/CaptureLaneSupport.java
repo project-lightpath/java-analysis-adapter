@@ -211,6 +211,18 @@ final class CaptureLaneSupport {
       return this;
     }
 
+    /** Thread 5010180260: a JDK-proxy config bean produced by a STATIC
+     *  factory method — Spring 5.3.31's static-factory definition names
+     *  the HOLDER class (where the method lives), never the produced
+     *  object's class. */
+    Fixture jdkProxiedStaticProduct(String name, String interfaceName,
+        String holderClass, String factoryMethodName) {
+      Object[] row = {name, interfaceName, new String[0],
+          "jdkProxiedStaticProduct", null, factoryMethodName, holderClass};
+      beans.add(row);
+      return this;
+    }
+
     Fixture definitionLess(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "definitionLess", null, null, null};
       beans.add(row);
@@ -768,6 +780,14 @@ final class CaptureLaneSupport {
               (proxyInstance, method, args) -> null);
           addInstanceFactoryProduct.invoke(factory, name, proxy.getClass(),
               row[4], row[5]);
+        }
+        case "jdkProxiedStaticProduct" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addStaticProducer.invoke(factory, name, proxy.getClass(), row[5],
+              loader.loadClass((String) row[6]), new String[0]);
         }
         case "definitionLess" -> addDefinitionLess.invoke(factory, name, type, deps);
         case "factory" -> addFactoryBean.invoke(factory, name,

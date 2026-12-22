@@ -816,6 +816,95 @@ class BootAndCandidateLaneTest {
             + " the identity");
   }
 
+  /** CodeRabbit thread 5010180246 (Minor): Spring 5.3.31 filters
+   *  factory-method candidates by static/instance mode
+   *  (ConstructorResolver: Modifier.isStatic == isStatic, derived here
+   *  from factoryBeanName == null). A static producer's row must not
+   *  disappear behind an unrelated INSTANCE overload with the same
+   *  name. */
+  @Test
+  void h52fProducerModeFilterSelectsByFactoryMode() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("widget", "demo.Widget", "widget", "demo.Config",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Widget widget() { return new Widget(); }\n"
+                + "  public vendor.Gateway widget(int overload) { return null; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(envelope, "widget");
+    assertEquals("demo.Widget", row.path("candidateType").asText(),
+        "the instance overload must not make the STATIC producer"
+            + " ambiguous — the mode filter selects the eligible"
+            + " declaration");
+    assertEquals("producer", row.path("kind").asText());
+  }
+
+  /** CodeRabbit thread 5010180251 (Minor, the false-DEFINITE class): a
+   *  class overload must not hide a DISAGREEING interface default — the
+   *  default joins the comparison, so the producer abstains instead of
+   *  naming the wrong type. */
+  @Test
+  void h52gInterfaceDefaultJoinsTheOverloadComparison() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .producer("gateway", "demo.Widget", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public interface GatewayDefaults {\n"
+                + "  default vendor.Gateway gateway() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config implements GatewayDefaults {\n"
+                + "  public Widget gateway(int overload) { return null; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a class overload and a disagreeing interface DEFAULT both feed"
+            + " the disagreement check — the producer abstains rather than"
+            + " name the wrong type");
+  }
+
+  /** CodeRabbit thread 5010180260 (Minor, the false-DEFINITE class): a
+   *  factory-produced proxy's definition carries factory METADATA — its
+   *  class name is the outer HOLDER, never the produced object's source.
+   *  A matching-name method on that holder must not become the producer
+   *  declaration: the row abstains. */
+  @Test
+  void h28eFactoryProducedProxyHolderMethodAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .jdkProxiedStaticProduct("config", "demo.ConfigApi", "demo.OuterHolder",
+            "configBean")
+        .producer("gateway", "demo.StripeGateway", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "public interface ConfigApi {\n"
+                + "  vendor.Gateway gateway();\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class OuterHolder {\n"
+                + "  public static demo.ConfigApi configBean() { return null; }\n"
+                + "  public static Widget gateway() { return null; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a factory-produced proxy never accepts its HOLDER's"
+            + " matching-name method as the producer declaration — the row"
+            + " abstains instead of fabricating the holder's return type");
+  }
+
   /** S2 stacking boundary: candidates-row leg only. The binding legs are
    *  S3's named legs of this cell. */
   @Test
