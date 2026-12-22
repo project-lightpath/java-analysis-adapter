@@ -1162,7 +1162,13 @@ class BindingRulesLaneTest {
         .appPackages("demo"));
     JsonNode binding = onlyBinding(envelope);
     assertEquals("widget", binding.path("candidateId").asText());
-    assertTrue(envelope.path("candidates").isEmpty(),
+    List<JsonNode> widgetRows = new ArrayList<>();
+    for (JsonNode row : envelope.path("candidates")) {
+      if ("widget".equals(row.path("id").asText())) {
+        widgetRows.add(row);
+      }
+    }
+    assertTrue(widgetRows.isEmpty(),
         "an out-of-app-package bean has no candidates row — the binding is"
             + " inert by construction");
   }

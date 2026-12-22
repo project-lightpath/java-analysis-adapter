@@ -40,10 +40,18 @@ class BootAndCandidateLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  /** The five harness files (S3 widened the S2 trio, issue #373,
+   *  PLAN-373 sanctioned edit): CaptureMain references BindingScanner,
+   *  and the lane's empty-classpath compile fails any harness file not
+   *  in this list — the additions are behavior-neutral at the S2
+   *  boundary (bindings only emit where injection points exist, and no
+   *  S2 fixture declares any). */
   private static final List<Path> HARNESS = List.of(
       Path.of("tools/capture/CaptureMain.java"),
       Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"));
+      Path.of("tools/capture/CandidateScanner.java"),
+      Path.of("tools/capture/BindingScanner.java"),
+      Path.of("tools/capture/GenericQualifierMatcher.java"));
 
   /** The legacy-only Boot surface (an old Boot without the instance
    *  API): only the static run exists, so the harness's modern LOOKUP
