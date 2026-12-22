@@ -21636,4 +21636,80 @@ final class FrameworkEntrypointFactsTest {
             + "type shadows the wildcard — DECLINE; facts: "
             + injections);
   }
+
+  /**
+   * K405 (CodeRabbit reply 5018916905 on thread 5010699464): an
+   * ENCLOSING owner's implemented interface — {@code class Host405
+   * implements foreign.Marker405} with the in-scan foreign.Marker405
+   * declaring the member {@code @interface Inject}, the wildcard-bound
+   * field on the NESTED declaring class — puts the inherited member
+   * type in scope in the inner class (JLS 6.3/8.1.5): the (c)
+   * consult chain-walks the positionally-enclosing {@code $}-levels'
+   * implements clauses, DECLINE. Inert control: an enclosing owner
+   * implementing an in-scan interface with NO namesake member keeps
+   * the unshadowed admit.
+   */
+  @Test
+  void k405EnclosingOwnerInterfaceShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k405/src/main/java");
+    write(root, "demo/Widget405.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget405 { }
+        """);
+    write(root, "foreign/Marker405.java", """
+        package foreign;
+        public interface Marker405 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "foreign/Inert405.java", """
+        package foreign;
+        public interface Inert405 { }
+        """);
+    write(root, "demo/Host405.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker405;
+        @ApplicationScoped
+        public class Host405 implements Marker405 {
+          @ApplicationScoped
+          static class Inner405 {
+            @Inject Widget405 widget;
+          }
+        }
+        """);
+    write(root, "demo/Host405b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Inert405;
+        @ApplicationScoped
+        public class Host405b implements Inert405 {
+          @ApplicationScoped
+          static class Inner405b {
+            @Inject Widget405 inert;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner405#widget"))
+            .count(),
+        "the enclosing owner's implemented interface member annotation "
+            + "type is in scope in the nested declaring class — it "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner405b#inert"))
+            .count(),
+        "control: the enclosing owner's INERT interface supplies no "
+            + "namesake — the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
 }
