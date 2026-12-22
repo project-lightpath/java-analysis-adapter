@@ -212,54 +212,54 @@
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
       {
+        "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
         "classification": "maintainability",
-        "fingerprint": "f21c7c06589a5a991394b33b2da6ad9605a31d2fd74ce3108b6ea2a079df52b1",
-        "rationale": "#321 round-15 fold refresh: the WBS GodClass entry — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-15 accessibility and kind gates joined the consult surface (same fold as the class-CC entry)."
+        "rationale": "Round 17 (PLAN-321 §33): prefixHierarchyKindResolving cognitive 24 — the round-17 A3(ii)/R17-3 folds added the non-sealed fail-closed and the supplierEdgeValid consult; receipted at the fold, gates green."
       },
       {
+        "fingerprint": "64bea4f3b55826b9835d113229c57f3fcdcfc005338f81a79ea8019eadd7082a",
         "classification": "maintainability",
-        "fingerprint": "0302c7e776e0b7670d1eac85390b57f362c81dc4c7866c76dc57e9aa98321037",
-        "rationale": "#321 round-15 fold refresh: the WBS class-CC entry — the round-15 accessibility and kind gates joined the consult surface in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingSuppliers class cyclomatic 287 — the round-17 validator folds (directMemberEdgeValid, inheritedEdgeGatesValid) raised the class total; receipted at the fold."
       },
       {
+        "fingerprint": "7a04fcfe5b069a971d18469ba1c8cefec55423c99fc31810c3c2c7368709a5b9",
         "classification": "maintainability",
-        "fingerprint": "7e9c7c85f708af41b3136b54034e42a4a1ba73245f329af740aafbb2e0eb89e5",
-        "rationale": "#321 round-15 fold: prefixHierarchyKindResolving cognitive complexity (a NEW entry — the round-15 sibling-sweep gates crossed the threshold) — the kind-gate consult with the final, accessibility, and symmetric-kind gates; one cohesive kind decision over one prefix, the T-5 cells pinning every arm."
+        "rationale": "Round 17 (PLAN-321 §33): onDemandSupplierPresent cognitive 23 — the R17-2/3/4 wiring (the direct-member validation and the consolidated shared gates) added branches; receipted at the fold."
       },
       {
+        "fingerprint": "9102c2549243fb97babc837fbe20219256df5b4d81f48ccfb4706298a1d7b552",
         "classification": "maintainability",
-        "fingerprint": "8a47515e9178a85ab6dd0de17d3c134217bb9c6109842a39c8cd016fafe0a747",
-        "rationale": "#321 round-15 fold: prefixHierarchyKindResolving cyclomatic complexity (a NEW entry) — same shape as the cognitive entry; the sibling-sweep gates (accessibility, final, symmetric kind) are the R15-3/R15-4 discipline carried into the kind gate."
+        "rationale": "Round 17 (PLAN-321 §33): prefixHierarchyKindResolving cyclomatic 23 — the round-17 folds; receipted at the fold."
       },
       {
+        "fingerprint": "a41ad5ade5b87624dcd5420e4dd5f5e40bd6581ac2962e73b186b9a66232589e",
         "classification": "maintainability",
-        "fingerprint": "1f4049a7c4d20f9451aba8cf106af854725d81c749d6768ef31e7f34e829c57b",
-        "rationale": "#321 round-15 fold refresh: onDemandSupplierPresent cognitive complexity — the accessibility, final, and symmetric-kind gates before the inherited-member lookup; the branches are the determinate declared-member cut own discipline."
+        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingSuppliers GodClass — the class totals follow the round-17 validator folds; the same receipt class the cr15 baseline entry carried."
       },
       {
+        "fingerprint": "b53e64e836c7425ecc7cb2f0fd01f387702b7c67a26ff7f1875d81e6dfe38204",
         "classification": "maintainability",
-        "fingerprint": "6428c35aa7ed8c844634108784e01509c84229ee0d9a396ff87fa2fc6de5061e",
-        "rationale": "#321 round-15 fold refresh: onDemandSupplierPresent cyclomatic complexity — same shape as the cognitive entry."
+        "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cognitive 52 (was 45) — the R17-5 symmetric kind gates in the qualified arm and the package-relative retry; receipted at the fold."
       },
       {
+        "fingerprint": "c277cf9695894234ba8603014ea66a27f57095765e7ceb6f2d3be274e2fc3bbb",
         "classification": "maintainability",
-        "fingerprint": "b07aa615dd1442071ee77131333d0f1b9c0cc6946d11f084dcb83a3cbe588d12",
-        "rationale": "#321 round-15 fold refresh: the WBU GodClass entry — the degenerate TCC class of the all-static universe seam (the #244 precedent), not god-object growth; the round-15 package-relative back-edge retry joined the class total (same fold as the class-CC entry)."
+        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse GodClass — the supplier-lane consults (supplierEdgeValid/supplierSealedEdgeAdmits/declaresNonSealed) joined the class; the same receipt class the cr15 baseline entry carried."
       },
       {
+        "fingerprint": "f480bf23b7d2c35113007606ca241316ded11516103e932e01b9fe12068180f9",
         "classification": "maintainability",
-        "fingerprint": "8748560cd46634762e4c4112d142e3d39472f1c765573f8c1a5e937fe8f62aff",
-        "rationale": "#321 round-15 fold refresh: the WBU class-CC entry — the round-15 package-relative retry and the samePhysicalFile fold joined the #363/#369 walk gates and the T-6 machinery in one class total; the merge-refresh pattern continues (the per-method entries carry the load-bearing detail)."
+        "rationale": "Round 17 (PLAN-321 §33): onDemandSupplierPresent cyclomatic 17 — the round-17 folds; receipted at the fold."
       },
       {
+        "fingerprint": "f636da27a0ff62e000fd7cf40154d23c7275bb105399395fdca28f392fbfff7f",
         "classification": "maintainability",
-        "fingerprint": "677e48bb8a89f48217d8d026f81a6465d8def1b17071b843438cc22136cc3264",
-        "rationale": "#321 round-16 fold refresh: cyclicPairWithOccurrence cognitive complexity (45, was the round-15 fold 56 — the unconditional hoist REDUCED the nesting) — the tri-state mapping, the package-relative retry, and the round-16 unconditional qualified scan; one cohesive cyclic-pair predicate, the cells 30/30-cr13/30-cr15/30-cr16 pinning every arm"
+        "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cyclomatic 32 — the R17-5 kind gates; receipted at the fold."
       },
       {
+        "fingerprint": "fe455cc82c20fe191dd2ae4e26ace72e9cf1824d446fb6e1b05d0c76f61b02a0",
         "classification": "maintainability",
-        "fingerprint": "55e6d7e9cd3baead7d6a06485b7198f1f9a4a3a6f4fcfc84eed7a90dc35fed9a",
-        "rationale": "#321 round-15 fold refresh: cyclicPairWithOccurrence cyclomatic complexity — same shape as the cognitive entry; the package-relative retry preserves the noneOf classpath arm (the mass-over-decline trap avoided, the 30-cr13b control)."
+        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse class cyclomatic 751 — the supplier-lane consults raised the class total; the same receipt class the cr15 baseline entry carried."
       }
     ],
     "includeTests": false,
