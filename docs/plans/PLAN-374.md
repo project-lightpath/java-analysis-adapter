@@ -341,3 +341,15 @@ beans and emit — probe receipts at EVIDENCE).
   (safe). h64r/h64s/h64t/h64u unaffected. Lane: 51 cells; gates green.
   Inline disposition with coverage map posted. Thread resolution left
   to the owner.
+- CodeRabbit incremental pass 4 (PR #380, head 8d27c0e6): THREE Minor
+  threads — 5012540575 (the lower-bound arg-level gate rejected
+  unresolved T[] before substitution — false abstention), 5012540584
+  (both same-raw wildcard branches owner-blind — false ACCEPTs),
+  5012540596 (unresolved candidate variables created cross-variable
+  mappings — false ACCEPT). All verified valid, fixed red-first:
+  h64x/h64y, h64z/h65a/h65b, h65c (RED 12 run / 4 fail), GREEN
+  6341a8a8. The seed-loop rule set is now explicit-override /
+  cycle-skip / unresolved-skip, each with a cell + control; the owner
+  check covers all four same-raw comparison sites. Lane: 57 cells;
+  gates green. Inline disposition with coverage map posted. Thread
+  resolution left to the owner.
