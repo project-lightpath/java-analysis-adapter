@@ -112,9 +112,11 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
 - `static String factoryProductRow(Object factory, String name, Object
   definition, Class<?> productType, Class<?> rowIdentity, Class<?>
   repositoryMarker, Set<String> packages, Set<String> inboundEdges)` —
-  the CR3 candidates-row rule, corpus-semantics with the two S5
-  deviations (cache-read product evidence; merged-definition reads via
-  the passed identityDefinition). Gates in order: productType
+  the CR3 candidates-row rule, corpus-semantics with the THREE receipted
+  deviations from the corpus (plan-review finding 1: the cache-read
+  product evidence; merged-definition reads via the passed
+  identityDefinition; and the guard's abstract-definition exclusion,
+  below). Gates in order: productType
   generated/outside-packages → abstain; rowIdentity ≠ productType and
   rowIdentity generated/outside → abstain (h68); factory singleton absent
   → abstain (h29c, scope unobservable — never a synthesized negative);
@@ -152,9 +154,28 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
   definitions excluded via `ContainerSurface.reflectivelyInvokeBoolean`,
   `getType(name, FALSE)` required non-null, concrete lazy singletons
   COUNTED) keyed by the SAME helper; returns the owner-type names with
-  definedCount > activeCount. `BindingScanner.scan` consults it once and
-  skips `collectBindings` for those owners — one key for counting, the
-  guard, and member discovery.
+  definedCount > activeCount. Counts default to 0 — a key absent from a
+  map reads 0 (plan-review finding 7) — and the guard is only consulted
+  for active owners (every consulted key has activeCount ≥ 1).
+  `BindingScanner.scan` consults it once and skips `collectBindings` for
+  those owners — one key for counting, the guard, and member discovery.
+  THIRD receipted deviation (plan-review finding 1): the corpus's
+  defined pass had NO abstract exclusion (corpus lines 618-642) — the
+  issue's own h94f note ("the template is not counted among
+  definedTypeCounts") is the spec of record, and the exclusion is
+  semantically defensible (a template never instantiates, so it can
+  never be an unobserved active definition), but its blast radius is
+  named here: an abstract template plus an active same-class bean EMITS
+  where the corpus abstained.
+  Guard key behavior for factory-shaped definitions (plan-review finding
+  6, deliberately corpus-conformant): a definition-class FactoryBean
+  with an APP-package factory class is counted under the FACTORY class
+  key; a FRAMEWORK factory class under the PRODUCT type key (the
+  resolveSourceType fallback). Factory products never enter
+  `activeBeans`, so a factory-shaped definition's key is permanently
+  defined>active — a real-world collision (a producer returning
+  interface R plus a framework FB producing R) abstains the producer's
+  class. Safe direction, receipted residual.
 
 ### Integration hunks (receipt-linked, boundary lifts)
 
@@ -166,8 +187,11 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
   `inboundEdges` (union of `getDependenciesForBean` over all definition
   names — the corpus's proven-creation edge set) and passes it plus
   `repositoryMarker` into the routes. `candidateRow` widens
-  private→package-private. The class javadoc's S5-boundary paragraph is
-  REWRITTEN to the lifted semantics (stale-prose audit).
+  private→package-private. Stale prose REWRITTEN (plan-review finding 5,
+  complete list): the class javadoc's S5-boundary paragraph; the three
+  inline "S5 boundary … S5's slice" comments at the continue sites
+  (lines ~96-99, ~119-122, ~136-138); `isFactoryShaped`'s javadoc
+  (names the removed BindingScanner helper).
 - `BindingScanner.java` (S3-owned): `emitBinding`'s
   `isFactoryShapedBoundTarget` abstention is REPLACED by
   `FactoryProductRules.classifyFactoryProduced` + (when factory-shaped)
@@ -175,8 +199,11 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
   checks run in the else arm only. `scan` gains the guard consult.
   `isFactoryShapedBoundTarget` is REMOVED (its logic moves into
   `classifyFactoryProduced`; the corpus's boundFactoryMethod-conditioned
-  shape is the port). The class javadoc's two S5-residual paragraphs are
-  updated to the closed state.
+  shape is the port). Stale prose REWRITTEN: the class javadoc's two
+  S5-residual paragraphs (the factory-target boundary AND the
+  partial-observation fail-open paragraph) and the Rule-A comment's
+  "S5's richer shape classification composes later without changing
+  these reads" (the "later" is over).
 - `ContainerSurface.java` (S2-owned, one receipted edit): `isNullBean`
   drops the type-null leg (the PR #377 correction: getType SKIPS a cached
   NullBean and predicts from the definition — a null type reading is not
@@ -184,6 +211,12 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
   the cached product stay. Javadoc cites the correction thread 5005042285.
 - `CaptureMain.java` (S2-owned, javadoc-only): the compile-recipe javadoc
   names the SIX harness files.
+- Lane javadocs (plan-review finding 5): `BootAndCandidateLaneTest`'s
+  class javadoc ("Factory-shaped beans … abstain their candidates row at
+  this boundary") and its HARNESS-list comment ("The five harness
+  files"); `BindingRulesLaneTest`'s class javadoc ("factory-shaped BOUND
+  targets abstain their binding at this boundary"); the HARNESS-list
+  additions themselves in all three lanes.
 
 ### Lane (`FactoryProductLaneTest`, S5-owned; `CaptureLaneSupport` untouched)
 
@@ -236,21 +269,41 @@ producer+ordinary+lazy triple; h95b's child-inheriting-a-FactoryBean-
 returning-method fixture in BOTH passes.
 
 RED prediction (measured at the RED commit): the boundary abstentions make
-every factory-product EMISSION cell fail (h29a, h29b, h58b, h76, and the
-h30/h70 emitting legs), and the guard cells that assert ABSTENTION fail
-fail-open (h94, h94c, h94g); the born-green controls (h71, h94b, h94f,
-h95b, and the abstain-only cells that the S2/S3 boundaries already abstain)
-are receipted like S2's h55c / S4's born-green set.
+every factory-product EMISSION cell fail (h29a, h29b, h58b, h76, and
+h30's emitting leg — h70 has no emitting leg, plan-review finding 8:
+the corpus h70 asserts 0 bindings), and the guard cells that assert
+ABSTENTION fail fail-open (h94, h94c, h94g); the born-green controls
+(h71, h94b, h94f, h95b, and the abstain-only cells that the S2/S3
+boundaries already abstain) are receipted like S2's h55c / S4's
+born-green set.
+
+Derived cells (plan-review finding 4 — no corpus precedent exists; built
+from the issue's lettered receipts): `h29g` (the `&name` residual shape,
+mode `factoryBeanProductNotCached`), `h94f` (h94d's guard leg), `h94g`
+(h94e's guard leg, the bot's static-`Config.make()` scenario).
+
+h89's candidates leg (plan-review finding 2): the rebuilt mini's
+`addNullBean` keeps the declared type, so the candidate row EMITS with
+`active:false` (the honest negative, h17's precedent) while the BINDING
+abstains through the singleton-cache sentinel — the corpus's
+candidates-empty assertion does not port and is NOT copied.
 
 ## TDD sequencing and gates
 
 - RED_375: `FactoryProductLaneTest` committed with
   `FactoryProductRules.java` ABSENT — every cell fails at the
   missing-harness boundary (`source must exist:`), the S2/S3 RED
-  precedent; plus the four sanctioned integration edits (HARNESS lists ×3,
-  nothing else). Which cells were red vs born-green is receipted in the
-  commit message against the prediction above.
-- GREEN_375: `FactoryProductRules.java` + the integration hunks, minimal.
+  precedent; NO other tree edits (the HARNESS-list additions land in
+  GREEN — plan-review finding 3: at RED they would fail all 178 existing
+  lane cells identically and make the red-vs-born-green receipt
+  unmeasurable). Which cells were red vs born-green is measured at
+  GREEN (cells passing at the first minimal GREEN without exercising a
+  new gate) and receipted in the commit message against the prediction
+  above.
+- GREEN_375: `FactoryProductRules.java` + the integration hunks,
+  minimal, INCLUDING the four HARNESS-list additions (the S5 lane's own
+  six-file list plus the three existing lanes' — behavior-neutral,
+  verified zero-impact by the plan review's blast-radius pass).
 - REFACTOR_375: only if needed, its own commit.
 - EVIDENCE_375: `make adapter-test` (zero failures — the lane-level
   blast-radius re-runs: BootAndCandidateLaneTest 49, BindingRulesLaneTest
@@ -283,4 +336,20 @@ are receipted like S2's h55c / S4's born-green set.
 
 ## Receipts (filled as the slice lands)
 
-- (pending RED)
+- Adversarial plan review (fresh-context subagent, 2026-12-22, ses
+  ses_d6166f70fffeCBJq8cmO1Wxk4H): confidence 84, conditional GO. Nine
+  findings, all folded: 1 (MAJOR — the guard's abstract exclusion is a
+  THIRD deviation from the corpus, receipted above with its blast
+  radius), 2 (MAJOR — h89's candidates leg specified as the
+  `active:false` honest-negative row; the corpus assertion does not
+  port), 3 (MINOR — HARNESS-list edits moved to GREEN so the
+  red-vs-born-green split stays measurable), 4 (MINOR — h29g/h94f/h94g
+  marked derived, no corpus precedent), 5 (MINOR — the stale-prose list
+  completed: three inline CandidateScanner comments, the isFactoryShaped
+  javadoc, BindingScanner's Rule-A comment, two lane javadocs), 6 (MINOR
+  — the guard's factory-shaped key behavior documented as receipted
+  safe-direction residual), 7 (MINOR — count maps default 0, guard only
+  consulted for active owners), 8 (INFO — h70 has no emitting leg), 9
+  (INFO — the full verified-facts audit held; guard blast radius over
+  the 178 existing lane cells: ZERO verdict changes; all 26 fixture
+  modes exist).
