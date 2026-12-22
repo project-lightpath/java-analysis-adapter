@@ -20,7 +20,7 @@ abstract class SourceMetadataScannerTextLayer12 extends SourceMetadataScannerTex
   /** Extracts the outer return type, retaining generic arguments for producer matching. */
 static String returnType(String declaration) {
     String cleaned = maskAnnotationArguments(stripComments(declaration))
-        .replaceAll("@[A-Za-z_][\\w.]*", " ")
+        .replaceAll(STRIP_ANNOTATION_NAME, " ")
         .replaceAll("\\b(public|protected|private|static|final|synchronized|abstract|native|default|strictfp)\\b", " ")
         .trim();
     cleaned = compactGenericWhitespace(cleaned);
@@ -47,6 +47,8 @@ static boolean hasAnnotation(String block, String name) {
   }
 
 static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
+      SourceMetadataScanner scanner,
+      InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped) {
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
@@ -66,13 +68,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // means the caller's wrapper has no owner in hand: the guard is
     // SKIPPED and the path keeps its pre-#246 behavior (the recorded
     // wrapper residual — manifestations enumerated in PLAN-246 §B).
+    //
+    // #301 (PLAN-301 D5): INHERITED member types shadow the import too
+    // (JLS 6.4.1 precedence: inherited member types sit ABOVE the
+    // single-type import; the on-demand import is already structurally
+    // weaker — a simple spelling admits only through a canonical
+    // single-type import). The arm is selected by the caller's BLOCK
+    // KIND, never the channel name: BODY (method parameter lists and
+    // method annotation blocks) consults the owner's own inherited
+    // members (IncludingSelf, JLS 6.3); HEADER (class-annotation
+    // blocks — the veto site's recorded #226-legacy boundary,
+    // class-level co-annotations, canonicalPathDeclared's two
+    // class-header sites) consults only the ENCLOSING CHAIN
+    // (JDK-4901280: the type's own superclass is being named or not
+    // yet in scope at its own header). A null scanner keeps the
+    // pre-#301 behavior (the wrapper residual, receipted in the
+    // commit). PER-OCCURRENCE by construction: the qualified-canonical
+    // pre-gate above admits a qualified spelling before this test can
+    // blank it (the K222 whole-window-veto lesson), and a method
+    // carrying both spellings keeps the qualified occurrence (K196).
     return occurrences.stream()
         .filter(occurrence -> canonical.contains(annotationType(occurrence.source()))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
                 // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
                 // the shadow scope for occurrences at a CLASS HEADER —
-                // a member namesake's scope (the class BODY) does not yet
-                // cover its own class header (JDK-4901280), so only proper
+                // a member namesake's scope (the class BODY) does not
+                // yet cover its own class header (JDK-4901280), so only proper
                 // ANCESTOR scopes shadow there; method-body, parameter-list
                 // and annotation-block occurrences keep the body scope
                 // (the original guard, K133).
@@ -81,8 +102,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                         ? memberTypeShadowsImportForHeader(
                             file, simpleName, ownerTypeName)
                         : memberTypeShadowsImportFor(
-                            file, simpleName, ownerTypeName))))
+                            file, simpleName, ownerTypeName))
+                    && !inheritedMemberShadows(
+                        scanner, inheritedShadowScope, file,
+                        simpleName, ownerTypeName)))
         .toList();
+  }
+
+  /**
+   * The #301 D5 inherited member-type shadow: BODY consults the owner's
+   * own single-level inherited members plus the enclosing chain; HEADER
+   * consults only the enclosing chain. A null scanner keeps the
+   * pre-#301 behavior (the recorded wrapper residual).
+   */
+  private static boolean inheritedMemberShadows(
+      SourceMetadataScanner scanner,
+      InheritedShadowScope inheritedShadowScope,
+      SourceFile file,
+      String simpleName,
+      String ownerTypeName) {
+    if (scanner == null) {
+      return false;
+    }
+    return InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, ownerTypeName,
+            inheritedShadowScope == InheritedShadowScope.BODY)
+        .contains(simpleName);
   }
 
   /**
@@ -105,6 +150,32 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
         continue;
       }
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * #347 (PLAN-347 §2.1): the STRICTLY LEVEL-SCOPED member consult for
+   * the interleaved rung-2b/2 walk — true when the given level (by its
+   * rendered containing name) declares a member type named
+   * {@code simpleName}. Reuses the K90/implicit-class namesake
+   * declarations and the enclosing-owner rendering of the whole-chain
+   * consult verbatim, so the per-level hit set equals the single
+   * consult's set on resolved chains (the subsumption receipt: a
+   * namesake's enclosing owner matches exactly one chain level); a
+   * LOCAL-class level never matches here (its members are themselves
+   * classified local by {@code isLocalType} and excluded by the K90
+   * filter — the consult at a local level is vacuous, the collect
+   * flag carries the safety).
+   */
+  static boolean levelDeclaresMemberType(
+      SourceFile file, String levelDeclaredName, String simpleName) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : namesakeDeclarations(file, simpleName)) {
+      String enclosing = namesakeEnclosingOwner(file, type);
+      if (levelDeclaredName.equals(enclosing)) {
         return true;
       }
     }
@@ -288,10 +359,18 @@ static boolean hasModifier(String block, String modifier) {
     // non-CDI producer (k143b's receipt: the lookalike candidate formed).
     // The check also reads the literal-masked view — an in-literal import
     // string ("import ... ;" inside a method body) cannot arm the guard.
-    boolean wildcardCdiImporter = Pattern
-        .compile("(?m)\\bimport\\s+(?:jakarta|javax)\\.enterprise\\.inject\\.\\*\\s*;")
-        .matcher(SourceMetadataScannerFileExtracts.of(file).literalMaskedSource())
-        .find();
+    // #300 CodeRabbit PR-#325 round-2 fold: the wildcard import spelling
+    // is ws-tolerant to match importsCdiProducer — a spaced
+    // `import jakarta . enterprise . inject . *;` must arm the shadow
+    // term exactly like the compact one, or a top-level Produces type
+    // would fail to disarm a spaced wildcard importer.
+    // #302 D5 (REVIEW_302_3 finding 2): the LITERAL-KEYWORD regex is
+    // DELETED — the wildcard arm delegates to the ONE tolerant parser
+    // (TextLayer05.wildcardCdiImporter), so the keyword-internal
+    // ignorable shapes stay consistent with importsCdiProducer BY
+    // CONSTRUCTION (never two tolerances for one decision).
+    boolean wildcardCdiImporter =
+        SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = SourceMetadataScanner.typeDeclarations(file).stream()
         .filter(type -> type.name().equals("Produces"))
         .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
@@ -309,7 +388,15 @@ static boolean hasModifier(String block, String modifier) {
                 && type.start() < outer.end()));
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces);
-    return annotationOccurrences(block, "Produces").stream()
+    // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
+    // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
+    // armed the admit (the K127h class). Mask the annotation arguments
+    // before the search (a direct `@Produces` keeps its name token after
+    // masking, so it still matches; the raw block stays unchanged for
+    // every other consumer).
+    String maskedBlock =
+        SourceMetadataScanner.maskAnnotationArguments(block);
+    return annotationOccurrences(maskedBlock, "Produces").stream()
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
         .anyMatch(annotation -> CDI_PRODUCER_ANNOTATIONS.contains(annotation)

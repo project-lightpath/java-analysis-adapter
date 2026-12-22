@@ -130,10 +130,16 @@ static List<String> profileValues(SourceFile file, String block) {
 
 static List<String> qualifierNames(SourceFile file, String block) {
     String source = stripComments(block == null ? "" : block);
+    String masked = maskStringLiterals(source);
     List<String> result = new ArrayList<>();
-    Matcher matcher = Pattern.compile("@([A-Za-z_][\\w.]*)")
-        .matcher(maskStringLiterals(source));
+    // #300: the shared CAPTURE pattern (ASCII lead/word class kept so the
+    // `$`-truncated and Unicode-lead captures keep their pre-#300 shapes);
+    // malformed, dangling-dot, and past-bound captures decline.
+    Matcher matcher = ANNOTATION_NAME_CAPTURE.matcher(masked);
     while (matcher.find()) {
+      if (normalizedAnnotationCapture(matcher.group(1), masked, matcher.end()) == null) {
+        continue;
+      }
       result.addAll(annotationQualifiers(file, source, matcher));
     }
     return List.copyOf(new LinkedHashSet<>(result));

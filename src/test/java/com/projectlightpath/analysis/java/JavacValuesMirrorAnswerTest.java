@@ -1056,4 +1056,73 @@ class JavacValuesMirrorAnswerTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
   }
+
+  /**
+   * #301 CR round 3 (thread 4973039330): the ladder trust loop drops
+   * occurrences the INHERITED member-type shadow rejects. A
+   * superclass-declared {@code @interface Consumes} namesake makes the
+   * method's simple {@code @Consumes("shadow")} bind the member type;
+   * the canonical lookup already rejects it, and the trust loop must
+   * agree — the shadow value never surfaces as the route's media. The
+   * control pins the no-shadow literal: {@code application/json} still
+   * produces {@code application/json}.
+   */
+  @org.junit.jupiter.api.Test
+  void ladderDoesNotTrustInheritedNamesakeMediaValues() throws IOException {
+    java.util.Map<String, String> shadowFiles = new java.util.LinkedHashMap<>();
+    shadowFiles.put("demo/Top301z.java", """
+        package demo;
+        public class Top301z {
+          public @interface Consumes { }
+        }
+        """);
+    shadowFiles.put("demo/Resource301z.java", """
+        package demo;
+        import jakarta.ws.rs.Consumes;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @Path("/res")
+        public class Resource301z extends Top301z {
+          @GET
+          @Consumes("shadow")
+          public String get() { return "x"; }
+        }
+        """);
+    AnalysisContext shadowContext = context(
+        "route-media-shadow", AnalysisContext.Framework.QUARKUS, shadowFiles);
+    System.setProperty(FLAG, "true");
+    List<SourceMetadataScannerState.Route> shadowRoutes =
+        new SourceMetadataScanner(shadowContext).routes(AnalysisContext.Framework.QUARKUS);
+    assertFalse(shadowRoutes.isEmpty(), shadowRoutes.toString());
+    assertTrue(shadowRoutes.get(0).consumes().stream()
+            .noneMatch(value -> value.contains("shadow")),
+        "the inherited namesake's shadow value never surfaces as the "
+            + "route's media (the ladder trust loop drops the shadowed "
+            + "simple occurrence); routes: " + shadowRoutes);
+
+    java.util.Map<String, String> cleanFiles = new java.util.LinkedHashMap<>();
+    cleanFiles.put("demo/Resource301z.java", """
+        package demo;
+        import jakarta.ws.rs.Consumes;
+        import jakarta.ws.rs.GET;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @Path("/res")
+        public class Resource301z {
+          @GET
+          @Consumes("application/json")
+          public String get() { return "x"; }
+        }
+        """);
+    AnalysisContext cleanContext = context(
+        "route-media-clean", AnalysisContext.Framework.QUARKUS, cleanFiles);
+    List<SourceMetadataScannerState.Route> cleanRoutes =
+        new SourceMetadataScanner(cleanContext).routes(AnalysisContext.Framework.QUARKUS);
+    assertFalse(cleanRoutes.isEmpty(), cleanRoutes.toString());
+    assertEquals(List.of("application/json"), cleanRoutes.get(0).consumes(),
+        "the no-shadow literal still produces application/json (the "
+            + "per-occurrence drop never over-drops); routes: " + cleanRoutes);
+  }
 }
+

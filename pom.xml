@@ -13,15 +13,19 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <sootup.version>4.0.0</sootup.version>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <junit.version>6.1.3</junit.version>
-    <!-- #244: offline Maven Resolver for the coordinate-evidence helper;
-         resolver pinned to the version both deleted VPE references pinned;
-         the provider wires the Maven POM descriptor/version services
-         (MavenRepositorySystemUtils lives in maven-resolver-provider -
-         corrected in GREEN via decompile evidence). -->
-    <maven.resolver.version>1.9.25</maven.resolver.version>
-    <maven.version>3.9.11</maven.version>
+    <!-- #244/#328: offline Maven Resolver for the coordinate-evidence
+         helper. #328 migrated the bootstrap to the Resolver 2.x supplier
+         (maven-resolver-supplier-mvn3, the Maven 3 scope-semantics line);
+         Resolver 2.x removed the 1.x service locator, so
+         SeededRuntimeResolver builds its RepositorySystem via
+         org.eclipse.aether.supplier.RepositorySystemSupplier. plexus-utils
+         stays managed at 3.6.1 (owner decision 2026-12-17): it already
+         carries the CVE-2025-67030 fix, and the 4.x line would force
+         plexus-xml plus a Maven 4 RC subtree into the SBOM. -->
+    <maven.resolver.version>2.0.27</maven.resolver.version>
+    <maven.version>3.10.3</maven.version>
     <test.heap>-Xmx10g</test.heap>
     <pmd.version>7.17.0</pmd.version>
     <!-- Empty by default; coverage runs inject -javaagent here. -->
@@ -81,6 +85,13 @@
     <dependency>
       <groupId>org.apache.maven.resolver</groupId>
       <artifactId>maven-resolver-transport-file</artifactId>
+      <version>${maven.resolver.version}</version>
+    </dependency>
+    <!-- #328: the Resolver 2.x bootstrap (no service locator). Direct,
+         not managed: nothing pulls it transitively (PLAN-328 F2). -->
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-supplier-mvn3</artifactId>
       <version>${maven.resolver.version}</version>
     </dependency>
     <dependency>
@@ -157,7 +168,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.6.1</version>
+        <version>3.7.0</version>
         <configuration>
           <useModulePath>false</useModulePath>
           <!-- Parallel JUnit execution builds several SootUp scenes at once.

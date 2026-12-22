@@ -69,11 +69,22 @@ final class ArcVetoScanning {
     boolean simple = false;
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner,
+            // #301 (PLAN-301 D5): this CLASS-HEADER site keeps the HEADER
+            // scope — the ENCLOSING-CHAIN-ONLY inherited arm, idempotent
+            // with the :91 consult below — preserving the #246 §CR1 F1
+            // boundary (the self-member over-decline is the #226-legacy
+            // defect, boundary-ruled to #243 with the JDK-4901280
+            // receipts; a BODY scope here would blank a veto javac
+            // binds to the import and FABRICATE a bean — mutation
+            // P11(j), cell C13).
+            InheritedShadowScope.HEADER,
             file, declaringType, block, "Vetoed", VETOED_CANONICAL_NAMES,
-            // #246 §CR1 F1: this CLASS-HEADER site keeps the BODY scope
-            // (the self-member over-decline is the #226-legacy defect,
-            // boundary-ruled to #243 with the JDK-4901280 receipts —
-            // PLAN-246 §CR1 P1's manifest; never fixed in-PR).
+            // #246 §CR1 F1: the same-file member-namesake guard keeps its
+            // class-HEADER variant semantics (headerScoped=false below is
+            // the frozen #226-legacy defect boundary — the SELF-member
+            // over-decline — never fixed in-PR; the same-file guard
+            // itself is the recorded wrapper shape).
             false)) {
       if (VETOED_CANONICAL_NAMES.contains(
           SourceMetadataScanner.annotationType(occurrence.source()))) {
@@ -90,6 +101,15 @@ final class ArcVetoScanning {
             file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
+  }
+
+  /**
+   * #300 tier 2 (PLAN-300 §4.1): whether one normalized capture IS a
+   * canonical {@code @Vetoed} spelling — the jakarta FQN this class
+   * already carries (the javax spelling is not a veto in ArC 3.x).
+   */
+  static boolean isCanonicalVetoedName(String capture) {
+    return VETOED_CANONICAL_NAMES.contains(capture);
   }
 
   private ArcVetoScanning() {}

@@ -46,12 +46,39 @@ static boolean declarationIsActive(
   }
 
   /** Returns the deepest declared type that contains a source offset. */
-static String typeContaining(SourceFile file, int index) {
+ static String typeContaining(SourceFile file, int index) {
     return SourceMetadataScannerFileExtracts.of(file).typeContaining(file, index);
   }
 
+  /**
+   * The true nesting-join indexes of the containing type's rendering
+   * (memoized with the rendering — CR-2, PLAN-342 §9): the positions
+   * the construction APPENDS a {@code $}; EMPTY for the
+   * implicit-class branch (P16).
+   */
+ static Set<Integer> typeContainingJoins(SourceFile file, int index) {
+    return SourceMetadataScannerFileExtracts.of(file).typeContainingJoins(file, index);
+  }
+
+  /**
+   * A containing-type rendering plus its TRUE nesting-join indexes —
+   * the positions where the construction below APPENDS a {@code $}
+   * (never the {@code $}s inside simple names or package
+   * identifiers). The implicit-class branch records EMPTY joins: the
+   * implicitly declared class's name is not source-referenceable
+   * (probe P16, PLAN-342 §9 — a dotted spelling of its members is
+   * javac-rejected even in-file), so its root {@code $} must never
+   * convert.
+   */
+  record ContainingName(String name, Set<Integer> joinIndexes) {}
+
   /** Computes the containing type for one offset without the per-file memo. */
-static String computeTypeContaining(SourceFile file, int index) {
+ static String computeTypeContaining(SourceFile file, int index) {
+    return computeContainingName(file, index).name();
+  }
+
+  /** Computes the rendering and its join indexes for one offset, no memo. */
+ static ContainingName computeContainingName(SourceFile file, int index) {
     if (anonymousTypeContaining(file, index) != null) {
       // #246 item A: the anonymous range reports the NON-COLLIDABLE
       // marker (U+E000 is not an identifier character — no real class
@@ -61,14 +88,14 @@ static String computeTypeContaining(SourceFile file, int index) {
       // DECLINE the marker; open-world renders go through
       // displayOwner (the historical "unknown" display stays
       // byte-identical); isAnonymousOwner is the sharing test.
-      return SourceMetadataScanner.ANONYMOUS_OWNER;
+      return new ContainingName(SourceMetadataScanner.ANONYMOUS_OWNER, Set.of());
     }
     List<TypeInfo> containing = typeDeclarations(file).stream()
         .filter(type -> type.start() <= index && type.end() >= index)
         .sorted(Comparator.comparingInt(TypeInfo::start))
         .toList();
     if (containing.isEmpty()) {
-      return file.typeName();
+      return new ContainingName(file.typeName(), Set.of());
     }
     StringBuilder result = new StringBuilder();
     if (!file.packageName().isBlank()) {
@@ -84,6 +111,9 @@ static String computeTypeContaining(SourceFile file, int index) {
     // the first textual type rendered FLAT (Helper), naming a type
     // that does not exist at that spelling — the wrong-owner
     // attribution risk of the primary bug class.
+    // CR-2 (PLAN-342 §9): the joins stay EMPTY for this branch — the
+    // implicit class's name is not source-referenceable (P16), so the
+    // appended root `$` must never convert in candidate matching.
     if (file.implicitClass()) {
       result.append(file.simpleTypeName());
       for (TypeInfo type : containing) {
@@ -93,21 +123,24 @@ static String computeTypeContaining(SourceFile file, int index) {
         }
         result.append(type.name());
       }
-      return result.toString();
+      return new ContainingName(result.toString(), Set.of());
     }
     result.append(containing.get(0).name());
+    Set<Integer> joins = new HashSet<>();
     for (int position = 1; position < containing.size(); position++) {
       TypeInfo type = containing.get(position);
+      joins.add(result.length());
       result.append('$');
       if (isLocalType(file, type)) {
         result.append(localTypeOrdinal(file, type));
       }
       result.append(type.name());
     }
-    return result.toString();
+    return new ContainingName(result.toString(), Set.copyOf(joins));
   }
 
 static List<String> routeAnnotations(
+      SourceMetadataScanner scanner,
       SourceFile file, String owner, String block, AnalysisContext.Framework framework) {
     List<String> candidates = framework == AnalysisContext.Framework.QUARKUS
         ? List.of("POST", "GET", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
@@ -119,6 +152,7 @@ static List<String> routeAnnotations(
           // rows (the adapter masks internally — the RAW block flows in;
           // a lookalike @GET or a @Wrap(@GET) VALUE never admits).
           ? AnnotationSurfaceRegistry.surfaceDeclared(
+              scanner,
               AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_VERB, name),
               file, owner, block)
@@ -157,6 +191,7 @@ static boolean hasExplicitMappingPath(SourceFile file, String block, String anno
   }
 
 static List<String> routeSymbols(
+      SourceMetadataScanner scanner,
       SourceFile file,
       String classOwner,
       String methodOwner,
@@ -170,15 +205,15 @@ static List<String> routeSymbols(
       // occurrences' sources over the RAW blocks (rendering deliberately
       // NOT masked — the zero-edit symbol-contract boundary note; a
       // lookalike spelling never renders as route evidence).
-      addSurfaceSymbols(symbols, file, classOwner, classBlock,
+      addSurfaceSymbols(scanner, symbols, file, classOwner, classBlock,
           AnnotationSurfaceRegistry.Scope.CLASS_HEADER, "Path", "Consumes", "Produces");
-      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+      addSurfaceSymbols(scanner, symbols, file, methodOwner, methodBlock,
           AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, "Path", "Consumes", "Produces");
     } else {
       addCanonicalSymbols(symbols, file, classBlock, "RequestMapping", "RestController");
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
-      addSurfaceSymbols(symbols, file, methodOwner, methodBlock,
+      addSurfaceSymbols(scanner, symbols, file, methodOwner, methodBlock,
           AnnotationSurfaceRegistry.Scope.METHOD_BLOCK, annotationName);
     } else {
       addCanonicalSymbols(symbols, file, methodBlock, annotationName);
@@ -188,6 +223,7 @@ static List<String> routeSymbols(
 
   /** Adds one registry row's canonical occurrence sources (the QUARKUS symbol arm). */
   private static void addSurfaceSymbols(
+      SourceMetadataScanner scanner,
       List<String> symbols,
       SourceFile file,
       String owner,
@@ -196,6 +232,7 @@ static List<String> routeSymbols(
       String... names) {
     for (String name : names) {
       for (String source : AnnotationSurfaceRegistry.surfaceOccurrenceSources(
+          scanner,
           AnnotationSurfaceRegistry.row(symbolKind(name, scope), name),
           file, owner, block)) {
         symbols.add(source);
@@ -235,10 +272,41 @@ static List<String> conditionAnnotations(SourceFile file, String block) {
 static List<String> annotationQualifiers(
       SourceFile file, String source, Matcher matcher) {
     ParsedAnnotation annotation = parseAnnotation(source, matcher);
+    // #300 (PLAN-300 §4.1): the capture — normalized (whitespace is always
+    // dot-adjacent) and validated — keys the QUALIFIED arms. Malformed
+    // and past-bound captures never reach here (the capture sites decline
+    // them first); this null guard is the seam's own fail-closed backstop.
+    String capture = normalizedAnnotationCapture(
+        matcher.group(1), source, matcher.end());
+    if (capture == null) {
+      return List.of();
+    }
+    boolean qualified = capture.contains(".");
+    // Round-4 plan-review MAJOR-1: the guarded Spring-bean check runs on
+    // the recovered SIMPLE key BEFORE tier dispatch — for EVERY capture,
+    // exactly today's position (a simple-name lookalike import suppresses
+    // the family; a canonical qualified spelling passes the guard through
+    // arm 1 of canonicalSpringAnnotationOccurrences).
     if (file != null && SPRING_BEAN_ANNOTATION_TYPES.containsKey(annotation.name())
         && !canonicalSpringAnnotation(
             file, annotation.source(), annotation.name())) {
       return List.of();
+    }
+    if (qualified
+        && !canonicalQualifiedAnnotationName(capture, annotation.name())) {
+      // #300 (PLAN-300 §4.1) — a FOREIGN/unknown qualified capture takes
+      // the identity-preserving abstention: tier 1, a NON_QUALIFIER simple
+      // suffix mints nothing (scope/route/verb parity with today's
+      // compact qualified behavior, where name() hits the set); otherwise
+      // tier 3, mint ONLY the full normalized name — the simple-suffix
+      // family fabrication (`@missing.Named("a")` → `Named:a`) is
+      // forbidden by contract item 7, and the :value arms never fire for
+      // unknown qualifiers. A canonical-known qualified spelling (tier 2)
+      // falls through to the simple-key arms below, EXACTLY today's
+      // compact behavior for canonical spellings.
+      return NON_QUALIFIER_ANNOTATIONS.contains(annotation.name())
+          ? List.of()
+          : List.of(capture);
     }
     if (annotation.name().equals("Resource")) {
       return resourceQualifier(annotation.arguments());
@@ -255,5 +323,77 @@ static List<String> annotationQualifiers(
       return List.of(annotation.name() + ":" + value);
     }
     return List.of(annotation.name());
+  }
+
+  /**
+   * #300 CodeRabbit PR-#325 fold (major): whether a block carries a
+   * CANONICAL {@code @Resource} occurrence — a QUALIFIED spelling must be
+   * {@code jakarta.annotation.Resource} or {@code javax.annotation.Resource};
+   * a SIMPLE {@code Resource} (round-5/CR-18, the finding's own rule) counts
+   * only when its single-type import binds it to one of those canonical
+   * names — an unbound or lookalike-bound simple spelling is a lookalike
+   * and declines. The default-name enrichment must never fire for a
+   * foreign annotation ({@code @demo.Resource}): the tier rule removed its
+   * {@code Resource:} family, and the old suffix-matching guard would
+   * compensate by adding {@code ResourceDefault:} — a fabricated family
+   * the base never minted. With no file in hand the binding is unprovable:
+   * the simple spelling declines (fail-closed, the finding's direction).
+   * #340 CR1 (thread 4980952563): a WILDCARD-bound simple spelling
+   * ({@code import jakarta.annotation.*;}) still declines HERE — in
+   * this tree every Resource conjunct consults the same declining
+   * textual predicate, so the decline direction is fail-closed (a
+   * wildcard-bound spelling never fabricates a default name). The
+   * per-marker Resource binding decision that ORs the wildcard admit
+   * into {@code JavacFrameworkQualifierFamilies.injectionQualifiers}
+   * rides the S2b slice of the #352 split; when it lands, the
+   * arm-2-parity residual retires with it.
+   */
+  static boolean hasCanonicalResourceAnnotation(SourceFile file, String block) {
+    return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()
+        .anyMatch(occurrence -> canonicalResourceOccurrence(file, occurrence));
+  }
+
+  private static boolean canonicalResourceOccurrence(
+      SourceFile file, SourceMetadataScannerState.AnnotationOccurrence occurrence) {
+    String type = annotationType(occurrence.source());
+    if (type.equals("jakarta.annotation.Resource")
+        || type.equals("javax.annotation.Resource")) {
+      return true;
+    }
+    if (!type.equals("Resource")) {
+      return false;
+    }
+    return file != null
+        && SourceMetadataScannerTextLayer06.importedTypes("Resource", file).stream()
+            .anyMatch(imported -> imported.equals("jakarta.annotation.Resource")
+                || imported.equals("javax.annotation.Resource"));
+  }
+
+  /**
+   * #300 tier 2 (PLAN-300 §4.1): whether one normalized QUALIFIED capture
+   * is a canonical-known spelling of its simple name — decided by TABLE
+   * MEMBERSHIP over the FQN families the repo already carries:
+   * {@code ArcVetoScanning}'s jakarta {@code @Vetoed} FQN,
+   * {@code CDI_PRODUCER_ANNOTATIONS}, and the
+   * {@code SPRING_BEAN_ANNOTATION_TYPES} values (REVIEW_300_01, finding 5:
+   * the earlier "arm-1 canonical predicate reuse" phrasing described the
+   * round-4 plan sketch, not this body — the arm-1 semantics coincide for
+   * every table-listed name, and a qualified spelling of a simple name
+   * OUTSIDE these tables falls to tier 3: the outcome-equivalence holds
+   * because every such table-free name whose simple key would arm a
+   * table-driven mint sits in {@code NON_QUALIFIER_ANNOTATIONS} (tier 1
+   * preempts) — SPRING_PROXY/SPRING_ROUTE values included). Unknown
+   * qualified annotations keep their qualifier family under tier 3's
+   * full-name identity.
+   */
+  private static boolean canonicalQualifiedAnnotationName(String capture, String simpleKey) {
+    if (ArcVetoScanning.isCanonicalVetoedName(capture)) {
+      return true;
+    }
+    if (CDI_PRODUCER_ANNOTATIONS.contains(capture)) {
+      return true;
+    }
+    List<String> canonical = SPRING_BEAN_ANNOTATION_TYPES.get(simpleKey);
+    return canonical != null && canonical.contains(capture);
   }
 }

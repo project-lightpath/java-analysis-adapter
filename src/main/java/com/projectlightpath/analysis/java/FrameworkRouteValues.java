@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -75,25 +76,34 @@ final class FrameworkRouteValues {
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
       List<String> classPathArguments = AnnotationSurfaceRegistry
-          .surfaceOccurrenceArguments(pathRow, file, file.typeName(), classBlock);
+          .surfaceOccurrenceArguments(
+              scanner, pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
               classMirrors, "Path", classPathArguments,
               AnnotationSurfaceRegistry.canonicalSet(pathRow));
       return new ClassValues(
-          // The trust-and-mark fold (#263; follow-up #264): trusted
-          // wildcard arguments when the probe passes, the marker below.
+          // The ladder channel (#316, the T-1 tier of #264): the
+          // wildcard-bound class @Path value routes through the
+          // adjudication seam — PROVEN trusts (the single-type-import
+          // arm at this tier), everything else keeps the canonical
+          // fallback; the marker below fires only on UNPROVABLE.
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
-                  trustedOrDefault(pathRow, file, file.typeName(), classBlock,
-                      classPathArguments))),
+                  trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
+                      classPathArguments, null))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
               : FrameworkRouteValues.firstPresent(
                   routeAbstention(file.typeName(), outcome.mirrorUnattributed()),
-                  AnnotationSurfaceWildcard.ambiguityEvidence(
-                      pathRow, file, file.typeName(), classBlock, file.typeName())));
+                  // The class-header arm passes NO MethodInfo (the
+                  // 2b sentinel rule, PLAN-319 §2.2): a method's
+                  // type parameters are never in scope at a class
+                  // header.
+                  AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+                      pathRow, scanner, file, file.typeName(), classBlock,
+                      file.typeName(), null)));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
         JavacFrameworkAnnotationValues.argumentsOutcome(
@@ -131,16 +141,53 @@ final class FrameworkRouteValues {
   }
 
   /**
-   * The trust-and-mark fold's argument selection (#263; follow-up #264):
-   * the trusted wildcard arguments when the probe passes, else the
-   * canonical occurrence arguments.
+   * The wildcard-aware firstPresent (CodeRabbit round 4 on PR #329):
+   * keeps the first-present winner, but when BOTH entries carry the
+   * SAME per-kind wildcard marker the other entry's reason snapshot is
+   * UNIONED into the winner's diagnostics — the per-arm reasons are
+   * per-adjudication facts (each arm's entry-gate scan names its own
+   * simple name), and the slot merge must not drop them (the
+   * visibility law). Entries with different codes (mirror vs wildcard,
+   * or different marker kinds) keep the plain firstPresent behavior —
+   * the mirror evidence's diagnostics are always empty and the
+   * vocabularies never mix; the mirror-first precedence inside each
+   * arm is unchanged.
+   */
+  static JavacAbstentionEvidence firstPresentMerged(
+      JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
+    JavacAbstentionEvidence winner = firstPresent(first, second);
+    if (!first.present() || !second.present()
+        || !first.code().equals(second.code())) {
+      return winner;
+    }
+    JavacAbstentionEvidence other = winner == first ? second : first;
+    List<String> merged = new ArrayList<>(winner.indexDiagnostics());
+    for (String reason : other.indexDiagnostics()) {
+      if (!merged.contains(reason)) {
+        merged.add(reason);
+      }
+    }
+    if (merged.size() == winner.indexDiagnostics().size()) {
+      return winner;
+    }
+    return new JavacAbstentionEvidence(
+        winner.code(), winner.member(), merged);
+  }
+
+  /**
+   * The ladder channel's argument selection (#316, the T-1 tier of
+   * #264): the seam's PROVEN wildcard-bound arguments when the
+   * single-type-import arm (this tier's only PROVEN path) proves the
+   * binding, else the canonical occurrence arguments.
    */
   private static List<String> trustedOrDefault(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
-      List<String> canonicalArguments) {
-    List<String> trusted = AnnotationSurfaceWildcard.trustedArguments(
-        row, file, owner, rawBlock);
+      List<String> canonicalArguments,
+      SourceMetadataScannerState.MethodInfo method) {
+    List<String> trusted = AnnotationSurfaceWildcard.ladderTrustedArguments(
+        row, scanner, file, owner, rawBlock, method);
     return trusted != null ? trusted : canonicalArguments;
   }
 
@@ -213,9 +260,9 @@ final class FrameworkRouteValues {
       methodRow = AnnotationSurfaceRegistry.row(
           AnnotationSurfaceRegistry.Kind.ROUTE_MEDIA_METHOD, classAnnotation);
       final List<String> classArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          classRow, question.file(), question.file().typeName(), classBlock);
+          scanner, classRow, question.file(), question.file().typeName(), classBlock);
       final List<String> methodArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-          methodRow, question.file(),
+          scanner, methodRow, question.file(),
           scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), classAnnotation, null, classArgs,
@@ -228,13 +275,15 @@ final class FrameworkRouteValues {
       final String methodOwner = scanner.ownerTypeFor(question.file(), question.method());
       classValues = classOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
-              // The trust-and-mark fold (#263; follow-up #264).
-              trustedOrDefault(cRow, question.file(), question.file().typeName(),
-                  classBlock, classArgs)));
+              // The ladder channel (#316, the T-1 tier of #264). The
+              // class-header arm passes NO MethodInfo (the 2b
+              // sentinel rule, PLAN-319 §2.2).
+              trustedOrDefault(cRow, question.scanner(), question.file(),
+                  question.file().typeName(), classBlock, classArgs, null)));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
-              trustedOrDefault(mRow, question.file(), methodOwner,
-                  methodBlock, methodArgs)));
+              trustedOrDefault(mRow, question.scanner(), question.file(), methodOwner,
+                  methodBlock, methodArgs, question.method())));
     } else {
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), question.file(), classBlock, "RequestMapping", attribute, true);
@@ -258,24 +307,32 @@ final class FrameworkRouteValues {
     // overridden). The two-slot merge in the caller decides precedence.
     boolean methodSelected = !methodValues.isEmpty();
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
-    // media arms (visibility-only; null rows on the Spring arm).
+    // media arms (visibility-only; null rows on the Spring arm). The
+    // LADDER channel (#316): the per-kind marker fires only on the
+    // seam's UNPROVABLE verdict, the entry-gate abstention reasons
+    // riding the evidence's diagnostics (the snapshot is consumed —
+    // never the live scanner field — so the interleaved class/method
+    // arms cannot clobber each other).
     JavacAbstentionEvidence classWildcard = classRow == null
         ? JavacAbstentionEvidence.NONE
         : classOutcome.value().isPresent()
             // CodeRabbit round 3: an authoritative mirror answer resolves
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
-            : AnnotationSurfaceWildcard.ambiguityEvidence(
-                classRow, question.file(), question.file().typeName(),
-                classBlock, question.file().typeName());
+            // The class-header arm passes NO MethodInfo (the 2b
+            // sentinel rule, PLAN-319 §2.2).
+            : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+                classRow, question.scanner(), question.file(),
+                question.file().typeName(),
+                classBlock, question.file().typeName(), null);
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()
             ? JavacAbstentionEvidence.NONE
-            : AnnotationSurfaceWildcard.ambiguityEvidence(
-                methodRow, question.file(),
+            : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+                methodRow, question.scanner(), question.file(),
                 scanner.ownerTypeFor(question.file(), question.method()),
-                methodBlock, methodIdentity);
+                methodBlock, methodIdentity, question.method());
     return new MediaValues(
         scanner.overrideValues(classValues, methodValues),
         methodSelected

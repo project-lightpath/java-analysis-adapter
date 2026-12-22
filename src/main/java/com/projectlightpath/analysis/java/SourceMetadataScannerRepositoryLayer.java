@@ -129,6 +129,10 @@ abstract class SourceMetadataScannerRepositoryLayer
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
     if (!canonicalAnnotationOccurrences(
+        // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK — BODY scope.
+        // The runtime instance is always the concrete scanner (the
+        // layer chain has no other instantiation) — the cast is safe.
+        (SourceMetadataScanner) this, InheritedShadowScope.BODY,
         file, typeContaining(file, declarationStart(file, method.start())),
         method.annotationBlock(), "Query",
         SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
@@ -194,8 +198,14 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /** Checks for a bare @Query spelling (not a qualified or lookalike name). */
-  private static boolean bareQuerySpelling(String block) {
-    return java.util.regex.Pattern.compile("@Query\\b")
-        .matcher(stripComments(maskStringLiterals(block == null ? "" : block))).find();
+  // #300 RED visibility stub (behavior-neutral): package-private so the
+  // bare-spelling cells can pin the arm directly; no behavior change.
+  static boolean bareQuerySpelling(String block) {
+    // #300: the gate rides the shared occurrence matcher — the spaced bare
+    // spelling (`@ Query`) is token separation and admits exactly like the
+    // compact one, while a QUALIFIED spelling (`@demo.Query`, spaced or
+    // not) matches as a full name and never equals the bare key.
+    return annotationOccurrences(block, "Query").stream()
+        .anyMatch(occurrence -> annotationType(occurrence.source()).equals("Query"));
   }
 }

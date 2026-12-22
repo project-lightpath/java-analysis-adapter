@@ -55,12 +55,13 @@ final class FrameworkInjectionScanning {
       // hoist of the :64 computation, behavior-neutral).
       boolean explicit = constructors.stream()
           .anyMatch(item -> AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-              file, scanner.typeContaining(file, item.start()), item.annotations()));
+              scanner, file, scanner.typeContaining(file, item.start()),
+              item.annotations()));
       List<InjectionPoint> result = new ArrayList<>();
       for (ConstructorInfo constructorInfo : constructors) {
         String owner = scanner.typeContaining(file, constructorInfo.start());
         boolean annotated = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-            file, owner, constructorInfo.annotations());
+            scanner, file, owner, constructorInfo.annotations());
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? annotated
             : componentOrPath(scanner, framework, file)
@@ -139,15 +140,21 @@ final class FrameworkInjectionScanning {
    * spelling binds only an explicit canonical import the member
    * namesake guard does not shadow (header occurrence, JDK-4901280 —
    * only PROPER-ANCESTOR member namesakes shadow at the own header).
+   * #301 (PLAN-301 D5): the INHERITED arm closes the cross-file
+   * residual below at BOTH class-header sites with the HEADER scope
+   * (enclosing-chain-only — inert at the file-level top-level site,
+   * correct at the nested-member site where the ENCLOSING type's
+   * inherited members are in scope at the nested header; the nested
+   * type's own superclass is not, JDK-4901280).
    * Residuals (decline-direction unless noted): on-demand-import
    * blindness and whitespace-qualified spellings (the canonical
-   * family's shared residuals, PLAN-250 §10.3); cross-file inherited
-   * member namesakes stay invisible to the same-file guard
-   * (admit-direction, PLAN-246 §B / FLPATH-5124 family).
+   * family's shared residuals, PLAN-250 §10.3).
    */
   private static boolean canonicalPathDeclared(
+      SourceMetadataScanner scanner,
       SourceFile file, String owner, String maskedBlock) {
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.HEADER,
             file, owner, maskedBlock, "Path", CANONICAL_PATH_ANNOTATIONS, true)
         .isEmpty();
   }
@@ -194,6 +201,7 @@ final class FrameworkInjectionScanning {
           ? FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared(
               scanner, file, file.typeName())
               || canonicalPathDeclared(
+                  scanner,
                   file,
                   file.typeName(),
                   SourceMetadataScanner.maskAnnotationArguments(
@@ -298,6 +306,7 @@ final class FrameworkInjectionScanning {
       return FrameworkEntrypointScanning.isArcBeanClassShape(
               scanner, file, owner)
           && canonicalPathDeclared(
+              scanner,
               file,
               owner,
               // comments FIRST, then literals, then the mask (the
@@ -416,7 +425,7 @@ final class FrameworkInjectionScanning {
         return cached;
       }
       Pattern constructor = Pattern.compile(
-          "(?s)((?:(?:@[A-Za-z_][\\w.]*(?:\\([^)]*\\))?\\s*)*))"
+          "(?s)((?:(?:@\\s*" + SourceMetadataScannerState.WS_QUALIFIED_NAME_DISCOVERY + "(?:\\([^)]*\\))?\\s*){0,31}))"
               + "(?:public|protected|private)?\\s*"
               + Pattern.quote(file.simpleTypeName())
               + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[^\\{]+)?\\s*\\{");

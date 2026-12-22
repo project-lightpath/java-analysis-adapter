@@ -141,6 +141,7 @@ static String typeHeader(SourceFile file) {
 
   /** Adds explicit or implicit resource-name qualifiers for injection points. */
   static List<String> injectionQualifiers(
+      SourceFile file,
       String annotations,
       String defaultName,
       boolean cdi,
@@ -153,7 +154,21 @@ static String typeHeader(SourceFile file) {
         }
       }
     }
-    if (hasAnnotation(annotations, "Resource")
+    // CodeRabbit PR #325 (major) + round-5 (CR-18): a QUALIFIED foreign
+    // Resource no longer mints a `Resource:` family (the tier rule), so
+    // the suffix-matching `hasAnnotation` guard would ADD
+    // `ResourceDefault:` from a foreign annotation the base suppressed
+    // via its family. The default enrichment admits only canonical
+    // Resource occurrences — a SIMPLE spelling counts only when its
+    // single-type import binds it to jakarta/javax.annotation.Resource
+    // (unbound and lookalike-bound spellings decline, a declared compact
+    // delta; a wildcard-bound simple spelling also declines in this
+    // tree — every path consults the declining textual predicate, so
+    // the window is fail-closed; the per-marker Resource binding
+    // decision for the wildcard-admitted points rides the S2b slice
+    // of the #352 split, #340 CR1 thread 4980952563; see
+    // hasCanonicalResourceAnnotation).
+    if (hasCanonicalResourceAnnotation(file, annotations)
         && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
       String name = defaultName;
       if (setterMethod && name.startsWith("set") && name.length() > 3) {
@@ -179,7 +194,7 @@ static List<Parameter> parameters(SourceFile file, String source) {
     for (String raw : splitArguments(source)) {
       List<String> qualifiers = qualifierNames(file, raw);
       String cleaned = maskAnnotationArguments(stripComments(raw))
-          .replaceAll("@[A-Za-z_][\\w.]*", " ").trim();
+          .replaceAll(STRIP_ANNOTATION_NAME, " ").trim();
       cleaned = cleaned.replaceAll("\\b(final|volatile|transient)\\b", "").trim();
       // CR-5 boundary shape: whitespace inside/around array brackets
       // (`String args []`, `int grid[ ]`) collapses to the tight form
@@ -243,9 +258,15 @@ static List<Parameter> parameters(SourceFile file, String source) {
         return local;
       }
     }
-    List<String> declared = allDeclaredTypeNames();
+    // CR-2 (PLAN-342 §9): the joins map is the single enumeration —
+    // the candidate list derives from its key set, so candidate/join
+    // divergence is structurally impossible and the order matches
+    // allDeclaredTypeNames()'s distinct() first-occurrence order.
+    Map<String, Set<Integer>> nestingJoins = declaredNestingJoins();
+    List<String> declared = List.copyOf(nestingJoins.keySet());
     return normalized.contains(".")
-        ? qualifiedDeclaredTypeCandidates(normalized, sourceFile, declared)
+        ? qualifiedDeclaredTypeCandidates(
+            normalized, sourceFile, declared, nestingJoins)
         : nestedDeclaredTypeCandidates(normalized, sourceFile, siteOffset, declared);
   }
 }

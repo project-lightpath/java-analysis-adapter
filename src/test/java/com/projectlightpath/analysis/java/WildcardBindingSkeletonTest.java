@@ -1,0 +1,825 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteConsumes;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRoutePaths;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteProduces;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.quarkusRoutes;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routeAbstentionCode;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Issue #316 — the T-1 acceptance cells of the wildcard adjudication
+ * skeleton (PLAN-316 §5): the abstention guard pinned through the
+ * DURABLY-UNKNOWN malformed-import fixture (R18-5 — the cell survives
+ * the later tiers because no rung can ever resolve a malformed
+ * import); the single-type-import pair (canonical ⇒ trusted /
+ * non-canonical ⇒ shadowed, no marker); the entry-gate UNKNOWN poison
+ * wiring (an entry-gate abstention degrades every definite exit and
+ * its reason rides the fact-level {@code
+ * javacRouteAbstentionDiagnostics} slot); the leak-under-wildcard
+ * flips across all four route arms; the marker riding the AFFECTED
+ * fact's evidence (callee-scoped, never a global findFirst).
+ *
+ * <p>The fixtures follow the #288 R18-5 specification shape: the
+ * qualified canonical class {@code @jakarta.ws.rs.Path("/api")} keeps
+ * the route alive while only the wildcard-bound method value varies.
+ * Three non-compilable SHAPES appear across seven fixtures (the
+ * malformed static import, the distinct duplicate pair, the
+ * top-level-namesake×import conflict) — the harness must scan
+ * textually past each compile error (the main-tree axis-9 class-cell
+ * precedent).
+ */
+final class WildcardBindingSkeletonTest {
+
+  @TempDir
+  Path temp;
+
+  private static final String CALLEE = "demo.Usage#h";
+
+  /** The standard wildcard-route fixture: /api class, /items method. */
+  private String usage(String imports) {
+    return "package demo;\n"
+        + imports
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n";
+  }
+
+  /** A member annotation namesake declared inside Usage. */
+  private String usageWithMemberNamesake(String imports) {
+    return "package demo;\n"
+        + imports
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  public @interface Path { String value() default \"\"; }\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n";
+  }
+
+  /** A top-level annotation namesake in the same compilation unit. */
+  private String usageWithTopLevelNamesake(String imports) {
+    return "package demo;\n"
+        + imports
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n"
+        + "@interface Path { String value() default \"\"; }\n";
+  }
+
+  private Path root(String name) {
+    return temp.resolve(name + "/src/main/java");
+  }
+
+  /**
+   * The seam-level verdict for one fixture root (CodeRabbit round on
+   * PR #329): the direct {@code adjudicate} call beside the route
+   * observables — pins the trichotomy itself, not only its route
+   * behavior. The raw block is the whole file source (the entry
+   * gate's occurrence scan is textual); the site is method-shaped
+   * (headerScoped=false, the occurrence owner).
+   */
+  private WildcardBindingResolution.Verdict seamVerdict(Path fixtureRoot)
+      throws IOException {
+    Path repository = fixtureRoot.getParent().getParent();
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("k316-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-316-seam")
+        .javaRelease(21)
+        .repositoryRoot(repository)
+        .applicationClasses(repository.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, "demo.Usage", file.source(), false, false, null),
+        "Path", AnnotationSurfaceRegistry.canonicalSet(row)).verdict();
+  }
+
+  /**
+   * The javacRouteAbstentionDiagnostics payload on one callee's route
+   * facts ("" when absent) — the T-1 reason channel.
+   */
+  private static String routeDiagnostics(SemanticCallFacts facts, String callee) {
+    return AnnotationSurfaceMatrixSupport.routes(facts, callee).stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
+        .findFirst().orElse("");
+  }
+
+  /**
+   * The javacRouteAbstentionMember identity on one callee's route facts
+   * ("" when absent) — the class-first identity pin (CodeRabbit round
+   * 4 on PR #329: a method-first flip would keep the code and the
+   * reasons but move the member).
+   */
+  private static String routeAbstentionMember(SemanticCallFacts facts, String callee) {
+    return AnnotationSurfaceMatrixSupport.routes(facts, callee).stream()
+        .flatMap(item -> item.evidence().stream())
+        .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionMember"))
+        .map(evidence -> evidence.attributes().get("javacRouteAbstentionMember"))
+        .findFirst().orElse("");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 1 — the abstention guard, pinned through the DURABLY-UNKNOWN
+  // fixture (the R18-5 malformed single-static import): the site is
+  // error-typed forever (no rung resolves a malformed import), so the
+  // wildcard-bound value NEVER mints a trusted route and the exact
+  // reason rides the fact-level diagnostics slot. Never a throw.
+  // ------------------------------------------------------------------
+
+  @Test
+  void malformedStaticImportAbstainsWithReason() throws IOException {
+    Path root = root("malformed-static-import");
+    write(root, "demo/Usage.java",
+        usage("import static Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the abstention guard never trusts the wildcard-bound value");
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"),
+        "the exact reason reaches the fact-level slot; facts: "
+            + AnnotationSurfaceMatrixSupport.routes(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 2 — the single-type-import entry-gate arm (JLS 6.4.1's
+  // strongest import rung), each fixture carrying the wildcard import
+  // BESIDE the single-type import so the arm is discriminating. These
+  // are GREEN regression pins on main (PLAN-316 §5): they pin the arm
+  // against a wrong ladder, not against main.
+  // ------------------------------------------------------------------
+
+  @Test
+  void canonicalSingleTypeImportProvesTrusted() throws IOException {
+    Path root = root("canonical-single-type");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the canonical import binds the site — PROVEN, no marker");
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+    // The seam-level pin (CodeRabbit round on PR #329): the trichotomy
+    // itself, beside the route observable.
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the seam returns PROVEN_CANONICAL for the canonical single-type import");
+  }
+
+  @Test
+  void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
+    Path root = root("noncanonical-single-type");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the non-canonical import binds the site — SHADOWED, no marker");
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+    assertEquals(WildcardBindingResolution.Verdict.SHADOWED,
+        seamVerdict(root),
+        "the seam returns SHADOWED for the non-canonical single-type import");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3 — the poison wiring: an entry-gate UNKNOWN reaches the
+  // fact-level slot with the exact reason, degrading the definite
+  // SHADOWED exit (the cell-2b control carries no marker).
+  // ------------------------------------------------------------------
+
+  @Test
+  void entryGateUnknownPoisonsTheShadowedExit() throws IOException {
+    Path root = root("poison-shadowed");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Path;\nimport static Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the definite SHADOWED is degraded over the error-typed site");
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"),
+        "the poison reason rides the fact-level slot");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3b — the PROVEN-poisoned exit (the P-k2a conflict: a
+  // name-matching single-static-TYPE import beside a single-type
+  // import is a compile error — the abstention is DURABLE; the T-5
+  // kind gate RESOLVES the import TYPE and the merged view's conflict
+  // machinery carries the abstention). The VALUE keeps the canonical
+  // policy's canonicalSimple admission (upstream of the fold — the
+  // visibility-only contract: the marked fact keeps its textual
+  // value); the poison discriminates on the MARKER + reason (a
+  // ladder without the poison wrapper mints no marker).
+  // ------------------------------------------------------------------
+
+  @Test
+  void entryGateUnknownPoisonsTheProvenExit() throws IOException {
+    Path root = root("poison-proven");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\n"
+            + "import static other.Holder.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the definite PROVEN is degraded over the error-typed site — the"
+            + " UNKNOWN is loud, the value keeps its textual admission");
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("duplicate_single_type_import:Path"),
+        "the static-type × single-type conflict reason rides the"
+            + " fact-level slot (the T-5 kind resolution retired the"
+            + " kind-unresolved vocabulary for this shape)");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3c — the mirror-first precedence over the wildcard marker:
+  // an authoritative mirror answer (the canonical stub) resolves the
+  // binding — no marker, no wildcard reason (a GREEN regression pin:
+  // the wiring's mirror-first discipline is unchanged). The
+  // mirror-UNATTRIBUTABLE combination (a unique covering mirror that
+  // cannot answer, beside an entry-gate UNKNOWN) keeps the mirror
+  // evidence winning firstPresent, so the wildcard reason is dropped
+  // — a residual REGISTERED on parent #264 (single evidence slot per
+  // fact-arm, mirror-first; the vocabularies stay disjoint per the
+  // JavacAbstentionEvidence javadoc pins), not pinned here: the
+  // unrenderable-mirror trigger is the JVM-sensitive quoted-value
+  // machinery outside this tier's harness.
+  // ------------------------------------------------------------------
+
+  @Test
+  void mirrorAnswerBypassesTheFoldUnderEntryGateUnknown() throws IOException {
+    Path root = root("mirror-answered");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\npublic @interface Path { String value() default \"\"; }\n");
+    // The T-5 re-base (round-1 review, finding 4): the FIELD fixture
+    // resolves NON_TYPE under the kind gate and the entry-gate
+    // UNKNOWN disappears — the private member type keeps the
+    // kind-unresolved pin DURABLE (P-k6a's class).
+    write(root, "other/Consts.java",
+        "package other;\npublic class Consts {\n"
+            + "  private @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Consts.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the mirror answers the binding authoritatively — no marker");
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 3d — reason co-existence: the static-scan reason and the
+  // duplicate-import reason ride ONE list in collection order (the
+  // static scan precedes the single-type arm).
+  // ------------------------------------------------------------------
+
+  @Test
+  void duplicateAndPoisonReasonsCoexistInOrder() throws IOException {
+    Path root = root("reason-coexistence");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport javax.ws.rs.Path;\n"
+            + "import static Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    String reasons = routeDiagnostics(facts, CALLEE);
+    assertTrue(reasons.contains("malformed_static_import:Path")
+            && reasons.contains("duplicate_single_type_import:Path"),
+        "both reasons ride one list: " + reasons);
+    assertTrue(reasons.indexOf("malformed_static_import:Path")
+            < reasons.indexOf("duplicate_single_type_import:Path"),
+        "collection order preserved: " + reasons);
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 4 — the marker (and its reason) ride ONLY the AFFECTED
+  // callee's fact — callee-scoped evidence, never a global findFirst.
+  // ------------------------------------------------------------------
+
+  @Test
+  void markerAndReasonRideOnlyTheAffectedFact() throws IOException {
+    Path root = root("callee-scoped");
+    write(root, "demo/Usage.java",
+        usage("import static Path;\nimport jakarta.ws.rs.*;\n"));
+    write(root, "demo/Clean.java",
+        "package demo;\n"
+        + "@jakarta.ws.rs.Path(\"/clean\") public class Clean {\n"
+        + "  @jakarta.ws.rs.Path(\"/other\") @jakarta.ws.rs.GET public String g(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"));
+    assertRoutePaths(facts, "demo.Clean#g", List.of("/clean/other"));
+    assertEquals("", routeAbstentionCode(facts, "demo.Clean#g"),
+        "the clean callee carries neither marker nor reason");
+    assertEquals("", routeDiagnostics(facts, "demo.Clean#g"));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 5 — the boundary family for the single-static-import scan
+  // (AGENTS: probed by run, never by inspection).
+  // ------------------------------------------------------------------
+
+  @Test
+  void exactBoundaryTwoSegmentImportCollectsPrefixReason() throws IOException {
+    Path root = root("boundary-two-segment");
+    write(root, "other/Path.java", "package other;\npublic class Path {}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("static_import_kind_unresolved:other"),
+        "the minimum well-formed prefix is the exact boundary: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void whitespaceTolerantImportCollectsStrippedPrefixReason() throws IOException {
+    Path root = root("boundary-whitespace");
+    write(root, "other/Holder.java", "package other;\npublic class Holder {\n"
+        + "  public class Path {}\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other . Holder . Path ;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("static_import_kind_unresolved:other.Holder"),
+        "whitespace is legal around every dot; the captured prefix is stripped: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void commentMaskedImportCollectsNoReason() throws IOException {
+    Path root = root("boundary-comment");
+    write(root, "demo/Usage.java",
+        usage("// import static other.Holder.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the plain-wildcard abstention still fires the marker");
+    assertEquals("", routeDiagnostics(facts, CALLEE),
+        "import-like text inside comments is masked — no entry-gate reason");
+  }
+
+  @Test
+  void nonMatchingStaticImportNameCollectsNoReason() throws IOException {
+    Path root = root("boundary-nonmatching");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder { public static final Object Get = new Object(); }\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Get;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertEquals("", routeDiagnostics(facts, CALLEE),
+        "an import of a different name never enters the site's adjudication");
+  }
+
+  @Test
+  void multipleMatchingStaticImportsCollectOneReasonEach() throws IOException {
+    Path root = root("boundary-multiple");
+    // The T-5 re-base: member-free holders resolve NON_TYPE (no kind
+    // reason); a private member type keeps the kinds UNKNOWN so the
+    // one-reason-per-import pin stays live (P-k6a's class).
+    write(root, "other/Holder.java", "package other;\npublic class Holder {\n"
+        + "  private @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "third/Pkg.java", "package third;\npublic class Pkg {\n"
+        + "  private @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import static other.Holder.Path;\nimport static third.Pkg.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    String reasons = routeDiagnostics(facts, CALLEE);
+    assertTrue(reasons.contains("static_import_kind_unresolved:other.Holder")
+            && reasons.contains("static_import_kind_unresolved:third.Pkg"),
+        "one reason per matching import, both in the list: " + reasons);
+  }
+
+  @Test
+  void keywordDotStaticImportShapeCollectsMalformedReason() throws IOException {
+    Path root = root("boundary-keyword-dot");
+    write(root, "demo/Usage.java",
+        usage("import static.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // `import static.Path;` — `static` is a keyword, never a package:
+    // the legacy extractor captures the pseudo-FQN `static.Path`, the
+    // ladder's filtered view refuses it, and the widened scan collects
+    // the malformed reason — never a definite verdict over the
+    // error-typed site.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"),
+        "the keyword-dot shape reaches the reason channel: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void malformedStaticImportOfAnotherNameStillPoisons() throws IOException {
+    Path root = root("boundary-malformed-other-name");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport static Get;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The one-segment grammar error types the WHOLE compilation unit,
+    // whatever the imported name (the round-2 javac probe): the
+    // definite PROVEN over the canonical import is degraded and the
+    // reason's detail carries the imported name. The VALUE keeps the
+    // canonical policy's canonicalSimple admission.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "never a definite verdict over an error-typed compilation unit");
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Get"),
+        "the reason detail carries the imported name: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void spacedDuplicateSingleTypeImportsAbstainWithReason() throws IOException {
+    Path root = root("boundary-spaced-duplicate");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport other . Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // CodeRabbit round 2 on PR #329: the whitespace-qualified
+    // non-canonical duplicate is invisible to the shared legacy
+    // extractor — the ladder's own whitespace-tolerant type-import
+    // scan must still see the distinct pair and abstain. The VALUE
+    // keeps the canonical policy's canonicalSimple admission.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("duplicate_single_type_import:Path"),
+        "the spaced duplicate reaches the reason channel: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void keywordDotStaticImportOfAnotherNameStillPoisons() throws IOException {
+    Path root = root("boundary-keyword-dot-other-name");
+    write(root, "other/Holder.java", "package other;\npublic class Holder {}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport static.other.Holder.Get;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // CodeRabbit round 2 on PR #329: the keyword-dot shape is
+    // malformed REGARDLESS of its final name (`static` is a keyword,
+    // never a package — the whole statement is a compile error): the
+    // malformed branch fires BEFORE the name check. The VALUE keeps
+    // the canonical policy's canonicalSimple admission.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("malformed_static_import:other.Holder.Get"),
+        "the keyword-dot shape poisons whatever name it carries: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void malformedSingleTypeImportPoisonsTheProvenExit() throws IOException {
+    Path root = root("boundary-malformed-type-import");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // CodeRabbit round 4 on PR #329: a one-segment TYPE import
+    // (`import Path;` — the grammar requires a qualified name) makes
+    // the whole compilation unit error-typed, whatever the name: the
+    // arm's PROVEN over the canonical import is degraded and the
+    // malformed reason rides the slot. The VALUE keeps the canonical
+    // policy's canonicalSimple admission.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_single_type_import:Path"),
+        "the malformed type import reaches the reason channel: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void classFirstSelectionPreservesTheMethodWildcardsReasons() throws IOException {
+    Path root = root("class-first-reason-merge");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "import static other.Holder.Path;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") @Produces(\"text/csv\")\n"
+        + "public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // CodeRabbit round 4 on PR #329: the class @Produces arm's marker
+    // (empty reasons — its own adjudication names Produces, not Path)
+    // wins the class-first selection, but the METHOD arm's conflict
+    // reason must not be dropped: same-code wildcard markers merge
+    // their reason snapshots, class-first identity kept. (The T-5
+    // fold: the kind RESOLVES TYPE — the static-type × single-type
+    // conflict carries the abstention.)
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("duplicate_single_type_import:Path"),
+        "the method arm's reason survives the class-first selection: "
+            + routeDiagnostics(facts, CALLEE));
+    assertEquals("demo.Usage", routeAbstentionMember(facts, CALLEE),
+        "the class-first identity is pinned — a method-first flip would"
+            + " render the method member here: "
+            + routeAbstentionMember(facts, CALLEE));
+  }
+
+  @Test
+  void staticxNonStatementExitsShadowedViaTheArm() throws IOException {
+    Path root = root("boundary-staticx");
+    write(root, "staticx/y/Path.java",
+        "package staticx.y;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import staticx.y.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // `import staticx.y.Path;` is a single-TYPE import of the name (the
+    // keyword boundary keeps it out of the static scan): the arm exits
+    // SHADOWED — declined, NO marker (a GREEN regression pin: the
+    // keyword boundary and the importedTypes fallback agree with main).
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cells 6a-6d — the leak-under-wildcard flip family: a value-nested
+  // wildcard-bound simple occurrence under a wrapper annotation. Main
+  // extracts each leak today (the trust-and-mark fold); T-1 declines
+  // it with the marker (PLAN-316 §5 — the full sweep across all four
+  // route arms).
+  // ------------------------------------------------------------------
+
+  @Test
+  void wildcardLeakInClassBlockDeclines() throws IOException {
+    Path root = root("leak-class");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") @WrapPath(@Path(\"/leak\")) public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the class-arm leak declines under the T-1 abstention guard");
+  }
+
+  @Test
+  void wildcardLeakInMethodBlockDeclines() throws IOException {
+    Path root = root("leak-method");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "public @interface WrapPath {\n"
+        + "  Path value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @WrapPath(@Path(\"/leak\")) @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the method-arm leak declines under the T-1 abstention guard");
+  }
+
+  @Test
+  void wildcardMediaLeakInClassBlockDeclines() throws IOException {
+    Path root = root("leak-media-class");
+    write(root, "demo/WrapProduces.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Produces;\n"
+        + "public @interface WrapProduces {\n"
+        + "  Produces value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") @WrapProduces(@Produces(\"text/csv\"))\n"
+        + "public class Usage {\n"
+        + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRouteProduces(facts, CALLEE, List.of());
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  @Test
+  void wildcardMediaLeakInMethodBlockDeclines() throws IOException {
+    Path root = root("leak-media-method");
+    write(root, "demo/WrapConsumes.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Consumes;\n"
+        + "public @interface WrapConsumes {\n"
+        + "  Consumes value();\n"
+        + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @WrapConsumes(@Consumes(\"text/csv\")) @jakarta.ws.rs.GET public String h(String r)"
+        + " { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRouteConsumes(facts, CALLEE, List.of());
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 7 — the duplicate-import abstention: an illegal JLS 7.5.1
+  // distinct duplicate (the all-canonical jakarta+javax parity pair)
+  // never mints a definite verdict. The VALUE keeps the canonical
+  // policy's canonicalSimple admission (canonicalImport is anyMatch —
+  // upstream of the fold); the abstention discriminates on the MARKER
+  // + reason.
+  // ------------------------------------------------------------------
+
+  @Test
+  void duplicateSingleTypeImportsAbstainWithReason() throws IOException {
+    Path root = root("duplicate-single-type");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\nimport javax.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("duplicate_single_type_import:Path"),
+        "the duplicate reason rides the fact-level slot");
+  }
+
+  // ------------------------------------------------------------------
+  // Cell 8 — the import × namesake pairwise cell (AGENTS interaction
+  // law). The MEMBER half is a GREEN regression pin (main already
+  // declines it): the member shadows the single-type import (JLS
+  // 6.4.1) and the arm must never mint PROVEN over a namesake site.
+  // The TOP-LEVEL half is RED: the same-CU top-level namesake beside a
+  // single-type import of the name is a compile error (JLS 7.5.1) —
+  // the conflict reason rides the slot.
+  // ------------------------------------------------------------------
+
+  @Test
+  void memberNamesakeShadowsTheSingleTypeImport() throws IOException {
+    Path root = root("namesake-member");
+    write(root, "demo/Usage.java",
+        usageWithMemberNamesake("import jakarta.ws.rs.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the member namesake shadows the import — SHADOWED, no marker, no fabrication");
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+  }
+
+  @Test
+  void memberNamesakeWithMalformedStaticImportAbstains() throws IOException {
+    Path root = root("namesake-member-poison");
+    write(root, "demo/Usage.java",
+        usageWithMemberNamesake("import static Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The poison wrapper reaches the namesake rung's SHADOWED exit:
+    // never a definite verdict over an error-typed site.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the namesake SHADOWED is degraded over the error-typed site");
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"),
+        "the malformed-static reason rides the fact-level slot");
+  }
+
+  @Test
+  void topLevelNamesakeWithMalformedStaticImportAbstains() throws IOException {
+    Path root = root("namesake-top-level-poison");
+    write(root, "demo/Usage.java",
+        usageWithTopLevelNamesake("import static Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the namesake SHADOWED is degraded over the error-typed site");
+    assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"));
+  }
+
+  @Test
+  void memberNamesakeWithDuplicateImportsAbstainsWithReason() throws IOException {
+    Path root = root("namesake-member-duplicate");
+    write(root, "demo/Usage.java",
+        usageWithMemberNamesake("import jakarta.ws.rs.Path;\nimport javax.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The member namesake vetoes the simple occurrence at the CANONICAL
+    // policy too (the axis-5 mechanism) — the value declines; the
+    // duplicate reason is collected BEFORE the namesake rung, so the
+    // namesake site never hides it.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the duplicate reason is collected BEFORE the namesake rung — a"
+            + " namesake site never hides the duplicate");
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("duplicate_single_type_import:Path"),
+        "the duplicate reason rides the fact-level slot");
+  }
+
+  @Test
+  void topLevelNamesakeBesideSingleTypeImportAbstainsWithReason() throws IOException {
+    Path root = root("namesake-top-level");
+    write(root, "demo/Usage.java",
+        usageWithTopLevelNamesake("import jakarta.ws.rs.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The VALUE keeps the canonical policy's canonicalSimple admission
+    // (upstream of the fold); the compile-error conflict discriminates
+    // on the MARKER + reason.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("single_type_import_namesake_conflict:Path"),
+        "the import-line conflict reason rides the fact-level slot");
+  }
+
+  @Test
+  void ignoredSelfImportBesideTopLevelNamesakeShadowsUnmarked() throws IOException {
+    Path root = root("namesake-self-import");
+    write(root, "demo/Usage.java",
+        usageWithTopLevelNamesake("import demo.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // JLS 7.5.1 (CodeRabbit round 3 on PR #329): the single-type
+    // import naming the compilation unit's OWN top-level type is
+    // IGNORED (redundant, not erroneous) — the namesake governs:
+    // SHADOWED, no marker (main's observable, pinned).
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE));
+    assertEquals("", routeDiagnostics(facts, CALLEE));
+    assertEquals(WildcardBindingResolution.Verdict.SHADOWED,
+        seamVerdict(root),
+        "the seam returns SHADOWED: the ignored import leaves the view");
+  }
+
+  @Test
+  void selfImportBesideOtherImportKeepsOnlyTheConflictReason() throws IOException {
+    Path root = root("namesake-self-import-plus-other");
+    write(root, "other/Path.java",
+        "package other;\npublic @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usageWithTopLevelNamesake(
+            "import demo.Path;\nimport other.Path;\nimport jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The fresh-eyes probe receipt: the self-import filter runs
+    // upstream of the duplicate collection, so the ignored import never
+    // enters the duplicate count — the genuinely-different import
+    // keeps the conflict reason and the marker, and the duplicate
+    // reason stays absent (both outcomes are UNPROVABLE; this pins
+    // WHICH reasons ride the slot).
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
+    String reasons = routeDiagnostics(facts, CALLEE);
+    assertTrue(reasons.contains("single_type_import_namesake_conflict:Path"),
+        "the different-type import keeps the conflict: " + reasons);
+    assertTrue(!reasons.contains("duplicate_single_type_import:Path"),
+        "the ignored self-import never enters the duplicate count: " + reasons);
+  }
+}

@@ -161,6 +161,33 @@ static boolean isInterfaceType(SourceFile file, String owner) {
         .toList();
   }
 
+  /**
+   * The declared universe keyed by rendering with each rendering's
+   * TRUE nesting-join indexes (CR-2, PLAN-342 §9 — actual declaration
+   * ownership): insertion-ordered by the same enumeration as
+   * {@link #allDeclaredTypeNames()}, so a candidate list derived from
+   * the key set preserves that method's distinct() first-occurrence
+   * order. The implicit-class branch contributes EMPTY joins (P16 —
+   * the implicit class's name is not source-referenceable). A
+   * conflicting-joins collision (identical rendering from different
+   * declarations) implies the P6 binary collision — javac-impossible
+   * input — and degrades FAIL-CLOSED to empty joins: the conflicted
+   * rendering then matches verbatim only, per the abstention
+   * doctrine.
+   */
+  Map<String, Set<Integer>> declaredNestingJoins() {
+    Map<String, Set<Integer>> result = new LinkedHashMap<>();
+    for (SourceFile candidate : files()) {
+      for (TypeInfo type : typeDeclarations(candidate)) {
+        String rendering = typeContaining(candidate, type.start());
+        Set<Integer> joins = typeContainingJoins(candidate, type.start());
+        result.merge(rendering, joins, (existing, incoming) ->
+            existing.equals(incoming) ? existing : Set.of());
+      }
+    }
+    return result;
+  }
+
   List<String> nestedDeclaredTypeCandidates(
       String normalized, SourceFile sourceFile, int siteOffset, List<String> declared) {
     String owner = typeContaining(sourceFile, siteOffset);
@@ -205,16 +232,47 @@ static boolean isInterfaceType(SourceFile file, String owner) {
         : List.of();
   }
 
+  /**
+   * The same-package top-level namesake candidates for one simple name
+   * (#340 CR1, thread 4980952582). EXACT package equality: the
+   * declaring file's package must EQUAL the requesting file's package
+   * (a subpackage type — {@code p.tools.Inject} for a {@code p} bean —
+   * is NOT in scope through an on-demand import, JLS 6.4.1). Nesting
+   * derives from the DECLARATION, never from {@code $} in the qualified
+   * name (Java allows {@code $} in package and type names — a top-level
+   * type in {@code p$tools} is top-level): a declaration is top-level
+   * when its containing qualified name IS its own package-qualified
+   * name; a nested namesake ({@code p.Outer$Inject}) is not in scope
+   * for the bean and is excluded. The requesting CU's own top-level
+   * type stays in the walk (already declined by conjunct (b) upstream;
+   * compact units are missed vacuously — the k225 pin cell rides
+   * the S2b slice of the #352 split).
+   * SIBLING CONSUMER (REVIEW_340_CR1_1 finding 1):
+   * {@code declaredOwnerCandidates} → {@code resolveOwnerType} rides
+   * this predicate for simple spellings — the exact-package,
+   * top-level-only semantics are strictly more correct there too (a
+   * simple spelling resolves only to a same-package top-level type).
+   */
   List<String> samePackageTypeCandidates(String requestedName, SourceFile sourceFile) {
-    return files().stream()
-        .flatMap(file -> typeDeclarations(file).stream()
-            .map(type -> typeContaining(file, type.start())))
-        .distinct()
-        .filter(candidate -> !candidate.contains("$"))
-        .filter(candidate -> sourceFile.packageName().isBlank()
-            ? !candidate.contains(".")
-            : candidate.startsWith(sourceFile.packageName() + "."))
-        .filter(candidate -> simpleName(candidate).equals(requestedName))
-        .toList();
+    java.util.List<String> result = new java.util.ArrayList<>();
+    for (SourceFile file : files()) {
+      if (!file.packageName().equals(sourceFile.packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type : typeDeclarations(file)) {
+        String owner = typeContaining(file, type.start());
+        String expected = file.packageName().isBlank()
+            ? type.name()
+            : file.packageName() + "." + type.name();
+        if (!owner.equals(expected)) {
+          // Nested (or otherwise enclosed) — not in scope.
+          continue;
+        }
+        if (type.name().equals(requestedName)) {
+          result.add(owner);
+        }
+      }
+    }
+    return java.util.List.copyOf(result);
   }
 }

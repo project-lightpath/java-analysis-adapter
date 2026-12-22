@@ -78,6 +78,7 @@ final class FrameworkRouteScanning {
       // — a demo.Path lookalike never arms the lane, and the adapter's
       // always-mask invariant keeps @Wrap(@Path) VALUEs out of the gate.
       boolean quarkusClassPath = AnnotationSurfaceRegistry.surfaceDeclared(
+          scanner,
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE, "Path"),
           file, file.typeName(), classBlock);
@@ -192,7 +193,7 @@ final class FrameworkRouteScanning {
           .orElse(List.of());
       List<Route> collected = new ArrayList<>();
       for (String annotationName : scanner.routeAnnotations(
-          file, methodOwner, method.annotationBlock(), framework)) {
+          scanner, file, methodOwner, method.annotationBlock(), framework)) {
         collected.addAll(routesForAnnotation(new RouteAnnotationRequest(
             scanner,
             framework,
@@ -294,19 +295,27 @@ final class FrameworkRouteScanning {
                 AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
         List<String> methodPathArguments = AnnotationSurfaceRegistry
             .surfaceOccurrenceArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+                scanner, methodPathRow, file, request.methodOwner(),
+                method.annotationBlock());
         JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
-        // The trust-and-mark fold (#263 owner direction; follow-up #264):
-        // when the probe's in-file checks pass, the wildcard-bound
-        // method @Path's value is TRUSTED — the route carries the
-        // CORRECT path — and the marker below stays for the cross-file
-        // shadow residual.
+        // The ladder channel (#316, the T-1 tier of #264): the
+        // wildcard-bound method @Path routes through the adjudication
+        // seam — PROVEN trusts (the single-type-import arm at this
+        // tier; the not-yet-landed rungs stub ABSTAIN until T-6's
+        // PROVEN baseline), every other verdict keeps the canonical
+        // fallback, and the marker below fires only on UNPROVABLE.
+        // Since T-3 (#318) the landed rungs also answer definite
+        // SHADOWED (the same-package source/binary namesakes); since
+        // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,
+        // the inherited-member walk) —
+        // declined, unmarked, like every non-PROVEN verdict.
         List<String> trustedMethodPathArguments =
-            AnnotationSurfaceWildcard.trustedArguments(
-                methodPathRow, file, request.methodOwner(), method.annotationBlock());
+            AnnotationSurfaceWildcard.ladderTrustedArguments(
+                methodPathRow, scanner, file, request.methodOwner(),
+                method.annotationBlock(), method);
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -321,9 +330,9 @@ final class FrameworkRouteScanning {
         // binding correctly and needs no abstention.
         if (outcome.value().isEmpty()) {
           methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
-              AnnotationSurfaceWildcard.ambiguityEvidence(
-                  methodPathRow, file, request.methodOwner(),
-                  method.annotationBlock(), methodIdentity));
+              AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+                  methodPathRow, scanner, file, request.methodOwner(),
+                  method.annotationBlock(), methodIdentity, method));
         }
       } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
@@ -350,20 +359,23 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "consumes");
       FrameworkRouteValues.MediaValues produces =
           FrameworkRouteValues.mediaValues(question, "produces");
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, consumes.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, consumes.methodAbstention());
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, produces.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, produces.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, consumes.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, produces.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, produces.methodAbstention());
       FrameworkRouteValues.ValuesArm headers =
           FrameworkRouteValues.springClassMethodValues(question, "headers");
       FrameworkRouteValues.ValuesArm params =
           FrameworkRouteValues.springClassMethodValues(question, "params");
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, headers.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, headers.methodAbstention());
-      classSlot = FrameworkRouteValues.firstPresent(classSlot, params.classAbstention());
-      methodSlot = FrameworkRouteValues.firstPresent(methodSlot, params.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, headers.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, headers.methodAbstention());
+      classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, params.classAbstention());
+      methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, params.methodAbstention());
+      // The class-first selection keeps the class identity but unions
+      // the method slot's same-code reason snapshot (CodeRabbit round
+      // 4 on PR #329 — the wildcard-aware merge).
       JavacAbstentionEvidence abstention =
-          classSlot.present() ? classSlot : methodSlot;
+          FrameworkRouteValues.firstPresentMerged(classSlot, methodSlot);
       return routeVariants(new RouteVariantsRequest(
           scanner,
           framework,
@@ -392,6 +404,7 @@ final class FrameworkRouteScanning {
       // never marks an explicit method path).
       boolean quarkusExplicitPath = framework == AnalysisContext.Framework.QUARKUS
           && AnnotationSurfaceRegistry.surfaceDeclared(
+              scanner,
               AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
               request.file(), request.methodOwner(), method.annotationBlock());
@@ -439,7 +452,7 @@ final class FrameworkRouteScanning {
                 headers,
                 parameters,
                 scanner.routeSymbols(
-                    file, file.typeName(), methodOwner,
+                    scanner, file, file.typeName(), methodOwner,
                     classBlock, method.annotationBlock(), framework, annotationName),
                 request.valuesAbstention()));
           }

@@ -203,6 +203,31 @@ record JavacAbstentionEvidence(
    * certainty, status, limitation, and ID — the flag records that the
    * occurrence set was disproven and the true value is unreadable, it
    * never changes the fact.
+   *
+   * <p>#316/#317/#320 (the T-1/T-2/T-5 tiers of #264): the family's
+   * {@code javacRouteAbstentionDiagnostics} key also carries the
+   * wildcard-adjudication seam's collected reasons — the entry-gate
+   * vocabulary ({@code malformed_static_import} /
+   * {@code static_import_kind_unresolved} /
+   * {@code malformed_single_type_import} /
+   * {@code duplicate_single_type_import} — covering the
+   * single×single duplicate AND, since T-5 (#320), the
+   * static-type×single-type and static-type×static-type
+   * conflicts — /
+   * {@code single_type_import_namesake_conflict} — covering
+   * the static-type flavor likewise), rung 6's T-5 arm's
+   * {@code static_on_demand_supplier:<P>}, rung 5's
+   * {@code unreadable_binary_lookup:<relative>}, and the health-gate
+   * vocabulary ({@code missing_declared_root} /
+   * {@code unparsed_declared_file} / {@code unreadable_binary_input},
+   * merged at the adjudicate wrapper on every UNPROVABLE verdict).
+   * TWO load-bearing facts keep the vocabularies from ever meeting
+   * on one evidence object: the mirror evidence always carries an
+   * EMPTY diagnostics list, and every route arm keeps the
+   * mirror-first {@code firstPresent(mirror, wildcard)} ordering —
+   * so the mirror (javac/index error codes) and the ladder
+   * (entry-gate, rung-6, rung-5, and health-gate reasons)
+   * never join one list.
    */
   Map<String, String> routeAttributes() {
     return keyedAttributes("javacRouteAbstention");

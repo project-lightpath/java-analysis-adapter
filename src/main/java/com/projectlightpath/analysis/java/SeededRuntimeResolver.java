@@ -16,19 +16,17 @@ import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.graph.Exclusion;
 import org.eclipse.aether.graph.DependencyFilter;
-import org.eclipse.aether.impl.DefaultServiceLocator;
 import org.eclipse.aether.repository.LocalRepository;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResolutionException;
 import org.eclipse.aether.resolution.DependencyResult;
-import org.eclipse.aether.spi.connector.RepositoryConnectorFactory;
 import org.eclipse.aether.spi.connector.transport.TransporterFactory;
 import org.eclipse.aether.transport.file.FileTransporterFactory;
+import org.eclipse.aether.supplier.RepositorySystemSupplier;
 import org.eclipse.aether.util.artifact.JavaScopes;
 import org.eclipse.aether.util.filter.DependencyFilterUtils;
-import org.eclipse.aether.connector.basic.BasicRepositoryConnectorFactory;
 
 /**
  * Offline Maven Resolver runtime-classpath resolution over the seeded
@@ -87,73 +85,81 @@ final class SeededRuntimeResolver {
       return List.of();
     }
     RepositorySystem system = repositorySystem();
-    DefaultRepositorySystemSession session = session(system, repository);
-    ArtifactTypeRegistry registry = session.getArtifactTypeRegistry();
-    List<Dependency> roots = new ArrayList<>();
-    List<Exclusion> rootExclusions = new ArrayList<>();
-    for (MavenProjectPoms.MavenDependency dependency : dependencies) {
-      ArtifactType type = artifactType(registry, dependency);
-      // Dependency is an immutable with-style class (final; every setter
-      // returns a NEW instance) - the returned object is the one that
-      // carries the exclusions.
-      List<Exclusion> exclusions = exclusionsOf(dependency);
-      Dependency root = new Dependency(
-          artifactOf(dependency, type), dependency.scope()).setExclusions(exclusions);
-      roots.add(root);
-      rootExclusions.addAll(exclusions);
-    }
-    // CR7 (probed): root Dependency exclusions are NOT honored by the
-    // 1.9.25 collect path; a session-level ExclusionDependencySelector IS.
-    // REVIEW_244_3 R-F2 (probed): replacing the session's DEFAULT selector
-    // silently reverts scope/optional pruning and then RESOLVES optional
-    // transitives the recorded classpath never contained - so the new
-    // selector COMPOSES with the default chain's exact members
-    // (ScopeDependencySelector("test","provided") + OptionalDependencySelector
-    // are what MavenRepositorySystemUtils.newSession() installs) plus the
-    // root-exclusion filter. The union across roots overapplies exclusions
-    // ACROSS sibling roots - a bounded, loud direction (a wrongly-excluded
-    // artifact surfaces as missing_seeded_artifact, never a silent
-    // wrong-include), recorded in the D5 ledger.
-    if (!rootExclusions.isEmpty()) {
-      session.setDependencySelector(
-          new org.eclipse.aether.util.graph.selector.AndDependencySelector(
-              new org.eclipse.aether.util.graph.selector.ScopeDependencySelector(
-                  "test", "provided"),
-              new org.eclipse.aether.util.graph.selector.OptionalDependencySelector(),
-              new org.eclipse.aether.util.graph.selector.ExclusionDependencySelector(
-                  rootExclusions)));
-    }
-    CollectRequest collect = new CollectRequest(roots, List.of(), List.of());
-    DependencyRequest request = new DependencyRequest(collect,
-        DependencyFilterUtils.classpathFilter(JavaScopes.RUNTIME));
-    DependencyResult resolved;
     try {
-      resolved = system.resolveDependencies(session, request);
-    } catch (DependencyResolutionException error) {
-      throw new MavenEvidenceFailure("missing_seeded_artifact",
-          "offline Maven Resolver failed: " + error.getMessage(), error);
-    }
-    // Validation runs OUTSIDE the resolution try: an unresolved artifact is
-    // reported after the fact, never thrown from inside a guarded block
-    // (PMD ExceptionAsFlowControl).
-    Map<String, ResolvedArtifact> byArtifactPath = new HashMap<>();
-    for (ArtifactResult result : resolved.getArtifactResults()) {
-      Artifact artifact = result.getArtifact();
-      if (!result.isResolved() || artifact == null || artifact.getFile() == null) {
-        throw new MavenEvidenceFailure("missing_seeded_artifact",
-            "offline Maven Resolver returned an unresolved artifact "
-                + (artifact == null
-                    ? "(no artifact)"
-                    : artifact.getGroupId() + ":" + artifact.getArtifactId()));
+      DefaultRepositorySystemSession session = session(system, repository);
+      ArtifactTypeRegistry registry = session.getArtifactTypeRegistry();
+      List<Dependency> roots = new ArrayList<>();
+      List<Exclusion> rootExclusions = new ArrayList<>();
+      for (MavenProjectPoms.MavenDependency dependency : dependencies) {
+        ArtifactType type = artifactType(registry, dependency);
+        // Dependency is an immutable with-style class (final; every setter
+        // returns a NEW instance) - the returned object is the one that
+        // carries the exclusions.
+        List<Exclusion> exclusions = exclusionsOf(dependency);
+        Dependency root = new Dependency(
+            artifactOf(dependency, type), dependency.scope()).setExclusions(exclusions);
+        roots.add(root);
+        rootExclusions.addAll(exclusions);
       }
-      String path = artifact.getFile().toPath().toAbsolutePath().normalize().toString();
-      byArtifactPath.putIfAbsent(path, new ResolvedArtifact(
-          new Coordinate(artifact.getGroupId(), artifact.getArtifactId(),
-              artifact.getVersion(),
-              artifact.getClassifier() == null ? "" : artifact.getClassifier()),
-          artifact.getFile().toPath().toAbsolutePath().normalize()));
+      // CR7 (probed): root Dependency exclusions are NOT honored by the
+      // 1.9.25 collect path; a session-level ExclusionDependencySelector IS.
+      // REVIEW_244_3 R-F2 (probed): replacing the session's DEFAULT selector
+      // silently reverts scope/optional pruning and then RESOLVES optional
+      // transitives the recorded classpath never contained - so the new
+      // selector COMPOSES with the default chain's exact members
+      // (ScopeDependencySelector("test","provided") + OptionalDependencySelector
+      // are what MavenRepositorySystemUtils.newSession() installs) plus the
+      // root-exclusion filter. The union across roots overapplies exclusions
+      // ACROSS sibling roots - a bounded, loud direction (a wrongly-excluded
+      // artifact surfaces as missing_seeded_artifact, never a silent
+      // wrong-include), recorded in the D5 ledger.
+      if (!rootExclusions.isEmpty()) {
+        session.setDependencySelector(
+            new org.eclipse.aether.util.graph.selector.AndDependencySelector(
+                new org.eclipse.aether.util.graph.selector.ScopeDependencySelector(
+                    "test", "provided"),
+                new org.eclipse.aether.util.graph.selector.OptionalDependencySelector(),
+                new org.eclipse.aether.util.graph.selector.ExclusionDependencySelector(
+                    rootExclusions)));
+      }
+      CollectRequest collect = new CollectRequest(roots, List.of(), List.of());
+      DependencyRequest request = new DependencyRequest(collect,
+          DependencyFilterUtils.classpathFilter(JavaScopes.RUNTIME));
+      DependencyResult resolved;
+      try {
+        resolved = system.resolveDependencies(session, request);
+      } catch (DependencyResolutionException error) {
+        throw new MavenEvidenceFailure("missing_seeded_artifact",
+            "offline Maven Resolver failed: " + error.getMessage(), error);
+      }
+      // Validation runs OUTSIDE the resolution try: an unresolved artifact is
+      // reported after the fact, never thrown from inside a guarded block
+      // (PMD ExceptionAsFlowControl).
+      Map<String, ResolvedArtifact> byArtifactPath = new HashMap<>();
+      for (ArtifactResult result : resolved.getArtifactResults()) {
+        Artifact artifact = result.getArtifact();
+        if (!result.isResolved() || artifact == null || artifact.getPath() == null) {
+          throw new MavenEvidenceFailure("missing_seeded_artifact",
+              "offline Maven Resolver returned an unresolved artifact "
+                  + (artifact == null
+                      ? "(no artifact)"
+                      : artifact.getGroupId() + ":" + artifact.getArtifactId()));
+        }
+        java.nio.file.Path path =
+            artifact.getPath().toAbsolutePath().normalize();
+        byArtifactPath.putIfAbsent(path.toString(), new ResolvedArtifact(
+            new Coordinate(artifact.getGroupId(), artifact.getArtifactId(),
+                artifact.getVersion(),
+                artifact.getClassifier() == null ? "" : artifact.getClassifier()),
+            path));
+      }
+      return List.copyOf(byArtifactPath.values());
+    } finally {
+      // #328: Resolver 2.x requires explicit shutdown of the per-call
+      // RepositorySystem (its executors and named locks); the system is
+      // created per call, so it is released per call.
+      system.shutdown();
     }
-    return List.copyOf(byArtifactPath.values());
   }
 
   /** The resolver session's artifact type for the dependency - unknown
@@ -210,14 +216,19 @@ final class SeededRuntimeResolver {
   }
 
   private static RepositorySystem repositorySystem() {
-    DefaultServiceLocator locator = MavenRepositorySystemUtils.newServiceLocator();
-    locator.addService(RepositoryConnectorFactory.class, BasicRepositoryConnectorFactory.class);
-    locator.addService(TransporterFactory.class, FileTransporterFactory.class);
-    // Deliberately NO error handler: the recovered helper's handler threw
-    // from inside the resolver call graph, which the resolver machinery may
-    // surface as a generic resolution failure; the null check below keeps
-    // service-creation failures coded and fail-closed without that coupling.
-    RepositorySystem system = locator.getService(RepositorySystem.class);
+    // #328: Resolver 2.x removed the 1.x service locator; the mvn3
+    // supplier wires the Maven 3 scope-semantics component set. It is
+    // subclassed to FILE-ONLY transports: the stock supplier also
+    // registers the Apache HTTP transport, but the #244 contract is
+    // file-transport-only (probe-verified override:
+    // createTransporterFactories), so the no-HTTP guarantee stays
+    // structural, not emergent from the offline flag.
+    RepositorySystem system = new RepositorySystemSupplier() {
+      @Override
+      protected java.util.Map<String, TransporterFactory> createTransporterFactories() {
+        return java.util.Map.of("file", new FileTransporterFactory());
+      }
+    }.get();
     if (system == null) {
       throw new MavenEvidenceFailure("resolver_failed",
           "Maven Resolver RepositorySystem is unavailable");
@@ -230,10 +241,13 @@ final class SeededRuntimeResolver {
     DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
     session.setOffline(true);
     session.setIgnoreArtifactDescriptorRepositories(true);
-    session.setUpdatePolicy(RepositoryPolicy.UPDATE_POLICY_NEVER);
+    // #328: Resolver 2.x split the update policies; NEVER is pinned on
+    // BOTH so the metadata policy cannot silently sit at default.
+    session.setArtifactUpdatePolicy(RepositoryPolicy.UPDATE_POLICY_NEVER);
+    session.setMetadataUpdatePolicy(RepositoryPolicy.UPDATE_POLICY_NEVER);
     session.setChecksumPolicy(RepositoryPolicy.CHECKSUM_POLICY_FAIL);
     session.setLocalRepositoryManager(
-        system.newLocalRepositoryManager(session, new LocalRepository(repository.toFile())));
+        system.newLocalRepositoryManager(session, new LocalRepository(repository)));
     return session;
   }
 }

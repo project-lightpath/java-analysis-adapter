@@ -13071,8 +13071,9 @@ final class FrameworkEntrypointFactsTest {
    * K167 (#246 §CR5 V1 + R5-F2/R5-F5, CR 4902920333; pairs arm
    * stack-and-lane-sized per the GREEN re-shape): the repeated
    * argument-group arm must not overflow the matcher stack, and the
-   * argument alternation must be bounded ({0,63} args / {1,127}
-   * lead, R5-F1). Arms: (1) a string argument with 800 consecutive
+   * argument alternation must be bounded ({0,63} args / {1,31}
+   * lead, R5-F1; the lead tightened from {1,127} by the #300
+   * CodeRabbit PR-#325 fold — accumulated ws-join stack depth). Arms: (1) a string argument with 800 consecutive
    * "()" pairs — the analysis COMPLETES and the field MINTS through
    * the masked match. Sizing honesty (recorded, RESOLUTION-246
    * §CR5): the raw matcher's SOE boundary is ~800 pairs at CI's 1m
@@ -13088,11 +13089,11 @@ final class FrameworkEntrypointFactsTest {
    * filed sibling of this round's SOE class, pre-existing, out of
    * this issue's letter. (2) The above-cap arm (64 nested one-level
    * groups > the {0,63} bound) — the file yields ZERO facts (R5-F5:
-   * no fabricated names at all; ~1.4s by run). (3) The >127 LEAD-cap
+   * no fabricated names at all; ~1.4s by run). (3) The >31 LEAD-cap
    * ORDERING arm (impl-review round-1 F3): a field carrying 128
    * annotations with @Inject LAST still MINTS — the full-lead match
-   * fails at the {1,127} bound and a mid-pile restart re-anchors on
-   * the LAST 127-annotation window ending at @Inject; the real field
+   * fails at the {1,31} bound and a mid-pile restart re-anchors on
+   * the LAST 31-annotation window ending at @Inject; the real field
    * is found (with a truncated qualifier lead). The fail-closed
    * wording applies to inject-FIRST orderings only.
    */
@@ -13134,11 +13135,22 @@ final class FrameworkEntrypointFactsTest {
         @interface R167 { int value(); }
         """).formatted(String.join(", ", members),
         String.join(" ", declarations)));
+    // CodeRabbit PR-#325 round-6 (the resolved stack-depth thread's
+    // fixture note, sanctioned by its own instruction): the annotations
+    // were spelled `Ann1(1)` — no `@`, and the `@interface` declarations
+    // had no `value()` member — so the lead-cap arm did not verify the
+    // claimed 31-annotation restart over real annotation tokens. Real
+    // annotations now: `@Ann1(1)` with `int value() default 1;` — the
+    // DEFAULT spellings keep the member from matching the METHOD regex
+    // (the abstract `int value();` form is extracted as a spurious
+    // method and, 128-fold, crashed the proxy identity with duplicate
+    // fact IDs — the pre-existing over-approximation is receipted as a
+    // follow-up issue, not fixed here).
     StringBuilder leadPrefix = new StringBuilder();
     StringBuilder leadDecls = new StringBuilder();
     for (int i = 1; i <= 128; i++) {
-      leadPrefix.append("Ann").append(i).append("(1) ");
-      leadDecls.append("@interface Ann").append(i).append(" { }\n");
+      leadPrefix.append("@Ann").append(i).append("(1) ");
+      leadDecls.append("@interface Ann").append(i).append(" { int value() default 1; }\n");
     }
     write(root, "demo/L167.java", ("""
         package demo;
@@ -13180,10 +13192,12 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("L167#leadCapField"))
             .count(),
-        "the >127 LEAD-CAP ORDERING arm (128 annotations, @Inject "
-            + "LAST): the full-lead match fails at the {1,127} bound "
+        "the >31 LEAD-CAP ORDERING arm (128 annotations, @Inject "
+            + "LAST): the full-lead match fails at the {1,31} bound "
+            + "(#300 CodeRabbit PR-#325 fold: the lead tightened from "
+            + "{1,127} to keep accumulated ws-join stack depth bounded) "
             + "and the mid-pile restart re-anchors on the tail "
-            + "127-annotation window ending at @Inject — the real "
+            + "31-annotation window ending at @Inject — the real "
             + "field still MINTS (impl-review round-1 F3: the "
             + "fail-closed wording holds for inject-FIRST orderings "
             + "only); facts: " + injections);
@@ -13238,6 +13252,42 @@ final class FrameworkEntrypointFactsTest {
     return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
   }
 
+  /**
+   * The #301 build-failed-chain form (cell C3): an EXTRA included source
+   * root — a path that does not exist on disk trips
+   * {@code missing_source_root} (a build-failed index whose present-root
+   * members are preserved, the JavacProducerSignatureCapTest precedent).
+   * Null adds no second root: the HEALTHY CONTROL of the same shape.
+   */
+  private SemanticCallFacts analyze(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata,
+      int release,
+      Path extraRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    if (extraRoot != null) {
+      builder.sourceRoot("src/other/java", extraRoot,
+          AnalysisContext.Scope.PRODUCTION, true);
+    }
+    for (AnalysisContext.FrameworkMetadata item : metadata) {
+      builder.frameworkMetadata(item);
+    }
+    return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
+
   /** Returns the entrypoint facts for one callee identity. */
   private static List<SemanticCallFacts.Fact> entrypoints(SemanticCallFacts facts, String callee) {
     return facts.frameworkFacts().stream()
@@ -13257,6 +13307,34 @@ final class FrameworkEntrypointFactsTest {
     Path path = root.resolve(relative);
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
+  }
+
+
+  /**
+   * The producer-candidate ids of one root (the #302 D4 admit-surface
+   * probe — the k143b pattern lifted to a helper: the candidate MUST
+   * NOT FORM when the shadow declines the admit).
+   */
+  private List<String> candidateIds(Path root) {
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    return new SourceMetadataScanner(context)
+        .beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .map(candidate -> candidate.candidateId())
+        .toList();
   }
     // ------------------------------------------------------------------
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
@@ -13907,19 +13985,22 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K125 (#238 record round 10, CR-D, RED): the package-name
-   * obscuring shape — a scoped abstract base whose override lives in
-   * a child with nested `static class java { static class lang {
-   * static class String {} } }` (compilation-legal, JLS 6.5.2). In
-   * the child's file, `java.lang.String` resolves to the NESTED type
-   * (not the JDK type), so the override is a GENUINE OVERLOAD — but
-   * the child's multi-type file forces JavacMemberCorrelation to
-   * abstain, so its key stays TEXT `java.lang.String` while the base
-   * canonicalizes to CANONICAL `java.lang.String`. Before the domain
-   * tag, `declaresSignature` treated these DIFFERENT types as equal
-   * and killed the base's witness (a REAL root lost). The fix:
-   * canonical keys carry a `\u0001` tag the text path cannot
-   * produce, so a canonical-to-text comparison is never equal.
+   * K125 (#238 record round 10, CR-D, RED; amended #301 D1): the
+   * package-name obscuring shape — a scoped abstract base whose override
+   * lives in a child with nested `static class java { static class lang {
+   * static class String {} } }` (compilation-legal, JLS 6.5.2). In the
+   * child's file, `java.lang.String` resolves to the NESTED type (not
+   * the JDK type), so the override is a GENUINE OVERLOAD. Since #301's
+   * strict retry the child's multi-type file no longer forces a text
+   * key: the retry canonicalizes the obscured parameter to the index's
+   * NESTED QUALIFIED name (`demo.Child125.java.lang.String`,
+   * TypeElement.getQualifiedName erasure-first) — a CANONICAL key that
+   * is genuinely different from the base's canonical
+   * `java.lang.String`, so the overload stays distinct and BOTH
+   * registrations survive (the pre-#301 truth — the text/canonical
+   * domain split — remains as the flag-off/opt-out arm, K122). The
+   * `\\u0001` tag still guarantees a canonical-to-text comparison is
+   * never equal in the mixed-domain arms.
    */
   @Test
   void k125ObscuredKeyDomainSplitPreservesOverload() throws IOException {
@@ -13956,10 +14037,10 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.Base125#onEvt").size(),
         "the base's observer STILL REGISTERS through the child bean — "
-            + "the obscured text key no longer collides with the "
-            + "canonical key across domains (the \\u0001 tag makes "
-            + "canonical-to-text never equal); facts: "
-            + facts.frameworkFacts());
+            + "the strict retry canonicalizes the obscured parameter to "
+            + "the NESTED qualified name (a genuinely different type "
+            + "from the base's java.lang.String), so the overload stays "
+            + "distinct; facts: " + facts.frameworkFacts());
   }
 
   // ------------------------------------------------------------------
@@ -16531,4 +16612,1951 @@ final class FrameworkEntrypointFactsTest {
             + "the whitespace-qualified carrier's arguments; facts: "
             + injections);
   }
+
+  // ------------------------------------------------------------------
+  // #301 (243-B, PLAN-301 D5): the inherited member-type shadow at the
+  // shared admit decision. Cells C8-C10 (RED on main) + C13 (boundary
+  // pin). Probe receipts P2/P3 (run on main, 2026-12-17): the direct
+  // mint path admitted shadowed simple spellings pre-fix.
+  // ------------------------------------------------------------------
+
+  /**
+   * C8 (#301 D5, RED on main — probe P2): a member annotation type named
+   * {@code Observes} INHERITED from a superclass shadows the single-type
+   * import at the child's parameter-list occurrence (JLS 6.4.1: inherited
+   * member types sit above single-type imports in the 6.5 precedence
+   * order). The simple spelling binds to {@code demo.Top301a.Observes} —
+   * a lookalike — so the child bean's observer declines. The direct mint
+   * path (addMatchingMechanisms) admitted it on the occurrence scan alone
+   * at main; the inherited arm of the shared admit decision blanks it.
+   */
+  @Test
+  void inheritedObservesNamesakeDirectMintDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301a/src/main/java");
+    write(root, "demo/Top301a.java", """
+        package demo;
+        public class Top301a {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Child301a.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301a extends Top301a {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Child301a#onEvt").isEmpty(),
+        "the INHERITED member namesake shadows the import at the body "
+            + "occurrence — the simple spelling is a lookalike and the "
+            + "observer declines (JLS 6.4.1); facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C9 (#301 D5, RED on main — probe P3, the K196 per-occurrence rule):
+   * one method carries BOTH a qualified {@code @jakarta...Observes} and a
+   * shadowed simple {@code @Observes}. Blanking is PER-OCCURRENCE, never
+   * per-method: the qualified occurrence keeps the fact (certainty
+   * asserted), while a simple-only sibling method declines.
+   */
+  @Test
+  void qualifiedObservesSurvivesShadowedSimpleOccurrence() throws IOException {
+    Path root = quarkusRoot("quarkus-301b/src/main/java");
+    write(root, "demo/Top301b.java", """
+        package demo;
+        public class Top301b {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Child301b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301b extends Top301b {
+          void onEvt(@jakarta.enterprise.event.Observes String e,
+              @Observes Integer f) { }
+          void onSimpleOnly(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301b#onEvt").size(),
+        "the QUALIFIED occurrence survives the blanking — the method keeps "
+            + "its observer fact (per-occurrence, K196); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301b#onEvt").certainty(),
+        "the kept fact's certainty is asserted, never prose; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301b#onSimpleOnly").isEmpty(),
+        "the simple-only method's occurrence is blanked by the inherited "
+            + "namesake — a lookalike, no fact; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoint(facts, "demo.Child301b#onEvt").evidence().stream()
+            .filter(evidence -> evidence.kind().equals("observer_parameter_annotation"))
+            .allMatch(evidence -> evidence.symbols()
+                .equals(List.of("@jakarta.enterprise.event.Observes"))),
+        "the mixed method's evidence carries ONLY the qualified spelling "
+            + "— the shadowed simple occurrence never reaches the fact; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C10 (#301 D5, RED on main — the witness-channel arm): an abstract
+   * bean-annotated base whose simple {@code @Observes} is shadowed by a
+   * member type inherited from ITS OWN superclass contributes NO observer
+   * key — the witness declines and no inherited fact emits through the
+   * child bean — while the qualified-spelling control on the same base
+   * still witnesses.
+   */
+  @Test
+  void inheritedObservesNamesakeWitnessDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301c/src/main/java");
+    write(root, "demo/Top301c.java", """
+        package demo;
+        public class Top301c {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Mid301c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Mid301c extends Top301c {
+          void onEvt(@Observes String e) { }
+          void onQual(@jakarta.enterprise.event.Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301c extends Mid301c { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Mid301c#onEvt").isEmpty(),
+        "the base's simple @Observes is shadowed by the member type "
+            + "inherited from Top301c — no observer key, no witness, no "
+            + "inherited fact through the child bean; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Mid301c#onQual").size(),
+        "the QUALIFIED-spelling control still witnesses through the "
+            + "child bean; facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Mid301c#onQual").certainty(),
+        "the control's certainty is asserted; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C13 (#301 D5 boundary, PIN — passes at main and post-GREEN): the
+   * veto site's class-HEADER block keeps the HEADER scope — the
+   * ENCLOSING-CHAIN-ONLY inherited arm, inert for a top-level subclass —
+   * per the recorded #226-legacy ruling (InheritedSuperclassResolution:
+   * "the type's own superclass is ... not yet in scope" at
+   * class-annotation sites, JDK-4901280). A subclass whose header carries
+   * a simple {@code @Vetoed} while a member type named {@code Vetoed} is
+   * inherited from its superclass STAYS VETOED: its own observer never
+   * mints. Reddens only if the veto site's scope is flipped to BODY
+   * (mutation P11(j)) — which would blank the veto and fabricate a bean.
+   */
+  @Test
+  void inheritedNamesakeVetoedHeaderStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-301d/src/main/java");
+    write(root, "demo/Top301d.java", """
+        package demo;
+        public class Top301d {
+          public @interface Vetoed { }
+        }
+        """);
+    write(root, "demo/Child301d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Vetoed;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        @Vetoed
+        public class Child301d extends Top301d {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Child301d#onEvt").isEmpty(),
+        "the header spelling binds to the import (the inherited namesake "
+            + "is not in scope at the class-annotation site, the recorded "
+            + "#226-legacy boundary) — the veto stands and the observer "
+            + "declines; facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D1): the strict correlation retry. Cells C1-C3.
+  // Probe receipts P1/P10/P10b (run on main, 2026-12-17): the genuine
+  // override failed to suppress (base kept the extra fact) while the
+  // child abstained multi_type_file.
+  // ------------------------------------------------------------------
+
+  /**
+   * C1 (#301 D1, RED on main — probe P1, the C7vvL shape): the strict
+   * retry canonicalizes a child override whose file carries an unrelated
+   * top-level class (multi_type_file abstention from a non-build-failed
+   * index — withSilencedEvidence keeps the abstention evidence alive, so
+   * the trigger fires). The genuine override then collides
+   * canonical-to-canonical and the BASE DECLINES (the pre-tagging
+   * suppression restored); the child's own fact keeps emitting.
+   */
+  @Test
+  void strictRetryMultiTypeOverrideSuppressesBaseObserver() throws IOException {
+    Path root = quarkusRoot("quarkus-301e/src/main/java");
+    write(root, "demo/Base301e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301e {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301e extends Base301e {
+          @Override
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301e { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301e#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301e#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301e#onEvt").isEmpty(),
+        "the strict retry canonicalizes the multi-type child's override — "
+            + "the genuine collision suppresses the base's inherited "
+            + "observer; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C2 (#301 D1, RED on main — the ownerScopedMethods pin): the bijection's
+   * textual sibling list must be OWNER-SCOPED on the strict path. The
+   * child declares TWO same-arity overloads (a two-member name+arity
+   * group — the unique-group repair does NOT short-circuit, so the
+   * bijection RUNS), and an unrelated top-level type in the same file
+   * declares a third same-name same-arity method: unscoped, the sibling
+   * count (3) mismatches the group (2) and the bijection declines,
+   * leaving the child on its text keys (the extra base fact);
+   * owner-scoped, the count matches and the override canonicalizes.
+   * Mutation P11(b) — owner-scoping removed — is the differentiating
+   * receipt (reds exactly this cell).
+   */
+  @Test
+  void strictRetryOwnerScopedSiblingUndisturbed() throws IOException {
+    Path root = quarkusRoot("quarkus-301f/src/main/java");
+    write(root, "demo/Base301f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301f {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301f extends Base301f {
+          @Override
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes Integer i) { }
+        }
+        class Helper301f {
+          static void onEvt(String other) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301f#onEvt").size(),
+        "the child's own two observers ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301f#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301f#onEvt").isEmpty(),
+        "the strict retry's bijection runs on the OWNER-SCOPED sibling "
+            + "list — the unrelated Helper301f.onEvt(String) does not "
+            + "break it, the override canonicalizes, and the base "
+            + "declines; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C2b (#301 D1, RED on main — the K116 flavor under multi-type): the
+   * strict retry canonicalizes a RESPELLED override
+   * ({@code @Observes java.lang.String}) in a multi-type child file; the
+   * canonical erasure collides with the base's canonical key (the K116
+   * rule) and the base declines. This is also the HEALTHY CONTROL of the
+   * build-failed chain (C3): the same shape under a build-failed index
+   * keeps the extra fact there.
+   */
+  @Test
+  void strictRetryRespelledOverrideCollides() throws IOException {
+    // #301 CR round 1 (thread 4972623838): the respelled spellings keep
+    // distinct TEXT keys under the flag-off opt-out, so this cell pins
+    // the INDEX-ARMED partition only — K122's dedicated class owns the
+    // opt-out arm (the K116 precedent guard).
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-301g/src/main/java");
+    write(root, "demo/Base301g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301g {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301g extends Base301g {
+          @Override
+          void onEvt(@Observes java.lang.String e) { }
+        }
+        class Helper301g { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301g#onEvt").size(),
+        "the child's own respelled override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301g#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301g#onEvt").isEmpty(),
+        "the strict retry canonicalizes the respelled override — the "
+            + "erasure collision suppresses the base; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C3 (#301 D1, the build-failed chain pin): under a BUILD-FAILED index
+   * (a missing second included source root — the
+   * JavacProducerSignatureCapTest precedent — the present root's members
+   * are preserved) withSilencedEvidence converts the child's
+   * multi_type_file abstention to EMPTY, so the retry's trigger can
+   * never fire: both keys stay TEXT, the respelled texts do not collide,
+   * and the base KEEPS its extra fact (POSSIBLE — never a false
+   * DEFINITE). The HEALTHY CONTROL (the same files, both roots present)
+   * suppresses via C2b's shape. Probe-verified direction (P10/P10b, run
+   * 2026-12-17: the build-failed shape's child evidence carries NO
+   * javacAbstention attribute; the healthy control's carries
+   * {@code multi_type_file}).
+   */
+  @Test
+  void strictRetryBuildFailedNeverFires() throws IOException {
+    // #301 CR round 1 (thread 4972623838): the healthy control is
+    // index-armed (K122's class owns the opt-out arm); the build-failed
+    // arm passes flag-off but shares the guard — coverage receipted in
+    // PLAN-301 §8 F3.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-301h/src/main/java");
+    write(root, "demo/Base301h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301h {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301h extends Base301h {
+          @Override
+          void onEvt(@Observes java.lang.String e) { }
+        }
+        class Helper301h { }
+        """);
+
+    SemanticCallFacts buildFailed = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER, 21, temp.resolve("301h-absent/java"));
+    assertEquals(1, entrypoints(buildFailed, "demo.Child301h#onEvt").size(),
+        "the child's own override still rides the direct arm under the "
+            + "build-failed partial index; facts: "
+            + buildFailed.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(buildFailed, "demo.Child301h#onEvt").certainty(),
+        "the retained build-failed child fact's certainty is asserted; "
+            + "facts: " + buildFailed.frameworkFacts());
+    assertEquals(1, entrypoints(buildFailed, "demo.Base301h#onEvt").size(),
+        "BUILD-FAILED: withSilencedEvidence strips the multi_type_file "
+            + "abstention — the retry trigger structurally cannot fire, "
+            + "both keys stay text, and the base KEEPS its extra fact; "
+            + "facts: " + buildFailed.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(buildFailed, "demo.Base301h#onEvt").certainty(),
+        "the kept extra fact is POSSIBLE, never a false DEFINITE; facts: "
+            + buildFailed.frameworkFacts());
+
+    SemanticCallFacts healthy = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER, 21, null);
+    assertTrue(entrypoints(healthy, "demo.Base301h#onEvt").isEmpty(),
+        "HEALTHY CONTROL: the same shape with both roots present "
+            + "suppresses via the strict retry (C2b's shape); facts: "
+            + healthy.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D2, thread 4950954466): the comment-corrupted
+  // identity recovery. Cells C4/C4b — both RED between D1 and D2
+  // (the strict retry canonicalizes one side; the comment blocks the
+  // other's correlation BEFORE the retry, leaving a mixed-domain
+  // pair whose suppression the recovery restores position-proven).
+  // ------------------------------------------------------------------
+
+  /**
+   * C4 (#301 D2, the routed thread 4950954466's NEW fixture arm): the
+   * BASE file is multi-type (an unrelated top-level class — the
+   * retry-on-BASE path is pinned by this arm), so post-D1 the base
+   * canonicalizes through the strict retry while the cross-file
+   * child's {@code /* note *\/} comment still blocks its correlation
+   * BEFORE the retry (the comment guard fires first). The IDENTITY
+   * RECOVERY closes it: the child's member is proven by (file, owner,
+   * name, kind, declaration-window position) — independent of the
+   * comment-sensitive parameter split, never a bare cross-file text
+   * comparison — so its canonical key collides with the base's and
+   * the override suppresses. The certainty clause is an ASSERTION.
+   */
+  @Test
+  void commentCorruptedOverrideSuppressesCrossFile() throws IOException {
+    Path root = quarkusRoot("quarkus-301i/src/main/java");
+    write(root, "demo/Base301i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301i {
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301i { }
+        """);
+    write(root, "demo/Child301i.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301i extends Base301i {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301i#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301i#onEvt").certainty(),
+        "the child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301i#onEvt").isEmpty(),
+        "the base strict-retries to a canonical key and the child's "
+            + "member identity is recovered position-proven (file, owner, "
+            + "name, kind, window — never cross-file text) — the genuine "
+            + "override suppresses the base's inherited observer; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C4b (#301 D2, the thread's ORIGINAL arm): the helper sits in the
+   * CHILD file alongside the comment-corrupted override — the child
+   * abstains {@code comment_corrupted_parameters} (the comment guard
+   * fires before the multi-type guard), the base file is single-type
+   * and canonicalizes standardly. Same recovery, same suppression.
+   */
+  @Test
+  void commentCorruptedChildMultiTypeFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301j/src/main/java");
+    write(root, "demo/Base301j.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301j {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301j.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301j extends Base301j {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+        }
+        class Helper301j { }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301j#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301j#onEvt").certainty(),
+        "the retained child fact's certainty is asserted (never a false "
+            + "DEFINITE); facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301j#onEvt").isEmpty(),
+        "the comment-corrupted child's member identity is recovered "
+            + "position-proven and the override suppresses the base; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D3): the same-CU mixed-domain text-twin guards.
+  // Cells C5/C6 (RED between D1/D2 and D3) + C7 (the cross-file
+  // boundary pin). The guards fire only when one side's correlation
+  // declines for a cause NEITHER the strict retry NOR the identity
+  // recovery fixes (a type-parameter overload bijection abstention)
+  // — same compilation unit only, both mirror directions; the
+  // accepted intra-CU namesake over-suppression residual is
+  // documented in the guards' javadoc (decline-direction, unpinned).
+  // ------------------------------------------------------------------
+
+  /**
+   * C5 (#301 D3, base-side guard): ONE multi-type compilation unit —
+   * the base strict-retries to a CANONICAL key while the child's
+   * correlation declines in the overload bijection (a class type
+   * parameter on the mirror overload, {@code onEvt(T)} — the
+   * bijection abstains and BOTH child methods keep TEXT keys). The
+   * BASE-SIDE twin guard suppresses: the base's canonical key's TEXT
+   * twin (rendered by the ONE shared {@code textSignatureKey}) is
+   * among the child's declared text keys, same CU.
+   */
+  @Test
+  void baseSideTextTwinSameFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301k/src/main/java");
+    write(root, "demo/Base301k.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301k {
+          void onEvt(@Observes String e) { }
+        }
+        @ApplicationScoped
+        class Child301k<T> extends Base301k {
+          @Override
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301k#onEvt").size(),
+        "the child's own two observers (the genuine override and the "
+            + "type-parameter overload) ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301k#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301k#onEvt").isEmpty(),
+        "same-CU mixed domain: the base's canonical key's TEXT twin is "
+            + "declared by the child (the bijection-abstaining override "
+            + "kept its text key) — the base-side twin guard suppresses; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * C6 (#301 D3, child-side mirror): the SAME multi-type CU with the
+   * overload pair on the BASE — both base keys stay TEXT (the
+   * bijection abstains on the type parameter) while the child's clean
+   * override canonicalizes. The CHILD-SIDE twin guard suppresses the
+   * colliding base key (the child's canonical key's text twin equals
+   * it), and the base's OTHER key — the type-parameter observer the
+   * child does not declare — stays witnessed: exactly ONE base fact.
+   */
+  @Test
+  void childSideTextTwinSameFileSuppresses() throws IOException {
+    Path root = quarkusRoot("quarkus-301l/src/main/java");
+    write(root, "demo/Base301l.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301l<T> {
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        @ApplicationScoped
+        class Child301l extends Base301l<String> {
+          @Override
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301l#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301l#onEvt").certainty(),
+        "the retained child fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301l#onEvt").size(),
+        "same-CU mixed domain, child-side mirror: the colliding base key "
+            + "is suppressed via the child's canonical key's text twin, "
+            + "while the base's type-parameter observer — genuinely not "
+            + "declared by the child — stays witnessed (exactly ONE base "
+            + "fact); facts: " + facts.frameworkFacts());
+    // #301 CR round 5 (thread 4973352827): BOTH base overloads share the
+    // callee — the retained fact's DECLARATION LINE proves it is the
+    // onEvt(T) overload (line 7), not the suppressed onEvt(String).
+    assertEquals(7,
+        entrypoint(facts, "demo.Base301l#onEvt").evidence().get(0).line(),
+        "the retained base fact is the type-parameter overload (line 7), "
+            + "not the suppressed String overload (line 6); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301l#onEvt").certainty(),
+        "the kept base fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C7 (#301 D3, the cross-file boundary pin — mutation P11(f) is the
+   * differentiating receipt): the C5 shape across FILES — base file
+   * single-type (canonical key), child's own file with the
+   * bijection-abstaining overload pair (text keys). The twin guards
+   * are SAME-CU-ONLY: a cross-file text twin NEVER suppresses (a
+   * same-spelled parameter can bind a different type in another
+   * compilation unit — the K163 hazard), so the base KEEPS its extra
+   * fact at POSSIBLE — the bounded residual, narrowed by D2 to
+   * non-comment abstentions. Never a false DEFINITE.
+   */
+  @Test
+  void textTwinCrossFileNeverSuppresses() throws IOException {
+    // #301 CR round 1 (thread 4972623838): under the flag-off opt-out
+    // the identical spellings' text keys suppress — the retained-fact
+    // expectation is the INDEX-ARMED partition (the K116 guard; K122's
+    // class owns the opt-out arm).
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-301m/src/main/java");
+    write(root, "demo/Base301m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301m {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301m.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301m<T> extends Base301m {
+          @Override
+          void onEvt(@Observes String e) { }
+          void onEvt(@Observes T t) { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301m#onEvt").size(),
+        "the child's own two observers ride the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301m#onEvt").stream()
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301m#onEvt").size(),
+        "CROSS-FILE mixed domain: the twin guards never fire across "
+            + "compilation units — the base keeps its extra fact (the "
+            + "bounded residual, decline-safe direction); facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301m#onEvt").certainty(),
+        "the kept extra fact is POSSIBLE, never a false DEFINITE; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D6, thread 4923679865's observer-side sibling —
+  // the DEFAULT disposition): the inactive-child boundary. Probe
+  // receipt P4 (run on main, 2026-12-17): an inactive child still
+  // witnessed the base's observer keys.
+  // ------------------------------------------------------------------
+
+  /**
+   * C11 (#301 D6, RED on main — probe P4): a child whose candidate
+   * row is {@code active=false} contributes NO witness — the base's
+   * inherited observer does not emit through an inactive bean (the
+   * DROP choice, mirroring the injection channel's ruling 4925229439;
+   * fail-open on absent rows, null-active rows, and active rows).
+   * The kept-fact controls assert certainty where a fact survives.
+   */
+  @Test
+  void inactiveChildDoesNotWitnessObserverKeys() throws IOException {
+    Path root = quarkusRoot("quarkus-301n/src/main/java");
+    write(root, "demo/Base301n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301n {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301n extends Base301n { }
+        """);
+
+    // Each arm analyzes ONCE (the messages reuse the local — the
+    // fresh-eyes cost finding: an eager message re-ran the whole
+    // javac-compiling analysis per assertion).
+    SemanticCallFacts inactive =
+        analyzeWithCandidate(root, "c-inactive", Boolean.FALSE);
+    assertTrue(entrypoints(inactive, "demo.Base301n#onEvt").isEmpty(),
+        "an INACTIVE child contributes no witness — the base's observer "
+            + "does not emit through a bean the container will not "
+            + "create (DROP, never POSSIBLE-retention); facts: "
+            + inactive.frameworkFacts());
+
+    SemanticCallFacts active =
+        analyzeWithCandidate(root, "c-active", Boolean.TRUE);
+    assertEquals(1, entrypoints(active, "demo.Base301n#onEvt").size(),
+        "an ACTIVE child still witnesses; facts: " + active.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(active, "demo.Base301n#onEvt").certainty(),
+        "the kept fact's certainty is asserted; facts: "
+            + active.frameworkFacts());
+
+    SemanticCallFacts nullActive = analyzeWithCandidate(root, "c-null", null);
+    assertEquals(1, entrypoints(nullActive, "demo.Base301n#onEvt").size(),
+        "a NULL-active row fails OPEN — the witness stays; facts: "
+            + nullActive.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(nullActive, "demo.Base301n#onEvt").certainty(),
+        "the retained null-active fact's certainty is asserted; facts: "
+            + nullActive.frameworkFacts());
+
+    SemanticCallFacts noRow = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(noRow, "demo.Base301n#onEvt").size(),
+        "NO row fails OPEN — the witness stays (the standing no-row "
+            + "cells' semantics); facts: " + noRow.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(noRow, "demo.Base301n#onEvt").certainty(),
+        "the retained no-row fact's certainty is asserted — repairing "
+            + "the javadoc's kept-fact-controls promise; facts: "
+            + noRow.frameworkFacts());
+  }
+
+  /**
+   * The #301 D6 harness form: one candidate row for the child type
+   * with a controllable {@code active} value (null omits the value).
+   */
+  private SemanticCallFacts analyzeWithCandidate(
+      Path sourceRoot, String candidateId, Boolean active) {
+    return analyzeWithCandidates(sourceRoot, List.of(
+        new AnalysisContext.BindingCandidateMetadata(
+            candidateId, "demo.Child301n", List.of(), List.of(), "class",
+            null, null, null, List.of(), List.of(), active, false, false,
+            "src/main/java/demo/Child301n.java", null)));
+  }
+
+  /** One candidate row for the #301 D6/CR-round-1 arms. */
+  private static AnalysisContext.BindingCandidateMetadata candidate(
+      String candidateType, Boolean active) {
+    return new AnalysisContext.BindingCandidateMetadata(
+        "c-" + candidateType + "-" + active, candidateType, List.of(),
+        List.of(), "class", null, null, null, List.of(), List.of(), active,
+        false, false, "src/main/java", null);
+  }
+
+  /** The #301 CR-round-1 harness form: an arbitrary candidate-row set. */
+  private SemanticCallFacts analyzeWithCandidates(
+      Path sourceRoot, List<AnalysisContext.BindingCandidateMetadata> rows) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkBindingMetadata(new AnalysisContext.FrameworkBindingMetadata(
+            "0.1.0", rows, List.of(), List.of()));
+    builder.frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+        "quarkus-cdi-observer-annotations", "source_annotations",
+        AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new JavaAnalysisAdapter().analyze(builder.build(), AnalysisGraph.empty());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (PLAN-301 D7): the scan-locality PIN (not RED — the property
+  // holds at main; a fresh RED cell is impossible for behavior main
+  // already has, the no-RED rationale receipted in the plan and PR
+  // body). Mutation P11's runs are the differentiating receipts.
+  // ------------------------------------------------------------------
+
+  /**
+   * C12 (#301 D7, PIN): two contexts in ONE JVM REUSING the same base
+   * type name — scan-1 has the witnessing child shape (emits); scan-2
+   * declares only the same-named base with NO child. A witness leaked
+   * across scans (stale static state) would emit a phantom base fact
+   * in scan-2 (disjoint type names would hide the leak — the names are
+   * deliberately reused). All persistent state in the channel is
+   * WeakHashMap-keyed by the index/scanner instance
+   * (JavacMemberGroupIndex; JavacSourceSymbolIndex.of) and the child
+   * index is a scan-local — no @Isolated needed.
+   */
+  @Test
+  void witnessScanIsScanLocal() throws IOException {
+    Path first = quarkusRoot("quarkus-301p1/src/main/java");
+    write(first, "demo/Base301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301p {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(first, "demo/Child301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301p extends Base301p { }
+        """);
+    Path second = quarkusRoot("quarkus-301p2/src/main/java");
+    write(second, "demo/Base301p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301p {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+
+    SemanticCallFacts one = analyze(AnalysisContext.Framework.QUARKUS, first,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(one, "demo.Base301p#onEvt").size(),
+        "scan-1 STILL EMITS (a globally-broken state would pass the "
+            + "zero assertion trivially); facts: " + one.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(one, "demo.Base301p#onEvt").certainty(),
+        "the retained scan-1 fact's certainty is asserted; facts: "
+            + one.frameworkFacts());
+    SemanticCallFacts two = analyze(AnalysisContext.Framework.QUARKUS, second,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(two, "demo.Base301p#onEvt").isEmpty(),
+        "scan-2 declares only the same-named base with NO child — zero "
+            + "base facts; a leaked witness would emit here; facts: "
+            + two.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 (fresh-eyes review finding 2, the AGENTS "close the remaining
+  // cells in the same change" rule): the two D5 equivalence-class
+  // cells the new classifications opened.
+  // ------------------------------------------------------------------
+
+  /**
+   * C14 (#301 D5, the nested canonicalPathDeclared HEADER arm): a
+   * NESTED type's class-header simple {@code @Path} is shadowed by a
+   * member type its ENCLOSING type INHERITS (JLS 6.3/6.4.1: the
+   * enclosing type's inherited members are in scope at the nested
+   * header; the nested type's own superclass is not — JDK-4901280).
+   * The HEADER scope's chain-only arm blanks the spelling, the nested
+   * type is not a REST resource, and its {@code @Inject} member never
+   * injects. At main the cross-file inherited namesake was invisible
+   * (the recorded PLAN-246 §B admit-direction residual) and the
+   * injection minted — this cell pins the closing decline.
+   */
+  @Test
+  void nestedHeaderInheritedPathNamesakeDeclinesInjection() throws IOException {
+    Path root = quarkusRoot("quarkus-301q/src/main/java");
+    write(root, "demo/Top301q.java", """
+        package demo;
+        public class Top301q {
+          public @interface Path { String value(); }
+        }
+        """);
+    write(root, "demo/Enclosing301q.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.ws.rs.Path;
+        public class Enclosing301q extends Top301q {
+          @Path("/nested")
+          public static class Nested301q {
+            @Inject String field;
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertTrue(injections.stream()
+            .noneMatch(item -> item.caller().contains("Nested301q")),
+        "the nested header's simple @Path binds to the member type the "
+            + "ENCLOSING type inherits (the chain-only HEADER arm) — the "
+            + "nested class is not a REST resource and its @Inject "
+            + "member never injects; injections: " + injections);
+  }
+
+  /**
+   * C15 (#301 D5, the BODY arm through a REAL $-enclosing chain): a
+   * method inside a NESTED bean whose ENCLOSING type inherits a member
+   * {@code Observes} namesake — the BODY arm's IncludingSelf walk
+   * consults the enclosing chain (JLS 6.3: the enclosing type's
+   * inherited members are in scope throughout the nested body), so the
+   * simple spelling is a lookalike and the observer declines. Every
+   * other BODY cell uses a top-level owner; this one exercises the
+   * chain loop.
+   */
+  @Test
+  void enclosingChainInheritedObservesNamesakeDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-301r/src/main/java");
+    write(root, "demo/Top301r.java", """
+        package demo;
+        public class Top301r {
+          public @interface Observes { }
+        }
+        """);
+    write(root, "demo/Holder301r.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Holder301r extends Top301r {
+          @ApplicationScoped
+          static class Inner301r {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "demo.Holder301r$Inner301r#onEvt").isEmpty(),
+        "the enclosing type's INHERITED member namesake shadows the "
+            + "import at the nested body occurrence (the IncludingSelf "
+            + "chain walk) — the simple spelling is a lookalike and the "
+            + "observer declines; facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 1 (PLAN-301 §8): F1's ambiguity cells (P17)
+  // and F2's positional-enclosure cell (P18a).
+  // ------------------------------------------------------------------
+
+  /**
+   * P17 (#301 CR round 1, thread 4972623824 — F1): the inactive-row
+   * matcher's ambiguity policy. (a) An UNQUALIFIED {@code active=false}
+   * row matching TWO same-simple-name children in different packages
+   * deactivates NEITHER (abstain-on-ambiguity, the bot's requirement —
+   * RED pre-fix: the row deactivated both). (b) A QUALIFIED row drops
+   * exactly its child. (c) An unqualified row with ONE matching type
+   * keeps today's drop. (d) The mixed-row pin: an ACTIVE row vetoes
+   * regardless of its own ambiguity (the narrowed policy — active
+   * children unchanged).
+   */
+  @Test
+  void ambiguousInactiveRowMatchesNothing() throws IOException {
+    Path both = quarkusRoot("quarkus-301s/src/main/java");
+    write(both, "a/BaseA301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class BaseA301s {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(both, "a/BaseB301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class BaseB301s {
+          void onEvt(@Observes Integer i) { }
+        }
+        """);
+    write(both, "a/Child301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends BaseA301s { }
+        """);
+    write(both, "b/Child301s.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends a.BaseB301s { }
+        """);
+
+    // (a) TWO SEPARATELY OBSERVABLE base keys — the assertion proves
+    // BOTH children stay witnessed, not "at least one". A policy that
+    // ignored every ambiguous row would drop both and redden here.
+    SemanticCallFacts ambiguous =
+        analyzeWithCandidates(both, List.of(candidate("Child301s", Boolean.FALSE)));
+    assertEquals(1, entrypoints(ambiguous, "a.BaseA301s#onEvt").size(),
+        "(a) the unqualified FALSE row matches BOTH same-simple-name "
+            + "children — an ambiguous row deactivates NEITHER (abstain "
+            + "on ambiguity): the A witness survives; facts: "
+            + ambiguous.frameworkFacts());
+    assertEquals(1, entrypoints(ambiguous, "a.BaseB301s#onEvt").size(),
+        "(a) ...and the B witness survives too — BOTH, not 'at least "
+            + "one'; facts: " + ambiguous.frameworkFacts());
+    assertTrue(ambiguous.frameworkFacts().stream()
+            .filter(item -> item.callee().equals("a.BaseA301s#onEvt")
+                || item.callee().equals("a.BaseB301s#onEvt"))
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained facts' certainty is asserted; facts: "
+            + ambiguous.frameworkFacts());
+
+    // (d) THE MIXED ARM on the SAME two-child scan: the qualified FALSE
+    // row targets a.Child301s; the unqualified TRUE row is AMBIGUOUS
+    // (matches both). The narrowed policy keeps the ACTIVE veto
+    // ambiguity-blind, so a.Child301s STAYS witnessed — a blanket
+    // ignore-all-ambiguous-rows policy would drop it to 0 and redden
+    // exactly this assertion.
+    SemanticCallFacts mixed = analyzeWithCandidates(both, List.of(
+        candidate("a.Child301s", Boolean.FALSE),
+        candidate("Child301s", Boolean.TRUE)));
+    assertEquals(1, entrypoints(mixed, "a.BaseA301s#onEvt").size(),
+        "(d) the AMBIGUOUS ACTIVE row still vetoes — the qualified "
+            + "FALSE row's target keeps its witness (active children "
+            + "unchanged, the narrowed rule); facts: "
+            + mixed.frameworkFacts());
+    assertEquals(1, entrypoints(mixed, "a.BaseB301s#onEvt").size(),
+        "(d) the B child stays witnessed too; facts: "
+            + mixed.frameworkFacts());
+    assertTrue(mixed.frameworkFacts().stream()
+            .filter(item -> item.callee().equals("a.BaseA301s#onEvt")
+                || item.callee().equals("a.BaseB301s#onEvt"))
+            .allMatch(item -> item.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "(d) the retained base facts' certainty is asserted; facts: "
+            + mixed.frameworkFacts());
+
+    Path one = quarkusRoot("quarkus-301s1/src/main/java");
+    write(one, "a/Base301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301s {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(one, "a/Child301s.java", """
+        package a;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Child301s extends Base301s { }
+        """);
+
+    SemanticCallFacts qualified =
+        analyzeWithCandidates(one, List.of(candidate("a.Child301s", Boolean.FALSE)));
+    assertTrue(entrypoints(qualified, "a.Base301s#onEvt").isEmpty(),
+        "(b) a QUALIFIED FALSE row drops exactly its child; facts: "
+            + qualified.frameworkFacts());
+    SemanticCallFacts unique =
+        analyzeWithCandidates(one, List.of(candidate("Child301s", Boolean.FALSE)));
+    assertTrue(entrypoints(unique, "a.Base301s#onEvt").isEmpty(),
+        "(c) an unqualified FALSE row with ONE matching type keeps "
+            + "today's drop; facts: " + unique.frameworkFacts());
+  }
+
+  /**
+   * P18a (#301 CR round 1, thread 4972623834 — F2, the K147 discipline
+   * for the inherited-names walk): a legal TOP-LEVEL name can contain a
+   * dollar (JLS 3.8). `Outer301t$Independent` is an UNRELATED top-level
+   * class, not a nested member of `Outer301t` — the `$`-prefix walk must
+   * consult only ACTUAL lexical enclosing declarations (positional
+   * containment), so the member `Scheduled` type `Outer301t` INHERITS
+   * from its base does not shadow the CANONICAL IMPORT at
+   * `Outer301t$Independent`'s own body occurrence: the auto-add-scope
+   * promotion and the scheduled-task fact survive. RED pre-fix (the
+   * borrowed shadow blanked the import and lost the promotion).
+   */
+  @Test
+  void dollarNamedTopLevelDoesNotBorrowEnclosingShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-301t/src/main/java");
+    write(root, "demo/Base301t.java", """
+        package demo;
+        public class Base301t {
+          public @interface Scheduled { }
+        }
+        """);
+    write(root, "demo/Outer301t.java", """
+        package demo;
+        import io.quarkus.scheduler.Scheduled;
+        public class Outer301t extends Base301t {
+        }
+        class Outer301t$Independent {
+          @Scheduled void tick() { }
+        }
+        """);
+
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_SCHEDULER);
+    assertEquals(1, entrypoints(facts, "demo.Outer301t$Independent#tick").size(),
+        "the $-named TOP-LEVEL class borrows no shadow from the "
+            + "same-named prefix type — the canonical imported @Scheduled "
+            + "admits, the auto-add-scope promotion stands, and the "
+            + "scheduled-task fact emits; facts: " + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Outer301t$Independent#tick").certainty(),
+        "the retained fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 2 (PLAN-301 §9): F5's implicitly-public
+  // interface members and F6's window-first error-type check.
+  // ------------------------------------------------------------------
+
+  /**
+   * P21 (#301 CR round 2, thread 4972713149 — F5, JLS 9.5): a member
+   * type of an INTERFACE is implicitly {@code public}, so it IS
+   * inherited across packages even without an explicit modifier — the
+   * shadow applies and the simple spelling declines. The chain enters
+   * through {@code b.Mid301u extends a.Top301u} (a class cannot extend
+   * an interface, and implements clauses stay the documented residual —
+   * so the owner is nested in the extending interface). (a) is RED
+   * pre-fix: the unmodified member was rejected cross-package and the
+   * lookalike minted. The control pins the K39/K40 semantics against
+   * over-reach: a CLASS-owned package-private namesake cross-package
+   * still misses (the mint fires).
+   */
+  @Test
+  void interfaceOwnedMemberNamesakeIsImplicitlyPublic() throws IOException {
+    Path root = quarkusRoot("quarkus-301u/src/main/java");
+    write(root, "a/Top301u.java", """
+        package a;
+        public interface Top301u {
+          @interface Observes { }
+        }
+        """);
+    write(root, "b/Mid301u.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public interface Mid301u extends a.Top301u {
+          @ApplicationScoped
+          class Child301u {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertTrue(entrypoints(facts, "b.Mid301u$Child301u#onEvt").isEmpty(),
+        "(a) the interface-owned member type is implicitly public (JLS "
+            + "9.5) — inherited across packages, the shadow applies, and "
+            + "the simple spelling declines; facts: "
+            + facts.frameworkFacts());
+
+    Path controlRoot = quarkusRoot("quarkus-301w/src/main/java");
+    write(controlRoot, "a/Top301w.java", """
+        package a;
+        public class Top301w {
+          @interface Observes { }
+        }
+        """);
+    write(controlRoot, "b/Mid301w.java", """
+        package b;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        public class Mid301w extends a.Top301w {
+          @ApplicationScoped
+          static class Child301w {
+            void onEvt(@Observes String e) { }
+          }
+        }
+        """);
+    SemanticCallFacts control = analyze(AnalysisContext.Framework.QUARKUS,
+        controlRoot, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(control, "b.Mid301w$Child301w#onEvt").size(),
+        "(c) CONTROL — a CLASS-owned package-private namesake is NOT "
+            + "inherited across packages (K39/K40): no shadow, the "
+            + "observer still mints; facts: " + control.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(control, "b.Mid301w$Child301w#onEvt").certainty(),
+        "the retained control fact's certainty is asserted; facts: "
+            + control.frameworkFacts());
+  }
+
+  /**
+   * P22a (#301 CR round 2, thread 4972713154 — F6): an UNRELATED
+   * error-typed same-name overload OUTSIDE the override's declaration
+   * window must not block the identity recovery — the window filter
+   * runs FIRST, the single survivor is checked for its own error type.
+   * The shape is C4's (a multi-type base file + a comment-corrupted
+   * cross-file override) plus the error-typed sibling overload: RED
+   * pre-fix (the all-candidates check abstained, the override kept its
+   * text key, and the base gained a spurious POSSIBLE extra fact);
+   * GREEN post-fix (the recovery fires, the override suppresses).
+   */
+  @Test
+  void unrelatedErrorTypedOverloadDoesNotBlockRecovery() throws IOException {
+    Path root = quarkusRoot("quarkus-301x/src/main/java");
+    write(root, "demo/Base301x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301x {
+          void onEvt(@Observes String e) { }
+        }
+        class Helper301x { }
+        """);
+    write(root, "demo/Child301x.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301x extends Base301x {
+          @Override
+          void onEvt(@Observes /* note */ String e) { }
+          void onEvt(@Observes MissingType301x m) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(2, entrypoints(facts, "demo.Child301x#onEvt").size(),
+        "the child's own two observers ride the direct arm (the "
+            + "error-typed overload abstains on its own error_type_member "
+            + "evidence); facts: " + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Child301x#onEvt").stream()
+            .allMatch(fact -> fact.certainty() == SemanticCallFacts.Certainty.POSSIBLE),
+        "the retained child facts' certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    assertTrue(entrypoints(facts, "demo.Base301x#onEvt").isEmpty(),
+        "the window filter runs FIRST — the unrelated error-typed "
+            + "overload outside the override's window does not block the "
+            + "recovery, and the genuine override suppresses the base; "
+            + "facts: " + facts.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // #301 CodeRabbit round 3 (PLAN-301 §10): F7's error-survivor
+  // receipt pin, F8's dotted nested rows, F13's P17 redesign.
+  // ------------------------------------------------------------------
+
+  /**
+   * F7 pin (#301 CR round 3, thread 4973039316): a comment-corrupted
+   * override whose SOLE WINDOW SURVIVOR is error-typed keeps the
+   * original {@code comment_corrupted_parameters} abstention — the
+   * recovery abstains (no fabricated canonical key from error types),
+   * and the evidence attribute distinguishes the recovery's arm from
+   * the standard group correlation's {@code error_type_member}. The
+   * base stays witnessed (the signatures differ — the recovery did not
+   * borrow a shape).
+   */
+  @Test
+  void errorTypedWindowSurvivorKeepsTextAbstention() throws IOException {
+    Path root = quarkusRoot("quarkus-301z/src/main/java");
+    write(root, "demo/Base301z.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301z {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Child301z.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public class Child301z extends Base301z {
+          @Override
+          void onEvt(@Observes /* note */ MissingType301z m) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(facts, "demo.Child301z#onEvt").size(),
+        "the child's own override rides the direct arm; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Child301z#onEvt").certainty(),
+        "the retained child fact's certainty is asserted (the direct "
+            + "arm's ladder value, POSSIBLE); facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.Base301z#onEvt").size(),
+        "the base stays witnessed — the signatures differ and the "
+            + "recovery did not borrow a shape; facts: "
+            + facts.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(facts, "demo.Base301z#onEvt").certainty(),
+        "the retained base fact's certainty is asserted; facts: "
+            + facts.frameworkFacts());
+    // #301 CR round 5 (thread 4973352866): the proxy_dispatch evidence
+    // comes from the STANDARD correlation channel — the same
+    // comment_corrupted_parameters code the standard path produces — so
+    // the end-to-end assertion below cannot distinguish the recovery's
+    // error-survivor arm. The DIRECT seam check pins it: the strict
+    // correlation's own outcome for this declaration carries no member
+    // and the comment_corrupted_parameters abstention code.
+    AnalysisContext direct = AnalysisContext.builder()
+        .id("quarkus-production-direct")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-observer-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .build();
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SourceMetadataScanner strictScanner = new SourceMetadataScanner(direct);
+    SourceMetadataScannerState.SourceFile strictFile = strictScanner.files().stream()
+        .filter(file -> file.typeName().equals("demo.Child301z"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo strictMethod =
+        SourceMetadataScanner.methods(strictFile).stream()
+            .filter(method -> method.name().equals("onEvt"))
+            .findFirst().orElseThrow();
+    JavacCorrelation strict = JavacStrictMemberCorrelation.of(strictScanner)
+        .correlatedMethodStrict(strictFile,
+            strictScanner.ownerTypeFor(strictFile, strictMethod), strictMethod);
+    assertTrue(strict.memberOptional().isEmpty(),
+        "the strict correlation declines — the error-typed window "
+            + "survivor never lends its shape; outcome: " + strict);
+    assertEquals("comment_corrupted_parameters",
+        strict.abstentionOptional().map(JavacAbstentionEvidence::code).orElseThrow(),
+        "the recovery's error-survivor arm keeps the ORIGINAL "
+            + "comment_corrupted_parameters abstention; outcome: " + strict);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("proxy_dispatch"))
+            .filter(item -> item.callee().equals("demo.Child301z#onEvt"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "comment_corrupted_parameters"
+                .equals(evidence.attributes().get("javacAbstention"))),
+        "the recovery's error-typed SURVIVOR arm keeps the original "
+            + "comment_corrupted_parameters abstention (never a "
+            + "fabricated canonical key, and distinct from the standard "
+            + "correlation's error_type_member); facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * F8 (#301 CR round 3, thread 4973039323): a binding row for a
+   * NESTED child can spell the candidateType DOTTED
+   * ({@code demo.Outer301y.Child301y}); the witness walk's site name is
+   * the BINARY form ({@code demo.Outer301y$Child301y}). Both spellings
+   * must deactivate the witness. RED pre-fix: the dotted form never
+   * matched.
+   */
+  @Test
+  void dottedNestedCandidateRowDeactivatesWitness() throws IOException {
+    Path root = quarkusRoot("quarkus-301y/src/main/java");
+    write(root, "demo/Base301y.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.event.Observes;
+        @ApplicationScoped
+        public abstract class Base301y {
+          void onEvt(@Observes String e) { }
+        }
+        """);
+    write(root, "demo/Outer301y.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Outer301y {
+          @ApplicationScoped
+          public static class Child301y extends Base301y { }
+        }
+        """);
+    SemanticCallFacts dotted = analyzeWithCandidates(root,
+        List.of(candidate("demo.Outer301y.Child301y", Boolean.FALSE)));
+    assertTrue(entrypoints(dotted, "demo.Base301y#onEvt").isEmpty(),
+        "the DOTTED row spelling deactivates the nested child's witness "
+            + "(the $-normalized comparison); facts: "
+            + dotted.frameworkFacts());
+    SemanticCallFacts binary = analyzeWithCandidates(root,
+        List.of(candidate("demo.Outer301y$Child301y", Boolean.FALSE)));
+    assertTrue(entrypoints(binary, "demo.Base301y#onEvt").isEmpty(),
+        "the BINARY $-form still deactivates (both spellings match); "
+            + "facts: " + binary.frameworkFacts());
+    SemanticCallFacts noRow = analyze(AnalysisContext.Framework.QUARKUS,
+        root, QUARKUS_OBSERVER);
+    assertEquals(1, entrypoints(noRow, "demo.Base301y#onEvt").size(),
+        "the no-row fail-open control; facts: " + noRow.frameworkFacts());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE,
+        entrypoint(noRow, "demo.Base301y#onEvt").certainty(),
+        "the retained no-row fact's certainty is asserted; facts: "
+            + noRow.frameworkFacts());
+  }
+
+
+  // ------------------------------------------------------------------
+  // K182 (#302 D4, the producer-admit shadow matrix): the member-scope
+  // namesake shadows a simple @Produces occurrence; the QUALIFIED
+  // spelling always names the real annotation (per-occurrence, the
+  // K196 lesson). (S1 slice #352: the K182b INHERITED-namesake arm and
+  // the K190 qualified-bypass cell ride the S2b slice with the D4
+  // scanner-param conjunct they pin.)
+  // ------------------------------------------------------------------
+
+  /**
+   * K182 (#302 D4, green pin of the existing arm): a member
+   * {@code @interface Produces} declared in the producer's OWN type
+   * shadows the canonical single-type import (JLS 6.4.1 — same-CU
+   * member types sit ABOVE a single-type import) — the simple
+   * {@code @Produces} binds the member lookalike and the candidate
+   * NEVER forms. Pins the pre-existing memberTypeShadowsImportFor arm
+   * at the producer walk (TextLayer12 {@code shadowed}).
+   */
+  @Test
+  void k182MemberScopeProducesNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k182/src/main/java");
+    write(root, "demo/Widget182.java", """
+        package demo;
+        public class Widget182 { }
+        """);
+    write(root, "demo/Host182.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host182 {
+          public \u0040interface Produces { }
+          \u0040Produces
+          Widget182 lookalike() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host182#lookalike")).count(),
+        "the member-scope namesake shadows the canonical import — the "
+            + "lookalike candidate never forms (JLS 6.4.1); candidates: "
+            + candidateIds);
+  }
+
+  // ------------------------------------------------------------------
+  // K197/K198/K201 (#302 D5, thread 4950954389): identifier-ignorable
+  // tolerance on the import matchers — EVERY segment including the
+  // FINAL one. Ignorables are ignored within identifiers (JLS 3.3/3.8;
+  // \u200C is identifier-ignorable AND identifier-part, while U+0301 is
+  // identifier-part but NOT ignorable — a substantive suffix is a
+  // DIFFERENT type and keeps declining).
+  // ------------------------------------------------------------------
+
+  /**
+   * K197 (#302 D5, RED on main — thread 4950954389 ask (i)/(ii)): the
+   * canonical import with an IGNORABLE TAIL
+   * {@code import jakarta.enterprise.inject.Produces\u200C;} is legal
+   * Java and MUST classify canonical — on main the ASCII capture class
+   * stops at \u200C, the whole line is INVISIBLE to the matcher, and
+   * every producer admit dies (the decline-direction lost fact the
+   * bot's ask named). The foreign tail
+   * {@code import other.Produces\u200C;} is a DIFFERENT type's import —
+   * visible post-fix, it declines the simple spelling (normalize-before-
+   * precedence: the identity comparison goes through
+   * normalizeAnnotationText, which strips ignorables).
+   */
+  @Test
+  void k197IgnorableTailImportsResolveCanonically() throws IOException {
+    Path root = quarkusRoot("quarkus-k197/src/main/java");
+    write(root, "demo/Widget197.java", """
+        package demo;
+        public class Widget197 { }
+        """);
+    write(root, "demo/Host197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Host197 {
+          \u0040Produces
+          Widget197 make() { return null; }
+        }
+        """);
+    write(root, "other/Produces.java", """
+        package other;
+        public \u0040interface Produces { }
+        """);
+    // CodeRabbit round 1 on #340 (thread 4980952689): the foreign
+    // negative fixture now COMPETES with a real CDI wildcard — losing
+    // the foreign import would flip the outcome from rejection to
+    // admission (the cell pins the parser's visibility of
+    // `other.Produces\u200C`, not a vacuous decline).
+    write(root, "demo/Lookalike197.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import other.Produces\u200C;
+        \u0040ApplicationScoped
+        public class Lookalike197 {
+          \u0040Produces
+          Widget197 also() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host197#make")).count(),
+        "the canonical import with an ignorable tail classifies "
+            + "CANONICAL — the producer forms; candidates: "
+            + candidateIds);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Lookalike197#also")).count(),
+        "the FOREIGN import with an ignorable tail is VISIBLE post-fix "
+            + "and declines the simple spelling (a different type's "
+            + "Produces — normalize-before-precedence); candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K198 (#302 D5, RED on main — the issue's EVERY-segment pitfall; the
+   * #340 CR1 spellings per thread 4980952702): ignorable INTERIOR
+   * spellings are legal Java ({@code import
+   * jakarta.enterprise.inject.Pro\u200Cduces;} — inside the final
+   * segment; {@code import jakarta.enter\u200Cprise.inject.Produces;} —
+   * inside a mid-segment) and MUST classify canonical. The negative
+   * control (the thread's ask): a DECLARED {@code other.Produces\u0301}
+   * type — U+0301 is identifier-part but NOT ignorable, a DIFFERENT
+   * type — still admits through the wildcard (over-tolerance never
+   * drops genuine producers).
+   */
+  @Test
+  void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
+    Path root = quarkusRoot("quarkus-k198/src/main/java");
+    write(root, "demo/Widget198.java", """
+        package demo;
+        public class Widget198 { }
+        """);
+    // CodeRabbit round 1 on #340 (thread 4980952702): U+200C INSIDE
+    // identifiers (JLS 3.3 strips ignorables before lexing —
+    // `Pro\u200Cduces` and `enter\u200Cprise` are legal spellings of the
+    // canonical names); the former `\u200CProduces` (after the dot) and
+    // `inject\u200C`-at-`.*` shapes were never inside identifiers. The
+    // substantive-suffix control uses a DECLARED `Produces\u0301` type
+    // (U+0301 is identifier-part but NOT ignorable — a DIFFERENT type
+    // that keeps declining).
+    write(root, "demo/Host198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Pro\u200Cduces;
+        \u0040ApplicationScoped
+        public class Host198 {
+          \u0040Produces
+          Widget198 make() { return null; }
+        }
+        """);
+    write(root, "demo/Mid198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enter\u200Cprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Mid198 {
+          \u0040Produces
+          Widget198 mid() { return null; }
+        }
+        """);
+    write(root, "other/Produces\u0301.java", """
+        package other;
+        public \u0040interface Produces\u0301 { }
+        """);
+    write(root, "demo/NegControl198.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import other.Produces\u0301;
+        \u0040ApplicationScoped
+        public class NegControl198 {
+          \u0040Produces
+          Widget198 still() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host198#make")).count(),
+        "the ignorable-headed FINAL segment classifies canonical; "
+            + "candidates: " + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Mid198#mid")).count(),
+        "the ignorable MID segment classifies canonical; candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.NegControl198#still")).count(),
+        "the NEGATIVE CONTROL: import other.Produces\u0301 (a substantive "
+            + "suffix — U+0301 is identifier-part but NOT ignorable, a "
+            + "DIFFERENT type) still admits through the wildcard "
+            + "(over-tolerance never drops genuine producers); "
+            + "candidates: " + candidateIds);
+  }
+
+  /**
+   * K201 (#302 D5, green pin at the FACT level): the SPACED wildcard
+   * producer import {@code import jakarta . enterprise . inject . * ;}
+   * arms the producer admit exactly like the compact spelling (the
+   * #300 round-2 fold; k143b pins the candidate surface — this cell
+   * pins the full-pipeline FACT: the producer candidate forms AND the
+   * consumer's injection resolves to it).
+   */
+  @Test
+  void k201SpacedWildcardProducerAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k201/src/main/java");
+    write(root, "demo/Widget201.java", """
+        package demo;
+        public class Widget201 { }
+        """);
+    write(root, "demo/SpacedProd201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . enterprise . inject . * ;
+        \u0040ApplicationScoped
+        public class SpacedProd201 {
+          \u0040Produces
+          Widget201 real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer201.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer201 {
+          \u0040Inject Widget201 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer201#widget"))
+            .filter(item -> item.callee().startsWith("demo.SpacedProd201#real"))
+            .count(),
+        "the spaced wildcard import binds the canonical annotation at "
+            + "the FACT level — the real producer resolves; facts: "
+            + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K205/K205b/K206 (#302 D1 registry-path gap cells): the spaced and
+  // ignorable-tailed canonical single-type Inject imports admit through
+  // the REGISTRY path, and the JLS 6.4.1 import-beats-same-package
+  // boundary holds. (S1 slice #352: the D1 wildcard-path ARBITER
+  // section — the K222 head cell onward — rides the S2b slice.)
+  // ------------------------------------------------------------------
+
+  /**
+   * K205 (#302 D1, gap cell): the SPACED canonical single-type import
+   * `import jakarta . inject . Inject ;` resolves like the compact
+   * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
+   * through the REGISTRY path (no arbiter, no marker). The no-marker
+   * assertion pins the registry path's UNMARKED admit; the
+   * {@code javacInjectionWildcard} marker mint itself rides the S2b
+   * slice of the #352 split (no production site mints the attribute
+   * in this tree).
+   */
+  @Test
+  void k205SpacedCanonicalSingleTypeInjectAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205/src/main/java");
+    write(root, "demo/Widget205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205 { }
+        """);
+    write(root, "demo/Host205.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject ;
+        \u0040ApplicationScoped
+        public class Host205 {
+          \u0040Inject Widget205 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .count(),
+        "the spaced canonical single-type import admits through the "
+            + "REGISTRY path (canonical ⇒ trusted, unmarked); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Host205#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacInjectionWildcard")),
+        "the canonical-path admit carries NO wildcard marker; facts: "
+            + injections);
+  }
+
+  /**
+   * K205b (#302 D1, gap cell): the spaced canonical single-type import
+   * with an IGNORABLE TAIL `import jakarta . inject . Inject\u200C;`
+   * classifies canonical (the #302 D5 ignorable-tolerant segment
+   * classes + normalize-before-precedence) and admits through the
+   * REGISTRY path unmarked.
+   */
+  @Test
+  void k205bSpacedCanonicalInjectIgnorableTailAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k205b/src/main/java");
+    write(root, "demo/Widget205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget205b { }
+        """);
+    write(root, "demo/Host205b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta . inject . Inject\u200C;
+        \u0040ApplicationScoped
+        public class Host205b {
+          \u0040Inject Widget205b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host205b#widget"))
+            .count(),
+        "the ignorable-tailed canonical single-type import classifies "
+            + "CANONICAL (D5) and admits unmarked; facts: " + injections);
+  }
+
+  /**
+   * K206 (#302 D1, boundary tails — the two JLS readings the plan's
+   * round-1 finding 2 corrected): (1) a same-package type named Inject
+   * in ANOTHER scanned CU + a canonical SINGLE-TYPE import of the same
+   * simple name — the import SHADOWS the same-package type (JLS 6.4.1,
+   * legal Java, the import wins) → the canonical path ADMITS; no
+   * same-package conjunct belongs on the canonical path. (2) a
+   * canonical single-type import beside a single-static import of the
+   * same simple TYPE name is the COMPILE CONFLICT (JLS 7.5.1/6.4.1, the
+   * §11.2 record) — outside the compilable-input contract; the pin
+   * records that the canonical path's admit stands (the conflict shape
+   * is declined by javac itself long before any binding question).
+   */
+  @Test
+  void k206BoundaryTailsSamePackageAndConflictShapes() throws IOException {
+    Path root = quarkusRoot("quarkus-k206/src/main/java");
+    write(root, "demo/Inject.java", """
+        package demo;
+        public class Inject { }
+        """);
+    write(root, "demo/Widget206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget206 { }
+        """);
+    write(root, "demo/Host206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Host206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "demo/Conflict206.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import static x.Outer206.Inject;
+        \u0040ApplicationScoped
+        public class Conflict206 {
+          \u0040Inject Widget206 widget;
+        }
+        """);
+    write(root, "x/Outer206.java", """
+        package x;
+        public class Outer206 {
+          public static class Inject { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host206#widget"))
+            .count(),
+        "the canonical single-type import SHADOWS the same-package type "
+            + "(JLS 6.4.1 — the import wins, legal Java) → the canonical "
+            + "path admits; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Conflict206#widget"))
+            .count(),
+        "the §11.2 compile-conflict shape (single-type + single-static "
+            + "import of the same simple TYPE name — javac rejects the "
+            + "CU) is outside the compilable contract; the canonical "
+            + "path's admit stands, RECEIPTED here, never silently "
+            + "declined; facts: " + injections);
+  }
+
+  // ------------------------------------------------------------------
+  // K366 (PR #366 CR1, thread 4994833894 — review-loop fix cell): the
+  // malformed explicit import stays a REFUSAL for the producer admit.
+  // ------------------------------------------------------------------
+
+  /**
+   * K366 (PR #366 CR1, RED on the pre-fix tree): a MALFORMED explicit
+   * import ({@code import foreign..Produces;} — an empty segment) plus
+   * a CDI wildcard must NOT admit the {@code @Produces} method. Main's
+   * dot-in-class capture saw the line (explicitOther) and declined;
+   * the S1 forward token scan dropped it, the wildcard armed, and the
+   * candidate formed on a non-compiling file (the false DEFINITE the
+   * bot found; RED receipt: candidates=[demo.Host, demo.Host#make()]
+   * pre-fix, [demo.Host] on main). The malformed arm (TL05) restores
+   * fail-closed refusal — never explicitCdi, never cdiWildcard.
+   */
+  @Test
+  void k366MalformedExplicitImportStillDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k366/src/main/java");
+    write(root, "demo/Widget366.java", """
+        package demo;
+        public class Widget366 { }
+        """);
+    write(root, "demo/Host366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import foreign..Produces;
+        \u0040ApplicationScoped
+        public class Host366 {
+          \u0040Produces
+          Widget366 make() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer366 {
+          \u0040Inject Widget366 widget;
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host366#make")).count(),
+        "the malformed foreign import blocks the wildcard producer "
+            + "admit (main-parity fail-closed); candidates: "
+            + candidateIds);
+    // The finding's harm chain, pinned at the FACT level: the
+    // candidate must not feed injection facts (synthesis finding 6 —
+    // the derivation is pinned, not assumed).
+    SemanticCallFacts facts366 = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections366 = facts366.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections366.stream()
+            .filter(item -> item.callee().startsWith("demo.Host366#make")).count(),
+        "no injection fact RESOLVES to the blocked producer; facts: "
+            + injections366);
+    assertEquals(1, injections366.stream()
+            .filter(item -> item.caller().contains("Consumer366#widget"))
+            .filter(item -> item.certainty() == SemanticCallFacts.Certainty.UNRESOLVED)
+            .count(),
+        "the consumer's unmatched injection stays UNRESOLVED (the safe "
+            + "half of the polarity — abstained, never a fabricated "
+            + "binding); facts: " + injections366);
+    // Blast-radius pin: the BEAN candidate itself still forms (the
+    // over-decline is the producer admit, never the bean surface).
+    assertTrue(candidateIds.contains("demo.Host366"),
+        "the bean candidate still forms; candidates: " + candidateIds);
+    // Blast-radius pin: a file with BOTH the malformed line and a
+    // LEGAL canonical explicit import declines the producer too (the
+    // presence arm outranks explicitCdi — a non-compiling file's
+    // bindings are unprovable).
+    write(root, "demo/Blast366.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        import foreign..Produces;
+        \u0040ApplicationScoped
+        public class Blast366 {
+          \u0040Produces
+          Widget366 blast() { return null; }
+        }
+        """);
+    List<String> blastIds = candidateIds(root);
+    assertEquals(0, blastIds.stream()
+            .filter(id -> id.startsWith("demo.Blast366#blast")).count(),
+        "the malformed line declines the producer even beside a LEGAL "
+            + "canonical import (receipted fail-closed blast radius); "
+            + "candidates: " + blastIds);
+    assertTrue(blastIds.contains("demo.Blast366"),
+        "and the Blast366 bean still forms; candidates: " + blastIds);
+  }
+
+
 }

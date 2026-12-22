@@ -1,0 +1,1299 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Issue #320 — the T-5 tier of the #264 from-scratch decomposition
+ * (PLAN-320): the single-static-import KIND GATE and rung 6's
+ * static-on-demand supplier consult — split from
+ * {@link WildcardBindingUniverse} at the PMD thresholds (the
+ * reference's ISR split precedent; behavior identical, placement
+ * documented per AGENTS).
+ *
+ * <p>The kind tri-state for {@code import static P.N;} (the P-k1..P-k21
+ * javac receipts, pinned Temurin 17.0.21.1+2):
+ * <ul>
+ * <li>{@link StaticImportKind#TYPE} when P's enumerable hierarchy
+ *     supplies an importer-accessible, static-eligible member TYPE
+ *     named N — direct, or single-level inherited into P's own
+ *     package (never the lexical enclosing walk, R4-3; JLS 8.5
+ *     hiding is access-independent, P-k11: a declared member that
+ *     fails either discipline cuts the inherited supply);</li>
+ * <li>{@link StaticImportKind#NON_TYPE} when the import provably
+ *     displaces no type: an accessible static FIELD of the name (a
+ *     field or METHOD import never shadows a type, P-k1b/P-k1c),
+ *     or NO member of the name at all in the verifiably flat
+ *     hierarchy (P-k8: javac errors at the import LINE only — the
+ *     site's binding stays verifiable — the P-k20/P-k21 extension
+ *     to the rejected-candidate-only shapes);</li>
+ * <li>{@link StaticImportKind#UNKNOWN} — the ABSTENTION, never a
+ *     NON_TYPE fall-through past a live uncertainty — when the
+ *     prefix is unresolvable or ambiguous over the declared
+ *     universe, a declared member type fails the
+ *     accessibility/eligibility discipline with no field escape,
+ *     or the hierarchy is unenumerable (implements, multi-name
+ *     extends, an unresolvable superclass, a resolved superclass
+ *     with its own clauses — the R18-7 deeper-hierarchy rule).</li>
+ * </ul>
+ *
+ * <p>Fail-closed divergences from the reference (receipted in
+ * PLAN-320 §6): duplicate member-type declarations (illegal Java,
+ * scanned textually) abstain here where the reference's anyMatch
+ * answers TYPE.
+ */
+final class WildcardBindingSuppliers {
+
+  /**
+   * The kind of one single-static import's member (the tri-state):
+   * TYPE (an importer-accessible, static-eligible member type —
+   * direct or single-level inherited), NON_TYPE (an accessible
+   * static field, a method, or a names-nothing import — none
+   * displaces a type), UNKNOWN (the abstention — unresolvable or
+   * ambiguous prefix, failing declared member, unenumerable
+   * hierarchy). The TYPE answer travels with its member
+   * declaration in the {@link KindDecision} sibling.
+   */
+  enum StaticImportKind { TYPE, NON_TYPE, UNKNOWN }
+
+  // ------------------------------------------------------------------
+  // The single-static-import kind consult.
+  // ------------------------------------------------------------------
+
+  /**
+   * One kind consult's answer plus the TYPE case's member
+   * declaration: the guard-less entries' recursion is bounded by
+   * the first {@code fullUniverseTypeFile} guard entry (a revisit
+   * arrives as UNKNOWN, never a crash).
+   */
+  record KindDecision(StaticImportKind kind,
+      WildcardBindingUniverse.ResolvedType declaration) {
+
+    static KindDecision of(StaticImportKind kind) {
+      return new KindDecision(kind, null);
+    }
+  }
+
+  /** The guard-less entry-gate consult (bounded by the first guard entry). */
+  static KindDecision singleStaticImportKindDecision(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String simpleName) {
+    return singleStaticImportKindDecisionResolving(scanner, file, prefix,
+        simpleName, null);
+  }
+
+  /**
+   * The resolving decision (the CodeRabbit round-2 fold on #350,
+   * PLAN-320 §9c): the inherited consult threads the resolution
+   * guard through {@code prefixHierarchyKind} into
+   * {@code fullUniverseTypeFile} (the recursion edge becomes the
+   * abstention, R10-9's resolving form), and the TYPE case CARRIES
+   * the member's ACTUAL declaring ResolvedType (the R11-6 semantics
+   * moved in from the deleted staticImportMemberResolution — the
+   * extends arm consumes it without a second superclass lookup, and
+   * the entry gate compares DECLARATION IDENTITIES, never import
+   * spellings).
+   */
+  static KindDecision singleStaticImportKindDecisionResolving(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String simpleName,
+      Set<String> inProgress) {
+    WildcardBindingUniverse.ResolvedType prefixType =
+        WildcardBindingUniverse.resolveDotted(scanner, prefix);
+    if (prefixType == null) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    String importerPackage = file.packageName();
+    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
+    // the NAMED TYPE itself to be accessible — a package-private
+    // holder cross-package errors the import line ("Holder is not
+    // public in p") and the kind gate must abstain, never classify
+    // its members. Every ENCLOSING level is checked (the
+    // importableToImporter discipline reused per level; the
+    // same-CU private-nesting shape abstains fail-closed with the
+    // member-TYPE arm's own discipline).
+    if (!prefixAccessibleToImporter(
+            prefixType.file(), prefixType.declaredName(),
+            importerPackage)) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    List<SourceMetadataScannerState.TypeInfo> memberTypes =
+        memberTypesOfName(prefixType.file(), prefixType.declaredName(),
+            simpleName);
+    if (memberTypes.size() > 1) {
+      // Illegal Java (scanned textually past the duplicate): the
+      // fail-closed divergence from the reference's anyMatch.
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    if (memberTypes.size() == 1) {
+      SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
+      if (importableToImporter(prefixType.file(), member, importerPackage)
+          && staticEligible(prefixType.file(), member)) {
+        // The merge of #349: the kind gate's walk-side gates consume
+        // the declaration POSITIONALLY (typeKind matches
+        // type.start() == declarationStart) — the member's own
+        // start rides, never the render-only -1 form.
+        return new KindDecision(StaticImportKind.TYPE,
+            new WildcardBindingUniverse.ResolvedType(
+                prefixType.file(),
+                prefixType.declaredName() + "$" + simpleName,
+                member.start()));
+      }
+      // The import line errors (P-k6a/k6b) unless an accessible
+      // static FIELD of the name imports cleanly beside the failing
+      // member type (the P7 shape: the field never displaces the
+      // type binding).
+      return KindDecision.of(
+          accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
+              prefixType.declaredName(), simpleName, importerPackage)
+                  ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
+    }
+    // No DIRECT member type: the prefix's own HIERARCHY first
+    // (R4-3 — never the lexical enclosing walk). The CodeRabbit
+    // round on #350 (P-k23): a field does NOT hide an inherited
+    // member TYPE (separate namespaces) — `Parent { public
+    // @interface Path }` + `Holder extends Parent { public static
+    // int Path }` imports BOTH, and the TYPE binds in type
+    // contexts (javap: Lp/Parent$Path). The early field return
+    // here minted NON_TYPE over a live inherited type; the field
+    // consult remains only the branch-3 escape (where the declared
+    // member type's JLS 8.5 hiding DETERMINATELY cuts the chain).
+    KindDecision inherited = prefixHierarchyKindResolving(scanner,
+        prefixType, simpleName, importerPackage, inProgress);
+    if (inherited.kind() == StaticImportKind.TYPE
+        && inherited.declaration() == null) {
+      // Defense-in-depth: the inherited TYPE must carry its
+      // declaration; without it the identity rules cannot run.
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    return inherited;
+  }
+
+  /**
+   * The prefix's single-level inherited consult: TYPE on an
+   * inherited-into-the-prefix-package AND importer-accessible AND
+   * static-eligible member type; UNKNOWN on the unenumerable shapes
+   * (implements, multi-name extends, an unresolvable superclass, a
+   * resolved superclass with its own clauses — the R18-7
+   * deeper-hierarchy rule, never a NON_TYPE fall-through past a
+   * live second level); NON_TYPE on the verifiably flat,
+   * member-free hierarchy.
+   */
+  private static KindDecision prefixHierarchyKindResolving(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String simpleName,
+      String importerPackage,
+      Set<String> inProgress) {
+    // The #351 item-20 / B9 identity read: the resolved prefix's
+    // declarationStart is in hand — never re-resolve the header by
+    // name render (a literal-$ collision picks the wrong
+    // declaration).
+    String header = SourceMetadataScanner.maskStringLiterals(
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
+    int extendsIndex =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
+            >= 0;
+    if (extendsIndex < 0) {
+      return implementsClause
+          ? KindDecision.of(StaticImportKind.UNKNOWN)
+          : KindDecision.of(StaticImportKind.NON_TYPE);
+    }
+    // The T-4 uniform empty-slice rule: an empty or unparseable
+    // slice is never a fabricated "no hierarchy" clear.
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty() || names.size() > 1 || implementsClause) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(), names.get(0),
+            inProgress);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    WildcardBindingUniverse.ResolvedType resolved =
+        superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
+        memberTypesOfName(resolved.file(), resolved.declaredName(),
+            simpleName);
+    if (inheritedTypes.size() > 1) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    if (inheritedTypes.size() == 1) {
+      SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
+      if (InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
+              resolved.file(), member, prefixType.file().packageName())
+          && importableToImporter(resolved.file(), member, importerPackage)
+          && staticEligible(resolved.file(), member)) {
+        // The #349-merge discipline, same as the direct member arm:
+        // the inherited member's POSITIONAL start rides.
+        return new KindDecision(StaticImportKind.TYPE,
+            new WildcardBindingUniverse.ResolvedType(resolved.file(),
+                resolved.declaredName() + "$" + simpleName,
+                member.start()));
+      }
+      // A declared member that fails the discipline cuts the
+      // inherited supply (JLS 8.5, P-k11) — the field escape is the
+      // prefix's OWN accessible static field only.
+      return KindDecision.of(
+          accessibleStaticFieldOnPrefix(scanner, prefixType.file(),
+              prefixType.declaredName(), simpleName, importerPackage)
+                  ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
+    }
+    // The #351 item-20 / B9 identity read (the resolved superclass's
+    // own header, at its declarationStart).
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        WildcardBindingUniverse.headerAtDeclaration(
+            resolved.file(), resolved.declarationStart()));
+    if (WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
+            "extends", 0) >= 0
+        || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
+            "implements", 0) >= 0) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    return KindDecision.of(StaticImportKind.NON_TYPE);
+  }
+
+  /**
+   * The member TYPES of the name declared DIRECTLY on one declared
+   * level ({@code typeContaining == declared + "$" + name}), in
+   * declaration order — the callers' count discipline (duplicates
+   * are illegal Java, scanned textually).
+   */
+  private static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
+      SourceMetadataScannerState.SourceFile file,
+      String declared,
+      String simpleName) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (simpleName.equals(member.name())
+          && SourceMetadataScanner.typeContaining(file, member.start())
+              .equals(declared + "$" + simpleName)) {
+        matches.add(member);
+      }
+    }
+    return matches;
+  }
+
+  /**
+   * The import-site accessibility discipline (the GROUP H predicate,
+   * P1/P7/P9): private never; public always; interface-declared
+   * members always (JLS 9.x implicit-public); protected and
+   * package-private only within their own package (a cross-package
+   * protected member type is not importable by ANY importer,
+   * subclass or not).
+   */
+  private static boolean importableToImporter(
+      SourceMetadataScannerState.SourceFile typeFile,
+      SourceMetadataScannerState.TypeInfo member,
+      String importerPackage) {
+    String annotations =
+        SourceMetadataScanner.typeAnnotationBlock(typeFile, member.start());
+    if (SourceMetadataScanner.hasModifier(annotations, "private")) {
+      return false;
+    }
+    if (SourceMetadataScanner.hasModifier(annotations, "public")) {
+      return true;
+    }
+    if (declaringKind(typeFile, member).equals("interface")) {
+      return true;
+    }
+    return typeFile.packageName().equals(importerPackage);
+  }
+
+  /**
+   * True when the PREFIX type's whole containment chain is
+   * accessible to the importer (each level through the
+   * importableToImporter discipline — the P-k22 receipt).
+   */
+  private static boolean prefixAccessibleToImporter(
+      SourceMetadataScannerState.SourceFile file,
+      String declared,
+      String importerPackage) {
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(declared)) {
+        level = type;
+        break;
+      }
+    }
+    if (level == null) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo current = level;
+    while (current != null) {
+      if (!importableToImporter(file, current, importerPackage)) {
+        return false;
+      }
+      current = innermostEnclosing(file, current);
+    }
+    return true;
+  }
+
+  /**
+   * The INNERMOST declaration directly enclosing one type (the
+   * declaringKind walk), or NULL at the top level.
+   */
+  private static SourceMetadataScannerState.TypeInfo innermostEnclosing(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    SourceMetadataScannerState.TypeInfo deepest = null;
+    for (SourceMetadataScannerState.TypeInfo outer
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (outer.start() < member.start() && member.start() < outer.end()
+          && (deepest == null || outer.start() > deepest.start())) {
+        deepest = outer;
+      }
+    }
+    return deepest;
+  }
+
+  /**
+   * Static-import eligibility (P2c): an explicitly static member, an
+   * interface/enum/record member, or a member enclosed by an
+   * interface — all implicitly static (JLS 8.10/9.5). An
+   * enum/record-ENCLOSED plain member class is NOT eligible (the
+   * P-k14 javac receipt: {@code cannot find symbol}).
+   */
+  static boolean staticEligible(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    String annotations =
+        SourceMetadataScanner.typeAnnotationBlock(file, member.start());
+    if (SourceMetadataScanner.hasModifier(annotations, "static")) {
+      return true;
+    }
+    String kind = member.kind();
+    if ("interface".equals(kind) || "enum".equals(kind)
+        || "record".equals(kind)) {
+      return true;
+    }
+    return declaringKind(file, member).equals("interface");
+  }
+
+  /**
+   * The kind of the type DIRECTLY enclosing one member declaration
+   * (the innermost declaration containing it, never a same-CU
+   * namesake).
+   */
+  static String declaringKind(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member) {
+    SourceMetadataScannerState.TypeInfo deepest =
+        innermostEnclosing(file, member);
+    return deepest == null ? "" : deepest.kind();
+  }
+
+  /**
+   * True when the prefix declares a DIRECT static FIELD of the name
+   * that is importable by the importer (public or same-package; the
+   * P2/P7 receipts: the field imports cleanly and never shadows a
+   * type). The scan is position-checked through the scanner's own
+   * enclosing-type consult — a nested class's field never leaks —
+   * and confined to {@code static} statements ending at a
+   * semicolon.
+   */
+  private static boolean accessibleStaticFieldOnPrefix(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(typeFile).literalMaskedSource();
+    // R21-3: the keyword with JAVA-IDENTIFIER boundaries — `\b`
+    // treats `$` as a non-word char, so `R$static` matched; the
+    // javaJavaIdentifierPart lookarounds keep `$` inside the
+    // identifier and the instance field never reads as static.
+    Matcher statements = Pattern
+        .compile("(?<![\\p{javaJavaIdentifierPart}])static"
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(masked);
+    while (statements.find()) {
+      int staticAt = statements.start();
+      int statementEnd = masked.indexOf(';', staticAt);
+      if (statementEnd < 0) {
+        continue;
+      }
+      // fold-4: the field name with JAVA-IDENTIFIER boundaries (the
+      // same lookarounds as the keyword — `x$Path` is one identifier).
+      Matcher fieldName = Pattern
+          .compile("(?<![\\p{javaJavaIdentifierPart}])"
+              + Pattern.quote(simpleName)
+              + "(?![\\p{javaJavaIdentifierPart}])")
+          .matcher(masked.substring(staticAt, statementEnd));
+      // The fresh-eyes round: EVERY occurrence of the name in the
+      // statement is a declarator candidate — the first may be a
+      // TYPE position (`static Path Path;`), and a later declarator
+      // (`static Path x = 1, Path;`) must not be lost to it.
+      boolean declaratorFound = false;
+      while (fieldName.find() && !declaratorFound) {
+        int nameAt = staticAt + fieldName.start();
+        if (!isDeclaratorName(masked, nameAt, simpleName.length())) {
+          continue;
+        }
+        declaratorFound = declaratorCandidateQualifies(masked, scanner,
+            typeFile, declared, simpleName, importerPackage, staticAt,
+            nameAt);
+      }
+      if (!declaratorFound) {
+        continue;
+      }
+      // A qualifying declarator ends the consult affirmatively
+      // (the fresh-eyes extraction's missing return — restored).
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * The per-occurrence declarator check (the fresh-eyes extraction
+   * — behavior identical to the former inline tail): the candidate
+   * must carry a clean segment prefix, sit on the declared level at
+   * member depth, and read an accessibility modifier TOKEN list
+   * that admits the importer.
+   */
+  private static boolean declaratorCandidateQualifies(
+      String masked,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile typeFile,
+      String declared,
+      String simpleName,
+      String importerPackage,
+      int staticAt,
+      int nameAt) {
+    // R10-5: the declaration splits at paren-depth-zero,
+    // brace-tracked commas — a declarator name's SEGMENT prefix
+    // must carry no `=`/`(` outside annotation groups (an
+    // assignment inside another declarator's initializer is never
+    // a declarator).
+    // The analysis-chain follow-up on the R-k26 thread (4987756561,
+    // PLAN-320 §9e): every boundary/window below reads
+    // ANNOTATION-MASKED text — the mask is LENGTH-PRESERVING
+    // (each annotation group becomes spaces), so the indices
+    // (staticAt, nameAt) still align. On raw text the boundary
+    // scan (last `;`/`{`/`}` before `static`) stopped INSIDE a
+    // BEFORE-`static` annotation (`public @SuppressWarnings(
+    // {"unused"}) static int Path = 1;` — the argument list's `}`
+    // truncated the modifier window and dropped the `public`,
+    // degrading a javac-clean import to UNPROVABLE — the cell 17c
+    // RED). The `){` walk and the segment checks read the same
+    // mask; only the annotation-containment loop below keeps the
+    // RAW text (it needs the real `@` positions, and its
+    // statementStart comes from the mask — the indices align).
+    String annotationMasked = maskAnnotationGroups(masked);
+    int statementStart = Math.max(annotationMasked.lastIndexOf(';', staticAt) + 1,
+        Math.max(annotationMasked.lastIndexOf('{', staticAt) + 1,
+            annotationMasked.lastIndexOf('}', staticAt) + 1));
+    // The CodeRabbit round-3 fold (#350, PLAN-320 §9d; probe P-k31):
+    // a candidate INSIDE an annotation group's argument list
+    // (`@Flag(value = Path, other = 2) int x;` — the P-k25 comma
+    // terminator passes the name check and the truncated-prefix
+    // strip erases the rejecting `(`) is an imported-constant
+    // REFERENCE, never a declarator — javac errors the import
+    // (cannot find symbol: static Path). The group's extent is
+    // computed on the FULL masked source (the group may extend
+    // PAST nameAt — exactly the reject case; string literals are
+    // space-masked so their parens/@ cannot miscount); a group
+    // ENDING before nameAt leaves the candidate eligible (the
+    // cells 17/17b completed-annotation shapes).
+    for (int at = masked.indexOf('@', statementStart);
+        at >= 0 && at < nameAt;
+        at = masked.indexOf('@', at + 1)) {
+      if (annotationGroupEnd(masked, at) > nameAt) {
+        return false;
+      }
+    }
+    int segmentStart =
+        depthTrackedSegmentStart(annotationMasked, statementStart, nameAt);
+    String segmentPrefix = annotationMasked.substring(segmentStart, nameAt);
+    // REVIEW_320 (the adversarial round, refined at round 3): the
+    // checks read the CANDIDATE'S OWN SEGMENT with its annotation
+    // groups stripped — the whole-statement form rejected legal
+    // shapes (`@SuppressWarnings({"unused"}) String Path;` —
+    // braces inside the annotation's argument list; `static int[]
+    // x = {1}, Path;` — braces inside an EARLIER sibling's array
+    // initializer), while the segment form still rejects the
+    // adversarial shapes: `static class Foo {}` and a `static {}`
+    // initializer carry their braces INSIDE the candidate's own
+    // segment (the depth-tracked comma split never crosses them).
+    String stripped = stripAnnotationGroups(segmentPrefix);
+    if (stripped.contains("=") || stripped.contains("(")) {
+      return false;
+    }
+    if (stripped.indexOf('{') >= 0 || stripped.indexOf('}') >= 0) {
+      return false;
+    }
+    // The verifier round on the #350 folds: angle brackets are
+    // UNTRACKED by the depth walk (a `<` never opens a tracked
+    // scope), so the P-k25 `,`-terminator let a TYPE-ARGUMENT
+    // occurrence (`static Map<Path, String> m;`) pass as a
+    // declarator — a run-verified false DEFINITE. A field
+    // declarator's own segment prefix never needs `<` or `>`:
+    // generics-typed fields (`static Map<String, int[]> Path;`)
+    // reject fail-closed (lost precision, receipted in PLAN-320
+    // §9b) — the safe direction over the untracked-scope class.
+    if (stripped.indexOf('<') >= 0 || stripped.indexOf('>') >= 0) {
+      return false;
+    }
+    // The CodeRabbit round on #350 (P-k24) + the verifier round:
+    // the `static` token and the candidate must share ONE field
+    // declaration — `static class Foo {} public int unused,
+    // Path;` rides Foo's braceless body onto the INSTANCE field's
+    // comma declarator (the candidate's own segment starts after
+    // the comma and is clean). A declaration BODY's `{` (a class
+    // body, an initializer block) never follows `=`, `{`, `,`,
+    // `]`, or `)` — an initializer's braces always do (`= {1}`,
+    // `{{1}}`, `{ {1}, {2} }`, `new int[]{1}`, and the
+    // verifier's anonymous-class shape `= new Object(){...}`;
+    // the `){`-preceded METHOD body is guarded by the segment
+    // clean check's `(` rejection — a method's parameter list
+    // always carries one). The window runs through the
+    // annotation mask (the round-3 strip discipline, now
+    // positional — annotations between `static` and the candidate
+    // are spaces in the mask).
+    String window = annotationMasked.substring(staticAt, nameAt);
+    // The analysis-chain follow-ups (PLAN-320 §9e, P-k32 + the
+    // positional fold, P-k35): a `){`-preceded brace admits ONLY
+    // in the INITIALIZER context — a depth-zero `=` EARLIER IN THE
+    // WINDOW than that brace (`= new Object(){}`, cell 16e). The
+    // walk is POSITIONAL: the method shape (`static void init() {}
+    // public int unused, Path;`) has no `=` before its body brace
+    // and rejects; the initialized-instance variant
+    // (`... init() {} public int unused = 0, Path;`) cannot rescue
+    // the method brace with the field's LATER `=` — the check runs
+    // AT the brace, never after the whole window (javac errors both
+    // imports — cannot find symbol: static Path).
+    boolean sawInitializerEquals = false;
+    int parenDepth = 0;
+    int braceDepth = 0;
+    for (int index = 0; index < window.length(); index++) {
+      char current = window.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '{') {
+        int before = index - 1;
+        while (before >= 0
+            && Character.isWhitespace(window.charAt(before))) {
+          before--;
+        }
+        char predecessor = before < 0 ? ' ' : window.charAt(before);
+        if (predecessor != '='
+            && predecessor != '{'
+            && predecessor != ','
+            && predecessor != ']'
+            && (predecessor != ')' || !sawInitializerEquals)) {
+          return false;
+        }
+        braceDepth++;
+      } else if (current == '}') {
+        braceDepth--;
+      } else if (current == '=' && parenDepth == 0 && braceDepth == 0) {
+        sawInitializerEquals = true;
+      }
+    }
+    if (!SourceMetadataScanner.typeContaining(typeFile, nameAt)
+        .equals(declared)) {
+      return false;
+    }
+    // R7-13: the declaration must sit at the TYPE's member level —
+    // a method-body local or a static-initializer local never
+    // qualifies (the brace depth at the declarator equals the
+    // depth just inside the type's body opening).
+    if (!isAtMemberLevel(typeFile, declared, masked, nameAt)) {
+      return false;
+    }
+    // R7-14: the COMPLETE declarator modifier list
+    // (annotation-aware through the previous-delimiter window) —
+    // `static public String Path` reads the same as
+    // `public static String Path`.
+    // The CodeRabbit round on #350 (P-k26) + the analysis-chain
+    // follow-up (4987756561): the modifier window starts at the
+    // DECLARATION boundary found on the annotation mask and runs
+    // to the candidate — `public @SuppressWarnings({"unused"})
+    // static int Path = 1;` on raw text started its window after
+    // the annotation argument's `}` and lost the `public`
+    // (javac imports the field cleanly — lost precision, the cell
+    // 17c RED); on the mask the window is `public  static int `.
+    // The analysis chain on the 97e5f3a5 pass (4991316015): the
+    // window crosses EARLIER declarators' initializer bodies —
+    // an anonymous-class method's `public`/`private` inside
+    // `= new Object() { ... }` is NOT the field's modifier (cell
+    // 18e, probes P-k38/P-k38b: the package-private list errors
+    // the import, the genuinely public one compiles). The window
+    // drops every BRACE BODY (depth-0 text only — the declaration's
+    // own modifiers sit at depth 0).
+    String modifiers =
+        outsideBraceBodies(annotationMasked, statementStart, nameAt);
+    // R21-4: the accessibility modifiers read as TOKENS — a field
+    // TYPE named `publicType` is not the `public` modifier, and
+    // the inverse holds for identifiers containing `private`.
+    if (hasModifierToken(modifiers, "private")) {
+      return false;
+    }
+    return hasModifierToken(modifiers, "public")
+        || typeFile.packageName().equals(importerPackage);
+  }
+
+  /**
+   * R21-4: one modifier keyword read as a TOKEN — the
+   * java-identifier lookarounds keep a longer identifier
+   * (`publicType`, `privateThing`) from matching the keyword inside
+   * it.
+   */
+  private static boolean hasModifierToken(String segment, String modifier) {
+    return Pattern
+        .compile("(?<![\\p{javaJavaIdentifierPart}])" + modifier
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(segment)
+        .find();
+  }
+
+  /**
+   * True when the position sits at the declared type's own member
+   * level — the RESOLVED owner is the TypeInfo whose
+   * {@code typeContaining} equals the declared name (never a
+   * simple-name search), and the declarator's brace depth equals
+   * the depth just inside the owner's body opening (R7-13; the
+   * TextLayer13 containment precedent).
+   */
+  private static boolean isAtMemberLevel(
+      SourceMetadataScannerState.SourceFile file,
+      String declared,
+      String masked,
+      int position) {
+    SourceMetadataScannerState.TypeInfo owner = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (SourceMetadataScanner.typeContaining(file, type.start())
+          .equals(declared)) {
+        owner = type;
+        break;
+      }
+    }
+    if (owner == null) {
+      return false;
+    }
+    int opening =
+        SourceMetadataScannerTextLayer03.typeBodyOpening(masked,
+            owner.start());
+    return opening >= 0
+        && SourceMetadataScannerTextLayer02.braceDepthAt(masked, position)
+            == SourceMetadataScannerTextLayer02.braceDepthAt(
+                masked, opening + 1);
+  }
+
+  /**
+   * The depth-tracked SEGMENT start for the declarator name at
+   * {@code nameAt}: the statement's paren-depth-zero, brace-tracked
+   * comma splits (R10-5) — a later declarator after an initializer
+   * ({@code a = "", Path = ""}) starts at its own comma, while a
+   * name inside an initializer's parentheses or braces never splits
+   * ({@code dummy = (Path = 0)} keeps the statement start).
+   */
+  private static int depthTrackedSegmentStart(
+      String masked, int statementStart, int nameAt) {
+    int parenDepth = 0;
+    int braceDepth = 0;
+    int angleDepth = 0;
+    // The R-k27 fold (4991132760, PLAN-320 §9g): a depth-zero `=`
+    // starts EXPRESSION context for the rest of the statement —
+    // every later declarator of the list sits after an earlier
+    // sibling's initializer, where `<` is a COMPARISON operator
+    // (`earlier = 1 < 2, Path;`) unless it opens a genuine type
+    // argument scope (the 9h completion, 4991316023, PLAN-320
+    // §9h): a constructor's — possibly qualified — type name after
+    // `new`, the explicit constructor type arguments
+    // (`new <T, U> Box()`), a method invocation's `.`-preceded
+    // list (`this.<String>map()`), and the method-reference forms
+    // (`Triple<String, Path, String>::new`,
+    // `Triple::<String, Path, String>make`) — the 9g
+    // "method references reject fail-closed" receipt was FALSE for
+    // the mid-list argument (cell 16l's RED) and is retired.
+    boolean sawDepthZeroEquals = false;
+    int segmentStart = statementStart;
+    for (int index = statementStart; index < nameAt; index++) {
+      char current = masked.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        parenDepth--;
+      } else if (current == '{') {
+        braceDepth++;
+      } else if (current == '}') {
+        braceDepth--;
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '=' && angleDepth == 0) {
+        sawDepthZeroEquals = true;
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '<'
+          && (angleDepth > 0 || !sawDepthZeroEquals
+              || opensTypeArgumentScopeInExpression(masked, index))) {
+        // The analysis-chain follow-up (PLAN-320 §9e, P-k34): at
+        // declarator depth a `<` opens a TYPE-ARGUMENT scope — the
+        // comma inside (`Triple<String, Path, String>`) never
+        // splits, so the `<` lands in the candidate's own segment
+        // prefix and the angle guard rejects it fail-closed. The
+        // R-k27 refinement (PLAN-320 §9g): before the statement's
+        // first depth-zero `=` that is the whole story (the type
+        // position); AFTER it (an earlier sibling's initializer)
+        // only a `new`-preceded or `.`-preceded `<` opens the
+        // scope — every other expression `<` is a comparison
+        // (`1 < 2`, `other < 3`), and the following comma starts
+        // the next declarator's segment. The clamp keeps a stray
+        // `>` from driving the depth negative.
+        angleDepth++;
+      } else if (parenDepth == 0 && braceDepth == 0
+          && current == '>' && angleDepth > 0) {
+        angleDepth--;
+      } else if (current == ','
+          && parenDepth == 0 && braceDepth == 0 && angleDepth == 0) {
+        segmentStart = index + 1;
+      }
+    }
+    return segmentStart;
+  }
+
+  /**
+   * True when the `&lt;` at {@code at} — inside an initializer
+   * expression — opens a genuine TYPE-ARGUMENT scope. The opener
+   * forms (the 9h completion, 4991316023, PLAN-320 §9h): the token
+   * immediately before it is `.` (an explicit-type-argument method
+   * invocation, `Collections.&lt;String&gt;emptyList()`); it directly
+   * follows the `new` keyword (the explicit constructor type
+   * arguments, `new &lt;String, Path, String&gt; Box()`, JLS 15.9) or
+   * follows a — possibly qualified — type name that follows `new`
+   * (a generic class instance creation,
+   * `new java.util.HashMap&lt;String, Integer&gt;()`); it directly
+   * follows a method reference's `::`
+   * (`Triple::&lt;String, Path, String&gt;make`); or its matching
+   * paren-shielded, angle-depth-tracked `&gt;` is followed by `::`
+   * (the parameterized constructor reference,
+   * `Triple&lt;String, Path, String&gt;::new`, JLS 15.13). Every other
+   * expression-context `&lt;` is a comparison operator.
+   */
+  private static boolean opensTypeArgumentScopeInExpression(
+      String masked, int at) {
+    int before = skipWhitespaceBack(masked, at - 1);
+    if (before < 0) {
+      return false;
+    }
+    char previous = masked.charAt(before);
+    if (previous == '.') {
+      return true;
+    }
+    // The analysis chain on the 97e5f3a5 pass (4991316023): the
+    // two `::`-forms — a method reference's EXPLICIT type
+    // arguments (`Triple::<String, Path, String>make`) — the `<`
+    // directly follows the reference's `::`.
+    if (previous == ':'
+        && before >= 1 && masked.charAt(before - 1) == ':') {
+      return true;
+    }
+    if (!Character.isJavaIdentifierPart(previous)) {
+      return false;
+    }
+    // The second `::`-form: a PARAMETERIZED constructor reference
+    // (`Triple<String, Path, String>::new`) — the `<` follows an
+    // ordinary identifier (comparison-shaped), but the matching
+    // `>` is followed by `::` (the forward lookahead; a comparison
+    // never pairs with `::`, and the scan stops at the statement's
+    // `;`/`{` before any `>` closes).
+    if (methodReferenceTypeArgumentsFollow(masked, at)) {
+      return true;
+    }
+    // The explicit constructor type arguments (`new <String, Path,
+    // String> Box()`, JLS 15.9) — the `<` directly follows the
+    // `new` keyword.
+    if (isNewKeywordEndingAt(masked, before)) {
+      return true;
+    }
+    before = walkBackQualifiedTypeName(masked, before);
+    // require the `new` keyword with its own identifier boundary
+    // directly before the (possibly qualified) type name
+    int keywordStart = before - 2;
+    return keywordStart >= 0
+        && masked.startsWith("new", keywordStart)
+        && (keywordStart == 0
+            || !Character.isJavaIdentifierPart(
+                masked.charAt(keywordStart - 1)));
+  }
+
+  /**
+   * True when the token ending at {@code before} is the {@code new}
+   * keyword with its own identifier boundary — the explicit
+   * constructor type arguments ({@code new <T, U> Box()}) and the
+   * ordinary {@code new Name<...>} forms alike.
+   */
+  private static boolean isNewKeywordEndingAt(String masked, int before) {
+    return before >= 2
+        && masked.startsWith("new", before - 2)
+        && (before - 2 == 0
+            || !Character.isJavaIdentifierPart(
+                masked.charAt(before - 3)));
+  }
+
+  /**
+   * True when this {@code <} opens a METHOD-REFERENCE's type
+   * argument list — the matching {@code >} (angle-depth tracked,
+   * paren-shielded) is followed by {@code ::}. The scan stops at
+   * the statement's {@code ;} or a body-opening {@code {} (a
+   * comparison's unclosed {@code <} never reaches a spurious
+   * close before them; a comparison never pairs with
+   * {@code ::}).
+   */
+  private static boolean methodReferenceTypeArgumentsFollow(
+      String masked, int at) {
+    int angleDepth = 0;
+    int parenDepth = 0;
+    for (int index = at; index < masked.length(); index++) {
+      char current = masked.charAt(index);
+      if (current == '(') {
+        parenDepth++;
+      } else if (current == ')') {
+        if (parenDepth == 0) {
+          return false;
+        }
+        parenDepth--;
+      } else if (parenDepth == 0) {
+        if (current == ';') {
+          return false;
+        }
+        if (current == '{') {
+          return false;
+        }
+        if (current == '<') {
+          angleDepth++;
+        } else if (current == '>') {
+          angleDepth--;
+          if (angleDepth == 0) {
+            int after = skipWhitespaceForward(masked, index + 1);
+            return masked.startsWith("::", after);
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Skips whitespace forwards; stops at the string's end. */
+  private static int skipWhitespaceForward(String masked, int from) {
+    while (from < masked.length()
+        && Character.isWhitespace(masked.charAt(from))) {
+      from++;
+    }
+    return from;
+  }
+
+  /** Skips whitespace backwards; stops at {@code -1}. */
+  private static int skipWhitespaceBack(String masked, int from) {
+    while (from >= 0 && Character.isWhitespace(masked.charAt(from))) {
+      from--;
+    }
+    return from;
+  }
+
+  /**
+   * The depth-0 text of one window — every BRACE BODY (an
+   * initializer's array braces, an anonymous-class body) is
+   * dropped, keeping the declaration's own modifiers and the
+   * declarator structure (the 4991316015 fold: an inner method's
+   * modifiers never read as the field's).
+   */
+  private static String outsideBraceBodies(String masked, int from, int to) {
+    StringBuilder outside = new StringBuilder();
+    int braceDepth = 0;
+    for (int index = from; index < to; index++) {
+      char current = masked.charAt(index);
+      if (current == '{') {
+        braceDepth++;
+      } else if (current == '}') {
+        if (braceDepth > 0) {
+          braceDepth--;
+        }
+      } else if (braceDepth == 0) {
+        outside.append(current);
+      }
+    }
+    return outside.toString();
+  }
+
+  /**
+   * Walks back over a QUALIFIED type name — each whitespace-and-
+   * dot-separated identifier segment (the fresh-eyes P24 fix:
+   * {@code new other.Triple<...>} walks {@code Triple} ->
+   * {@code other} and lands on the {@code new} keyword; the legal
+   * spaced form {@code new a . b<} included) — returning the
+   * index of the token's last character BEFORE the name.
+   */
+  private static int walkBackQualifiedTypeName(String masked, int before) {
+    while (true) {
+      while (before >= 0
+          && Character.isJavaIdentifierPart(masked.charAt(before))) {
+        before--;
+      }
+      before = skipWhitespaceBack(masked, before);
+      if (before < 0 || masked.charAt(before) != '.') {
+        return before;
+      }
+      before = skipWhitespaceBack(masked, before - 1);
+      if (before < 0
+          || !Character.isJavaIdentifierPart(masked.charAt(before))) {
+        return before;
+      }
+    }
+  }
+
+  /**
+   * The source with every annotation GROUP (its name and balanced
+   * argument list) replaced by EQUAL-LENGTH runs of spaces — unlike
+   * {@link #stripAnnotationGroups}, every index into the source
+   * addresses the same character position in the result, so boundary
+   * scans (`lastIndexOf` for the previous member's `;`/`{`/`}`)
+   * cannot stop inside an annotation's argument list
+   * (`@SuppressWarnings({"unused"})` contributes no `{`/`}`).
+   */
+  private static String maskAnnotationGroups(String source) {
+    StringBuilder maskedOut = new StringBuilder(source.length());
+    for (int index = 0; index < source.length(); index++) {
+      if (source.charAt(index) != '@') {
+        maskedOut.append(source.charAt(index));
+        continue;
+      }
+      int end = annotationGroupEnd(source, index);
+      for (int space = index; space < end; space++) {
+        maskedOut.append(' ');
+      }
+      index = end - 1;
+    }
+    return maskedOut.toString();
+  }
+
+  /**
+   * The segment prefix with every annotation GROUP (its name and
+   * balanced argument list) removed — {@code @Tag(1) String }
+   * reduces to {@code  String }.
+   */
+  private static String stripAnnotationGroups(String prefix) {
+    StringBuilder cleaned = new StringBuilder();
+    for (int index = 0; index < prefix.length(); index++) {
+      if (prefix.charAt(index) != '@') {
+        cleaned.append(prefix.charAt(index));
+        continue;
+      }
+      index = annotationGroupEnd(prefix, index) - 1;
+    }
+    return cleaned.toString();
+  }
+
+  /**
+   * The index just past one annotation group at {@code from} — its
+   * qualified name and, when present, its balanced argument list.
+   */
+  private static int annotationGroupEnd(String prefix, int from) {
+    int after = from + 1;
+    while (after < prefix.length()
+        && (Character.isJavaIdentifierPart(prefix.charAt(after))
+            || prefix.charAt(after) == '.')) {
+      after++;
+    }
+    while (after < prefix.length()
+        && Character.isWhitespace(prefix.charAt(after))) {
+      after++;
+    }
+    if (after >= prefix.length() || prefix.charAt(after) != '(') {
+      return after;
+    }
+    int close = after;
+    int annotationDepth = 0;
+    while (close < prefix.length()) {
+      if (prefix.charAt(close) == '(') {
+        annotationDepth++;
+      } else if (prefix.charAt(close) == ')') {
+        annotationDepth--;
+        if (annotationDepth == 0) {
+          break;
+        }
+      }
+      close++;
+    }
+    // The fresh-eyes round on the 9f fold: an UNTERMINATED group
+    // (`@Foo(` to EOF — reachable from an unterminated paren in a
+    // comment, which the literal mask does not erase) must not
+    // report past the source: clamped, the group blanks to EOF and
+    // every position stays aligned (fail-closed — the candidate
+    // degrades to UNPROVABLE, the same direction as the strip).
+    return Math.min(close + 1, prefix.length());
+  }
+
+  /**
+   * The DECLARATOR discipline: the matched identifier must be the
+   * field's own name — immediately followed by {@code =} or
+   * {@code ;} (after whitespace and trailing {@code []} dimensions,
+   * never {@code [} alone, a type argument, or another identifier)
+   * and never preceded by {@code .} (a qualified type usage).
+   * {@code static Path lookup;} is a TYPE position of the name, not
+   * a field OF the name.
+   */
+  private static boolean isDeclaratorName(
+      String masked, int nameAt, int nameLength) {
+    int after = nameAt + nameLength;
+    while (after < masked.length()
+        && Character.isWhitespace(masked.charAt(after))) {
+      after++;
+    }
+    // The CodeRabbit round on #350 (P-k25) + the verifier round:
+    // trailing dimensions tolerate whitespace INSIDE the pair
+    // (`Path [ ]`), and a COMMA ends a declarator (`static int
+    // Path, other;` — the earlier declarator is still a field).
+    // The segment checks guard the qualifiers: an initializer's
+    // argument carries `=`/`(` in its segment, a TYPE-ARGUMENT
+    // occurrence carries `<`/`>`, and an annotation-argument
+    // occurrence is rejected by the containment check before the
+    // strip — none reaches the modifier read.
+    // The dimension walk (the analysis-chain follow-up, PLAN-320
+    // §9e, P-k33): JLS 8.3 permits ANNOTATED dimensions
+    // (`Path @Dim []`, `Path @A @B [ ]`) — the shared helper skips
+    // whitespace and annotation GROUPS before each `[` pair (the
+    // AGENTS PMD-placement extraction, behavior identical).
+    after = endOfDimensionRun(masked, after);
+    if (after >= masked.length()
+        || (masked.charAt(after) != '='
+            && masked.charAt(after) != ';'
+            && masked.charAt(after) != ',')) {
+      return false;
+    }
+    int before = nameAt - 1;
+    while (before >= 0 && Character.isWhitespace(masked.charAt(before))) {
+      before--;
+    }
+    return before < 0 || masked.charAt(before) != '.';
+  }
+
+  /**
+   * The index just past one declarator name's trailing DIMENSION
+   * run (P-k25/P-k33): zero or more `[]` pairs, each optionally
+   * preceded by whitespace and TYPE-USE annotation groups
+   * (`@Name` + optional balanced parens — JLS 8.3's annotated
+   * dimensions). The walk is purely positional on the masked
+   * source and never runs past a non-dimension token.
+   */
+  private static int endOfDimensionRun(String masked, int after) {
+    after = skipAnnotationsAndWhitespace(masked, after);
+    while (after < masked.length() && masked.charAt(after) == '[') {
+      int close = after + 1;
+      while (close < masked.length()
+          && Character.isWhitespace(masked.charAt(close))) {
+        close++;
+      }
+      if (close >= masked.length() || masked.charAt(close) != ']') {
+        break;
+      }
+      after = skipAnnotationsAndWhitespace(masked, close + 1);
+    }
+    return after;
+  }
+
+  /**
+   * The index past any run of whitespace and annotation groups at
+   * {@code from} (each `@Name` + optional balanced argument list,
+   * through the shared {@code annotationGroupEnd}).
+   */
+  private static int skipAnnotationsAndWhitespace(String masked,
+      int from) {
+    int after = from;
+    while (after < masked.length()
+        && (Character.isWhitespace(masked.charAt(after))
+            || masked.charAt(after) == '@')) {
+      if (masked.charAt(after) == '@') {
+        int groupEnd = annotationGroupEnd(masked, after);
+        if (groupEnd <= after) {
+          break;
+        }
+        after = groupEnd;
+      } else {
+        after++;
+      }
+    }
+    return after;
+  }
+
+  // ------------------------------------------------------------------
+  // Rung 6 — the static-on-demand supplier consult (T-5's charter
+  // arm; the type-on-demand/package-on-demand/binary consults are
+  // T-6's).
+  // ------------------------------------------------------------------
+
+  /**
+   * The {@code import static P.*;} supplier reasons for one simple
+   * name — one {@code static_on_demand_supplier:<P>} per prefix
+   * whose base type supplies (or may supply) the name as a TYPE:
+   * a direct member type that is importable and static-eligible,
+   * or a single-level inherited member type inherited into the
+   * prefix's package AND importable by the importer (both
+   * directions, R3-3); a declared member type that FAILS either
+   * discipline supplies NOTHING and the inherited consult never
+   * runs (JLS 8.5 hiding is access-independent and determinate —
+   * the on-demand form errors nowhere, the inaccessible member
+   * supplies nothing); an unresolvable prefix (binary-only,
+   * missing) or an unenumerable hierarchy is a supplier-UNKNOWN ⇒
+   * the reason (fail-closed; T-6 owns the binary tri-state
+   * consults); FIELDS and METHOD members never supply type names
+   * (P-k1b/P-k1c). The consult runs ONLY at the ladder's
+   * abstention guard — a definite exit outranks an on-demand
+   * supplier by JLS 6.4.1 (P-k13) and can never see these reasons.
+   */
+  static List<String> staticOnDemandSupplierReasons(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> reasons = new ArrayList<>();
+    Matcher matcher = Pattern
+        // REVIEW_320 (the adversarial round): every quantifier
+        // POSSESSIVE — the non-possessive dotted chain overflows
+        // the regex stack on deep-dotted rejected shapes
+        // (probe-verified: N=1000 unterminated / N=2000 terminated
+        // segments at a 1 MB stack; the TextLayer06 REVIEW_300_01
+        // precedent); the possessive failure is linear and the
+        // whitespace-tolerant boundary shapes (cell 31d) still
+        // match.
+        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
+            + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
+        .matcher(masked);
+    while (matcher.find()) {
+      String prefix = matcher.group(1).replaceAll("\\s+", "");
+      if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+        addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
+      }
+    }
+    return reasons;
+  }
+
+  /** True when the on-demand base type supplies (or may supply) the name. */
+  private static boolean onDemandSupplierPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String prefix,
+      String simpleName) {
+    WildcardBindingUniverse.ResolvedType prefixType =
+        WildcardBindingUniverse.resolveDotted(scanner, prefix);
+    if (prefixType == null) {
+      return true;
+    }
+    String importerPackage = file.packageName();
+    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
+    // the NAMED TYPE itself to be accessible — a package-private
+    // holder cross-package errors the import line. The on-demand
+    // consult treats the inaccessible prefix as a supplier-UNKNOWN
+    // (the reason rides — the fail-closed observable is identical
+    // to the confirmed-supplier one at this tier).
+    if (!prefixAccessibleToImporter(
+            prefixType.file(), prefixType.declaredName(),
+            importerPackage)) {
+      return true;
+    }
+    List<SourceMetadataScannerState.TypeInfo> memberTypes =
+        memberTypesOfName(prefixType.file(), prefixType.declaredName(),
+            simpleName);
+    if (!memberTypes.isEmpty()) {
+      // Determinate: the declared member cuts the inherited chain
+      // (JLS 8.5); the inherited consult never runs.
+      if (memberTypes.size() > 1) {
+        return true;
+      }
+      SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
+      return importableToImporter(prefixType.file(), member, importerPackage)
+          && staticEligible(prefixType.file(), member);
+    }
+    // No direct member type: the single-level inherited consult,
+    // both directions; fields never supply type names.
+    // The #351 item-20 / B9 identity read: the resolved prefix's
+    // declarationStart is in hand — never re-resolve the header by
+    // name render (a literal-$ collision picks the wrong
+    // declaration).
+    String header = SourceMetadataScanner.maskStringLiterals(
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
+    int extendsIndex =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
+            >= 0;
+    if (extendsIndex < 0) {
+      return implementsClause;
+    }
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return true;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty() || names.size() > 1 || implementsClause) {
+      return true;
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(), names.get(0),
+            null);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return true;
+    }
+    WildcardBindingUniverse.ResolvedType resolved =
+        superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
+        memberTypesOfName(resolved.file(), resolved.declaredName(),
+            simpleName);
+    if (inheritedTypes.isEmpty()) {
+      // The #351 item-20 / B9 identity read (the resolved
+      // superclass's own header, at its declarationStart).
+      String superHeader = SourceMetadataScanner.maskStringLiterals(
+          WildcardBindingUniverse.headerAtDeclaration(
+              resolved.file(), resolved.declarationStart()));
+      return WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
+              "extends", 0) >= 0
+          || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
+              "implements", 0) >= 0;
+    }
+    if (inheritedTypes.size() > 1) {
+      return true;
+    }
+    SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
+    return InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
+            resolved.file(), member, prefixType.file().packageName())
+        && importableToImporter(resolved.file(), member, importerPackage)
+        && staticEligible(resolved.file(), member);
+  }
+
+  /** Adds one reason unless an identical one is already collected. */
+  private static void addDeduplicated(List<String> reasons, String reason) {
+    if (!reasons.contains(reason)) {
+      reasons.add(reason);
+    }
+  }
+
+  private WildcardBindingSuppliers() {}
+}

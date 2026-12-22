@@ -46,7 +46,7 @@ final class AutoAddScopeTypesScanning {
         if (declaringType == null) {
           continue;
         }
-        if (canonicalMethodAnnotation(file, method, declaringType, "ConsumeEvent",
+        if (canonicalMethodAnnotation(scanner, file, method, declaringType, "ConsumeEvent",
                 Set.of("io.quarkus.vertx.ConsumeEvent"))
             && FrameworkEntrypointScanning.isArcBeanClassShape(
                 scanner, file, declaringType)) {
@@ -83,7 +83,7 @@ final class AutoAddScopeTypesScanning {
         if (declaringType == null) {
           continue;
         }
-        if (canonicalMethodAnnotation(file, method, declaringType, "Scheduled",
+        if (canonicalMethodAnnotation(scanner, file, method, declaringType, "Scheduled",
                 Set.copyOf(FrameworkEntrypointScanning.QUARKUS_SCHEDULED_ANNOTATIONS
                     .get("Scheduled").canonicalNames()))
             && !SourceMetadataScanner.hasModifier(
@@ -106,6 +106,7 @@ final class AutoAddScopeTypesScanning {
    * stripComments, then maskStringLiterals, then the argument mask).
    */
   private static boolean canonicalMethodAnnotation(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method,
       // #246 item B: the method's DECLARING type — the
@@ -115,6 +116,11 @@ final class AutoAddScopeTypesScanning {
       String simpleName,
       Set<String> canonicalNames) {
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner,
+            // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK is a BODY
+            // site (the declaring type's own inherited members are in
+            // scope, JLS 6.3) — classified by block kind, not channel.
+            InheritedShadowScope.BODY,
             file,
             declaringType,
             SourceMetadataScanner.maskAnnotationArguments(
