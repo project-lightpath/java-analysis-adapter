@@ -4148,6 +4148,105 @@ The grounds (all corpus-verified):
 
 The receipt retires with #383's migration.
 
+### 34. The CodeRabbit ROUND 18 on PR #367 — the four-finding resolution plan (review 6464880143 at 4710f736)
+
+The bot re-derived the full tree after the round-17 push and
+returned CHANGES_REQUESTED with four Minors. Per the count-rise
+RCA: three FIX-INDUCED (the round-17 folds' own edge findings —
+the same class as the R15/R17 sequence), one re-derived (an old
+test cell). The convergence signal holds: all four are Minor,
+none Major.
+
+#### 34.1 R18-1 (thread 5021041763 — the A7 guard conflates no-import with wildcard-bound)
+
+SPEC (verbatim): "The helper declines any row that has no
+single-type import, even when the row is not wildcard-bound. For
+example, `@jakarta.ws.rs.Path("/a\u0040b")` with no imports
+matches its canonical FQN and returns `true`. The caller then
+returns an empty trust list before the verdict gate. When the
+javac-fed value is absent, that empty list replaces the canonical
+arguments. The method suffix or class route is then dropped. The
+abstention marker still fires. The PR limits this decline to
+wildcard-bound rows. The plan also keeps canonical-bound escaped
+rows on their existing behavior. Add the wildcard-bound check to
+the helper." (Prompt-field: the suggested diff adds an
+onDemandImportPackages containment check over the canonical
+FQNs' package prefixes before the occurrence scan.)
+
+#### 34.2 R18-2 (thread 5021041776 — the sealed direct SUPERINTERFACE)
+
+SPEC (verbatim): "For `public non-sealed class Child extends
+Ordinary implements I`, where `sealed interface I permits Child`
+and `Ordinary` is not sealed, `supplierSealedEdgeAdmits` takes
+its `!sealedSuperclass` branch. That branch returns `false`
+whenever the prefix declares `non-sealed`. The supplier then
+stays UNKNOWN, although JLS 8.1.1.2 makes this declaration
+valid. Before this change, the same shape cleared to TYPE. The
+check must reject a `non-sealed` prefix only when it has no
+sealed direct supertype that admits it. A sealed direct
+superinterface must count as a valid supertype. Apply the same
+permits and final-or-sealed admission rules that the superclass
+path uses. Retain UNKNOWN only when the superinterface cannot be
+resolved or decided."
+
+#### 34.3 R18-3 (thread 5021041788 — the A6 exemption clears same-file rejected edges)
+
+SPEC (verbatim): "`fullUniverseTypeFile` returns an abstention,
+not a null result, when the superclass is declared in the same
+compilation unit and is `final` or has an incompatible kind. The
+exemption at `WildcardBindingSuppliers.java:1948-1949` treats
+every abstention as an unresolvable binary superclass. For
+`public class Child extends Base` with a same-file `final class
+Base`, `directMemberEdgeValid` returns `true` and skips the
+immediate-edge gates. A private `Child.Path` member can then
+clear the on-demand supplier. A canonical wildcard binding can
+then be reported over an invalid hierarchy. The same exemption
+affects the single-static direct-member check. That check returns
+`UNKNOWN` only when `directMemberEdgeValid` returns `false`.
+Separate a source-resolved edge that a same-CU rule rejects from
+a truly unresolvable superclass before applying the exemption. A
+rejected source edge must keep the supplier. Keep the `extends
+Thread` control. Apply the fix in `directMemberEdgeValid` so that
+both callers use it. `TypeResolution` does not record why it
+abstained. The fix therefore needs a signal that separates a
+rejected source edge from a cycle, an ambiguous import, or
+another abstention. Those other abstentions reach the same
+branch, so each cause needs an explicit decision."
+
+#### 34.4 R18-4 (thread 5021041802 — the R7-4 binary-probe cell pins nothing)
+
+SPEC (verbatim): "The cell plants `some/binary/Only.class` so
+that the binary probe runs and abstains. The assertion checks
+only `qualified.verdict() == UNPROVABLE`. `firstNameVerdict`
+returns `UNPROVABLE` for an abstaining resolution. It returns the
+same verdict when `superResolution.resolved() == null`. Without
+the classfile, `fullUniverseTypeFile` returns `noneOf()` on a
+healthy universe. The verdict is still `UNPROVABLE`. The cell
+therefore cannot detect removal of the binary probe, which is
+the behavior its comment claims to pin. The R7-4 thread asked for
+this. The planted classfile alone does not meet it. Assert at the
+resolver seam. Call `fullUniverseTypeFile` for `some.binary.Only`
+and require `abstain()`. Keep the seam verdict as a secondary
+check. Optionally add a control without the classfile that
+expects `noneOf()`. `seamBinary` can return or expose its scanner
+for this."
+
+#### 34.5 Execution order (TDD, pending the verification sweep and the adversarial plan review)
+
+1. RED_cr18_01: the four cells — (1) a fully-qualified no-import
+   escaped row (the canonical FQN form, the value must NOT be
+   dropped), (2) the sealed-superinterface shape (LEGAL, the
+   supplier must clear), (3) a same-file final superclass behind
+   a direct member (the supplier must retain), (4) the R18-4
+   resolver-seam assertion + the no-classfile control.
+2. GREEN_cr18_01: the A7 wildcard-bound guard (the
+   onDemandImportPackages check), the sealed-superinterface
+   admission in the !sealedSuperclass branch (with the
+   implements-resolution decision), the same-CU-rejected-edge
+   signal in directMemberEdgeValid, the cell upgrade.
+3. Gates, the pre-push topology (fan-out + synthesis), the
+   coverage-map fill, push, replies.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
