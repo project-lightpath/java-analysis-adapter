@@ -1942,47 +1942,91 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
-    ExtendsClauseParse clause = parseExtendsClause(prefixType);
-    if (!clause.hasExtends()) {
-      // A3(ii)/R17-4 + the round-18 R18-2 fold (thread 5021041776):
-      // the implements-only shape consults the SEALED-SUPERINTERFACE
-      // admission before answering — a plain prefix over a sealed
-      // interface rejects (the modifier requirement), a non-sealed
-      // prefix with an admitting sealed superinterface clears
-      // (legal Java); ordinary-only implements keep the A3(ii)
-      // behavior (plain clears, non-sealed retains).
-      List<String> implementsNames =
-          WildcardBindingUniverse.implementsNames(prefixType);
-      if (!implementsNames.isEmpty()) {
-        return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-            scanner, prefixType, implementsNames, inProgress);
-      }
-      return !WildcardBindingUniverse.declaresNonSealed(
-          prefixType.file(), prefixType.declarationStart());
+    // The round-19 §35 rewrite: the direct-member path delegates
+    // to the ONE admission predicate — the extends half AND the
+    // implements half compose there (the matrix's COMPOSITION
+    // rule); both callers (the supplier lanes and the T-5 kind
+    // gate) inherit.
+    return hierarchyEdgesValid(scanner, prefixType, inProgress);
+  }
+
+  /**
+   * The round-19 matrix-driven rewrite (PLAN-321 §35, the
+   * owner's option-2 ruling): the ONE admission predicate. A
+   * prefix P's hierarchy is valid iff EVERY edge admits per the
+   * JLS matrix (§35.1):
+   *
+   * <p>EXTENDS: a CLASS takes one class-kind, non-final,
+   * accessible, permits-admitting-if-sealed target; an INTERFACE
+   * takes N interface-kind targets (each gated — the
+   * interface-extends form finding 5023133708); an @INTERFACE
+   * takes NO extends clause (javac: "'extends' not allowed"); a
+   * RECORD/ENUM takes none. The A6 anySource exemption covers
+   * the extends target ONLY, and scans the WALKED universe.
+   *
+   * <p>IMPLEMENTS: every resolved target is interface-kind (a
+   * resolved class target rejects — 5023133820); every resolved
+   * SEALED one admits P; unresolved entries are UNDECIDABLE —
+   * retain. The slice ends at the first top-level '{' OR a
+   * permits clause (5023133790). An @interface prefix with an
+   * implements clause rejects (JLS 9.6.1). The kind derivation
+   * (record/enum/@interface) comes from the TYPE-DECLARATION
+   * match — any whitespace (5023133803).
+   *
+   * <p>MODIFIER (evaluated across the COMPLETE supertype list):
+   * P with ANY resolved sealed direct supertype carries
+   * final/sealed/non-sealed — or is record/enum (implicitly
+   * final). No sealed supertype at all: plain clears, non-sealed
+   * rejects.
+   *
+   * <p>COMPOSITION: the superclass admission AND the
+   * superinterface admission must BOTH pass (5023297648) —
+   * never either-or.
+   */
+  static boolean hierarchyEdgesValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    // The kind derivation precedes everything (the @interface
+    // "interface" hazard: TypeInfo.kind() reads "interface" for
+    // annotation types — isAnnotationType is the separate check).
+    boolean annotationPrefix = WildcardBindingUniverse.isAnnotationType(
+        prefixType.file(), prefixType.declarationStart());
+    boolean recordOrEnumPrefix = !annotationPrefix
+        && WildcardBindingUniverse.declaresRecordOrEnum(
+            prefixType.file(), prefixType.declarationStart());
+    // The implements half: @interface prefixes reject an
+    // implements clause outright; every other kind runs the
+    // matrix's implements rules.
+    List<String> implementsNames =
+        WildcardBindingUniverse.implementsNames(prefixType);
+    boolean implementsValid;
+    if (annotationPrefix) {
+      implementsValid = implementsNames.isEmpty();
+    } else {
+      implementsValid = WildcardBindingUniverse
+          .sealedSuperinterfaceAdmits(scanner, prefixType,
+              implementsNames, inProgress);
     }
-    if (!clause.parseable()) {
-      // The fresh-eyes round-17 finding 3: the unparseable clause
-      // RETAINS (fail-closed), matching the inherited arm's
-      // discipline — never a clear over an unreadable hierarchy.
+    // The extends half.
+    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    if (annotationPrefix && clause.hasExtends()) {
       return false;
     }
-    if (WildcardBindingUniverse.isAnnotationType(
-            prefixType.file(), prefixType.declarationStart())) {
-      // The review-B B.4 fold (the javac probe: "'extends' not
-      // allowed for @interfaces"): an @interface prefix with ANY
-      // extends clause is javac-rejected — the supplier retains,
-      // never a DEFINITE over the error-typed declaration.
+    if (!clause.hasExtends()) {
+      return implementsValid;
+    }
+    if (recordOrEnumPrefix) {
+      // A record/enum takes NO extends clause.
+      return false;
+    }
+    if (!clause.parseable()) {
       return false;
     }
     if (!clause.singleName()) {
-      // The round-18 R18-5 fold (thread 5020841239): multi-name
-      // extends is LEGAL for an INTERFACE prefix (JLS 9.1.3) — each
-      // name validates through the same per-name gates; a CLASS
-      // prefix's multi-name clause stays error-typed ("'{'
-      // expected") and retains, and the empty slice never clears.
-      if (clause.names().isEmpty()
-          || !"interface".equals(
-              WildcardBindingUniverse.typeKind(prefixType))) {
+      // Multi-name extends: legal ONLY for an interface prefix.
+      if (!"interface".equals(
+          WildcardBindingUniverse.typeKind(prefixType))) {
         return false;
       }
       for (String name : clause.names()) {
@@ -1991,10 +2035,10 @@ final class WildcardBindingSuppliers {
           return false;
         }
       }
-      return true;
+      return implementsValid;
     }
     return directMemberEdgeNameValid(scanner, prefixType,
-        clause.names().get(0), inProgress);
+        clause.names().get(0), inProgress) && implementsValid;
   }
 
   /**
@@ -2049,7 +2093,13 @@ final class WildcardBindingSuppliers {
    */
   private static boolean anySourceDeclaration(
       SourceMetadataScanner scanner, String simpleName) {
-    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+    // The round-19 §35 fold (5023133723): the scan covers the
+    // WALKED universe — every declared root, admitted or not —
+    // matching the resolution's own duplicate-abstention scope;
+    // scanner.files() alone misses unselected-root declarations
+    // whose duplicates drive the very abstention being exempted.
+    for (SourceMetadataScannerState.SourceFile file
+        : WildcardBindingUniverse.walkedSources(scanner)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(file)) {
         if (simpleName.equals(type.name())) {

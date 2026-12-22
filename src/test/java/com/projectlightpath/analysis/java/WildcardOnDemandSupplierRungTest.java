@@ -2801,9 +2801,10 @@ final class WildcardOnDemandSupplierRungTest {
    * Q17ba (RED, 5023133708 — the INTERFACE-EXTENDS form, the
    * round-19 plan review's restructure): a NON-SEALED interface
    * extending an ordinary interface beside a SEALED interface
-   * that permits it — legal Java; implementsNames never reads an
-   * interface's extends list today, so the supertype is INVISIBLE
-   * and the consult retains. Must clear.
+   * that permits it — legal Java; implementsNames never read an
+   * interface's extends list, so the supertype was INVISIBLE and
+   * the kind consult answered UNKNOWN instead of TYPE. The
+   * single-static import of the member Path binds (SHADOWED).
    */
   @Test
   void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
@@ -2823,16 +2824,23 @@ final class WildcardOnDemandSupplierRungTest {
             + "import other.Sealed;\n"
             + "public non-sealed interface Holder extends Ordinary,"
             + " Sealed {\n"
-            + "  public @interface Path { String value() default \"\"; }\n"
+            + "  @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(root, "demo/Usage.java",
-        usage("import p.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.Verdict.SHADOWED,
         seam("q17ba-interface-extends-sealed", root).verdict(),
         "a non-sealed interface with an admitting sealed direct"
             + " superinterface through its extends clause is legal"
-            + " Java — the consult clears");
+            + " Java — the kind consult answers TYPE and the"
+            + " member Path binds");
   }
 
   /**

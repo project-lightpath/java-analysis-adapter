@@ -3101,6 +3101,18 @@ final class WildcardBindingUniverse {
       // ride sealedPermitsOccurrence's own branches).
       if (!superclassIsSealed(commentStrippedPrefix(
               resolved.file(), resolved.declarationStart()))) {
+        // The round-19 §35 fold (5023133773): a permits clause on
+        // a NON-sealed same-file superclass is javac-rejected (the
+        // r16-3 receipt) — the same-file arm matches the
+        // cross-file discipline before the ordinary return.
+        String superHeader = SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(
+                headerAtDeclaration(resolved.file(),
+                    resolved.declarationStart())));
+        if (malformedPermitsIndex(superHeader, 0) >= 0
+            || positionalPermitsIndex(superHeader, 0) >= 0) {
+          return false;
+        }
         List<String> implementsNames = implementsNames(prefixType);
         if (!implementsNames.isEmpty()) {
           return sealedSuperinterfaceAdmits(scanner, prefixType,
@@ -3111,8 +3123,25 @@ final class WildcardBindingUniverse {
         return !declaresNonSealed(prefixType.file(),
             prefixType.declarationStart());
       }
-      return sealedPermitsOccurrence(scanner, prefixType.file(),
-          prefixType.declaredName(), resolved, inProgress);
+      // The round-19 §35 composition (5023297648): the sealed-
+      // SUPERCLASS admission AND the superinterface admission
+      // must BOTH pass — the implements names compose with the
+      // sealedPermitsOccurrence delegation (the helper's
+      // universe-internal callers are untouched; the composition
+      // wraps at THIS supplier-lane level only).
+      boolean superclassAdmits = sealedPermitsOccurrence(scanner,
+          prefixType.file(), prefixType.declaredName(), resolved,
+          inProgress);
+      // The round-19 §35 composition guard: an EMPTY implements
+      // list trivially passes the superinterface half — the
+      // sealed SUPERCLASS already provides the sealed direct
+      // supertype, and the R17-4 fallback must not re-apply.
+      List<String> compositionImplements =
+          implementsNames(prefixType);
+      return superclassAdmits
+          && (compositionImplements.isEmpty()
+              || sealedSuperinterfaceAdmits(scanner, prefixType,
+                  compositionImplements, inProgress));
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
@@ -3150,7 +3179,15 @@ final class WildcardBindingUniverse {
     // to sealedPermitsOccurrence above), and the A13 name-level
     // entry matching — is the SHARED permitsEntryAdmitsSupertype
     // consult (the superinterface consult runs the same admission).
-    return permitsEntryAdmitsSupertype(resolved, prefixType);
+    // The round-19 §35 composition (5023297648): the cross-file
+    // sealed-superclass admission AND the superinterface admission
+    // must BOTH pass (the empty-implements guard: a sealed
+    // superclass already provides the sealed direct supertype).
+    List<String> crossFileImplements = implementsNames(prefixType);
+    return permitsEntryAdmitsSupertype(resolved, prefixType)
+        && (crossFileImplements.isEmpty()
+            || sealedSuperinterfaceAdmits(scanner, prefixType,
+                crossFileImplements, inProgress));
   }
 
   /**
@@ -3170,30 +3207,47 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(headerAtDeclaration(
             prefixType.file(), prefixType.declarationStart())));
+    // The round-19 §35 fold (5023133708): an INTERFACE prefix's
+    // supertypes ride the EXTENDS clause — the same slice logic
+    // reads both clauses; a class with both reads both lists.
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
-    if (implementsIndex < 0) {
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    int clauseIndex = -1;
+    int clauseLength = 0;
+    if (implementsIndex >= 0) {
+      clauseIndex = implementsIndex;
+      clauseLength = "implements".length();
+    }
+    if (extendsIndex >= 0
+        && "interface".equals(typeKind(prefixType))) {
+      clauseIndex = extendsIndex;
+      clauseLength = "extends".length();
+    }
+    if (clauseIndex < 0) {
       return List.of();
     }
-    // The slice end: the first top-level body brace after the
-    // keyword (the HeaderDepths discipline — clauseEnd is
-    // extends-clause-specific and treats `implements` as its own
-    // end delimiter; the implements slice needs its own brace
-    // scan, the same DBG4 brace-cap rule).
+    // The round-19 §35 slice grammar (5023133790): the slice ends
+    // at the first top-level '{' OR a permits clause — never
+    // swallowing the clause.
     HeaderDepths depths = new HeaderDepths();
     int end = header.length();
-    for (int index = implementsIndex; index < header.length(); index++) {
+    int permitsIndex = positionalPermitsIndex(header, clauseIndex);
+    if (permitsIndex >= 0) {
+      end = permitsIndex;
+    }
+    for (int index = clauseIndex; index < header.length(); index++) {
       depths.update(header, index);
       if (depths.paren == 0 && depths.angle == 0
           && header.charAt(index) == '{') {
-        end = index;
+        end = Math.min(end, index);
         break;
       }
     }
-    if (end <= implementsIndex + "implements".length()) {
+    if (end <= clauseIndex + clauseLength) {
       return List.of();
     }
     return SourceMetadataScanner.typeNames(
-        header.substring(implementsIndex + "implements".length(), end));
+        header.substring(clauseIndex + clauseLength, end));
   }
 
   /**
@@ -3207,10 +3261,20 @@ final class WildcardBindingUniverse {
    */
   static boolean declaresRecordOrEnum(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    String header = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(file, declarationStart));
-    return header.startsWith("record ") || header.startsWith("enum ")
-        || header.startsWith("record\t") || header.startsWith("enum\t");
+    // The round-19 §35 kind derivation (5023133803): the
+    // TYPE-DECLARATION match at the offset — any whitespace the
+    // declaration pattern allows; the startsWith form missed
+    // newline-separated headers. The @interface hazard: kind()
+    // reads "interface" for annotation types — isAnnotationType
+    // is the separate preceding check (§35.5 1(b)).
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == declarationStart) {
+        return "record".equals(type.kind())
+            || "enum".equals(type.kind());
+      }
+    }
+    return false;
   }
 
   /**
@@ -3279,6 +3343,14 @@ final class WildcardBindingUniverse {
         continue;
       }
       ResolvedType supertype = resolution.resolved();
+      // The round-19 §35 implements-kind rule (5023133820): every
+      // resolved implements target must be INTERFACE-kind — a
+      // resolved class target is javac-rejected and rejects the
+      // whole hierarchy; ordinary interfaces continue to the
+      // sealed admission.
+      if (!"interface".equals(typeKind(supertype))) {
+        return false;
+      }
       if (!superclassIsSealed(commentStrippedPrefix(
           supertype.file(), supertype.declarationStart()))) {
         continue;
