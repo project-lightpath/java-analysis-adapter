@@ -353,3 +353,35 @@ candidates-empty assertion does not port and is NOT copied.
   (INFO — the full verified-facts audit held; guard blast radius over
   the 178 existing lane cells: ZERO verdict changes; all 26 fixture
   modes exist).
+- RED (ebc9a920): `FactoryProductLaneTest` — 26 cells, observed 26 run /
+  26 fail at the missing-harness boundary (`source must exist:`), the
+  S2/S3 RED precedent; NO other tree edits (the HARNESS-list additions
+  land in GREEN per finding 3).
+- RED-vs-born-green split (measured against the pre-S5 harness code —
+  the GREEN tree stashed, the lane's list trimmed to five files): 8
+  discriminating red cells — h29a, h29b, h58b, h76 (candidate
+  emissions the S2 boundary abstained), h30's singleton leg (the
+  binding emission the S3 boundary abstained), h94, h94c, h94g (the
+  fail-open guard abstentions) — EXACTLY the plan's prediction. The
+  remaining 18 are born-green pins (the boundaries already abstain the
+  asserted shapes); h76 additionally ERRORED in the split run because
+  the stashed tree lacked the mini's `newFixtureInstance` fix (the
+  error IS the registration failure the fix closes, receipted in
+  GREEN).
+- GREEN (e47b5be9): `FactoryProductRules.java` (328 lines) + the
+  integration hunks + the additive mini fix. Lane 26/26. The mini fix:
+  `newFixtureInstance` makes a fixture class's no-arg constructor
+  accessible (h76's package-private factory class could not REGISTER —
+  Spring's own container surface passes the same access check through
+  accessible-object overrides); all five reflective-instantiation sites
+  swept into the one helper (add-only, S1 ownership receipt).
+- Gates on e47b5be9: `make adapter-test` exit 0 (BUILD SUCCESS; the
+  lane-level blast radius: BootAndCandidateLaneTest 49/49,
+  BindingRulesLaneTest 44/44, GenericMatcherLaneTest 85/85,
+  FactoryProductLaneTest 26/26, S1 smoke 1/1 — zero regressions, the
+  dispatcher's S3+S4 lane re-run addendum satisfied);
+  `make java-lint` exit 0 (zero findings, digest-verified Temurin
+  17.0.21.1).
+- LOC: net code+test 1789 insertions / 119 deletions across 11 files
+  (harness ~360 incl. the new file's 328, lane ~930, javadoc/stub
+  edits the rest) — within the S3/S4 receipted ceiling range; ONE PR.
