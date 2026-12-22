@@ -20862,4 +20862,50 @@ final class FrameworkEntrypointFactsTest {
             + "spelling — no veto, the wildcard admit stands; facts: "
             + injections);
   }
+
+  /**
+   * K389 (OpenCodeReview round 2, findings 7+8): a COMPACT
+   * (implicit-class) Holder.java satisfies the holder walks by its
+   * file-derived implicit name — typeResolvesInScan matched it, so
+   * the fail-closed unresolved-holder veto never fired and the
+   * wildcard admit stood for an import that can bind nothing (the
+   * implicit name is not source-referenceable — P16). The walks now
+   * skip compact units like every sibling resolution arm
+   * (selectedTypeFile, the CR2-4/#266 receipt); the holder is
+   * UNRESOLVED, the veto fires: DECLINE. (The requesting file's
+   * default-package import is itself illegal Java — the fail-closed
+   * policy applies to non-compiling files, PLAN-302 :513-521.)
+   */
+  @Test
+  void k389CompactHolderUnitDoesNotResolveTheHolder() throws IOException {
+    Path root = quarkusRoot("quarkus-k389/src/main/java");
+    write(root, "Widget389.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget389 { }
+        """);
+    write(root, "Holder.java", """
+        void main() { }
+        """);
+    write(root, "Host389.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static Holder.Inject;
+        \u0040ApplicationScoped
+        public class Host389 {
+          \u0040Inject Widget389 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host389#widget"))
+            .count(),
+        "the compact unit's implicit name is never a resolvable "
+            + "holder — the fail-closed unresolved-holder veto fires; "
+            + "facts: " + injections);
+  }
 }
