@@ -51,7 +51,13 @@ class GenericMatcherLaneTest {
       Path.of("tools/capture/ContainerSurface.java"),
       Path.of("tools/capture/CandidateScanner.java"),
       Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"));
+      Path.of("tools/capture/GenericQualifierMatcher.java"),
+      Path.of("tools/capture/FactoryProductRules.java"));
+
+  /** S5 (issue #375): the SIXth harness file — CandidateScanner
+   *  references FactoryProductRules, and the empty-classpath compile
+   *  fails without it. Behavior-neutral for this lane's fixtures (no S4
+   *  fixture is factory-shaped; PLAN-375 blast-radius pass). */
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()

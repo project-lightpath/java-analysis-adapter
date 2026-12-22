@@ -6051,6 +6051,75 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 48 — the CodeRabbit round-2 finding on PR #381: the
+   * enclosing-edge deeper-hierarchy fallback read the resolved
+   * parent's header for LITERAL `extends` — an escaped spelling
+   * (`\u0065xtends`, JLS 3.3) read as CLEAR, the consult returned
+   * noneOf, and the outward rung selected the same-package top-level
+   * namesake (the false binding — the walk edge already read the
+   * parsed clause presence since round 1). The enclosing edge now
+   * reads the same parsed presence ({@code deeperHierarchyAbstains})
+   * and the escaped further hierarchy abstains.
+   */
+  @Test
+  void escapedEnclosingDeeperHierarchyAbstains() throws IOException {
+    // (1) the discriminator: Usage's further hierarchy is spelled with
+    // the escaped keyword — the literal fallback missed it and the
+    // resolution fell to the top-level namesake demo.M (a false
+    // binding over an unenumerable inherited set); the parsed read
+    // abstains.
+    Path escapedRoot = root("enclosing-escaped-deeper");
+    write(escapedRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage \\u0065xtends Far {\n"
+            + "  }\n"
+            + "}\n"
+            + "class Far {\n"
+            + "  class M {\n"
+            + "  }\n"
+            + "}\n"
+            + "class M {\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(escapedRoot, "demo.Top", "demo.Top$Outer$Deep", "M"),
+        "an escaped extends in the enclosing parent still declares a"
+            + " further hierarchy — the unenumerable inherited set"
+            + " abstains, never the outward namesake win (pre-fix:"
+            + " the literal fallback missed it and demo.M was"
+            + " selected)");
+
+    // (2) the plain-spelling control: the literal fallback catches it
+    // — abstains pre-fix and post-fix alike (the discriminator is the
+    // escape, not the shape).
+    Path plainRoot = root("enclosing-plain-deeper");
+    write(plainRoot, "demo/Top.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  class Outer extends Usage {\n"
+            + "    class Deep {\n"
+            + "    }\n"
+            + "  }\n"
+            + "  class Usage extends Far {\n"
+            + "  }\n"
+            + "}\n"
+            + "class Far {\n"
+            + "  class M {\n"
+            + "  }\n"
+            + "}\n"
+            + "class M {\n"
+            + "}\n");
+    Assertions.assertTrue(
+        abstains(plainRoot, "demo.Top", "demo.Top$Outer$Deep", "M"),
+        "the plain-spelling control: the deeper-hierarchy fallback"
+            + " abstains through either reader");
+  }
+
+  /**
    * Cell 48 — #351 item 16 / B5: the compact-file depth-zero shape
    * (a PRE-FIX FALSE DEFINITE). An implicit-class member at brace
    * depth 0 passes every top-level filter ({@code isLocalType}

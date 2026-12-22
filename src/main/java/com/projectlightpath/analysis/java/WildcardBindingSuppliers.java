@@ -266,8 +266,7 @@ final class WildcardBindingSuppliers {
     // never a NON_TYPE clear). The comment-stripped prefix — the
     // gate's own masking discipline.
     if (WildcardBindingUniverse.superclassIsFinal(
-        WildcardBindingUniverse.commentStrippedPrefix(
-            resolved.file(), resolved.declarationStart()))) {
+            resolved.file(), resolved.declarationStart())) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     // The round-15 R15-4 fold: the SYMMETRIC kind pairing — an
@@ -2137,8 +2136,7 @@ final class WildcardBindingSuppliers {
     // The R14-1 fold (PLAN-321 §30.1): the FINAL-superclass gate —
     // a final superclass makes every hierarchy over it error-typed.
     if (WildcardBindingUniverse.superclassIsFinal(
-        WildcardBindingUniverse.commentStrippedPrefix(
-            resolved.file(), resolved.declarationStart()))) {
+            resolved.file(), resolved.declarationStart())) {
       return false;
     }
     // The R15-4 fold (thread 5010190287): the SYMMETRIC
