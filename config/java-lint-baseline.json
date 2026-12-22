@@ -253,8 +253,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "45ed38c3c991531f832a83ef6acb060e0e126714ae5d218ff9ef60f100109508",
-        "rationale": "#321 round-15 fold refresh: cyclicPairWithOccurrence cognitive complexity — the round-13 tri-state mapping plus the round-15 package-relative retry (the same discipline, one more resolution layer); one cohesive cyclic-pair predicate over one extends clause, the cells 30/30-cr13/30-cr15 pinning every arm."
+        "fingerprint": "677e48bb8a89f48217d8d026f81a6465d8def1b17071b843438cc22136cc3264",
+        "rationale": "#321 round-16 fold refresh: cyclicPairWithOccurrence cognitive complexity (45, was the round-15 fold 56 — the unconditional hoist REDUCED the nesting) — the tri-state mapping, the package-relative retry, and the round-16 unconditional qualified scan; one cohesive cyclic-pair predicate, the cells 30/30-cr13/30-cr15/30-cr16 pinning every arm"
       },
       {
         "classification": "maintainability",

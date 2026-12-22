@@ -4513,79 +4513,75 @@ final class WildcardBindingUniverse {
     // form missed it.
     List<String> names = SourceMetadataScanner.typeNames(
         superHeader.substring(extendsIndex + "extends".length(), end));
-    if (!names.contains(occurrenceSimpleName)) {
-      // The CodeRabbit round-13 R13-3 fold (thread 5009206418,
-      // PLAN-321 §29.3/§29.5): a QUALIFIED back-edge name (p.A)
-      // never equals the occurrence's simple name — the raw-token
-      // pre-check misses it. The qualified names are resolved
-      // through the tri-state consult with the IDENTITY mapping:
-      // abstain ⇒ CYCLIC (the undeterminable state — a walked
-      // source declaring a colliding prefix type makes the CU
-      // javac-error anyway); noneOf ⇒ NOT-CYCLIC (a noneOf
-      // qualified name is provably not the occurrence declaration
-      // — the occurrence IS a walked source; the
-      // classpath-qualified back edge keeps its verdict); hit ⇒
-      // CYCLIC iff samePhysicalFile ∧ declarationStart equals
-      // the occurrence's. The simple-name fast path below is
-      // untouched.
-      for (String name : names) {
-        if (name.indexOf('.') < 0) {
-          continue;
-        }
-        TypeResolution backEdge = resolveDottedResolution(scanner, name);
-        if (backEdge.abstain()) {
+    // The CodeRabbit round-16 fold (thread 5009969273, PLAN-321
+    // §32): the qualified-edge scan runs UNCONDITIONALLY — hoisted
+    // BEFORE the simple-name containment check. A MIXED clause (a
+    // simple name matching an UNRELATED import beside a qualified
+    // cyclic edge) must not bypass the qualified scan: the
+    // identity path below resolves only the simple names, so the
+    // qualified cyclic edge (p.Outer.A) would go unseen. A cyclic
+    // result returns here; non-cyclic qualified names continue to
+    // the simple-name flow. The simple-edge identity checks and
+    // the unrelated-import control are unchanged.
+    for (String name : names) {
+      if (name.indexOf('.') < 0) {
+        continue;
+      }
+      TypeResolution backEdge = resolveDottedResolution(scanner, name);
+      if (backEdge.abstain()) {
+        return true;
+      }
+      // The CodeRabbit round-15 R15-2 fold (thread 5010190269,
+      // PLAN-321 §31.2): a noneOf qualified spelling does NOT
+      // prove non-cyclic identity until the PACKAGE-RELATIVE
+      // reading is also ruled out — `Outer.A` in package p names
+      // `p.Outer.A` (the same-package qualified form); the
+      // canonical consult is spelling-package-unfiltered and
+      // misses it. The retry (skipped for a blank package — the
+      // retry spelling would equal the original) maps through
+      // the SAME tri-state discipline.
+      if (backEdge.resolved() == null
+          && !file.packageName().isBlank()) {
+        TypeResolution packageRelative =
+            resolveDottedResolution(scanner,
+                file.packageName() + "." + name);
+        if (packageRelative.abstain()) {
           return true;
         }
-        // The CodeRabbit round-15 R15-2 fold (thread 5010190269,
-        // PLAN-321 §31.2): a noneOf qualified spelling does NOT
-        // prove non-cyclic identity until the PACKAGE-RELATIVE
-        // reading is also ruled out — `Outer.A` in package p names
-        // `p.Outer.A` (the same-package qualified form); the
-        // canonical consult is spelling-package-unfiltered and
-        // misses it. The retry (skipped for a blank package — the
-        // retry spelling would equal the original) maps through
-        // the SAME tri-state discipline.
-        if (backEdge.resolved() == null
-            && !file.packageName().isBlank()) {
-          TypeResolution packageRelative =
-              resolveDottedResolution(scanner,
-                  file.packageName() + "." + name);
-          if (packageRelative.abstain()) {
+        if (packageRelative.resolved() != null
+            && samePhysicalFile(
+                packageRelative.resolved().file(), file)) {
+          List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+              declarationChain(scanner, file, level);
+          if (occurrenceChain == null || occurrenceChain.isEmpty()) {
             return true;
           }
-          if (packageRelative.resolved() != null
-              && samePhysicalFile(
-                  packageRelative.resolved().file(), file)) {
-            List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-                declarationChain(scanner, file, level);
-            if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-              return true;
-            }
-            if (packageRelative.resolved().declarationStart()
-                == occurrenceChain.get(0).start()) {
-              return true;
-            }
+          if (packageRelative.resolved().declarationStart()
+              == occurrenceChain.get(0).start()) {
+            return true;
           }
-          // The retry noneOf: the classpath-qualified back edge —
-          // provably not the occurrence (a walked source); the
-          // verdict is unchanged (the mass-over-decline trap
-          // avoided).
-          continue;
         }
-        if (backEdge.resolved() == null
-            || !samePhysicalFile(backEdge.resolved().file(), file)) {
-          continue;
-        }
-        List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-            declarationChain(scanner, file, level);
-        if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-          return true;
-        }
-        if (backEdge.resolved().declarationStart()
-            == occurrenceChain.get(0).start()) {
-          return true;
-        }
+        // The retry noneOf: the classpath-qualified back edge —
+        // provably not the occurrence (a walked source); the
+        // verdict is unchanged (the mass-over-decline trap
+        // avoided).
+        continue;
       }
+      if (backEdge.resolved() == null
+          || !samePhysicalFile(backEdge.resolved().file(), file)) {
+        continue;
+      }
+      List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+          declarationChain(scanner, file, level);
+      if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+        return true;
+      }
+      if (backEdge.resolved().declarationStart()
+          == occurrenceChain.get(0).start()) {
+        return true;
+      }
+    }
+    if (!names.contains(occurrenceSimpleName)) {
       // The name-matched pre-check: no back-edge name equals the
       // occurrence's simple name and no qualified edge resolved
       // cyclic ⇒ no resolution, not-cyclic.

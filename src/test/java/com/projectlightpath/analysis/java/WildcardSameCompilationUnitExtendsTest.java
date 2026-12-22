@@ -3462,6 +3462,44 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr16 (RED, the missed round-15 thread 5009969273):
+   * the MIXED CLAUSE — `interface B extends A, p.Outer.A` with an
+   * UNRELATED imp.A imported: the simple name A matches the
+   * unrelated import, the simple-name fast path fired, and the
+   * qualified cyclic edge p.Outer.A was never scanned (the
+   * qualified loop sat INSIDE the not-contains branch). The
+   * qualified scan now runs unconditionally. javac: the hierarchy
+   * is cyclic ("cyclic inheritance").
+   */
+  @Test
+  void mixedClauseQualifiedCycleAbstains() throws IOException {
+    Path root = root("cyclic-mixed-clause");
+    write(root, "imp/A.java",
+        "package imp;\n"
+            + "public interface A {\n"
+            + "}\n");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import imp.A;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "interface Outer {\n"
+            + "  interface A extends p.B {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface B extends A, p.Outer.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-mixed-clause", root, "p.Outer$A", "Path").verdict(),
+        "the mixed clause's qualified cyclic edge is scanned even"
+            + " when a simple name matches an unrelated import —"
+            + " the cyclic hierarchy abstains");
+  }
+
+  /**
    * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
    * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
    * occurrence's SIMPLE NAME against the superclass's extends names
