@@ -222,16 +222,6 @@
         "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cyclomatic 32 — the R17-5 kind gates; receipted at the fold."
       },
       {
-        "fingerprint": "381d7310e2ec8537474e4f21811a00f327c2477ec0f4be02261f3962f2c24354",
-        "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: prefixHierarchyKindResolving cognitive — the extraction moved the header-parse preamble out; receipted at the refactor."
-      },
-      {
-        "fingerprint": "8a47515e9178a85ab6dd0de17d3c134217bb9c6109842a39c8cd016fafe0a747",
-        "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: prefixHierarchyKindResolving cyclomatic — the extraction; receipted at the refactor."
-      },
-      {
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "classification": "maintainability",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic — the blank-package retention fold; receipted at the fold."
@@ -242,24 +232,34 @@
         "rationale": "Round 18: onDemandSupplierPresent cognitive — the blank-package retention fold; receipted."
       },
       {
-        "fingerprint": "26dca2abe5981468c7ec0450fb30a628b51a56a9ccc3dc8b60de29907da3a3f6",
+        "fingerprint": "10097de0071a153d5afd9cf7aeb6a7430d7b760d8aa09935835d652252f70943",
         "classification": "maintainability",
-        "rationale": "Round 18: WildcardBindingSuppliers GodClass — the class totals follow the folds; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cyclomatic — the blank-package retention; receipted at the fold."
       },
       {
-        "fingerprint": "979ff5cd663cfdcb600390437c2a4d90398e14261131581b30e63843bcb43030",
+        "fingerprint": "2f0c607cec9a0720a878f663b0615f04f79c63242429b21c1c1b586734fda082",
         "classification": "maintainability",
-        "rationale": "Round 18: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
+        "rationale": "Round 18 area-review folds: WildcardBindingSuppliers GodClass — the class totals; the same receipt class the prior baseline entry carried."
       },
       {
-        "fingerprint": "54b68e513a26283388dbf9482c1836c3f1eecc8aae73afe64d9a8fee7c462d69",
+        "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
         "classification": "maintainability",
-        "rationale": "Round 18 OCR-fold head: WildcardBindingUniverse class cyclomatic — the any/all discipline added branches to sealedSuperinterfaceAdmits; receipted at the fold."
+        "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cognitive — the blank-package retention; receipted."
       },
       {
-        "fingerprint": "e1cb0877b3b00c852603625a453b2924a5b1f25e1ee42f8e9f5aabb84648fe26",
+        "fingerprint": "4cc9a55afb6d6a9a02c22fd537910c25c3ef90366219fc2003547dc8a798da9b",
         "classification": "maintainability",
-        "rationale": "Round 18 OCR-fold head: WildcardBindingUniverse GodClass — the class totals follow the any/all fold; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 18 area-review folds: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
+      },
+      {
+        "fingerprint": "c48a020d0236f2a5a7d925c4d9623bf198e378813624571ab0751172c5ca37f2",
+        "classification": "maintainability",
+        "rationale": "Round 18 area-review folds: WildcardBindingUniverse GodClass — the declaresRecordOrEnum/isAnnotationType helpers; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "fingerprint": "dc38bb802bf6f8790e0684eeed642993cbe57a5100d0d9e8865cfc4c7b99bf2a",
+        "classification": "maintainability",
+        "rationale": "Round 18 area-review folds: WildcardBindingUniverse class cyclomatic — the folds; receipted."
       }
     ],
     "includeTests": false,
