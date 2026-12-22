@@ -321,7 +321,10 @@ final class GenericQualifierMatcher {
         Type[] declaredArguments = declaredParameterized.getActualTypeArguments();
         Type[] beanArguments = beanParameterized.getActualTypeArguments();
         if (declaredArguments.length != beanArguments.length) {
-          return true;
+          // Unreachable through reflection; the defensive direction
+          // abstains (OCR round 2 — the fourth site of the arity
+          // family, this one in the recursion).
+          return false;
         }
         for (int i = 0; i < declaredArguments.length; i++) {
           if (!argumentCompatible(declaredArguments[i], beanArguments[i],
