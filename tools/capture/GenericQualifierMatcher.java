@@ -65,7 +65,12 @@ final class GenericQualifierMatcher {
    * able to drop (h90 discriminates it). PR1 body: parameterized
    * members resolve the bound bean's instantiation through its generic
    * supertype closure (non-initializing {@code getType(bound, false)})
-   * and compare arguments.
+   * and compare arguments. PR2 RESERVED: {@code boundMergedDefinition}
+   * is consumed by the producer generic-identity branch (the declared
+   * factory return reads the MERGED definition); the PR1 runtime-class
+   * path uses only {@code factory} and {@code bound}, exactly like the
+   * corpus's fall-through arm. Do not remove the parameter — the seam
+   * signature is frozen (issue #373).
    */
   static boolean compatible(Object factory, String bound,
       Object boundMergedDefinition, Type declaredGenericType) {
@@ -110,7 +115,11 @@ final class GenericQualifierMatcher {
         (Map<TypeVariable<?>, Type>) resolution[1];
     Type[] declaredArguments = declared.getActualTypeArguments();
     if (beanArguments.length != declaredArguments.length) {
-      return true;
+      // Unreachable through reflection (a raw type fixes its arity),
+      // but the defensive direction abstains: the class contract says
+      // a shape whose compatibility cannot be ESTABLISHED rejects
+      // (OCR finding; the corpus's accept was an unreachable quirk).
+      return false;
     }
     for (int i = 0; i < beanArguments.length; i++) {
       if (!argumentCompatible(declaredArguments[i], beanArguments[i],
@@ -136,14 +145,18 @@ final class GenericQualifierMatcher {
     Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
     Map<TypeVariable<?>, Type> initial = seed == null ? empty : seed;
     frontier.add(new Object[] {beanType, initial});
-    Set<String> seen = new LinkedHashSet<>();
+    // Identity dedup (OCR finding): two distinct classes can share a
+    // fully-qualified name across loaders; the corpus keyed by name,
+    // which conflates them. Single-loader behavior is identical (a
+    // name maps to one Class per loader) — lanes pin that.
+    Set<Class<?>> seen = new LinkedHashSet<>();
     while (!frontier.isEmpty()) {
       Object[] entry = frontier.remove(frontier.size() - 1);
       Class<?> current = (Class<?>) entry[0];
       @SuppressWarnings("unchecked")
       Map<TypeVariable<?>, Type> substitution =
           (Map<TypeVariable<?>, Type>) entry[1];
-      if (current == null || !seen.add(current.getName())) {
+      if (current == null || !seen.add(current)) {
         continue;
       }
       List<Type> supertypes = new ArrayList<>(
@@ -424,6 +437,9 @@ final class GenericQualifierMatcher {
         return false;
       }
     }
+    // java.lang.reflect.WildcardType contracts at most ONE lower
+    // bound, so an early return inside this loop skips nothing (OCR
+    // finding; the loop shape stays for symmetry with the upper loop).
     for (Type lower : wildcard.getLowerBounds()) {
       if (lower instanceof Class && other instanceof Class) {
         if (!((Class<?>) other).isAssignableFrom((Class<?>) lower)) {
@@ -437,7 +453,9 @@ final class GenericQualifierMatcher {
           Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
           Type[] otherArguments = otherParameterized.getActualTypeArguments();
           if (lowerArguments.length != otherArguments.length) {
-            return true;
+            // Unreachable through reflection; the defensive direction
+            // abstains (OCR finding, arity family).
+            return false;
           }
           // PR #315 round-24: the candidate argument must ACCEPT the
           // whole lower bound — the comparison direction is the OUTER
@@ -635,8 +653,12 @@ final class GenericQualifierMatcher {
 
         @Override
         public int hashCode() {
+          // The owner participates in equals, so it participates in
+          // the hash (OCR finding; the JDK's ParameterizedTypeImpl
+          // hashes the owner too).
           return Arrays.hashCode(getActualTypeArguments())
-              ^ getRawType().hashCode();
+              ^ getRawType().hashCode()
+              ^ (resolvedOwner == null ? 0 : resolvedOwner.hashCode());
         }
       };
     }
@@ -740,7 +762,9 @@ final class GenericQualifierMatcher {
       Type[] boundArguments = bound.getActualTypeArguments();
       Type[] otherArguments = other.getActualTypeArguments();
       if (boundArguments.length != otherArguments.length) {
-        return true;
+        // Unreachable through reflection; the defensive direction
+        // abstains (OCR finding, arity family).
+        return false;
       }
       for (int i = 0; i < boundArguments.length; i++) {
         if (!argumentCompatible(boundArguments[i], otherArguments[i], substitution)) {
