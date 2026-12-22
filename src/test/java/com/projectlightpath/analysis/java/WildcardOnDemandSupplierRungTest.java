@@ -2798,6 +2798,398 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17ba (RED, 5023133708 — the INTERFACE-EXTENDS form, the
+   * round-19 plan review's restructure): a NON-SEALED interface
+   * extending an ordinary interface beside a SEALED interface
+   * that permits it — legal Java; implementsNames never reads an
+   * interface's extends list today, so the supertype is INVISIBLE
+   * and the consult retains. Must clear.
+   */
+  @Test
+  void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
+      throws IOException {
+    Path root = root("q17ba-interface-extends-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public interface Ordinary {\n"
+            + "}\n");
+    write(root, "other/Sealed.java",
+        "package other;\n"
+            + "public sealed interface Sealed permits p.Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Ordinary;\n"
+            + "import other.Sealed;\n"
+            + "public non-sealed interface Holder extends Ordinary,"
+            + " Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Holder.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17ba-interface-extends-sealed", root).verdict(),
+        "a non-sealed interface with an admitting sealed direct"
+            + " superinterface through its extends clause is legal"
+            + " Java — the consult clears");
+  }
+
+  /**
+   * Q17bb (RED, 5023133820): a resolved CLASS target in the
+   * implements list — javac rejects; the consult skips it today
+   * and the sealed-admitting I beside it clears. Must retain.
+   */
+  @Test
+  void classTargetInImplementsListRetains() throws IOException {
+    Path root = root("q17bb-class-in-implements");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.Child {\n"
+            + "}\n");
+    write(root, "other/Bad.java",
+        "package other;\n"
+            + "public class Bad {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Bad;\n"
+            + "import other.I;\n"
+            + "public non-sealed class Child implements I, Bad {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bb-class-in-implements", root).verdict(),
+        "a resolved CLASS target in the implements list is"
+            + " javac-rejected — the consult retains");
+  }
+
+  /**
+   * Q17bc (RED, 5023133803): a RECORD with a line break after
+   * the keyword — implicitly final, legal; the startsWith kind
+   * read misses the newline today. Must clear.
+   */
+  @Test
+  void newlineRecordImplementingSealedClears() throws IOException {
+    Path root = root("q17bc-newline-record");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.R {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public record\n"
+            + "R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17bc-newline-record", root).verdict(),
+        "a record separated from its header by a line break is"
+            + " implicitly final — the kind-derived read admits");
+  }
+
+  /**
+   * Q17bd (RED, 5023133790): the implements slice bounded by a
+   * permits clause — legal Java; the slice swallows
+   * "I permits Grand" as one garbage name today.
+   */
+  @Test
+  void implementsSliceEndsBeforePermitsClause() throws IOException {
+    Path root = root("q17bd-implements-permits-slice");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.Child, p.Grand {\n"
+            + "}\n");
+    write(root, "p/Grand.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public non-sealed class Grand implements I {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public sealed class Child implements I permits p.Grand {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17bd-implements-permits-slice", root).verdict(),
+        "the implements slice ends at the permits clause — the"
+            + " legal sealed shape adjudicates");
+  }
+
+  /**
+   * Q17be (pin, §35.5 1(b)): an @interface with an implements
+   * clause — javac-rejected; NO member supplier mints over it.
+   */
+  @Test
+  void annotationTypeWithImplementsClauseRetains() throws IOException {
+    Path root = root("q17be-annot-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public @interface Holder implements I {\n"
+            + "  public static class Head {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Head;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17be-annot-implements", root).verdict(),
+        "an @interface with an implements clause is javac-rejected"
+            + " — NO member supplier mints over it");
+  }
+
+  /**
+   * Q17bf (pin): an ENUM implementing an admitting sealed
+   * interface — implicitly final, legal; clears.
+   */
+  @Test
+  void enumImplementingAdmittingSealedClears() throws IOException {
+    Path root = root("q17bf-enum-implements-sealed");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.E {\n"
+            + "}\n");
+    write(root, "p/E.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public enum E implements I {\n"
+            + "  ONE;\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.E.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17bf-enum-implements-sealed", root).verdict(),
+        "an enum is implicitly final — a legal permitted subtype");
+  }
+
+  /**
+   * Q17bg (pin): a record implementing a NON-admitting sealed
+   * interface — javac rejects; retains.
+   */
+  @Test
+  void recordImplementingNonAdmittingSealedRetains()
+      throws IOException {
+    Path root = root("q17bg-record-non-admitting");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements I {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public record R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bg-record-non-admitting", root).verdict(),
+        "a record implementing a NON-admitting sealed interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Q17bh (pin, §35.5 1(d) — the slice probes): generic strips
+   * and resolves; annotation-qualified reads unresolvable →
+   * retain (the over-decline receipt).
+   */
+  @Test
+  void sliceProbeGenericAndAnnotationQualifiedNames()
+      throws IOException {
+    Path genericRoot = root("q17bh-generic-implements");
+    write(genericRoot, "other/Box.java",
+        "package other;\n"
+            + "public interface Box<T> {\n"
+            + "}\n");
+    write(genericRoot, "p/Child.java",
+        "package p;\n"
+            + "import other.Box;\n"
+            + "public class Child implements Box<String> {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(genericRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17bh-generic-implements", genericRoot).verdict(),
+        "a generic implements name strips and resolves");
+
+    Path annotRoot = root("q17bh-annot-qualified-implements");
+    write(annotRoot, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(annotRoot, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements @Deprecated I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(annotRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bh-annot-qualified-implements", annotRoot)
+            .verdict(),
+        "an annotation-qualified implements name reads"
+            + " unresolvable — retain (the over-decline receipt)");
+  }
+
+  /**
+   * Q17bi (RED, 5023297648 — the composition): a sealed
+   * SUPERCLASS admitting beside a sealed SUPERINTERFACE NOT
+   * admitting — javac rejects; the sealed-superclass branches
+   * skip the implements check today and clear. Must retain.
+   */
+  @Test
+  void sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17bi-composition-non-admitting");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits p.Child {\n"
+            + "}\n");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements I {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "import other.I;\n"
+            + "public non-sealed class Child extends Base implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bi-composition-non-admitting", root).verdict(),
+        "a sealed superclass admitting beside a sealed"
+            + " superinterface NOT admitting is javac-rejected —"
+            + " the composition retains");
+  }
+
+  /**
+   * Q17bj (control, the both-admitting twin): both admit —
+   * legal; the composition clears.
+   */
+  @Test
+  void sealedSuperclassAndSuperinterfaceBothAdmittingClear()
+      throws IOException {
+    Path root = root("q17bj-composition-both-admitting");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits p.Child {\n"
+            + "}\n");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "import other.I;\n"
+            + "public non-sealed class Child extends Base implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17bj-composition-both-admitting", root).verdict(),
+        "a sealed superclass and superinterface both admitting —"
+            + " legal; the composition clears");
+  }
+
+  /**
+   * Q17bk (RED, 5023297625): a BINARY superclass with a source
+   * sealed superinterface and NO modifier — the A6 exemption
+   * clears without consulting the implements today. Must retain.
+   */
+  @Test
+  void binarySuperclassWithSealedSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17bk-binary-plus-sealed-superinterface");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits p.Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Thread implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bk-binary-plus-sealed-superinterface", root)
+            .verdict(),
+        "a binary superclass does not bypass the implements"
+            + " validation — a modifier-less prefix over a sealed"
+            + " superinterface is javac-rejected; retains");
+  }
+
+  /**
+   * Q17bl (RED, 5023133773): a same-file permits clause on an
+   * ordinary superclass — javac rejects (the r16-3 receipt); the
+   * same-file arm clears today. Must retain.
+   */
+  @Test
+  void sameFilePermitsOnOrdinarySuperclassRetains()
+      throws IOException {
+    Path root = root("q17bl-samefile-permits-ordinary");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "public class Base permits Allowed {\n"
+            + "}\n"
+            + "public class Allowed {\n"
+            + "}\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bl-samefile-permits-ordinary", root).verdict(),
+        "a permits clause on a non-sealed same-file superclass is"
+            + " javac-rejected — the arm retains");
+  }
+
+  /**
    * Q17ab (RED, thread 5020312307 — the blank-package dotted
    * prefix): `import Outer.Inner.*` where Outer lives in the
    * UNNAMED package — javac-invalid (JLS 7.5.1/7.5.3: the
