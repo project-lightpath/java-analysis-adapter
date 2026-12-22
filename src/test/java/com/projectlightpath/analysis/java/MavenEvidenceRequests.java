@@ -120,8 +120,12 @@ final class MavenEvidenceRequests {
 
   /** PLAN-269 round-13 full sweep: ALL tokens substitute in a SINGLE
    *  pass — a workspace path containing a token literal cannot corrupt the
-   *  document (the sequential .replace chain re-scanned replacements). */
-  private static String fillTokens(String template, java.util.Map<String, String> tokens) {
+   *  document (the sequential .replace chain re-scanned replacements).
+   *  Package-private since S2 (issue #372): BootAndCandidateLaneTest's
+   *  context-document integration cell drives THIS implementation — the
+   *  real production-side single-pass contract — instead of a lane-local
+   *  copy that would pin nothing. */
+  static String fillTokens(String template, java.util.Map<String, String> tokens) {
     java.util.regex.Matcher matcher = java.util.regex.Pattern
         .compile("@([A-Z]+)@").matcher(template);
     StringBuilder out = new StringBuilder();
