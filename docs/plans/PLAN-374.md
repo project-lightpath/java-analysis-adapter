@@ -95,19 +95,20 @@ PR1 cells (34): qualifier semantics `h36`, `h36b`, `h90`; wildcard
 bounds `h37`, `h37b`, `h62a`–`h62d`, `h64a`–`h64e`, `h64f`–`h64j`,
 `h65`, `h66`, `h66b`, `h67a`, `h67b`; nested substitution `h39`, `h78`,
 `h78b`; concrete invariance `h38`, `h44`, `h44b`, `h50`; array core
-`h61a`, `h61b`; candidate wildcard `h51`.
+`h61a`, `h61b`; candidate wildcard `h51` (pin-nothing-at-PR1, below).
 
-- **h51 fixture rebuild (receipted deviation, the one fixture-shape
-  change):** the corpus shape used a static producer
-  (`Repo<? extends User>` declared return) — that shape cannot
-  discriminate the core at PR1 (a producer reaches the core only
-  through the runtime class, which abstains on unresolved `T` before
-  the candidate-wildcard branch). PR1's h51 uses a COMPONENT bean
-  `WildcardRepo implements Repo<? extends User>` against a `Repo<User>`
-  member — the core branch (`resolvedBean instanceof WildcardType →
-  reject`) is probed directly. PR2 EXTENDS h51 with the corpus's
-  producer leg (born-green control: the same core branch reached
-  through the declared-return path), so both receipts survive.
+- **h51 pin-nothing-at-PR1 receipt (probe-verified, the S3 h97
+  precedent):** the corpus shape uses a static producer
+  (`Repo<? extends User>` declared return). A candidate wildcard can
+  ONLY arise from a producer's declared return type — javac REJECTS
+  `implements Repo<? extends User>` on a component bean (probed:
+  "unexpected type; required: class or interface without bounds"), so
+  no component-bean rebuild can reach the core's candidate-wildcard
+  branch. At PR1 the producer member abstains through the
+  unresolved-`T` path and h51 pins nothing beyond that abstention;
+  PR2's declared-return branch is its discriminating environment, and
+  PR2's acceptance probe inverts the
+  `resolvedBean instanceof WildcardType → reject` branch to show it.
 
 ### PR2 — producer generic identity + arrays (~1.5k: body + 14 cells)
 
@@ -125,11 +126,12 @@ The `ParameterizedType` branch gains the declared-return arm, IMPORTING
   unrelated return, Class return).
 
 PR2 cells (14): `h40`, `h40b`, `h41b`, `h42`, `h43`, `h43b`, `h43c`,
-`h45`, `h45b`, `h46`, `h48`, `h48b`, `h49`, `h49b`, plus the h51
-producer leg. `h42` is a born-green control at the S3 boundary (the
-raw/generic parameter-count skip is S3-shipped); it pins that the
-rebuild does not break it. `h41b` pins the non-initializing lookups on
-both the runtime and producer paths.
+`h45`, `h45b`, `h46`, `h48`, `h48b`, `h49`, `h49b` — and h51's
+discrimination (the candidate-wildcard branch becomes reachable only
+through the declared-return path). `h42` is a born-green control at the
+S3 boundary (the raw/generic parameter-count skip is S3-shipped); it
+pins that the rebuild does not break it. `h41b` pins the
+non-initializing lookups on both the runtime and producer paths.
 
 ### Lane (`GenericMatcherLaneTest`, S4-owned)
 

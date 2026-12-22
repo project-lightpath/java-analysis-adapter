@@ -1,0 +1,1195 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The S4 capture-harness lane (issue #374, under #308): pins the Rule E
+ * generic-qualifier matcher behind the S3 seam
+ * {@code GenericQualifierMatcher.compatible(...)} — Spring 5.3 resolves
+ * injection points against the FULL parameterized type, so generic
+ * arguments act as autowiring qualifiers and compatibility must be
+ * ESTABLISHED before a binding row is attributed; any shape whose
+ * compatibility cannot be established (raw instantiations, unresolved
+ * type variables, mixed forms) abstains — the F3 restriction's
+ * conservative rule.
+ *
+ * <p>PR1 (this lane's first 34 cells) pins the matcher CORE: invariant
+ * concrete arguments, wildcard bounds on the injection point in both
+ * directions (the candidate-side wildcard never proves a binding),
+ * substitution through nested arguments (path-tracked cycles, chained
+ * replacements, parameterized OWNER types, Class-array component
+ * rebuilds), and the array component rules. PR2 adds the producer
+ * generic-identity cells (declared-return resolution, overloads,
+ * arrays) on top.
+ *
+ * <p>Each cell carries its corpus receipt (PR #315's lane): the fixture
+ * shapes are the probed Spring 5.3.31 behaviors — every mismatch leg
+ * is the inversion of one guarded comparison in the matcher, and the
+ * positive legs are the same fixtures with the matching argument.
+ * The harness sources are read from the SOURCE tree (AGENTS #231
+ * stale-fixture lesson).
+ */
+class GenericMatcherLaneTest {
+
+  @TempDir Path temp;
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private static final List<Path> HARNESS = List.of(
+      Path.of("tools/capture/CaptureMain.java"),
+      Path.of("tools/capture/ContainerSurface.java"),
+      Path.of("tools/capture/CandidateScanner.java"),
+      Path.of("tools/capture/BindingScanner.java"),
+      Path.of("tools/capture/GenericQualifierMatcher.java"));
+
+  private static CaptureLaneSupport.Fixture harnessFixture() {
+    return new CaptureLaneSupport.Fixture()
+        .harnessSource(HARNESS.toArray(Path[]::new));
+  }
+
+  /** Runs the harness and parses the written envelope; asserts success. */
+  private JsonNode capture(CaptureLaneSupport.Fixture fixture) throws Exception {
+    try (CaptureLaneSupport.BootSession session =
+        CaptureLaneSupport.compileAndBoot(fixture, temp)) {
+      assertEquals(0, session.run.exitCode(), "capture must succeed");
+      assertTrue(Files.exists(session.run.outputFile()),
+          "a successful capture writes the envelope");
+      return JSON.readTree(Files.readString(session.run.outputFile()));
+    }
+  }
+
+  private static JsonNode onlyBinding(JsonNode envelope) {
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "exactly one binding row expected");
+    return envelope.path("resolvedBindings").get(0);
+  }
+
+  // ---------------------------------------------------------------------
+  // Qualifier semantics.
+  // ---------------------------------------------------------------------
+
+  /** H36: Spring 5.3 uses generic type arguments as autowiring qualifiers —
+   *  a `Repo<User>` member does NOT match a bean implementing
+   *  `Repo<Order>`, even when the erased raw types match and a
+   *  (here @DependsOn-provided) edge exists. The harness must abstain
+   *  rather than emit a selected binding Spring never made. */
+  @Test
+  void h36GenericArgumentsAreQualifiersMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.GenericMismatchService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class OrderRepo implements Repo<Order> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GenericMismatchService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a generic-argument mismatch must not emit a selected binding");
+  }
+
+  /** H36b: the positive control — matching generic arguments still emit
+   *  (the erased injectionType spelling is unchanged, H9's rule). */
+  @Test
+  void h36bMatchingGenericArgumentsEmit() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.GenericMatchService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class GenericMatchService {\n"
+                + "  @Autowired Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode binding = onlyBinding(envelope);
+    assertEquals("demo.Repo", binding.path("injectionType").asText());
+    assertEquals("userRepo", binding.path("candidateId").asText());
+  }
+
+  /** H90: a BARE type-variable member (T repo on Service<T extends Repo>)
+   *  resolves against the instance class in Spring — the erased lookup
+   *  cannot see the binding, so the point abstains (the member-shape rule
+   *  pinned in BindingScanner.emitBinding regardless of the seam body). */
+  @Test
+  void h90BareTypeVariableMemberAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("userService", "demo.UserService", new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public class OrderRepo implements Repo {}\n",
+            "package demo;\n"
+                + "public interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class UserService<T extends Repo> {\n"
+                + "  @Autowired(required = false) T repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo {}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a bare type-variable member abstains — the erased lookup cannot"
+            + " see the instance-class binding");
+  }
+
+  // ---------------------------------------------------------------------
+  // Wildcard bounds.
+  // ---------------------------------------------------------------------
+
+  /** H37: bounded wildcard arguments are constraints, not holes — Spring
+   *  checks `? extends User` bounds, so a `Repo<Order>` bean (Order
+   *  unrelated to User) must not bind an optional `Repo<? extends User>`
+   *  member even when an edge exists. */
+  @Test
+  void h37BoundedWildcardMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class OrderRepo implements Repo<Order> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardService {\n"
+                + "  @Autowired(required = false) Repo<? extends User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a bounded-wildcard mismatch must not emit a selected binding");
+  }
+
+  /** H37b: the positive control — `Repo<User>` satisfies `Repo<? extends
+   *  User>` and still emits. */
+  @Test
+  void h37bBoundedWildcardMatchEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardService {\n"
+                + "  @Autowired(required = false) Repo<? extends User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H62a: a parameterized wildcard UPPER bound accepts a compatible
+   *  subtype instantiation (CodeRabbit round-10: ArrayList<User> under
+   *  ? extends List<User>). */
+  @Test
+  void h62aParameterizedWildcardUpperBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"arrayListUserRepo"})
+        .bean("arrayListUserRepo", "demo.ArrayListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListUserRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("arrayListUserRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H62b: the parameterized wildcard upper-bound negative control. */
+  @Test
+  void h62bParameterizedWildcardUpperBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"listOrderRepo"})
+        .bean("listOrderRepo", "demo.ListOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderRepo implements Repo<List<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H62c: a parameterized wildcard LOWER bound accepts the exact
+   *  instantiation. */
+  @Test
+  void h62cParameterizedWildcardLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"listUserRepo"})
+        .bean("listUserRepo", "demo.ListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListUserRepo implements Repo<List<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("listUserRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H62d: the parameterized wildcard lower-bound negative control. */
+  @Test
+  void h62dParameterizedWildcardLowerBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"listOrderRepo"})
+        .bean("listOrderRepo", "demo.ListOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderRepo implements Repo<List<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64a: a parameterized wildcard LOWER bound resolves through the
+   *  candidate's supertype closure — a Repo<Collection<User>> bean
+   *  satisfies Repo<? super List<User>> (CodeRabbit round-11: the original
+   *  Spring probe reported this binding valid). */
+  @Test
+  void h64aParameterizedWildcardLowerBoundSupertypeMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"collectionUserRepo"})
+        .bean("collectionUserRepo", "demo.CollectionUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionUserRepo implements Repo<Collection<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("collectionUserRepo",
+        onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H64b: the mismatch control — Collection<Order> does not satisfy
+   *  ? super List<User>. */
+  @Test
+  void h64bParameterizedWildcardLowerBoundSupertypeMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"collectionOrderRepo"})
+        .bean("collectionOrderRepo", "demo.CollectionOrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionOrderRepo implements Repo<Collection<Order>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64c: a RAW supertype on the DECLARED side of the lower bound is a
+   *  mismatch — MyList<T> implements raw Collection, so a
+   *  Repo<Collection<User>> bean does not satisfy ? super MyList<User>
+   *  (plan-review round-1 probe: Spring rejects; accepting would fabricate
+   *  a binding). */
+  @Test
+  void h64cRawBoundSupertypeMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardRawBoundService",
+            new String[] {"collectionUserRepo"})
+        .bean("collectionUserRepo", "demo.CollectionUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public abstract class MyList<T> implements Collection {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class CollectionUserRepo implements Repo<Collection<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardRawBoundService {\n"
+                + "  @Autowired(required = false) Repo<? super MyList<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64d: the flipped-direction negative (born-green control) — a
+   *  Repo<ArrayList<User>> bean does not satisfy ? super List<User>
+   *  (probed: Spring rejects; pins the branch against a future symmetric
+   *  edit). */
+  @Test
+  void h64dLowerBoundSubtypeDirectionRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"arrayListUserRepo"})
+        .bean("arrayListUserRepo", "demo.ArrayListUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListUserRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  /** H64e: the multi-hop positive (born-green control) — Iterable<User>
+   *  satisfies ? super List<User> (probed: Spring injects). */
+  @Test
+  void h64eMultiHopLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"iterableUserRepo"})
+        .bean("iterableUserRepo", "demo.IterableUserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "public class IterableUserRepo implements Repo<Iterable<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.Iterator;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("iterableUserRepo",
+        onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H65: a NESTED raw class argument must EQUAL the declared raw type —
+   *  `Repo<OrderList>` (OrderList extends ArrayList<Order>) rejects under a
+   *  declared `Repo<List<User>>`; Spring compares nested arguments
+   *  invariantly (CodeRabbit round-12). */
+  @Test
+  void h65NestedRawClassMustEqualDeclaredRaw() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.NestedRawClassService",
+            new String[] {"orderListRepo"})
+        .bean("orderListRepo", "demo.OrderListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderList extends ArrayList<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderListRepo implements Repo<OrderList> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawClassService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an assignable-but-unequal nested raw class is a mismatch");
+  }
+
+  /** H66: a CLASS argument under a parameterized lower bound is checked
+   *  against the bound's raw — `Repo<String>` rejects `? super List<User>`
+   *  (CodeRabbit round-12 probe: Spring leaves the field unset). */
+  @Test
+  void h66ClassArgumentUnderParameterizedLowerBoundRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"stringRepo"})
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class StringRepo implements Repo<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a Class argument that does not accept the lower bound rejects");
+  }
+
+  /** H66b: the positive control — Repo<Object> accepts ? super List<User>. */
+  @Test
+  void h66bObjectArgumentUnderParameterizedLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"objectRepo"})
+        .bean("objectRepo", "demo.ObjectRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ObjectRepo implements Repo<Object> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("objectRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H67a (born-green matrix pin): the raw-EQUAL nested leg — a
+   *  Repo<List> bean (raw List argument) satisfies a declared
+   *  Repo<List<User>>; the container probe precedent (H61a) accepts
+   *  raw-equal components where the erased ResolvableType probe does not. */
+  @Test
+  void h67aRawEqualNestedLegMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"rawListRepo"})
+        .bean("rawListRepo", "demo.RawListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawListRepo implements Repo<List> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H67b (born-green matrix pin): the raw-equal Class leg under a
+   *  parameterized lower bound — a Repo<List> bean satisfies
+   *  ? super List<User> (List accepts List). */
+  @Test
+  void h67bRawEqualClassUnderLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"rawListRepo"})
+        .bean("rawListRepo", "demo.RawListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawListRepo implements Repo<List> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false) Repo<? super List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  // ---------------------------------------------------------------------
+  // Nested substitution.
+  // ---------------------------------------------------------------------
+
+  /** H39: type variables are substituted through NESTED generic arguments —
+   *  `OrderRepo extends Base<Order>` with `Base<T> implements Repo<List<T>>`
+   *  resolves to `Repo<List<Order>>`, not an unresolved `T`. */
+  @Test
+  void h39NestedTypeVariablesAreSubstituted() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.NestedService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an unsubstituted nested type variable must not admit a mismatch");
+  }
+
+  /** H64f: retained type substitutions apply INSIDE concrete lower-bound
+   *  arguments (PR-315 review). {@code Base<T> implements
+   *  Repo<List<List<T>>>} with {@code StringRepo extends Base<String>}
+   *  leaves the candidate argument as the unresolved reflection type
+   *  {@code List<List<T>>}; the retained {@code T -> String} must be
+   *  applied recursively before the invariant comparison, or a valid
+   *  {@code Repo<? super List<List<String>>>} binding is rejected. */
+  @Test
+  void h64fNestedLowerBoundSubstitutionMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.NestedService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T>>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>>> nested;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the retained T -> String substitution makes the nested concrete"
+            + " lower-bound arguments structurally equal");
+  }
+
+  /** H64g: the control — concrete lower-bound arguments stay INVARIANT
+   *  under substitution (PR-315 review): {@code Base<Integer>}'s
+   *  {@code List<List<Integer>>} does not satisfy
+   *  {@code Repo<? super List<List<String>>>}. */
+  @Test
+  void h64gNestedLowerBoundConcreteMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.IntegerRepo", new String[0])
+        .bean("consumer", "demo.NestedService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T>>> {}\n",
+            "package demo;\n"
+                + "public class IntegerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>>> nested;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a substituted concrete argument that still differs rejects the"
+            + " binding");
+  }
+
+  /** H64h: substitution CONTINUES inside a resolved variable's
+   *  replacement (PR-315 round-2 review). {@code Mid<U> extends
+   *  Base<List<U>>} with {@code StringRepo extends Mid<String>} records
+   *  {@code T -> List<U>} and {@code U -> String}; stopping at the
+   *  replacement leaves {@code List<U>} unsubstituted and rejects a bean
+   *  that realizes the bound exactly. A cyclic replacement stops on the
+   *  traversal path and rejects (the safe direction). */
+  @Test
+  void h64hChainedLowerBoundSubstitutionMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.ChainedService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T>>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Mid<U> extends Base<List<U>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Mid<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ChainedService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<List<String>>>> chained;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the chained T -> List<U>, U -> String substitution resolves the"
+            + " nested argument exactly");
+  }
+
+  /** H64i: parameterized OWNER types substitute too (PR-315 round-2
+   *  review; a green CONTROL — the old tree resolved the owner upstream,
+   *  the rebuild keeps the owner substitution correct). {@code
+   *  Outer<T>.Inner} carries the variable in the owner; rebuilding only
+   *  the arguments leaves {@code Outer<T>.Inner} with the unsubstituted
+   *  owner, and reflection equality compares owners — so
+   *  {@code Outer<String>.Inner} rejected. Different resolved owners stay
+   *  unequal. */
+  @Test
+  void h64iOwnerTypeSubstitutes() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the owner's type variable substitutes: Outer<String>.Inner"
+            + " satisfies the lower bound");
+  }
+
+  /** H64j: a generic array whose component resolves to a Class rebuilds
+   *  as the runtime array CLASS (PR-315 round-2 review). {@code T[]}
+   *  with {@code T -> String} must become {@code String[].class} — the
+   *  bound side carries exactly that — not a GenericArrayType wrapper
+   *  the exact comparison can never equal. Parameterized components
+   *  keep the GenericArrayType representation. */
+  @Test
+  void h64jArrayComponentResolvesToClass() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.ArrayService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<List<T[]>>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String[]>>> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, envelope.path("resolvedBindings").size(),
+        "the resolved String component rebuilds T[] as String[].class —"
+            + " exactly what the bound side carries");
+  }
+
+  /** H78: the upper-bound check seeds the INCOMING substitution —
+   *  UserRepo extends Base<User> with Base<T> implements Repo<ArrayList<T>>
+   *  satisfies Repo<? extends List<User>> (CodeRabbit round-16). */
+  @Test
+  void h78OuterSubstitutionSeedsUpperBound() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"userRepo"})
+        .bean("userRepo", "demo.UserRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Base<T> implements Repo<ArrayList<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class UserRepo extends Base<User> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText(),
+        "the outer T→User substitution must reach the upper-bound check");
+  }
+
+  /** H78b: the negative control — Base<Order> does not satisfy
+   *  ? extends List<User>. */
+  @Test
+  void h78bOuterSubstitutionMismatchAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"orderRepo"})
+        .bean("orderRepo", "demo.OrderRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class Base<T> implements Repo<ArrayList<T>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false) Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+
+  // ---------------------------------------------------------------------
+  // Concrete invariance.
+  // ---------------------------------------------------------------------
+
+  /** H38: Spring matches concrete generic arguments INVARIANTLY — a
+   *  `Repo<Child>` bean does not satisfy a `Repo<Parent>` member even
+   *  though Child extends Parent. */
+  @Test
+  void h38ConcreteArgumentsMatchInvariantly() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.InvarianceService",
+            new String[] {"childRepo"})
+        .bean("childRepo", "demo.ChildRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Parent {}\n",
+            "package demo;\n"
+                + "public class Child extends Parent {}\n",
+            "package demo;\n"
+                + "public class ChildRepo implements Repo<Child> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class InvarianceService {\n"
+                + "  @Autowired(required = false) Repo<Parent> parentRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a covariant (non-invariant) concrete argument mismatch must not emit");
+  }
+
+  /** H44: nested generic raws match EXACTLY (probed against Spring
+   *  5.3.31's ResolvableType: Repo<List<User>> does not accept
+   *  Repo<ArrayList<User>>) — an assignable-but-unequal nested raw is a
+   *  mismatch. */
+  @Test
+  void h44NestedRawTypesMatchExactly() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"arrayListRepo"})
+        .bean("arrayListRepo", "demo.ArrayListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "public class ArrayListRepo implements Repo<ArrayList<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import java.util.ArrayList;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an assignable-but-unequal nested raw type must not emit");
+  }
+
+  /** H44b: the positive control — an equal nested type still emits. */
+  @Test
+  void h44bEqualNestedTypeEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.NestedRawService",
+            new String[] {"listRepo"})
+        .bean("listRepo", "demo.ListRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListRepo implements Repo<List<User>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class NestedRawService {\n"
+                + "  @Autowired Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("listRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H50: resolved-but-different argument FORMS are a mismatch (probed:
+   *  Spring rejects a Repo<String> bean for a Repo<List<User>> member). */
+  @Test
+  void h50DifferentArgumentFormsMismatch() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.FormService",
+            new String[] {"stringRepo"})
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class StringRepo implements Repo<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FormService {\n"
+                + "  @Autowired(required = false) Repo<List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a resolved-but-different argument form must not emit");
+  }
+
+  /** H51: a CANDIDATE-side wildcard does not prove a concrete binding —
+   *  a `Repo<? extends User>` factory return must not bind a `Repo<User>`
+   *  member (CodeRabbit round-6 probe: Spring left the field unset);
+   *  the wildcard on the INJECTION point keeps its bounds-checked support
+   *  (H37/H37b). PIN-NOTHING-AT-PR1 receipt (the S3 h97 precedent): a
+   *  candidate wildcard can ONLY arise from a producer's declared return
+   *  type — a component bean cannot implement a wildcard instantiation
+   *  (javac rejects `implements Repo<? extends User>`) — so at PR1 the
+   *  member abstains through the unresolved-`T` path before the
+   *  candidate-wildcard branch is reachable. PR2's declared-return branch
+   *  is this cell's discriminating environment; PR2's acceptance probe
+   *  inverts that branch. */
+  @Test
+  void h51CandidateWildcardDoesNotProveConcreteBinding() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.GenericRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.CandidateWildcardService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class GenericRepo<T> implements Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<? extends User> repoBean()\n"
+                + "      { return new GenericRepo<User>(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class CandidateWildcardService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a candidate wildcard must not prove a concrete binding");
+  }
+
+  // ---------------------------------------------------------------------
+  // Array components (core).
+  // ---------------------------------------------------------------------
+
+  /** H61a: a RAW array component under a parameterized declared
+   *  component carries no constraint (the container probe accepts
+   *  raw-equal components: a Repo<List> bean satisfies
+   *  Repo<List<User>[]>). */
+  @Test
+  void h61aRawArrayComponentMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"rawListArrayRepo"})
+        .bean("rawListArrayRepo", "demo.RawListArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class RawListArrayRepo implements Repo<List[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false) Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("rawListArrayRepo", onlyBinding(envelope).path("candidateId").asText());
+  }
+
+  /** H61b: the negative control — a parameterized mismatched array
+   *  component still rejects. */
+  @Test
+  void h61bArrayComponentMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.ArrayService",
+            new String[] {"listOrderArrayRepo"})
+        .bean("listOrderArrayRepo", "demo.ListOrderArrayRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ListOrderArrayRepo implements Repo<List<Order>[]> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false) Repo<List<User>[]> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size());
+  }
+}
