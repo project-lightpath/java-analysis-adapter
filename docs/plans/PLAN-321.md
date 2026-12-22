@@ -4290,6 +4290,77 @@ for this."
    overload is directly callable from the test; add the
    no-classfile noneOf control via the plain seam helper.
 
+#### 34.7 The adversarial plan-review amendments (round 1 — A17)
+
+1. R18-1 DECIDED — OPTION A (the bot's own guard): the wildcard-
+   bound check is the onDemand-containment ONLY (any canonical
+   FQN's package prefix in onDemandImportPackages). REJECTS the
+   both-halves entryDecline idiom: its simplePresent half is
+   false for qualified-only rows, which would stop the decline
+   on `@jakarta.ws.rs.Path("/api\u0040")` beside a wildcard
+   import — breaking cell 6q-i (the qualified-occurrence class-
+   header cell, verified green through the canonicalSet arm) and
+   contradicting the bot's "canonical-bound escaped rows keep
+   their existing behavior" clause verbatim. NEW CELL: the
+   no-import fully-qualified escaped row (the decline must NOT
+   fire; the value kept) + a seam pin of the Option-A semantics.
+2. R18-2 grows: (a) the implements-clause NAMES parse (a new
+   slice contract — ExtendsClauseParse extended; probes: empty
+   slice, multi `I, J`, qualified, generic incl. nested
+   `I<A<B>>`, comma-inside-generics); (b) an interface-
+   supertype-header probe (permits with no extends keyword; the
+   :3144 reset path); (c) BOTH arms pinned (same-file and
+   cross-file sealed superinterface); (d) the FALSE-DEFINITE
+   sibling cells: plain prefix + implements sealed I — WITH and
+   WITHOUT an extends clause, both lanes — plus the legal clear
+   (non-sealed + implements sealed I + no extends) and the
+   ordinary-implements retain control; (e) the !hasExtends early
+   return in directMemberEdgeValid RESTRUCTURED to consult
+   implements before answering (the implements-only false-
+   DEFINITE site); (f) the prefixHierarchyKindResolving
+   implements-asymmetry RECEIPTED (its inherited arm stays
+   fail-closed — the member-free legal shape stays UNKNOWN
+   there; the receipt names it as the same class as the
+   interface-prefix multi-extends retention); (g) the
+   binary-superinterface residual receipted (the implements
+   analog of the #264 superclass entry).
+3. R18-3 sharpens: (a) the wrapper's RATIONALE — the naive
+   abstain-inversion would newly retain a binary superclass with
+   a PLANTED classfile (the cell-18 present-but-unenumerable
+   shape); the wrapper exempts wrapper-noneOf (the genuine miss)
+   and retains wrapper-reject; (b) wrapper-HIT feeds
+   inheritedEdgeGatesValid directly (same-CU outranks imports —
+   JLS 6.4.1 — no re-consult); (c) the wrapper runs GUARD-LESS
+   (a pure scan, no inProgress) — a cyclic same-CU pair resolves
+   to a wrapper hit and flows into supplierEdgeValid's
+   cyclicPairWithOccurrence, where Q17d is pinned; (d) the
+   health-gate scoping sentence: the health abstains fire only
+   when a same-CU match EXISTS — extends Thread on an unhealthy
+   universe still clears (noneOf precedes the gate; Q17c safe);
+   (e) the NESTED same-file gap probed: `extends Outer.Base`
+   with a final nested Base routes through qualifiedSpellingResolution,
+   wrapper answers noneOf — the probe documents whether that
+   abstains or clears, and the outcome receipted (the
+   qualified-spelling leak class).
+4. R18-4 specifies the seamBinary in
+   WildcardInheritedMemberRungTest:116 (not the RungTest
+   sibling).
+5. Stale prose to rewrite at GREEN: the A6 exemption javadoc
+   (:1908-1914), the implements-only residual comments
+   (:1924-1925, :1776-1778 — the receipt document updated too),
+   the prefixHierarchyKindResolving javadoc (:196), the
+   ExtendsClauseParse shape contract (:1860), the 6q-i cell
+   message (unchanged under Option A — verified), and the
+   supplier-lane receipt's no-extends-only scope line.
+6. RED list grows to: the no-import qualified-escape cell, the
+   plain-prefix false-DEFINITE cells (both lanes, with/without
+   extends), the legal non-sealed+implements clear, the
+   same-file arm coverage, the ordinary-implements control, the
+   implements-parse boundary family, the nested-same-file
+   probe, the planted-classfile clear, the cyclic-implements
+   probe, and the R18-4 resolver-seam assertion + noneOf
+   control.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
