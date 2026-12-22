@@ -1364,6 +1364,240 @@ class GenericMatcherLaneTest {
             + " constraint — the corpus-probed accept");
   }
 
+  /** H61c (derived, CodeRabbit thread 5011972551): a generic-array
+   *  candidate whose components the retained substitution resolves —
+   *  {@code Base<T> implements Repo<T[]>} with
+   *  {@code StringRepo extends Base<String>} realizes
+   *  {@code Repo<String[]>} — satisfies a wildcard CLASS-array bound
+   *  {@code Repo<? extends Object[]>}: the substituted candidate
+   *  classifies as the covariant Class-array compare, not the
+   *  unresolved reject. A component with no replacement still
+   *  abstains. */
+  @Test
+  void h61cSubstitutedArrayUnderClassArrayBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.ArrayService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<T[]> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Object[]> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the substituted String[] candidate satisfies the class-array"
+            + " upper bound covariantly");
+  }
+
+  /** H64n (derived, CodeRabbit thread 5011972563): an OWNER-QUALIFIED
+   *  wildcard bound against a raw inner-Class candidate —
+   *  {@code Repo<? extends Outer<String>.Inner>} member vs a bean
+   *  implementing raw {@code Repo<Outer.Inner>} — is the h64m mixed
+   *  owner form through the upper-bound FALLBACK path and must
+   *  abstain (the null hierarchy resolution must not read as
+   *  no-constraint). */
+  @Test
+  void h64nUpperWildcardMixedOwnerAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.RawOwnerRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawOwnerRepo implements Repo<Outer.Inner> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the mixed owner form abstains on the upper-bound fallback");
+  }
+
+  /** H64o (derived, CodeRabbit thread 5011972563): the LOWER-bound
+   *  mirror of h64n — {@code Repo<? super Outer<String>.Inner>} vs a
+   *  raw {@code Repo<Outer.Inner>} bean abstains (the raw-class
+   *  assignability fallback must not bypass the owner check). */
+  @Test
+  void h64oLowerWildcardMixedOwnerAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.RawOwnerRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawOwnerRepo implements Repo<Outer.Inner> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the mixed owner form abstains on the lower-bound fallback");
+  }
+
+  /** H64p (derived, CodeRabbit thread 5011972568): the CANDIDATE in the
+   *  reversed lower-bound comparison can carry unresolved variables the
+   *  retained substitution establishes — {@code Base<T> implements
+   *  Repo<Collection<T>>} with {@code StringRepo extends Base<String>}
+   *  under a {@code Repo<? super List<String>>} member — substitute
+   *  before comparing (the mirror of the same-raw path's h64f rule). */
+  @Test
+  void h64pSubstitutedCandidateUnderLowerBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class Base<T> implements Repo<Collection<T>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<String>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the substituted Collection<String> candidate satisfies the"
+            + " lower bound");
+  }
+
+  /** H64q (derived, control for CodeRabbit thread 5011972568): a
+   *  substituted candidate that still differs —
+   *  {@code Base<Integer>}'s Collection&lt;Integer&gt; — keeps
+   *  rejecting under {@code Repo<? super List<String>>}. */
+  @Test
+  void h64qSubstitutedCandidateLowerBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("integerRepo", "demo.IntegerRepo", new String[0])
+        .bean("service", "demo.WildcardLowerService",
+            new String[] {"integerRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "public class Base<T> implements Repo<Collection<T>> {}\n",
+            "package demo;\n"
+                + "public class IntegerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import java.util.Collection;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardLowerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<String>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a substituted candidate that still differs rejects");
+  }
+
+  /** H64r (derived, CodeRabbit thread 5011972573): reseeding the
+   *  candidate's own variable must not clobber an established
+   *  substitution — {@code Base<T> implements Repo<Base<T>>, Tag<T>}
+   *  with {@code StringRepo extends Base<String>} under a
+   *  {@code Repo<? extends Tag<String>>} member: the outer traversal
+   *  established {@code T -> String} and the reseed would replace it
+   *  with the self-reference {@code T -> Base<T>} (rejecting a valid
+   *  binding). */
+  @Test
+  void h64rReseededSelfReferenceResolves() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Base<T>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the established T -> String binding survives the reseed");
+  }
+
+  /** H64s (derived, control for CodeRabbit thread 5011972573):
+   *  {@code Base<Integer>} stays incompatible with
+   *  {@code Tag<String>} — retaining established bindings must not
+   *  loosen the invariant comparison. */
+  @Test
+  void h64sReseededSelfReferenceMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("integerRepo", "demo.IntegerRepo", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"integerRepo"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Base<T>>, Tag<T> {}\n",
+            "package demo;\n"
+                + "public class IntegerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a reseeded candidate with a differing established binding"
+            + " still rejects");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
