@@ -1090,6 +1090,51 @@ class FactoryProductLaneTest {
         "the row is admitted through the non-creating cache read");
   }
 
+  /** H58d (DERIVED, CodeRabbit PR #384 thread 5022218437 — the BINDING
+   *  mirror of h58c/5021519815): a static producer whose HOLDER
+   *  implements FactoryBean but whose product is an ORDINARY object was
+   *  misclassified in the binding pass — classifyFactoryProduced tested
+   *  isFactoryShaped (the bean class) BEFORE the merged factory-method
+   *  name, took the factory arm, and factoryTargetObservable read
+   *  isSingleton null off the non-factory singleton → the binding
+   *  abstained while the candidate pass emitted the row. Both passes
+   *  now agree: the factory-method name routes first; isFactoryShaped
+   *  applies only to factory-method-less definitions. The candidate-row
+   *  leg is h58c's control (pinned at 1aa77a19); this cell pins the
+   *  binding leg. */
+  @Test
+  void h58dFactoryHolderOrdinaryProducerBindingEmits() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .staticProducer("widget", "demo.Widget", "widget", "demo.HolderConfig",
+            new String[] {"widget"})
+        .bean("consumer", "demo.WidgetConsumer", new String[] {"widget"})
+        .sources(
+            "package demo;\n"
+                + "public class HolderConfig implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public static Widget widget() { return new Widget(); }\n"
+                + "}\n",
+            "package demo;\npublic class Widget {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WidgetConsumer {\n"
+                + "  @Autowired(required = false) Widget widget;\n"
+                + "}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(outcome.envelope(), "widget");
+    assertTrue(row.path("active").asBoolean(),
+        "the candidate pass classifies widget() as an ordinary producer"
+            + " (the 1aa77a19 fix) — the control leg");
+    assertEquals("widget",
+        onlyBinding(outcome.envelope()).path("candidateId").asText(),
+        "the binding pass agrees: an ordinary producer's target emits —"
+            + " never the factory arm for a FactoryBean-implementing holder");
+    assertEquals(0, outcome.run().getBeanCalls());
+  }
+
   /** H94i (DERIVED, CodeRabbit PR #384 thread 5021624635 — MAJOR): a
    *  lazy producer is counted under its PREDICTED type (getType on an
    *  uninstantiated factory-method bean reads the declared return),

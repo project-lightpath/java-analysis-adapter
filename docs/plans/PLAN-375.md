@@ -539,3 +539,21 @@ candidates-empty assertion does not port and is NOT copied.
     h29-family and h58-family sibling sweep: all prior cells green in
     the full-lane runs (h94/h94b/h94c/h94f/h94g/h94h, h29a-h29g,
     h30/h58/h58b — no verdict changes).
+  - 5022218437 (Minor, the BINDING mirror of 5021519815):
+    classifyFactoryProduced tested isFactoryShaped (the bean class)
+    BEFORE the merged factory-method name, so a static producer whose
+    HOLDER implements FactoryBean but whose product is an ORDINARY
+    object took the factory arm — factoryTargetObservable read
+    isSingleton null off the non-factory singleton and the binding
+    abstained while the candidate pass emitted the row. FIXED
+    red-first: h58dFactoryHolderOrdinaryProducerBindingEmits RED (0
+    bindings, expected 1; the candidate-row control leg already green
+    — the 1aa77a19 fix) → GREEN (the merged factory-method name is
+    read FIRST in classifyFactoryProduced too; isFactoryShaped applies
+    only to factory-method-less definitions — the exact precedence the
+    candidate pass applies; both passes now classify the shape as an
+    ordinary producer). Binding-arm sibling sweep: h30/h70/h73/h80/h95b
+    trace unchanged (factory-method-less routes keep the bean-class
+    test; factory-method routes keep the declared-return-then-instance
+    arms) and all green in the full-lane run; the guard cells
+    unaffected.

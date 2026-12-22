@@ -180,18 +180,30 @@ final class FactoryProductRules {
   /**
    * True when the BOUND bean is factory-produced in the binding pass
    * (the #315 CodeRabbit rounds 13/15/17 shape, all reads on the MERGED
-   * definition): the definition's bean class assignable to
-   * FactoryBean; else, for a definition with NO factory method, the
-   * registered singleton instance implementing FactoryBean (a
-   * supplier-registered factory declared through a non-FactoryBean
-   * interface); else, for a factory-method target, the DECLARED return
-   * assignable to FactoryBean, falling back to the registered instance
-   * (a factory declared through a non-FactoryBean interface). Imported
+   * definition): for a definition with NO factory method, the bean
+   * class assignable to FactoryBean, else the registered singleton
+   * instance implementing it (a supplier-registered factory declared
+   * through a non-FactoryBean interface); for a factory-method target,
+   * the DECLARED return assignable to FactoryBean, falling back to the
+   * registered instance (a factory declared through a non-FactoryBean
+   * interface). Imported
    * helpers — never a second factory-return resolver or shape test.
+   *
+   * <p>Routing precedence (CodeRabbit PR #384 thread 5022218437 — the
+   * binding mirror of the candidate-pass 5021519815 fix): the MERGED
+   * factory-method name is read FIRST; isFactoryShaped (the bean class)
+   * applies only to factory-method-less definitions. A static producer
+   * whose HOLDER implements FactoryBean but whose product is an
+   * ordinary object is an ordinary producer in BOTH passes — the
+   * bean-class test alone misrouted it to the factory arm and the
+   * binding abstained on a non-factory singleton.
    */
   static boolean classifyFactoryProduced(Object factory, String bound,
       Object mergedDefinition) throws Exception {
-    if (CandidateScanner.isFactoryShaped(mergedDefinition)) {
+    String boundFactoryMethod = ContainerSurface.text(
+        ContainerSurface.invoke(mergedDefinition, "getFactoryMethodName"));
+    if (boundFactoryMethod == null
+        && CandidateScanner.isFactoryShaped(mergedDefinition)) {
       return true;
     }
     Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
@@ -199,8 +211,6 @@ final class FactoryProductRules {
     if (factoryBeanInterface == null) {
       return false;
     }
-    String boundFactoryMethod = ContainerSurface.text(
-        ContainerSurface.invoke(mergedDefinition, "getFactoryMethodName"));
     if (boundFactoryMethod == null) {
       Object registeredInstance = ContainerSurface.invoke(factory,
           "getSingleton", bound);
