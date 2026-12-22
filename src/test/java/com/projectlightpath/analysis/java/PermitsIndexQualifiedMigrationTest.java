@@ -93,9 +93,9 @@ final class PermitsIndexQualifiedMigrationTest {
   @Test
   void annotatedCandidateClauseValidatesEntry() throws IOException {
     // The candidate-side closure (the over-decline direction): the
-    // occurrence IMPLEMENTS the sealed interface through a type-use
-    // annotation — legal Java, javac carries the clean name — but the
-    // textual entry validation slices the implements clause into the
+    // occurrence EXTENDS the sealed class through a type-use annotation
+    // on the extends entry — legal Java, javac carries the clean name —
+    // but the textual entry validation slices the extends clause into the
     // unresolvable "@Deprecated Base" token, the entry never validates,
     // and the explicit permits list abstains (UNPROVABLE over a legal
     // hierarchy). The facts-first candidate read sees the naming and

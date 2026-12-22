@@ -402,7 +402,15 @@ final class PermitsAstIndex {
     long start =
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
-    long body = bodyOpening(source, start);
+    // The fresh-eyes M2 / review F1 receipts: the scan runs over the
+    // LITERAL-MASKED source (offset-preserving) and skips braces at
+    // paren depth — a header annotation's argument braces
+    // (@SuppressWarnings({"x"})) and the braces/semicolons inside its
+    // string literals never terminate the window, and an unbalanced
+    // paren inside an annotation string cannot poison the paren depth
+    // (the textual arm's own masking discipline, mirrored here).
+    String masked = JavaSourceText.maskStringLiterals(source);
+    long body = bodyOpening(masked, start);
     if (body >= 0 && (end < 0 || body <= end)) {
       end = body;
     }

@@ -229,7 +229,7 @@ adapter-coverage:
 	( JDK25_HOME="$$(bash spike/scripts/bootstrap-jdk25.sh --verify-home "$${JDK25_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk25.sh)}")" && \
 	  export JAVA_HOME="$$JDK25_HOME" PATH="$$JDK25_HOME/bin:$$PATH" && \
 	  "$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
-	    -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest \
+	    -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest,PermitsIndexCompactUnitTest \
 	    -DskipTests=false -Dmaven.test.skip=false \
 	    -Dmaven.main.skip=true \
 	    -Djacoco.agent="-javaagent:target/jacoco/org.jacoco.agent-$(JACOCO_VERSION)-runtime.jar=destfile=target/jacoco.exec" ); \

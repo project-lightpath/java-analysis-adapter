@@ -269,6 +269,57 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void semicolonPermitsIsMalformed() {
+    // PLAN-368 §6's named shape, individually pinned (the review F7
+    // closure): `permits ;` recovers an empty/malformed entry the
+    // malformed gate declines on.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits ; {}");
+    List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
+    assertTrue(permits.isEmpty() || permits.stream()
+        .anyMatch(PermitsAstIndex.PermitsEntry::malformed),
+        "the `permits ;` shape must never validate as a clean list: "
+            + permits);
+  }
+
+  @Test
+  void braceTailPermitsIsMalformed() {
+    // PLAN-368 §6's named shape, individually pinned (the review F7
+    // closure): `permits {` — the recovery must never produce a clean
+    // validated list (the textual malformedPermitsIndex's own
+    // raison d'être, the R351-6 receipt).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits {");
+    List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
+    assertTrue(permits.isEmpty() || permits.stream()
+        .anyMatch(PermitsAstIndex.PermitsEntry::malformed),
+        "the `permits {` shape must never validate as a clean list: "
+            + permits);
+  }
+
+  @Test
+  void stringLiteralBracesNeverTerminateTheHeaderWindow() {
+    // The review F1 closure (the fresh-eyes M2 hardening): braces and
+    // semicolons inside a header ANNOTATION's string literals — and
+    // the unbalanced parens inside them — never terminate or poison
+    // the header window; the recovery error of a broken extends
+    // clause stays INSIDE the window and the attribution declines
+    // (probe receipts: the paren-shield alone covered the
+    // annotation-argument braces; the literal mask closes the
+    // string-literal shapes).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "@SuppressWarnings(\"x{\") class U extends B) {}");
+    assertTrue(facts.types().get(0).parseErrorsInHeader() > 0,
+        "the string-literal brace must not truncate the window — the"
+            + " unbalanced-paren error stays attributed");
+    PermitsAstIndex.UnitFacts poisoned = PermitsAstIndex.parse(
+        "@SuppressWarnings(\"(()\") class V extends B) {}");
+    assertTrue(poisoned.types().get(0).parseErrorsInHeader() > 0,
+        "an unbalanced paren inside an annotation string cannot poison"
+            + " the paren shield");
+  }
+
+  @Test
   void adjacentNamesCollapseWithAMalformedMarker() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "sealed interface I permits A B {}");
