@@ -420,6 +420,7 @@ final class CaptureLaneSupport {
         compiler.getStandardFileManager(null, null, null)) {
       return compiler.getTask(null, fileManager, null,
           List.of("--release", "8",
+              "-encoding", "UTF-8",
               "-classpath", emptyDir.toString(),
               "-sourcepath", emptyDir.toString(),
               "-d", classesOut.toString()),
@@ -488,6 +489,7 @@ final class CaptureLaneSupport {
         compiler.getStandardFileManager(null, null, null)) {
       boolean compiled = compiler.getTask(null, fileManager, null,
           List.of("--release", "8",
+              "-encoding", "UTF-8",
               "-classpath", emptyClasspath.toString(),
               "-sourcepath", emptyClasspath.toString(),
               "-d", classes.toString()),

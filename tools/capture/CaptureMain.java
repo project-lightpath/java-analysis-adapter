@@ -19,7 +19,7 @@ import java.util.Set;
  * file tree on its own runtime classpath:
  *
  * <pre>
- * javac -cp &lt;app-classes:app-runtime-classpath&gt; -d &lt;out&gt; \
+ * javac -encoding UTF-8 -cp &lt;app-classes:app-runtime-classpath&gt; -d &lt;out&gt; \
  *       tools/capture/CaptureMain.java tools/capture/ContainerSurface.java \
  *       tools/capture/CandidateScanner.java
  * java  -cp &lt;out&gt;:&lt;app-classes:app-runtime-classpath&gt; CaptureMain \

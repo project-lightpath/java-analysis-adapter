@@ -127,7 +127,13 @@ final class CandidateScanner {
           }
         }
       }
-      if (ContainerSurface.isGeneratedName(productType.getName())) {
+      if (ContainerSurface.isGeneratedName(productType.getName())
+          // CodeRabbit thread 5009793584: HotSpot lambda classes carry no
+          // stable source spelling (their names embed a runtime address).
+          // The check lives HERE only — never inside isGeneratedName — so
+          // a producer's DECLARED interface return keeps its row even when
+          // the runtime product is a lambda class.
+          || productType.getName().contains("$$Lambda")) {
         // Generated identities (CGLIB enhancers, JDK proxies) have no
         // recoverable source spelling — abstain the row.
         continue;
@@ -206,9 +212,14 @@ final class CandidateScanner {
 
   /**
    * The declared factory-method return type as the producer identity
-   * (raw), falling back to the runtime product class when the declared
-   * return is raw, a type variable, or unreadable; null for AMBIGUOUS
-   * overloads (the caller abstains).
+   * (raw). A return that is neither a Class nor a ParameterizedType —
+   * a TYPE VARIABLE, a wildcard, a generic array — declares no class:
+   * the row ABSTAINS (CodeRabbit thread 5009793594; the runtime product
+   * class must never replace the declared identity behind e.g.
+   * {@code <T extends vendor.Gateway>}). The runtime product class
+   * remains the identity only when NO declaration was found anywhere
+   * (a null return) and for generated declared returns; null for
+   * AMBIGUOUS overloads (the caller abstains).
    */
   private static Class<?> producerIdentityType(Object factory, Object definition,
       Class<?> runtimeProductType) throws Exception {
@@ -221,6 +232,10 @@ final class CandidateScanner {
       declaredIdentity = (Class<?>) ((ParameterizedType) returnType).getRawType();
     } else if (returnType instanceof Class) {
       declaredIdentity = (Class<?>) returnType;
+    } else if (returnType != null) {
+      // A type variable (or other non-class Type) declares no class:
+      // abstain instead of letting the runtime class become the identity.
+      return null;
     }
     if (declaredIdentity != null
         && !ContainerSurface.isGeneratedName(declaredIdentity.getName())) {
@@ -250,9 +265,7 @@ final class CandidateScanner {
     String factoryBean = ContainerSurface.text(
         ContainerSurface.invoke(definition, "getFactoryBeanName"));
     if (factoryBean != null) {
-      declaringClass = (Class<?>) ContainerSurface.invoke(factory, "getType",
-          factoryBean, Boolean.FALSE);
-      declaringClass = ContainerSurface.sourceClass(declaringClass);
+      declaringClass = factoryBeanSourceClass(factory, factoryBean);
     } else {
       String definitionClass = ContainerSurface.text(
           ContainerSurface.invoke(definition, "getBeanClassName"));
@@ -440,9 +453,7 @@ final class CandidateScanner {
       String factoryBean) throws Exception {
     Class<?> declaring;
     if (factoryBean != null) {
-      declaring = (Class<?>) ContainerSurface.invoke(factory, "getType",
-          factoryBean, Boolean.FALSE);
-      declaring = ContainerSurface.sourceClass(declaring);
+      declaring = factoryBeanSourceClass(factory, factoryBean);
     } else {
       String definitionClass = ContainerSurface.text(
           ContainerSurface.invoke(definition, "getBeanClassName"));
@@ -460,6 +471,30 @@ final class CandidateScanner {
       return null;
     }
     return ContainerSurface.normalize(declaring.getName());
+  }
+
+  /**
+   * The SOURCE class of an instance factory bean (CodeRabbit thread
+   * 5009793604): a JDK-proxied factory bean's getType returns a real
+   * java.lang.reflect.Proxy class whose sourceClass walk would land on
+   * java.lang.reflect.Proxy — a fabricated framework identity that also
+   * hides the producer declaration. For a proxy class the source is
+   * recovered from the bean DEFINITION's class name (the registration
+   * still names the source), then walked like any enhanced class;
+   * CGLIB-enhanced config classes keep the plain sourceClass walk.
+   */
+  private static Class<?> factoryBeanSourceClass(Object factory, String factoryBean)
+      throws Exception {
+    Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",
+        factoryBean, Boolean.FALSE);
+    if (type != null && java.lang.reflect.Proxy.isProxyClass(type)) {
+      Object definition = ContainerSurface.mergedDefinition(factory, factoryBean,
+          null);
+      String className = definition == null ? null : ContainerSurface.text(
+          ContainerSurface.invoke(definition, "getBeanClassName"));
+      type = className == null ? null : ContainerSurface.tryLoad(className);
+    }
+    return ContainerSurface.sourceClass(type);
   }
 
   /** Collects the app-package interfaces the type implements, directly
