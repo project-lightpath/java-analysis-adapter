@@ -217,29 +217,9 @@
         "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cognitive 52 (was 45) — the R17-5 symmetric kind gates in the qualified arm and the package-relative retry; receipted at the fold."
       },
       {
-        "fingerprint": "c277cf9695894234ba8603014ea66a27f57095765e7ceb6f2d3be274e2fc3bbb",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse GodClass — the supplier-lane consults (supplierEdgeValid/supplierSealedEdgeAdmits/declaresNonSealed) joined the class; the same receipt class the cr15 baseline entry carried."
-      },
-      {
         "fingerprint": "f636da27a0ff62e000fd7cf40154d23c7275bb105399395fdca28f392fbfff7f",
         "classification": "maintainability",
         "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cyclomatic 32 — the R17-5 kind gates; receipted at the fold."
-      },
-      {
-        "fingerprint": "fe455cc82c20fe191dd2ae4e26ace72e9cf1824d446fb6e1b05d0c76f61b02a0",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): WildcardBindingUniverse class cyclomatic 751 — the supplier-lane consults raised the class total; the same receipt class the cr15 baseline entry carried."
-      },
-      {
-        "fingerprint": "18ad2f9a14bfb5d3d200811a29a1c07a90fbbe0e3529caf9f4717027524705e2",
-        "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: onDemandSupplierPresent cognitive — the ExtendsClauseParse extraction moved the header-parse preamble out; receipted at the refactor."
-      },
-      {
-        "fingerprint": "2430b8e394d89eb374e2b1cde62ccce1aab6c54f876fd0f16a9e5d82ee91d051",
-        "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: WildcardBindingSuppliers class cyclomatic — the extraction shifted the total; receipted at the refactor."
       },
       {
         "fingerprint": "381d7310e2ec8537474e4f21811a00f327c2477ec0f4be02261f3962f2c24354",
@@ -252,14 +232,34 @@
         "rationale": "REFACTOR_cr17_01: prefixHierarchyKindResolving cyclomatic — the extraction; receipted at the refactor."
       },
       {
-        "fingerprint": "ab61cd5021bda4d6b7af1f1920f8dcf05bba2775676f6ac4aeff3f9b5c0aeeb3",
+        "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: WildcardBindingSuppliers GodClass — the class totals follow the extraction; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 18: onDemandSupplierPresent cyclomatic — the blank-package retention fold; receipted at the fold."
       },
       {
-        "fingerprint": "c05e4938756b229de80fd2b3f2fa3ed65ce3f21b68589676fef1047e538ea676",
+        "fingerprint": "1f4049a7c4d20f9451aba8cf106af854725d81c749d6768ef31e7f34e829c57b",
         "classification": "maintainability",
-        "rationale": "REFACTOR_cr17_01: onDemandSupplierPresent cyclomatic — the extraction; receipted at the refactor."
+        "rationale": "Round 18: onDemandSupplierPresent cognitive — the blank-package retention fold; receipted."
+      },
+      {
+        "fingerprint": "26dca2abe5981468c7ec0450fb30a628b51a56a9ccc3dc8b60de29907da3a3f6",
+        "classification": "maintainability",
+        "rationale": "Round 18: WildcardBindingSuppliers GodClass — the class totals follow the folds; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "fingerprint": "979ff5cd663cfdcb600390437c2a4d90398e14261131581b30e63843bcb43030",
+        "classification": "maintainability",
+        "rationale": "Round 18: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
+      },
+      {
+        "fingerprint": "3bb23305f341f996b5641bb7134a6548a2821f7d4365c30dc248fe3d31ae332b",
+        "classification": "maintainability",
+        "rationale": "Round 18 CPD-dedup head: WildcardBindingUniverse GodClass (WMC 771) — the permits-admission consolidation; the same receipt class the prior baseline entry carried."
+      },
+      {
+        "fingerprint": "beb7a141299e99467bdeba25113fd324305a838624d6ba077e82d2a0b33fa182",
+        "classification": "maintainability",
+        "rationale": "Round 18 CPD-dedup head: WildcardBindingUniverse class cyclomatic 771 — the consolidation; receipted."
       }
     ],
     "includeTests": false,

@@ -3137,51 +3137,14 @@ final class WildcardBindingUniverse {
         prefixType.declaredName())) {
       return false;
     }
-    // Permits OMITTED + cross-file subclass: never inferred-permitted
-    // (JLS 8.1.6 — the inferred set is same-CU canonical only).
-    if (permitsIndex < 0) {
-      return false;
-    }
-    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
-    int end = extendsIndex < 0
-        ? superHeader.length()
-        : clauseEnd(superHeader, extendsIndex);
-    if (end < 0 || end <= permitsIndex) {
-      end = superHeader.length();
-    }
-    int close = Math.min(end, superHeader.length());
-    if (permitsIndex >= close) {
-      return false;
-    }
-    List<String> permitted = SourceMetadataScanner.typeNames(
-        superHeader.substring(permitsIndex + "permits".length(), close));
-    // The fresh-eyes round-17 finding 1 (the cross-package namesake
-    // FALSE ADMIT): a SIMPLE entry resolves in the SUPERCLASS's CU
-    // context, so it can denote the prefix only when both share a
-    // package — a simple `permits Child` in other.Base never
-    // denotes p.Child (javac would require the qualified spelling
-    // or an import in Base's CU; the import shape is RECEIPTED
-    // over-declined: the fail-closed retain, never the fabricated
-    // clear). Qualified entries must equal the prefix's qualified
-    // spellings EXACTLY. The same-file machinery's
-    // declaration-identity coverage does not extend here; this arm
-    // is name-level only, and every unprovable admission RETAINS.
-    String prefixSimple = prefixType.declaredName()
-        .substring(Math.max(prefixType.declaredName().lastIndexOf('$'),
-            prefixType.declaredName().lastIndexOf('.')) + 1);
-    String render = SourceMetadataScanner.typeContaining(
-        prefixType.file(), prefixType.declarationStart());
-    String pkg = prefixType.file().packageName();
-    String qualifiedRender = pkg.isBlank() ? render : pkg + "." + render;
-    String qualifiedSimple = pkg.isBlank() ? prefixSimple
-        : pkg + "." + prefixSimple;
-    boolean samePackage = pkg.equals(
-        resolved.file().packageName());
-    return permitted.stream().anyMatch(entry ->
-        (samePackage
-                && (entry.equals(prefixSimple) || entry.equals(render)))
-            || entry.equals(qualifiedSimple)
-            || entry.equals(qualifiedRender));
+    // The round-18 CPD dedup: the permits admission — the malformed
+    // gate, the permits-omitted cross-file rule (JLS 8.1.6 — never
+    // inferred-permitted cross-file; the helper's same-file
+    // inference is INERT here, same-file shapes having delegated
+    // to sealedPermitsOccurrence above), and the A13 name-level
+    // entry matching — is the SHARED permitsEntryAdmitsSupertype
+    // consult (the superinterface consult runs the same admission).
+    return permitsEntryAdmitsSupertype(resolved, prefixType);
   }
 
   /**
