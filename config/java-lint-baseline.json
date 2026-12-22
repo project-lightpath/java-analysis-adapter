@@ -23,13 +23,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0b606b92ae1b31a43b1ce73550081b1652de26b20763ff2add5abd9abd09ced7",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at WMC=677 after the #368 item-5 qualified-identity/render migration (the parsed locallyEnclosed gate, the dottedName read, the facts-first entry validation with the candidate-side error attribution, and the shared extendsClauseOfDeclaration reader — the walk-entry facts branch carried by the PMD-forced extraction)."
+        "fingerprint": "054f8c6b78f93ff4490323f4137be137d57e539899963a96700b13087cd1503d",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at WMC=680 after the #368 review rounds (the fresh-eyes M1/M3 sweeps, the occurrence-side implements-entry read, and the local-gate family unification — locallyEnclosedOrFact)."
       },
       {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "161c6d5bddb72b084bb22edf4bd2e10142dbfbefa762562359c7abb901113791",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at total CC=680 (highest method 17) after the #368 review rounds (the fresh-eyes M1/M3 sweeps, the occurrence-side implements-entry read, and the local-gate family unification — locallyEnclosedOrFact; no method-level finding survived the REVIEW_368_1 extraction)."
       },
       {
         "classification": "maintainability",
@@ -90,11 +95,6 @@
         "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "640c22dce3799fd8d00c95433d9b58f1d17d161a2713a7215bb385e00750e1b0",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at total CC=677 (highest method 17) after the #368 item-5 qualified-identity/render migration (the parsed locallyEnclosed gate, the dottedName read, the facts-first entry validation with the candidate-side error attribution, and the shared extendsClauseOfDeclaration reader — the walk-entry facts branch carried by the PMD-forced extraction; the enclosingInheritedScopeType method-level finding the branch introduced was fixed by the extraction itself, restoring the CC=17 baseline row)."
       },
       {
         "classification": "maintainability",
@@ -177,6 +177,11 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
+        "classification": "config-noise",
+        "fingerprint": "e11d8b0a5e2b56bcc25f904b350a07797eee5d8859f0323840c92b011aaba182",
+        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the literal-masked, paren-shielded header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 after the item-6 unit-name threading and the review-round window hardening."
+      },
+      {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
@@ -205,11 +210,6 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "config-noise",
-        "fingerprint": "fd0a44cf5183e3a93ba51695858ad59392220e6e25cfe4172103a6604e9e62f7",
-        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDK and cell-pinned in PermitsAstIndexTest. Measured at WMC=66 after the item-5 dotted-name fact and the boundary extension of the error attribution."
       },
       {
         "classification": "maintainability",
