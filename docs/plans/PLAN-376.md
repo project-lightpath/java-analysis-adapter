@@ -269,3 +269,56 @@ the shared fillTokens helper; the h41 observables), and the slice owns
 no production surface. The born-green prediction is the main risk to
 receipt honestly; a red cell would redirect to an owning slice rather
 than expand scope.
+
+## Receipts (filled as the slice lands)
+
+- RED (6cebf26c): `AssemblyLaneTest` — 5 cells measured against the
+  landed tree; the PLAN-376 born-green characterization prediction HELD
+  (the PLAN-258 G-cell / S2 h55c precedent). Initial measurement: h12
+  ERRORED on a LANE-FIXTURE defect (the loader requires sourceRoots
+  inside repositoryRoot; the first draft placed the h12 fixture dirs as
+  siblings) — fixed fixture-side pre-commit, NOT a production defect
+  and NOT an owning-slice follow-up. Final RED-state run: 5/5 green.
+- Pre-push adversarial review (kubernaut fan-out + chained synthesis,
+  2026-12-22, under the coderabbit-review-loop skill): areas 1 (test
+  hygiene), 2 (prose accuracy), 3 (integration conformance) in
+  PARALLEL fresh contexts, then one chained synthesis pass. Findings
+  folded in 854d49f3:
+  - BLOCKER (found independently by all three areas): h12 embedded
+    Jackson's re-serialization, not the writer's bytes — the strict
+    loader MAPPER never faced the harness's serialization and the
+    "VERBATIM / not a tautology" prose was fabricated. FIXED: raw
+    envelope file bytes as the @ENVELOPE@ token value + a writer-side
+    raw-contains "schemaVersion": "0.1.0" pin (the loader would
+    silently default a missing one).
+  - MAJOR (areas 1+3): h12c's token names (CLASSES/SRC) did not
+    collide with the @CLS@/@SRC@ directory literals — every
+    sequential-replace order matched the single-pass output, so the
+    cell pinned nothing. FIXED: token renamed CLS (the S2 h55c shape);
+    probe receipt: SEQ CLS-first corrupts applicationClasses,
+    SEQ SRC-first corrupts sourceRoots, single-pass keeps both.
+  - MINOR x6: fillTokens prose corrected to shared test-support
+    helper; h12b's comment now separates the path-assertion pins
+    (quoteReplacement + loader normalization) from the writer-escaping
+    pin (the bean name); \u0007 added to probe jsonString's unicode
+    arm; macOS/ubuntu-only directory legality noted; AGENTS.md HARNESS
+    claim narrowed to HARNESS-listing lanes; S6 LOC receipt corrected
+    to the measured figure.
+  - Synthesis verdict GO; second-order interactions cleared by trace
+    (raw bytes through quoteReplacement; STRICT_DUPLICATE_DETECTION /
+    FAIL_ON_TRAILING_TOKENS vs the writer's trailing newline and
+    embedded newlines; \u0007 survives registration, escaping and
+    re-parse).
+- Discrimination probes (scratch, outside the tree): sequential-replace
+  corrupts exactly one token-bearing path per order (both orders) while
+  the single-pass sweep keeps both; jsonString escaping removal makes
+  the quote-bearing envelope row structurally invalid JSON.
+- EVIDENCE (854d49f3 head + this commit): `make adapter-test` exit 0
+  (BUILD SUCCESS; lane-level blast radius: S1 smoke 1/1,
+  BootAndCandidate 49/49, BindingRules 44/44, GenericMatcher 85/85,
+  FactoryProduct 32/32, Assembly 5/5 — the dispatcher's six-lane
+  blast-radius requirement satisfied); `make java-lint` exit 0 (zero
+  findings, digest-verified Temurin 17.0.21.1).
+- LOC: net code+test 453 insertions / 0 deletions (AssemblyLaneTest
+  alone — zero production hunks, the ownership contract held) — well
+  under the ~1.0k budget; ONE PR.
