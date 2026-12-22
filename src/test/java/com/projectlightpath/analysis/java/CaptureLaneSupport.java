@@ -62,14 +62,29 @@ final class CaptureLaneSupport {
     String outputOverride;
     final List<String> extraArgs = new ArrayList<>();
     boolean skipHeadlessArg;
-    Path harnessSource;
+    final List<Path> harnessSources = new ArrayList<>();
+    final java.util.Map<String, String> stubReplacements = new java.util.LinkedHashMap<>();
 
-    /** S2 integration point: the capture harness source, compiled FIRST
-     *  alone under --release 8 with an empty classpath and sourcepath
-     *  (a direct harness reference to any stub fails that compile).
-     *  Absent in S1 — the machinery boots the stub surface directly. */
-    Fixture harnessSource(Path source) {
-      this.harnessSource = source;
+    /** S2 integration point (issue #372): the capture harness sources
+     *  (CaptureMain, ContainerSurface, CandidateScanner), compiled FIRST
+     *  together under --release 8 with an empty classpath and sourcepath
+     *  (a direct harness reference to any stub fails that compile) and
+     *  then loaded in the lane classloader — the HARNESS owns the boot
+     *  sequence in this mode. Absent in S1 — the machinery boots the stub
+     *  surface directly. Widened to varargs at S2: the harness is three
+     *  mutually referencing files, and no S1 caller existed. */
+    Fixture harnessSource(Path... sources) {
+      harnessSources.addAll(List.of(sources));
+      return this;
+    }
+
+    /** S2 knob (issue #372): overwrites a copied stub file with the given
+     *  source AFTER the stub-tree copy — a cell can model an older Boot
+     *  surface (e.g. the legacy-only SpringApplication) without touching
+     *  S1's stub tree. Pair with {@link #excludeStub} semantics as
+     *  needed: the replacement is written regardless. */
+    Fixture replaceStub(String relativePath, String source) {
+      stubReplacements.put(relativePath, source);
       return this;
     }
 
@@ -164,6 +179,46 @@ final class CaptureLaneSupport {
     Fixture proxied(String name, String runtimeType, String definitionClass,
         String[] dependencies) {
       Object[] row = {name, runtimeType, dependencies, "proxied", definitionClass, null, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** A JDK-proxied bean (issue #372, CodeRabbit thread 5009793604):
+     *  the runtime type is a REAL java.lang.reflect.Proxy class created
+     *  against the interface, while the definition carries the given
+     *  class — the shape getType(factoryBean) faces for a JDK-proxied
+     *  config bean. Thread 5010020190's case (b): the definition may
+     *  name the outer HOLDER class while the producer method is declared
+     *  on the product type. */
+    Fixture jdkProxied(String name, String interfaceName, String definitionClass,
+        String[] dependencies) {
+      Object[] row = {name, interfaceName, dependencies, "jdkProxied", null,
+          definitionClass, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** Thread 5010020190's case (a): a JDK-proxy config bean produced by
+     *  an INSTANCE factory method — its definition carries an EMPTY bean
+     *  class name (the factory bean name and method carry the identity),
+     *  exactly Spring 5.3.31's RootBeanDefinition shape for a @Bean
+     *  product. */
+    Fixture jdkProxiedInstanceProduct(String name, String interfaceName,
+        String factoryBeanName, String factoryMethodName, String[] dependencies) {
+      Object[] row = {name, interfaceName, dependencies,
+          "jdkProxiedInstanceProduct", factoryBeanName, factoryMethodName, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** Thread 5010180260: a JDK-proxy config bean produced by a STATIC
+     *  factory method — Spring 5.3.31's static-factory definition names
+     *  the HOLDER class (where the method lives), never the produced
+     *  object's class. */
+    Fixture jdkProxiedStaticProduct(String name, String interfaceName,
+        String holderClass, String factoryMethodName) {
+      Object[] row = {name, interfaceName, new String[0],
+          "jdkProxiedStaticProduct", null, factoryMethodName, holderClass};
       beans.add(row);
       return this;
     }
@@ -336,8 +391,8 @@ final class CaptureLaneSupport {
     Files.createDirectories(classes);
     copyStubTree(fixture, scratch);
     writeFixtureSources(fixture, scratch);
-    if (fixture.harnessSource != null) {
-      assertTrue(compilesAlone(fixture.harnessSource, classes, tempRoot),
+    if (!fixture.harnessSources.isEmpty()) {
+      assertTrue(compilesAlone(fixture.harnessSources, classes, tempRoot),
           "the harness must compile standalone against no stubs");
     }
     compileTree(scratch, classes, tempRoot);
@@ -350,8 +405,12 @@ final class CaptureLaneSupport {
         new java.net.URL[] {classes.toUri().toURL()},
         ClassLoader.getPlatformClassLoader());
     try {
-      return bootAndObserve(fixture, loader, tempRoot);
+      return fixture.harnessSources.isEmpty()
+          ? bootAndObserve(fixture, loader, tempRoot)
+          : bootAndObserveViaHarness(fixture, loader, tempRoot);
     } catch (Throwable bootFailure) {
+      // A machinery failure must not leak the loader (and its handle on
+      // the scratch classes dir) — the session never reaches the caller.
       try {
         loader.close();
       } catch (Throwable closeFailure) {
@@ -370,18 +429,31 @@ final class CaptureLaneSupport {
    *  here. Returns the compile result; the negative probe asserts false. */
   static boolean compilesAlone(Path source, Path classesOut, Path tempRoot)
       throws IOException {
-    assertTrue(Files.exists(source), "source must exist: " + source);
+    return compilesAlone(List.of(source), classesOut, tempRoot);
+  }
+
+  /** The S2 multi-file form (issue #372): the harness is three mutually
+   *  referencing files compiled TOGETHER under the same empty
+   *  classpath/sourcepath discipline — cross-file references resolve,
+   *  any stub reference still fails. */
+  static boolean compilesAlone(List<Path> sources, Path classesOut, Path tempRoot)
+      throws IOException {
+    for (Path source : sources) {
+      assertTrue(Files.exists(source), "source must exist: " + source);
+    }
     Path emptyDir = Files.createTempDirectory(tempRoot, "empty-cp-");
     JavaCompiler compiler = requireCompiler();
     try (StandardJavaFileManager fileManager =
         compiler.getStandardFileManager(null, null, null)) {
       return compiler.getTask(null, fileManager, null,
           List.of("--release", "8",
+              "-encoding", "UTF-8",
               "-classpath", emptyDir.toString(),
               "-sourcepath", emptyDir.toString(),
               "-d", classesOut.toString()),
           null,
-          fileManager.getJavaFileObjectsFromFiles(List.of(source.toFile()))).call();
+          fileManager.getJavaFileObjectsFromFiles(
+              sources.stream().map(Path::toFile).toList())).call();
     }
   }
 
@@ -398,6 +470,12 @@ final class CaptureLaneSupport {
         Files.createDirectories(target.getParent());
         Files.copy(file, target);
       }
+    }
+    for (java.util.Map.Entry<String, String> replacement
+        : fixture.stubReplacements.entrySet()) {
+      Path target = scratch.resolve(replacement.getKey());
+      Files.createDirectories(target.getParent());
+      Files.writeString(target, replacement.getValue());
     }
   }
 
@@ -438,6 +516,7 @@ final class CaptureLaneSupport {
         compiler.getStandardFileManager(null, null, null)) {
       boolean compiled = compiler.getTask(null, fileManager, null,
           List.of("--release", "8",
+              "-encoding", "UTF-8",
               "-classpath", emptyClasspath.toString(),
               "-sourcepath", emptyClasspath.toString(),
               "-d", classes.toString()),
@@ -454,35 +533,12 @@ final class CaptureLaneSupport {
    *  argument, reflective close of the booted context. */
   private static BootSession bootAndObserve(Fixture fixture, URLClassLoader loader,
       Path tempRoot) throws Exception {
-    Object factory = loader.loadClass("minicontainer.MiniFactory")
-        .getDeclaredConstructor().newInstance();
-    Class<?> miniFactory = loader.loadClass("minicontainer.MiniFactory");
-    miniFactory.getField("GET_BEAN_CALLS").setInt(null, 0);
-    miniFactory.getField("TYPE_LOOKUP_INITIALIZED").setBoolean(null, false);
-    registerBeans(fixture, loader, miniFactory, factory);
-    Object context = null;
-    if (fixture.factoryLookupFails) {
-      context = loader.loadClass("minicontainer.ClosableFailingContext")
-          .getDeclaredConstructor().newInstance();
-    } else if (!fixture.contextNull) {
-      context = loader.loadClass("minicontainer.MiniContext")
-          .getDeclaredConstructor(miniFactory)
-          .newInstance(factory);
-    }
-    Class<?> captureControl = loader.loadClass("org.springframework.boot.CaptureControl");
-    captureControl.getField("CONTEXT").set(null, context);
-    Class<?> springApp = loader.loadClass("org.springframework.boot.SpringApplication");
+    BootStage stage = prepareBootStage(fixture, loader);
+    Class<?> miniFactory = stage.miniFactory;
+    Object factory = stage.factory;
+    Class<?> springApp = stage.springApp;
     Class<?> webType = loader.loadClass("org.springframework.boot.WebApplicationType");
     Object noneType = Enum.valueOf(webType.asSubclass(Enum.class), "NONE");
-    springApp.getField("STATIC_RUN_COUNT").setInt(null, 0);
-    springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
-    springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").set(null, null);
-    captureControl.getField("INSTANCE_RUN_FAILURE").set(null, null);
-    if (fixture.instanceRunFailsWithClassNotFound) {
-      captureControl.getField("INSTANCE_RUN_FAILURE").set(null,
-          new ClassNotFoundException("simulated starting-listener failure"));
-    }
-
     Class<?> appClass = loader.loadClass("demo.Application");
     // The harness's programmatic setter — the value the boot's modeled
     // bindToSpringApplication may replace (S1 supplies the actor).
@@ -502,8 +558,9 @@ final class CaptureLaneSupport {
     int legacyBoots = springApp.getField("STATIC_RUN_COUNT").getInt(null);
     Object lastSet = springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").get(null);
     Object effectiveType = springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").get(null);
-    boolean headlessEffective = "NONE".equals(((Enum<?>) effectiveType).name());
-    boolean setterRecorded = "NONE".equals(((Enum<?>) lastSet).name());
+    boolean headlessEffective = effectiveType == null ? false
+        : "NONE".equals(((Enum<?>) effectiveType).name());
+    boolean setterRecorded = lastSet != null && "NONE".equals(((Enum<?>) lastSet).name());
     int getBeanCalls = miniFactory.getField("GET_BEAN_CALLS").getInt(null);
 
     // The harness's close-after-capture duty (machinery-owned in S1):
@@ -543,6 +600,103 @@ final class CaptureLaneSupport {
     return new BootSession(run, loader, factory);
   }
 
+  /** The shared pre-boot stage (behavior-neutral extraction, issue #372):
+   *  the mini factory with the fixture's registrations, the selected
+   *  context parked in {@code CaptureControl.CONTEXT}, and the stub boot
+   *  counters reset. Both boot modes use this — S2's harness mode replaces
+   *  only the boot CALLER. */
+  private static final class BootStage {
+    final Class<?> miniFactory;
+    final Class<?> springApp;
+    final Object factory;
+
+    BootStage(Class<?> miniFactory, Class<?> springApp, Object factory) {
+      this.miniFactory = miniFactory;
+      this.springApp = springApp;
+      this.factory = factory;
+    }
+  }
+
+  private static BootStage prepareBootStage(Fixture fixture, URLClassLoader loader)
+      throws Exception {
+    Object factory = loader.loadClass("minicontainer.MiniFactory")
+        .getDeclaredConstructor().newInstance();
+    Class<?> miniFactory = loader.loadClass("minicontainer.MiniFactory");
+    miniFactory.getField("GET_BEAN_CALLS").setInt(null, 0);
+    miniFactory.getField("TYPE_LOOKUP_INITIALIZED").setBoolean(null, false);
+    registerBeans(fixture, loader, miniFactory, factory);
+    Object context = null;
+    if (fixture.factoryLookupFails) {
+      context = loader.loadClass("minicontainer.ClosableFailingContext")
+          .getDeclaredConstructor().newInstance();
+    } else if (!fixture.contextNull) {
+      context = loader.loadClass("minicontainer.MiniContext")
+          .getDeclaredConstructor(miniFactory)
+          .newInstance(factory);
+    }
+    Class<?> captureControl = loader.loadClass("org.springframework.boot.CaptureControl");
+    captureControl.getField("CONTEXT").set(null, context);
+    Class<?> springApp = loader.loadClass("org.springframework.boot.SpringApplication");
+    springApp.getField("STATIC_RUN_COUNT").setInt(null, 0);
+    try {
+      springApp.getField("LAST_SET_WEB_APPLICATION_TYPE").set(null, null);
+    } catch (NoSuchFieldException legacySurface) {
+      // The legacy-only Boot surface (issue #372's h10d) has no
+      // programmatic setter to reset.
+    }
+    springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE").set(null, null);
+    captureControl.getField("INSTANCE_RUN_FAILURE").set(null, null);
+    if (fixture.instanceRunFailsWithClassNotFound) {
+      captureControl.getField("INSTANCE_RUN_FAILURE").set(null,
+          new ClassNotFoundException("simulated starting-listener failure"));
+    }
+    return new BootStage(miniFactory, springApp, factory);
+  }
+
+  /** The S2 harness-mode boot (issue #372): the machinery performs ONLY
+   *  the pre-boot stage; the capture harness — compiled into the lane
+   *  classloader from the fixture's {@code harnessSource} files — owns
+   *  the setter, the boot, the metadata pass, and the close. The
+   *  observables are read AFTER {@code runCapture} returns, so
+   *  {@code exitCode} is the harness's own exit code and
+   *  {@code contextClosed} reads the stub flag the harness's close set.
+   *  {@code skipHeadlessArg} is inert here: the harness always supplies
+   *  its own run argument (the headlessness contract rides the argument,
+   *  never the caller). */
+  private static BootSession bootAndObserveViaHarness(Fixture fixture,
+      URLClassLoader loader, Path tempRoot) throws Exception {
+    BootStage stage = prepareBootStage(fixture, loader);
+    Path outputFile = fixture.outputOverride != null
+        ? Path.of(fixture.outputOverride)
+        : tempRoot.resolve("bindings.json");
+    List<String> args = new ArrayList<>();
+    args.add("demo.Application");
+    args.add("--output=" + outputFile);
+    args.add("--app-packages=" + fixture.appPackages);
+    args.addAll(fixture.extraArgs);
+    Class<?> captureMain = loader.loadClass("CaptureMain");
+    Method runCapture = captureMain.getMethod("runCapture", String[].class);
+    int exitCode = (Integer) runCapture.invoke(null,
+        (Object) args.toArray(new String[0]));
+
+    boolean typeLookupInitialized =
+        (Boolean) stage.miniFactory.getField("TYPE_LOOKUP_INITIALIZED").get(null);
+    int legacyBoots = stage.springApp.getField("STATIC_RUN_COUNT").getInt(null);
+    Object effectiveType = stage.springApp.getField("EFFECTIVE_WEB_APPLICATION_TYPE")
+        .get(null);
+    boolean headlessEffective = effectiveType == null ? false
+        : "NONE".equals(((Enum<?>) effectiveType).name());
+    int getBeanCalls = stage.miniFactory.getField("GET_BEAN_CALLS").getInt(null);
+    boolean contextClosed = false;
+    if (fixture.factoryLookupFails) {
+      contextClosed = (Boolean) loader.loadClass("minicontainer.ClosableFailingContext")
+          .getField("CLOSED").get(null);
+    }
+    CaptureRun run = new CaptureRun(exitCode, outputFile, typeLookupInitialized,
+        contextClosed, legacyBoots, headlessEffective, getBeanCalls);
+    return new BootSession(run, loader, stage.factory);
+  }
+
   private static void registerBeans(Fixture fixture, URLClassLoader loader,
       Class<?> miniFactory, Object factory) throws Exception {
     Method addBean = miniFactory.getMethod("addBean", String.class, Class.class,
@@ -557,6 +711,9 @@ final class CaptureLaneSupport {
         Class.class, String[].class);
     Method addDefinitionLess = miniFactory.getMethod("addDefinitionLessSingleton",
         String.class, Class.class, String[].class);
+    Method addInstanceFactoryProduct = miniFactory.getMethod(
+        "addInstanceFactoryProduct", String.class, Class.class, String.class,
+        String.class);
     Method addFactoryBean = miniFactory.getMethod("addFactoryBean", String.class,
         Class.class, Class.class, boolean.class, boolean.class);
     Method addFactoryBeanReturningNull = miniFactory.getMethod(
@@ -608,6 +765,30 @@ final class CaptureLaneSupport {
             loader.loadClass((String) row[4]), deps);
         case "proxied" -> addProxied.invoke(factory, name, type,
             loader.loadClass((String) row[4]), deps);
+        case "jdkProxied" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addProxied.invoke(factory, name, proxy.getClass(),
+              loader.loadClass((String) row[5]), deps);
+        }
+        case "jdkProxiedInstanceProduct" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addInstanceFactoryProduct.invoke(factory, name, proxy.getClass(),
+              row[4], row[5]);
+        }
+        case "jdkProxiedStaticProduct" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addStaticProducer.invoke(factory, name, proxy.getClass(), row[5],
+              loader.loadClass((String) row[6]), new String[0]);
+        }
         case "definitionLess" -> addDefinitionLess.invoke(factory, name, type, deps);
         case "factory" -> addFactoryBean.invoke(factory, name,
             loader.loadClass((String) row[4]), type, row[5], productCreated);
