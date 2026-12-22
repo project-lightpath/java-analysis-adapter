@@ -1,5 +1,6 @@
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -270,6 +271,10 @@ final class FactoryProductRules {
    */
   static Set<String> partiallyObservedOwnerKeys(Object factory,
       Set<String> packages, List<Object[]> activeBeans) throws Exception {
+    // The owner key of each active bean is computed ONCE (the OCR round-1
+    // finding): both the active count and the guard consult read the
+    // same list — bindingOwnerType must not run twice per bean.
+    List<String> activeOwnerKeys = new ArrayList<>();
     Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
     for (Object[] active : activeBeans) {
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
@@ -277,6 +282,7 @@ final class FactoryProductRules {
       if (ownerType == null) {
         continue;
       }
+      activeOwnerKeys.add(ownerType.getName());
       increment(activeTypeCounts, ownerType.getName());
     }
     Map<String, Integer> definedTypeCounts = new LinkedHashMap<>();
@@ -310,13 +316,7 @@ final class FactoryProductRules {
       increment(definedTypeCounts, ownerType.getName());
     }
     Set<String> partial = new LinkedHashSet<>();
-    for (Object[] active : activeBeans) {
-      Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
-          (String) active[0], (Class<?>) active[1], active[3], packages);
-      if (ownerType == null) {
-        continue;
-      }
-      String key = ownerType.getName();
+    for (String key : activeOwnerKeys) {
       int activeCount = countOf(activeTypeCounts, key);
       int definedCount = countOf(definedTypeCounts, key);
       if (definedCount > activeCount) {
