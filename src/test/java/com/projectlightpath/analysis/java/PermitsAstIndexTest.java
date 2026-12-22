@@ -231,4 +231,84 @@ class PermitsAstIndexTest {
     assertEquals(Tree.Kind.RECORD, facts.types().get(1).kind());
     assertEquals(Tree.Kind.ANNOTATION_TYPE, facts.types().get(2).kind());
   }
+
+  // ------------------------------------------------------------------
+  // item 1 shadow-parity: the index covers every type the text layer
+  // sees before any behavior swap (no silent loss), and its two
+  // documented divergences are pinned in BOTH directions
+  // ------------------------------------------------------------------
+
+  private static List<String> textLayerKinds(String source) {
+    return SourceMetadataScannerTextLayer08.extractTypeDeclarations(source)
+        .stream().map(t -> t.kind() + ":" + t.name()).sorted().toList();
+  }
+
+  private static List<String> indexKinds(
+      PermitsAstIndex.UnitFacts facts, boolean topOnly) {
+    return facts.types().stream()
+        .filter(t -> !topOnly
+            || t.nesting() == PermitsAstIndex.Nesting.TOP_LEVEL)
+        .map(t -> textKindOf(t.kind()) + ":" + t.simpleName()).sorted()
+        .toList();
+  }
+
+  private static String textKindOf(Tree.Kind kind) {
+    return switch (kind) {
+      case CLASS -> "class";
+      case INTERFACE -> "interface";
+      case RECORD -> "record";
+      case ENUM -> "enum";
+      case ANNOTATION_TYPE -> "@interface";
+      default -> kind.toString();
+    };
+  }
+
+  @Test
+  void shadowParityIndexCoversEveryTextLayerTypeOnCleanSources() {
+    for (String source : new String[] {
+        "class A {} interface B {} enum C { X } record D(int x) {}",
+        "sealed interface I permits A {} non-sealed class A implements I {}",
+        "class A$B {} class C$D$E {}",
+        "class Outer { static class Inner { class Deep {} } void m() {} }",
+        "class A<T extends B> extends C implements D {}"}) {
+      PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(source);
+      List<String> index = indexKinds(facts, false);
+      List<String> text = textLayerKinds(source);
+      for (String entry : text) {
+        assertTrue(index.contains(entry),
+            "index lost " + entry + " for source: " + source);
+      }
+    }
+  }
+
+  @Test
+  void shadowParityAnnotationTypesAreIndexOnly() {
+    // The text layer's TYPE_DECLARATION regex has no @interface arm:
+    // the index sees MORE, never less.
+    String source = "@interface An {} class A {}";
+    assertTrue(textLayerKinds(source).stream()
+        .noneMatch(s -> s.startsWith("@interface")));
+    assertTrue(indexKinds(PermitsAstIndex.parse(source), false)
+        .contains("@interface:An"));
+  }
+
+  @Test
+  void shadowParityCommentedOutClassIsIndexInvisible() {
+    // The text layer matches 'class X {' inside comments (no masking in
+    // extractTypeDeclarations); the index never does. Pinned as the
+    // deliberate divergence the migration removes.
+    String source = "class A {} /* class Ghost { } */";
+    assertTrue(textLayerKinds(source).contains("class:Ghost"));
+    assertFalse(indexKinds(PermitsAstIndex.parse(source), false)
+        .contains("class:Ghost"));
+  }
+
+  @Test
+  void shadowParityUnicodeEscapedKeywordIsIndexOnly() {
+    String source = "\\u0063lass A {}";
+    // The text layer's \\bclass\\b cannot match the escaped spelling.
+    assertTrue(textLayerKinds(source).isEmpty());
+    assertEquals(List.of("class:A"),
+        indexKinds(PermitsAstIndex.parse(source), false));
+  }
 }
