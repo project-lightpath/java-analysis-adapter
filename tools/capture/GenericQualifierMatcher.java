@@ -240,6 +240,16 @@ final class GenericQualifierMatcher {
   private static boolean argumentCompatible(Type declared, Type bean,
       Map<TypeVariable<?>, Type> substitution) {
     Type resolvedBean = resolveThrough(bean, substitution);
+    if (resolvedBean instanceof GenericArrayType) {
+      // CodeRabbit thread 5011972551: a generic-array candidate whose
+      // components the retained substitution resolves (T[] -> String[]
+      // through substituteNested's h64j Class-array rebuild) is
+      // classified AFTER the substitution — the rebuilt Class array
+      // reaches the covariant class-array compare instead of the
+      // unresolved reject. A component with no replacement stays a
+      // GenericArrayType and still rejects below (the safe direction).
+      resolvedBean = substituteNested(resolvedBean, substitution);
+    }
     if (declared instanceof WildcardType) {
       if (isUnresolved(resolvedBean)) {
         return false;
@@ -447,6 +457,14 @@ final class GenericQualifierMatcher {
         if (!upperRaw.isAssignableFrom((Class<?>) other)) {
           return false;
         }
+        // CodeRabbit thread 5011972563: an OWNER-QUALIFIED upper bound
+        // against a raw inner Class bypasses the mixed-owner abstention
+        // (the h64m rule) — the null hierarchy resolution would carry
+        // no constraint and accept. Owner-qualified bounds abstain;
+        // top-level raw bounds keep h62e's no-constraint semantics.
+        if (((ParameterizedType) upper).getOwnerType() != null) {
+          return false;
+        }
         // A raw class under a parameterized upper bound: resolve its
         // instantiation; raw or unresolvable carries no constraint.
         Object[] resolution = genericArgumentsOf(upperRaw, (Class<?>) other, null);
@@ -517,13 +535,27 @@ final class GenericQualifierMatcher {
             // accepting it would fabricate a binding. h64c.
             return false;
           }
-          return compareResolvedArguments(otherParameterized, resolution);
+          // CodeRabbit thread 5011972568: the CANDIDATE argument is the
+          // declared side of this reversed comparison and can still
+          // carry unresolved variables the retained substitution
+          // establishes (Collection<T> with T -> String) — substitute
+          // before comparing, the mirror of the same-raw path's h64f
+          // rule. Resolved mismatches (Collection<Integer>) still
+          // reject through the normal rules (h64q).
+          return compareResolvedArguments(
+              (ParameterizedType) substituteNested(otherParameterized,
+                  substitution), resolution);
         }
       } else if (lower instanceof ParameterizedType && other instanceof Class) {
         // PR #315 round-12: the Class argument must ACCEPT the lower
         // bound — its raw type must be assignable FROM the bound's raw
         // (String rejects ? super List<User>; Object stays eligible).
-        // h66/h66b.
+        // h66/h66b. CodeRabbit thread 5011972563: an OWNER-QUALIFIED
+        // lower bound against a raw inner Class is the h64m mixed-owner
+        // form — abstain (top-level raw bounds keep h67b's semantics).
+        if (((ParameterizedType) lower).getOwnerType() != null) {
+          return false;
+        }
         Class<?> lowerRaw = (Class<?>) ((ParameterizedType) lower).getRawType();
         return ((Class<?>) other).isAssignableFrom(lowerRaw);
       } else {
@@ -804,7 +836,24 @@ final class GenericQualifierMatcher {
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
       Type[] otherArguments = other.getActualTypeArguments();
       for (int i = 0; i < variables.length && i < otherArguments.length; i++) {
-        seed.put(variables[i], otherArguments[i]);
+        // CodeRabbit thread 5011972573: reseeding the candidate's own
+        // variable can replace an ESTABLISHED entry with a
+        // self-reference (Base<T> re-seeding T -> Base<T> clobbers the
+        // retained T -> String) — resolve the argument through the
+        // incoming map and never overwrite an established binding.
+        // An argument with no resolution stays as-is (the walk's
+        // comparison-time resolution handles it); the mismatched
+        // candidate still rejects through the normal rules (h64s).
+        Type argument = otherArguments[i];
+        if (argument instanceof TypeVariable) {
+          Type resolved = resolveThrough(argument, substitution);
+          if (resolved != argument) {
+            argument = resolved;
+          }
+        }
+        if (!substitution.containsKey(variables[i])) {
+          seed.put(variables[i], argument);
+        }
       }
       Object[] resolution = genericArgumentsOf(boundRaw, otherRaw, seed);
       if (resolution == null) {
