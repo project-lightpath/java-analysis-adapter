@@ -3659,6 +3659,46 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr18b (RED, thread 5020841265 — the bot's exact
+   * fixture, same-file): A and B in ONE compilation unit; B's
+   * dotted back edge `Outer.Face` binds the IMPORTED interface
+   * in scope while the canonical lookup binds the unrelated
+   * package-Outer CLASS Face — the kind gate must consult the
+   * SCOPE-resolved target; the legal hierarchy keeps SHADOWED.
+   */
+  @Test
+  void backEdgeKindGateUsesScopeResolutionSameFile() throws IOException {
+    Path root = root("cr18-backedge-same-file");
+    write(root, "imp/Outer.java",
+        "package imp;\n"
+            + "public class Outer {\n"
+            + "  public interface Face {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "Outer/Face.java",
+        "package Outer;\n"
+            + "public class Face {\n"
+            + "}\n");
+    write(root, "p/A.java",
+        "package p;\n"
+            + "import imp.Outer;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public interface A extends p.B {\n"
+            + "  @Path(\"/api\") default String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface B extends Outer.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cr18-backedge-same-file", root, "p.A", "Path").verdict(),
+        "the same-file back edge binds the IMPORTED imp.Outer.Face"
+            + " in scope — the kind gate consults the scope-resolved"
+            + " target and the legal hierarchy keeps SHADOWED, never"
+            + " the unrelated canonical bind's UNPROVABLE");
+  }
+
+  /**
    * Cell 30-cr18 (RED, thread 5020841265 — the back-edge import
    * scope): a dotted back edge whose IN-SCOPE bind (via the file's
    * import) is kind-COMPATIBLE while the canonical lookup binds an

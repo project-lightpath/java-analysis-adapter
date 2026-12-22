@@ -4878,19 +4878,30 @@ final class WildcardBindingUniverse {
       if (backEdge.abstain()) {
         return true;
       }
-      // The CodeRabbit round-17 R17-5 fold (thread 5011238104,
-      // PLAN-321 §33.5/A2): the RESOLVED qualified edge is
-      // kind-gated BEFORE the identity check — a class extending
-      // a resolved interface (or an interface extending a class)
-      // is error-typed ("no interface expected here") and REJECTS
-      // the consult (return true — the same reject semantics as
-      // the tail loop below and D3-T8), never a not-cyclic
-      // fall-through that mints over the error-typed CU. The
-      // SYMMETRIC pairing discipline (R15-4): both directions of
-      // the incompatibility reject.
-      if (backEdge.resolved() != null
+      // The round-18 fold (thread 5020841265, the bot's same-file
+      // fixture): the KIND gate consults the SCOPE-RESOLVED target
+      // — the canonical lookup is spelling-package-unfiltered and
+      // can bind an unrelated same-named source in another package
+      // (package Outer's class Face) while the occurrence file's
+      // IMPORT binds the true target (imp.Outer.Face, an
+      // interface). The scope ladder (fullUniverseTypeFile, the
+      // T-6 rungs: imports first) resolves the in-scope bind; an
+      // in-scope ABSTAIN retains (fail-closed); a scope MISS falls
+      // back to the canonical target (the classpath shape); the
+      // identity path below keeps the canonical resolution (the
+      // R15-2 tri-state). The reject semantics (return true) are
+      // the R17-5/A2 discipline, unchanged.
+      TypeResolution scopedBackEdge = fullUniverseTypeFile(scanner,
+          file, level, name, inProgress);
+      if (scopedBackEdge.abstain()) {
+        return true;
+      }
+      ResolvedType kindTarget = scopedBackEdge.resolved() != null
+          ? scopedBackEdge.resolved()
+          : backEdge.resolved();
+      if (kindTarget != null
           && !compatibleSuperclassKind(typeKind(resolved),
-              typeKind(backEdge.resolved()))) {
+              typeKind(kindTarget))) {
         return true;
       }
       // The CodeRabbit round-15 R15-2 fold (thread 5010190269,
@@ -4910,13 +4921,23 @@ final class WildcardBindingUniverse {
         if (packageRelative.abstain()) {
           return true;
         }
-        // The R17-5/A2 kind gate on the RETRY hit (the bot's spec:
-        // "Apply the same validation to the package-relative
-        // retry") — an incompatible kind rejects the consult even
-        // when the identity check would not fire.
-        if (packageRelative.resolved() != null
+        // The round-18 scope discipline on the RETRY (thread
+        // 5020841265: "apply the same discipline to the
+        // package-relative retry") — the in-scope bind of the
+        // package-relative spelling wins the kind check; an
+        // in-scope abstain retains; a miss falls back to the
+        // canonical retry target.
+        TypeResolution scopedRelative = fullUniverseTypeFile(scanner,
+            file, level, file.packageName() + "." + name, inProgress);
+        if (scopedRelative.abstain()) {
+          return true;
+        }
+        ResolvedType retryKindTarget = scopedRelative.resolved() != null
+            ? scopedRelative.resolved()
+            : packageRelative.resolved();
+        if (retryKindTarget != null
             && !compatibleSuperclassKind(typeKind(resolved),
-                typeKind(packageRelative.resolved()))) {
+                typeKind(retryKindTarget))) {
           return true;
         }
         if (packageRelative.resolved() != null
