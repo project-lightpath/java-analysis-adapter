@@ -2141,8 +2141,7 @@ final class WildcardBindingUniverse {
     return occurrenceChain.isEmpty()
         || !compatibleSuperclassKind(occurrenceChain.get(0).kind(),
             matches.get(0).kind())
-        || superclassIsFinal(commentStrippedPrefix(file,
-            matches.get(0).start()));
+        || superclassIsFinal(file, matches.get(0).start());
   }
 
   /**
@@ -2172,14 +2171,50 @@ final class WildcardBindingUniverse {
     // (`permits /* c */ Usage`) routes through the EXPLICIT branch
     // instead of falling to the inferred one over an unlisted sibling
     // (the false-DEFINITE divergence the round-4 probe exposed).
+    if (!samePhysicalFile(resolved.file(), file)) {
+      return true;
+    }
+    // The #368 item-3 FACTS-FIRST gate: when the parse-only index owns
+    // the superclass's file, every boundary read is STRUCTURAL — the
+    // malformed decline rides the empty-identifier/ErroneousTree entry
+    // flags AND the header-window parse-error attribution (plan §4:
+    // an error inside the declaration's header window makes every
+    // clause read malformed — the unbalanced-paren decline; an error
+    // elsewhere in the unit never poisons the window); the clause
+    // presence is the parsed permits list itself (a `permits.Base`
+    // in-slice package reference parses as a TYPE and never produces
+    // entries); the modifier reads are the ModifiersTree flags. The
+    // textual path below is the R3 fallback, unchanged.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(resolved.file(),
+        resolved.declarationStart());
+    if (facts != null) {
+      if (facts.parseErrorsInHeader() > 0
+          || facts.permits().stream().anyMatch(
+              PermitsAstIndex.PermitsEntry::malformed)) {
+        return false;
+      }
+      if (!facts.sealed()) {
+        return facts.permits().isEmpty();
+      }
+      if (facts.permits().isEmpty()) {
+        return inferredPermitsAdmit(scanner, file, level, resolved,
+            inProgress);
+      }
+      List<String> permitted = facts.permits().stream()
+          .map(PermitsAstIndex.PermitsEntry::spelling).toList();
+      if (!extendingDeclarationHasSealedModifier(file, level)) {
+        return false;
+      }
+      return permitsListAdmits(scanner, permitted, level, file,
+          resolved, inProgress)
+          && explicitPermitsCoverSiblings(scanner, file, level,
+              resolved, permitted, inProgress);
+    }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(resolved.file(),
                 resolved.declarationStart())));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
-    if (!samePhysicalFile(resolved.file(), file)) {
-      return true;
-    }
     // The #351 item-6 malformed-explicit-clause gate: a boundary-clean
     // `permits` whose stripped follower is neither a name, a package
     // reference, nor a real clause (`permits {`) is a MALFORMED
@@ -2191,8 +2226,8 @@ final class WildcardBindingUniverse {
     if (malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
-    if (!superclassIsSealed(commentStrippedPrefix(resolved.file(),
-        resolved.declarationStart()))) {
+    if (!superclassIsSealed(resolved.file(),
+        resolved.declarationStart())) {
       // CodeRabbit round 16: a permits clause on a NON-sealed
       // superclass is error-typed (the r16-3 receipt: "invalid
       // permits clause") — the explicit branch rejects. The
@@ -2212,8 +2247,8 @@ final class WildcardBindingUniverse {
       // keyword and never sees it — the same lesson as the round-10
       // modifier gate), so the prefix is checked (comment-stripped,
       // the fresh-eyes HIGH-2 fix).
-      if (!superclassIsSealed(commentStrippedPrefix(resolved.file(),
-          resolved.declarationStart()))) {
+      if (!superclassIsSealed(resolved.file(),
+          resolved.declarationStart())) {
         return true;
       }
       // CodeRabbit round 13 + the #351 item-1 sweep: the inferred
@@ -2249,10 +2284,16 @@ final class WildcardBindingUniverse {
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
-    return permitsListAdmits(scanner, superHeader, permitsIndex, close,
+    return permitsListAdmits(scanner,
+        SourceMetadataScanner.typeNames(
+            superHeader.substring(permitsIndex + "permits".length(),
+                close)),
         level, file, resolved, inProgress)
         && explicitPermitsCoverSiblings(scanner, file, level, resolved,
-            superHeader, permitsIndex, close, inProgress);
+            SourceMetadataScanner.typeNames(
+                superHeader.substring(
+                    permitsIndex + "permits".length(), close)),
+            inProgress);
   }
 
   /**
@@ -2271,12 +2312,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       ResolvedType resolved,
-      String superHeader,
-      int permitsIndex,
-      int close,
+      List<String> permitted,
       Set<String> inProgress) {
-    List<String> permitted = SourceMetadataScanner.typeNames(
-        superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
@@ -2359,8 +2396,8 @@ final class WildcardBindingUniverse {
     // covers BOTH edges this consult serves (the walk entry and the
     // enclosing edge — an extends target that is final is error-typed
     // regardless of a co-present implements clause).
-    if (superclassIsFinal(commentStrippedPrefix(resolved.file(),
-            resolved.declarationStart()))) {
+    if (superclassIsFinal(resolved.file(),
+        resolved.declarationStart())) {
       return false;
     }
     if (!sealedPermitsOccurrence(scanner, file, level, resolved,
@@ -2379,9 +2416,8 @@ final class WildcardBindingUniverse {
     // qualified `implements Top.I` over-declines. The
     // superinterface's own permits list is not consulted.
     return !extendingDeclarationIsNonSealed(file, level)
-        || superclassIsSealed(
-            commentStrippedPrefix(resolved.file(),
-                resolved.declarationStart()))
+        || superclassIsSealed(resolved.file(),
+            resolved.declarationStart())
         || occurrenceHasSealedSuperinterface(scanner, file, level,
             occurrenceChain.get(0), inProgress);
   }
@@ -2434,8 +2470,8 @@ final class WildcardBindingUniverse {
         // position (the order-independence receipts).
         return false;
       }
-      if (superclassIsSealed(commentStrippedPrefix(hit.file(),
-          hit.declarationStart()))) {
+      if (superclassIsSealed(hit.file(),
+          hit.declarationStart())) {
         hasSealed = true;
       }
     }
@@ -2889,11 +2925,9 @@ final class WildcardBindingUniverse {
    * {@code permitsEntryIdentity}).
    */
   private static boolean permitsListAdmits(SourceMetadataScanner scanner,
-      String superHeader, int permitsIndex, int close, String level,
+      List<String> permitted, String level,
       SourceMetadataScannerState.SourceFile file, ResolvedType resolved,
       Set<String> inProgress) {
-    List<String> permitted = SourceMetadataScanner.typeNames(
-        superHeader.substring(permitsIndex + "permits".length(), close));
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
@@ -2966,8 +3000,33 @@ final class WildcardBindingUniverse {
     return source.substring(boundary + 1, declarationStart);
   }
 
+  /**
+   * The #368 item-3 facts-first seam: the parsed facts for the
+   * declaration at {@code declarationStart} when the parse-only index
+   * was made authoritative for the file; NULL otherwise — the R3
+   * fallback signal (the textual path keeps serving those files:
+   * unparseable units, implicit-class compact files, and
+   * containment-guard fallbacks).
+   */
+  private static PermitsAstIndex.TypeFacts parsedFactsAt(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    return SourceMetadataScannerFileExtracts.of(file)
+        .typeDeclarationAuthority().factsByStart().get(declarationStart);
+  }
+
   /** True when the header declares a sealed type (the modifier). */
-  private static boolean superclassIsSealed(String superHeader) {
+  private static boolean superclassIsSealed(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // The #368 item-3 facts-first read: the sealed flag is STRUCTURAL
+    // (javac's ModifiersTree — unicode-escaped spellings parse with the
+    // flag, the spaced `non - sealed` form parses WITHOUT it), the
+    // textual regex remains the R3 fallback for files the index does
+    // not own.
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declarationStart);
+    if (facts != null) {
+      return facts.sealed();
+    }
     // The #351 item-5 hyphen-aware boundary (the R351-F7b receipt): a
     // `-` before `sealed` blocks the match — the `sealed` inside
     // `non-sealed` never reads as the modifier (a NON-sealed
@@ -2980,7 +3039,8 @@ final class WildcardBindingUniverse {
         java.util.regex.Pattern.compile(
             "(?<![\\p{javaJavaIdentifierPart}-])sealed"
                 + "(?![\\p{javaJavaIdentifierPart}])");
-    return word.matcher(superHeader).find();
+    return word.matcher(commentStrippedPrefix(file, declarationStart))
+        .find();
   }
 
   /**
@@ -3002,12 +3062,24 @@ final class WildcardBindingUniverse {
    * ("no interface expected here" / a final interface is illegal), so
    * the abstention is the safe direction.
    */
-  private static boolean superclassIsFinal(String superHeader) {
+  private static boolean superclassIsFinal(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // The #368 item-3 facts-first read: the final flag is STRUCTURAL
+    // (the declared modifiers; records/enums keep their implicit-final
+    // JLS semantics out of this read exactly like the textual regex —
+    // both read only the DECLARED modifier set).
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declarationStart);
+    if (facts != null) {
+      return facts.flags()
+          .contains(javax.lang.model.element.Modifier.FINAL);
+    }
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
             "(?<![\\p{javaJavaIdentifierPart}])final"
                 + "(?![\\p{javaJavaIdentifierPart}])");
-    return word.matcher(superHeader).find();
+    return word.matcher(commentStrippedPrefix(file, declarationStart))
+        .find();
   }
 
   /**
@@ -3073,6 +3145,18 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return false;
     }
+    // The #368 item-3 facts-first read: the sealed-hierarchy modifier
+    // is STRUCTURAL (sealed, non-sealed, or final flags from the
+    // ModifiersTree — the spaced `non - sealed` form carries NONE of
+    // them, closing the #264 token-local residual as a principled
+    // fail-closed on javac-rejected source).
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declaration.start());
+    if (facts != null) {
+      return facts.sealed() || facts.nonSealed()
+          || facts.flags().contains(
+              javax.lang.model.element.Modifier.FINAL);
+    }
     String modifierWindow =
         commentStrippedPrefix(file, declaration.start());
     // The #351 item-5 hyphen-aware boundary: a `-` before the
@@ -3102,6 +3186,14 @@ final class WildcardBindingUniverse {
         uniqueRenderDeclaration(file, level);
     if (declaration == null) {
       return true;
+    }
+    // The #368 item-3 facts-first read: the exact non-sealed token is
+    // STRUCTURAL — the spaced `non - sealed` form parses WITHOUT the
+    // flag (the #264 token-local residual's principled closure).
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
+        declaration.start());
+    if (facts != null) {
+      return facts.nonSealed();
     }
     return java.util.regex.Pattern.compile(
         "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
@@ -3419,6 +3511,23 @@ final class WildcardBindingUniverse {
   private static boolean permitsEntryCarriesRequiredModifier(
       SourceMetadataScannerState.SourceFile candidate,
       SourceMetadataScannerState.TypeInfo type) {
+    // The #368 item-3 facts-first read: the required modifier is
+    // STRUCTURAL (sealed, non-sealed, final flags; RECORD and ENUM
+    // entries carry implicit final — the R351-3 receipts — and stay
+    // modifier-free in BOTH reads).
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(candidate,
+        type.start());
+    if (facts != null) {
+      if ("class".equals(type.kind())) {
+        return facts.sealed() || facts.nonSealed()
+            || facts.flags().contains(
+                javax.lang.model.element.Modifier.FINAL);
+      }
+      if ("interface".equals(type.kind())) {
+        return facts.sealed() || facts.nonSealed();
+      }
+      return true;
+    }
     String prefix = commentStrippedPrefix(candidate, type.start());
     // The hyphen-aware boundary (the #351 item-5 sibling sweep,
     // round-4 F6): a `-` before the modifier blocks the inner-`sealed`
@@ -3961,9 +4070,8 @@ final class WildcardBindingUniverse {
                     typeKind(matches.get(0)))
                 // The #351 item-10 final gate (B1), sharing the kind
                 // gate's implements-context skip.
-                || superclassIsFinal(commentStrippedPrefix(
-                    matches.get(0).file(),
-                    matches.get(0).declarationStart()))))) {
+                || superclassIsFinal(matches.get(0).file(),
+                    matches.get(0).declarationStart())))) {
       return TypeResolution.abstainOf();
     }
     return TypeResolution.hitOf(matches.get(0));
