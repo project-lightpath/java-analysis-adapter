@@ -358,6 +358,37 @@ verify the findings are dispositioned before merging. Front-load review
 findings (plan -> adversarial plan review -> implement -> independent change
 review) instead of paying one public review cycle per batch.
 
+## Capture harness lanes (#308 rebuild; cross-links)
+- The Spring capture harness lives in `tools/capture/` — SIX Java-8,
+  default-package, reflection-only files (`CaptureMain`,
+  `ContainerSurface`, `CandidateScanner`, `BindingScanner`,
+  `GenericQualifierMatcher`, `FactoryProductRules`), never compiled by
+  Maven: the test lanes compile them under `--release 8` into a scratch
+  dir outside `target/`, so the BUNDLE-wide JaCoCo line floor (>=0.85,
+  stated bundle-wide, never per-module) is unaffected. Every lane's
+  HARNESS list must carry all six (an empty-classpath compile fails any
+  missing file — the mechanical enforcement).
+- Six lanes in `make adapter-test`: S1 smoke (`CaptureLaneS1SmokeTest`,
+  1), `BootAndCandidateLaneTest` (49), `BindingRulesLaneTest` (44),
+  `GenericMatcherLaneTest` (85), `FactoryProductLaneTest` (32),
+  `AssemblyLaneTest` (5, the integration/loader round-trip lane). A cell
+  that builds a SootUp scene carries `@Tag("sootup")` (#206); the
+  capture lanes do not.
+- PR granularity / LOC thresholds for the harness family (receipts in
+  the slice plans): S2 2.02k, S3 2.097k, S4 2.19k (two stacked PRs),
+  S5 1.789k, S6 ~1.0k net code+test. The bare figure per PR is ~2k;
+  measured overages up to ~10% were receipted in the PR body rather
+  than split (the fallback split criteria: constructor-selection or
+  cleanly separable rule families, never mid-review contract changes).
+  Plans: `docs/plans/PLAN-371.md` … `PLAN-376.md`; resolution record and
+  the consolidated residual ledger: `docs/resolutions/RESOLUTION-308.md`
+  (residuals tracked in #385–#391, #287, #297, #374).
+- The envelope schema is FROZEN by S2's writer (bare
+  `{schemaVersion: "0.1.0", candidates, resolvedBindings}`, loader-
+  primary spellings); a change is a cross-slice contract review, and the
+  adapter-side `AnalysisContextLoader` must keep accepting it without
+  adapter changes (`AssemblyLaneTest.h12`…`h12c` pin the seam).
+
 ## Document hygiene
 
 - Implementation plans live in `docs/plans/PLAN-<issue>.md` and resolution
