@@ -213,4 +213,14 @@ Derived additions (spec-derived, one contract each):
   signature) DISMISSED — the harness targets Boot 2.7.x (PLAN-258 D1)
   and 1.x fails closed safely. Gates green on ee46e1ed: adapter-test
   zero failures, java-lint zero findings. The lane is now 44 cells.
+- CodeRabbit incremental pass on fdcf42e8: 1 Minor (thread 5010020190,
+  proxy-typed factory beans with an unresolved producer declaration) +
+  1 nitpick (h28b fixture hardening), both fixed in round 4 — the new
+  additive MiniFactory#addInstanceFactoryProduct knob models Spring
+  5.3.31's empty-class-name instance-product definition shape; the
+  declaration abstains through AMBIGUOUS_FACTORY_RETURN in both raised
+  cases (empty class name; outer-holder class declaring no producer
+  method), non-proxy shapes keep the receipted absent semantics. RED
+  c663d33c-family (h28c/h28d both red against the faithful shapes),
+  GREEN e16615c6 (lane 46/46, gates green). Inline reply 5010109816.
 
