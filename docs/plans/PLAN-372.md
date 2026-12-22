@@ -201,4 +201,16 @@ Derived additions (spec-derived, one contract each):
   excluded in every loop). Gates green on 5a65843c: adapter-test zero
   failures, java-lint zero findings. Inline replies with receipts on
   both threads; resolution left to the owner. The lane is now 41 cells.
+- CodeRabbit incremental pass on a5b217e7: 6 Minor findings, dispositioned
+  in GREEN round 3 (ee46e1ed) — threads 5009793584 ($$Lambda identity,
+  h33d), 5009793594 (type-variable return, h52e), 5009793604 (JDK-proxied
+  factory bean, h28b + the additive jdkProxied machinery mode),
+  5009793627 (-encoding UTF-8, javadoc + lane compile options) FIXED
+  red-first (RED fa7f3851); thread 5009793615 (most-specific repository
+  interface) RECEIPTED — the multi-interface abstention is the
+  owner-ratified PLAN-258 D2/F5 semantics, the refinement is tracked for
+  the owner under the parent #308; thread 5009793635 (Boot 1.x legacy
+  signature) DISMISSED — the harness targets Boot 2.7.x (PLAN-258 D1)
+  and 1.x fails closed safely. Gates green on ee46e1ed: adapter-test
+  zero failures, java-lint zero findings. The lane is now 44 cells.
 
