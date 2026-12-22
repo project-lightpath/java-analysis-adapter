@@ -304,9 +304,16 @@ final class FrameworkRouteValues {
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               // The ladder channel (#316, the T-1 tier of #264). The
               // class-header arm passes NO MethodInfo (the 2b
-              // sentinel rule, PLAN-319 §2.2).
+              // sentinel rule, PLAN-319 §2.2). The round-17
+              // synthesis fold: the RAW class block (the F1
+              // comment-escape visibility — a comment-activated
+              // wrapper in the class header is invisible on the
+              // structural block and its argument would leak into
+              // the canonical scan; same defect class as the Path
+              // row, rawClassBlock).
               trustedOrDefault(cRow, question.scanner(), question.file(),
-                  question.file().typeName(), classBlock, classArgs, null)));
+                  question.file().typeName(),
+                  rawClassBlock(question.file()), classArgs, null)));
       methodValues = methodOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
               trustedOrDefault(mRow, question.scanner(), question.file(), methodOwner,
@@ -336,10 +343,12 @@ final class FrameworkRouteValues {
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires on the seam's
-    // UNPROVABLE verdict — and, since the round-5 fold, on the
-    // PROVEN-with-nested-leak decline for WILDCARD-BOUND bindings
-    // (an explicit single-type-import PROVEN carries no marker
-    // since the round-10 fold) — the entry-gate abstention reasons
+    // UNPROVABLE verdict — and, since the round-17 A9/A10 hoists, on
+    // the ESCAPED decline under EVERY provenance (the comment-aware
+    // sentinel or the in-literal second view suppressed the value);
+    // the NESTED-wrapper decline keeps the round-5/round-10 shape
+    // (WILDCARD-BOUND only; an explicit single-type-import PROVEN
+    // carries no nested marker) — the entry-gate abstention reasons
     // riding the evidence's diagnostics (the snapshot is consumed —
     // never the live scanner field — so the interleaved class/method
     // arms cannot clobber each other).
@@ -350,11 +359,14 @@ final class FrameworkRouteValues {
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
             // The class-header arm passes NO MethodInfo (the 2b
-            // sentinel rule, PLAN-319 §2.2).
+            // sentinel rule, PLAN-319 §2.2). The round-17 synthesis
+            // fold: the RAW class block (the F1 comment-escape
+            // visibility, matching the trustedOrDefault arm above).
             : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                 classRow, question.scanner(), question.file(),
                 question.file().typeName(),
-                classBlock, question.file().typeName(), null);
+                rawClassBlock(question.file()), question.file().typeName(),
+                null);
     JavacAbstentionEvidence methodWildcard = methodRow == null
         ? JavacAbstentionEvidence.NONE
         : methodOutcome.value().isPresent()

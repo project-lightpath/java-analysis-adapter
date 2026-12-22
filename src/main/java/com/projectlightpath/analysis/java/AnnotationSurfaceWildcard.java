@@ -210,16 +210,19 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated ambiguity evidence for one value-arm site
-   * (#316/#317): the per-kind marker fires ONLY on the seam's
-   * UNPROVABLE verdict — PROVEN_CANONICAL and SHADOWED are definite,
-   * NOT_WILDCARD_BOUND is a plain decline, nothing is ambiguous —
-   * with the round-5 exception (thread 4995032534): a PROVEN
-   * binding that is WILDCARD-BOUND with a wildcard-bound
-   * occurrence nested inside a wrapper's value declines WITH the
-   * marker (the pre-T-6 behavior restored; since the round-10
-   * fold (thread 5004770223) an EXPLICIT single-type-import
-   * PROVEN never carries the marker — the label is wrong for a
-   * definite binding). The collected reasons ride the evidence's
+   * (#316/#317): the per-kind marker fires on the seam's
+   * UNPROVABLE verdict, and — since the round-17 A9/A10 hoists —
+   * on the ESCAPED decline under EVERY verdict (the comment-aware
+   * sentinel or the in-literal second view suppressed the value;
+   * the abstention must be visible whether the binding proved or
+   * abstained, never a silent value change). The NESTED-wrapper
+   * decline keeps the round-5/round-10 shape: a PROVEN binding
+   * that is WILDCARD-BOUND with a wildcard-bound occurrence
+   * nested inside a wrapper's value declines WITH the marker
+   * (thread 4995032534); an EXPLICIT single-type-import PROVEN
+   * never carries it (thread 5004770223, cell 6o — the label is
+   * wrong for a definite binding whose value-equivalent fallback
+   * survived). The collected reasons ride the evidence's
    * indexDiagnostics — fact-level visibility through the
    * {@code javacRouteAbstentionDiagnostics} attribute, EMPTY when the
    * abstention is a shape under a healthy universe rather than a

@@ -155,10 +155,14 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * a non-newline escape in a line comment, declines although it
    * cannot reshape syntax (the R15-1 grammar-neutral receipt);
    * (b) the sentinel scans the WHOLE RAW BLOCK of every row — an
-   * escape anywhere in the block declines the row — and on
-   * EXPLICITLY-IMPORTED rows the decline is silent (no marker per
-   * the R10-1 gate) but value-equivalent through the canonical
-   * fallback (the R10-1 unobservable-decline receipt, cell 6q-g).
+    * escape anywhere in the block declines the row — and since
+    * the round-17 A10 fold the decline is VALUE-CHANGING on BOTH
+    * provenances (explicit rows included: the R10-1
+    * value-equivalence receipt is RETIRED for the escape class —
+    * the canonical scan is untrustworthy whenever the
+    * comment-aware view carries an escape), the value never
+    * mints, and the evidence seam carries the unicode reason
+    * under every verdict (cell 6q-g).
    * DELIBERATE over-decline (receipted): a grammar-neutral legal
    * escape (an escaped letter in an identifier) also declines —
    * the fail-closed direction per the adapter doctrine.
