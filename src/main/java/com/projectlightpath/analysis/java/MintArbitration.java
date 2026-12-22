@@ -3,6 +3,7 @@ package com.projectlightpath.analysis.java;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.InjectionPoint;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -59,6 +60,27 @@ final class MintArbitration {
   /** The three injection-marker simple names, the registry's consult order. */
   private static final List<String> INJECTION_MARKERS =
       List.of("Inject", "Autowired", "Resource");
+
+  /**
+   * The per-scanner wildcard-admit memo (OpenCodeReview round 1,
+   * findings 1+2: the arbiter is comparatively expensive and the
+   * field/method sites consult it more than once over the same
+   * annotation block — the admit consult and the per-marker Resource
+   * binding decision share the masked view; the memo makes the second
+   * consult a map hit). The scanner-keyed WeakHashMap dies with the
+   * scanner instance (the InheritedMemberNames memo precedent; JUnit
+   * parallel scheduling) — no cross-test state. The verdict depends
+   * ONLY on (scanner, file, owner, masked block, marker): the
+   * canonical FQN set derives deterministically from the marker.
+   */
+  private static final Map<SourceMetadataScanner,
+      Map<MemoKey, Boolean>> WILDCARD_ADMIT_MEMO =
+          java.util.Collections.synchronizedMap(
+              new java.util.WeakHashMap<>());
+
+  /** The wildcard-admit memo key: file identity, owner, masked block, marker. */
+  private record MemoKey(
+      java.nio.file.Path file, String owner, String masked, String marker) {}
 
   /**
    * The SINGLE-STATIC import probe (#302 D1 conjunct (e),
@@ -206,10 +228,19 @@ final class MintArbitration {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner, String masked, String marker) {
-    return wildcardSimpleNameAdmitted(scanner, file, owner, masked, marker,
-        AnnotationSurfaceRegistry.canonicalSet(
-            AnnotationSurfaceRegistry.row(
-                AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker)));
+    Map<MemoKey, Boolean> byScanner = WILDCARD_ADMIT_MEMO.computeIfAbsent(
+        scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
+    // The memo key: the verdict's ONLY inputs (the canonical set
+    // derives from the marker; the scanner is fixed per map). No
+    // re-entry — wildcardSimpleNameAdmitted never consults the memo.
+    return byScanner.computeIfAbsent(
+        new MemoKey(
+            file.path().toAbsolutePath().normalize(), owner, masked, marker),
+        ignored -> wildcardSimpleNameAdmitted(
+            scanner, file, owner, masked, marker,
+            AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker))));
   }
 
   /**
@@ -488,20 +519,17 @@ final class MintArbitration {
   }
 
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   
 
   
+
+  
+
+  
+
+  
+
   
   private MintArbitration() {}
 }

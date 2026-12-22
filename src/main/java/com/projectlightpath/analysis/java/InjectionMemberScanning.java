@@ -113,15 +113,12 @@ final class InjectionMemberScanning {
       // bot's thread named). The wildcard-admit mint carries the
       // DEDICATED visibility marker (MintArbitration's evidence), never
       // the fail-closed qualifierAbstention slot.
+      // OCR fold (PR #370): the CHEAP declines (static/final modifier
+      // surface) run BEFORE the arbiter — the expensive consult must
+      // not fire for members the modifier checks decline anyway
+      // (behavior-identical: the declines are pure conjunctions).
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           scanner, file, owner, annotations);
-      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
-          declared ? Optional.empty()
-              : MintArbitration.arbitratedSimpleInjectAdmit(
-                  scanner, file, owner, annotations);
-      if (!declared && wildcardRow.isEmpty()) {
-        continue;
-      }
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
       // a NON-STATIC, NON-FINAL field of a bean class. The modifier text
       // sits in the mixed lead (1) and the trailing group (2) — either
@@ -136,6 +133,13 @@ final class InjectionMemberScanning {
           || (framework == AnalysisContext.Framework.QUARKUS
               && (SourceMetadataScanner.hasModifier(annotations, "final")
                   || SourceMetadataScanner.hasModifier(trailingModifiers, "final")))) {
+        continue;
+      }
+      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
+          declared ? Optional.empty()
+              : MintArbitration.arbitratedSimpleInjectAdmit(
+                  scanner, file, owner, annotations);
+      if (!declared && wildcardRow.isEmpty()) {
         continue;
       }
       // #246 §CR1 P9 (CR-11): an interface-owned field is implicitly
@@ -232,30 +236,25 @@ final class InjectionMemberScanning {
       // decline-direction over-approximation receipted in the plan).
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
           scanner, file, owner, method.annotationBlock());
+      // OCR fold (PR #370): the CHEAP declines run BEFORE the arbiter
+      // (behavior-identical — pure conjunctions; the expensive consult
+      // must not fire for members declined anyway): the constructor-
+      // shape cut (the K119 rule; the constructor mint stays
+      // REGISTRY-ONLY), the #246 item C NON-STATIC rule (CDI 4.1
+      // §3.6), and the #246 item A anonymous-owner gate (the K134
+      // mint discipline; the owner keeps the #77/#90 declarationStart
+      // normalization).
+      if (method.name().equals(file.simpleTypeName())
+          || wildcardAdmitsConstructorShape(declared, method.name(), owner)
+          || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")
+          || SourceMetadataScanner.isAnonymousOwner(owner)) {
+        continue;
+      }
       Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
           declared ? Optional.empty()
               : MintArbitration.arbitratedSimpleInjectAdmit(
                   scanner, file, owner, method.annotationBlock());
-      if (method.name().equals(file.simpleTypeName())
-          || (!declared && wildcardRow.isEmpty())
-          || wildcardAdmitsConstructorShape(declared, method.name(), owner)) {
-        continue;
-      }
-      // #246 item C (CDI 4.1 §3.6): only a NON-STATIC method can be an
-      // initializer — the probe is the same helper the promotion
-      // builders use.
-      if (SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")) {
-        continue;
-      }
-      // The owner keeps the #77/#90 declarationStart normalization:
-      // a member declared after a nested type is owned by its true
-      // declaring type, not the nested type the raw extraction
-      // start anchored on.
-      if (SourceMetadataScanner.isAnonymousOwner(owner)) {
-        // #246 item A: an anonymous class is never a bean — an
-        // initializer method in an anonymous body is not an
-        // injection point in any bounded model (the K134 mint
-        // discipline). Declined, never rendered.
+      if (!declared && wildcardRow.isEmpty()) {
         continue;
       }
       FrameworkInjectionScanning.InjectionSite site = new FrameworkInjectionScanning.InjectionSite(file, owner, method.name(), "method");
