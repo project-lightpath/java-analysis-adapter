@@ -120,6 +120,17 @@ final class GenericQualifierMatcher {
           Class<?> declaredRaw = (Class<?>) declared.getRawType();
           Class<?> returnRaw = (Class<?>) returnParameterized.getRawType();
           if (returnRaw == declaredRaw) {
+            Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
+            // CodeRabbit thread 5019427479: the TOP-LEVEL owner compares
+            // before the (possibly EMPTY) argument loop — an
+            // owner-qualified member and return carry their variables in
+            // the owner, so an arguments-only compare accepts any owner
+            // (h40g covers owners NESTED inside an argument; h40h/h40i
+            // cover the top level).
+            if (!ownerCompatible(declared.getOwnerType(),
+                returnParameterized.getOwnerType(), empty)) {
+              return false;
+            }
             Type[] beanArguments = returnParameterized.getActualTypeArguments();
             Type[] declaredArguments = declared.getActualTypeArguments();
             if (beanArguments.length != declaredArguments.length) {
@@ -127,7 +138,6 @@ final class GenericQualifierMatcher {
               // abstains (the arity-family receipt).
               return false;
             }
-            Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
             for (int i = 0; i < beanArguments.length; i++) {
               if (!argumentCompatible(declaredArguments[i], beanArguments[i],
                   empty)) {
@@ -137,6 +147,17 @@ final class GenericQualifierMatcher {
             return true;
           }
           if (declaredRaw.isAssignableFrom(returnRaw)) {
+            // CodeRabbit thread 5019427502: the hierarchy walk does not
+            // carry the resolved target OWNER (Base has no own
+            // arguments; the owner carries the variable), so an
+            // owner-qualified member or return cannot be ESTABLISHED on
+            // this path — abstain (the conservative direction; carrying
+            // owners through the walk is the receipted heavy-lift
+            // alternative). h40j.
+            if (declared.getOwnerType() != null
+                || returnParameterized.getOwnerType() != null) {
+              return false;
+            }
             // The declared return realizes the declared raw through its
             // own hierarchy — seed the resolution with the return type's
             // arguments and resolve (h45/h45b).
@@ -144,6 +165,18 @@ final class GenericQualifierMatcher {
             TypeVariable<?>[] variables = returnRaw.getTypeParameters();
             Type[] returnArguments = returnParameterized.getActualTypeArguments();
             for (int i = 0; i < variables.length && i < returnArguments.length; i++) {
+              // CodeRabbit thread 5019427494: a BARE type-variable
+              // argument is the DECLARING CLASS'"'"'s unresolved variable
+              // (the instance factory bean'"'"'s instantiation governs it,
+              // unobservable here) — installing it seeds a cross-variable
+              // chain (A -> B -> String) that can match the wrong
+              // producer. Skipping the install leaves the variable
+              // unmapped and the comparison rejects downstream (h40k;
+              // the producer-side mirror of the h65c rule; nested
+              // variable carriers reject through the normal rules).
+              if (returnArguments[i] instanceof TypeVariable) {
+                continue;
+              }
               seed.put(variables[i], returnArguments[i]);
             }
             Object[] resolution = genericArgumentsOf(declaredRaw, returnRaw, seed);

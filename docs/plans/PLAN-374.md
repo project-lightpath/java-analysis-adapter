@@ -421,3 +421,30 @@ beans and emit — probe receipts at EVIDENCE).
   REFUTED by observation: h40g (producer owner mismatch through the
   same-raw direct compare) is green — argumentCompatible reaches
   ownerCompatible (the h64k rule); the cell pins it. Lane: 80 cells.
+- CodeRabbit round (PR #382): THREE Minor threads, all verified valid
+  against the current code (each reproduced RED 1-vs-0):
+  - 5019427479 (top-level owner of the same-raw direct compare): the
+    owner-qualified member and return carry their variable in the
+    owner and both argument arrays are EMPTY, so an arguments-only
+    compare accepted any owner. Fixed with ownerCompatible before the
+    args loop; h40h (mismatch rejects, RED 1-vs-0) / h40i (matching
+    owner emits, control). h40g covers the NESTED owner; h40h the top
+    level.
+  - 5019427494 (declaring-class type variables seeded cross-variable
+    chains — the false-DEFINITE direction): an instance factory return
+    Factory<B,String> installed A->B and B->String; resolveThrough
+    chained A->B->String and matched Repo<String> though the factory
+    bean's A=Order. Fixed by skipping BARE type-variable arguments in
+    the producer seed loop (the variable stays unmapped; the
+    comparison rejects downstream) — the producer-side mirror of the
+    h65c rule; nested variable carriers reject through the normal
+    rules (trace-receipted). h40k.
+  - 5019427502 (owner identity lost through the assignable-raw walk):
+    genericArgumentsOf returns only the target's arguments, so an
+    owner-qualified member (Outer<String>.Base) matched a producer
+    declared Outer<Order>.Narrow. Conservative fix: an owner-qualified
+    member or return ABSTAINS on the assignable-raw path (owners are
+    not carried through the walk; carrying them is the receipted
+    heavy-lift alternative). h40j. Sibling sweep: the producer-branch
+    cells h40*/h41b/h42/h43*/h45*/h46/h48*/h49*/h51* all green; lanes
+    84/84 + 44/44 + 49/49 + 1/1.
