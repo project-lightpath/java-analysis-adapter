@@ -1244,6 +1244,42 @@ class GenericMatcherLaneTest {
         "an exactly-matching substituted owner emits");
   }
 
+  /** H64m (derived, synthesis finding 2): the MIXED owner form — a
+   *  declared owner-qualified argument {@code Repo<Outer<String>.Inner>}
+   *  against a bean RAW inner-Class argument {@code Repo<Outer.Inner>}
+   *  (legal Java) — cannot be ESTABLISHED as compatible: the raw class
+   *  carries no owner, and the corpus's raw-equal accept (h67a) was
+   *  probed for top-level raws, never for owner-qualified shapes. The
+   *  safe direction is abstention (a real Spring probe is the residual;
+   *  the reverse direction already rejects through the mixed-form
+   *  rule). */
+  @Test
+  void h64mMixedOwnerFormAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.RawOwnerRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawOwnerRepo implements Repo<Outer.Inner> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "the mixed owner-qualified/raw form cannot be established —"
+            + " abstain");
+  }
+
   /** H62e (derived, area-3 review finding 2): the upper-bound RAW
    *  resolution carries NO constraint — a bean whose argument realizes
    *  the bound's raw type RAW ({@code G<T> implements List}, raw)
