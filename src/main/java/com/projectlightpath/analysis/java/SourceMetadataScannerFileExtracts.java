@@ -187,7 +187,11 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<TypeInfo> typeDeclarations() {
     if (typeDeclarations == null) {
-      typeDeclarations = SourceMetadataScannerTextLayer08.extractTypeDeclarations(literalMaskedSource);
+      // #368 item 2: the parse-only index is the kind/name authority,
+      // fail-closed to the regex extraction (PermitsTypeDeclarations).
+      typeDeclarations =
+          PermitsTypeDeclarations.of(rawSource, literalMaskedSource,
+              implicitClass);
     }
     return typeDeclarations;
   }
@@ -209,7 +213,8 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<AnonymousType> anonymousTypes() {
     if (anonymousTypes == null) {
-      anonymousTypes = SourceMetadataScannerTextLayer15.extractAnonymousTypes(literalMaskedSource);
+      anonymousTypes = SourceMetadataScannerTextLayer15.extractAnonymousTypes(
+          literalMaskedSource, typeDeclarations());
     }
     return anonymousTypes;
   }

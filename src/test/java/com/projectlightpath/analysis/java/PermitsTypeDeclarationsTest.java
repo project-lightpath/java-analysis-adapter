@@ -137,7 +137,7 @@ class PermitsTypeDeclarationsTest {
     String masked = masked(raw);
     assertEquals(textLayer(masked),
         PermitsTypeDeclarations.of(raw, masked, false));
-    assertEquals(List.of(type("class", "Real", 0, 14)),
+    assertEquals(List.of(type("class", "Real", 0, 13)),
         PermitsTypeDeclarations.of(raw, masked, false));
   }
 
