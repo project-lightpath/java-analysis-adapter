@@ -2164,52 +2164,82 @@ final class WildcardBindingUniverse {
       ResolvedType resolved,
       Set<String> inProgress) {
     // The #351 item-6 comment-routing fix (round-4 F5): ONE header,
-    // comment-stripped FIRST then literal-masked (both offset-
-    // preserving), feeds EVERY permits read below — the positional
-    // index, the malformed scan, and the permitsListAdmits slice stay
-    // consistent, and a REAL comment-separated clause
-    // (`permits /* c */ Usage`) routes through the EXPLICIT branch
-    // instead of falling to the inferred one over an unlisted sibling
-    // (the false-DEFINITE divergence the round-4 probe exposed).
     if (!samePhysicalFile(resolved.file(), file)) {
       return true;
     }
     // The #368 item-3 FACTS-FIRST gate: when the parse-only index owns
-    // the superclass's file, every boundary read is STRUCTURAL — the
-    // malformed decline rides the empty-identifier/ErroneousTree entry
-    // flags AND the header-window parse-error attribution (plan §4:
-    // an error inside the declaration's header window makes every
-    // clause read malformed — the unbalanced-paren decline; an error
-    // elsewhere in the unit never poisons the window); the clause
-    // presence is the parsed permits list itself (a `permits.Base`
-    // in-slice package reference parses as a TYPE and never produces
-    // entries); the modifier reads are the ModifiersTree flags. The
-    // textual path below is the R3 fallback, unchanged.
+    // the superclass's file, every boundary read is STRUCTURAL; the
+    // textual path is the R3 fallback (the PMD-forced split of the two
+    // arms — behavior identical, placement documented per AGENTS).
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(resolved.file(),
         resolved.declarationStart());
     if (facts != null) {
-      if (facts.parseErrorsInHeader() > 0
-          || facts.permits().stream().anyMatch(
-              PermitsAstIndex.PermitsEntry::malformed)) {
-        return false;
-      }
-      if (!facts.sealed()) {
-        return facts.permits().isEmpty();
-      }
-      if (facts.permits().isEmpty()) {
-        return inferredPermitsAdmit(scanner, file, level, resolved,
-            inProgress);
-      }
-      List<String> permitted = facts.permits().stream()
-          .map(PermitsAstIndex.PermitsEntry::spelling).toList();
-      if (!extendingDeclarationHasSealedModifier(file, level)) {
-        return false;
-      }
-      return permitsListAdmits(scanner, permitted, level, file,
-          resolved, inProgress)
-          && explicitPermitsCoverSiblings(scanner, file, level,
-              resolved, permitted, inProgress);
+      return indexOwnedPermitsOccurrence(scanner, file, level, resolved,
+          inProgress, facts);
     }
+    return textualPermitsOccurrence(scanner, file, level, resolved,
+        inProgress);
+  }
+
+  /**
+   * The #368 item-3 index-owned arm of the permits gate: every boundary
+   * read is STRUCTURAL — the malformed decline rides the
+   * empty-identifier/ErroneousTree entry flags AND the header-window
+   * parse-error attribution (plan §4: an error inside the declaration's
+   * header window makes every clause read malformed — the
+   * unbalanced-paren decline; an error elsewhere in the unit never
+   * poisons the window); the clause presence is the parsed permits list
+   * itself (a {@code permits.Base} in-slice package reference parses as
+   * a TYPE and never produces entries); the modifier reads are the
+   * ModifiersTree flags; the entry list is the permits spellings.
+   */
+  private static boolean indexOwnedPermitsOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      Set<String> inProgress,
+      PermitsAstIndex.TypeFacts facts) {
+    if (facts.parseErrorsInHeader() > 0
+        || facts.permits().stream().anyMatch(
+            PermitsAstIndex.PermitsEntry::malformed)) {
+      return false;
+    }
+    if (!facts.sealed()) {
+      return facts.permits().isEmpty();
+    }
+    if (facts.permits().isEmpty()) {
+      return inferredPermitsAdmit(scanner, file, level, resolved,
+          inProgress);
+    }
+    List<String> permitted = facts.permits().stream()
+        .map(PermitsAstIndex.PermitsEntry::spelling).toList();
+    if (!extendingDeclarationHasSealedModifier(file, level)) {
+      return false;
+    }
+    return permitsListAdmits(scanner, permitted, level, file,
+        resolved, inProgress)
+        && explicitPermitsCoverSiblings(scanner, file, level,
+            resolved, permitted, inProgress);
+  }
+
+  /**
+   * The R3 textual arm of the permits gate — the pre-#368 behavior,
+   * unchanged, serving exactly the files the parse-only index does not
+   * own (unparseable units, implicit-class compact files,
+   * containment-guard fallbacks). The comment-stripped FIRST then
+   * literal-masked superHeader (both offset-preserving) feeds every
+   * literal-masked superHeader (both offset-preserving) feeds every
+   * textual read — a REAL comment-separated clause
+   * (`permits /* c *&#47; Usage`) routes through the EXPLICIT branch
+   * (the round-4 probe).
+   */
+  private static boolean textualPermitsOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      Set<String> inProgress) {
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(resolved.file(),
