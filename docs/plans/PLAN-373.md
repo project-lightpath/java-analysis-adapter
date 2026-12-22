@@ -72,11 +72,18 @@ partial-observation guard (S5), envelope/loader round-trip (S6).
 - `BindingScanner.java` (NEW, S3-owned) — loop-2 over the ACTIVE scanned
   beans. Input: `CandidateScanner.ScanResult` (see below) so loop-2 NEVER
   re-classifies a bean (no second merge path — the #315 sweep-close class).
-  For each active bean: `ownerType = bindingOwnerType(factory, name, type,
-  effectiveDefinition, packages)` — the PRODUCT type for factory-method
-  beans, else `CandidateScanner.resolveSourceType` BY IMPORT (widened
-  private→package-private, visibility-only receipt; never a second
-  implementation), falling back to the observed type on failure. Then
+  For each active bean: `ownerType = bindingOwnerType(factory, name,
+  runtimeType, effectiveDefinition, packages)` — the RUNTIME
+  `getType(name, FALSE)` type is the owner for factory-method beans (the
+  corpus semantics: member discovery reflects the runtime product class,
+  never the declared producer identity, so the h56b shape keeps the
+  runtime class); otherwise `CandidateScanner.resolveSourceType` BY IMPORT
+  (widened private→package-private, visibility-only receipt; never a
+  second implementation), falling back to the observed type on failure.
+  `instantiated` is IMPLICIT in activeBeans membership — never re-probed.
+  When the `@Autowired` annotation class is absent (tryLoad null) the
+  whole binding pass abstains (the corpus safety valve; keeps S2's
+  factoryBean/proxied-shaped fixtures inert). Then
   `collectBindings` (Rules A–D + discovery, corpus semantics above) and
   `emitBinding` (F3 + shape guards + target checks + the interim Rule E
   seam). Rows coalesce through a `LinkedHashSet`.
@@ -84,11 +91,34 @@ partial-observation guard (S5), envelope/loader round-trip (S6).
   `static boolean compatible(Object factory, String bound, Object
   boundMergedDefinition, Type declaredGenericType)`. INTERIM semantics at
   this boundary: a raw/erased `Class` member reads TRUE (S3's emitting
-  cells bind raw members); a `ParameterizedType` or `TypeVariable` member
-  reads FALSE (abstained — compatibility cannot be established without the
-  matcher; always the safe direction). S4-PR1 replaces the body and MUST
-  re-run this lane (the issue's acceptance names the provider-guard cells'
-  discriminating environment).
+  cells bind raw members); a `ParameterizedType` member reads FALSE
+  (abstained — compatibility cannot be established without the matcher;
+  always the safe direction). The BARE `TypeVariable` member abstention is
+  a member-SHAPE rule pinned in `BindingScanner.emitBinding` itself
+  (corpus line 2270), NOT in the seam body — S4's replacement must not be
+  able to drop it. S4's Rule E body imports
+  `CandidateScanner.factoryMethodGenericReturnType` and the
+  `AMBIGUOUS_FACTORY_RETURN` marker (both widened private→package-private,
+  same visibility-only receipt class as `resolveSourceType`) rather than
+  re-implementing the factory-return resolver. S4-PR1 replaces the body and
+  MUST re-run this lane (the issue's acceptance names the provider-guard
+  cells' discriminating environment).
+- `CandidateScanner.java` (S2-owned, ADDITIVE with receipt) — the `scan`
+  loop body moves into `static ScanResult scanDetailed(Object factory,
+  Set<String> packages)` (behavior-identical, plus the additive
+  activeBeans record); `scan(...)` becomes `scanDetailed(...).rows()`.
+  `ScanResult` (package-private static nested class) carries
+  `List<String> rows` plus `List<Object[]> activeBeans` — each row
+  `{name, runtimeType, productType, identityDefinition}`:
+  `runtimeType` is the `getType(name, FALSE)` class (the
+  `bindingOwnerType` input and the S5 count-pass key),
+  `productType` the loop-1 producer/source identity (candidate identity),
+  `identityDefinition` the merged-then-raw effective definition. The S2
+  lane must stay green with only the sanctioned HARNESS-list edit below.
+  `resolveSourceType`, `factoryMethodGenericReturnType`,
+  `AMBIGUOUS_FACTORY_RETURN`, and `isFactoryShaped` widen
+  private→package-private (BindingScanner's factory-shaped BOUND-target
+  abstention imports `isFactoryShaped` too).
 - `CandidateScanner.java` (S2-owned, ADDITIVE with receipt) — the `scan`
   loop body moves VERBATIM into `static ScanResult scanDetailed(Object
   factory, Set<String> packages)`; `scan(...)` becomes
@@ -96,12 +126,22 @@ partial-observation guard (S5), envelope/loader round-trip (S6).
   class) carries `List<String> rows` plus `List<Object[]> activeBeans`
   (`{name, productType, identityDefinition}` — the beans that passed every
   loop-1 gate AND read instantiated non-NullBean). Behavior-identical: the
-  S2 lane must stay green untouched (zero-edit rule). `resolveSourceType`
-  widens private→package-private for `bindingOwnerType`'s import.
+  S2 lane must stay green with only the sanctioned edit below (zero-edit
+  rule exception, receipted). `resolveSourceType` widens
+  private→package-private for `bindingOwnerType`'s import.
 - `CaptureMain.java` (S2-owned, one hunk with receipt) — `envelope`
   gains the bindings list parameter and serializes
   `BindingScanner.scan(factory, packages, candidatesResult)` output;
   the compile recipe javadoc names all five files.
+- `BootAndCandidateLaneTest.java` (S2-owned, TWO-LINE SANCTIONED EDIT,
+  adversarial-review finding 1) — the `HARNESS` list gains
+  `tools/capture/BindingScanner.java` and
+  `tools/capture/GenericQualifierMatcher.java`: `CaptureMain` now
+  references `BindingScanner`, and the lane's empty-classpath
+  `compilesAlone` compile FAILS for every S2 cell without them.
+  Behavior-neutral (the harness's runtime behavior at the S2 boundary is
+  unchanged — bindings only emit where injection points exist, and no S2
+  fixture declares any). Receipt in the GREEN commit message.
 
 ### S5 stacking boundary (declared abstention, receipted)
 
@@ -118,8 +158,23 @@ the scoped observability rule and re-runs this lane.
 New test class in the same package, `@TempDir`-based, using
 `CaptureLaneSupport.Fixture.harnessSource(...)` with the FIVE harness
 files. Local `onlyBinding`/`bindingRows` helpers mirror the S2 lane's
-candidate lookups. The S2 lane is NOT edited (zero-edit rule holds: its
-resolvedBindings assertions stay green per preflight).
+candidate lookups. The S2 lane's ONLY edit is the sanctioned HARNESS-list
+addition above; its `h17`/`h20` resolvedBindings==0 documentation legs
+stay green per preflight (empty fixtures, no injection points).
+
+### Ordering contracts (adversarial-review findings 5-7)
+
+- `emitBinding` checks `containsBeanDefinition(bound)` BEFORE
+  `getBeanDefinition(bound)` — the mini THROWS for unknown names; a
+  definition-less singleton target abstains, never fails the capture
+  (h25).
+- The `@Autowired`-absent safety valve (whole pass abstains when the
+  annotation class is not loadable) stays.
+- A factory-shaped BOUND target abstains unconditionally at this
+  boundary (stricter than the corpus's provable-emission path — the safe
+  direction, S5 restores); plain producers (factory method with a
+  non-FactoryBean declared return) are NOT factory-shaped and keep
+  emitting (h32/h52/h53/h56b/h22 legs).
 
 ### Stubs (S1-owned tree, additive only)
 
@@ -219,12 +274,31 @@ Binding legs of S2-owned cells (named legs, this lane):
 - REFACTOR_373: only if needed.
 - EVIDENCE_373: `make adapter-test` (zero failures), `make java-lint`
   (zero findings); PMD does not analyze `tools/capture` (S2-verified).
-  Gates after every item. LOC budget ≤2k; the two-PR fallback
-  (discovery+rules, then constructor selection) applies if exceeded.
+  Gates after every item. LOC budget (adversarial-review finding 9): the
+  lean estimate is harness ~700 + lane ~1500 + stub/edits ~60 ≈ 2.3k —
+  likely over the ~2k HARD warning. The issue's two-PR fallback applies:
+  PR-1 delivers discovery + Rules A–D + the shape guards with their
+  cells; PR-2 (stacked) delivers `chooseConstructor` and the
+  constructor-selection cells (h23/h60/h60b/h69/h74/h74b/h74c/h81/h84).
+  The split point is decided at RED, when the measured lane size is
+  known; both PRs run the full gates.
 - Pre-push adversarial review per kubernaut topology (area fan-out +
   chained synthesis) over the cumulative diff; ONE CodeRabbit full-review
   round on the PR; never re-review the same head; owner merges.
 
 ## Receipts (filled as the slice lands)
 
-- (pending)
+- Adversarial plan review (fresh-context subagent, 2026-12-21): 9
+  findings — BLOCKER 1 (the S2 lane's three-file HARNESS compile breaks
+  when CaptureMain references BindingScanner; the two-line HARNESS-list
+  edit is now SANCTIONED in the Design section), MAJOR 2
+  (`bindingOwnerType` must receive the RUNTIME `getType(name, FALSE)`
+  type, carried in ScanResult — the declared-vs-runtime owner divergence
+  would otherwise bake into S5's count-pass key), MAJOR 3 (the S4 seam
+  body imports `factoryMethodGenericReturnType`/`AMBIGUOUS_FACTORY_RETURN`
+  from CandidateScanner, never re-implements), MINOR 4 (the bare
+  TypeVariable abstention pinned in emitBinding, not the seam body),
+  INFO 5-8 (S2-lane green verified; mini/Fixture surface complete;
+  factory-shaped boundary consistent with h25's ordering; h9 verdict
+  matches), MINOR 9 (LOC estimate ~2.3k; two-PR fallback planned, split
+  decided at RED). All folded into this revision.
