@@ -4788,8 +4788,8 @@ Every matrix cell plus the eleven findings' exact fixtures:
   (reject — 5023133820), unresolved entry beside an admitting
   one (retain), record-implements-sealed (clear),
   newline-record (clear — 5023133803), implements-with-permits
-  slice (5023133790), the complete-list evaluation order
-  variants.
+  slice (5023133790), the single-pass complete-list pin (the
+   modifier rule is order-insensitive by construction).
 - composition: sealed superclass admitting + sealed
   superinterface admitting (clear); sealed superclass
   admitting + sealed superinterface NOT admitting (reject —
@@ -4810,9 +4810,10 @@ Every matrix cell plus the eleven findings' exact fixtures:
    bar — the rewrite must close the family's boundary space,
    not relocate it).
 2. RED_cr19_02 (the matrix cells).
-3. GREEN_cr19_02 (the rewrite — behavior-identical on the
-   existing 371 cells by construction, the matrix's new cells
-   green).
+3. GREEN_cr19_02 (the rewrite — the RUN-AND-DIFF gate per
+   §35.5 item 3: the 371 cells rerun, every verdict flip
+   receipted; the four deliberate flips land with their
+   receipts; the matrix's new cells green).
 4. The pre-push topology with the FULL matrix as the
    preemption charter.
 5. Gates, coverage-map fill, push, the eleven replies.
@@ -4863,11 +4864,17 @@ but not the value). The amendments:
    join the delegation, not only the flagged :1368.
 3. THE "BY CONSTRUCTION" CLAIM WITHDRAWN: the GREEN gate is
    RUN-AND-DIFF — the 371 cells rerun, every verdict flip
-   receipted against the at-risk families (the q17 implements
-   cells, the sealed cells, enumAndRecordOwnersAreClear), and
-   the four deliberate flips (5023297648's composition,
-   5023133773's same-file permits, 5023133790's slice,
-   5023133723's walkedSources) each land with their flip
+   receipted against the at-risk families — the q17 implements
+   cells, the sealed cells, enumAndRecordOwnersAreClear, the
+   probes19-i1 qualified-implements cell (ExtendsTest:4030),
+   the probes30 sealed-superclass+implements siblings
+   (:5375-5450), the probes21-t1 non-sealed-extends+implements
+   family (:4209-4250), and the cross-suite binary-superclass+
+   implements shapes (JavaAnalysisAdapterTest:4398,
+   FrameworkEntrypointFactsTest:5222, the quartz BothJob e2e
+   fixture) — and the four deliberate flips (5023297648's
+   composition, 5023133773's same-file permits, 5023133790's
+   slice, 5023133723's walkedSources) each land with their flip
    receipt.
 4. THE RED-MATRIX RESTRUCTURE: finding 1's cell is the
    INTERFACE-EXTENDS shape (the class-prefix implements form is
