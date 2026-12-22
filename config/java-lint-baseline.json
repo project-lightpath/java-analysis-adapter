@@ -212,16 +212,6 @@
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
       {
-        "fingerprint": "b53e64e836c7425ecc7cb2f0fd01f387702b7c67a26ff7f1875d81e6dfe38204",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cognitive 52 (was 45) — the R17-5 symmetric kind gates in the qualified arm and the package-relative retry; receipted at the fold."
-      },
-      {
-        "fingerprint": "f636da27a0ff62e000fd7cf40154d23c7275bb105399395fdca28f392fbfff7f",
-        "classification": "maintainability",
-        "rationale": "Round 17 (PLAN-321 §33): cyclicPairWithOccurrence cyclomatic 32 — the R17-5 kind gates; receipted at the fold."
-      },
-      {
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "classification": "maintainability",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic — the blank-package retention fold; receipted at the fold."
@@ -252,14 +242,29 @@
         "rationale": "Round 18 area-review folds: WildcardBindingSuppliers class cyclomatic — the folds; receipted."
       },
       {
-        "fingerprint": "c48a020d0236f2a5a7d925c4d9623bf198e378813624571ab0751172c5ca37f2",
+        "fingerprint": "0f771db909cdea48b138035cce6acf6ee8dfc367a4be834e42cb5f6206fb68de",
         "classification": "maintainability",
-        "rationale": "Round 18 area-review folds: WildcardBindingUniverse GodClass — the declaresRecordOrEnum/isAnnotationType helpers; the same receipt class the prior baseline entry carried."
+        "rationale": "Round 19 fold-5: WildcardBindingUniverse class cyclomatic — the scope-discipline folds in cyclicPairWithOccurrence; receipted at the fold."
       },
       {
-        "fingerprint": "dc38bb802bf6f8790e0684eeed642993cbe57a5100d0d9e8865cfc4c7b99bf2a",
+        "fingerprint": "3d714b6e804b9dbbe8102964513da2bb642416a355f36276062183a6e47883d7",
         "classification": "maintainability",
-        "rationale": "Round 18 area-review folds: WildcardBindingUniverse class cyclomatic — the folds; receipted."
+        "rationale": "Round 19 fold-5: cyclicPairWithOccurrence NPath — the scoped consult branches; receipted."
+      },
+      {
+        "fingerprint": "c3a066de2b2a296a49cfc3f0eb79feab78059ec0849b8d02d0d427e8cae2fd33",
+        "classification": "maintainability",
+        "rationale": "Round 19 fold-5: cyclicPairWithOccurrence cyclomatic — the scoped consult branches; receipted."
+      },
+      {
+        "fingerprint": "cba0e81cdf95398b4af25ebbe13584a93b1adeae4b386e4cf785349c04e5cb77",
+        "classification": "maintainability",
+        "rationale": "Round 19 fold-5: cyclicPairWithOccurrence cognitive — the scoped consult branches; receipted."
+      },
+      {
+        "fingerprint": "ffe87e68734eaee51685ceed500759eba2b897f62c04c7a9e4390e5277a43434",
+        "classification": "maintainability",
+        "rationale": "Round 19 fold-5: WildcardBindingUniverse GodClass — the class totals follow the fold; the same receipt class the prior baseline entry carried."
       }
     ],
     "includeTests": false,
