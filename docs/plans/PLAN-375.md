@@ -448,3 +448,15 @@ candidates-empty assertion does not port and is NOT copied.
   (1 failure observed); lazy-check removal leaves h59 green (the
   defense-in-depth receipt). Verdict GO conditional on the full gate
   re-run (below).
+- Final gates (beefd1bf and the OCR-fix head de199864): `make
+  adapter-test` exit 0 (lanes: S1 smoke 1/1, BootAndCandidate 49/49,
+  BindingRules 44/44, GenericMatcher 85/85, FactoryProduct 27/27 —
+  zero failures across the default, large-archive and sootup
+  executions); `make java-lint` exit 0 (zero findings,
+  digest-verified Temurin 17.0.21.1).
+- OCR gate (pre-PR, kubernaut Tier 2 loop under the
+  coderabbit-review-loop skill): round 1 = 1 LOW open finding
+  (partiallyObservedOwnerKeys recomputed bindingOwnerType per active
+  bean twice) — FIXED behavior-identically (the key is computed once
+  into a list both loops read; lane 27/27, full gates re-run); round 2
+  = 0 findings, 0 open after waivers — gate OPEN, no waivers needed.
