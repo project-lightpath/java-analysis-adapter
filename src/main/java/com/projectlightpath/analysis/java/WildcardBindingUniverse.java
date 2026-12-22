@@ -3920,9 +3920,12 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.TypeInfo candidateType,
       String token) {
     List<ResolvedType> matches = new ArrayList<>();
-    // Whether the (unique) match came via the PACKAGE-RELATIVE form —
-    // the round-6 allowance's carrier; with a unique match this is
-    // exactly that match's render form.
+    // Whether the (unique) match's render is the PACKAGE-RELATIVE
+    // form — the round-6 allowance's carrier; with a unique match
+    // this is exactly that match's render form. In the UNNAMED
+    // package the two forms coincide (dotted == relative), so the
+    // dotted-branch match carries it too — there is no package
+    // interpretation at all there (the CR6b fresh-eyes receipt).
     boolean relativeFormMatch = false;
     for (SourceMetadataScannerState.SourceFile source
         : walkedSources(scanner)) {
