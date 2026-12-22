@@ -742,6 +742,40 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * Q4e (RED, thread 5023297635 — the round-19 direct-head edge
+   * validation): the prefix DIRECTLY declares the head, but its own
+   * hierarchy edge is INVALID — `p.Child extends p.Base` with a
+   * FINAL Base is javac-rejected ("cannot inherit from final
+   * Base"); the direct-head hit must ABSTAIN before the (b)
+   * candidate stage, never a HIT over the error-typed supplier
+   * hierarchy. Was: a clean `p.Child$Head$Tail` hit.
+   */
+  @Test
+  void onDemandHeadDirectOverInvalidEdgeAbstains() throws IOException {
+    Path root = root("q4-invalid-edge");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q4-invalid-edge", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
    * Q18a (pin): the DUPLICATE-ACROSS-FILES head — two files
    * textually declaring the same dotted head inside one on-demand
    * package: the count-exposing consult abstains, never reads the

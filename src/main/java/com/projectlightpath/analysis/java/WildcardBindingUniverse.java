@@ -1395,6 +1395,18 @@ final class WildcardBindingUniverse {
       WildcardBindingUniverse.TypeResolution directHead =
           resolveDottedResolution(scanner, importedPackage + "." + head);
       if (directHead.resolved() != null) {
+        // The round-19 fold (thread 5023297635): the DIRECT head
+        // hit still validates the PREFIX's own hierarchy edge —
+        // an error-typed supplier (`p.Child extends p.Base` with
+        // a FINAL Base) ABSTAINS here, never continues to the
+        // (b) candidate stage's HIT over the illegal hierarchy.
+        // The edge consult is the ONE predicate (the §35
+        // rewrite); a VALID edge preserves the direct-head
+        // result unchanged.
+        if (!WildcardBindingSuppliers.hierarchyEdgesValid(
+                scanner, prefixResolution.resolved(), inProgress)) {
+          return TypeResolution.abstainOf();
+        }
         // The head is DIRECTLY declared (the declared-spelling
         // search finds it) — the (b) stage resolves it.
         continue;
@@ -3290,16 +3302,15 @@ final class WildcardBindingUniverse {
       boolean superclassAdmits = sealedPermitsOccurrence(scanner,
           prefixType.file(), prefixType.declaredName(), resolved,
           inProgress);
-      // The round-19 §35 composition guard: an EMPTY implements
-      // list trivially passes the superinterface half — the
-      // sealed SUPERCLASS already provides the sealed direct
-      // supertype, and the R17-4 fallback must not re-apply.
-      List<String> compositionImplements =
-          implementsNames(prefixType);
+      // The round-19 §35 composition (5023297648) + the F1 fold:
+      // the sealed-SUPERCLASS admission AND the superinterface
+      // admission must BOTH pass — the flag form subsumes the
+      // former empty-implements guard (a sealed superclass
+      // already provides the sealed direct supertype; the R17-4
+      // fallback never re-applies).
       return superclassAdmits
-          && (compositionImplements.isEmpty()
-              || sealedSuperinterfaceAdmits(scanner, prefixType,
-                  compositionImplements, inProgress));
+          && sealedSuperinterfaceAdmits(scanner, prefixType,
+              implementsNames(prefixType), inProgress, true);
     }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
@@ -3336,15 +3347,15 @@ final class WildcardBindingUniverse {
     // to sealedPermitsOccurrence above), and the A13 name-level
     // entry matching — is the SHARED permitsEntryAdmitsSupertype
     // consult (the superinterface consult runs the same admission).
-    // The round-19 §35 composition (5023297648): the cross-file
-    // sealed-superclass admission AND the superinterface admission
-    // must BOTH pass (the empty-implements guard: a sealed
-    // superclass already provides the sealed direct supertype).
-    List<String> crossFileImplements = implementsNames(prefixType);
+    // The round-19 §35 composition (5023297648) + the F1 fold: the
+    // cross-file sealed-superclass admission AND the superinterface
+    // admission must BOTH pass — the flag form subsumes the former
+    // empty-implements guard (a sealed superclass already provides
+    // the sealed direct supertype; the R17-4 fallback never
+    // re-applies).
     return permitsEntryAdmitsSupertype(resolved, prefixType)
-        && (crossFileImplements.isEmpty()
-            || sealedSuperinterfaceAdmits(scanner, prefixType,
-                crossFileImplements, inProgress));
+        && sealedSuperinterfaceAdmits(scanner, prefixType,
+            implementsNames(prefixType), inProgress, true);
   }
 
   /**
@@ -3357,6 +3368,16 @@ final class WildcardBindingUniverse {
    */
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    // The F4 receipt (the area-review round 1): this read reports
+    // the RAW clause list — an @interface prefix's implements
+    // clause is javac-rejected, and the REJECT lives in
+    // hierarchyEdgesValid's annotationPrefix branch (the
+    // implementsNames non-emptiness IS the reject's input). A
+    // defensive isAnnotationType guard HERE would return empty
+    // and silently disable that reject; any new caller consuming
+    // this list for an unkinded prefix must apply its own
+    // isAnnotationType check BEFORE treating the entries as
+    // live supertypes (the @interface "interface" kind hazard).
     // The review-B B.3 fold: the slice is COMMENT-STRIPPED before
     // masking (the D3-T8 discipline every sibling permits/sealed
     // read carries — a commented name must never feed typeNames
@@ -3445,9 +3466,37 @@ final class WildcardBindingUniverse {
    */
   static boolean isAnnotationType(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // The round-19 fold (thread 5023133839's strengthened cell): the
+    // ORIGINAL startsWith read required the header window to BEGIN
+    // at the @ — but the type-declaration start positions the
+    // KEYWORD ("interface"), one past the contiguous `@interface`
+    // token's @ (probe receipt: `public @interface Holder
+    // implements I` → start=19, source[18]='@', the window begins
+    // "interface Holder…"), so the @interface rejects (extends,
+    // implements) SILENTLY never fired on the kind-gate path —
+    // every prior "@interface" pin was pins-nothing. Two reads,
+    // either suffices: (1) the @ immediately preceding the
+    // keyword start (the token is contiguous — `@ interface` is
+    // javac-invalid annotation syntax, never an annotation type);
+    // (2) the bounded-token search in the window (a start pointing
+    // before the @), identifier boundaries both sides —
+    // `@interfaceX` never matches. The comment-stripped,
+    // literal-masked window — the family's own discipline.
+    if (declarationStart < 0) {
+      return false;
+    }
+    String source = file.structuralSource();
+    if (declarationStart > 0
+        && source.charAt(declarationStart - 1) == '@') {
+      return true;
+    }
     String header = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(file, declarationStart));
-    return header.startsWith("@interface");
+        SourceMetadataScanner.stripComments(headerAtDeclaration(
+            file, declarationStart)));
+    return java.util.regex.Pattern
+        .compile("(?<![\\p{javaJavaIdentifierPart}@])@interface"
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(header).find();
   }
 
   /**
@@ -3477,6 +3526,28 @@ final class WildcardBindingUniverse {
       WildcardBindingUniverse.ResolvedType prefixType,
       List<String> implementsNames,
       Set<String> inProgress) {
+    return sealedSuperinterfaceAdmits(scanner, prefixType,
+        implementsNames, inProgress, false);
+  }
+
+  /**
+   * The round-19 F1 fold (the area-review's empirically-confirmed
+   * HIGH finding): the R17-4 fallback at the tail fires only when
+   * NO sealed direct supertype exists AT ALL — a resolved sealed
+   * SUPERCLASS means the modifier rule rides the SUPERCLASS
+   * admission (the composition arms and the §35 predicate's
+   * extends half own it), and the implements consult must not
+   * re-apply the non-sealed reject over the legal shape. The
+   * sealed-superinterface ADMISSION loop is unchanged: a
+   * non-admitting sealed superinterface still retains (the
+   * 5023297648 composition).
+   */
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress,
+      boolean sealedSuperclassPresent) {
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
         prefixType.file(), prefixType.declaredName())
         // The review-B B.2 fold (the javac probe, exit 0): records
@@ -3533,6 +3604,14 @@ final class WildcardBindingUniverse {
     if (anyAdmitted) {
       // Every resolved sealed supertype admitted (the all-match
       // clear — the legal non-sealed/final/sealed prefix shape).
+      return true;
+    }
+    if (sealedSuperclassPresent) {
+      // The F1 fold: a resolved sealed SUPERCLASS exists — the
+      // modifier rule rides the superclass admission (the
+      // composition arms / the predicate's extends half); the
+      // implements fallback must not re-apply the non-sealed
+      // reject over the legal shape.
       return true;
     }
     // No sealed superinterface found: the R17-4 rule.
@@ -4570,7 +4649,7 @@ final class WildcardBindingUniverse {
   }
 
   /** True when the header declares a sealed type (the modifier). */
-  private static boolean superclassIsSealed(
+  static boolean superclassIsSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     // The #368 item-3 facts-first read: the sealed flag is STRUCTURAL
     // (javac's ModifiersTree — unicode-escaped spellings parse with the

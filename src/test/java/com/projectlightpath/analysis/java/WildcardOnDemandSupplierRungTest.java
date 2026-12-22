@@ -2136,6 +2136,93 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bm (RED, the area-review F1 — the member-carrying twin of
+   * Q17g, single-static lane): a NON-SEALED permitted subclass of
+   * a sealed base with a minted member, imported
+   * SINGLE-STATICALLY — legal Java; the member binds over the
+   * jakarta wildcard (JLS 6.4.1) so the verdict is SHADOWED. The
+   * predicate's implements precompute re-applied the R17-4
+   * fallback (the modifier rule) without the "no sealed supertype
+   * at all" precondition and left the kind UNKNOWN (the import
+   * binds nothing — the row degrades UNPROVABLE). The on-demand
+   * variant of this shape is javac-AMBIGUOUS (both wildcards
+   * supply Path) and retains — the ambiguity is a different
+   * reject; the single-static lane isolates the edge validation.
+   */
+  @Test
+  void memberCarryingNonSealedPermittedSubclassClears()
+      throws IOException {
+    Path root = root("q17bm-member-non-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static other.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17bm-member-non-sealed-permitted", root).verdict(),
+        "a member-carrying permitted non-sealed subclass is legal"
+            + " — the sealed SUPERCLASS provides the sealed direct"
+            + " supertype; the R17-4 fallback must not re-apply and"
+            + " the member binds (SHADOWED, never the degraded"
+            + " UNPROVABLE of the fallback)");
+  }
+
+  /**
+   * Q17bn (RED, F1's second shape): the same member-carrying
+   * non-sealed permitted subclass with an ORDINARY superinterface
+   * beside the sealed superclass — legal Java; the fallback fired
+   * on the ordinary-only implements list and left the kind
+   * UNKNOWN. SHADOWED when the edge validates.
+   */
+  @Test
+  void memberCarryingNonSealedWithOrdinaryImplementsClears()
+      throws IOException {
+    Path root = root("q17bn-member-ordinary-implements");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public interface Ordinary {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base"
+            + " implements Ordinary {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static other.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17bn-member-ordinary-implements", root).verdict(),
+        "an ordinary superinterface beside the sealed superclass"
+            + " is legal — the modifier rule rides the SUPERCLASS"
+            + " admission, never the implements fallback; the"
+            + " member binds (SHADOWED)");
+  }
+
+  /**
    * Q17h (control, JLS 8.1.6 same-CU admission): a sealed Base
    * OMITTING the permits clause with the subclass in the SAME
    * compilation unit — the subclass is inferred-permitted; the
@@ -2936,8 +3023,19 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17be (pin, §35.5 1(b)): an @interface with an implements
-   * clause — javac-rejected; NO member supplier mints over it.
+   * Q17be (pin, §35.5 1(b), strengthened by 5023133839): an
+   * @interface with an implements clause — javac-rejected; NO
+   * member supplier mints over it. The round-19 fold: the
+   * imported member is named Path (the queried name — the
+   * original Head import never reached the Path verdict), so the
+   * kind gate over Holder's implements clause is genuinely ON the
+   * adjudication path: a wrongly-accepting implementation binds
+   * the single-static import first (SHADOWED); the reject leaves
+   * the kind UNKNOWN and the collected reason degrades the row
+   * (UNPROVABLE — the fail-closed family discipline over the
+   * errored import line). The isAnnotationType startsWith defect
+   * this cell exposed (the @ outside the header window) is fixed
+   * in the same fold.
    */
   @Test
   void annotationTypeWithImplementsClauseRetains() throws IOException {
@@ -2949,22 +3047,26 @@ final class WildcardOnDemandSupplierRungTest {
     write(root, "p/Holder.java",
         "package p;\n"
             + "public @interface Holder implements I {\n"
-            + "  public static class Head {\n"
-            + "  }\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "import static p.Holder.Head;\n"
+            + "import static p.Holder.Path;\n"
             + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("q17be-annot-implements", root).verdict(),
-        "an @interface with an implements clause is javac-rejected"
-            + " — NO member supplier mints over it");
+        "the @interface Holder's implements clause is javac-rejected"
+            + " — the single-static import of its Path member binds"
+            + " nothing over the error-typed holder and the kind"
+            + " reason collects (the fail-closed family"
+            + " discipline: the whole import lane degrades, never a"
+            + " SHADOWED mint and never a clean jakarta PROVEN over"
+            + " the errored import line)");
   }
 
   /**

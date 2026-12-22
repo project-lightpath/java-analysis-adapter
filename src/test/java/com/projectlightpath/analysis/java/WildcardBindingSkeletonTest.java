@@ -1328,6 +1328,13 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The round-19 fold (thread 5023133831): the non-empty check
+    // alone cannot distinguish the METHOD row from the CLASS-only
+    // /api row (a dropped method value would still pass it) — the
+    // complete path pin (the canonical fallback's composed
+    // class+raw-method value) closes the gap; the empty-marker
+    // assertion stays.
+    assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the not-wildcard-bound qualified row keeps its route");
     assertEquals("", routeAbstentionCode(facts, CALLEE),

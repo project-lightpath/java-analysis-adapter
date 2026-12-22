@@ -1899,9 +1899,16 @@ final class WildcardBindingSuppliers {
 
   private static ExtendsClauseParse parseExtendsClause(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    // The F2 fold (the area-review round 1): the comment-strip
+    // discipline every sibling clause read carries (the B.3/D3-T8
+    // receipt — implementsNames, the permits/sealed reads): a
+    // commented name must never feed typeNames and flip a verdict
+    // in either direction (`extends /* Base */ Base` reads the
+    // garbage token and abstains into the A6 exemption otherwise).
     String header = SourceMetadataScanner.maskStringLiterals(
-        WildcardBindingUniverse.headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
+        SourceMetadataScanner.stripComments(
+            WildcardBindingUniverse.headerAtDeclaration(
+                prefixType.file(), prefixType.declarationStart())));
     int extendsIndex =
         WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
     boolean implementsClause =
@@ -1922,30 +1929,22 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The round-17 R17-2 immediate-edge validation for the
-   * DIRECT-MEMBER path (thread 5011238089, PLAN-321 §33.2/§33.9):
-   * resolves the prefix's single extends name and runs the shared
-   * hierarchy gates; a failed gate RETAINS the supplier (the
-   * reason rides, never a PROVEN over the error-typed hierarchy).
-   * The round-18 R18-3/R18-5 folds: the A6 exemption fires ONLY
-    * when NO source declaration of the name exists anywhere (the
-    * anySource criterion — extends Thread exempts; a same-CU rung
-    * reject, namesake duplicate, or any source-visible name
-    * retains), and an INTERFACE prefix's multi-name extends clause
-    * validates PER NAME (a CLASS prefix's multi-name clause
-    * retains, as does ANY extends clause on an @interface).
-    * The extendsIndex < 0 shape consults the sealed-superinterface
-    * admission (the R18-2 fold) before the A3(ii) modifier check.
+   * The DIRECT-MEMBER path's hierarchy validation (the historical
+   * round-17/18 folds it accumulated are superseded): since the
+   * round-19 §35 rewrite this is a one-line delegation to the ONE
+   * admission predicate {@link #hierarchyEdgesValid} — the extends
+   * half AND the implements half compose there (the matrix's
+   * COMPOSITION rule, the @interface/record/enum rejects, the
+   * A6 exemption, the per-name interface validation, and the
+   * R17-4 fallback precondition). Both callers (the supplier
+   * lanes and the T-5 kind gate) inherit. The round-17/18
+   * decision-order prose this javadoc once carried lives in the
+   * predicate's own javadoc (the F3 fold — stale claims removed).
    */
   private static boolean directMemberEdgeValid(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
-    // The round-19 §35 rewrite: the direct-member path delegates
-    // to the ONE admission predicate — the extends half AND the
-    // implements half compose there (the matrix's COMPOSITION
-    // rule); both callers (the supplier lanes and the T-5 kind
-    // gate) inherit.
     return hierarchyEdgesValid(scanner, prefixType, inProgress);
   }
 
@@ -1994,30 +1993,47 @@ final class WildcardBindingSuppliers {
     boolean recordOrEnumPrefix = !annotationPrefix
         && WildcardBindingUniverse.declaresRecordOrEnum(
             prefixType.file(), prefixType.declarationStart());
-    // The implements half: @interface prefixes reject an
-    // implements clause outright; every other kind runs the
-    // matrix's implements rules.
-    List<String> implementsNames =
-        WildcardBindingUniverse.implementsNames(prefixType);
-    boolean implementsValid;
-    if (annotationPrefix) {
-      implementsValid = implementsNames.isEmpty();
-    } else {
-      implementsValid = WildcardBindingUniverse
-          .sealedSuperinterfaceAdmits(scanner, prefixType,
-              implementsNames, inProgress);
-    }
-    // The extends half.
+    // The extends clause parses FIRST (the F1 fold): the
+    // sealed-SUPERCLASS flag threads into the implements half.
     ExtendsClauseParse clause = parseExtendsClause(prefixType);
-    if (annotationPrefix && clause.hasExtends()) {
-      return false;
+    if (annotationPrefix) {
+      // An @interface takes NEITHER clause (javac: "'extends' not
+      // allowed", JLS 9.6.1 has no implements).
+      return WildcardBindingUniverse.implementsNames(prefixType)
+                 .isEmpty()
+          && !clause.hasExtends();
     }
-    if (!clause.hasExtends()) {
-      return implementsValid;
-    }
-    if (recordOrEnumPrefix) {
+    if (recordOrEnumPrefix && clause.hasExtends()) {
       // A record/enum takes NO extends clause.
       return false;
+    }
+    boolean sealedSuperclassPresent = false;
+    if (clause.hasExtends() && clause.parseable() && clause.singleName()) {
+      // The F1 flag: a resolved sealed direct SUPERCLASS (the
+      // single-name class extends target; a multi-name clause is
+      // interface-only and never carries a superclass). The scope
+      // discipline matches directMemberEdgeNameValid's own
+      // resolution (the same consult, one extra read).
+      WildcardBindingUniverse.TypeResolution superResolution =
+          WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+              prefixType.file(), prefixType.declaredName(),
+              clause.names().get(0), inProgress);
+      if (!superResolution.abstain()
+          && superResolution.resolved() != null) {
+        sealedSuperclassPresent = WildcardBindingUniverse
+            .superclassIsSealed(superResolution.resolved().file(),
+                superResolution.resolved().declarationStart());
+      }
+    }
+    // The implements half: every kind but @interface runs the
+    // matrix's implements rules; the R17-4 fallback fires only
+    // when NO sealed direct supertype exists at all (the flag).
+    boolean implementsValid = WildcardBindingUniverse
+        .sealedSuperinterfaceAdmits(scanner, prefixType,
+            WildcardBindingUniverse.implementsNames(prefixType),
+            inProgress, sealedSuperclassPresent);
+    if (!clause.hasExtends()) {
+      return implementsValid;
     }
     if (!clause.parseable()) {
       return false;
