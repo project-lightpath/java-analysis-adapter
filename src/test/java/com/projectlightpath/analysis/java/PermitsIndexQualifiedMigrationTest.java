@@ -210,42 +210,103 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void crossFileRelativeFormMatchDeclines() throws IOException {
-    // The fresh-eyes MINOR boundary pin (the conservative decline):
-    // when the in-file head shadows the package but the unique
-    // relative-form match lives in a DIFFERENT file, the allowance
-    // does NOT fire — the cross-file shape cannot be the candidate's
-    // own enclosing declaration (the head's scope is file-local). The
-    // source is javac-rejected either way (duplicate Top across
-    // files); the DECLINE is the safe direction. The cell pins the
-    // guard's samePhysicalFile conjunct (reverting it fails this
-    // cell).
+    // The fresh-eyes MINOR boundary pin (the conservative decline),
+    // REBUILT per CodeRabbit round 7 (discussion 5022524632): the
+    // earlier fixture used a QUALIFIED occurrence edge
+    // (`Usage extends Top.Base`) that abstained at the walk-edge
+    // boundary BEFORE the permits validation ran — removing the
+    // samePhysicalFile conjunct left the assertion unchanged
+    // (pins-nothing). This rebuild carries the bot's prescribed
+    // shape: an UNQUALIFIED occurrence edge in the sealed
+    // declaration's own file, and the disputed qualified spelling on
+    // ANOTHER explicitly permitted candidate in a DIFFERENT file —
+    // the cell reaches the guard's conjunct directly (the
+    // revert-trace receipt: removing the conjunct flips this cell).
     Path root = root("qualified-cross-file-relative-decline");
-    write(root, "demo/Usage.java",
+    write(root, "demo/Top.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
-            + " extends Top.Base {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n"
-            + "sealed class Base permits Usage {\n"
-            + "  public @interface Path"
+            + "class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " demo.Other {\n"
+            + "    public @interface Path"
             + " { String value() default \"\"; }\n"
-            + "}\n"
-            + "class Top { }\n");
-    write(root, "demo/Sibling.java",
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/api\") public static final class"
+            + " Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n");
+    // The decoy file declares its OWN top-level Top (the duplicate the
+    // javac run rejects either way) and NO enclosing-level member — so
+    // the samePhysicalFile conjunct alone carries the decline (with
+    // the round-7 refinement, an enclosing-level member shape would be
+    // subsumed and the conjunct would not discriminate).
+    write(root, "demo/Zed.java",
         "package demo;\n"
             + "class Top {\n"
-            + "  public static class Base { }\n"
-            + "}\n");
+            + "}\n"
+            + "public final class Other extends"
+            + " Top.@Deprecated Base { }\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("qualified-cross-file-relative-decline", root,
-            "demo.Usage", "Path").verdict(),
+            "demo.Top$Usage", "Path").verdict(),
         "a relative-form match in a DIFFERENT file never rides the"
-            + " type-qualified allowance — the shadowed head rejects"
-            + " (fail-closed)");
+            + " type-qualified allowance — the decoy file's own"
+            + " top-level Top shadows the head, the spelling can never"
+            + " name the sealed Top.Base, and the entry must decline"
+            + " (fail-closed; the revert-trace receipt: removing the"
+            + " samePhysicalFile conjunct flips this cell to"
+            + " SHADOWED)");
+  }
+
+  @Test
+  void enclosingScopeHeadShadowDeclines() throws IOException {
+    // CodeRabbit round 7 (discussion 5022524614): the round-6
+    // allowance accepted ANY same-file relative-form match when the
+    // head shadows — but the candidate's ENCLOSING SCOPE may resolve
+    // the head to a DIFFERENT declaration (JLS 6.4.1: a member type
+    // of an enclosing level shadows the top-level name). Inside
+    // Host, the simple name Top denotes Host.Top — `Top.@Deprecated
+    // Base` names Host.Top.Base, never the sealed Top.Base — the
+    // CU is error-typed and the entry must decline. Pre-fix the
+    // allowance returned the sealed declaration — SHADOWED over the
+    // javac-rejected CU (the false DEFINITE).
+    Path root = root("qualified-enclosing-scope-shadow");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " demo.Host.Other {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/api\") public static final class"
+            + " Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class Host {\n"
+            + "  public static class Top {\n"
+            + "  }\n"
+            + "  public static final class Other extends"
+            + " Top.@Deprecated Base { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-enclosing-scope-shadow", root, "demo.Top$Usage",
+            "Path").verdict(),
+        "the candidate's enclosing scope resolves the head to"
+            + " Host.Top (JLS 6.4.1) — the spelling names"
+            + " Host.Top.Base, never the sealed Top.Base, and the"
+            + " entry must decline (pre-fix: the round-6 allowance"
+            + " minted SHADOWED over the javac-rejected CU)");
   }
 
   @Test

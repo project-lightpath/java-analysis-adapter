@@ -3966,15 +3966,79 @@ final class WildcardBindingUniverse {
     }
     if (inFileHeadShadowsPackage(candidateFile, token)
         && !(relativeFormMatch
-            && samePhysicalFile(matches.get(0).file(), candidateFile))) {
+            && headResolvesToTargetEnclosure(candidateFile, candidateType,
+                matches.get(0), token))) {
       // The in-file head shadows the package: the PACKAGE-qualified
       // interpretation must not fire. The round-6 allowance: the
       // TYPE-QUALIFIED interpretation (the token is the unique match's
       // own package-relative dotted form, in the candidate's own
-      // file) survives — the head IS the enclosing declaration.
+      // file) survives — the head IS the enclosing declaration. The
+      // ROUND-7 REFINEMENT (discussion 5022524614): the head must
+      // resolve, FROM THE CANDIDATE'S ENCLOSING SCOPE, to the matched
+      // target's enclosing type — a member type named as the head at
+      // any enclosing level shadows the outer name (JLS 6.4.1) and
+      // the spelling names THAT member's nested type, never the
+      // matched target.
       return null;
     }
     return matches.get(0);
+  }
+
+  /**
+   * The round-7 scope-resolution refinement of the round-6 allowance:
+   * true when the qualified token's head, resolved from the
+   * CANDIDATE'S ENCLOSING SCOPE, is the matched target's enclosing
+   * type — the TYPE-QUALIFIED interpretation. A member type named as
+   * the head at any enclosing level of the candidate shadows the
+   * outer name (JLS 6.4.1: the innermost such member is the
+   * resolution); the candidate's own members are NOT in scope in its
+   * own header (the extends clause precedes the body, JLS 6.5.1).
+   * With no enclosing-level shadow, the head resolves to the
+   * same-file top-level type — which, for the relative-form match in
+   * the same file, IS the target's outermost enclosing type.
+   * Cross-file matches decline (the round-6 same-file conjunct).
+   * Full JLS 6.5.2/6.4.1 scope resolution (imports, inherited
+   * shadowing, cross-file heads) stays T-6 territory per the standing
+   * deferral — the registered #264-family residual.
+   */
+  private static boolean headResolvesToTargetEnclosure(
+      SourceMetadataScannerState.SourceFile candidateFile,
+      SourceMetadataScannerState.TypeInfo candidateType,
+      ResolvedType match, String token) {
+
+    if (!samePhysicalFile(match.file(), candidateFile)) {
+      // The round-6 same-file conjunct: the cross-file relative-form
+      // match never rides the allowance (the target's enclosing type
+      // lives in another file; the candidate's own file's head-named
+      // type is a DIFFERENT declaration).
+      return false;
+    }
+    int firstDot = token.indexOf('.');
+    if (firstDot <= 0) {
+      return false;
+    }
+    String head = token.substring(0, firstDot);
+    String targetEnclosingRender = SourceMetadataScanner.typeContaining(
+        match.file(), match.declarationStart());
+    // Walk the candidate's ENCLOSING levels, innermost first.
+    String level = SourceMetadataScanner.typeContaining(candidateFile,
+        candidateType.start());
+    while (level != null && level.indexOf('$') >= 0) {
+      level = level.substring(0, level.lastIndexOf('$'));
+      String memberRender = level + "$" + head;
+      for (SourceMetadataScannerState.TypeInfo member
+          : SourceMetadataScanner.typeDeclarations(candidateFile)) {
+        if (head.equals(member.name())
+            && SourceMetadataScanner.typeContaining(candidateFile,
+                member.start()).equals(memberRender)) {
+          // The INNERMOST enclosing-level member named as the head is
+          // the candidate's scope resolution — allow only when it IS
+          // the matched target's enclosing type.
+          return memberRender.equals(targetEnclosingRender);
+        }
+      }
+    }
+    return true;
   }
 
   /**
