@@ -134,28 +134,53 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
 
   /**
    * The round-13 R13-1 sentinel, widened by the round-15 R15-1
-   * fold (thread 5009969255, PLAN-321 §31.1): true when the
-   * MASKED view of the block contains ANY UNICODE ESCAPE — a
-   * backslash followed by one or more {@code u} characters and
+   * fold (thread 5009969255, PLAN-321 §31.1) and re-based by the
+   * round-17 R17-1 fold (thread 5011238084, PLAN-321 §33.10 A1):
+   * true when the view of the block contains ANY UNICODE ESCAPE —
+   * a backslash followed by one or more {@code u} characters and
    * four hex digits (JLS 3.2/3.3 translate the escape BEFORE
    * tokenization; an escape outside literals can reshape ANY
    * token — a parenthesis, whitespace, a name character — so the
    * text layer cannot cheaply separate grammar-bearing escapes
    * from grammar-neutral ones; the whole row declines, the
-   * fail-closed direction). Runs on the same comment-stripped,
-   * literal-masked view the wrapper predicate uses: an escape
-   * inside a STRING LITERAL or a COMMENT is masked away and never
-   * declines a valid row. DELIBERATE over-decline (receipted): a
-   * grammar-neutral legal escape (an escaped letter in an
-   * identifier) also declines — the fail-closed direction per
-   * the adapter doctrine.
+   * fail-closed direction). Runs on the COMMENT-AWARE literal
+   * mask ({@code maskLiteralsKeepComments}): an escape inside a
+   * STRING, CHAR, or TEXT-BLOCK literal is masked away and never
+   * declines a valid row, but an escape inside a COMMENT is
+   * VISIBLE — javac translates it before comment recognition, so
+   * a {@code \u000a} in a {@code //} comment is real syntax signal
+   * (the comment ENDS at the translated newline and whatever
+   * follows becomes active code); a same-file comment escape is
+   * over-declined with the R15-1 grammar-neutral receipt.
+   * DELIBERATE over-decline (receipted): a grammar-neutral legal
+   * escape (an escaped letter in an identifier) also declines —
+   * the fail-closed direction per the adapter doctrine.
    */
   private static final Pattern UNICODE_ESCAPE =
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
 
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
-    String masked = maskStringLiterals(stripComments(block == null ? "" : block));
+    String masked = maskLiteralsKeepComments(block == null ? "" : block);
     return UNICODE_ESCAPE.matcher(masked).find();
+  }
+
+  /**
+   * The round-17 R17-6 second view (thread 5011238109, PLAN-321
+   * §33.6/A4): true when the ANNOTATION ARGUMENT text contains a
+   * Unicode escape INSIDE its value — javac translates the escape
+   * within the literal (JLS 3.3), so the value javac reads differs
+   * from the raw textual argument (an {@code @Path("/a\\u0040b")}
+   * value is {@code /a@b} to javac). Scoped to the occurrence's
+   * argument text ONLY — an escape in an unrelated literal
+   * elsewhere in the row never fires — and consulted ONLY on the
+   * WILDCARD-BOUND trust ladder (the A7 guard at the call site).
+   * The over-decline receipt: an in-literal escape is always
+   * grammar-neutral, so the decline is the fail-closed direction
+   * over legal shapes, owner-overridable to DECODE.
+   */
+  static boolean containsUnicodeEscapeInLiteral(String arguments) {
+    return UNICODE_ESCAPE.matcher(arguments == null ? "" : arguments)
+        .find();
   }
 
   /** Returns the outermost generic argument text from one declared type. */

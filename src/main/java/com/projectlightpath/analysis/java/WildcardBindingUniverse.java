@@ -3046,6 +3046,137 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The round-17 R17-2/3/4 supplier-lane immediate-edge consult
+   * (PLAN-321 §33.2-33.4, §33.11 A6): true when the prefix's
+   * resolved SUPERCLASS edge is hierarchy-valid — the DIRECT
+   * cyclic pair and the sealed-permits admission (including the
+   * R17-4 non-sealed modifier rule). The accessibility/final/kind
+   * gates stay at the SUPPLIERS side (they predate the fold and
+   * are wired per-arm there); this consult covers the gates whose
+   * machinery lives here. SOURCE-RESOLVED superclasses only (the
+   * A6 scope: binary/classpath superclasses are exempt, the
+   * sealed-binary residual receipted on #264).
+   */
+  static boolean supplierEdgeValid(SourceMetadataScanner scanner,
+      ResolvedType prefixType, ResolvedType resolved,
+      Set<String> inProgress) {
+    if (cyclicPairWithOccurrence(scanner, prefixType.file(),
+        prefixType.declaredName(), resolved, inProgress)) {
+      return false;
+    }
+    return supplierSealedEdgeAdmits(scanner, prefixType, resolved,
+        inProgress);
+  }
+
+  /**
+   * The R17-3 sealed-permits admission for the supplier lanes:
+   * same-file delegates to {@link #sealedPermitsOccurrence} (the
+   * full bidirectional machinery); CROSS-FILE is the supplier
+   * lane's DIRECTIONAL extension (thread 5011238093's own fixture
+   * is cross-package — the universe's same-file-only scope is the
+   * registered kind-gaps residual and never covered it): a sealed
+   * superclass OMITTING the permits clause admits only same-CU
+   * canonical subtypes (JLS 8.1.6 — a cross-file subclass is
+   * never inferred-permitted), an explicit clause must LIST the
+   * prefix, and the extending declaration must carry the
+   * sealed-hierarchy modifier. A permits clause on a NON-sealed
+   * superclass rejects (the r16-3 receipt); a NON-SEALED prefix
+   * over a non-sealed superclass rejects (R17-4: non-sealed
+   * requires a sealed direct supertype).
+   */
+  private static boolean supplierSealedEdgeAdmits(
+      SourceMetadataScanner scanner,
+      ResolvedType prefixType,
+      ResolvedType resolved,
+      Set<String> inProgress) {
+    if (samePhysicalFile(resolved.file(), prefixType.file())) {
+      return sealedPermitsOccurrence(scanner, prefixType.file(),
+          prefixType.declaredName(), resolved, inProgress);
+    }
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(resolved.file(),
+                resolved.declarationStart())));
+    if (malformedPermitsIndex(superHeader, 0) >= 0) {
+      return false;
+    }
+    int permitsIndex = positionalPermitsIndex(superHeader, 0);
+    boolean sealedSuperclass = superclassIsSealed(
+        commentStrippedPrefix(resolved.file(),
+            resolved.declarationStart()));
+    if (!sealedSuperclass) {
+      // r16-3 (permits on non-sealed rejects) + R17-4 (a non-sealed
+      // prefix requires a SEALED direct supertype — an ordinary one
+      // is "non-sealed modifier not allowed here").
+      return permitsIndex < 0
+          && !declaresNonSealed(prefixType.file(),
+              prefixType.declarationStart());
+    }
+    // The sealed-hierarchy modifier requirement (the r13-a receipt):
+    // final, sealed, or non-sealed on the extending declaration.
+    if (!extendingDeclarationHasSealedModifier(prefixType.file(),
+        prefixType.declaredName())) {
+      return false;
+    }
+    // Permits OMITTED + cross-file subclass: never inferred-permitted
+    // (JLS 8.1.6 — the inferred set is same-CU canonical only).
+    if (permitsIndex < 0) {
+      return false;
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    int close = Math.min(end, superHeader.length());
+    if (permitsIndex >= close) {
+      return false;
+    }
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    // The prefix's admissible spellings: the simple name, the
+    // render (typeContaining), and their package-qualified forms —
+    // the name-level entry match mirrors permitsEntryMatches's
+    // discipline; the render-collision edge cases stay in the
+    // same-file machinery and are the supplier lane's receipted
+    // residual (a wrong-declaration namesake match abstains no
+    // further than the same-file consult does).
+    String prefixSimple = prefixType.declaredName()
+        .substring(Math.max(prefixType.declaredName().lastIndexOf('$'),
+            prefixType.declaredName().lastIndexOf('.')) + 1);
+    String render = SourceMetadataScanner.typeContaining(
+        prefixType.file(), prefixType.declarationStart());
+    String pkg = prefixType.file().packageName();
+    String qualifiedRender = pkg.isBlank() ? render : pkg + "." + render;
+    String qualifiedSimple = pkg.isBlank() ? prefixSimple
+        : pkg + "." + prefixSimple;
+    return permitted.stream().anyMatch(entry ->
+        entry.equals(prefixSimple) || entry.equals(render)
+            || entry.equals(qualifiedSimple)
+            || entry.equals(qualifiedRender));
+  }
+
+  /**
+   * True when the declaration's comment-stripped prefix carries the
+   * {@code non-sealed} modifier (R17-4): the hyphen-aware boundary of
+   * {@link #superclassIsSealed} mirrored — a {@code -} before the
+   * token never reads as the modifier, and {@code nonsealed} or a
+   * {@code non - sealed} space form is javac-rejected source (the
+   * same registered #264 residual class).
+   */
+  static boolean declaresNonSealed(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    String prefix = commentStrippedPrefix(file, declarationStart);
+    java.util.regex.Pattern word =
+        java.util.regex.Pattern.compile(
+            "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
+                + "(?![\\p{javaJavaIdentifierPart}])");
+    return word.matcher(prefix).find();
+  }
+
+  /**
    * The #351 item-1 EXPLICIT-branch reverse check: every same-CU
    * canonical direct subtype must be LISTED — JLS 8.1.6 is
    * bidirectional (javac rejects an unlisted extender: "class is not
@@ -4531,6 +4662,21 @@ final class WildcardBindingUniverse {
       if (backEdge.abstain()) {
         return true;
       }
+      // The CodeRabbit round-17 R17-5 fold (thread 5011238104,
+      // PLAN-321 §33.5/A2): the RESOLVED qualified edge is
+      // kind-gated BEFORE the identity check — a class extending
+      // a resolved interface (or an interface extending a class)
+      // is error-typed ("no interface expected here") and REJECTS
+      // the consult (return true — the same reject semantics as
+      // the tail loop below and D3-T8), never a not-cyclic
+      // fall-through that mints over the error-typed CU. The
+      // SYMMETRIC pairing discipline (R15-4): both directions of
+      // the incompatibility reject.
+      if (backEdge.resolved() != null
+          && !compatibleSuperclassKind(typeKind(resolved),
+              typeKind(backEdge.resolved()))) {
+        return true;
+      }
       // The CodeRabbit round-15 R15-2 fold (thread 5010190269,
       // PLAN-321 §31.2): a noneOf qualified spelling does NOT
       // prove non-cyclic identity until the PACKAGE-RELATIVE
@@ -4546,6 +4692,15 @@ final class WildcardBindingUniverse {
             resolveDottedResolution(scanner,
                 file.packageName() + "." + name);
         if (packageRelative.abstain()) {
+          return true;
+        }
+        // The R17-5/A2 kind gate on the RETRY hit (the bot's spec:
+        // "Apply the same validation to the package-relative
+        // retry") — an incompatible kind rejects the consult even
+        // when the identity check would not fire.
+        if (packageRelative.resolved() != null
+            && !compatibleSuperclassKind(typeKind(resolved),
+                typeKind(packageRelative.resolved()))) {
           return true;
         }
         if (packageRelative.resolved() != null

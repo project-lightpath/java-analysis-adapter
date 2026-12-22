@@ -205,6 +205,13 @@ final class WildcardBindingSuppliers {
         WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
             >= 0;
     if (extendsIndex < 0) {
+      // The round-17 A3(ii)/R17-4 fold: non-sealed with no extends
+      // clause fails closed (UNKNOWN), never a NON_TYPE clear; the
+      // plain and implements-only shapes are unchanged.
+      if (WildcardBindingUniverse.declaresNonSealed(
+              prefixType.file(), prefixType.declarationStart())) {
+        return KindDecision.of(StaticImportKind.UNKNOWN);
+      }
       return implementsClause
           ? KindDecision.of(StaticImportKind.UNKNOWN)
           : KindDecision.of(StaticImportKind.NON_TYPE);
@@ -259,6 +266,16 @@ final class WildcardBindingSuppliers {
     if (!WildcardBindingUniverse.compatibleSuperclassKind(
             WildcardBindingUniverse.typeKind(prefixType),
             WildcardBindingUniverse.typeKind(resolved))) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
+    // The CodeRabbit round-17 R17-3 fold (thread 5011238093, "Apply
+    // the same validation in prefixHierarchyKindResolving"): the
+    // cyclic-pair + sealed-permits consults — the same
+    // supplierEdgeValid predicate the supplier lanes run; an
+    // invalid edge is UNKNOWN, never a TYPE minted nor a NON_TYPE
+    // clear over the error-typed hierarchy.
+    if (!WildcardBindingUniverse.supplierEdgeValid(scanner, prefixType,
+            resolved, inProgress)) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
@@ -1723,6 +1740,18 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             prefixType.declarationStart(), simpleName);
     if (!memberTypes.isEmpty()) {
+      // The CodeRabbit round-17 R17-2/3/4 fold (threads 5011238089/
+      // 5011238093/5011238098, PLAN-321 §33.2-33.4): the
+      // immediate-edge validation runs BEFORE the direct-member
+      // clear — an error-typed hierarchy edge (final, cyclic,
+      // kind-incompatible, unpermitted-sealed, non-sealed-over-
+      // ordinary) RETAINS the supplier (the reason rides), never a
+      // PROVEN over the illegal hierarchy; the A6 exemption keeps
+      // the binary-superclass clear. Private-member hiding over a
+      // VALID edge is unchanged (the control cell).
+      if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
+        return true;
+      }
       // Determinate: the declared member cuts the inherited chain
       // (JLS 8.5); the inherited consult never runs.
       if (memberTypes.size() > 1) {
@@ -1748,7 +1777,15 @@ final class WildcardBindingSuppliers {
         WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
             >= 0;
     if (extendsIndex < 0) {
-      return implementsClause;
+      // The round-17 A3(ii)/R17-4 fold (thread 5011238098): the
+      // modifier check runs even past the extendsIndex < 0 clear —
+      // a non-sealed declaration with NO extends clause (and an
+      // unconsultable implements-only shape, the documented
+      // residual) fails closed; the plain no-extends clear is
+      // unchanged (the control cell).
+      return implementsClause
+          || WildcardBindingUniverse.declaresNonSealed(
+              prefixType.file(), prefixType.declarationStart());
     }
     int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
     if (end < 0 || end <= extendsIndex + "extends".length()) {
@@ -1768,46 +1805,17 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
-    // The CodeRabbit round-15 R15-3 fold (thread 5010190278,
-    // PLAN-321 §31.3): the imported superclass's ACCESSIBILITY —
-    // the extends clause lives in the PREFIX's CU, so javac's
-    // error is superclass-vs-PREFIX-package (a package-private
-    // cross-package superclass errors "Base is not public in p3"
-    // AT THE EXTENDS SITE); the gate wires against
-    // prefixType.file().packageName(), NEVER the importer's (the
-    // plan-review amendment 1: a public Child extending its own
-    // same-package package-private Base, imported cross-package,
-    // is LEGAL — the importer-package form would fabricate a
-    // supplier-UNKNOWN over it). Checked BEFORE the final gate
-    // and the inherited-member lookup.
-    if (!prefixAccessibleToImporter(
-            resolved.file(), resolved.declarationStart(),
-            prefixType.file().packageName())) {
-      return true;
-    }
-    // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
-    // FINAL-superclass gate — the edge gates' own #351-B1
-    // discipline, checked BEFORE the inherited-member lookup: a
-    // final superclass makes every hierarchy over it error-typed
-    // (javac: "cannot inherit from final Base"); the supplier-UNKNOWN
-    // records (the reason rides, never a PROVEN over the illegal
-    // hierarchy). The comment-stripped declaration prefix — the
-    // gate's own masking discipline.
-    if (WildcardBindingUniverse.superclassIsFinal(
-        WildcardBindingUniverse.commentStrippedPrefix(
-            resolved.file(), resolved.declarationStart()))) {
-      return true;
-    }
-    // The CodeRabbit round-15 R15-4 fold (thread 5010190287,
-    // PLAN-321 §31.4): the extends-target KIND — the SYMMETRIC
-    // compatibleSuperclassKind pairing (the plan-review
-    // amendment 3: never a one-sided interface test — an
-    // interface prefix whose extends names a class is the same
-    // compile error); an incompatible target errors the CU at the
-    // extends clause; the supplier-UNKNOWN records.
-    if (!WildcardBindingUniverse.compatibleSuperclassKind(
-            WildcardBindingUniverse.typeKind(prefixType),
-            WildcardBindingUniverse.typeKind(resolved))) {
+    // The CodeRabbit round-17 R17-2/3/4 fold (PLAN-321 §33.2-33.4):
+    // the inherited arm runs the SAME shared immediate-edge gates
+    // as the direct-member path — the R15-3 accessibility (wired
+    // against the PREFIX's package, never the importer's — the
+    // amendment-1 discipline), the R14-1 final gate, the R15-4
+    // SYMMETRIC kind pairing, and the round-17 cyclic-pair +
+    // sealed-permits consults — all consolidated in
+    // inheritedEdgeGatesValid; a failed gate RETAINS the supplier,
+    // never a PROVEN over the error-typed hierarchy.
+    if (!inheritedEdgeGatesValid(scanner, prefixType, resolved,
+        inProgress)) {
       return true;
     }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
@@ -1847,6 +1855,106 @@ final class WildcardBindingSuppliers {
     if (!reasons.contains(reason)) {
       reasons.add(reason);
     }
+  }
+
+  /**
+   * The round-17 R17-2 immediate-edge validation for the
+   * DIRECT-MEMBER path (thread 5011238089, PLAN-321 §33.2/§33.9):
+   * resolves the prefix's single extends name and runs the shared
+   * hierarchy gates; a failed gate RETAINS the supplier (the
+   * reason rides, never a PROVEN over the error-typed hierarchy).
+   * The A6 exemption (§33.11): a source-UNRESOLVABLE superclass
+   * (binary/classpath — {@code extends Thread}) keeps the
+   * pre-fix clear — no mass abstention over the common legal
+   * shape; the sealed-binary residual is receipted on #264. The
+   * {@code extendsIndex < 0} shape runs the A3(ii) modifier check
+   * even without an edge — a {@code non-sealed} declaration with
+   * no extends clause fails closed.
+   */
+  private static boolean directMemberEdgeValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        WildcardBindingUniverse.headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
+    int extendsIndex =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
+    if (extendsIndex < 0) {
+      // A3(ii)/R17-4: the modifier check runs even with NO extends
+      // clause — non-sealed without a sealed direct supertype is
+      // error-typed; the implements-only shape is unconsultable
+      // (the documented residual) and fails closed the same way.
+      return !WildcardBindingUniverse.declaresNonSealed(
+          prefixType.file(), prefixType.declarationStart());
+    }
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return true;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.isEmpty() || names.size() > 1) {
+      return true;
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(), names.get(0),
+            inProgress);
+    // A6: source-unresolvable — the direct-member path keeps its
+    // pre-fix clear (extends Thread); the inherited arm keeps its
+    // own fail-closed abstain mapping.
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return true;
+    }
+    return inheritedEdgeGatesValid(scanner, prefixType,
+        superResolution.resolved(), inProgress);
+  }
+
+  /**
+   * The shared immediate-edge gates (R15-3 accessibility, R14-1
+   * final, R15-4 kind — the round-14/15 folds — plus the round-17
+   * R17-2/3/4 cyclic-pair and sealed-permits consults via
+   * {@link WildcardBindingUniverse#supplierEdgeValid}): the
+   * inherited arm and the direct-member path run the SAME
+   * predicate, wired against the PREFIX's package for
+   * accessibility (the amendment-1 discipline — never the
+   * importer's), the comment-stripped declaration prefix for the
+   * modifiers, and the SYMMETRIC kind pairing.
+   */
+  private static boolean inheritedEdgeGatesValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      WildcardBindingUniverse.ResolvedType resolved,
+      Set<String> inProgress) {
+    // The R15-3 fold (thread 5010190278): the imported superclass's
+    // ACCESSIBILITY, wired against the PREFIX's package — javac's
+    // error is superclass-vs-PREFIX-package at the extends site.
+    if (!prefixAccessibleToImporter(
+            resolved.file(), resolved.declarationStart(),
+            prefixType.file().packageName())) {
+      return false;
+    }
+    // The R14-1 fold (PLAN-321 §30.1): the FINAL-superclass gate —
+    // a final superclass makes every hierarchy over it error-typed.
+    if (WildcardBindingUniverse.superclassIsFinal(
+        WildcardBindingUniverse.commentStrippedPrefix(
+            resolved.file(), resolved.declarationStart()))) {
+      return false;
+    }
+    // The R15-4 fold (thread 5010190287): the SYMMETRIC
+    // compatibleSuperclassKind pairing — never a one-sided
+    // interface test.
+    if (!WildcardBindingUniverse.compatibleSuperclassKind(
+            WildcardBindingUniverse.typeKind(prefixType),
+            WildcardBindingUniverse.typeKind(resolved))) {
+      return false;
+    }
+    // The round-17 R17-2/3/4 consult: the direct cyclic pair and
+    // the sealed-permits admission (the cross-file directional
+    // extension included).
+    return WildcardBindingUniverse.supplierEdgeValid(scanner, prefixType,
+        resolved, inProgress);
   }
 
   private WildcardBindingSuppliers() {}

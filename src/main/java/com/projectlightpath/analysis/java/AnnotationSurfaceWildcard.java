@@ -137,6 +137,22 @@ final class AnnotationSurfaceWildcard {
         .containsUnicodeEscapedAnnotationHead(rawBlock)) {
       return null;
     }
+    // The CodeRabbit round-17 R17-6 fold (thread 5011238109,
+    // PLAN-321 §33.6/§33.11 A4+A7+A8): an escape INSIDE an
+    // annotation VALUE — the SECOND view, scoped to each
+    // row-typed occurrence's argument text (never the whole
+    // block), gated on the WILDCARD-BOUND condition (the R10-1
+    // import-set predicate: an explicitly-imported row keeps
+    // today's behavior, no new decline). javac translates the
+    // escape inside the literal, so the trusted extraction
+    // declines with an EMPTY list — never null, so the textual
+    // fallback cannot re-mint the raw spelling javac would not
+    // read; the abstention marker and unicode reason ride the
+    // evidence seam (the A8 observability fold), and the class
+    // path carries the fact.
+    if (inLiteralEscapeInRowValues(row, file, rawBlock)) {
+      return List.of();
+    }
     List<String> result = new ArrayList<>();
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
@@ -157,6 +173,39 @@ final class AnnotationSurfaceWildcard {
       }
     }
     return result;
+  }
+
+  /**
+   * The R17-6/A4/A7 second-view consult: true when a row-typed
+   * occurrence's argument value carries an in-literal Unicode
+   * escape on a WILDCARD-BOUND row (the R10-1 import-set predicate
+   * — an explicit single-type import makes the row definite and the
+   * second view never fires, the A7 guard). The occurrence filter
+   * mirrors the trust loop's type check; the shadowed-occurrence
+   * skip is deliberately NOT replicated — a shadowed escaped
+   * occurrence still declines, the fail-closed over-decline
+   * receipted with the sentinel's whole-row discipline.
+   */
+  private static boolean inLiteralEscapeInRowValues(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file,
+      String rawBlock) {
+    if (!WildcardBindingResolution.singleTypeImportFqns(
+            file, row.simpleName()).isEmpty()) {
+      return false;
+    }
+    for (SourceMetadataScannerState.AnnotationOccurrence occurrence
+        : SourceMetadataScanner.annotationOccurrences(
+            rawBlock, row.simpleName())) {
+      String type = SourceMetadataScanner.annotationType(occurrence.source());
+      if ((type.equals(row.simpleName())
+              || AnnotationSurfaceRegistry.canonicalSet(row).contains(type))
+          && SourceMetadataScannerTextLayer09
+              .containsUnicodeEscapeInLiteral(occurrence.arguments())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -217,8 +266,9 @@ final class AnnotationSurfaceWildcard {
               rawBlock, row.simpleName(),
               AnnotationSurfaceRegistry.canonicalSet(row));
       boolean escaped = !nested
-          && SourceMetadataScannerTextLayer09
-              .containsUnicodeEscapedAnnotationHead(rawBlock);
+          && (SourceMetadataScannerTextLayer09
+                  .containsUnicodeEscapedAnnotationHead(rawBlock)
+              || inLiteralEscapeInRowValues(row, file, rawBlock));
       if (nested || escaped) {
         return new JavacAbstentionEvidence(
             markerCode(row.kind()), memberIdentity,

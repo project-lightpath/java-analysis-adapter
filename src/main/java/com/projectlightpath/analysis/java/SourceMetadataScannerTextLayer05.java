@@ -168,6 +168,15 @@ static String maskStringLiterals(String source) {
     return JavaSourceText.maskStringLiterals(source);
   }
 
+  /**
+   * The round-17 R17-1 sentinel view (PLAN-321 §33.10 A1): masks
+   * literal interiors while keeping comment interiors VISIBLE —
+   * delegates to {@link JavaSourceText#maskLiteralsKeepComments}.
+   */
+static String maskLiteralsKeepComments(String source) {
+    return JavaSourceText.maskLiteralsKeepComments(source);
+  }
+
   /** Removes nested generic arguments from a declaration without leaving trailing brackets. */
 static String stripBalancedGenericArguments(String source) {
     StringBuilder result = new StringBuilder(source.length());

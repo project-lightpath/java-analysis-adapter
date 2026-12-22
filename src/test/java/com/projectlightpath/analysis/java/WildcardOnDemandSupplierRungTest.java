@@ -2262,7 +2262,8 @@ final class WildcardOnDemandSupplierRungTest {
             + " a PROVEN over the illegal hierarchy");
     Assertions.assertTrue(
         adjudication.reasons().stream()
-            .anyMatch(reason -> reason.startsWith("on_demand")),
+            .anyMatch(reason -> reason.startsWith("on_demand")
+                || reason.startsWith("static_on_demand")),
         "the static reason lane records the retained supplier: "
             + adjudication.reasons());
   }
