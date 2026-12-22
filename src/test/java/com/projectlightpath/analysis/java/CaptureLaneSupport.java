@@ -176,6 +176,19 @@ final class CaptureLaneSupport {
       return this;
     }
 
+    /** A LAZY, not-instantiated static producer (CodeRabbit PR #384
+     *  threads 5021624635/5021624651): getType returns the PREDICTED
+     *  declared-return type — or null for the unresolved-overload shape
+     *  (Spring's getTypeForFactoryMethod returns null for overloaded
+     *  factory methods with unrelated returns). */
+    Fixture lazyStaticProducer(String name, String predictedType,
+        String factoryMethod, String configClass) {
+      Object[] row = {name, predictedType, new String[0], "lazyStaticProducer",
+          factoryMethod, configClass, null};
+      beans.add(row);
+      return this;
+    }
+
     Fixture proxied(String name, String runtimeType, String definitionClass,
         String[] dependencies) {
       Object[] row = {name, runtimeType, dependencies, "proxied", definitionClass, null, null};
@@ -710,6 +723,9 @@ final class CaptureLaneSupport {
         String.class, String.class, String[].class);
     Method addStaticProducer = miniFactory.getMethod("addStaticProducerBean",
         String.class, Class.class, String.class, Class.class, String[].class);
+    Method addLazyStaticProducer = miniFactory.getMethod(
+        "addLazyStaticProducerBean", String.class, Class.class, String.class,
+        Class.class);
     Method addProxied = miniFactory.getMethod("addProxiedBean", String.class, Class.class,
         Class.class, String[].class);
     Method addDefinitionLess = miniFactory.getMethod("addDefinitionLessSingleton",
@@ -766,6 +782,8 @@ final class CaptureLaneSupport {
         case "producer" -> addProducer.invoke(factory, name, type, row[4], row[5], deps);
         case "staticProducer" -> addStaticProducer.invoke(factory, name, type, row[5],
             loader.loadClass((String) row[4]), deps);
+        case "lazyStaticProducer" -> addLazyStaticProducer.invoke(factory, name,
+            type, row[4], loader.loadClass((String) row[5]));
         case "proxied" -> addProxied.invoke(factory, name, type,
             loader.loadClass((String) row[4]), deps);
         case "jdkProxied" -> {

@@ -271,6 +271,25 @@ final class FactoryProductRules {
    * h94f note is the spec of record), and COUNTS concrete lazy
    * singletons (the h94 partial shape).
    *
+   * <p>Unobserved producers (CodeRabbit PR #384 threads 5021624635 /
+   * 5021624651): an UNINSTANTIATED factory-method bean's getType reads
+   * its PREDICTED type (the declared return), which can be a SUPERTYPE
+   * of the runtime class it would produce — so the count key can never
+   * match the runtime owner class it may produce. Each unobserved
+   * eligible producer abstains every active owner key K with
+   * P != K && P.isAssignableFrom(K) (the necessary condition: a produced
+   * K is assignable to the declared return; member discovery keeps the
+   * runtime key and the lazy producer is NEVER instantiated). A
+   * producer whose predicted type is NULL (Spring 5.3.31's
+   * getTypeForFactoryMethod returns null for overloaded factory methods
+   * with unrelated returns) or an eligible definition with a NULL
+   * predicted type abstains ALL active owner keys — the product class
+   * is unobservable (AGENTS: a false DEFINITE is the primary bug
+   * class; a silently skipped eligible definition is a defect). The
+   * enumerated-overload alternative is receipted in PLAN-375 as a
+   * follow-up (it would need a second factory-return resolver surface,
+   * which the ownership contract forbids).
+   *
    * <p>Receipted residual (safe direction): a factory-shaped definition
    * counts under the bindingOwnerType key of its factory class when
    * that class is app-package, its PRODUCT type when the factory class
@@ -285,17 +304,26 @@ final class FactoryProductRules {
     // finding): both the active count and the guard consult read the
     // same list — bindingOwnerType must not run twice per bean.
     List<String> activeOwnerKeys = new ArrayList<>();
+    List<Class<?>> activeOwnerClasses = new ArrayList<>();
+    Set<String> activeNames = new LinkedHashSet<>();
     Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
     for (Object[] active : activeBeans) {
+      activeNames.add((String) active[0]);
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           (String) active[0], (Class<?>) active[1], active[3], packages);
       if (ownerType == null) {
         continue;
       }
       activeOwnerKeys.add(ownerType.getName());
+      activeOwnerClasses.add(ownerType);
       increment(activeTypeCounts, ownerType.getName());
     }
     Map<String, Integer> definedTypeCounts = new LinkedHashMap<>();
+    // Unobserved producers' predicted types (thread 5021624635) and the
+    // global-abstain flag for unobservable product types (thread
+    // 5021624651).
+    List<Class<?>> unobservedProducerTypes = new ArrayList<>();
+    boolean unobservableProductType = false;
     String[] names = (String[]) ContainerSurface.invoke(factory,
         "getBeanDefinitionNames");
     for (String definedName : names) {
@@ -316,6 +344,12 @@ final class FactoryProductRules {
       Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",
           definedName, Boolean.FALSE);
       if (type == null) {
+        // Thread 5021624651: an eligible definition whose product type
+        // cannot be read is never silently dropped — the classes it can
+        // produce are unobservable, so every active owner abstains.
+        if (!activeNames.contains(definedName)) {
+          unobservableProductType = true;
+        }
         continue;
       }
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
@@ -324,13 +358,34 @@ final class FactoryProductRules {
         continue;
       }
       increment(definedTypeCounts, ownerType.getName());
+      // Thread 5021624635: an unobserved PRODUCER is counted under its
+      // predicted type, but it may produce any subtype of that type at
+      // runtime — its key cannot constrain the classes it may produce.
+      if (!activeNames.contains(definedName)
+          && ContainerSurface.text(ContainerSurface.invoke(definition,
+              "getFactoryMethodName")) != null) {
+        unobservedProducerTypes.add(ownerType);
+      }
     }
     Set<String> partial = new LinkedHashSet<>();
-    for (String key : activeOwnerKeys) {
+    for (int i = 0; i < activeOwnerKeys.size(); i++) {
+      String key = activeOwnerKeys.get(i);
       int activeCount = countOf(activeTypeCounts, key);
       int definedCount = countOf(definedTypeCounts, key);
-      if (definedCount > activeCount) {
+      if (definedCount > activeCount || unobservableProductType) {
         partial.add(key);
+        continue;
+      }
+      // Thread 5021624635: an unobserved producer's predicted type P may
+      // be a SUPERTYPE of this runtime owner class — the producer could
+      // produce it at runtime (a produced class is assignable to the
+      // declared return).
+      for (Class<?> predicted : unobservedProducerTypes) {
+        if (predicted != activeOwnerClasses.get(i)
+            && predicted.isAssignableFrom(activeOwnerClasses.get(i))) {
+          partial.add(key);
+          break;
+        }
       }
     }
     return partial;

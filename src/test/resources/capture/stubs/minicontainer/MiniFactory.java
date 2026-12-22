@@ -136,6 +136,23 @@ public final class MiniFactory {
     singletonInstances.put(name, new Object());
   }
 
+  /** A LAZY, NOT-INSTANTIATED static producer definition (S5-additive,
+   *  CodeRabbit PR #384 threads 5021624635/5021624651): getType returns
+   *  the PREDICTED type — Spring 5.3.31's AbstractBeanFactory#getType
+   *  predicts from the factory method's declared return while the bean
+   *  is uninstantiated (an instantiated bean reads its runtime class
+   *  from the singleton cache). A NULL predictedType models the
+   *  UNRESOLVED shape: overloaded factory methods with unrelated return
+   *  types, where getTypeForFactoryMethod returns null. */
+  public void addLazyStaticProducerBean(String name, Class<?> predictedType,
+      String factoryMethodName, Class<?> configClass) {
+    types.put(name, predictedType);
+    definitions.put(name, new MiniBeanDefinition(
+        configClass.getName(), null, factoryMethodName, true, false, true,
+        true));
+    dependencies.put(name, new String[0]);
+  }
+
   /** A registered singleton with NO bean definition (Spring 5.3.31
    *  DefaultSingletonBeanRegistry#registerSingleton). */
   public void addDefinitionLessSingleton(String name, Class<?> type, String[] dependencies) {

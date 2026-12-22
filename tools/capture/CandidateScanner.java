@@ -109,7 +109,19 @@ final class CandidateScanner {
         // rather than initialize the bean.
         continue;
       }
-      if (isFactoryShaped(identityDefinition)) {
+      // CodeRabbit PR #384 thread 5021519815: routing precedence — the
+      // MERGED factory-method name is read BEFORE the definition-class
+      // factory route. Spring 5.3.31's
+      // ConfigurationClassBeanDefinitionReader records the HOLDER class
+      // as a static producer definition's bean class, so a holder that
+      // ITSELF implements FactoryBean would otherwise take the
+      // definition-class route and emit the PRODUCT identity — the
+      // producer contract (h58b) requires the DECLARED return. Only
+      // definitions WITHOUT a factory method keep the direct product
+      // identity.
+      String factoryMethod = ContainerSurface.text(
+          ContainerSurface.invoke(identityDefinition, "getFactoryMethodName"));
+      if (factoryMethod == null && isFactoryShaped(identityDefinition)) {
         // PLAN-269 CR3 (issue #375): a FactoryBean-created bean is three
         // different observations (factory instance, factory scope,
         // product type) — never a loop-2 injection owner, and a
@@ -134,8 +146,6 @@ final class CandidateScanner {
       // class carries the source identity, and a CGLIB-enhanced
       // configuration class walks to its source ancestor.
       Class<?> identityType = resolveSourceType(type, identityDefinition, packages);
-      String factoryMethod = ContainerSurface.text(
-          ContainerSurface.invoke(identityDefinition, "getFactoryMethodName"));
       Class<?> productType;
       if (factoryMethod != null) {
         // A GENERATED runtime product abstains even when the declared

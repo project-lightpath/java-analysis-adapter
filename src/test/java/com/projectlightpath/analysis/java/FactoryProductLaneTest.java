@@ -1040,4 +1040,150 @@ class FactoryProductLaneTest {
     assertEquals(0, outcome.run().getBeanCalls(),
         "the abstention never probes getBean");
   }
+
+  /** H58c (DERIVED, CodeRabbit PR #384 thread 5021519815): routing
+   *  precedence — Spring 5.3.31's ConfigurationClassBeanDefinitionReader
+   *  records the HOLDER class as a static producer definition's bean
+   *  class, so a holder that ITSELF implements FactoryBean reaches the
+   *  definition-class factory route and would emit the PRODUCT identity
+   *  (demo.Widget) — the producer contract (h58b) requires the DECLARED
+   *  return (demo.SingletonDemoFactory) so the source producer join
+   *  fires. The merged factory-method name routes the definition
+   *  through producerIdentityType even when the holder implements
+   *  FactoryBean; only factory-method-less definitions keep the direct
+   *  product identity (the h29 family). */
+  @Test
+  void h58cFactoryHolderProducerKeepsDeclaredIdentity() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .factoryBeanProducer("widget", "demo.Widget", "widget",
+            "demo.FactoryConfig", "demo.SingletonDemoFactory",
+            new String[] {"widget"}, true)
+        .sources(
+            "package demo;\n"
+                + "public class FactoryConfig implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public static SingletonDemoFactory widget()\n"
+                + "      { return new SingletonDemoFactory(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class SingletonDemoFactory implements\n"
+                + "    org.springframework.beans.factory.FactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Widget.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "}\n",
+            "package demo;\npublic class Widget {}\n")
+        .appPackages("demo"));
+    JsonNode row = candidateRow(outcome.envelope(), "widget");
+    assertEquals("demo.SingletonDemoFactory", row.path("candidateType").asText(),
+        "the DECLARED return is the joinable producer identity — never the"
+            + " runtime product, even when the holder implements"
+            + " FactoryBean");
+    assertEquals("demo.FactoryConfig", row.path("declaringType").asText());
+    assertEquals("widget", row.path("producerMethod").asText());
+    assertTrue(row.path("active").asBoolean(),
+        "the CR3 product-activeness semantics still gate the row");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the row is admitted through the non-creating cache read");
+  }
+
+  /** H94i (DERIVED, CodeRabbit PR #384 thread 5021624635 — MAJOR): a
+   *  lazy producer is counted under its PREDICTED type (getType on an
+   *  uninstantiated factory-method bean reads the declared return),
+   *  which can be a SUPERTYPE of the runtime class it would produce —
+   *  the runtime owner class then looks fully observed and its member
+   *  bindings publish from one bean. The guard abstains every active
+   *  owner key K for which an unobserved eligible producer's predicted
+   *  type P satisfies P != K && P.isAssignableFrom(K) — the necessary
+   *  condition (a produced K is assignable to the declared return).
+   *  Member discovery keeps the runtime key; the lazy producer is never
+   *  instantiated. The ControlService leg pins the abstention's
+   *  scope: only the Owner class abstains. */
+  @Test
+  void h94iSupertypePredictedLazyProducerAbstainsOwner() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .staticProducer("ownerOne", "demo.Owner", "ownerOne", "demo.ApiConfig",
+            new String[] {"repo"})
+        .lazyStaticProducer("ownerTwo", "demo.Api", "ownerTwo",
+            "demo.ApiConfig")
+        .bean("controlService", "demo.ControlService", new String[] {"other"})
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\npublic interface Repo {}\n",
+            "package demo;\npublic class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ControlService {\n"
+                + "  @Autowired Other other;\n"
+                + "}\n",
+            "package demo;\npublic interface Api {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Owner implements Api {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class ApiConfig {\n"
+                + "  public static Api ownerOne() { return new Owner(); }\n"
+                + "  public static Api ownerTwo() { return new Owner(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, outcome.envelope().path("resolvedBindings").size(),
+        "the unobserved ownerTwo producer declares Api — a supertype of the"
+            + " runtime Owner — so the Owner class abstains; the"
+            + " ControlService binding survives (the abstention is scoped)");
+    assertEquals("demo.ControlService",
+        onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the lazy producer is classified from its declared return — never"
+            + " instantiated");
+  }
+
+  /** H94j (DERIVED, CodeRabbit PR #384 thread 5021624651): an eligible
+   *  definition whose getType reads NULL — Spring 5.3.31's
+   *  getTypeForFactoryMethod returns null for overloaded factory methods
+   *  with unrelated returns — was silently skipped by the guard's
+   *  defined pass (the corpus had the same fail-open). A definition
+   *  whose product class is unobservable abstains ALL active owner
+   *  keys: the owner-direction scope choice receipted in PLAN-375 (a
+   *  false DEFINITE is the primary bug class; the enumerated-overload
+   *  alternative would need a second factory-return resolver, which the
+   *  ownership contract forbids). */
+  @Test
+  void h94jUnresolvedTypeDefinitionAbstainsAll() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .bean("ownerBean", "demo.Owner", new String[] {"repo"})
+        .bean("controlService", "demo.ControlService", new String[] {"other"})
+        .lazyStaticProducer("ambiguous", null, "create", "demo.AmbiguousConfig")
+        .bean("repo", "demo.Repo", new String[0])
+        .bean("other", "demo.Other", new String[0])
+        .sources(
+            "package demo;\npublic interface Repo {}\n",
+            "package demo;\npublic class Other {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ControlService {\n"
+                + "  @Autowired Other other;\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Owner {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class AmbiguousConfig {\n"
+                + "  public static Owner create() { return new Owner(); }\n"
+                + "  public static String create(int i) { return \"x\"; }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
+        "an unobserved eligible definition whose product type is"
+            + " unobservable abstains every active owner class — it could"
+            + " produce any of them (the receipted owner-direction scope)");
+    assertEquals(0, outcome.run().getBeanCalls());
+  }
 }

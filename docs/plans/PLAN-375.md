@@ -479,3 +479,63 @@ candidates-empty assertion does not port and is NOT copied.
   checks; bindings emit no type identity and a lambda never enters
   activeBeans. Lane 28/28; full gates green on the fix head
   (adapter-test exit 0 — lanes 1+49+44+85+28 — java-lint exit 0).
+- CodeRabbit batch (PR #384, threads 5021519815 / 5021624635 /
+  5021624651; all verified valid against the code and the cited Spring
+  5.3.31 sources before fixing):
+  - 5021519815 (Minor, routing precedence): Spring's
+    ConfigurationClassBeanDefinitionReader records the HOLDER class as a
+    static producer definition's bean class, so a holder implementing
+    FactoryBean took the definition-class route and emitted the PRODUCT
+    identity — breaking the h58b producer join. FIXED red-first:
+    h58cFactoryHolderProducerKeepsDeclaredIdentity RED (demo.Widget
+    emitted, 1-vs-1 mismatch observed) → GREEN (the MERGED factory-method
+    name is read BEFORE the definition-class branch; factory-method
+    definitions route through producerIdentityType even when the holder
+    implements FactoryBean; only factory-method-less definitions keep
+    the direct product identity). Binding-pass sweep receipted: the
+    binding arm's isFactoryShaped-first classification is UNCHANGED — it
+    selects the check set (the singleton under the name IS the factory
+    instance for a producer) and emits no type identity; the thread's
+    join breakage is candidate-pass only.
+  - 5021624635 (MAJOR, supertype-predicted lazy producers bypass the
+    guard): an unobserved singleton producer is counted under its
+    PREDICTED type (getType on an uninstantiated factory-method bean
+    reads the declared return), which can be a SUPERTYPE of the runtime
+    class it would produce — the guard then reads the runtime owner
+    class as fully observed. FIXED red-first (h94i): each UNOBSERVED
+    eligible producer's predicted type P abstains every active owner
+    key K with P != K && P.isAssignableFrom(K) — the necessary condition
+    (a produced K is assignable to the declared return). Member
+    discovery keeps the runtime key; the lazy producer is never
+    instantiated (GET_BEAN_CALLS == 0 asserted).
+  - 5021624651 (Minor, null-type definitions bypass the guard): an
+    eligible definition whose getType reads null (Spring's
+    getTypeForFactoryMethod returns null for overloaded factory methods
+    with unrelated returns) was silently skipped — the corpus had the
+    same fail-open. FIXED red-first (h94j): a null predicted type on an
+    unobserved eligible definition abstains ALL active owner keys (the
+    product class is unobservable; AGENTS — a false DEFINITE is the
+    primary bug class, and a silently skipped input is a defect). The
+    enumerated-overload alternative (abstain only keys matching some
+    overload's return) is receipted as a follow-up candidate: it needs
+    a second factory-return resolver surface, which the ownership
+    contract (never re-implement factoryMethodGenericReturnType)
+    forbids adding mid-review. OWNER-DIRECTION NOTE: the abstain-all
+    scope is the author's call per the thread — the conservative
+    default is implemented and flagged here.
+  - One additive S1 mini knob (receipt): addLazyStaticProducerBean —
+    a lazy, not-instantiated static producer definition whose getType
+    returns the PREDICTED type (null models the unresolved shape);
+    Fixture mode lazyStaticProducer.
+  - Batch TDD receipts: h58c RED (demo.Widget emitted 1-vs-1) → GREEN
+    (lane 29/29; full gates green on the routing-fix head: adapter-test
+    exit 0 — lanes 1+49+44+85+29 — java-lint exit 0). h94i RED (2
+    bindings emitted, expected 1 — the Owner binding published from one
+    observed bean) and h94j RED (2 bindings emitted, expected 0) →
+    GREEN (lane 31/31: the guard counts unobserved producers' predicted
+    types and abstains active keys P != K &&
+    P.isAssignableFrom(K); a null predicted type on an unobserved
+    eligible definition abstains ALL active keys). Guard-family,
+    h29-family and h58-family sibling sweep: all prior cells green in
+    the full-lane runs (h94/h94b/h94c/h94f/h94g/h94h, h29a-h29g,
+    h30/h58/h58b — no verdict changes).
