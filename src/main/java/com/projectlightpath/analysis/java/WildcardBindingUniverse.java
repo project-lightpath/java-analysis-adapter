@@ -3889,26 +3889,30 @@ final class WildcardBindingUniverse {
    * <p>The OWNER-RULED conservative IN-FILE HEAD CHECK (CodeRabbit
    * round 3 on PR #381, option A): when the token's first segment
    * names a type declared in the candidate's OWN FILE, the JLS 6.5.2
-   * lexical scope shadows the package — the package-qualified match
-   * must NOT fire (fail-closed abstain; the candidate's clause names
-   * a same-file type's member, never the package-level declaration).
-   * This closes BOTH the annotated spelling (the PR's widening: the
+   * lexical scope shadows the package — the PACKAGE-qualified match
+   * must NOT fire (fail-closed abstain; the shadowed package
+   * interpretation never resolves). The TYPE-QUALIFIED match is the
+   * round-6 refinement below and survives the check. This closes
+   * BOTH the annotated spelling (the PR's widening: the
    * parsed clean spelling strips the mid-qualification annotation)
    * and the pre-existing plain spelling for the in-file case. Full
    * JLS 6.5.2 scope resolution (imports, inherited shadowing,
    * cross-file heads) stays T-6 territory per the standing deferral
    * — the registered #264-family residual.
-    *
-    * <p>The ROUND-6 REFINEMENT (CodeRabbit r5021599090 — the regression
-    * the round-3 check introduced): the TYPE-QUALIFIED interpretation
-    * is VALID and must survive — when the token equals the matched
-    * target's own PACKAGE-RELATIVE dotted form in the candidate's own
-    * file, the head IS the matched target's enclosing declaration
-    * (JLS 6.5.2 binds the head to the in-file type and the qualified
-    * name to its member — exactly what javac resolves for
-    * {@code extends Top.Base} inside {@code Top}); the shadowed
-    * PACKAGE interpretation never satisfies it (its token equals the
-    * FULL dotted form, whose head is the package name).
+   *
+   * <p>The ROUND-6 REFINEMENT (CodeRabbit r5021599090 — the regression
+   * the round-3 check introduced): the TYPE-QUALIFIED interpretation
+   * is VALID and must survive — when the token equals the matched
+   * target's own PACKAGE-RELATIVE dotted form in the candidate's own
+   * file, the head IS the matched target's enclosing declaration
+   * (JLS 6.5.2 binds the head to the in-file type and the qualified
+   * name to its member — exactly what javac resolves for
+   * {@code extends Top.Base} inside {@code Top}); the shadowed
+   * PACKAGE interpretation never satisfies it (its token equals the
+   * FULL dotted form with a non-empty package head); in the UNNAMED
+   * package dotted == relative — there is no package interpretation
+   * at all, and the single render IS the type-qualified one (the
+   * fresh-eyes MAJOR sibling cell).
    */
   private static ResolvedType qualifiedSupertypeIdentity(
       SourceMetadataScanner scanner,
@@ -3940,7 +3944,11 @@ final class WildcardBindingUniverse {
               SourceMetadataScanner.typeContaining(source,
                   type.start()),
               type.start()));
-          relativeFormMatch = false;
+          // The fresh-eyes MAJOR (round-6 sibling cell): in the
+          // UNNAMED package dotted == relative — there is no package
+          // interpretation at all, so the dotted-branch match IS the
+          // type-qualified render.
+          relativeFormMatch = relative.equals(dotted);
         } else if (token.equals(relative)) {
           matches.add(new ResolvedType(source,
               SourceMetadataScanner.typeContaining(source,
@@ -3976,7 +3984,10 @@ final class WildcardBindingUniverse {
    * and the pre-existing plain spelling for the in-file case; full
    * scope resolution (imports, inherited shadowing, cross-file heads)
    * stays T-6 territory per the standing deferral — the registered
-   * #264-family residual.
+   * #264-family residual. The caller's ROUND-6 REFINEMENT allows the
+   * match when the token is the unique match's own package-relative
+   * dotted form in the candidate's own file (the TYPE-QUALIFIED
+   * interpretation — the head IS the enclosing declaration).
    */
   private static boolean inFileHeadShadowsPackage(
       SourceMetadataScannerState.SourceFile candidateFile, String token) {
