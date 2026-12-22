@@ -412,3 +412,12 @@ beans and emit — probe receipts at EVIDENCE).
   cells.
 - Gates: make adapter-test BUILD SUCCESS, make java-lint PASS on the
   GREEN head; final head re-gated before the PR.
+- OCR gate (PR2, pre-PR): round 1 = 3 findings. The HIGH (unrelated
+  parameterized declared returns fell through — a false-DEFINITE, the
+  runtime class never proof for a producer) and the type-variable MEDIUM
+  both verified valid and fixed red-first: h40e/h40f RED 1-vs-0 each,
+  GREEN with the abstentions (Class and null returns keep the corpus
+  fall-through, pinned by h40c/h40d). The owner-qualified MEDIUM was
+  REFUTED by observation: h40g (producer owner mismatch through the
+  same-raw direct compare) is green — argumentCompatible reaches
+  ownerCompatible (the h64k rule); the cell pins it. Lane: 80 cells.

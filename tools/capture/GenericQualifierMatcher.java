@@ -91,7 +91,9 @@ final class GenericQualifierMatcher {
       // compares arguments directly (h40/h40b, h43/h43b); an
       // assignable-raw return seeds its variables and resolves through
       // its hierarchy (h45/h45b), raw/unresolvable REJECTING — the
-      // false-binding direction; null, unrelated, or Class returns fall
+      // false-binding direction; unrelated parameterized returns and
+      // type-variable returns ABSTAIN (OCR PR2 round — the runtime class
+      // is never proof for a producer); null and Class returns fall
       // through to the runtime-class path below exactly as the corpus's
       // fall-through arm (the corpus's CodeRabbit round-3 finding 6).
       String producerFactoryMethod = boundMergedDefinition == null ? null
@@ -102,6 +104,15 @@ final class GenericQualifierMatcher {
             factory, boundMergedDefinition);
         if (returnType == CandidateScanner.AMBIGUOUS_FACTORY_RETURN) {
           // Which overload produced the bean is unobservable — abstain.
+          return false;
+        }
+        if (returnType != null && !(returnType instanceof ParameterizedType)
+            && !(returnType instanceof Class)) {
+          // OCR PR2 round: a TYPE VARIABLE (or wildcard / generic-array)
+          // declared return declares no class — the sibling resolver
+          // CandidateScanner.producerIdentityType receipts the same rule
+          // for candidate rows; the runtime product class must never
+          // replace the declared identity. Abstain (h40f).
           return false;
         }
         if (returnType instanceof ParameterizedType) {
@@ -144,8 +155,13 @@ final class GenericQualifierMatcher {
             }
             return compareResolvedArguments(declared, resolution);
           }
-          // An unrelated declared return carries no generic identity —
-          // fall through to the runtime class.
+          // OCR PR2 round: an UNRELATED parameterized declared return is
+          // READABLE and provably incompatible with the member — the
+          // runtime product class is never proof for a producer (the
+          // 5011872505 receipt). The corpus fell through here (never
+          // probed); the conservative rule abstains (h40e). Class and
+          // null returns keep the corpus fall-through (h40c/h40d).
+          return false;
         }
       }
       // Non-initializing lookup (h41b): the one-arg getType can
