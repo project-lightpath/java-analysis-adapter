@@ -4816,3 +4816,64 @@ Every matrix cell plus the eleven findings' exact fixtures:
 4. The pre-push topology with the FULL matrix as the
    preemption charter.
 5. Gates, coverage-map fill, push, the eleven replies.
+
+### 35.5 The verification + plan-review amendments (A20)
+
+All eleven findings VALID (two mechanism corrections: #1's
+rejection comes from implementsNames never reading an
+INTERFACE prefix's extends list — the supertype list is
+INVISIBLE, not first-edge-short-circuited; #7 pins row-existence
+but not the value). The amendments:
+
+1. THE MATRIX GAPS CLOSED (four):
+   (a) permits-entry resolution via an IMPORT in the sealed
+   type's CU (JLS 8.1.6/9.1.4): RECEIPTED as the cross-file
+   entry-matching residual (the over-decline direction; the
+   #368 SupertypeEntry identity migration retires it) — the
+   matrix names it rather than silently relocating into it.
+   (b) @interface with an IMPLEMENTS clause: javac-rejected —
+   the implements half REJECTS for annotation-type prefixes
+   (a cell pins it; isAnnotationType precedes every kind
+   derivation — the kind() "interface" hazard, finding 5's
+   caveat).
+   (c) ENUM/RECORD with implements: legal — the implements half
+   RUNS for record/enum prefixes (the implicitly-final modifier
+   read applies); the non-admitting-sealed and enum variants
+   join the matrix.
+   (d) Annotations/generics in the implements slice: one probe
+   cell each, pinning the parse (typeNames' comma-split +
+   generic stripping; an annotation-qualified name reads
+   unresolvable → retain, the over-decline receipt).
+2. THE ONE-PREDICATE MECHANICS SPECIFIED:
+   (i) the direct-head arm's failure semantics: a predicate
+   reject returns abstainOf(), never a continue to the (b)
+   stage;
+   (ii) RE-ENTRANCY: the inProgress set threads from the
+   (a)-stage loop into the consult; a cyclic probe cell (the
+   edge resolution leading back to the same head) joins the
+   RED matrix;
+   (iii) the composition wraps the sealedPermitsOccurrence
+   delegation at the supplierSealedEdgeAdmits level ONLY —
+   the helper's universe-internal callers are untouched;
+   (iv) the per-edge redundancy (the implements half runs once
+   per resolved edge) is idempotent — O(edges x entries)
+   receipted;
+   (v) the finding-10 sibling sweep: Universe:1318 (the second
+   supplier consult) and EVERY direct-member acceptance arm
+   join the delegation, not only the flagged :1368.
+3. THE "BY CONSTRUCTION" CLAIM WITHDRAWN: the GREEN gate is
+   RUN-AND-DIFF — the 371 cells rerun, every verdict flip
+   receipted against the at-risk families (the q17 implements
+   cells, the sealed cells, enumAndRecordOwnersAreClear), and
+   the four deliberate flips (5023297648's composition,
+   5023133773's same-file permits, 5023133790's slice,
+   5023133723's walkedSources) each land with their flip
+   receipt.
+4. THE RED-MATRIX RESTRUCTURE: finding 1's cell is the
+   INTERFACE-EXTENDS shape (the class-prefix implements form is
+   green against current code — a misfiled cell pins nothing);
+   the direct-head fixture gains its legal-twin sibling control;
+   the walkedSources dual (an implements entry abstaining via
+   an unselected-root duplicate) joins; the order-variant line
+   is dropped (the modifier rule is order-insensitive by
+   construction — a single-pass pin suffices).
