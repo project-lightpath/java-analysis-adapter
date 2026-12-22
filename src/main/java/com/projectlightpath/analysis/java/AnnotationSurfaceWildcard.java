@@ -194,6 +194,23 @@ final class AnnotationSurfaceWildcard {
             file, row.simpleName()).isEmpty()) {
       return false;
     }
+    // The round-18 R18-1 fold (thread 5021041763, PLAN-321
+    // §34.7 Option A): the wildcard-bound check — the row is
+    // in-scope only when an ON-DEMAND import covers one of the
+    // canonical FQNs' packages. A row with NO imports at all is
+    // not wildcard-bound (the fully-qualified no-import form
+    // keeps its canonical fallback, cell 6q-k); a qualified
+    // occurrence beside a wildcard import stays in-scope (cell
+    // 6q-i unchanged — the containment is the spelling-blind
+    // half, deliberately not entryDecline's simplePresent).
+    boolean wildcardBound = AnnotationSurfaceRegistry.canonicalSet(row)
+        .stream()
+        .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
+        .anyMatch(pkg -> WildcardBindingResolution
+            .onDemandImportedPackages(file).contains(pkg));
+    if (!wildcardBound) {
+      return false;
+    }
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(
             rawBlock, row.simpleName())) {
@@ -252,14 +269,15 @@ final class AnnotationSurfaceWildcard {
             AnnotationSurfaceRegistry.canonicalSet(row));
     boolean blockEscaped = SourceMetadataScannerTextLayer09
         .containsUnicodeEscapedAnnotationHead(rawBlock);
-    // The OCR round-17 fold: blockEscaped fires EVEN WHEN nested —
-    // the trust ladder's hoisted sentinel declines the value via
-    // the escape regardless of the wrapper (the sentinel sits
-    // above the nested check there), so the evidence's reason must
-    // match the trust's actual cause; nested-only declines (no
-    // escape) keep the nested reason.
+    // The round-18 R18-4 fold (thread 5020841224): the evidence's
+    // escaped computation mirrors the TRUST's hoisted order — the
+    // sentinel and the in-literal view fire BEFORE the nested
+    // check there, so a nested wrapper beside an escaped value
+    // declined via the ESCAPE carries the unicode reason here
+    // (the decline's actual cause), never a divergent nested
+    // reason; the nested-only branch (no escape) is unchanged.
     boolean escaped = blockEscaped
-        || (!nested && inLiteralEscapeInRowValues(row, file, rawBlock));
+        || inLiteralEscapeInRowValues(row, file, rawBlock);
     if (escaped) {
       List<String> reasons = new ArrayList<>(
           List.of("unicode_escaped_annotation_head:" + row.simpleName()));

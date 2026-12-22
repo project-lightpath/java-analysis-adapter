@@ -3659,6 +3659,51 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr18 (RED, thread 5020841265 — the back-edge import
+   * scope): a dotted back edge whose IN-SCOPE bind (via the file's
+   * import) is kind-COMPATIBLE while the canonical lookup binds an
+   * unrelated same-named CLASS in another package — the kind gate
+   * must consult the SCOPE-resolved target; the legal hierarchy
+   * keeps its SHADOWED verdict (was: UNPROVABLE from the
+   * unrelated canonical bind).
+   */
+  @Test
+  void backEdgeKindGateUsesScopeResolution() throws IOException {
+    Path root = root("cr18-backedge-scope");
+    write(root, "imp/Outer.java",
+        "package imp;\n"
+            + "public class Outer {\n"
+            + "  public interface Face {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "Outer/Face.java",
+        "package Outer;\n"
+            + "public class Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/A.java",
+        "package p;\n"
+            + "import imp.Outer;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public interface A extends p.B {\n"
+            + "  @Path(\"/api\") default String h(String r) { return r; }\n"
+            + "}\n");
+    write(root, "p/B.java",
+        "package p;\n"
+            + "import imp.Outer;\n"
+            + "public interface B extends Outer.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cr18-backedge-scope", root, "p.A", "Path").verdict(),
+        "the back edge binds the IMPORTED imp.Outer.Face in scope —"
+            + " the kind gate consults the scope-resolved target and"
+            + " the legal hierarchy keeps its SHADOWED verdict, never"
+            + " the unrelated canonical bind's UNPROVABLE");
+  }
+
+  /**
    * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
    * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
    * occurrence's SIMPLE NAME against the superclass's extends names

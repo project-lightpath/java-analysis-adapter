@@ -3092,17 +3092,18 @@ final class WildcardBindingUniverse {
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
       // The OCR synthesis fold (round 17, the same-file R17-4 gap):
       // the delegation's non-sealed-superclass branch checks only
-      // the permits clause — a NON-SEALED prefix over an ordinary
-      // same-file superclass is "non-sealed modifier not allowed
-      // here" (javac), error-typed, and must RETAIN exactly as the
-      // cross-file arm does; the sealed-superclass shapes stay
-      // with the full same-file machinery (the modifier rules ride
-      // sealedPermitsOccurrence's own branches).
+      // the permits clause — the round-18 R18-2 fold: a NON-SEALED
+      // prefix over an ordinary same-file superclass is legal when a
+      // SEALED direct SUPERINTERFACE admits it (JLS 8.1.1.2) — the
+      // superinterface consult decides; the sealed-superclass shapes
+      // stay with the full same-file machinery (the modifier rules
+      // ride sealedPermitsOccurrence's own branches).
       if (!superclassIsSealed(commentStrippedPrefix(
               resolved.file(), resolved.declarationStart()))
           && declaresNonSealed(prefixType.file(),
               prefixType.declarationStart())) {
-        return false;
+        return sealedSuperinterfaceAdmits(scanner, prefixType,
+            implementsNames(prefixType), inProgress);
       }
       return sealedPermitsOccurrence(scanner, prefixType.file(),
           prefixType.declaredName(), resolved, inProgress);
@@ -3119,12 +3120,16 @@ final class WildcardBindingUniverse {
         commentStrippedPrefix(resolved.file(),
             resolved.declarationStart()));
     if (!sealedSuperclass) {
-      // r16-3 (permits on non-sealed rejects) + R17-4 (a non-sealed
-      // prefix requires a SEALED direct supertype — an ordinary one
-      // is "non-sealed modifier not allowed here").
-      return permitsIndex < 0
-          && !declaresNonSealed(prefixType.file(),
-              prefixType.declarationStart());
+      // r16-3 (permits on non-sealed rejects) unchanged; the round-18
+      // R18-2 fold (thread 5021041776): the sealed direct supertype
+      // may be a SUPERINTERFACE (JLS 8.1.1.2) — the R17-4 reject
+      // fires only when NO sealed direct supertype admits the
+      // prefix.
+      if (permitsIndex >= 0) {
+        return false;
+      }
+      return sealedSuperinterfaceAdmits(scanner, prefixType,
+          implementsNames(prefixType), inProgress);
     }
     // The sealed-hierarchy modifier requirement (the r13-a receipt):
     // final, sealed, or non-sealed on the extending declaration.
@@ -3179,6 +3184,172 @@ final class WildcardBindingUniverse {
             || entry.equals(qualifiedRender));
   }
 
+  /**
+   * The round-18 R18-2 fold (thread 5021041776, PLAN-321 §34):
+   * the implements-clause names of one resolved prefix's masked
+   * header — the slice parse mirrors {@code parseExtendsClause}'s
+   * discipline (the T-4 uniform empty-slice rule; the typeNames
+   * generic-argument stripping). Package-private for the supplier
+   * lanes' superinterface consult.
+   */
+  static List<String> implementsNames(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart()));
+    int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
+    if (implementsIndex < 0) {
+      return List.of();
+    }
+    // The slice end: the first top-level body brace after the
+    // keyword (the HeaderDepths discipline — clauseEnd is
+    // extends-clause-specific and treats `implements` as its own
+    // end delimiter; the implements slice needs its own brace
+    // scan, the same DBG4 brace-cap rule).
+    HeaderDepths depths = new HeaderDepths();
+    int end = header.length();
+    for (int index = implementsIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = index;
+        break;
+      }
+    }
+    if (end <= implementsIndex + "implements".length()) {
+      return List.of();
+    }
+    return SourceMetadataScanner.typeNames(
+        header.substring(implementsIndex + "implements".length(), end));
+  }
+
+  /**
+   * The round-18 R18-2 fold (thread 5021041776, PLAN-321
+   * §34.7-§34.8): the SEALED-SUPERINTERFACE admission — JLS
+   * 8.1.1.2 makes a sealed direct SUPERINTERFACE a valid sealed
+   * direct supertype, so the R17-4 reject fires only when NO
+   * sealed direct supertype admits the prefix. True = clear.
+   *
+   * <p>Rules: a resolved SEALED superinterface runs the same
+   * admission as the superclass path (the modifier requirement
+   * via {@code extendingDeclarationHasSealedModifier}; the
+   * permits listing against the prefix's simple/render/qualified
+   * spellings, same-package for simple entries; same-CU permits
+   * omitted infers admission — the sibling-validation
+   * simplification receipted with the cross-file entry-matching
+   * residual). An unresolvable superinterface is UNDECIDABLE —
+   * the consult retains (fail-closed) unless another resolved
+   * sealed supertype validates. A plain prefix with ANY resolved
+   * sealed supertype rejects (the modifier requirement); a
+   * non-sealed prefix with an ADMITTING sealed supertype
+   * validates; no sealed supertypes at all falls back to the
+   * R17-4 rule (non-sealed rejects, plain clears).
+   */
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress) {
+    boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
+        prefixType.file(), prefixType.declaredName());
+    boolean sawUndecidable = false;
+    for (String name : implementsNames) {
+      // The round-18 R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
+      // (the kind gate skipped — an interface target in the extends
+      // context abstains at the rung's kind guard, the probe-verified
+      // divergence between Base and Iface on the simple-name path).
+      TypeResolution resolution = fullUniverseTypeFile(scanner,
+          prefixType.file(), prefixType.declaredName(), name,
+          inProgress, true);
+      if (resolution.abstain() || resolution.resolved() == null) {
+        sawUndecidable = true;
+        continue;
+      }
+      ResolvedType supertype = resolution.resolved();
+      if (!superclassIsSealed(commentStrippedPrefix(
+          supertype.file(), supertype.declarationStart()))) {
+        continue;
+      }
+      // A sealed direct supertype exists: the modifier
+      // requirement applies regardless of admission.
+      if (!prefixHasModifier) {
+        return false;
+      }
+      if (permitsEntryAdmitsSupertype(supertype, prefixType)) {
+        return true;
+      }
+      return false;
+    }
+    if (sawUndecidable) {
+      return false;
+    }
+    // No sealed superinterface found: the R17-4 rule.
+    return !declaresNonSealed(prefixType.file(),
+        prefixType.declarationStart());
+  }
+
+  /**
+   * The shared cross-file/same-file permits admission for one
+   * SEALED resolved supertype against a prefix (the round-18
+   * extraction of the superclass arm's entry-matching, shared
+   * with the superinterface consult): same-file permits omitted
+   * infers admission (JLS 8.1.6, the sibling-validation
+   * simplification receipted); an explicit clause must list one
+   * of the prefix's admissible spellings (simple/render entries
+   * match only SAME-PACKAGE prefixes — the round-17 A13
+   * tightening; qualified entries match the qualified spellings
+   * exactly).
+   */
+  private static boolean permitsEntryAdmitsSupertype(
+      WildcardBindingUniverse.ResolvedType supertype,
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(supertype.file(),
+                supertype.declarationStart())));
+    if (malformedPermitsIndex(superHeader, 0) >= 0) {
+      return false;
+    }
+    int permitsIndex = positionalPermitsIndex(superHeader, 0);
+    if (samePhysicalFile(supertype.file(), prefixType.file())) {
+      // Same-CU permits omitted infers admission; an explicit
+      // clause still must list the prefix.
+      if (permitsIndex < 0) {
+        return true;
+      }
+    }
+    if (permitsIndex < 0) {
+      return false;
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    int close = Math.min(end, superHeader.length());
+    if (permitsIndex >= close) {
+      return false;
+    }
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    String prefixSimple = prefixType.declaredName()
+        .substring(Math.max(prefixType.declaredName().lastIndexOf('$'),
+            prefixType.declaredName().lastIndexOf('.')) + 1);
+    String render = SourceMetadataScanner.typeContaining(
+        prefixType.file(), prefixType.declarationStart());
+    String pkg = prefixType.file().packageName();
+    String qualifiedRender = pkg.isBlank() ? render : pkg + "." + render;
+    String qualifiedSimple = pkg.isBlank() ? prefixSimple
+        : pkg + "." + prefixSimple;
+    boolean samePackage = pkg.equals(supertype.file().packageName());
+    return permitted.stream().anyMatch(entry ->
+        (samePackage
+                && (entry.equals(prefixSimple) || entry.equals(render)))
+            || entry.equals(qualifiedSimple)
+            || entry.equals(qualifiedRender));
+  }
   /**
    * True when the declaration's comment-stripped prefix carries the
    * {@code non-sealed} modifier (R17-4): the hyphen-aware boundary of

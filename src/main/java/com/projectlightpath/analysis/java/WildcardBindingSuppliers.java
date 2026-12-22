@@ -1726,6 +1726,19 @@ final class WildcardBindingSuppliers {
       return true;
     }
     String importerPackage = file.packageName();
+    // The round-18 R18-6 fold (thread 5020312307): a resolved prefix
+    // whose file lives in the UNNAMED package — a DOTTED import
+    // prefix (import Outer.Inner.*) or any on-demand import of an
+    // unnamed-package type is javac-INVALID (JLS 7.5.1/7.5.3: the
+    // outermost declaring type must belong to a named package);
+    // the supplier consult retains (supplier-UNKNOWN), never a
+    // PROVEN over the invalid import line. Checked BEFORE either
+    // member branch (both the type-on-demand and static-on-demand
+    // callers); a member-free prefix in a NAMED package keeps its
+    // clear eligibility.
+    if (prefixType.file().packageName().isBlank()) {
+      return true;
+    }
     // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
     // the NAMED TYPE itself to be accessible — a package-private
     // holder cross-package errors the import line. The on-demand
@@ -1919,10 +1932,19 @@ final class WildcardBindingSuppliers {
       Set<String> inProgress) {
     ExtendsClauseParse clause = parseExtendsClause(prefixType);
     if (!clause.hasExtends()) {
-      // A3(ii)/R17-4: the modifier check runs even with NO extends
-      // clause — non-sealed without a sealed direct supertype is
-      // error-typed; the implements-only shape is unconsultable
-      // (the documented residual) and fails closed the same way.
+      // A3(ii)/R17-4 + the round-18 R18-2 fold (thread 5021041776):
+      // the implements-only shape consults the SEALED-SUPERINTERFACE
+      // admission before answering — a plain prefix over a sealed
+      // interface rejects (the modifier requirement), a non-sealed
+      // prefix with an admitting sealed superinterface clears
+      // (legal Java); ordinary-only implements keep the A3(ii)
+      // behavior (plain clears, non-sealed retains).
+      List<String> implementsNames =
+          WildcardBindingUniverse.implementsNames(prefixType);
+      if (!implementsNames.isEmpty()) {
+        return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+            scanner, prefixType, implementsNames, inProgress);
+      }
       return !WildcardBindingUniverse.declaresNonSealed(
           prefixType.file(), prefixType.declarationStart());
     }
@@ -1933,23 +1955,89 @@ final class WildcardBindingSuppliers {
       return false;
     }
     if (!clause.singleName()) {
-      // Multi-name extends on a CLASS is error-typed ("'{'
-      // expected") and the empty slice is never a clear — both
-      // RETAIN, matching the inherited arm's discipline.
-      return false;
+      // The round-18 R18-5 fold (thread 5020841239): multi-name
+      // extends is LEGAL for an INTERFACE prefix (JLS 9.1.3) — each
+      // name validates through the same per-name gates; a CLASS
+      // prefix's multi-name clause stays error-typed ("'{'
+      // expected") and retains, and the empty slice never clears.
+      if (clause.names().isEmpty()
+          || !"interface".equals(
+              WildcardBindingUniverse.typeKind(prefixType))) {
+        return false;
+      }
+      for (String name : clause.names()) {
+        if (!directMemberEdgeNameValid(scanner, prefixType, name,
+            inProgress)) {
+          return false;
+        }
+      }
+      return true;
     }
+    return directMemberEdgeNameValid(scanner, prefixType,
+        clause.names().get(0), inProgress);
+  }
+
+  /**
+   * The per-name immediate-edge consult (the round-18 R18-5
+   * extraction): one extends-clause name resolved and gated — the
+   * A6 anySource exemption on abstention (thread 5021041788), the
+   * shared inherited-edge gates on a hit. Shared by the single-name
+   * and the interface multi-name paths.
+   */
+  private static boolean directMemberEdgeNameValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String name,
+      Set<String> inProgress) {
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(),
-            clause.names().get(0), inProgress);
-    // A6: source-unresolvable — the direct-member path keeps its
-    // pre-fix clear (extends Thread); the inherited arm keeps its
-    // own fail-closed abstain mapping.
+            prefixType.file(), prefixType.declaredName(), name,
+            inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
-      return true;
+      // The round-18 R18-3 fold (thread 5021041788): distinguish a
+      // REJECTED source edge from a genuine miss before the A6
+      // exemption — the exemption fires ONLY when NO source
+      // declaration of the name exists anywhere (the binary-only
+      // shape, extends Thread, cell Q17c); ANY source declaration
+      // means the abstention is ambiguity/error-typed (a same-CU
+      // rung reject like the final/kind gates, namesake
+      // duplicates, import clashes, health-gated source
+      // resolutions) and the supplier RETAINS (fail-closed) —
+      // the abstention-cause map receipted in PLAN-321 §34.7.
+      int lastDot = name.lastIndexOf('.');
+      String simple = lastDot < 0 ? name
+          : name.substring(lastDot + 1);
+      return !anySourceDeclaration(scanner, simple);
     }
     return inheritedEdgeGatesValid(scanner, prefixType,
         superResolution.resolved(), inProgress);
+  }
+
+  /**
+   * The round-18 R18-3 fold's A6 criterion (thread 5021041788,
+   * PLAN-321 §34.7): true when ANY scanned source file declares a
+   * type with this simple name. The direct-member A6 exemption
+   * ("source-UNRESOLVABLE superclass") is exactly this test's
+   * negative: a name with NO source declaration anywhere is the
+   * binary-only shape (extends Thread); a name WITH one is a
+   * source-visible edge whose resolution abstained for an
+   * error-typed or ambiguous reason (same-CU rung rejects,
+   * namesake duplicates, import clashes) — those RETAIN. The scan
+   * includes NESTED declarations (the qualified-spelling arm's
+   * simple segment is covered). O(files x types) per consult,
+   * bounded by the scanned universe.
+   */
+  private static boolean anySourceDeclaration(
+      SourceMetadataScanner scanner, String simpleName) {
+    for (SourceMetadataScannerState.SourceFile file : scanner.files()) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (simpleName.equals(type.name())) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**

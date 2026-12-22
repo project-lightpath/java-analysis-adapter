@@ -2443,7 +2443,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "other/I.java",
         "package other;\n"
-            + "public sealed interface I permits Child {\n"
+            + "public sealed interface I permits p.Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
@@ -2483,7 +2483,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "other/I.java",
         "package other;\n"
-            + "public sealed interface I permits Child {\n"
+            + "public sealed interface I permits p.Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
@@ -2760,32 +2760,68 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17z (pin, the cyclic-implements probe — §34.7 3(c)): a
-   * same-CU cyclic implements/permits pair — the guard-less
-   * wrapper resolves a HIT and the cycle rejects downstream in
-   * cyclicPairWithOccurrence; the consult retains, never a
-   * StackOverflowError.
+   * Q17z (pin, the mutual permits/implements reference — the
+   * §34.7 3(c) guard-safety probe): a same-CU sealed interface
+   * permitting a prefix that implements it — LEGAL Java (the
+   * mutual reference is not a cycle: I does not extend Child).
+   * The consult resolves the mutual reference without a stack
+   * overflow (the inProgress guard bounds the recursion) and the
+   * non-sealed prefix with its admitting sealed superinterface
+   * clears. RESIDUAL (receipted, the implements-clause family on
+   * #264/FLPATH-5124): a TRUE cyclic implements pair (I extends
+   * Child, Child implements I) is javac-rejected; the implements
+   * consult does not run the cycle consult over implements edges
+   * — the same residual class as the inherited-member
+   * enumeration's implements residual.
    */
   @Test
-  void cyclicImplementsPairRetains()
+  void mutualPermitsImplementsReferenceClearsWithoutOverflow()
       throws IOException {
-    Path root = root("q17z-cyclic-implements");
+    Path root = root("q17z-mutual-reference");
     write(root, "p/Both.java",
         "package p;\n"
             + "public sealed interface I permits Child {\n"
             + "}\n"
-            + "public non-sealed class Child implements I, p.I {\n"
+            + "public non-sealed class Child implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
     WildcardBindingResolution.Adjudication adjudication =
-        seam("q17z-cyclic-implements", root);
+        seam("q17z-mutual-reference", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the mutual permits/implements reference is legal Java —"
+            + " the consult terminates (the inProgress guard bounds"
+            + " the recursion) and the admitting shape clears");
+  }
+
+  /**
+   * Q17ab (RED, thread 5020312307 — the blank-package dotted
+   * prefix): `import Outer.Inner.*` where Outer lives in the
+   * UNNAMED package — javac-invalid (JLS 7.5.1/7.5.3: the
+   * outermost declaring type must belong to a named package);
+   * the supplier consult retains (supplier-UNKNOWN), the verdict
+   * UNPROVABLE. Was: PROVEN_CANONICAL over the invalid import.
+   */
+  @Test
+  void blankPackageDottedImportPrefixRetains() throws IOException {
+    Path root = root("q17ab-blank-package-dotted");
+    write(root, "Outer.java",
+        "public class Outer {\n"
+            + "  public static class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import Outer.Inner.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17ab-blank-package-dotted", root);
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
-        "the cyclic implements consult retains — the guard-less"
-            + " wrapper hit flows into the cycle consult and"
-            + " rejects, never a stack overflow");
+        "a dotted on-demand import whose resolved type lives in the"
+            + " UNNAMED package is javac-invalid — the supplier"
+            + " retains, never a PROVEN over the invalid import");
   }
 }
