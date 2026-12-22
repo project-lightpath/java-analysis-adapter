@@ -307,7 +307,7 @@ final class PermitsIndexSiblingMigrationTest {
   void localAndMemberOfLocalSiblingsRejectStructurally() throws IOException {
     // The no-flip LOCAL controls: a sibling that IS a local class and
     // one nested INSIDE a local class (the containment chain) are both
-    // barred from extending a sealed class (JLS 8.7 / the r11-2
+    // barred from extending a sealed class (JLS 8.1.1.2 / the r11-2
     // receipt: "local classes must not extend sealed classes" — no
     // canonical name). The textual locallyEnclosed walk and the parsed
     // locallyEnclosed fact (self or an enclosing ClassTree is LOCAL —
