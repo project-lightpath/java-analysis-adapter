@@ -366,3 +366,16 @@ beans and emit — probe receipts at EVIDENCE).
   quartet and the seed-loop rule cells all green. Lane: 59 cells;
   gates green. Inline disposition with coverage map posted. Thread
   resolution left to the owner.
+- CodeRabbit incremental pass 6 / thread completion (PR #380): the
+  5012540575 thread carried TWO requirements; pass 4 had closed only
+  the first (candidate substitution before the gate, h64x/h64y). The
+  second — a fully resolved generic array written in the MEMBER
+  declared type (List<String>[] inside Repo<? super List<List<String>[]>)
+  hit the blanket isUnresolved gate and rejected solely for being a
+  GenericArrayType — closed red-first: h65f (false abstention 0-vs-1)
+  / h65g (component-mismatch control) RED, GREEN d045d8ba (rebased
+  onto the owner's main merge 955ab107) — lowerArgumentAccepts
+  dispatches a bound-side GenericArrayType through argumentCompatible
+  (structural GAT-pair and mixed-array compares; unresolved candidate
+  components still reject). Lane: 61 cells; gates green. Inline
+  disposition posted; single review triggered on the new head.
