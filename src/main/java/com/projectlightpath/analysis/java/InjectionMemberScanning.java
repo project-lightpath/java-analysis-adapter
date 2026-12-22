@@ -24,15 +24,6 @@ final class InjectionMemberScanning {
   private InjectionMemberScanning() {}
 
   /**
-   * #340 CR3 (thread 4981861813): the mint sites' per-marker Resource
-   * binding decision moved to MintArbitration
-   * ({@link MintArbitration#wildcardResourceAdmitted}) — computed FOR
-   * the Resource marker itself, independent of which marker admitted
-   * the point (the former row-derived helper lived here and dropped
-   * the default name whenever Inject or Autowired admitted first).
-   */
-
-  /**
    * #340 CR2 (thread 4981606948): whether the WILDCARD-admission
    * branch sees a CONSTRUCTOR-SHAPED member — its name equals the
    * innermost owner's simple name (the K119 identification cut —
@@ -51,6 +42,13 @@ final class InjectionMemberScanning {
    * strip the same way). Residual, receipted: a {@code $}-in-name
    * simple name mis-segments for both the old and new expression
    * (JLS-legal, the pre-existing K119 cut class, tracker #302).
+   *
+   * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
+   * Resource binding decision moved to MintArbitration
+   * ({@link MintArbitration#wildcardResourceAdmitted}) — computed FOR
+   * the Resource marker itself, independent of which marker admitted
+   * the point (the former row-derived helper lived here and dropped
+   * the default name whenever Inject or Autowired admitted first).
    */
   private static boolean wildcardAdmitsConstructorShape(
       boolean declared, String methodName, String owner) {

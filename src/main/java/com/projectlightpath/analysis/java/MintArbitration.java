@@ -272,10 +272,17 @@ final class MintArbitration {
    * method-block sites) that the reference tree's probe lacked — the
    * explicit conjunct (c) below re-consults the same
    * {@link InheritedMemberNames#inheritedMemberTypeNames} machinery
-   * the probe already applied, so it can never flip an admit that the
-   * probe passed. It stays as decline-idempotent defense-in-depth (a
-   * probe-arm scope drift cannot silently re-open the shadow) and is
-   * receipted here rather than deleted.
+   * the probe already applied, so THAT arm can never flip an admit
+   * the probe passed (decline-idempotent defense-in-depth, receipted
+   * here rather than deleted). OCR round 3 (finding 1) ADDED the
+   * owner-side direct-superinterface consult (JLS 8.1.5 — the probe
+   * has NO interface arm), which CAN flip an admit the probe passed:
+   * an in-scan resolved interface declaring the namesake member type
+   * provably wins the binding. OCR round 8 (finding 2): the
+   * owner-side consult is NOT fail-closed on unknown interfaces (a
+   * classpath-implements owner keeps its admits — the
+   * Serializable-everywhere shape); only RESOLVED in-scan interfaces
+   * contribute. The HOLDER-side arms keep the fail-closed veto.
    *
    * <p>UNICODE-ESCAPE FAIL-CLOSED (#357 rounds 5-7, threads 4993905309 /
    * 4993956518 / 4993985597; PLAN-302 (e)): Java translates
@@ -335,7 +342,7 @@ final class MintArbitration {
     if (InheritedMemberNames.inheritedMemberTypeNames(
             scanner, file, owner, true).contains(simpleName)
         || MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
-            scanner, file, file, owner, simpleName)) {
+            scanner, file, file, owner, simpleName, false)) {
       return false;
     }
     // (d) the same-package namesake in another SCANNED CU (the walk
@@ -369,8 +376,14 @@ final class MintArbitration {
     // (jakarta.inject.* + javax.inject.*) is the same ambiguity class
     // and is NOT caught here — receipted under the PLAN-302 :513-521
     // policy, out of the round-1 ask.
+    // OCR round 8 (finding 3): the memo key is the SORTED JOINED
+    // canonical set — collision-free for distinct sets (a hashCode
+    // key could silently cross-wire two consumers' verdicts, e.g.
+    // the jakarta+javax injection row vs a jakarta-only consult).
+    String supplierKey = canonicalFqns.stream().sorted()
+        .collect(java.util.stream.Collectors.joining("|"));
     if (MintArbitrationImportGuards.fileScoped(
-            scanner, file, simpleName, "supplier:" + canonicalFqns.hashCode(),
+            scanner, file, simpleName, "supplier:" + supplierKey,
             () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
                 scanner, file, simpleName, canonicalFqns))) {
       return false;

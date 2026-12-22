@@ -75,36 +75,26 @@ final class MintArbitrationSuppliers {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
       scannedPackages.add(candidate.packageName());
     }
-    for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
-      if (canonicalPackages.contains(imported)
-          || !scannedPackages.contains(imported)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-        // OCR round 2 (finding 6): compact units are skipped
-        // defensively (their members are never package-level types)
-        // — UNREACHABLE via a legal import today (a compact unit is
-        // unnamed-package only, and no import names the unnamed
-        // package), receipted in the thread reply.
-        if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-          continue;
-        }
-        // CodeRabbit round 7 (thread 5009133096): no primary-name
-        // pre-filter — publicTopLevelNamesakePresent scans EVERY
-        // top-level type of the file (a SECONDARY top-level type in
-        // the imported package escapes the simpleTypeName check).
-        if (candidate.packageName().equals(imported)
-            && publicTopLevelNamesakePresent(scanner, candidate, simpleName)) {
-          return true;
-        }
-      }
+    if (typeOnDemandSupplierPresent(
+            scanner, file, simpleName, canonicalPackages, scannedPackages)) {
+      return true;
     }
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {
       String holder = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));
-      if (MintArbitrationHolders.holderMemberTypeCanBind(scanner, file, holder, simpleName)) {
+      // OCR round 8 (finding 4): a SIMPLE holder spelling
+      // ({@code import static Holder.*;} bound by a single-type or
+      // on-demand import) is legal — resolve it CONTEXTUALLY like the
+      // single-static caller (JLS 6.5.5.1); an unresolvable spelling
+      // contributes nothing (the out-of-scan residual).
+      java.util.Optional<String> resolvedHolder =
+          scanner.resolveReferenceType(holder, file);
+      String matchName = resolvedHolder.isEmpty()
+          ? holder : resolvedHolder.orElseThrow();
+      if (MintArbitrationHolders.holderMemberTypeCanBind(
+              scanner, file, matchName, simpleName)) {
         return true;
       }
     }
@@ -146,7 +136,46 @@ final class MintArbitrationSuppliers {
     return false;
   }
 
-  /**
+    /**
+   * The TYPE-ON-DEMAND arm of conjunct (g) (the PMD-forced
+   * extraction): a non-canonical imported package carrying an
+   * in-scan PUBLIC top-level namesake supplies the simple name. The
+   * compact-skip and no-pre-filter receipts live inline.
+   */
+  private static boolean typeOnDemandSupplierPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName,
+      java.util.Set<String> canonicalPackages,
+      java.util.Set<String> scannedPackages) {
+    for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
+      if (canonicalPackages.contains(imported)
+          || !scannedPackages.contains(imported)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+        // OCR round 2 (finding 6): compact units are skipped
+        // defensively (their members are never package-level types)
+        // — UNREACHABLE via a legal import today (a compact unit is
+        // unnamed-package only, and no import names the unnamed
+        // package), receipted in the thread reply.
+        if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+          continue;
+        }
+        // CodeRabbit round 7 (thread 5009133096): no primary-name
+        // pre-filter — publicTopLevelNamesakePresent scans EVERY
+        // top-level type of the file (a SECONDARY top-level type in
+        // the imported package escapes the simpleTypeName check).
+        if (candidate.packageName().equals(imported)
+            && publicTopLevelNamesakePresent(scanner, candidate, simpleName)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+/**
    * #340 CR1 (thread 4980952609): whether one matched member TYPE is
    * accessible and static from the requesting compilation unit. The
    * modifier text sits BEFORE the declaration keyword

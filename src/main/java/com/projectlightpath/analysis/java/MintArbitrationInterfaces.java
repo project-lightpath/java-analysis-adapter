@@ -38,6 +38,26 @@ final class MintArbitrationInterfaces {
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
       String holder, String simpleName) {
+    return directSuperinterfaceMemberTypeBinds(
+        scanner, requestingFile, holderFile, holder, simpleName, true);
+  }
+
+  /**
+   * OCR round 8 (finding 2): the owner-side conjunct (c) consult
+   * passes {@code failClosedOnUnknown = false} — a requesting owner
+   * that implements a CLASSPATH interface (Serializable — everywhere
+   * in real code) must not be blanket-declined from the wildcard
+   * path; only RESOLVED in-scan interfaces contribute (their members
+   * provably win per JLS 8.1.5). The HOLDER-side arms keep the
+   * fail-closed veto (an unknown holder-side interface makes the
+   * IMPORT's binding unprovable — a different question).
+   */
+  static boolean directSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName,
+      boolean failClosedOnUnknown) {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.typeHeader(holderFile, holder));
     // OCR round 3 (finding 2): an INTERFACE holder declares its
@@ -66,62 +86,86 @@ final class MintArbitrationInterfaces {
     int end = permitsIndex >= 0 ? permitsIndex : header.length();
     for (String rawSpelling : SourceMetadataScanner.typeNames(
         header.substring(from, end))) {
-      // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
-      // on the interface (implements @Tag Markers) stays in the clause
-      // spelling and resolves to nothing — strip leading annotations
-      // (qualified names, balanced argument parentheses) first.
-      String spelling = stripLeadingTypeAnnotations(rawSpelling);
-      if (spelling.isEmpty()) {
-        continue;
-      }
-      // CodeRabbit round 7 (thread 5009133079): the holder's OWN
-      // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
-      // delegated resolver's same-package arm sees only primary type
-      // names, so a SECONDARY top-level interface in the holder's
-      // file would otherwise never resolve. SINGLE-LEVEL scope: the
-      // member check sees only types IMMEDIATELY owned by the
-      // same-unit interface — its own superinterface-inherited
-      // members are the receipted house residual (the multi-level
-      // chain residual, PLAN-302).
-      java.util.Optional<String> sameUnit =
-          sameCompilationUnitTopLevelName(holderFile, spelling);
-      if (sameUnit.isPresent()) {
-        String unitTypeName = sameUnit.orElseThrow();
-        if (MintArbitrationHolders.inheritedMemberDeclarationBinds(
-                scanner, requestingFile, holderFile, unitTypeName, simpleName)) {
-          return true;
-        }
-        continue;
-      }
-      java.util.Optional<String> interfaceTypeName =
-          scanner.resolveReferenceType(spelling, holderFile);
-      if (interfaceTypeName.isEmpty()) {
-        // CodeRabbit round 7 (thread 5009133079): an UNRESOLVABLE
-        // direct superinterface leaves the holder's inherited member
-        // types UNKNOWN — fail-closed: the wildcard admit declines
-        // (the unresolved-holder veto precedent). Receipted
-        // over-decline: the common implements-Serializable shape
-        // declines too — decline-direction, same class.
-        return true;
-      }
-      String typeName = interfaceTypeName.orElseThrow();
-      // Round 7 follow-through: the delegated resolver can succeed
-      // against the CLASSPATH (java.io.Serializable) while the
-      // selectedTypeFile walk sees only scanned files — a resolved
-      // but OUT-OF-SCAN interface still leaves the inherited members
-      // unknown: fail-closed veto (the same receipted over-decline).
-      java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
-          InheritedSuperclassResolution.selectedTypeFile(scanner, typeName);
-      if (interfaceFile.isEmpty()) {
-        return true;
-      }
-      if (MintArbitrationHolders.inheritedMemberDeclarationBinds(
-              scanner, requestingFile, interfaceFile.orElseThrow(),
-              typeName, simpleName)) {
-        return true;
+      java.util.Optional<Boolean> verdict = oneSuperinterfaceSpellingBinds(
+          scanner, requestingFile, holderFile, rawSpelling, simpleName,
+          failClosedOnUnknown);
+      if (verdict.isPresent()) {
+        return verdict.orElseThrow();
       }
     }
     return false;
+  }
+
+  /**
+   * One implements/extends-clause spelling's verdict: TRUE (the
+   * interface — or its unknown-ness, under the fail-closed flag —
+   * vetoes), FALSE (a RESOLVED in-scan interface whose member check
+   * declined — full knowledge, no veto), or EMPTY (skip: a blank
+   * spelling, or an unknown interface under the non-fail-closed
+   * owner-side consult). The per-spelling receipts live inline.
+   */
+  private static java.util.Optional<Boolean> oneSuperinterfaceSpellingBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String rawSpelling, String simpleName,
+      boolean failClosedOnUnknown) {
+    // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
+    // on the interface (implements @Tag Markers) stays in the clause
+    // spelling and resolves to nothing — strip leading annotations
+    // (qualified names, balanced argument parentheses) first.
+    String spelling = stripLeadingTypeAnnotations(rawSpelling);
+    if (spelling.isEmpty()) {
+      return java.util.Optional.empty();
+    }
+    // CodeRabbit round 7 (thread 5009133079): the holder's OWN
+    // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
+    // delegated resolver's same-package arm sees only primary type
+    // names, so a SECONDARY top-level interface in the holder's
+    // file would otherwise never resolve. SINGLE-LEVEL scope: the
+    // member check sees only types IMMEDIATELY owned by the
+    // same-unit interface — its own superinterface-inherited
+    // members are the receipted house residual (the multi-level
+    // chain residual, PLAN-302).
+    java.util.Optional<String> sameUnit =
+        sameCompilationUnitTopLevelName(holderFile, spelling);
+    if (sameUnit.isPresent()) {
+      String unitTypeName = sameUnit.orElseThrow();
+      return java.util.Optional.of(
+          MintArbitrationHolders.inheritedMemberDeclarationBinds(
+              scanner, requestingFile, holderFile, unitTypeName, simpleName));
+    }
+    java.util.Optional<String> interfaceTypeName =
+        scanner.resolveReferenceType(spelling, holderFile);
+    if (interfaceTypeName.isEmpty()) {
+      // CodeRabbit round 7 (thread 5009133079): an UNRESOLVABLE
+      // direct superinterface leaves the holder's inherited member
+      // types UNKNOWN — fail-closed: the wildcard admit declines
+      // (the unresolved-holder veto precedent). Receipted
+      // over-decline: the common implements-Serializable shape
+      // declines too — decline-direction, same class. The
+      // OWNER-side consult (round 8, finding 2) skips instead.
+      return failClosedOnUnknown
+          ? java.util.Optional.of(Boolean.TRUE)
+          : java.util.Optional.empty();
+    }
+    String typeName = interfaceTypeName.orElseThrow();
+    // Round 7 follow-through: the delegated resolver can succeed
+    // against the CLASSPATH (java.io.Serializable) while the
+    // selectedTypeFile walk sees only scanned files — a resolved
+    // but OUT-OF-SCAN interface still leaves the inherited members
+    // unknown: fail-closed veto (the same receipted over-decline).
+    java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
+        InheritedSuperclassResolution.selectedTypeFile(scanner, typeName);
+    if (interfaceFile.isEmpty()) {
+      return failClosedOnUnknown
+          ? java.util.Optional.of(Boolean.TRUE)
+          : java.util.Optional.empty();
+    }
+    return java.util.Optional.of(
+        MintArbitrationHolders.inheritedMemberDeclarationBinds(
+            scanner, requestingFile, interfaceFile.orElseThrow(),
+            typeName, simpleName));
   }
 
   /**
