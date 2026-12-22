@@ -195,10 +195,14 @@ Consumption discipline:
 
 ## 5. Item decomposition (PR-sliceable; the plan's own numbering is the split)
 
-1. **Index infrastructure** — the parse-only wrapper (mirroring
-   `AdvisoryJavacPartitioner`'s parse-only loop), per-unit/unit-error/per-tree
-   facts, JDK strategy per §8 R1. No behavior change yet (index built,
-   shadow-read, asserted against the text layer's answers).
+1. **Index infrastructure** — DONE (2026-12-21). The parse-only
+   `PermitsAstIndex` landed (RED `d1ffdcc2` 17 cells → GREEN `37e134dd` →
+   lint fix `f763aed2` → shadow-parity `42912742`, 21 cells total).
+   Gate receipts: `make adapter-test` BUILD SUCCESS (full suite, zero
+   failures, 08:37 under machine load; earlier post-GREEN run 06:07);
+   `make java-lint` PASS (no findings outside the reviewed baseline),
+   both under pinned Temurin 17.0.21.1+2. No behavior change: nothing
+   consumes the index yet.
 2. **Kind/name migration** — `extractTypeDeclarations`/`TYPE_DECLARATION`
    feeding `typeKindOfDeclaration` and the universe's kind readers; the
    text-layer state slot updated. Shadow-parity receipts before the swap.
