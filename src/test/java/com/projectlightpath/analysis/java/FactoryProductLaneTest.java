@@ -1004,4 +1004,40 @@ class FactoryProductLaneTest {
         onlyBinding(outcome.envelope()).path("injectionOwner").asText());
     assertEquals(0, outcome.run().getBeanCalls());
   }
+
+  /** H33e (DERIVED, CodeRabbit PR #384 thread 5021365244): a lambda
+   *  class can be a factory product's IDENTITY — Spring 5.3.31's
+   *  FactoryBeanRegistrySupport#getTypeForFactoryBean returns
+   *  getObjectType() UNCHECKED, so a definition-class FactoryBean's
+   *  getType can read a HotSpot lambda class; on the factory route the
+   *  ordinary path's $$Lambda check (the S2 h33d receipt) is never
+   *  reached, and the row would carry an unstable lambda identity. The
+   *  eager arm admits every other gate (the product is cached without
+   *  an edge), so ONLY the lambda-identity check abstains the row —
+   *  and a declared identity whose runtime product is a lambda KEEPS
+   *  its row (the h33d semantics, pinned by the S2 lane). */
+  @Test
+  void h33eLambdaFactoryProductIdentityAbstains() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .factoryBean("lambdaProduct", "demo.EagerLambdaFactory",
+            "demo.Repo$$Lambda$1", true)
+        .sources(
+            "package demo;\n"
+                + "class EagerLambdaFactory implements\n"
+                + "    org.springframework.beans.factory.SmartFactoryBean {\n"
+                + "  public Object getObject() { return null; }\n"
+                + "  public Class<?> getObjectType() { return Repo$$Lambda$1.class; }\n"
+                + "  public boolean isSingleton() { return true; }\n"
+                + "  public boolean isEagerInit() { return true; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "class Repo$$Lambda$1 {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(outcome.envelope(), "lambdaProduct").isEmpty(),
+        "a lambda class returned by getObjectType is never a candidate"
+            + " identity — HotSpot lambda names embed a runtime address and"
+            + " have no stable source spelling");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the abstention never probes getBean");
+  }
 }

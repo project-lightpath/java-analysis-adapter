@@ -87,9 +87,19 @@ final class FactoryProductRules {
         || !ContainerSurface.insideAppPackages(productType.getName(), packages)) {
       return null;
     }
-    if (rowIdentity != productType
-        && (ContainerSurface.isGeneratedName(rowIdentity.getName())
-            || !ContainerSurface.insideAppPackages(rowIdentity.getName(), packages))) {
+    // CodeRabbit PR #384 thread 5021365244: a lambda class can be a
+    // factory product's IDENTITY — Spring 5.3.31's getTypeForFactoryBean
+    // returns getObjectType() UNCHECKED, so the lambda check runs on
+    // rowIdentity OUTSIDE the equality guard (the factory route passes
+    // the SAME getType result as both classes). A declared identity
+    // whose runtime product is a lambda KEEPS its row (the S2 h33d
+    // receipt); the generated-name and package checks stay conditional
+    // on the classes differing.
+    if (rowIdentity.getName().contains("$$Lambda")
+        || (rowIdentity != productType
+            && (ContainerSurface.isGeneratedName(rowIdentity.getName())
+                || !ContainerSurface.insideAppPackages(rowIdentity.getName(),
+                    packages)))) {
       return null;
     }
     Object factoryInstance = ContainerSurface.invoke(factory,

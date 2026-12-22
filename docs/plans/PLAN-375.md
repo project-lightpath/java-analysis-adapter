@@ -460,3 +460,22 @@ candidates-empty assertion does not port and is NOT copied.
   bean twice) — FIXED behavior-identically (the key is computed once
   into a list both loops read; lane 27/27, full gates re-run); round 2
   = 0 findings, 0 open after waivers — gate OPEN, no waivers needed.
+- CodeRabbit round (PR #384): ONE Minor thread, 5021365244 — a lambda
+  class can become a factory row's identity (Spring 5.3.31's
+  getTypeForFactoryBean returns getObjectType() UNCHECKED; on the
+  factory route the ordinary path's $$Lambda check — the S2 h33d
+  receipt — is never reached, and the rowIdentity != productType guard
+  is skipped when both read the same getType result). Verified valid
+  against the code and the cited Spring source; fixed red-first:
+  h33eLambdaFactoryProductIdentityAbstains RED (the row EMITS with the
+  lambda identity, 1 failure observed) → GREEN (the lambda check on
+  rowIdentity OUTSIDE the equality guard, the bot's exact shape — a
+  declared identity whose runtime product is a lambda KEEPS its row,
+  the h33d semantics preserved; the generated-name/package checks stay
+  conditional). Sibling sweep clean: the producer route's rowIdentity
+  is always source-declared (javac cannot name a lambda class); the
+  supplier route's resolveSourceType fallback is covered by the same
+  check; candidateRow's only other caller (the ordinary path) already
+  checks; bindings emit no type identity and a lambda never enters
+  activeBeans. Lane 28/28; full gates green on the fix head
+  (adapter-test exit 0 — lanes 1+49+44+85+28 — java-lint exit 0).
