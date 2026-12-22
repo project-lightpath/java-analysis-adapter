@@ -292,3 +292,17 @@ beans and emit — probe receipts at EVIDENCE).
   code+test ~2.19k (matcher 836, lane 1388, BindingScanner 21
   comment-only, plan 231) — receipted overage: the five derived cells
   plus the OCR hardening comments.
+- CodeRabbit round (PR #380, head 02b45edc): ONE MAJOR thread
+  (5011872505 — producer-bound parameterized members could emit on the
+  runtime class while Spring's candidate check uses the DECLARED
+  return; a CONCRETE product made the pre-round unresolved-T receipt
+  incomplete). Verified valid, fixed red-first: RED (h51b fails
+  0-vs-1), GREEN d8d306ca (producer abstention guard reading
+  boundMergedDefinition's factory-method name; raw members and
+  component beans unchanged), h51 receipt corrected, sibling sweep
+  clean (no existing lane cell reaches the seam parameterized with a
+  producer bound). Gates on d8d306ca: adapter-test BUILD SUCCESS,
+  java-lint PASS. Inline disposition with per-requirement coverage
+  map: PR comment 7937739427. Residual: the guard abstains producer
+  parameterized bindings until PR2 (false abstention, safe direction).
+  Thread resolution left to the owner.
