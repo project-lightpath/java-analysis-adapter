@@ -27,8 +27,11 @@ final class MintArbitrationInterfaces {
    * interface members are implicitly public static, JLS §9). DIRECT
    * clauses only, one level — the AGENTS-documented house residual
    * (multi-level chains, the clause tail after the first name)
-   * stands; an UNRESOLVABLE interface contributes nothing (the
-   * open-world residual, same class as the extends arm's).
+   * stands. An UNRESOLVABLE interface, and a RESOLVED but
+   * OUT-OF-SCAN one (the classpath), both leave the inherited
+   * members UNKNOWN: fail-closed VETO — the same treatment the
+   * extends arm applies (OCR round 4, finding 1; the receipted
+   * over-decline covers the implements-Serializable shape).
    */
   static boolean directSuperinterfaceMemberTypeBinds(
       SourceMetadataScanner scanner,

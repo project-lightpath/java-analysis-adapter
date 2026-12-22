@@ -59,19 +59,10 @@ final class MintArbitrationHolders {
       if (!candidate.typeName().equals(holder)) {
         continue;
       }
-      boolean ownMemberTypeSeen = false;
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (!simpleName.equals(type.name())
-            || !(holder + "$" + simpleName)
-                .equals(scanner.typeContaining(candidate, type.start()))) {
-          continue;
-        }
-        ownMemberTypeSeen = true;
-        if (MintArbitrationSuppliers.staticImportableMemberType(
-            requestingFile, candidate, type)) {
-          return true;
-        }
+      OwnMemberOutcome ownOutcome = ownMemberBindOutcome(
+          scanner, requestingFile, candidate, holder, simpleName);
+      if (ownOutcome == OwnMemberOutcome.BINDS) {
+        return true;
       }
       // #340 CR1 (thread 4980952594): the inherited arm — a resolved
       // holder inheriting the member type from its (single-level)
@@ -94,8 +85,14 @@ final class MintArbitrationHolders {
       // name-set gate cannot see them, so the superinterface arm
       // runs independently (single-level, direct clauses only — the
       // AGENTS-documented house residual for deeper chains).
-      if (ownMemberTypeSeen) {
+      if (ownOutcome == OwnMemberOutcome.SEEN_NOT_BINDABLE) {
         return false;
+      }
+      // OCR round 4 (finding 1): the extends arm's fail-closed
+      // unknown-superclass veto (the helper's javadoc carries the
+      // receipts).
+      if (superclassUnknownToScan(scanner, candidate, holder)) {
+        return true;
       }
       if (InheritedMemberNames.inheritedMemberTypeNames(
               scanner, candidate, holder, true).contains(simpleName)
@@ -107,6 +104,65 @@ final class MintArbitrationHolders {
           scanner, requestingFile, candidate, holder, simpleName);
     }
     return false;
+  }
+
+  /** The own-member loop's tri-state (the PMD-forced extraction). */
+  private enum OwnMemberOutcome { BINDS, SEEN_NOT_BINDABLE, NONE }
+
+  /**
+   * The holder's OWN member-type outcome for the simple name: BINDS
+   * (a declaration passes staticImportableMemberType — the import
+   * binds it, veto), SEEN_NOT_BINDABLE (a declaration exists but
+   * fails the check — it HIDES any inherited namesake, JLS 8.1, and
+   * the import binds nothing), or NONE (no own declaration — the
+   * inherited arms run).
+   */
+  private static OwnMemberOutcome ownMemberBindOutcome(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile candidate,
+      String holder, String simpleName) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(candidate)) {
+      if (!simpleName.equals(type.name())
+          || !(holder + "$" + simpleName)
+              .equals(scanner.typeContaining(candidate, type.start()))) {
+        continue;
+      }
+      return MintArbitrationSuppliers.staticImportableMemberType(
+          requestingFile, candidate, type)
+              ? OwnMemberOutcome.BINDS
+              : OwnMemberOutcome.SEEN_NOT_BINDABLE;
+    }
+    return OwnMemberOutcome.NONE;
+  }
+
+/**
+   * OCR round 4 (finding 1): TRUE when the holder's SUPERCLASS is
+   * declared but UNRESOLVABLE or OUT-OF-SCAN — the inherited members
+   * are UNKNOWN, and the extends arm vetoes fail-closed (the same
+   * treatment the direct-superinterface arm applies: a legal import
+   * may bind an accessible static member type inherited from the
+   * unseen superclass; treating the holder as field-form would admit
+   * a provable shadow — a false DEFINITE). The clause read
+   * distinguishes "no superclass" (FALSE — nothing to see) from "a
+   * superclass that cannot be seen" (TRUE); the receipted
+   * over-decline covers the classpath-superclass shape (the
+   * Serializable precedent).
+   */
+  private static boolean superclassUnknownToScan(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder) {
+    if (InheritedSuperclassResolution
+            .firstSuperclassSpelling(holderFile, holder) == null) {
+      return false;
+    }
+    java.util.Optional<String> resolved = InheritedSuperclassResolution
+        .extendedSuperclass(scanner, holderFile, holder);
+    return resolved.isEmpty()
+        || InheritedSuperclassResolution
+            .selectedTypeFile(scanner, resolved.orElseThrow()).isEmpty();
   }
 
 /**

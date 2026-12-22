@@ -21002,4 +21002,52 @@ final class FrameworkEntrypointFactsTest {
         "the INTERFACE holder's extends-clause superinterface binds "
             + "the static import — DECLINE; facts: " + injections);
   }
+
+  /**
+   * K394 (OCR round 4, finding 1): a holder whose SUPERCLASS is
+   * unresolvable in-scan (the classpath shape) leaves the inherited
+   * members UNKNOWN — the extends arm now vetoes fail-closed, the
+   * same treatment the direct-superinterface arm applies. Pre-fix
+   * the holder was treated as field-form and the wildcard admit
+   * stood for an import that may bind an inherited member type — a
+   * false DEFINITE. The receipted over-decline covers the common
+   * classpath-superclass shape (decline-direction).
+   */
+  @Test
+  void k394UnresolvableSuperclassDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k394/src/main/java");
+    write(root, "demo/Widget394.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget394 { }
+        """);
+    write(root, "x/Holder394.java", """
+        package x;
+        public class Holder394 extends java.util.Observable {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host394.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder394.Inject;
+        \u0040ApplicationScoped
+        public class Host394 {
+          \u0040Inject Widget394 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host394#widget"))
+            .count(),
+        "the unresolvable superclass leaves the inherited members "
+            + "unknown — the fail-closed veto fires (the receipted "
+            + "over-decline); facts: " + injections);
+  }
 }

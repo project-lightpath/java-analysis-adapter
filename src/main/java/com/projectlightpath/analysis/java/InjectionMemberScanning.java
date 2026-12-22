@@ -294,16 +294,16 @@ final class InjectionMemberScanning {
             method.line(),
             method.start(),
             owner,
-             method.name(),
-             "method",
-             families.orElse(List.of()),
-             memberAbstention.present() ? memberAbstention
-                 : outcome.abstention(),
-             // #302 D1: the wildcard-admit mint's DEDICATED visibility
-             // marker (separate component from the qualifier decline).
-             wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
-                 : MintArbitration.injectionWildcardEvidence(
-                     owner, method.name(), parameters.size())));
+            method.name(),
+            "method",
+            families.orElse(List.of()),
+            memberAbstention.present() ? memberAbstention
+                : outcome.abstention(),
+            // #302 D1: the wildcard-admit mint's DEDICATED visibility
+            // marker (separate component from the qualifier decline).
+            wildcardRow.isEmpty() ? JavacAbstentionEvidence.NONE
+                : MintArbitration.injectionWildcardEvidence(
+                    owner, method.name(), parameters.size())));
       }
     }
     return result;
