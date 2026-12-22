@@ -60,6 +60,28 @@ final class FrameworkRouteValues {
       JavacAbstentionEvidence classAbstention,
       JavacAbstentionEvidence methodAbstention) {}
 
+  /**
+   * The RAW class annotation block (the fresh-eyes F1 fold,
+   * PLAN-321 round-17): {@link SourceMetadataScannerState.SourceFile
+   * #classAnnotationBlock()} returns the COMMENT-STRIPPED structural
+   * prefix, so a Unicode escape inside a comment — javac translates
+   * it BEFORE comment recognition and activates whatever follows —
+   * is invisible to every block-level predicate, and the
+   * comment-activated wrapper's argument enters the canonical
+   * occurrence scan as a bare annotation. The ladder consults run
+   * on THIS raw prefix instead: {@code stripComments} is
+   * LENGTH-PRESERVING, so {@code typeDeclarationStart} is a valid
+   * offset into the raw source and the range is identical. The
+   * canonical/mirror/gate consults keep the structural block (the
+   * #262 parity discipline); only the trust ladder and the
+   * ambiguity evidence see the raw text.
+   */
+  private static String rawClassBlock(
+      SourceMetadataScannerState.SourceFile file) {
+    return file.source().substring(0,
+        Math.min(file.typeDeclarationStart(), file.source().length()));
+  }
+
   /** Asks the class-level values questions once, flag-first. */
   static ClassValues classValues(
       SourceMetadataScanner scanner,
@@ -75,9 +97,10 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow pathRow =
           AnnotationSurfaceRegistry.row(
               AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path");
+      String rawBlock = rawClassBlock(file);
       List<String> classPathArguments = AnnotationSurfaceRegistry
           .surfaceOccurrenceArguments(
-              scanner, pathRow, file, file.typeName(), classBlock);
+              scanner, pathRow, file, file.typeName(), rawBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
               classMirrors, "Path", classPathArguments,
@@ -90,10 +113,12 @@ final class FrameworkRouteValues {
           // fallback; the marker below fires on UNPROVABLE — and,
           // since the round-5 fold, on the PROVEN-with-nested-leak
           // decline (the wrapper's value is never the site's).
+          // The round-17 F1 fold: the ladder consults take the RAW
+          // block (the comment-escape visibility, rawClassBlock).
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
-                  trustedOrDefault(pathRow, scanner, file, file.typeName(), classBlock,
-                      classPathArguments, null))),
+                  trustedOrDefault(pathRow, scanner, file, file.typeName(),
+                      rawBlock, classPathArguments, null))),
           SourceMetadataScanner.SUPPORTED_HTTP_METHODS,
           outcome.value().isPresent()
               ? routeAbstention(file.typeName(), outcome.mirrorUnattributed())
@@ -104,7 +129,7 @@ final class FrameworkRouteValues {
                   // type parameters are never in scope at a class
                   // header.
                   AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
-                      pathRow, scanner, file, file.typeName(), classBlock,
+                      pathRow, scanner, file, file.typeName(), rawBlock,
                       file.typeName(), null)));
     }
     JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =

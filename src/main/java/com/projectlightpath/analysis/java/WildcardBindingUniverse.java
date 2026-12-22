@@ -3136,13 +3136,17 @@ final class WildcardBindingUniverse {
     }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
-    // The prefix's admissible spellings: the simple name, the
-    // render (typeContaining), and their package-qualified forms —
-    // the name-level entry match mirrors permitsEntryMatches's
-    // discipline; the render-collision edge cases stay in the
-    // same-file machinery and are the supplier lane's receipted
-    // residual (a wrong-declaration namesake match abstains no
-    // further than the same-file consult does).
+    // The fresh-eyes round-17 finding 1 (the cross-package namesake
+    // FALSE ADMIT): a SIMPLE entry resolves in the SUPERCLASS's CU
+    // context, so it can denote the prefix only when both share a
+    // package — a simple `permits Child` in other.Base never
+    // denotes p.Child (javac would require the qualified spelling
+    // or an import in Base's CU; the import shape is RECEIPTED
+    // over-declined: the fail-closed retain, never the fabricated
+    // clear). Qualified entries must equal the prefix's qualified
+    // spellings EXACTLY. The same-file machinery's
+    // declaration-identity coverage does not extend here; this arm
+    // is name-level only, and every unprovable admission RETAINS.
     String prefixSimple = prefixType.declaredName()
         .substring(Math.max(prefixType.declaredName().lastIndexOf('$'),
             prefixType.declaredName().lastIndexOf('.')) + 1);
@@ -3152,8 +3156,11 @@ final class WildcardBindingUniverse {
     String qualifiedRender = pkg.isBlank() ? render : pkg + "." + render;
     String qualifiedSimple = pkg.isBlank() ? prefixSimple
         : pkg + "." + prefixSimple;
+    boolean samePackage = pkg.equals(
+        resolved.file().packageName());
     return permitted.stream().anyMatch(entry ->
-        entry.equals(prefixSimple) || entry.equals(render)
+        (samePackage
+                && (entry.equals(prefixSimple) || entry.equals(render)))
             || entry.equals(qualifiedSimple)
             || entry.equals(qualifiedRender));
   }
@@ -3166,14 +3173,15 @@ final class WildcardBindingUniverse {
    * {@code non - sealed} space form is javac-rejected source (the
    * same registered #264 residual class).
    */
+  private static final java.util.regex.Pattern NON_SEALED_WORD =
+      java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
+              + "(?![\\p{javaJavaIdentifierPart}])");
+
   static boolean declaresNonSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     String prefix = commentStrippedPrefix(file, declarationStart);
-    java.util.regex.Pattern word =
-        java.util.regex.Pattern.compile(
-            "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
-                + "(?![\\p{javaJavaIdentifierPart}])");
-    return word.matcher(prefix).find();
+    return NON_SEALED_WORD.matcher(prefix).find();
   }
 
   /**

@@ -2147,7 +2147,7 @@ final class WildcardOnDemandSupplierRungTest {
     Path root = root("q17-same-cu-permits");
     write(root, "p/Both.java",
         "package p;\n"
-            + "public sealed class Base {\n"
+            + "sealed class Base {\n"
             + "}\n"
             + "public final class Child extends Base {\n"
             + "}\n");
@@ -2320,5 +2320,75 @@ final class WildcardOnDemandSupplierRungTest {
         "R17-4/A3(ii): non-sealed with no extends clause is"
             + " error-typed — the modifier check fails closed even"
             + " past the extendsIndex < 0 clear");
+  }
+
+  /**
+   * Q17n (pin, the fresh-eyes cross-package namesake finding): a
+   * sealed other.Base whose permits clause lists the SIMPLE name
+   * {@code Child} (denoting other.Child in Base's CU), while a
+   * DIFFERENT p.Child in another package extends Base — javac
+   * rejects p.Child ("not a permitted subtype"). The simple entry
+   * can never denote a CROSS-PACKAGE subclass (javac resolves it
+   * in the SUPERCLASS's CU context), so the tightened cross-file
+   * match retains — never a PROVEN over the unpermitted edge (the
+   * fabrication direction the pre-tightening match admitted).
+   */
+  @Test
+  void crossPackageNamesakePermitsEntryRetains() throws IOException {
+    Path root = root("q17-namesake-permits");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-namesake-permits", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the simple permits entry denotes other.Child, never the"
+            + " cross-package p.Child — the unpermitted edge"
+            + " retains, never a PROVEN over it");
+  }
+
+  /**
+   * Q17o (pin, the fresh-eyes fails-open finding): a MULTI-NAME
+   * extends clause on a CLASS ({@code extends Base, Face} — javac
+   * "'{' expected") behind a DIRECT member — the direct-member
+   * validator fails CLOSED on the unparseable/multi-name clause,
+   * matching the inherited arm's discipline, never a clear.
+   */
+  @Test
+  void multiNameExtendsBehindDirectMemberRetains() throws IOException {
+    Path root = root("q17-multi-name-extends");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base, Face {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n"
+            + "interface Face {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-multi-name-extends", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the multi-name extends clause is error-typed — the"
+            + " direct-member validator fails CLOSED, matching the"
+            + " inherited arm's discipline");
   }
 }

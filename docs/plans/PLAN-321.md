@@ -4044,6 +4044,95 @@ pushed hash complete the receipt):
 - Full local suite: 335 tests, zero failures (serial default
   lane, 2026-12-22 09:30).
 
+### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
+
+Three parallel area reviews (conformance, finding-grounded
+fresh-eyes, risk lenses — javac ground truth probed fresh) and
+the fix batches they drove:
+
+A9 (THE F1 ROOT-CAUSE CHAIN — three layers the GREEN missed, all
+closed and pinned):
+1. RAW CLASS BLOCK: classAnnotationBlock() returns the
+   COMMENT-STRIPPED structural prefix, so the comment-activated
+   wrapper was invisible to every block-level predicate and the
+   bot's exact F1 fixture minted /leak beside /api.
+   stripComments is LENGTH-PRESERVING, so typeDeclarationStart is
+   a valid raw offset — FrameworkRouteValues.rawClassBlock feeds
+   the ladder consults the raw prefix (the canonical/mirror/gate
+   consults keep the structural block, the #262 parity
+   discipline). Pinned by 6u-b (the bot's exact fixture: routes
+   now EMPTY) and the probe (was: /leak + /api both minted).
+2. VERDICT-GATE HOIST: the sentinel sat AFTER the PROVEN gate in
+   ladderTrustedArguments — non-PROVEN adjudications fell through
+   the NULL contract to the untrusted canonical arguments (the
+   explicit-lane /leak mint). Both the sentinel AND the in-literal
+   second view hoisted ABOVE the verdict gate: the decline
+   (EMPTY) holds under every verdict; the null contract survives
+   only for the NESTED-wrapper branch (its canonical fallback is
+   value-equivalent — cell 6o's pin, unchanged).
+3. EVIDENCE HOIST: ladderAmbiguityEvidence's escaped branch sat
+   under the PROVEN gate — the declined row carried no unicode
+   reason under non-PROVEN verdicts. Hoisted to the method top:
+   the unicode reason rides under EVERY verdict with the
+   adjudication's own reasons merged (deduplicated). The
+   NESTED-only branch keeps the R10-1 wildcard-bound gate (6o).
+
+A10 (THE R10-1 RECEIPT RETIRED FOR THE ESCAPE CLASS): the round-10
+"explicit rows decline unobservably (value-equivalent fallback)"
+receipt does not survive A9 — the canonical fallback is
+UNTRUSTWORTHY whenever the comment-aware view carries an escape.
+Explicit rows now decline VISIBLY (fail-closed + seam evidence;
+6q-g rewritten). The receipt still holds for the NESTED-wrapper
+class (6o, untouched).
+
+A11 (the fresh-eyes fixtures): Q17h's same-CU fixture had two
+public top-levels (javac "should be declared in a file named" —
+Base made package-private, same-package access legal); 6q-d's
+text block was same-line (javac "illegal text block open
+delimiter" — content moved to the next line); 6z's javadoc
+claimed a legal shape (javac "illegal character: '\'" — the
+receipt class corrected to the backslash-u lookalike over-decline);
+the seam discriminator added to 6v/6w/6x/6y (isEmpty alone is
+empirically pins-nothing); a raw backslash-u in a javadoc
+("\\u-lookalike") tripped javac's comment escape processing — the
+round-12 lesson relearned AGAIN.
+
+A12 (residuals, receipted):
+- METHOD-BLOCK comment escapes stay invisible (the method
+  annotation block is comment-stripped; the raw threading needs
+  offset plumbing) — the #264 text-seam migration item, same
+  class as the header-window reader.
+- The MEDIA-ROW manifestation (area-ii finding 4): a wildcard-
+  bound @Consumes/@Produces value with an in-literal escape
+  declines to empty and the class value applies as the override
+  — marker-attached, the A8-consistent manifestation; unpinned
+  (the media matrix harness is the #262 family), flagged for the
+  owner in the PR note.
+- The A6 direction flip is stated honestly: extends Thread with
+  a DIRECT member clears while member-free retains (the
+  direct-member path's pre-fix behavior preserved, the inherited
+  arm's fail-closed unchanged).
+- The explicit-permits-entry-in-superclass-CU import shape
+  (cross-package subclass denotable by a simple entry through an
+  import in the superclass's CU) is over-declined by the
+  same-package simple-match rule — the fail-closed direction.
+- The probe drops vs §33.1/§33.2/§33.6 (uppercase hex, \\u+non-
+  hex, the supplier kind-gate direct-member cell, the char-
+  literal-in-value substitution) — covered by the pattern or the
+  existing R15-4 cells; receipted as plan drift.
+
+A13 (the conformance review's named-sibling fix): the T-5 kind
+gate's DIRECT-MEMBER arm (Suppliers single-static lane, the
+round-1 review's :127-157 mirror) now runs
+directMemberEdgeValid before the TYPE mint (was: only
+prefixHierarchyKindResolving gated). The cross-file permits
+namesake FALSE ADMIT closed: simple/render entries match only
+SAME-PACKAGE prefixes (Q17n); qualified entries must equal the
+qualified spellings exactly. directMemberEdgeValid fails CLOSED
+on unparseable/multi-name extends clauses (Q17o), matching the
+inherited arm's discipline. declaresNonSealed hoisted to a
+static final Pattern (the hot-consult perf nit).
+
 ### 33.13 The coverage map (coderabbit-review-loop skill, requirement | location | probe/evidence | observed result)
 
 Columns: requirement | code location | probe or evidence |

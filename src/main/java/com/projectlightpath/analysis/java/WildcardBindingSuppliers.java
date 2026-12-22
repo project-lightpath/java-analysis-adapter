@@ -133,6 +133,19 @@ final class WildcardBindingSuppliers {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     if (memberTypes.size() == 1) {
+      // The CodeRabbit round-17 R17-2/3/4 sibling-sweep fold
+      // (PLAN-321 §33.2, the T-5 kind gate's DIRECT-MEMBER arm —
+      // the round-1 review's :127-157 mirror): the immediate-edge
+      // validation runs BEFORE the TYPE mint — an error-typed
+      // hierarchy edge (final, cyclic, kind-incompatible,
+      // unpermitted-sealed, non-sealed-over-ordinary) answers
+      // UNKNOWN, never a DEFINITE TYPE minted over the illegal
+      // hierarchy. The A6 binary-superclass exemption and the
+      // A3(ii) no-extends modifier check ride the same helper the
+      // supplier lanes use.
+      if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
+        return KindDecision.of(StaticImportKind.UNKNOWN);
+      }
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
       if (importableToImporter(prefixType.file(), member, importerPackage)
           && staticEligible(prefixType.file(), member)) {
@@ -1710,7 +1723,7 @@ final class WildcardBindingSuppliers {
    * ({@code p.Holder} importing {@code static p.Holder.*} and
    * extending {@code other.Base}) recurse to StackOverflowError —
    * the (b') stage is what made that cycle reachable (the
-   * pre-T-6 interim abstained at the dot-check).
+   * pre-T-6 interim abstained at the dot-check). The round-17 fold adds a SECOND consumer of the same set: the directMemberEdgeValid superclass resolution on the direct-member path — the null-normalized set threads BOTH consults, keeping the single-set guard contract.
    */
   static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
@@ -1890,12 +1903,18 @@ final class WildcardBindingSuppliers {
     }
     int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
     if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return true;
+      // The fresh-eyes round-17 finding 3: the unparseable clause
+      // RETAINS (fail-closed), matching the inherited arm's
+      // discipline — never a clear over an unreadable hierarchy.
+      return false;
     }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     if (names.isEmpty() || names.size() > 1) {
-      return true;
+      // Multi-name extends on a CLASS is error-typed ("'{'
+      // expected") and the empty slice is never a clear — both
+      // RETAIN, matching the inherited arm's discipline.
+      return false;
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,

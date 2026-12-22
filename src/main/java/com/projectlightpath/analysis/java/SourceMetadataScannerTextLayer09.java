@@ -150,8 +150,15 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * VISIBLE — javac translates it before comment recognition, so
    * a {@code \u000a} in a {@code //} comment is real syntax signal
    * (the comment ENDS at the translated newline and whatever
-   * follows becomes active code); a same-file comment escape is
-   * over-declined with the R15-1 grammar-neutral receipt.
+   * follows becomes active code). RECEIPTED over-declines, both
+   * classes: (a) a GRAMMAR-NEUTRAL escape in a BLOCK comment, or
+   * a non-newline escape in a line comment, declines although it
+   * cannot reshape syntax (the R15-1 grammar-neutral receipt);
+   * (b) the sentinel scans the WHOLE RAW BLOCK of every row — an
+   * escape anywhere in the block declines the row — and on
+   * EXPLICITLY-IMPORTED rows the decline is silent (no marker per
+   * the R10-1 gate) but value-equivalent through the canonical
+   * fallback (the R10-1 unobservable-decline receipt, cell 6q-g).
    * DELIBERATE over-decline (receipted): a grammar-neutral legal
    * escape (an escaped letter in an identifier) also declines —
    * the fail-closed direction per the adapter doctrine.

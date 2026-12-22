@@ -103,6 +103,31 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       SourceMetadataScannerState.MethodInfo method) {
+    // The fresh-eyes F1/6q-h fold: the comment-aware sentinel runs
+    // FIRST, ABOVE THE VERDICT GATE — a comment escape makes the
+    // whole block's TEXTUAL parse untrustworthy (javac translates
+    // the escape before comment recognition; the canonical
+    // occurrence scan ran on the stripped view and may collect the
+    // comment-activated wrapper's argument as a bare annotation),
+    // so the trusted extraction declines (EMPTY list) under EVERY
+    // verdict and the null-contract canonical fallback is never
+    // reached with the wrapper's argument in it. The NESTED-wrapper
+    // check below keeps its post-verdict position (its canonical
+    // fallback is value-equivalent — the wrapper value is masked
+    // from the canonical scan, cell 6o's pin).
+    if (SourceMetadataScannerTextLayer09
+        .containsUnicodeEscapedAnnotationHead(rawBlock)) {
+      return List.of();
+    }
+    // The fresh-eyes 6q-i fold: the in-literal second view is ALSO
+    // hoisted above the verdict gate — a non-PROVEN adjudication
+    // must not fall through to the null contract with an escaped
+    // VALUE in the canonical arguments (the raw spelling would
+    // re-mint); the A7 wildcard-bound guard keeps the explicit
+    // lane's rows flowing (cell 6q-f).
+    if (inLiteralEscapeInRowValues(row, file, rawBlock)) {
+      return List.of();
+    }
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
         row, scanner, file, owner, rawBlock, method);
     if (adjudication.verdict() != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
@@ -124,35 +149,10 @@ final class AnnotationSurfaceWildcard {
         AnnotationSurfaceRegistry.canonicalSet(row))) {
       return null;
     }
-    // The CodeRabbit round-13 R13-1 fold (thread 5009206388),
-    // widened by the round-15 R15-1 fold (thread 5009969255,
-    // PLAN-321 §31.1): ANY UNICODE ESCAPE in the masked view —
-    // JLS 3.2/3.3 translate escapes BEFORE tokenization, so an
-    // escaped parenthesis, space, or name character reads as
-    // syntax at javac the text layer cannot see; the row declines
-    // whole and the marker rides the evidence seam with the
-    // unicode_escaped_annotation_head reason (the name is
-    // historical — it covers every escape, head or not).
-    if (SourceMetadataScannerTextLayer09
-        .containsUnicodeEscapedAnnotationHead(rawBlock)) {
-      return null;
-    }
-    // The CodeRabbit round-17 R17-6 fold (thread 5011238109,
-    // PLAN-321 §33.6/§33.11 A4+A7+A8): an escape INSIDE an
-    // annotation VALUE — the SECOND view, scoped to each
-    // row-typed occurrence's argument text (never the whole
-    // block), gated on the WILDCARD-BOUND condition (the R10-1
-    // import-set predicate: an explicitly-imported row keeps
-    // today's behavior, no new decline). javac translates the
-    // escape inside the literal, so the trusted extraction
-    // declines with an EMPTY list — never null, so the textual
-    // fallback cannot re-mint the raw spelling javac would not
-    // read; the abstention marker and unicode reason ride the
-    // evidence seam (the A8 observability fold), and the class
-    // path carries the fact.
-    if (inLiteralEscapeInRowValues(row, file, rawBlock)) {
-      return List.of();
-    }
+    // The CodeRabbit round-13 R13-1 / round-15 R15-1 folds: the
+    // ANY-ESCAPE sentinel and the round-17 in-literal second view
+    // moved ABOVE the verdict gate (the F1/6q-i folds at the
+    // method head) — nothing remains here.
     List<String> result = new ArrayList<>();
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
@@ -235,55 +235,58 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScannerState.MethodInfo method) {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
         row, scanner, file, owner, rawBlock, method);
-    if (adjudication.verdict() != WildcardBindingResolution.Verdict.UNPROVABLE) {
-      // The round-5 F-cr5-3 exception: a PROVEN binding with a
-      // wildcard-bound occurrence nested inside a wrapper's value
-      // declines WITH the marker (the wrapper's value is never the
-      // site's metadata — the pre-T-6 behavior restored, thread
-      // 4995032534); the reason is fact-level visibility through
-      // the same javacRouteAbstentionDiagnostics slot.
-      // The round-10 R10-1 fold (thread 5004770223): the
-      // WILDCARD-BOUND condition — a PROVEN binding through an
-      // EXPLICIT single-type import (JLS 6.4.1) is definite, and
-      // the wildcard-ambiguity label never fires over it; the
-      // effective single-static TYPE import never coexists with
-      // PROVEN here (the P-k1a SHADOWED invariant — namesakeOrArmVerdict
-      // answers SHADOWED whenever one is present), so no static
-      // consult is needed.
-    if (adjudication.verdict()
-            == WildcardBindingResolution.Verdict.PROVEN_CANONICAL
-          && WildcardBindingResolution.singleTypeImportFqns(
-              file, row.simpleName()).isEmpty()) {
-      // The round-13 R13-1 / round-15 R15-1 folds: the nested
-      // wrapper predicate OR the widened ANY-ESCAPE sentinel —
-      // one evaluation of each (the escaped reason-selection
-      // reuses the locals, never a second text-layer scan; the
-      // round-15 OCR fold). The R10-1 wildcard-bound gate above
-      // still applies (the explicit-import PROVEN declines the
-      // trust, no marker — the receipted invariant).
-      boolean nested = SourceMetadataScanner
-          .simpleOccurrenceNestedInWrapperValue(
-              rawBlock, row.simpleName(),
-              AnnotationSurfaceRegistry.canonicalSet(row));
-      boolean escaped = !nested
-          && (SourceMetadataScannerTextLayer09
-                  .containsUnicodeEscapedAnnotationHead(rawBlock)
-              || inLiteralEscapeInRowValues(row, file, rawBlock));
-      if (nested || escaped) {
-        return new JavacAbstentionEvidence(
-            markerCode(row.kind()), memberIdentity,
-            escaped
-                ? List.of("unicode_escaped_annotation_head:"
-                    + row.simpleName())
-                : List.of("nested_wrapper_value_occurrence:"
-                    + row.simpleName()));
+    // The F1 fold's visibility twin (the fresh-eyes 6q-g finding):
+    // when the comment-aware sentinel or the in-literal second
+    // view declines the value (ladderTrustedArguments returns
+    // empty under EVERY verdict — both checks hoisted above its
+    // verdict gate), the evidence carries the unicode reason under
+    // EVERY verdict too — the abstention must be visible whether
+    // the binding itself proved or abstained; the adjudication's
+    // own reasons ride alongside (deduplicated).
+    boolean nested = SourceMetadataScanner
+        .simpleOccurrenceNestedInWrapperValue(
+            rawBlock, row.simpleName(),
+            AnnotationSurfaceRegistry.canonicalSet(row));
+    boolean blockEscaped = SourceMetadataScannerTextLayer09
+        .containsUnicodeEscapedAnnotationHead(rawBlock);
+    boolean escaped = !nested
+        && (blockEscaped
+            || inLiteralEscapeInRowValues(row, file, rawBlock));
+    if (escaped) {
+      List<String> reasons = new ArrayList<>(
+          List.of("unicode_escaped_annotation_head:" + row.simpleName()));
+      for (String reason : adjudication.reasons()) {
+        if (!reasons.contains(reason)) {
+          reasons.add(reason);
+        }
       }
+      return new JavacAbstentionEvidence(
+          markerCode(row.kind()), memberIdentity, reasons);
+    }
+    if (adjudication.verdict()
+        == WildcardBindingResolution.Verdict.UNPROVABLE) {
+      return new JavacAbstentionEvidence(
+          markerCode(row.kind()), memberIdentity, adjudication.reasons());
+    }
+    if (adjudication.verdict()
+        != WildcardBindingResolution.Verdict.PROVEN_CANONICAL) {
       return JavacAbstentionEvidence.NONE;
     }
-      return JavacAbstentionEvidence.NONE;
+    // The round-5 F-cr5-3 exception (thread 4995032534) + the
+    // round-10 R10-1 fold (thread 5004770223): the NESTED-only
+    // branch keeps the WILDCARD-BOUND gate — an explicit-import
+    // PROVEN's canonical fallback is value-equivalent (the wrapper
+    // value is masked from the canonical scan) and the label never
+    // fires over it (cell 6o).
+    if (nested
+        && WildcardBindingResolution.singleTypeImportFqns(
+            file, row.simpleName()).isEmpty()) {
+      return new JavacAbstentionEvidence(
+          markerCode(row.kind()), memberIdentity,
+          List.of("nested_wrapper_value_occurrence:"
+              + row.simpleName()));
     }
-    return new JavacAbstentionEvidence(
-        markerCode(row.kind()), memberIdentity, adjudication.reasons());
+    return JavacAbstentionEvidence.NONE;
   }
 
   /**
