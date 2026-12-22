@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.source.tree.Tree;
@@ -283,5 +284,53 @@ class PermitsTypeDeclarationsTest {
         PermitsTypeDeclarations.of(raw, masked, false));
     assertEquals(List.of(type("enum", "E", 0, 31)),
         PermitsTypeDeclarations.of(raw, masked, false));
+  }
+
+  // ------------------------------------------------------------------
+  // item 3 plumbing: the authority view the universe helpers read
+  // ------------------------------------------------------------------
+
+  @Test
+  void authorityExposesFactsKeyedByDeclarationStart() {
+    // The universe's permits-boundary helpers look a declaration's
+    // parsed facts up by the SAME start the TypeInfo list carries, so
+    // every helper's (file, type) pair resolves to its TypeFacts without
+    // re-slicing text.
+    String raw = "sealed interface I permits A, B { }";
+    String masked = masked(raw);
+    PermitsTypeDeclarations.Authority authority =
+        PermitsTypeDeclarations.authority(raw, masked, false);
+    assertTrue(authority.indexUsed());
+    int start = authority.declarations().get(0).start();
+    assertEquals("I", authority.factsByStart().get(start).simpleName());
+    assertTrue(authority.factsByStart().get(start).sealed());
+    assertEquals(2,
+        authority.factsByStart().get(start).permits().size());
+  }
+
+  @Test
+  void authorityMarksFallbackWithNoFacts() {
+    // The fail-closed channels (parseFailed, implicitClass, containment
+    // guard) serve the TEXT list and expose NO facts: the universe's
+    // index reads must fall back to the textual path for those files,
+    // never read facts that were not made authoritative.
+    String masked = masked("class A { } class B { }");
+    PermitsAstIndex.TypeFacts onlyB = new PermitsAstIndex.TypeFacts(
+        Tree.Kind.CLASS, "B", "B", PermitsAstIndex.Nesting.TOP_LEVEL,
+        Set.of(), false, false, null, List.of(), List.of(),
+        new PermitsAstIndex.Span(12, 23), 0, -1, 23);
+    PermitsTypeDeclarations.Authority guardFallback =
+        PermitsTypeDeclarations.authorityOrText(
+            new PermitsAstIndex.UnitFacts(List.of(onlyB), false),
+            masked, false);
+    assertFalse(guardFallback.indexUsed());
+    assertTrue(guardFallback.factsByStart().isEmpty());
+    assertEquals(2, guardFallback.declarations().size());
+    String compactMasked = masked("void main() { class L { } }");
+    PermitsTypeDeclarations.Authority implicit =
+        PermitsTypeDeclarations.authority(
+            "void main() { class L { } }", compactMasked, true);
+    assertFalse(implicit.indexUsed());
+    assertTrue(implicit.factsByStart().isEmpty());
   }
 }

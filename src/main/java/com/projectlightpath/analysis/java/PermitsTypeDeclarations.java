@@ -46,7 +46,35 @@ import java.util.List;
  */
 final class PermitsTypeDeclarations {
 
+  /**
+   * The per-file AUTHORITY VIEW (item 3): the declaration list actually
+   * served, whether the index was made authoritative, and the parsed
+   * facts keyed by the declaration start the {@code TypeInfo}s carry —
+   * the universe's permits-boundary helpers resolve a declaration's
+   * facts without re-slicing text. Fallback channels (parseFailed,
+   * implicitClass, containment guard) serve the text list and expose NO
+   * facts: the helpers' index reads must fall back to their textual
+   * path for those files (the R3 discipline).
+   */
+  record Authority(
+      List<SourceMetadataScannerState.TypeInfo> declarations,
+      boolean indexUsed,
+      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {}
+
   private PermitsTypeDeclarations() {}
+
+  /** The authority view for one file (parse + rule in one pass). */
+  static Authority authority(
+      String rawSource, String maskedSource, boolean implicitClass) {
+    throw new UnsupportedOperationException("RED_368_3");
+  }
+
+  /** The authority rule over pre-parsed facts (the test seam). */
+  static Authority authorityOrText(
+      PermitsAstIndex.UnitFacts facts, String maskedSource,
+      boolean implicitClass) {
+    throw new UnsupportedOperationException("RED_368_3");
+  }
 
   /**
    * The declaration list for one file: the index list when the
