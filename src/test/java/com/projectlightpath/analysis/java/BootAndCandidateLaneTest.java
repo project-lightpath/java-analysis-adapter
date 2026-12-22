@@ -512,7 +512,7 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic class StripeGateway implements Gateway {}\n",
             "package demo;\n"
                 + "public class Config {\n"
-                + "  public static Gateway gateway() { return new StripeGateway(); }\n"
+                + "  public Gateway gateway() { return new StripeGateway(); }\n"
                 + "}\n")
         .appPackages("demo"));
     JsonNode row = candidateRow(envelope, "gateway");
@@ -587,7 +587,7 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic class StripeGateway implements vendor.Gateway {}\n",
             "package demo;\n"
                 + "public class Config {\n"
-                + "  public static vendor.Gateway gateway() { return new StripeGateway(); }\n"
+                + "  public vendor.Gateway gateway() { return new StripeGateway(); }\n"
                 + "}\n")
         .appPackages("demo"));
     assertTrue(candidateRows(envelope, "gateway").isEmpty(),
@@ -777,7 +777,7 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic class Maker$$Lambda$3 {}\n",
             "package demo;\n"
                 + "public class Config {\n"
-                + "  public static Maker maker() { return null; }\n"
+                + "  public Maker maker() { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
     assertTrue(candidateRows(envelope, "runner").isEmpty(),
@@ -807,7 +807,7 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic class StripeGateway {}\n",
             "package demo;\n"
                 + "public class Config {\n"
-                + "  public static <T extends vendor.Gateway> T gateway() { return null; }\n"
+                + "  public <T extends vendor.Gateway> T gateway() { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
     assertTrue(candidateRows(envelope, "gateway").isEmpty(),

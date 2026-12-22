@@ -294,6 +294,14 @@ final class CandidateScanner {
       // class stays the fallback identity.
       return null;
     }
+    // CodeRabbit thread 5010180246: Spring 5.3.31 filters factory-method
+    // candidates by static/instance mode (ConstructorResolver:
+    // Modifier.isStatic == isStatic) — the mode is derived from the
+    // definition's own shape: factoryBeanName null means the STATIC arm
+    // (the definition class holds a static method), non-null means the
+    // INSTANCE arm. An unrelated overload of the OTHER mode never feeds
+    // the disagreement check.
+    boolean staticProducer = factoryBean == null;
     try {
       Type agreed = null;
       // CodeRabbit thread 5009467010: Spring 5.3.31 discovers @Bean methods
@@ -314,7 +322,8 @@ final class CandidateScanner {
           && current != Object.class; current = current.getSuperclass()) {
         for (Method method : current.getDeclaredMethods()) {
           if (method.getName().equals(factoryMethod)
-              && !method.isBridge() && !method.isSynthetic()) {
+              && !method.isBridge() && !method.isSynthetic()
+              && (Modifier.isStatic(method.getModifiers()) == staticProducer)) {
             String signature = signatureKey(method);
             if (!mostSpecific.containsKey(signature)) {
               mostSpecific.put(signature, method);
@@ -323,16 +332,20 @@ final class CandidateScanner {
         }
       }
       List<Method> candidates = new ArrayList<>(mostSpecific.values());
-      if (candidates.isEmpty()) {
-        // Interface DEFAULT declarations (public inherited): the declared
-        // walk above covers classes only, so getMethods() remains the
-        // fallback for default methods — bridge/synthetic excluded here too.
-        for (Method method : declaringClass.getMethods()) {
-          if (method.getName().equals(factoryMethod)
-              && method.getDeclaringClass() != Object.class
-              && !method.isBridge() && !method.isSynthetic()) {
-            candidates.add(method);
-          }
+      // CodeRabbit thread 5010180251: interface DEFAULT declarations join
+      // the comparison alongside class declarations — a class overload
+      // with a DIFFERENT signature no longer hides a disagreeing default,
+      // so the disagreement check abstains instead of naming the wrong
+      // type. Signatures already covered by a class declaration are
+      // skipped (a class declaration shadows its default), and the mode
+      // filter applies here too.
+      for (Method method : declaringClass.getMethods()) {
+        if (method.getName().equals(factoryMethod)
+            && method.getDeclaringClass() != Object.class
+            && !method.isBridge() && !method.isSynthetic()
+            && (Modifier.isStatic(method.getModifiers()) == staticProducer)
+            && !mostSpecific.containsKey(signatureKey(method))) {
+          candidates.add(method);
         }
       }
       if (candidates.isEmpty()) {
@@ -535,6 +548,20 @@ final class CandidateScanner {
           null);
       String className = definition == null ? null : ContainerSurface.text(
           ContainerSurface.invoke(definition, "getBeanClassName"));
+      String outerFactoryBean = definition == null ? null : ContainerSurface.text(
+          ContainerSurface.invoke(definition, "getFactoryBeanName"));
+      String outerFactoryMethod = definition == null ? null : ContainerSurface.text(
+          ContainerSurface.invoke(definition, "getFactoryMethodName"));
+      if (outerFactoryBean != null || outerFactoryMethod != null) {
+        // CodeRabbit thread 5010180260: the definition carries factory
+        // METADATA, so its class name is the outer HOLDER of the
+        // production (Spring 5.3.31's static-factory definition names the
+        // holder, never the produced object's class,
+        // ConfigurationClassBeanDefinitionReader) — a matching-name method
+        // on that holder is NOT the produced object's producer
+        // declaration. The source is unresolvable: abstain.
+        return null;
+      }
       type = className == null ? null : ContainerSurface.tryLoad(className);
     }
     return ContainerSurface.sourceClass(type);
