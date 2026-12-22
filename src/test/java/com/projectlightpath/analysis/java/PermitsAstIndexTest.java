@@ -340,6 +340,62 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void commentParenNeverElevatesTheHeaderShield() {
+    // CodeRabbit r5019256419 (the retained second finding): for
+    // `class Base /* ( */ { void m() { x = ; } }` the comment
+    // parenthesis kept parenDepth above zero, the window ran past the
+    // body into the method, and the BODY diagnostic became a header
+    // error — the permits gate rejected an otherwise unchanged
+    // superclass read. Comments are stripped (offset-preserving)
+    // BEFORE the literal mask now: the paren never exists, the window
+    // ends at the real body brace, and the body error stays outside.
+    String src = "class Base /* ( */ { void m() { x = ; } }";
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(src);
+    PermitsAstIndex.TypeFacts base = facts.types().get(0);
+    assertEquals(0, base.parseErrorsInHeader(),
+        "the method-body error must stay OUTSIDE the header window —"
+            + " the comment paren never elevates the shield");
+    assertEquals(src.indexOf('{'), (int) base.headerWindow().end(),
+        "the window ends at the real body brace (offset-preserving"
+            + " strip)");
+  }
+
+  @Test
+  void commentBraceNeverTerminatesTheHeaderWindow() {
+    // The r5019256419 mirror direction: a `{` INSIDE a comment at
+    // paren depth zero pre-fix TERMINATED the window early (the
+    // annotation-style truncation the M2 receipt pinned for string
+    // literals, on the comment carrier) — a header recovery error
+    // landed OUTSIDE the truncated window and flowed the error-typed
+    // CU toward a definite verdict. Post-fix the comment is gone
+    // before the scan and the window ends at the real brace.
+    String src = "class U /* { */ extends B) { }";
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(src);
+    PermitsAstIndex.TypeFacts u = facts.types().get(0);
+    assertTrue(u.parseErrorsInHeader() > 0,
+        "the unbalanced-paren recovery error stays INSIDE the window —"
+            + " the comment brace must not truncate it (pre-fix: the"
+            + " comment's '{' at depth 0 ended the window early)");
+    assertEquals("B", u.extendsClause());
+  }
+
+  @Test
+  void commentQuoteNeverOpensABogusLiteralSpan() {
+    // The strip-before-mask ORDERING probe: a quote character inside
+    // a comment must not open a literal span in the masker (a
+    // literal-first order would mask real code after the comment as
+    // literal interior and degrade every downstream window); with
+    // comments stripped first the quote never reaches the masker and
+    // the body error stays outside the window.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class A /* \" */ { void m() { x = ; } }");
+    assertEquals(0, facts.types().get(0).parseErrorsInHeader(),
+        "a quote inside a comment is comment interior — never a"
+            + " literal opener; the body error stays outside the"
+            + " window");
+  }
+
+  @Test
   void adjacentNamesCollapseWithAMalformedMarker() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "sealed interface I permits A B {}");
