@@ -3898,18 +3898,28 @@ final class WildcardBindingUniverse {
    * JLS 6.5.2 scope resolution (imports, inherited shadowing,
    * cross-file heads) stays T-6 territory per the standing deferral
    * — the registered #264-family residual.
+    *
+    * <p>The ROUND-6 REFINEMENT (CodeRabbit r5021599090 — the regression
+    * the round-3 check introduced): the TYPE-QUALIFIED interpretation
+    * is VALID and must survive — when the token equals the matched
+    * target's own PACKAGE-RELATIVE dotted form in the candidate's own
+    * file, the head IS the matched target's enclosing declaration
+    * (JLS 6.5.2 binds the head to the in-file type and the qualified
+    * name to its member — exactly what javac resolves for
+    * {@code extends Top.Base} inside {@code Top}); the shadowed
+    * PACKAGE interpretation never satisfies it (its token equals the
+    * FULL dotted form, whose head is the package name).
    */
   private static ResolvedType qualifiedSupertypeIdentity(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile candidateFile,
       SourceMetadataScannerState.TypeInfo candidateType,
       String token) {
-    if (inFileHeadShadowsPackage(candidateFile, token)) {
-      // The in-file head: the lexical scope shadows the package
-      // — never a package-qualified match (fail-closed).
-      return null;
-    }
     List<ResolvedType> matches = new ArrayList<>();
+    // Whether the (unique) match came via the PACKAGE-RELATIVE form —
+    // the round-6 allowance's carrier; with a unique match this is
+    // exactly that match's render form.
+    boolean relativeFormMatch = false;
     for (SourceMetadataScannerState.SourceFile source
         : walkedSources(scanner)) {
       if (isCompactUnit(scanner, source)) {
@@ -3923,17 +3933,37 @@ final class WildcardBindingUniverse {
           continue;
         }
         String dotted = dottedFormOf(source, type);
-        if (token.equals(dotted)
-            || token.equals(dropPackagePrefix(dotted,
-                source.packageName()))) {
+        String relative = dropPackagePrefix(dotted,
+            source.packageName());
+        if (token.equals(dotted)) {
           matches.add(new ResolvedType(source,
               SourceMetadataScanner.typeContaining(source,
                   type.start()),
               type.start()));
+          relativeFormMatch = false;
+        } else if (token.equals(relative)) {
+          matches.add(new ResolvedType(source,
+              SourceMetadataScanner.typeContaining(source,
+                  type.start()),
+              type.start()));
+          relativeFormMatch = true;
         }
       }
     }
-    return matches.size() == 1 ? matches.get(0) : null;
+    if (matches.size() != 1) {
+      return null;
+    }
+    if (inFileHeadShadowsPackage(candidateFile, token)
+        && !(relativeFormMatch
+            && samePhysicalFile(matches.get(0).file(), candidateFile))) {
+      // The in-file head shadows the package: the PACKAGE-qualified
+      // interpretation must not fire. The round-6 allowance: the
+      // TYPE-QUALIFIED interpretation (the token is the unique match's
+      // own package-relative dotted form, in the candidate's own
+      // file) survives — the head IS the enclosing declaration.
+      return null;
+    }
+    return matches.get(0);
   }
 
   /**
