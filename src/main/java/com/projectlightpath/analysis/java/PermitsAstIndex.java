@@ -79,14 +79,22 @@ final class PermitsAstIndex {
       boolean simple, String spelling, String dottedForm, long start,
       long end, boolean malformed) {}
 
-  /** The parsed facts of one class-like declaration, in document order. */
+  /**
+   * The parsed facts of one class-like declaration, in document order.
+   * {@code modifiersEnd} is the ModifiersTree extent end (NOPOS {@code -1}
+   * exactly when the declaration has no modifiers/annotations; for
+   * {@code @interface} it ends right after the {@code '@'} — the
+   * item-2 probe receipts), and {@code treeEnd} is the ClassTree extent
+   * end (the character before it is the body's closing brace for every
+   * complete declaration).
+   */
   record TypeFacts(
       Tree.Kind kind, String simpleName, String binaryName,
       Nesting nesting, java.util.Set<Modifier> flags,
       boolean sealed, boolean nonSealed,
       String extendsClause, List<String> implementsClause,
       List<PermitsEntry> permits, Span headerWindow,
-      int parseErrorsInHeader) {}
+      int parseErrorsInHeader, long modifiersEnd, long treeEnd) {}
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
@@ -189,7 +197,7 @@ final class PermitsAstIndex {
     return new TypeFacts(clazz.getKind(), simple, binary, nesting,
         java.util.Set.copyOf(mods.getFlags()), sealed, nonSealed,
         extendsClause, List.copyOf(implementsClause), List.copyOf(permits),
-        header, headerErrors);
+        header, headerErrors, spans.end(mods), spans.end(clazz));
   }
 
   private static Nesting nestingOf(TreePath path) {
