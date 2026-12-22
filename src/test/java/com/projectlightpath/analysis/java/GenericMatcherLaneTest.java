@@ -2880,6 +2880,51 @@ class GenericMatcherLaneTest {
             + " cannot establish an identity — abstain");
   }
 
+  /** H40l (derived, CodeRabbit thread 5019427494 follow-up): a NESTED
+   *  type-variable carrier in the declared return —
+   *  {@code Factory<A,B> implements Repo<A>} with a return
+   *  {@code Factory<List<B>,String>} — must not match a
+   *  {@code Repo<List<String>>} member: the seed installs
+   *  {@code A -> List<B>} and {@code B -> String}, and the
+   *  comparison-time substitution resolves the NESTED {@code B}
+   *  through the seed — though the enclosing factory bean'"'"'s
+   *  {@code B} is unobservable (it could be Integer). Declaring-context
+   *  variables anywhere in the return'"'"'s arguments make the identity
+   *  unestablishable — abstain (the whole-branch extension of the h40k
+   *  rule; the bare-variable skip was insufficient). */
+  @Test
+  void h40lNestedCarrierReturnTypeVariablesAbstain() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Holder", new String[0])
+        .producer("repoBean", "demo.Factory", "config", "make", new String[0])
+        .bean("service", "demo.FactoryService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Factory<A, B> implements Repo<A> {\n"
+                + "  public Factory<List<B>, String> make() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Holder extends Factory<Order, Integer> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class FactoryService {\n"
+                + "  @Autowired(required = false) Repo<List<String>> listRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a nested type-variable carrier in the declared return cannot"
+            + " establish an identity — abstain");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
