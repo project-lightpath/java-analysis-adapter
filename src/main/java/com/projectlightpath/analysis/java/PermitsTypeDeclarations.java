@@ -66,8 +66,20 @@ final class PermitsTypeDeclarations {
   /** The authority view for one file (parse + rule in one pass). */
   static Authority authority(
       String rawSource, String maskedSource, boolean implicitClass) {
-    return authorityOrText(PermitsAstIndex.parse(rawSource), maskedSource,
-        implicitClass);
+    return authority(rawSource, maskedSource, implicitClass,
+        "PermitsAstIndex");
+  }
+
+  /**
+   * The authority view with the in-memory unit named after the FILE
+   * (the #368 item-6 phantom-wrapper defect fix threaded from the
+   * scanner's per-file extracts).
+   */
+  static Authority authority(
+      String rawSource, String maskedSource, boolean implicitClass,
+      String unitName) {
+    return authorityOrText(PermitsAstIndex.parse(rawSource, unitName),
+        maskedSource, implicitClass);
   }
 
   /** The authority rule over pre-parsed facts (the test seam). */

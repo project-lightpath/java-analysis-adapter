@@ -139,8 +139,25 @@ final class PermitsAstIndex {
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
+    return parse(source, "PermitsAstIndex");
+  }
+
+  /**
+   * Parses one source string with the in-memory unit named after the
+   * FILE it came from (the #368 item-6 phantom-wrapper defect fix):
+   * under a 25+ JVM javac synthesizes the compact-unit implicit class
+   * NAMED AFTER THE UNIT — with the pre-item-6 fixed name every such
+   * wrapper was a phantom {@code class PermitsAstIndex} (the item-2
+   * j11e receipt); named after the file, the wrapper is identifiable
+   * and the permits facts of the members it carries (probe receipts,
+   * pinned Temurin 25.0.5.1+2: wrapper {@code [CLASS, file-named,
+   * final, TOP_LEVEL, NOPOS extent]}, members as {@code MEMBER} trees
+   * with their own permits entries).
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  static UnitFacts parse(String source, String unitName) {
     try {
-      return parseUnit(source);
+      return parseUnit(source, unitName);
     } catch (IOException | RuntimeException parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
       // RuntimeException included deliberately (the AdvisoryJavacPartitioner
@@ -150,14 +167,15 @@ final class PermitsAstIndex {
     }
   }
 
-  private static UnitFacts parseUnit(String source) throws IOException {
+  private static UnitFacts parseUnit(String source, String unitName)
+      throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> collector =
         new DiagnosticCollector<>();
     JavacTask task = (JavacTask) compiler.getTask(
         null, null, collector,
         List.of("-proc:none", "-encoding", "UTF-8"), null,
-        List.of(new MemSource(source)));
+        List.of(new MemSource(source, unitName)));
     Iterable<? extends CompilationUnitTree> parsed = task.parse();
     Trees trees = Trees.instance(task);
     List<TypeFacts> types = new ArrayList<>();
@@ -461,8 +479,8 @@ final class PermitsAstIndex {
   private static final class MemSource extends SimpleJavaFileObject {
     private final String source;
 
-    MemSource(String source) {
-      super(URI.create("mem:///PermitsAstIndex.java"), Kind.SOURCE);
+    MemSource(String source, String unitName) {
+      super(URI.create("mem:///" + unitName + ".java"), Kind.SOURCE);
       this.source = source;
     }
 

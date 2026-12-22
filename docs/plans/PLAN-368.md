@@ -340,12 +340,36 @@ Consumption discipline:
     the R4 per-site receipt until PR #367 (T-6, OPEN, same machinery)
     lands; recommendation: defer. The `{SIMPLE|QUALIFIED, spelling,
     dotted form}` entry vision is carried by `SupertypeEntry`.
-6. **Cell re-probe + residual register** — every pinned cell re-probed under
-   parsed facts; flips receipted; #264 residual register updated with the
-   closures (T-4 family, unbalanced-paren mask decline, token-local
-   `non - sealed`, explicit-permits literal-`$`, member-shadow render pair)
-   and the NEW unicode-escaped-keyword coverage.
-
+ 6. **Cell re-probe + residual register + the java25-lane
+    compact-unit pass** — DONE (2026-12-22). The cell re-probe: every
+    pinned cell ran under the parsed facts at every item gate — the
+    51-cell contract ZERO-FLIP (items 4 and 5 focused receipts,
+    111/111 runs) plus FrameworkEntrypointFactsTest 457/457
+    (incl. the release-21 Quarkus arm) and the full-lane exit-0 runs;
+    NO pinned verdict flipped across the migration — every closure
+    was a discriminating NEW cell, receipted. The #264 residual
+    register closures (receipted in the item commits and the #368
+    chain): the T-4 qualified-spelling family, the unbalanced-paren
+    mask decline, the token-local `non - sealed`, the
+    explicit-permits literal-`$` (item 1-3 receipts), the
+    member-shadow render pair re-probe (item 5), and the NEW
+    unicode-escaped-keyword and type-use-annotation coverage. The
+    compact-unit pass (R1): the parse unit is named after the FILE
+    (PermitsAstIndex.parse(source, unitName); the authority threads
+    it from SourceMetadataScannerFileExtracts) — the PHANTOM-WRAPPER
+    DEFECT closure (the item-2 j11e receipt: a 25+ JVM synthesizes
+    the compact-unit implicit class named after the unit; probe
+    receipts under pinned Temurin 25.0.5.1+2 — wrapper `[CLASS,
+    file-named, final, TOP_LEVEL, NOPOS extent]`, members as MEMBER
+    trees with their permits facts; the `unit PermitsAstIndex` probe
+    arm is the pre-fix RED evidence). The new `@Tag("java25")`
+    PermitsIndexCompactUnitTest (3 cells: the file-named wrapper +
+    member permits facts, the R1 text-layer routing pin, the
+    unit-name end-to-end discipline) is wired into `make java25-e2e`
+    and PASSED under the pinned Temurin 25 (lane receipt: 17/17
+    exit 0 — Java25EndToEndTest 7, Java25ResolverAccuracyTest 7,
+    PermitsIndexCompactUnitTest 3). PENDING OWNER RULING (item 5):
+    the two `WildcardBindingSuppliers` census-consumer blocks.
 Each item: RED/GREEN/REFACTOR/EVIDENCE receipts; `make adapter-test` +
 `make java-lint` after every item; `make adapter-coverage` before push.
 

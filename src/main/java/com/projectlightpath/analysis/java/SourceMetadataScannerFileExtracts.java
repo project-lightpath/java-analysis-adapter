@@ -65,6 +65,7 @@ final class SourceMetadataScannerFileExtracts {
 
   private final String rawSource;
   private final boolean implicitClass;
+  private final String unitName;
   private final String structuralSource;
   private final String literalMaskedSource;
   private final int[] bracePositions;
@@ -88,6 +89,7 @@ final class SourceMetadataScannerFileExtracts {
   private SourceMetadataScannerFileExtracts(SourceFile file) {
     this.rawSource = file.source();
     this.implicitClass = file.implicitClass();
+    this.unitName = unitNameOf(file.path());
     this.structuralSource = file.structuralSource();
     this.literalMaskedSource = JavaSourceText.maskStringLiterals(structuralSource);
     List<Integer> positions = new ArrayList<>();
@@ -196,10 +198,36 @@ final class SourceMetadataScannerFileExtracts {
     if (typeDeclarationAuthority == null) {
       // #368 item 2: the parse-only index is the kind/name authority,
       // fail-closed to the regex extraction (PermitsTypeDeclarations).
+      // #368 item 6: the in-memory parse unit is named after the FILE
+      // (the phantom-wrapper defect fix — a 25+ JVM's compact-unit
+      // implicit class is named after the unit).
       typeDeclarationAuthority = PermitsTypeDeclarations.authority(
-          rawSource, literalMaskedSource, implicitClass);
+          rawSource, literalMaskedSource, implicitClass, unitName);
     }
     return typeDeclarationAuthority;
+  }
+
+  /**
+   * The parse unit name of one file path: the file base name when it
+   * is a valid identifier (the implicit wrapper a 25+ JVM synthesizes
+   * for compact units is named after it), the pre-item-6 fixed name
+   * otherwise — a derived String, never the retained {@link Path}
+   * (the retention contract).
+   */
+  private static String unitNameOf(Path path) {
+    Path fileName = path == null ? null : path.getFileName();
+    String name = fileName == null ? "" : fileName.toString();
+    int dot = name.lastIndexOf('.');
+    String base = dot > 0 ? name.substring(0, dot) : name;
+    if (base.isEmpty() || !Character.isJavaIdentifierStart(base.charAt(0))) {
+      return "PermitsAstIndex";
+    }
+    for (int index = 1; index < base.length(); index++) {
+      if (!Character.isJavaIdentifierPart(base.charAt(index))) {
+        return "PermitsAstIndex";
+      }
+    }
+    return base;
   }
 
   synchronized List<TypeInfo> typeDeclarations() {
