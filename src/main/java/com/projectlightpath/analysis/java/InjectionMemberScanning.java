@@ -135,13 +135,6 @@ final class InjectionMemberScanning {
                   || SourceMetadataScanner.hasModifier(trailingModifiers, "final")))) {
         continue;
       }
-      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
-          declared ? Optional.empty()
-              : MintArbitration.arbitratedSimpleInjectAdmit(
-                  scanner, file, owner, annotations);
-      if (!declared && wildcardRow.isEmpty()) {
-        continue;
-      }
       // #246 §CR1 P9 (CR-11): an interface-owned field is implicitly
       // public static final (JLS 9.3) — annotation-type members render
       // kind "interface" too (the TYPE_DECLARATION kind group), so the
@@ -176,6 +169,17 @@ final class InjectionMemberScanning {
         // bounded model. Pre-fix the colliding "unknown" owner
         // fabricated attribution to a real class of that name
         // (K134). Declined, never rendered.
+        continue;
+      }
+      // OCR fold follow-through (PR #370): ALL the cheap declines now
+      // precede the arbiter consult (the anonymous-owner and kind
+      // gates are pure conjunctions — the expensive consult must not
+      // fire for members they decline anyway).
+      Optional<AnnotationSurfaceRegistry.AnnotationSurfaceRow> wildcardRow =
+          declared ? Optional.empty()
+              : MintArbitration.arbitratedSimpleInjectAdmit(
+                  scanner, file, owner, annotations);
+      if (!declared && wildcardRow.isEmpty()) {
         continue;
       }
       // Issue #197 slice 1: the decline is authoritative (fail closed,
