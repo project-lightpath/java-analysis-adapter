@@ -166,9 +166,6 @@ final class JavaSourceText {
 
     private void updateEscape(char current) {
       escaped = current == '\\' && !escaped;
-      if (current != '\\') {
-        escaped = false;
-      }
     }
 
     private char next(int index) {

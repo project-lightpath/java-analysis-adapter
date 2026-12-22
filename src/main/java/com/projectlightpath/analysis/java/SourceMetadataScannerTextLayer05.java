@@ -173,7 +173,7 @@ static String maskStringLiterals(String source) {
    * literal interiors while keeping comment interiors VISIBLE —
    * delegates to {@link JavaSourceText#maskLiteralsKeepComments}.
    */
-static String maskLiteralsKeepComments(String source) {
+  static String maskLiteralsKeepComments(String source) {
     return JavaSourceText.maskLiteralsKeepComments(source);
   }
 

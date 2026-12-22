@@ -71,10 +71,12 @@ final class FrameworkRouteValues {
    * occurrence scan as a bare annotation. The ladder consults run
    * on THIS raw prefix instead: {@code stripComments} is
    * LENGTH-PRESERVING, so {@code typeDeclarationStart} is a valid
-   * offset into the raw source and the range is identical. The
-   * canonical/mirror/gate consults keep the structural block (the
-   * #262 parity discipline); only the trust ladder and the
-   * ambiguity evidence see the raw text.
+   * offset into the raw source and the range is identical. Only
+   * the trust ladder and the ambiguity evidence see the raw text;
+   * the canonical occurrence scan, the mirror consult, and the
+   * gate keep the structural block (the #262 parity discipline —
+   * the canonical scan strips comments internally, so the two
+   * inputs are byte-identical anyway).
    */
   private static String rawClassBlock(
       SourceMetadataScannerState.SourceFile file) {
@@ -100,7 +102,7 @@ final class FrameworkRouteValues {
       String rawBlock = rawClassBlock(file);
       List<String> classPathArguments = AnnotationSurfaceRegistry
           .surfaceOccurrenceArguments(
-              scanner, pathRow, file, file.typeName(), rawBlock);
+              scanner, pathRow, file, file.typeName(), classBlock);
       JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
           JavacFrameworkAnnotationValues.pathValuesOutcome(
               classMirrors, "Path", classPathArguments,

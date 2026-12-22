@@ -2391,4 +2391,37 @@ final class WildcardOnDemandSupplierRungTest {
             + " direct-member validator fails CLOSED, matching the"
             + " inherited arm's discipline");
   }
+
+  /**
+   * Q17p (RED-then-green, the OCR round-17 HIGH finding — the
+   * same-file R17-4 gap): a NON-SEALED prefix over an ORDINARY
+   * superclass in the SAME compilation unit — javac "non-sealed
+   * modifier not allowed here"; the same-file delegation to
+   * sealedPermitsOccurrence checked only the permits clause and
+   * admitted the edge while the cross-file arm correctly retained.
+   * The pre-delegation R17-4 guard closes it; the same-file
+   * permitted-non-sealed shape (the Q17g class, same-file variant)
+   * must keep its clear.
+   */
+  @Test
+  void sameFileNonSealedOverOrdinarySuperclassRetains()
+      throws IOException {
+    Path root = root("q17-samefile-non-sealed-ordinary");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-samefile-non-sealed-ordinary", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "non-sealed over an ordinary SAME-FILE superclass is"
+            + " error-typed — the edge retains (the cross-file arm's"
+            + " discipline), never a PROVEN over it");
+  }
 }

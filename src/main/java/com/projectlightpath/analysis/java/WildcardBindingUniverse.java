@@ -3090,6 +3090,20 @@ final class WildcardBindingUniverse {
       ResolvedType resolved,
       Set<String> inProgress) {
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
+      // The OCR synthesis fold (round 17, the same-file R17-4 gap):
+      // the delegation's non-sealed-superclass branch checks only
+      // the permits clause — a NON-SEALED prefix over an ordinary
+      // same-file superclass is "non-sealed modifier not allowed
+      // here" (javac), error-typed, and must RETAIN exactly as the
+      // cross-file arm does; the sealed-superclass shapes stay
+      // with the full same-file machinery (the modifier rules ride
+      // sealedPermitsOccurrence's own branches).
+      if (!superclassIsSealed(commentStrippedPrefix(
+              resolved.file(), resolved.declarationStart()))
+          && declaresNonSealed(prefixType.file(),
+              prefixType.declarationStart())) {
+        return false;
+      }
       return sealedPermitsOccurrence(scanner, prefixType.file(),
           prefixType.declaredName(), resolved, inProgress);
     }

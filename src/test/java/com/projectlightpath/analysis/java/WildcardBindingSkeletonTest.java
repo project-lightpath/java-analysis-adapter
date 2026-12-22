@@ -1308,6 +1308,43 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6q-j (pin, the OCR round-17 evidence-interplay fold): a
+   * VISIBLE wrapper (nested) BESIDE a comment escape, under an
+   * EXPLICIT import — the trust ladder's hoisted sentinel declines
+   * the value via the escape regardless of the wrapper, so the
+   * evidence must carry the UNICODE reason (not the nested reason,
+   * and not the R10-1-gated NONE): the decline's cause and its
+   * visibility must match.
+   */
+  @Test
+  void explicitRowWithWrapperAndCommentEscapeCarriesUnicodeReason()
+      throws IOException {
+    Path root = root("explicit-wrapper-comment-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "@WrapPath(@Path(\"/leak\"))\n"
+            + "// \\u00a9 Lightpath\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty()
+            || routes(facts, CALLEE).stream()
+                .noneMatch(route -> route.selectionCriteria()
+                    .pathTemplate().contains("leak")),
+        "the visible wrapper's /leak never mints");
+    escapedTrustDeclinesAtSeam(root);
+  }
+
+  /**
    * Cell 6q-h (probe, the fresh-eyes F3 wrapper shape on the
    * explicit lane): a COMMENT-ACTIVATED wrapper on an
    * explicitly-imported row — the R17-1 defect class is

@@ -252,9 +252,14 @@ final class AnnotationSurfaceWildcard {
             AnnotationSurfaceRegistry.canonicalSet(row));
     boolean blockEscaped = SourceMetadataScannerTextLayer09
         .containsUnicodeEscapedAnnotationHead(rawBlock);
-    boolean escaped = !nested
-        && (blockEscaped
-            || inLiteralEscapeInRowValues(row, file, rawBlock));
+    // The OCR round-17 fold: blockEscaped fires EVEN WHEN nested —
+    // the trust ladder's hoisted sentinel declines the value via
+    // the escape regardless of the wrapper (the sentinel sits
+    // above the nested check there), so the evidence's reason must
+    // match the trust's actual cause; nested-only declines (no
+    // escape) keep the nested reason.
+    boolean escaped = blockEscaped
+        || (!nested && inLiteralEscapeInRowValues(row, file, rawBlock));
     if (escaped) {
       List<String> reasons = new ArrayList<>(
           List.of("unicode_escaped_annotation_head:" + row.simpleName()));
