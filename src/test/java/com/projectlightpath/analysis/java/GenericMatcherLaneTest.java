@@ -1128,6 +1128,42 @@ class GenericMatcherLaneTest {
         "a candidate wildcard must not prove a concrete binding");
   }
 
+  /** H9b (derived, PLAN-374): the raw-REALIZATION reject — a bean whose
+   *  class implements the declared raw type RAW (`class RawRepo
+   *  implements Repo`) cannot be ESTABLISHED as a compatible
+   *  instantiation of a parameterized member `Repo<User>`; capture
+   *  abstains (probed against Spring 5.3.31's isTypeMatch: the
+   *  autowiring path may still inject it — the two disagree). Derived
+   *  because S3's h9 abstains at the not-found path (its bean class IS
+   *  the declared raw type, no closure to walk), so the corpus's
+   *  raw-instantiation rule needed its own cell; h67a/h67b pin the
+   *  DIFFERENT raw-equal rule (a raw argument UNDER a parameterized
+   *  instantiation). */
+  @Test
+  void h9bRawInstantiationRejectsParameterizedMember() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.RawInstantiationService",
+            new String[] {"rawRepo"})
+        .bean("rawRepo", "demo.RawRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public class RawRepo implements Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class RawInstantiationService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a raw realization of the declared raw type cannot be"
+            + " established as a compatible instantiation — abstain");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
