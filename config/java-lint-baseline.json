@@ -22,19 +22,9 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "054f8c6b78f93ff4490323f4137be137d57e539899963a96700b13087cd1503d",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at WMC=680 after the #368 review rounds (the fresh-eyes M1/M3 sweeps, the occurrence-side implements-entry read, and the local-gate family unification — locallyEnclosedOrFact)."
-      },
-      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "161c6d5bddb72b084bb22edf4bd2e10142dbfbefa762562359c7abb901113791",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at total CC=680 (highest method 17) after the #368 review rounds (the fresh-eyes M1/M3 sweeps, the occurrence-side implements-entry read, and the local-gate family unification — locallyEnclosedOrFact; no method-level finding survived the REVIEW_368_1 extraction)."
       },
       {
         "classification": "maintainability",
@@ -110,6 +100,11 @@
         "classification": "maintainability",
         "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
         "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "79eeffe8fd77053679740cf9d55827340b949f42e571442e14468704fe0b157d",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at WMC=688 after the #368 CodeRabbit round-1 fixes (the escaped-keyword deeper-hierarchy and back-edge reads, carried by the PMD-forced deeperHierarchyAbstains/backEdgeNames extractions — behavior identical; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
@@ -205,6 +200,11 @@
         "classification": "maintainability",
         "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f3afcc4e2aaac76fae38a06a5e54f24ba514fd543dfe054fa22a837da1e3ab5a",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam Re-derived at total CC=688 (highest method 17) after the #368 CodeRabbit round-1 fixes (the escaped-keyword deeper-hierarchy and back-edge reads, carried by the PMD-forced deeperHierarchyAbstains/ backEdgeNames extractions — behavior identical; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
