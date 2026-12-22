@@ -265,3 +265,21 @@ beans and emit — probe receipts at EVIDENCE).
   line with S3's receipted 2097 and S2's 2.02k ceilings; the overage
   is the five review-closed derived cells (h9b/h62e/h64k/h64l/h64m).
   The owner can order the derived cells moved to PR2 before merge.
+- OCR gate (pre-PR, kubernaut Tier 2 loop under the
+  coderabbit-review-loop skill): round 1 = 8 findings; fixed four
+  classes red-first-verified-green (the three arity-accept defaults →
+  abstain; BFS name-dedup → identity; owner in the rebuilt
+  ParameterizedType hashCode; boundMergedDefinition PR2-reserved
+  receipt; WildcardType lower-bound contract receipt) in 4d992b57;
+  round 2 = 3 findings; the FOURTH arity site (the recursion branch)
+  fixed in 7be0ea96; the two re-derivations of corpus-settled BFS
+  semantics (diamond-path dedup, raw-vs-parameterized path order)
+  WAIVED in .opencodereview/waivers.json with corpus receipts (PR
+  #315 lines 1574-1636, area-1 conformance) — owner tracked under
+  #374; round 3 = 0 open findings, gate OPEN.
+- Final gates on 7be0ea96: `make adapter-test` BUILD SUCCESS (default
+  + large-archive + sootup executions; lane-level: 39 + 44 + 49 + 1,
+  zero failures); `make java-lint` PASS (no findings). Final LOC: net
+  code+test ~2.19k (matcher 836, lane 1388, BindingScanner 21
+  comment-only, plan 231) — receipted overage: the five derived cells
+  plus the OCR hardening comments.
