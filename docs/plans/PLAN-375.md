@@ -1,0 +1,286 @@
+# PLAN-375 — S5 — Capture rebuild: factory-product observability + partial-observation guard (#308)
+
+Issue: project-lightpath/java-analysis-adapter#375 (parent #308), including
+the body-correction comment from PR #377 (head 4a608d62): Spring 5.3.31's
+`AbstractBeanFactory#getType` SKIPS a cached NullBean and predicts from the
+definition, so the h89 abstention keys on the SINGLETON-CACHE sentinel (by
+class name), never on a type-null signature.
+Branch: `rebuild-308-s5`, cut off `origin/main` @ 36fb10b0 (S4-PR2, PR #382).
+Receipt corpus: closed PR #315's tree (`split-258-capture-harness`, scratch
+worktree under the opencode temp dir) — SEMANTICS and thread receipts only,
+no code copied wholesale; the rules restructure onto S2's `ContainerSurface`
+/ `CandidateScanner` and S3's `BindingScanner` surfaces.
+
+## Scope (from the issue body + correction)
+
+`FactoryProductRules.java` (NEW, S5-owned) + the partial-observation guard:
+
+- Factory-shape classification in BOTH passes: definition-class FactoryBeans,
+  `@Bean` methods returning a FactoryBean (declared-return AND
+  registered-instance recognition), supplier-registered FactoryBean
+  instances. All producer facts read the MERGED definition.
+- The CR3 observability rule (candidates row for a factory product):
+  (a) factory singleton exists, (b) singleton product semantics, (c) proven
+  creation (eager `SmartFactoryBean` at a NON-LAZY definition, or an inbound
+  edge), AND (d) non-creating evidence of a non-null product through
+  `ContainerSurface.cachedFactoryProduct` — a cache miss, a null value, the
+  `NullBean` sentinel at the REAL FQN, or an unavailable accessor abstains.
+  NEVER `getBean` — an edge can be a `getBean("&name")` factory
+  dereference that proves nothing about the product (the #315 `&name`
+  residual, resolved by the cache read; tracker link in code).
+- The binding-pass CR3 arm: a factory-shaped BOUND target passes only when
+  the factory singleton exists, the product reports singleton semantics,
+  and the cached product is non-null/non-NullBean (the binding edge itself
+  is the inbound edge — the proven-creation leg).
+- Producer NullBean (`@Bean` returning null): the abstention keys on the
+  SINGLETON-CACHE sentinel (the correction); `ContainerSurface.isNullBean`'s
+  type-null leg is REMOVED as the over-modeling the correction names
+  (behavior-neutral for every lane fixture — the mini's `addNullBean`
+  registers the real sentinel instance and keeps the declared type).
+- The partial-observation guard: `definedTypeCounts` reads MERGED scope,
+  excludes abstract definitions, counts concrete lazy singletons; the whole
+  owner class abstains when any eligible definition is unobserved
+  (definedCount > activeCount). Both count passes, the guard lookup, and
+  member discovery use ONE key: S3's `BindingScanner.bindingOwnerType` BY
+  IMPORT (receipt: #315 round-2 thread 4969623960) — the product type for
+  producers, the source-recovered identity for ordinary beans.
+
+Out: Rules A–D internals (S3), Rule E internals (S4), envelope/loader
+round-trip (S6). The D2/F5 most-specific repository-interface refinement
+stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
+
+## Verified preflight facts (code-grounded)
+
+- The three S5 stacking boundaries live at: `CandidateScanner.scanDetailed`
+  (definition-FB route at the `isFactoryShaped(identityDefinition)` check;
+  the `@Bean`-returning-FB route inside the producer branch;
+  the supplier-registered-FB route inside the else branch) and
+  `BindingScanner.emitBinding` (`isFactoryShapedBoundTarget`, private,
+  S3-introduced for exactly this lift). `BindingScanner`'s class javadoc
+  documents both S3-boundary residuals and MUST be updated when they close
+  (stale-prose audit).
+- The mini container already models the full S5 surface (S1 receipts):
+  `getCachedObjectForFactoryBean` (non-creating, null on miss, NullBean
+  sentinel at the real FQN), `GET_BEAN_CALLS`, `addFactoryBean` with
+  `cacheProduct` = edge ∨ eager-SmartFactoryBean (so h29a's eager row has a
+  populated cache with NO edge), `addLazyFactoryBean` (the eager-refresh
+  arm deliberately absent), `addFactoryBeanReturningNull`,
+  `addSupplierFactoryBean`, `addFactoryBeanProducer`,
+  `addParentFactoryMethod` (merged factory-method inheritance),
+  `addAbstractTemplate`, `addSecondLazyDefinition`, `addProxied`,
+  `addNullBean` (real sentinel instance + declared type retained, the S1
+  correction shape). NO new mini knobs are needed.
+- `CaptureLaneSupport.Fixture` carries every registration mode the cells
+  need (`factoryBean`, `factoryBeanNullProduct`, `factoryBeanProductNotCached`
+  (the h29g self-edge/forced-uncached shape), `factoryBeanProducer`,
+  `lazyFactoryBean`, `supplierFactoryBean`, `nullBean`, `parentFactoryMethod`,
+  `secondLazyDefinition`, `abstractTemplate`, `proxied`, plus the ordinary
+  modes). Additive-only if a cell needs more.
+- `CandidateScanner.candidateRow` is private; S5 widens it
+  private→package-private (the S3 visibility-only receipt class —
+  `resolveSourceType`, `factoryMethodGenericReturnType`,
+  `AMBIGUOUS_FACTORY_RETURN`, `isFactoryShaped` all walked this path) so
+  `FactoryProductRules.factoryProductRow` emits through it — never a second
+  row builder.
+- The corpus's `provenNonNullProduct` called `getBean` (a cache read in
+  real Spring); the rebuild MUST use `ContainerSurface.cachedFactoryProduct`
+  instead — the S2 plan already receipted this deviation, and the mini's
+  `getBean` counter makes any violation a lane-visible failure
+  (`GET_BEAN_CALLS == 0` asserted on the h29d/h29g/h59 abstention paths).
+- `bindingOwnerType(factory, name, runtimeType, effectiveDefinition,
+  packages)` is package-private static on `BindingScanner`; the
+  `ScanResult.activeBeans` rows `{name, runtimeType, productType,
+  identityDefinition}` carry exactly its inputs — FactoryProductRules
+  imports it, never re-implements.
+- Factory products NEVER enter `activeBeans` (they `continue` before the
+  `instantiated` probe) — matching the corpus: a product created by
+  `getObject()` is populated by the factory, not Spring (declared
+  residual, PLAN-269 flat statement); the guard's active side is therefore
+  unaffected by the candidate-pass lift.
+- PMD does not analyze `tools/capture` (S2-verified): the new file stays
+  Java-8, default package, reflection-only.
+- Cell-count discrepancy in the issue: the body's method-name list has 26
+  entries (17 CR3 + 3 merged-definition + 6 guard); the header says 28 and
+  the acceptance says 30. The 26-by-name list is the spec of record (the
+  h94d/h94e legs fold into h94f/h94b/h94g per the body's own note);
+  derived control cells added at RED are receipted in the PR body.
+
+## Design
+
+### `tools/capture/FactoryProductRules.java` (NEW, S5-owned)
+
+- `static String factoryProductRow(Object factory, String name, Object
+  definition, Class<?> productType, Class<?> rowIdentity, Class<?>
+  repositoryMarker, Set<String> packages, Set<String> inboundEdges)` —
+  the CR3 candidates-row rule, corpus-semantics with the two S5
+  deviations (cache-read product evidence; merged-definition reads via
+  the passed identityDefinition). Gates in order: productType
+  generated/outside-packages → abstain; rowIdentity ≠ productType and
+  rowIdentity generated/outside → abstain (h68); factory singleton absent
+  → abstain (h29c, scope unobservable — never a synthesized negative);
+  product semantics not singleton/unreadable → abstain (h29e); proven
+  creation absent (not eager-SmartFactoryBean-at-a-non-lazy-definition AND
+  no inbound edge) → abstain (h29d, h59); cached product null / NullBean /
+  accessor unavailable → abstain (h29f, h29g). Emits through
+  `CandidateScanner.candidateRow(..., active=true)` with rowIdentity as
+  the row identity (h58b's declared-return join identity; the Spring-Data
+  shape's product interface).
+- `static boolean isEagerFactory(Object factoryInstance, Object
+  mergedDefinition)` — corpus port: SmartFactoryBean instance reporting
+  `isEagerInit()` true at a NON-lazy merged definition (a lazy definition
+  is never pre-instantiated).
+- `static boolean provenNonNullProduct(Object factory, String name)` —
+  `ContainerSurface.cachedFactoryProduct`: non-null and not the NullBean
+  sentinel (real FQN) → true; anything else false. NEVER getBean.
+- `static boolean classifyFactoryProduced(Object factory, String bound,
+  Object mergedDefinition)` — the binding-pass classification (corpus
+  rounds 13/15/17 shape): `CandidateScanner.isFactoryShaped` BY IMPORT;
+  else registered-singleton-instance FactoryBean (no factory method);
+  else for a factory-method target, the declared return raw assignable to
+  FactoryBean (via `CandidateScanner.factoryMethodGenericReturnType` BY
+  IMPORT), else the registered instance. All reads on the MERGED
+  definition the caller passes.
+- `static boolean factoryTargetObservable(Object factory, String bound)` —
+  the binding arm: factory singleton exists + singleton product semantics
+  + `provenNonNullProduct` (the edge is the proven-creation leg; the
+  `&name` dereference residual is resolved by the cache read).
+- `static Set<String> partiallyObservedOwnerKeys(Object factory,
+  Set<String> packages, List<Object[]> activeBeans)` — the guard:
+  `activeTypeCounts` keyed by `BindingScanner.bindingOwnerType(...)` over
+  the active rows; `definedTypeCounts` over `getBeanDefinitionNames`
+  reading the MERGED definition (singleton scope required, abstract
+  definitions excluded via `ContainerSurface.reflectivelyInvokeBoolean`,
+  `getType(name, FALSE)` required non-null, concrete lazy singletons
+  COUNTED) keyed by the SAME helper; returns the owner-type names with
+  definedCount > activeCount. `BindingScanner.scan` consults it once and
+  skips `collectBindings` for those owners — one key for counting, the
+  guard, and member discovery.
+
+### Integration hunks (receipt-linked, boundary lifts)
+
+- `CandidateScanner.java` (S2-owned): the three S5-boundary `continue`s
+  call `FactoryProductRules.factoryProductRow` (definition-FB route:
+  rowIdentity = the observed product type; producer route: rowIdentity =
+  the declared producer identity already resolved; supplier route:
+  rowIdentity = the source identity). `scanDetailed` computes
+  `inboundEdges` (union of `getDependenciesForBean` over all definition
+  names — the corpus's proven-creation edge set) and passes it plus
+  `repositoryMarker` into the routes. `candidateRow` widens
+  private→package-private. The class javadoc's S5-boundary paragraph is
+  REWRITTEN to the lifted semantics (stale-prose audit).
+- `BindingScanner.java` (S3-owned): `emitBinding`'s
+  `isFactoryShapedBoundTarget` abstention is REPLACED by
+  `FactoryProductRules.classifyFactoryProduced` + (when factory-shaped)
+  `factoryTargetObservable`; the ordinary singleton/instantiated/NullBean
+  checks run in the else arm only. `scan` gains the guard consult.
+  `isFactoryShapedBoundTarget` is REMOVED (its logic moves into
+  `classifyFactoryProduced`; the corpus's boundFactoryMethod-conditioned
+  shape is the port). The class javadoc's two S5-residual paragraphs are
+  updated to the closed state.
+- `ContainerSurface.java` (S2-owned, one receipted edit): `isNullBean`
+  drops the type-null leg (the PR #377 correction: getType SKIPS a cached
+  NullBean and predicts from the definition — a null type reading is not
+  the sentinel's signature); the class-name checks on the singleton AND
+  the cached product stay. Javadoc cites the correction thread 5005042285.
+- `CaptureMain.java` (S2-owned, javadoc-only): the compile-recipe javadoc
+  names the SIX harness files.
+
+### Lane (`FactoryProductLaneTest`, S5-owned; `CaptureLaneSupport` untouched)
+
+New test class in `com.projectlightpath.analysis.java`, mirroring
+`BindingRulesLaneTest`'s `@TempDir`/`capture`/`onlyBinding`/`candidateRow`
+helpers and the SIX-file HARNESS list. Sanctioned HARNESS-list edit (the
+PLAN-373 precedent): the S2/S3/S4 lanes' lists each gain
+`tools/capture/FactoryProductRules.java` — `CandidateScanner` references
+it, and the lanes' empty-classpath `compilesAlone` compile fails without
+it. Behavior-neutral for every existing fixture (the lifted routes only
+change verdicts for factory-shaped beans, which all three lanes abstain
+today and none asserts a factory-shaped candidate row or binding —
+verified at RED by the full-suite run).
+
+`GET_BEAN_CALLS == 0` is asserted on the h29d/h29g/h59 abstention paths
+and their emitting controls (the lettered-fixture receipts).
+
+## Cells (26 by issue method name + derived controls at RED)
+
+CR3 observability: `h29aEagerSmartFactoryBeanProductIsActive`,
+`h29bSpringDataShapeWithEdgeStaysObservable`, `h29cAbsentFactoryInstanceAbstains`,
+`h29dEdgelessFactoryProductAbstains`, `h29eNonSingletonFactoryProductAbstains`,
+`h29fNullFactoryBeanProductAbstainsBothPasses`,
+`h29gEdgeWithoutProductCreationAbstains`,
+`h30FactoryShapedBindingTargetChecksProductSemantics`,
+`h58FactoryBeanReturningProducerAbstains`,
+`h58bFactoryBeanReturningProducerEmitsProductIdentity`,
+`h59LazyEagerFactoryAbstains`, `h68VendorDeclaredFactoryProducerAbstains`,
+`h70BindingPassChecksFactoryProductScope`,
+`h73InstanceRecognizedFactoryAbstainsBothPasses`,
+`h76PackagePrivateFactoryInvokedThroughInterface`,
+`h80SupplierRegisteredFactoryAbstainsBothPasses`,
+`h89NullBeanSentinelAbstains`.
+Merged definitions: `h77InheritedDefaultBeanMethodGatesOnDeclaredReturn`,
+`h95MergedDefinitionFactoryOwnerAbstains`,
+`h95bInheritedFactoryMethodGatesBothPasses`.
+Guard / owner key: `h71IdenticalObservationsCoalesce`,
+`h94PartialObservationAbstains`, `h94bCompleteObservationCoalesces`,
+`h94cPartialObservationCountsBySourceKey`,
+`h94fAbstractTemplateNotCounted`, `h94gProducerKeysByProductClass`.
+
+Lettered-generation receipts carried into the fixtures: h29f's
+NullBean-at-the-real-FQN with a consumer dependsOn edge (factory singleton
++ edge + advertised type all pass; only the cache value distinguishes);
+h29g's self-edge-uncached-product shape + `GET_BEAN_CALLS == 0`;
+h29d/h59's `GET_BEAN_CALLS == 0` on the abstention paths; h58b's
+declared-return identity (the row carries `demo.SingletonDemoFactory` as
+candidateType); h94c's proxied-active-plus-lazy-sibling fixture; h94g's
+producer+ordinary+lazy triple; h95b's child-inheriting-a-FactoryBean-
+returning-method fixture in BOTH passes.
+
+RED prediction (measured at the RED commit): the boundary abstentions make
+every factory-product EMISSION cell fail (h29a, h29b, h58b, h76, and the
+h30/h70 emitting legs), and the guard cells that assert ABSTENTION fail
+fail-open (h94, h94c, h94g); the born-green controls (h71, h94b, h94f,
+h95b, and the abstain-only cells that the S2/S3 boundaries already abstain)
+are receipted like S2's h55c / S4's born-green set.
+
+## TDD sequencing and gates
+
+- RED_375: `FactoryProductLaneTest` committed with
+  `FactoryProductRules.java` ABSENT — every cell fails at the
+  missing-harness boundary (`source must exist:`), the S2/S3 RED
+  precedent; plus the four sanctioned integration edits (HARNESS lists ×3,
+  nothing else). Which cells were red vs born-green is receipted in the
+  commit message against the prediction above.
+- GREEN_375: `FactoryProductRules.java` + the integration hunks, minimal.
+- REFACTOR_375: only if needed, its own commit.
+- EVIDENCE_375: `make adapter-test` (zero failures — the lane-level
+  blast-radius re-runs: BootAndCandidateLaneTest 49, BindingRulesLaneTest
+  44, GenericMatcherLaneTest 85, S1 smoke 1), `make java-lint` (zero
+  findings). LOC measured at GREEN; the ~1.6k budget's two-PR fallback
+  applies only if the overage beats the S3/S4 receipted ceilings.
+- Pre-push adversarial review per the kubernaut topology (area fan-out +
+  chained synthesis) over the cumulative diff, under the
+  coderabbit-review-loop skill; OCR gate looped to 0 open findings with
+  waivers receipted BEFORE the PR round; ONE CodeRabbit full-review round
+  on the PR, incremental passes only, never re-request on a reviewed head;
+  never resolve threads without owner authorization; the owner merges.
+- Gates after every item (adapter-test zero failures, java-lint zero
+  findings).
+
+## Ownership contracts honored
+
+- S5 owns `FactoryProductRules.java` and `FactoryProductLaneTest`; the
+  candidate pass calls in via the S2 `CandidateScanner` seam, the binding
+  pass via the S3 `emitBinding` seam — S5 owns the rules, not the loops.
+- `bindingOwnerType`, `resolveSourceType`, `factoryMethodGenericReturnType`,
+  `AMBIGUOUS_FACTORY_RETURN`, `isFactoryShaped`, `mergedDefinition`,
+  `cachedFactoryProduct`, `isNullBean`, `reflectivelyInvokeBoolean` are
+  imported, never re-implemented.
+- Mini-container product-cache semantics are S1-owned and used as-is
+  (add-only if a new knob is needed, receipt-linked; preflight found none).
+- The preInstantiateSingletons trust assumption (an eager flag on a
+  factory registered AFTER the definition snapshot) stays the receipted
+  FALSE-ACTIVE residual (#287/#297 tracker links in code).
+
+## Receipts (filled as the slice lands)
+
+- (pending RED)
