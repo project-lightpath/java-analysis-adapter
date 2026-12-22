@@ -99,11 +99,15 @@ final class PermitsAstIndex {
    * {@code parseFailed} rather than silently empty facts (the
    * incomplete-scan-visibility rule).
    */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
     try {
       return parseUnit(source);
     } catch (IOException | RuntimeException parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
+      // RuntimeException included deliberately (the AdvisoryJavacPartitioner
+      // containment discipline): javac's recovery can throw on pathological
+      // input, and the whole unit must degrade, not the scan.
       return new UnitFacts(List.of(), true);
     }
   }
