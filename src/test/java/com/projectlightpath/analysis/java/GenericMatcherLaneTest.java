@@ -1738,6 +1738,202 @@ class GenericMatcherLaneTest {
             + " Tag<List<String>>");
   }
 
+  /** H64x (derived, CodeRabbit thread 5012540575): a lower-bound
+   *  GENERIC-ARRAY candidate argument substitutes before the
+   *  unresolved gate — {@code Base<T> implements Repo<List<T[]>>} with
+   *  {@code StringRepo extends Base<String>} realizes
+   *  {@code List<String[]>}, satisfying {@code Repo<? super
+   *  List<String[]>>}; the arg-level pairwise comparison previously
+   *  rejected the unresolved {@code T[]} before applying
+   *  {@code T -> String} (h64j's deeper wrapping did not exercise this
+   *  gate). */
+  @Test
+  void h64xLowerBoundArraySubstitutionMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("stringRepo", "demo.StringRepo", new String[0])
+        .bean("service", "demo.ArrayService",
+            new String[] {"stringRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<T[]>> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<String[]>> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("stringRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "the substituted String[] candidate satisfies the lower bound");
+  }
+
+  /** H64y (derived, control for CodeRabbit thread 5012540575): a
+   *  substituted array candidate that still differs —
+   *  {@code Base<Integer>}'s {@code List<Integer[]>} — keeps rejecting
+   *  under {@code Repo<? super List<String[]>>}. */
+  @Test
+  void h64yLowerBoundArraySubstitutionMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("integerRepo", "demo.IntegerRepo", new String[0])
+        .bean("service", "demo.ArrayService",
+            new String[] {"integerRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class Base<T> implements Repo<List<T[]>> {}\n",
+            "package demo;\n"
+                + "public class IntegerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<String[]>> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a substituted array candidate that still differs rejects");
+  }
+
+  /** H64z (derived, CodeRabbit thread 5012540584): the UPPER same-raw
+   *  wildcard branch compares OWNER types — a bean realizing
+   *  {@code Repo<Outer<Integer>.Inner>} must NOT satisfy a declared
+   *  {@code Repo<? extends Outer<String>.Inner>} (the empty argument
+   *  arrays made the branch owner-blind; the plain path already
+   *  rejects through ownerCompatible, h64k). */
+  @Test
+  void h64zUpperWildcardOwnerMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.IntegerOwnerRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class IntegerOwnerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an owner mismatch under an upper wildcard bound rejects");
+  }
+
+  /** H65a (derived, CodeRabbit thread 5012540584): the LOWER same-raw
+   *  wildcard mirror of h64z — {@code Repo<? super Outer<String>.Inner>}
+   *  vs the {@code Outer<Integer>.Inner} bean rejects. */
+  @Test
+  void h65aLowerWildcardOwnerMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.IntegerOwnerRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class IntegerOwnerRepo extends Base<Integer> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an owner mismatch under a lower wildcard bound rejects");
+  }
+
+  /** H65b (derived, control for CodeRabbit thread 5012540584): the
+   *  matching OWNER still satisfies an upper wildcard bound — the
+   *  owner check must not over-reject. */
+  @Test
+  void h65bUpperWildcardOwnerMatchEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "an exactly-matching substituted owner satisfies the upper"
+            + " wildcard bound");
+  }
+
+  /** H65c (derived, CodeRabbit thread 5012540596): UNRESOLVED
+   *  candidate variables must not create cross-variable mappings —
+   *  a raw bean of {@code Base<A,B> implements Repo<Base<B,String>>,
+   *  Tag<A>} leaves both variables open, so a
+   *  {@code Repo<? extends Tag<String>>} member cannot be
+   *  established: the seed previously installed {@code A -> B} and
+   *  {@code B -> String} from the candidate's own declaration and
+   *  matched through the chain. */
+  @Test
+  void h65cUnresolvedCandidateVariablesAbstain() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("baseBean", "demo.Base", new String[0])
+        .bean("service", "demo.TagService",
+            new String[] {"baseBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public interface Tag<T> {}\n",
+            "package demo;\n"
+                + "public class Base<A, B> implements Repo<Base<B, String>>, Tag<A> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class TagService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends Tag<String>> tagged;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an unresolved candidate variable cannot establish a chain —"
+            + " abstain");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
