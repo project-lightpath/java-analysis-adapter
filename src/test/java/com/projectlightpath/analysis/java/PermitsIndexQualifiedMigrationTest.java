@@ -169,4 +169,101 @@ final class PermitsIndexQualifiedMigrationTest {
         "the qualified permits entry resolves by its dotted form — the"
             + " listed final direct subtype stays SHADOWED");
   }
+
+  @Test
+  void inFileHeadShadowsPackageQualifiedMatch() throws IOException {
+    // The CodeRabbit round-3 finding, OWNER-RULED option A (the
+    // conservative in-file head check): a candidate whose clause names
+    // the sealed declaration through a QUALIFIED spelling whose FIRST
+    // SEGMENT names a type declared in the candidate's OWN FILE
+    // (JLS 6.5.2: the lexical scope shadows the package) must NOT
+    // match the package-level declaration — the candidate is not a
+    // subtype of the sealed superclass and the CU is error-typed, so
+    // the permits entry never validates — UNPROVABLE. Both spellings
+    // are pinned: the ANNOTATED form (the PR's widening — the parsed
+    // clean spelling `demo.Base` strips the mid-qualification
+    // annotation) and the PLAIN form (the pre-existing variant, the
+    // finding's own concession that the plain spelling already
+    // reached the same lookup at the base revision). Full JLS 6.5.2
+    // scope resolution (imports, inherited shadowing, cross-file
+    // heads) stays T-6 territory per the standing deferral.
+    Path annotatedRoot = root("qualified-head-shadow-annotated");
+    write(annotatedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  class demo { class Base { } }\n"
+            + "  final class Other extends demo.@Deprecated Base { }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Top.Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-head-shadow-annotated", annotatedRoot,
+            "demo.Usage", "Path").verdict(),
+        "the in-file member type 'demo' shadows the package head — the"
+            + " ANNOTATED qualified spelling must not match the"
+            + " package-level sealed Base (pre-fix: SHADOWED over the"
+            + " javac-rejected CU, the probe receipt)");
+
+    Path plainRoot = root("qualified-head-shadow-plain");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  class demo { class Base { } }\n"
+            + "  final class Other extends demo.Base { }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Top.Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-head-shadow-plain", plainRoot, "demo.Usage",
+            "Path").verdict(),
+        "the in-file member type 'demo' shadows the package head — the"
+            + " PLAIN qualified spelling (the pre-existing variant)"
+            + " must not match the package-level sealed Base either");
+
+    // The no-in-file-head control: nothing named 'demo' is declared in
+    // the candidate's file — the package-qualified meaning STANDS and
+    // the listed direct subtype stays SHADOWED (the check must not
+    // over-decline the legal package-qualified form).
+    Path controlRoot = root("qualified-head-shadow-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Top {\n"
+            + "  final class Other extends demo.@Deprecated Base { }\n"
+            + "}\n"
+            + "sealed class Base permits Usage, Top.Other {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-head-shadow-control", controlRoot, "demo.Usage",
+            "Path").verdict(),
+        "the no-in-file-head control: without a same-file type named"
+            + " 'demo' the package-qualified spelling STANDS — the"
+            + " listed direct subtype stays SHADOWED");
+  }
 }
