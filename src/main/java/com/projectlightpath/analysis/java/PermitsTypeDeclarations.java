@@ -66,14 +66,29 @@ final class PermitsTypeDeclarations {
   /** The authority view for one file (parse + rule in one pass). */
   static Authority authority(
       String rawSource, String maskedSource, boolean implicitClass) {
-    throw new UnsupportedOperationException("RED_368_3");
+    return authorityOrText(PermitsAstIndex.parse(rawSource), maskedSource,
+        implicitClass);
   }
 
   /** The authority rule over pre-parsed facts (the test seam). */
   static Authority authorityOrText(
       PermitsAstIndex.UnitFacts facts, String maskedSource,
       boolean implicitClass) {
-    throw new UnsupportedOperationException("RED_368_3");
+    List<SourceMetadataScannerState.TypeInfo> textList =
+        SourceMetadataScannerTextLayer08.extractTypeDeclarations(
+            maskedSource);
+    if (implicitClass || facts.parseFailed()) {
+      return new Authority(textList, false, java.util.Map.of());
+    }
+    java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart =
+        new java.util.HashMap<>();
+    List<SourceMetadataScannerState.TypeInfo> indexList =
+        mapped(facts, maskedSource, factsByStart);
+    if (covers(indexList, textList)) {
+      return new Authority(indexList, true,
+          java.util.Map.copyOf(factsByStart));
+    }
+    return new Authority(textList, false, java.util.Map.of());
   }
 
   /**
@@ -94,19 +109,13 @@ final class PermitsTypeDeclarations {
   static List<SourceMetadataScannerState.TypeInfo> indexOrText(
       PermitsAstIndex.UnitFacts facts, String maskedSource,
       boolean implicitClass) {
-    List<SourceMetadataScannerState.TypeInfo> textList =
-        SourceMetadataScannerTextLayer08.extractTypeDeclarations(
-            maskedSource);
-    if (implicitClass || facts.parseFailed()) {
-      return textList;
-    }
-    List<SourceMetadataScannerState.TypeInfo> indexList =
-        mapped(facts, maskedSource);
-    return covers(indexList, textList) ? indexList : textList;
+    return authorityOrText(facts, maskedSource, implicitClass)
+        .declarations();
   }
 
   private static List<SourceMetadataScannerState.TypeInfo> mapped(
-      PermitsAstIndex.UnitFacts facts, String maskedSource) {
+      PermitsAstIndex.UnitFacts facts, String maskedSource,
+      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {
     List<SourceMetadataScannerState.TypeInfo> out = new ArrayList<>();
     for (PermitsAstIndex.TypeFacts factsOfType : facts.types()) {
       long modifiersEnd = factsOfType.modifiersEnd();
@@ -138,6 +147,7 @@ final class PermitsTypeDeclarations {
       out.add(new SourceMetadataScannerState.TypeInfo(
           kindOf(factsOfType.kind()), factsOfType.simpleName(), start,
           (int) treeEnd - 1));
+      factsByStart.put(start, factsOfType);
     }
     return List.copyOf(out);
   }

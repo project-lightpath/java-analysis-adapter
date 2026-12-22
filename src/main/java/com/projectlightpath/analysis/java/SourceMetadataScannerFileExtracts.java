@@ -72,6 +72,7 @@ final class SourceMetadataScannerFileExtracts {
   private final Map<Integer, Integer> fieldInitializerEnds = new HashMap<>();
   private String declarationMaskedSource;
   private List<TypeInfo> typeDeclarations;
+  private PermitsTypeDeclarations.Authority typeDeclarationAuthority;
   private List<MethodInfo> methods;
   private List<MethodInfo> constructors;
   private List<AnonymousType> anonymousTypes;
@@ -185,13 +186,25 @@ final class SourceMetadataScannerFileExtracts {
     return end;
   }
 
-  synchronized List<TypeInfo> typeDeclarations() {
-    if (typeDeclarations == null) {
+  /**
+   * The #368 item-3 authority view: the declaration list actually
+   * served (identical to {@link #typeDeclarations()}), whether the
+   * parse-only index was made authoritative, and the parsed facts
+   * keyed by declaration start. Memoized WITH the list in one pass.
+   */
+  synchronized PermitsTypeDeclarations.Authority typeDeclarationAuthority() {
+    if (typeDeclarationAuthority == null) {
       // #368 item 2: the parse-only index is the kind/name authority,
       // fail-closed to the regex extraction (PermitsTypeDeclarations).
-      typeDeclarations =
-          PermitsTypeDeclarations.of(rawSource, literalMaskedSource,
-              implicitClass);
+      typeDeclarationAuthority = PermitsTypeDeclarations.authority(
+          rawSource, literalMaskedSource, implicitClass);
+    }
+    return typeDeclarationAuthority;
+  }
+
+  synchronized List<TypeInfo> typeDeclarations() {
+    if (typeDeclarations == null) {
+      typeDeclarations = typeDeclarationAuthority().declarations();
     }
     return typeDeclarations;
   }
