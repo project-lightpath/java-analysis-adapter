@@ -212,16 +212,19 @@ final class PermitsTypeDeclarations {
 
   /**
    * Folds one unicode escape at {@code position}: backslash, one or
-   * more {@code u}s, then exactly four hex digits (JLS 3.3). Returns
-   * {@code {value, consumed}} or null when malformed.
+   * more {@code u}s, then exactly four hex digits (JLS 3.3 — the
+   * {@code u} run is UNBOUNDED; the round-19 OCR pass removed the
+   * former {@code us < 8} cap, which deviated from the spec and
+   * silently dropped legal 9+-u escaped-keyword declarations into
+   * the text-layer fallback). Returns {@code {value, consumed}} or
+   * null when malformed.
    */
   private static int[] foldUnicodeEscape(String maskedSource, int position) {
     int cursor = position + 1;
     int us = 0;
     while (cursor < maskedSource.length()
         && (maskedSource.charAt(cursor) == 'u'
-            || maskedSource.charAt(cursor) == 'U')
-        && us < 8) {
+            || maskedSource.charAt(cursor) == 'U')) {
       cursor++;
       us++;
     }

@@ -308,22 +308,51 @@ final class FactoryProductRules {
    * Spring), so such a key is permanently defined>active and any
    * same-key producer or ordinary bean abstains. Corpus-conformant.
    */
-  static Set<String> partiallyObservedOwnerKeys(Object factory,
+  /**
+   * The round-19 OCR folds (the compute-once + never-null findings):
+   * the per-active-bean bindingOwnerType results ride back to the
+   * caller - BindingScanner's main loop reuses them instead of
+   * recomputing the reflective owner per bean (the in-method
+   * comment's compute-once invariant now holds across the WHOLE
+   * pass), and the never-null contract (documented on
+   * bindingOwnerType) removed the dead null guards. The Java-8
+   * file tree forbids a record - the carrier is a plain static
+   * nested class.
+   */
+  static final class ActiveOwnerObservation {
+    private final Set<String> partialOwnerKeys;
+    private final List<Class<?>> activeOwnerTypes;
+
+    ActiveOwnerObservation(Set<String> partialOwnerKeys,
+        List<Class<?>> activeOwnerTypes) {
+      this.partialOwnerKeys = partialOwnerKeys;
+      this.activeOwnerTypes = activeOwnerTypes;
+    }
+
+    Set<String> partialOwnerKeys() {
+      return partialOwnerKeys;
+    }
+
+    List<Class<?>> activeOwnerTypes() {
+      return activeOwnerTypes;
+    }
+  }
+
+  static ActiveOwnerObservation ownerObservation(Object factory,
       Set<String> packages, List<Object[]> activeBeans) throws Exception {
     // The owner key of each active bean is computed ONCE (the OCR round-1
     // finding): both the active count and the guard consult read the
     // same list — bindingOwnerType must not run twice per bean.
     List<String> activeOwnerKeys = new ArrayList<>();
     List<Class<?>> activeOwnerClasses = new ArrayList<>();
+    List<Class<?>> activeOwnerTypes = new ArrayList<>();
     Set<String> activeNames = new LinkedHashSet<>();
     Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
     for (Object[] active : activeBeans) {
       activeNames.add((String) active[0]);
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           (String) active[0], (Class<?>) active[1], active[3], packages);
-      if (ownerType == null) {
-        continue;
-      }
+      activeOwnerTypes.add(ownerType);
       activeOwnerKeys.add(ownerType.getName());
       activeOwnerClasses.add(ownerType);
       increment(activeTypeCounts, ownerType.getName());
@@ -364,9 +393,6 @@ final class FactoryProductRules {
       }
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           definedName, type, definition, packages);
-      if (ownerType == null) {
-        continue;
-      }
       increment(definedTypeCounts, ownerType.getName());
       // Thread 5021624635: an unobserved PRODUCER is counted under its
       // predicted type, but it may produce any subtype of that type at
@@ -398,7 +424,7 @@ final class FactoryProductRules {
         }
       }
     }
-    return partial;
+    return new ActiveOwnerObservation(partial, activeOwnerTypes);
   }
 
   private static void increment(Map<String, Integer> counts, String key) {

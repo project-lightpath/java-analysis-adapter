@@ -55,7 +55,7 @@ import java.util.Set;
  * + factoryTargetObservable (the CR3 binding arm; the binding edge is
  * the proven-creation leg, the cache read the non-null evidence). The
  * partial-observation guard
- * (FactoryProductRules.partiallyObservedOwnerKeys, keyed by THIS
+ * (FactoryProductRules.ownerObservation, keyed by THIS
  * class's bindingOwnerType) abstains a whole owner class when any
  * eligible singleton definition of it is unobserved — the S3-boundary
  * fail-open residual is closed.
@@ -112,17 +112,19 @@ final class BindingScanner {
     // S5 (issue #375): the partial-observation guard — one
     // bindingOwnerType key for both count passes, the guard, and member
     // discovery; a class with an unobserved eligible singleton
-    // definition abstains whole.
-    Set<String> partiallyObservedOwners = FactoryProductRules
-        .partiallyObservedOwnerKeys(factory, packages,
+    // definition abstains whole. The round-19 OCR fold: the helper
+    // returns the per-bean owner types (computed ONCE) — this loop
+    // reuses them, never a second reflective owner consult per bean.
+    FactoryProductRules.ActiveOwnerObservation observation =
+        FactoryProductRules.ownerObservation(factory, packages,
             scanResult.activeBeans());
-    for (Object[] active : scanResult.activeBeans()) {
+    List<Object[]> activeBeans = scanResult.activeBeans();
+    for (int beanIndex = 0; beanIndex < activeBeans.size(); beanIndex++) {
+      Object[] active = activeBeans.get(beanIndex);
       String name = (String) active[0];
-      Class<?> runtimeType = (Class<?>) active[1];
       Object effectiveDefinition = active[3];
-      Class<?> ownerType = bindingOwnerType(factory, name, runtimeType,
-          effectiveDefinition, packages);
-      if (partiallyObservedOwners.contains(ownerType.getName())) {
+      Class<?> ownerType = observation.activeOwnerTypes().get(beanIndex);
+      if (observation.partialOwnerKeys().contains(ownerType.getName())) {
         // Some eligible singleton definition of this owner class was not
         // scanned (failed the gate, was lazy, or was excluded): a
         // partial observation — the whole class abstains.
@@ -150,6 +152,13 @@ final class BindingScanner {
    * identity for ordinary (possibly JDK-proxied) beans. S5's count passes
    * and partial-observation guard reuse this helper BY IMPORT — never a
    * second implementation.
+   *
+   * <p>NEVER NULL (the round-19 OCR fold's contract documentation): every
+   * exit is a non-null class — the factory-method arm returns the
+   * runtime type, the source-recovery arm's {@code resolveSourceType}
+   * falls back to the runtime type itself, and its catch-all returns
+   * the runtime type; callers must not null-check (the dead guards the
+   * fold removed) and must not dereference-guard around it either.
    */
   static Class<?> bindingOwnerType(Object factory, String name,
       Class<?> runtimeType, Object effectiveDefinition, Set<String> packages)
