@@ -21,7 +21,8 @@ import java.util.Set;
  * <pre>
  * javac -encoding UTF-8 -cp &lt;app-classes:app-runtime-classpath&gt; -d &lt;out&gt; \
  *       tools/capture/CaptureMain.java tools/capture/ContainerSurface.java \
- *       tools/capture/CandidateScanner.java
+ *       tools/capture/CandidateScanner.java tools/capture/BindingScanner.java \
+ *       tools/capture/GenericQualifierMatcher.java
  * java  -cp &lt;out&gt;:&lt;app-classes:app-runtime-classpath&gt; CaptureMain \
  *       &lt;app-main-class&gt; --output=&lt;bindings.json&gt; --app-packages=com.example
  * </pre>
@@ -143,7 +144,10 @@ public final class CaptureMain {
       try {
         Object factory = context.getClass().getMethod("getBeanFactory")
             .invoke(context);
-        json = envelope(CandidateScanner.scan(factory, packages));
+        CandidateScanner.ScanResult scanResult =
+            CandidateScanner.scanDetailed(factory, packages);
+        json = envelope(scanResult.rows(),
+            BindingScanner.scan(factory, packages, scanResult));
       } catch (Throwable captureFailure) {
         // Close the context on EVERY path after a successful boot: a
         // failed capture must not leak a running context into an
@@ -214,16 +218,16 @@ public final class CaptureMain {
   }
 
   /** The bare envelope: the loader-primary key spellings only. The
-   *  binding pass is S3's slice, so {@code resolvedBindings} is always
-   *  empty at this boundary. */
-  private static String envelope(List<String> candidates) {
+   *  binding rows are S3's {@code BindingScanner} output (issue #373);
+   *  the S2 boundary's always-empty list is gone. */
+  private static String envelope(List<String> candidates, List<String> bindings) {
     StringBuilder json = new StringBuilder();
     json.append("{\n  \"schemaVersion\": \"0.1.0\",\n");
     json.append("  \"candidates\": [");
     json.append(joinRows(candidates));
     json.append("],\n");
     json.append("  \"resolvedBindings\": [");
-    json.append(joinRows(new java.util.ArrayList<String>()));
+    json.append(joinRows(bindings));
     json.append("]\n}\n");
     return json.toString();
   }
