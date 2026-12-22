@@ -291,6 +291,16 @@ Binding legs of S2-owned cells (named legs, this lane):
   2097 net (the pins-nothing reworks and the S5-residual javadoc added
   39 lines; synthesis-reviewed, receipted here so a diff of the receipt
   against the head matches).
+- CodeRabbit round (PR #379, head 1b04c6f): 1 Minor + 1 nitpick. Minor
+  thread 5011239977 (stale duplicate CandidateScanner design bullet —
+  the pre-r1 three-element draft survived its r1 supersession) FIXED in
+  0c464acc with the stale-prose sweep; the nitpick (raw-member legs for
+  h97/h97b/h97c) RECEIPTED against the issue body's pin-nothing-at-S3
+  deferral (h7 pins the javax FQCN guard through the raw path today;
+  h79's raw capture pins the Optional guard; S4's re-run is the
+  acceptance condition for the rest). Inline reply 5011294824;
+  resolution left to the owner. Gates on 0c464acc: adapter-test zero
+  failures, java-lint PASS.
 - Pre-push review topology (2026-12-21): area fan-out (harness-vs-corpus
   conformance; test hygiene/pins-nothing) + chained synthesis, all
   findings closed: h82/h79 reworked with probes (see GREEN round 2),
