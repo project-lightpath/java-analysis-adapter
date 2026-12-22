@@ -313,7 +313,12 @@ final class GenericQualifierMatcher {
    * Class arrays are covariant in Java and Spring honors that (probed:
    * a Repo&lt;Integer[]&gt; bean is injected into a Repo&lt;Number[]&gt;
    * member; Repo&lt;String[]&gt; is rejected) — compare component types
-   * with assignability, recursing through nested arrays. h49/h49b (PR2).
+   * with assignability, recursing through nested arrays. Reachable on
+   * the PR1 runtime path (a Class-Class array argument pair from
+   * compareResolvedArguments); its pinning cells h49/h49b land in PR2
+   * per the issue's cell-to-PR mapping, so the branch ships PR1-unpinned
+   * as a receipted residual (corpus-probed semantics, PR #315
+   * lines 1750-1754; PR2's lane closes the pin).
    */
   private static boolean arrayComponentsCompatible(Class<?> declared,
       Class<?> bean) {

@@ -1164,6 +1164,116 @@ class GenericMatcherLaneTest {
             + " established as a compatible instantiation — abstain");
   }
 
+  /** H64k (derived, area-2 review finding 2): the PLAIN
+   *  parameterized-vs-parameterized path compares OWNER types — a bean
+   *  realizing {@code Repo<Outer<Order>.Inner>} must NOT satisfy a
+   *  declared {@code Repo<Outer<String>.Inner>} member. Reflection's
+   *  {@code ParameterizedType} carries an EMPTY argument array for
+   *  owner-qualified inner types (the variable sits in the owner), so an
+   *  arguments-only comparison accepts any owner — the false-DEFINITE
+   *  direction. The corpus pinned owners only on the wildcard
+   *  lower-bound path (h64i); this cell closes the plain path. */
+  @Test
+  void h64kPlainPathOwnerMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.OrderRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class Order {}\n",
+            "package demo;\n"
+                + "public class OrderRepo extends Base<Order> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "an owner mismatch on the plain parameterized path must not emit");
+  }
+
+  /** H64l (derived, area-2 review finding 2): the positive control —
+   *  an exactly-matching owner (the bean's unresolved {@code Outer<T>}
+   *  owner substituted to {@code Outer<String>}) still emits through
+   *  the plain path. */
+  @Test
+  void h64lPlainPathOwnerMatchEmits() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("repoBean", "demo.StringRepo", new String[0])
+        .bean("consumer", "demo.OwnerService", new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class Outer<T> {\n"
+                + "  public class Inner {}\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Base<T> implements Repo<Outer<T>.Inner> {}\n",
+            "package demo;\n"
+                + "public class StringRepo extends Base<String> {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OwnerService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<Outer<String>.Inner> owned;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("repoBean", onlyBinding(envelope).path("candidateId").asText(),
+        "an exactly-matching substituted owner emits");
+  }
+
+  /** H62e (derived, area-3 review finding 2): the upper-bound RAW
+   *  resolution carries NO constraint — a bean whose argument realizes
+   *  the bound's raw type RAW ({@code G<T> implements List}, raw)
+   *  still satisfies {@code Repo<? extends List<User>}. Probed corpus
+   *  semantics (PR #215's parameterizedWithinBound null → true; the
+   *  mirror on the LOWER bound rejects, h64c — the two sides differ
+   *  because the probes differ). Pins the accept against a future
+   *  symmetric edit. */
+  @Test
+  void h62eUpperBoundRawRealizationCarriesNoConstraint() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("service", "demo.WildcardBoundService",
+            new String[] {"gRepo"})
+        .bean("gRepo", "demo.GRepo", new String[0])
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "@SuppressWarnings(\"rawtypes\")\n"
+                + "public abstract class G<T> implements List {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class GRepo implements Repo<G<String>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class WildcardBoundService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? extends List<User>> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("gRepo", onlyBinding(envelope).path("candidateId").asText(),
+        "a raw realization of the upper bound's raw type carries no"
+            + " constraint — the corpus-probed accept");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
