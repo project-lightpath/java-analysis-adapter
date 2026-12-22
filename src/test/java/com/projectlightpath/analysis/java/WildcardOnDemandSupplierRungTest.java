@@ -2824,4 +2824,47 @@ final class WildcardOnDemandSupplierRungTest {
             + " UNNAMED package is javac-invalid — the supplier"
             + " retains, never a PROVEN over the invalid import");
   }
+
+  /**
+   * Q17ac (RED, the OCR round-18 any/all finding): a prefix
+   * implementing TWO sealed superinterfaces where only ONE
+   * permits it — javac rejects (JLS 8.1.1.2: the prefix must be
+   * a permitted subtype of EVERY sealed direct supertype); the
+   * any-match early clear was a false DEFINITE. The all-match
+   * consult retains.
+   */
+  @Test
+  void nonAdmittingSecondSealedSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17ac-all-must-admit");
+    write(root, "other/Good.java",
+        "package other;\n"
+            + "public sealed interface Good permits p.Child {\n"
+            + "}\n");
+    write(root, "other/Bad.java",
+        "package other;\n"
+            + "public sealed interface Bad permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements Bad {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Bad;\n"
+            + "import other.Good;\n"
+            + "public non-sealed class Child implements Good, Bad {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17ac-all-must-admit", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a prefix implementing a NON-ADMITTING sealed superinterface"
+            + " is javac-rejected — the all-match consult retains,"
+            + " never a PROVEN over the error-typed hierarchy");
+  }
 }

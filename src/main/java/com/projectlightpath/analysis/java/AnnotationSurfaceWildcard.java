@@ -203,11 +203,15 @@ final class AnnotationSurfaceWildcard {
     // occurrence beside a wildcard import stays in-scope (cell
     // 6q-i unchanged — the containment is the spelling-blind
     // half, deliberately not entryDecline's simplePresent).
+    // The OCR round-18 perf fold: the on-demand package set is
+    // computed ONCE per row (the per-FQN recomputation was the
+    // low-severity finding — N parses per canonical FQN).
+    java.util.Set<String> onDemandPackages = new java.util.HashSet<>(
+        WildcardBindingResolution.onDemandImportedPackages(file));
     boolean wildcardBound = AnnotationSurfaceRegistry.canonicalSet(row)
         .stream()
         .map(fqn -> fqn.substring(0, fqn.lastIndexOf('.')))
-        .anyMatch(pkg -> WildcardBindingResolution
-            .onDemandImportedPackages(file).contains(pkg));
+        .anyMatch(onDemandPackages::contains);
     if (!wildcardBound) {
       return false;
     }

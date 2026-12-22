@@ -3216,6 +3216,7 @@ final class WildcardBindingUniverse {
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
         prefixType.file(), prefixType.declaredName());
     boolean sawUndecidable = false;
+    boolean anyAdmitted = false;
     for (String name : implementsNames) {
       // The round-18 R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
       // (the kind gate skipped — an interface target in the extends
@@ -3238,13 +3239,23 @@ final class WildcardBindingUniverse {
       if (!prefixHasModifier) {
         return false;
       }
-      if (permitsEntryAdmitsSupertype(supertype, prefixType)) {
-        return true;
+      // The OCR round-18 pass (the any/all discipline, JLS 8.1.1.2 /
+      // 9.1.1.3): the prefix must be a permitted subtype of EVERY
+      // resolved sealed direct supertype — CONTINUE the loop after
+      // an admission; a single non-admitting sealed supertype
+      // retains (never a PROVEN over the error-typed hierarchy).
+      if (!permitsEntryAdmitsSupertype(supertype, prefixType)) {
+        return false;
       }
-      return false;
+      anyAdmitted = true;
     }
     if (sawUndecidable) {
       return false;
+    }
+    if (anyAdmitted) {
+      // Every resolved sealed supertype admitted (the all-match
+      // clear — the legal non-sealed/final/sealed prefix shape).
+      return true;
     }
     // No sealed superinterface found: the R17-4 rule.
     return !declaresNonSealed(prefixType.file(),
