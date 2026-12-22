@@ -4081,6 +4081,44 @@ b67eac08 run superseded); the OCR pre-push pass on
 f221fdfb..004c49c1; the coverage map's observed results ride
 the EVIDENCE commit.
 
+### 33.19 The OCR pre-push pass (A15, at e85340c6)
+
+The OCR pass over 446b162f..HEAD returned nine findings, all
+triaged per the loop discipline:
+- FIXED (HIGH, the same-file R17-4 gap): supplierSealedEdgeAdmits's
+  same-file delegation now pre-checks declaresNonSealed over a
+  non-sealed superclass before delegating — a non-sealed prefix
+  over an ordinary SAME-FILE superclass retains, matching the
+  cross-file arm (Q17p). A gap all four prior review layers
+  missed.
+- FIXED (the evidence interplay): blockEscaped fires even when
+  nested — the hoisted sentinel declines the value via the
+  escape regardless of the wrapper, so the evidence reason must
+  match the trust's actual cause (6q-j).
+- FIXED (the discipline contradiction): the canonical class-path
+  scan reverted to the structural block (behaviorally identical —
+  the scan strips internally); the rawClassBlock javadoc
+  corrected to state the actual split.
+- FIXED (mechanical): updateEscape's dead branch; the TextLayer05
+  column-0 declaration; the javadoc alignment; the javadoc-vs-code
+  drift in ladderAmbiguityEvidence's header.
+- REFUTED (javac ground truth): a SEALED prefix over a non-sealed
+  superclass is LEGAL Java (sealed class Shape extends Object) —
+  the OCR's JLS reading was the SUBCLASS-side modifier rule; no
+  change.
+- RECEIPTED: the multi-name interface retention matches the
+  inherited arm's documented over-approximation (names.size() > 1
+  retains on both arms; the interface-multi-extends refinement
+  is the FLPATH-5124 residual class).
+- RECEIPTED (pre-existing, unchanged): directMemberEdgeValid's
+  header read is mask-only (not comment-stripped) — identical to
+  its sibling prefixHierarchyKindResolving, the D3-T8
+  comment-divergence residual on #264.
+
+Final state: 359/359 across the six round-17 suites; the full
+local suite green; the helios08 gates at e85340c6 are the push
+receipt.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
