@@ -669,7 +669,8 @@ class BootAndCandidateLaneTest {
   @Test
   void h28bJdkProxiedConfigBeanWalksToSource() throws Exception {
     JsonNode envelope = capture(harnessFixture()
-        .jdkProxied("config", "demo.ConfigApi", "demo.ConfigApi", new String[0])
+        .jdkProxied("config", "demo.ConfigApi",
+            "demo.Config$$EnhancerBySpringCGLIB$$abc", new String[0])
         .producer("widget", "demo.Widget", "config", "widget", new String[0])
         .producer("gateway", "demo.StripeGateway", "config", "gateway",
             new String[0])
@@ -679,19 +680,83 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic class Widget {}\n",
             "package demo;\n"
                 + "public interface ConfigApi {\n"
-                + "  Widget widget();\n"
-                + "  vendor.Gateway gateway();\n"
-                + "}\n")
+                + "}\n",
+            "package demo;\n"
+                + "public class Config implements ConfigApi {\n"
+                + "  public Widget widget() { return null; }\n"
+                + "  public vendor.Gateway gateway() { return null; }\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config$$EnhancerBySpringCGLIB$$abc extends Config {}\n")
         .appPackages("demo"));
     JsonNode widgetRow = candidateRow(envelope, "widget");
-    assertEquals("demo.ConfigApi", widgetRow.path("declaringType").asText(),
-        "the JDK-proxied config bean recovers its source interface as the"
-            + " declaring type — never java.lang.reflect.Proxy");
+    assertEquals("demo.Config", widgetRow.path("declaringType").asText(),
+        "the JDK-proxied config bean recovers its source class — the"
+            + " definition's enhanced name walks to demo.Config — never"
+            + " java.lang.reflect.Proxy");
     assertEquals("demo.Widget", widgetRow.path("candidateType").asText());
     assertTrue(candidateRows(envelope, "gateway").isEmpty(),
         "the declared vendor.Gateway return (found through the source"
-            + " interface) gates the row out — the runtime product class"
+            + " class) gates the row out — the runtime product class"
             + " must not become the identity");
+  }
+
+  /** CodeRabbit thread 5010020190 case (a) — the empty-class-name
+   *  INSTANCE-product definition: the proxy recovery finds no class name
+   *  in the definition, so the declaration is UNREADABLE, not absent. The
+   *  producer row must abstain; the runtime product class must not become
+   *  the identity behind a vendor-declared factory method. */
+  @Test
+  void h28cUnresolvableProxiedFactoryBeanAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("outerConfig", "demo.OuterConfig", new String[0])
+        .jdkProxiedInstanceProduct("config", "demo.ConfigApi", "outerConfig",
+            "configBean", new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\n"
+                + "public interface ConfigApi {\n"
+                + "  vendor.Gateway gateway();\n"
+                + "}\n",
+            "package demo;\npublic class OuterConfig {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a proxy-typed factory bean with an empty-class-name definition"
+            + " abstains the producer row — the declaration is unreadable,"
+            + " not absent; the runtime product class must not become the"
+            + " identity");
+  }
+
+  /** CodeRabbit thread 5010020190 case (b) — the definition names the
+   *  outer HOLDER class while the producer method is declared on the
+   *  product type: the recovered holder declares no producer method, so
+   *  the declaration is UNRESOLVED for a proxy-typed factory bean — the
+   *  row abstains and no declaringType is written from the holder. */
+  @Test
+  void h28dProxiedHolderClassDeclarationAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("outerHolder", "demo.OuterHolder", new String[0])
+        .jdkProxied("config", "demo.ConfigApi", "demo.OuterHolder",
+            new String[0])
+        .producer("gateway", "demo.StripeGateway", "config", "gateway",
+            new String[0])
+        .sources(
+            "package vendor;\npublic interface Gateway {}\n",
+            "package demo;\npublic class StripeGateway {}\n",
+            "package demo;\n"
+                + "public interface ConfigApi {\n"
+                + "  vendor.Gateway gateway();\n"
+                + "}\n",
+            "package demo;\npublic class OuterHolder {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+        "a proxy-typed factory bean whose recovered HOLDER declares no"
+            + " producer method abstains the row — never fabricate the"
+            + " runtime product class as the identity and never write the"
+            + " holder as declaringType");
   }
 
   /** CodeRabbit thread 5009793584 (Minor, the false-DEFINITE class): a

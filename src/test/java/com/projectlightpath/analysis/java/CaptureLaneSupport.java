@@ -185,13 +185,28 @@ final class CaptureLaneSupport {
 
     /** A JDK-proxied bean (issue #372, CodeRabbit thread 5009793604):
      *  the runtime type is a REAL java.lang.reflect.Proxy class created
-     *  against the interface, while the definition carries the source
-     *  interface — the shape getType(factoryBean) faces for a JDK-proxied
-     *  config bean. */
+     *  against the interface, while the definition carries the given
+     *  class — the shape getType(factoryBean) faces for a JDK-proxied
+     *  config bean. Thread 5010020190's case (b): the definition may
+     *  name the outer HOLDER class while the producer method is declared
+     *  on the product type. */
     Fixture jdkProxied(String name, String interfaceName, String definitionClass,
         String[] dependencies) {
       Object[] row = {name, interfaceName, dependencies, "jdkProxied", null,
           definitionClass, null};
+      beans.add(row);
+      return this;
+    }
+
+    /** Thread 5010020190's case (a): a JDK-proxy config bean produced by
+     *  an INSTANCE factory method — its definition carries an EMPTY bean
+     *  class name (the factory bean name and method carry the identity),
+     *  exactly Spring 5.3.31's RootBeanDefinition shape for a @Bean
+     *  product. */
+    Fixture jdkProxiedInstanceProduct(String name, String interfaceName,
+        String factoryBeanName, String factoryMethodName, String[] dependencies) {
+      Object[] row = {name, interfaceName, dependencies,
+          "jdkProxiedInstanceProduct", factoryBeanName, factoryMethodName, null};
       beans.add(row);
       return this;
     }
@@ -684,6 +699,9 @@ final class CaptureLaneSupport {
         Class.class, String[].class);
     Method addDefinitionLess = miniFactory.getMethod("addDefinitionLessSingleton",
         String.class, Class.class, String[].class);
+    Method addInstanceFactoryProduct = miniFactory.getMethod(
+        "addInstanceFactoryProduct", String.class, Class.class, String.class,
+        String.class);
     Method addFactoryBean = miniFactory.getMethod("addFactoryBean", String.class,
         Class.class, Class.class, boolean.class, boolean.class);
     Method addFactoryBeanReturningNull = miniFactory.getMethod(
@@ -742,6 +760,14 @@ final class CaptureLaneSupport {
               (proxyInstance, method, args) -> null);
           addProxied.invoke(factory, name, proxy.getClass(),
               loader.loadClass((String) row[5]), deps);
+        }
+        case "jdkProxiedInstanceProduct" -> {
+          Class<?> proxiedInterface = loader.loadClass((String) row[1]);
+          Object proxy = java.lang.reflect.Proxy.newProxyInstance(loader,
+              new Class<?>[] {proxiedInterface},
+              (proxyInstance, method, args) -> null);
+          addInstanceFactoryProduct.invoke(factory, name, proxy.getClass(),
+              row[4], row[5]);
         }
         case "definitionLess" -> addDefinitionLess.invoke(factory, name, type, deps);
         case "factory" -> addFactoryBean.invoke(factory, name,
