@@ -171,6 +171,48 @@ final class PermitsIndexQualifiedMigrationTest {
   }
 
   @Test
+  void typeQualifiedPermitsTargetStaysVisible() throws IOException {
+    // CodeRabbit round 6 (discussion 5021599090, the regression the
+    // round-3 head check introduced): a TYPE-qualified spelling whose
+    // head identifies the matched target's ENCLOSING declaration
+    // (`extends Top.Base` inside Top, naming the nested Top$Base) is
+    // the VALID form — the pre-check two-form lookup resolved it and
+    // the legal explicit permits list stayed SHADOWED. The
+    // unconditional in-file head check rejected it (the file declares
+    // Top) — a valid hierarchy flipped SHADOWED -> UNPROVABLE. The
+    // refined guard allows the match when the token equals the
+    // matched target's own package-relative dotted form in the same
+    // file (the head IS the enclosing declaration); the shadowed
+    // PACKAGE interpretation still never matches.
+    Path root = root("qualified-type-qualified-target");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " Top.Other {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  public static final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "  public static final class Other extends Top.Base { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-type-qualified-target", root, "demo.Top$Usage",
+            "Path").verdict(),
+        "the TYPE-qualified permits target (the head identifies the"
+            + " matched target's enclosing declaration) stays visible"
+            + " — the legal explicit permits list keeps its SHADOWED"
+            + " verdict (pre-fix: the unconditional in-file head check"
+            + " rejected it — UNPROVABLE, the regression)");
+  }
+
+  @Test
   void inFileHeadShadowsPackageQualifiedMatch() throws IOException {
     // The CodeRabbit round-3 finding, OWNER-RULED option A (the
     // conservative in-file head check): a candidate whose clause names
