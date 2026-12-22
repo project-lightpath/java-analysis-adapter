@@ -3424,3 +3424,30 @@ declaration (the existing kind machinery).
    accessibility gate; the kind gate. The plan rule text updated.
 3. Gates, push, four inline replies (≥65 s apart),
    @coderabbitai full review, the watch re-armed.
+
+## 32. The missed round-15 thread (5009969273) — the mixed-clause bypass (at ca660268)
+
+SPEC (verbatim): "This loop runs only when names does not contain
+the occurrence's simple name. A mixed clause can therefore bypass
+the new cycle check ... Run the qualified-edge checks
+independently of the simple-name fast path. Keep the existing
+simple-edge checks and the unrelated-import control."
+
+VERIFIED at cyclicPairWithOccurrence — the qualified scan sits
+INSIDE `if (!names.contains(occurrenceSimpleName))`; a mixed
+clause (the simple name matching an UNRELATED import beside a
+qualified cyclic edge) skips the qualified scan and the identity
+path resolves only the simple name.
+
+FIX: the qualified-edge loop HOISTED before the contains check —
+it runs UNCONDITIONALLY for every qualified name in the clause;
+a cyclic result returns before the simple-name path; the contains
+check then governs only the fallthrough (no simple match and no
+qualified cyclic ⇒ not-cyclic). The existing simple-edge identity
+path and the unrelated-import control unchanged.
+
+PROBES: RED cell — the bot exact fixture (imp.A imported; p:
+interface Outer.A extends p.B; interface B extends A, p.Outer.A
+declaring Path): UNPROVABLE (RED at ca660268: SHADOWED). Controls:
+the round-13/15 cycle cells, the classpath control, the
+unrelated-import control (cell 30 (1)), the full suite.
