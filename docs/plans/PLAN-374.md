@@ -331,3 +331,13 @@ beans and emit — probe receipts at EVIDENCE).
   installs; h64r/h64s unaffected (self-reference branch). Lanes
   49/49 + 44/44 + 49/49 + 1; gates green. Inline disposition: PR
   comment (coverage map). Lane: 49 cells.
+- CodeRabbit incremental pass 3 (PR #380, head 57d652a2): ONE Minor
+  thread (5012415207 — the 5012117207 guard ran containsVariable on
+  the RAW argument, so a nested self-reference Base<List<T>> skipped
+  the install; the candidate realizes Tag<List<String>>). Verified
+  valid, fixed red-first: h64v (false-ACCEPT 1-vs-0) / h64w
+  (complementary 0-vs-1) RED, GREEN 820f9eb8 — substituteNested BEFORE
+  the cycle guard (the thread's ordering); remaining cycles still skip
+  (safe). h64r/h64s/h64t/h64u unaffected. Lane: 51 cells; gates green.
+  Inline disposition with coverage map posted. Thread resolution left
+  to the owner.
