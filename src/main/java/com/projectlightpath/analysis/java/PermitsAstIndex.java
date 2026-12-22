@@ -203,13 +203,21 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
-    // CodeRabbit round 1 (PR #381, the quick win): the literal mask is
-    // built ONCE per compilation unit — the per-declaration call made
-    // the masking work O(D*N) in file size (every typeFacts call
-    // copied and scanned the whole source); the mask is
-    // offset-preserving so all positions stay valid against the raw
-    // source.
-    String masked = JavaSourceText.maskStringLiterals(source);
+    // CodeRabbit round 1 (PR #381, the quick win): the mask is built
+    // ONCE per compilation unit — the per-declaration call made the
+    // masking work O(D*N) in file size (every typeFacts call copied
+    // and scanned the whole source). CodeRabbit r5019256419 (the
+    // retained second finding): comments are stripped FIRST
+    // (offset-preserving), then literals masked — the production
+    // chain (SourceMetadataScannerFileExtracts: maskStringLiterals
+    // over the comment-stripped structural source), mirrored here. A
+    // comment paren never elevates the paren shield and a comment
+    // brace never truncates the window (the two r5019256419 RED
+    // receipts), and a quote inside a comment never opens a bogus
+    // literal span (the ordering probe). Both transforms preserve
+    // offsets, so all positions stay valid against the raw source.
+    String masked =
+        JavaSourceText.maskStringLiterals(JavaSourceText.stripComments(source));
     new TreePathScanner<Void, Void>() {
       @Override
       public Void visitClass(ClassTree node, Void unused) {
@@ -410,14 +418,17 @@ final class PermitsAstIndex {
     long start =
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
-    // The fresh-eyes M2 / review F1 receipts: the scan runs over the
-    // LITERAL-MASKED source (offset-preserving, built once per unit by
-    // the caller — the CodeRabbit quick win) and skips braces at
-    // paren depth — a header annotation's argument braces
-    // (@SuppressWarnings({"x"})) and the braces/semicolons inside its
-    // string literals never terminate the window, and an unbalanced
-    // paren inside an annotation string cannot poison the paren depth
-    // (the textual arm's own masking discipline, mirrored here).
+    // The fresh-eyes M2 / review F1 receipts plus CodeRabbit
+    // r5019256419: the scan runs over the COMMENT-STRIPPED,
+    // literal-masked source (both offset-preserving, built once per
+    // unit by the caller) and skips braces at paren depth — a header
+    // annotation's argument braces (@SuppressWarnings({"x"})) and the
+    // braces/semicolons inside its string literals never terminate
+    // the window, an unbalanced paren inside an annotation string
+    // cannot poison the paren depth (the textual arm's own masking
+    // discipline, mirrored here), and a comment is GONE before the
+    // scan: its parens never elevate the shield and its braces never
+    // terminate the window (the two r5019256419 RED receipts).
     long body = bodyOpening(maskedSource, start);
     if (body >= 0 && (end < 0 || body <= end)) {
       end = body;
