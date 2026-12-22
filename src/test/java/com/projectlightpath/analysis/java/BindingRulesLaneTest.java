@@ -132,8 +132,9 @@ class BindingRulesLaneTest {
 
   /** H6: the ambiguous-candidate-set abstention (the F3 restriction) — a
    *  type-match set intersected with the dependency edges must be a
-   *  singleton; two same-type matches abstain (this is F3's cell, not
-   *  Rule B's: the two members here are one constructor parameter). */
+   *  singleton; here ONE constructor parameter's type-match set holds two
+   *  beans, both carrying edges (this is F3's cell, not Rule B's: Rule B
+   *  cannot mask a single-member fixture). */
   @Test
   void h6AmbiguousTypeMatchAbstains() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -399,12 +400,16 @@ class BindingRulesLaneTest {
     assertEquals("other", onlyBinding(envelope).path("injectionMember").asText());
   }
 
-  /** H79: Optional injection points abstain — the shape guard rejects
-   *  the ERASED java.util.Optional by class identity BEFORE the Rule E
-   *  seam, so the cell discriminates the guard even at this boundary. */
+  /** H79: Optional injection points abstain — the RAW capture isolates
+   *  the java.util.Optional class-identity guard at THIS boundary (a raw
+   *  member alone passes the interim Rule E seam and carries a live
+   *  type-match plus edge, so only the guard blocks its row); the
+   *  PARAMETERIZED capture pins the seam itself (pin-nothing-at-S3
+   *  beyond the seam, like h97 — S4's re-run is its discriminating
+   *  environment). */
   @Test
   void h79OptionalInjectionPointsAbstain() throws Exception {
-    JsonNode envelope = capture(harnessFixture()
+    JsonNode parameterized = capture(harnessFixture()
         .bean("service", "demo.OptionalService",
             new String[] {"optionalRepoBean"})
         .staticProducer("optionalRepoBean", "java.util.Optional",
@@ -425,8 +430,34 @@ class BindingRulesLaneTest {
                 + "  @Autowired(required = false) Optional<Repo> repo;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(0, envelope.path("resolvedBindings").size(),
-        "an Optional injection point is never bound to an Optional-typed bean");
+    assertEquals(0, parameterized.path("resolvedBindings").size(),
+        "the parameterized Optional point pins the interim seam (it"
+            + " abstains regardless of the guard at this boundary)");
+
+    JsonNode raw = capture(harnessFixture()
+        .bean("service", "demo.OptionalService",
+            new String[] {"optionalRepoBean"})
+        .staticProducer("optionalRepoBean", "java.util.Optional",
+            "optionalRepoBean", "demo.OptionalBean", new String[0])
+        .sources(
+            "package demo;\npublic interface Repo {}\n",
+            "package demo;\n"
+                + "import java.util.Optional;\n"
+                + "public class OptionalBean {\n"
+                + "  public static Optional<Repo> optionalRepoBean() {\n"
+                + "    return Optional.empty();\n"
+                + "  }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import java.util.Optional;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class OptionalService {\n"
+                + "  @Autowired(required = false) Optional rawRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, raw.path("resolvedBindings").size(),
+        "a RAW Optional point is blocked only by the class-identity guard"
+            + " — removing it would bind the Optional-typed bean");
   }
 
   /** H83: the Optional abstention matches java.util.Optional by CLASS
@@ -684,34 +715,39 @@ class BindingRulesLaneTest {
   }
 
   /** H82: @Value injection points are never bean bindings — Spring
-   *  resolves the suggested value BEFORE searching candidates. Applies
-   *  to fields, setter parameters, and constructor parameters; ordinary
-   *  unqualified injections stay eligible. */
+   *  resolves the suggested value BEFORE searching candidates. Each
+   *  valued member requests a DISTINCT type (Rule B cannot mask them)
+   *  and carries a live type-match plus edge, so ONLY the @Value rule
+   *  blocks its row; the unqualified member still emits. The corpus's
+   *  constructor leg (masked there by the no-arg-sibling ambiguity) is
+   *  dropped: it pinned nothing. */
   @Test
   void h82ValueAnnotatedPointsAbstain() throws Exception {
     JsonNode envelope = capture(harnessFixture()
-        .bean("service", "demo.ValueService", new String[] {"repo", "other"})
+        .bean("service", "demo.ValueService",
+            new String[] {"repo", "otherB", "otherC", "other"})
         .bean("repo", "demo.Repo", new String[0])
+        .bean("otherB", "demo.OtherB", new String[0])
+        .bean("otherC", "demo.OtherC", new String[0])
         .bean("other", "demo.Other", new String[0])
         .sources(
             "package demo;\npublic interface Repo {}\n",
+            "package demo;\npublic interface OtherB {}\n",
+            "package demo;\npublic interface OtherC {}\n",
             "package demo;\npublic class Other {}\n",
             "package demo;\n"
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "import org.springframework.beans.factory.annotation.Value;\n"
                 + "public class ValueService {\n"
-                + "  @Value(\"#{null}\") Repo valuedField;\n"
+                + "  @Autowired @Value(\"#{null}\") Repo valuedField;\n"
                 + "  @Autowired\n"
-                + "  void setValued(@Value(\"#{null}\") Repo repo) {}\n"
-                + "  @Autowired(required = false)\n"
-                + "  public ValueService(@Value(\"#{null}\") Repo repo, Other other) {}\n"
-                + "  public ValueService() {}\n"
+                + "  void setValued(@Value(\"#{null}\") OtherB otherB) {}\n"
                 + "  @Autowired Other other;\n"
                 + "}\n")
         .appPackages("demo"));
     assertEquals(1, envelope.path("resolvedBindings").size(),
-        "only the unqualified field survives: the valued field, the valued"
-            + " setter param, and the valued constructor param emit nothing");
+        "the valued field and the valued setter param abstain — only the"
+            + " unqualified member emits");
     assertEquals("other", onlyBinding(envelope).path("injectionMember").asText());
   }
 
