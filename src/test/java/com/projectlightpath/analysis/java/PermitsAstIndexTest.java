@@ -1,0 +1,228 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import javax.lang.model.element.Modifier;
+import com.sun.source.tree.Tree;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The #368 item-1 RED/GREEN cells for the parse-only permits AST index:
+ * every fact the permits-family migration re-derives from javac trees
+ * (kind, name, modifiers, clause names, permits boundaries, malformed
+ * flags, error positions) is pinned here BEFORE any behavior swap, per
+ * PLAN-368 §5 item 1 ("index built, shadow-read, asserted"). The index
+ * is PARSE-ONLY: {@code task.parse()} is invoked and {@code analyze()}
+ * never is (the 2026-12-18 parser-selection ruling's HARD requirement).
+ */
+class PermitsAstIndexTest {
+
+  // ------------------------------------------------------------------
+  // kind / name / modifiers
+  // ------------------------------------------------------------------
+
+  @Test
+  void kindAndNameComeFromTheTreeNotTheRegex() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A, B {}");
+    PermitsAstIndex.TypeFacts iface = facts.types().get(0);
+    assertEquals(Tree.Kind.INTERFACE, iface.kind());
+    assertEquals("I", iface.simpleName());
+    assertTrue(iface.sealed());
+    assertFalse(iface.nonSealed());
+  }
+
+  @Test
+  void modifierFlagsAreStructuralNotTextual() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "public sealed abstract class N permits C1 {}");
+    PermitsAstIndex.TypeFacts n = facts.types().get(0);
+    assertEquals(Tree.Kind.CLASS, n.kind());
+    assertTrue(n.sealed());
+    assertTrue(n.flags().contains(javax.lang.model.element.Modifier.ABSTRACT));
+    assertTrue(n.flags().contains(javax.lang.model.element.Modifier.PUBLIC));
+  }
+
+  @Test
+  void commentIsNeverASealedModifier() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "/* sealed */ class C {}");
+    assertFalse(facts.types().get(0).sealed());
+    assertEquals(0, facts.types().get(0).parseErrorsInHeader());
+  }
+
+  @Test
+  void unicodeEscapedSealedKeywordIsSealed() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "\u0073ealed interface U1 permits V {}");
+    assertTrue(facts.types().get(0).sealed());
+  }
+
+  @Test
+  void nonSealedIsTheExactTokenOnly() {
+    PermitsAstIndex.UnitFacts clean = PermitsAstIndex.parse(
+        "sealed interface I {} non-sealed class C3 extends I {}");
+    assertTrue(clean.types().get(1).nonSealed());
+    PermitsAstIndex.UnitFacts spaced = PermitsAstIndex.parse(
+        "sealed interface I {} non - sealed class C1 extends I {}");
+    // The spaced form is NOT the non-sealed token: the type parses without
+    // the flag and its header window carries the parse error instead.
+    assertFalse(spaced.types().get(1).nonSealed());
+    assertTrue(spaced.types().get(1).parseErrorsInHeader() > 0);
+  }
+
+  // ------------------------------------------------------------------
+  // clause facts
+  // ------------------------------------------------------------------
+
+  @Test
+  void interfaceSupertypesLiveInTheImplementsClause() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface M extends I, J {}");
+    PermitsAstIndex.TypeFacts m = facts.types().get(0);
+    assertNull(m.extendsClause());
+    assertEquals(List.of("I", "J"), m.implementsClause());
+  }
+
+  @Test
+  void qualifiedPermitsEntriesKeepTheirSpellingAndDottedForm() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits p.A, q.B, C {}");
+    List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
+    assertEquals(3, permits.size());
+    assertFalse(permits.get(0).simple());
+    assertEquals("p.A", permits.get(0).spelling());
+    assertEquals("p.A", permits.get(0).dottedForm());
+    assertTrue(permits.get(2).simple());
+    assertEquals("C", permits.get(2).spelling());
+    assertEquals("C", permits.get(2).dottedForm());
+    assertTrue(permits.stream().noneMatch(PermitsAstIndex.PermitsEntry::malformed));
+  }
+
+  @Test
+  void literalDollarPermitsEntriesParseNatively() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A$B, C$D$E {}");
+    assertEquals(List.of("A$B", "C$D$E"),
+        facts.types().get(0).permits().stream()
+            .map(PermitsAstIndex.PermitsEntry::spelling).toList());
+  }
+
+  @Test
+  void commentBetweenPermitsEntriesIsTransparent() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A, /* c */ B {}");
+    assertEquals(List.of("A", "B"),
+        facts.types().get(0).permits().stream()
+            .map(PermitsAstIndex.PermitsEntry::spelling).toList());
+  }
+
+  // ------------------------------------------------------------------
+  // malformed permits (the empty-identifier mapping)
+  // ------------------------------------------------------------------
+
+  @Test
+  void emptyPermitsClauseIsMalformed() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits {}");
+    List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
+    assertEquals(1, permits.size());
+    assertTrue(permits.get(0).malformed());
+  }
+
+  @Test
+  void doubleCommaPermitsIsMalformedAtTheEmptyEntry() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A,, B {}");
+    List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
+    assertEquals(3, permits.size());
+    assertFalse(permits.get(0).malformed());
+    assertTrue(permits.get(1).malformed());
+    assertFalse(permits.get(2).malformed());
+  }
+
+  @Test
+  void adjacentNamesCollapseWithAMalformedMarker() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A B {}");
+    PermitsAstIndex.TypeFacts t = facts.types().get(0);
+    assertTrue(t.permits().size() < 2 || t.permits().stream()
+        .anyMatch(PermitsAstIndex.PermitsEntry::malformed));
+    assertTrue(t.parseErrorsInHeader() > 0);
+  }
+
+  // ------------------------------------------------------------------
+  // error attribution: the HEADER WINDOW rule (PLAN-368 §4)
+  // ------------------------------------------------------------------
+
+  @Test
+  void unbalancedParenErrorFallsInsideTheExtendsHeaderWindow() {
+    String src = "class U extends B) {}";
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(src);
+    PermitsAstIndex.TypeFacts u = facts.types().get(0);
+    assertEquals("B", u.extendsClause());
+    assertTrue(u.parseErrorsInHeader() > 0);
+    // The header window is declaration start to clause end (the clauseEnd
+    // discipline), NOT the extends tree extent: the round-3 receipt pins the
+    // error at position 17, exactly AT the extent boundary [16..17] but
+    // inside the window [0..19).
+    assertTrue(u.headerWindow().start() < 17 && 17 < u.headerWindow().end(),
+        "window=" + u.headerWindow());
+  }
+
+  @Test
+  void unrelatedUnitErrorNeverPoisonsThePermitsRead() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "sealed interface I permits A {} class Broken { void m() { x = ; } }");
+    PermitsAstIndex.TypeFacts i = facts.types().get(0);
+    assertEquals(List.of("A"), i.permits().stream()
+        .map(PermitsAstIndex.PermitsEntry::spelling).toList());
+    assertEquals(0, i.parseErrorsInHeader());
+  }
+
+  @Test
+  void noUsableTreesMeansParseFailedNotSilent() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("%%%%%%");
+    assertTrue(facts.parseFailed() || facts.types().isEmpty());
+  }
+
+  // ------------------------------------------------------------------
+  // nesting path (the canonical-name discipline)
+  // ------------------------------------------------------------------
+
+  @Test
+  void nestingPathSeparatesTopLevelMemberAndLocal() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("""
+        class Outer {
+          static class Inner {
+            sealed interface S permits Outer.Path {}
+          }
+          class Path {}
+          void m() {
+            final class Local implements Outer.Path {}
+          }
+        }""");
+    List<PermitsAstIndex.TypeFacts> types = facts.types();
+    assertEquals(4, types.size());
+    assertEquals("Outer", types.get(0).simpleName());
+    assertEquals(PermitsAstIndex.Nesting.TOP_LEVEL, types.get(0).nesting());
+    assertEquals(PermitsAstIndex.Nesting.MEMBER, types.get(1).nesting());
+    assertEquals("Outer.Inner", types.get(1).binaryName());
+    assertEquals(PermitsAstIndex.Nesting.MEMBER, types.get(2).nesting());
+    assertEquals("Outer.Inner.S", types.get(2).binaryName());
+    assertEquals(PermitsAstIndex.Nesting.LOCAL, types.get(3).nesting());
+    assertEquals(List.of("Outer.Path"),
+        types.get(2).permits().stream()
+            .map(PermitsAstIndex.PermitsEntry::dottedForm).toList());
+  }
+
+  @Test
+  void kindsBeyondClassAndInterfaceAreRecorded() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "enum E { A } record R(int x) {} @interface An {}");
+    assertEquals(Tree.Kind.ENUM, facts.types().get(0).kind());
+    assertEquals(Tree.Kind.RECORD, facts.types().get(1).kind());
+    assertEquals(Tree.Kind.ANNOTATION_TYPE, facts.types().get(2).kind());
+  }
+}
