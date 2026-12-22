@@ -63,17 +63,21 @@ final class MintArbitrationInterfaces {
     // OCR round 3 (finding 2): an INTERFACE holder declares its
     // superinterfaces via the EXTENDS clause — an implements-only
     // read misses interface Holder extends A, B entirely (a
-    // fail-open hole). When the holder carries no implements clause,
-    // the extends clause IS the superinterface list (for a CLASS
-    // holder the first extends name is the superclass — already
-    // walked by the inherited arm — so the class-holder fallback
-    // re-checks the superclass's member types, decline-idempotent).
+    // fail-open hole). OCR round 11 (thread 5020529415): the
+    // extends-clause fallback is restricted to INTERFACE holders —
+    // a CLASS holder's extends clause names its SUPERCLASS, whose
+    // member types are walked by the inherited arm with the
+    // HOLDER's inheritance restrictions (a package-private member
+    // type is NOT inherited cross-package, JLS 8.2); treating it as
+    // a superinterface candidate here bypassed that restriction and
+    // false-vetoed a field-only import (the bot's exact repro).
     // OCR round 6 (finding 2): the implements index is captured
     // once (the double lookup re-scanned the whole header).
     int implementsIndex =
         SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
     int clauseIndex = implementsIndex;
-    if (clauseIndex < 0) {
+    if (clauseIndex < 0
+        && holderIsInterfaceKind(scanner, holderFile, holder)) {
       clauseIndex = SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
     }
     if (clauseIndex < 0) {
@@ -93,6 +97,25 @@ final class MintArbitrationInterfaces {
       if (oneSuperinterfaceSpellingBinds(
           scanner, requestingFile, holderFile, holder, rawSpelling, simpleName,
           failClosedOnUnknown)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the holder's own declaration renders interface kind (the
+   * round-11 fallback gate — a CLASS's extends clause names its
+   * superclass, not a superinterface).
+   */
+  private static boolean holderIsInterfaceKind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(holderFile)) {
+      if (holder.equals(scanner.typeContaining(holderFile, type.start()))
+          && "interface".equals(type.kind())) {
         return true;
       }
     }
@@ -167,14 +190,39 @@ final class MintArbitrationInterfaces {
     // selectedTypeFile walk sees only scanned files — a resolved
     // but OUT-OF-SCAN interface still leaves the inherited members
     // unknown: fail-closed veto (the same receipted over-decline).
+    // CodeRabbit round 11 (thread 5020529438): a NESTED interface's
+    // resolved spelling is DOT-qualified (foreign.Outer.Markers)
+    // while the declaring-file identity renders $-joined
+    // (foreign.Outer$Markers) — selectedTypeFile (typeName equality)
+    // misses it. The same declaring-file scan as
+    // holderMemberTypeCanBind applies: the file whose typeDeclarations
+    // contain a type whose $-rendering (dots-normalized) equals the
+    // resolved spelling.
     java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
-        InheritedSuperclassResolution.selectedTypeFile(scanner, typeName);
+        java.util.Optional.empty();
+    String rendering = null;
+    outer:
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String containing =
+            scanner.typeContaining(candidate, type.start());
+        if (typeName.equals(containing.replace('$', '.'))) {
+          interfaceFile = java.util.Optional.of(candidate);
+          rendering = containing;
+          break outer;
+        }
+      }
+    }
     if (interfaceFile.isEmpty()) {
       return failClosedOnUnknown;
     }
     return MintArbitrationHolders.inheritedMemberDeclarationBinds(
         scanner, requestingFile, interfaceFile.orElseThrow(),
-        typeName, simpleName);
+        rendering, simpleName);
   }
 
   /**

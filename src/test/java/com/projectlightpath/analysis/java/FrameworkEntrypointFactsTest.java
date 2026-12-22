@@ -21475,6 +21475,108 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K403 (CodeRabbit round 11, thread 5020529415): a CLASS holder's
+   * extends clause names its SUPERCLASS — the fallback that reads
+   * extends as a superinterface list is restricted to INTERFACE
+   * holders (a package-private member type of a cross-package
+   * superclass is NOT inherited, JLS 8.2; the inherited arm's
+   * restriction applies). The bot's exact repro: p.Parent declares a
+   * package-private @interface Inject and a public static field
+   * Inject; q.Holder extends p.Parent; the field-only import from
+   * p.Host does not veto — the wildcard admits.
+   */
+  @Test
+  void k403ClassHolderExtendsIsNotASuperinterfaceList() throws IOException {
+    Path root = quarkusRoot("quarkus-k403/src/main/java");
+    write(root, "demo/Widget403.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget403 { }
+        """);
+    write(root, "p/Parent403.java", """
+        package p;
+        public class Parent403 {
+          \u0040interface Inject { }
+          public static final int Inject = 1;
+        }
+        """);
+    write(root, "q/Holder403.java", """
+        package q;
+        public class Holder403 extends p.Parent403 { }
+        """);
+    write(root, "p/Host403.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static q.Holder403.Inject;
+        \u0040ApplicationScoped
+        public class Host403 {
+          \u0040Inject demo.Widget403 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host403#widget"))
+            .count(),
+        "the CLASS holder's extends-clause superclass is not a "
+            + "superinterface list — the package-private member type "
+            + "is not inherited cross-package; the field-only import "
+            + "does not veto, the wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K404 (CodeRabbit round 11, thread 5020529438): a NESTED
+   * superinterface — {@code foreign.Outer404.Markers404} (dotted
+   * spelling) implementing by the owner — resolves to its DECLARING
+   * FILE via the $-rendering scan; the member annotation type
+   * inherited from it shadows the wildcard: DECLINE.
+   */
+  @Test
+  void k404NestedSuperinterfaceResolvesAndShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k404/src/main/java");
+    write(root, "demo/Widget404.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget404 { }
+        """);
+    write(root, "foreign/Outer404.java", """
+        package foreign;
+        public class Outer404 {
+          public interface Markers404 {
+            \u0040interface Inject { }
+          }
+        }
+        """);
+    write(root, "demo/Host404.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host404 implements foreign.Outer404.Markers404 {
+          \u0040Inject Widget404 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host404#widget"))
+            .count(),
+        "the NESTED superinterface resolves via the declaring-file "
+            + "scan — its member annotation type shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
    * K402 (CodeRabbit round 10, thread 5019093853): an ENCLOSING
    * member interface shadows the top-level namesake (JLS 6.3/6.4.1)
    * — {@code interface Markers402} top-level AND
@@ -21501,25 +21603,24 @@ final class FrameworkEntrypointFactsTest {
         \u0040ApplicationScoped
         public class Top402 { }
         """);
+    // CodeRabbit round 11 (thread 5020529447): the wildcard import and
+    // the bean annotation live on the NESTED DECLARING CLASS's own
+    // file (the former fixture put them on an unrelated Host402.java
+    // — the nested field was never arbitration-eligible, so the
+    // zero-count assertion passed vacuously).
     write(root, "demo/Outer402.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        \u0040ApplicationScoped
+        import jakarta.inject.*;
+        \\u0040ApplicationScoped
         public class Outer402 {
           interface Markers402 {
-            \u0040interface Inject { }
+            \\u0040interface Inject { }
           }
+          \\u0040ApplicationScoped
           static class Host402 implements Markers402 {
-            \u0040Inject Widget402 widget;
+            \\u0040Inject Widget402 widget;
           }
-        }
-        """);
-    write(root, "demo/Host402.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        \u0040ApplicationScoped
-        public class Host402 extends Outer402.Host402 {
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
