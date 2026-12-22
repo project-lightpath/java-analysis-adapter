@@ -53,8 +53,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "46e843cd8737417e751e76796878e7fb1196be8f67d88efd3d114433af6a57e7",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=692 (highest method 16) after the #368 CodeRabbit round-3 in-file head check (the PMD-forced inFileHeadShadowsPackage extraction — behavior identical; no method-level finding survived)."
+        "fingerprint": "2d1becd9fec3a9cf6775aaa262e1f682199cba849fa9e2d6d6d52b249835ada9",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=694 (highest method 16) after the #368 CodeRabbit round-6 type-qualified refinement (the per-match relativeForm carrier beside the in-file head check — behavior-preserving for every round-3 reject; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
@@ -88,8 +88,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6047d0431e7c2d9b64fc094c55ab7201d16f2ee6ae621b180d51b6186ab702ed",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=692 after the #368 CodeRabbit round-3 in-file head check (the PMD-forced inFileHeadShadowsPackage extraction — behavior identical; no method-level finding survived)."
+        "fingerprint": "f0498044fef1518794403d57de1a306f382c9de70b3e83bae00fb258d8fa2d54",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=694 after the #368 CodeRabbit round-6 type-qualified refinement (the per-match relativeForm carrier beside the in-file head check — behavior-preserving for every round-3 reject; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
