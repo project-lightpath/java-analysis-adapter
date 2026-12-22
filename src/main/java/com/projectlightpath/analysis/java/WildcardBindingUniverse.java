@@ -3864,7 +3864,8 @@ final class WildcardBindingUniverse {
       }
       target = supertype.resolved();
     } else {
-      target = qualifiedSupertypeIdentity(scanner, matchedToken);
+      target = qualifiedSupertypeIdentity(scanner, candidate, type,
+          matchedToken);
       if (target == null) {
         return false;
       }
@@ -3884,9 +3885,37 @@ final class WildcardBindingUniverse {
    * javac "duplicate class"). Locally-enclosed and
    * anonymous-body-contained declarations never resolve a
    * qualified token (no package standing).
+   *
+   * <p>The OWNER-RULED conservative IN-FILE HEAD CHECK (CodeRabbit
+   * round 3 on PR #381, option A): when the token's first segment
+   * names a type declared in the candidate's OWN FILE, the JLS 6.5.2
+   * lexical scope shadows the package — the package-qualified match
+   * must NOT fire (fail-closed abstain; the candidate's clause names
+   * a same-file type's member, never the package-level declaration).
+   * This closes BOTH the annotated spelling (the PR's widening: the
+   * parsed clean spelling strips the mid-qualification annotation)
+   * and the pre-existing plain spelling for the in-file case. Full
+   * JLS 6.5.2 scope resolution (imports, inherited shadowing,
+   * cross-file heads) stays T-6 territory per the standing deferral
+   * — the registered #264-family residual.
    */
   private static ResolvedType qualifiedSupertypeIdentity(
-      SourceMetadataScanner scanner, String token) {
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile candidateFile,
+      SourceMetadataScannerState.TypeInfo candidateType,
+      String token) {
+    int firstDot = token.indexOf('.');
+    if (firstDot > 0) {
+      String head = token.substring(0, firstDot);
+      for (SourceMetadataScannerState.TypeInfo declared
+          : SourceMetadataScanner.typeDeclarations(candidateFile)) {
+        if (head.equals(declared.name())) {
+          // The in-file head: the lexical scope shadows the package
+          // — never a package-qualified match (fail-closed).
+          return null;
+        }
+      }
+    }
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile source
         : walkedSources(scanner)) {
