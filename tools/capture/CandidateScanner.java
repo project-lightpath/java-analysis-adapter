@@ -251,9 +251,11 @@ final class CandidateScanner {
    *  ConfigurationClassParser discovery); interface DEFAULT declarations
    *  via getMethods() when the hierarchy declares nothing. Bridge and
    *  synthetic methods are excluded everywhere; agreeing overloads agree,
-   *  and disagreeing or unreadable ones are AMBIGUOUS. No declaration
-   *  found anywhere reads null (the runtime product class stays the
-   *  fallback identity). */
+   *  and disagreeing or unreadable ones are AMBIGUOUS. An INSTANCE
+   *  factory bean with an unresolvable source (a JDK proxy with no
+   *  definition class name) is AMBIGUOUS too — never a runtime-class
+   *  fallback; only the static arm's absent declaration reads null (the
+   *  runtime product class stays the fallback identity). */
   private static Type factoryMethodGenericReturnType(Object factory, Object definition)
       throws Exception {
     String factoryMethod = ContainerSurface.text(
@@ -264,8 +266,20 @@ final class CandidateScanner {
     Class<?> declaringClass = null;
     String factoryBean = ContainerSurface.text(
         ContainerSurface.invoke(definition, "getFactoryBeanName"));
+    boolean proxiedFactoryBean = factoryBean != null
+        && isJdkProxiedType(factory, factoryBean);
     if (factoryBean != null) {
       declaringClass = factoryBeanSourceClass(factory, factoryBean);
+      if (declaringClass == null && proxiedFactoryBean) {
+        // CodeRabbit thread 5010020190 case (a): a PROXY-typed factory
+        // bean whose source is unresolvable (no definition class name to
+        // recover) makes the declaration UNREADABLE, not absent — abstain
+        // through the ambiguity path; the runtime product class must never
+        // replace a declared identity behind an unreadable declaration.
+        // An enhanced class walking to Object (h33c) is NOT this shape:
+        // it keeps the receipted absent semantics below.
+        return AMBIGUOUS_FACTORY_RETURN;
+      }
     } else {
       String definitionClass = ContainerSurface.text(
           ContainerSurface.invoke(definition, "getBeanClassName"));
@@ -274,6 +288,10 @@ final class CandidateScanner {
       }
     }
     if (declaringClass == null) {
+      // Absent semantics (receipted): the enhanced-class Object walk
+      // (h33c) and the static arm's unreadable definition read as
+      // ABSENT — no declaration found anywhere, so the runtime product
+      // class stays the fallback identity.
       return null;
     }
     try {
@@ -318,6 +336,15 @@ final class CandidateScanner {
         }
       }
       if (candidates.isEmpty()) {
+        if (proxiedFactoryBean) {
+          // CodeRabbit thread 5010020190 case (b): a proxy-typed factory
+          // bean whose recovered source (an outer HOLDER class) declares
+          // no producer method — the declaration is UNRESOLVED, not
+          // absent, and the runtime product class must not become the
+          // identity. Non-proxy factory beans keep the receipted absent
+          // semantics (the runtime class stays the fallback identity).
+          return AMBIGUOUS_FACTORY_RETURN;
+        }
         return null;
       }
       for (Method method : candidates) {
@@ -471,6 +498,22 @@ final class CandidateScanner {
       return null;
     }
     return ContainerSurface.normalize(declaring.getName());
+  }
+
+  /**
+   * True when the factory bean's non-initializing type lookup resolves to
+   * a real JDK proxy class (CodeRabbit thread 5010020190): the shape whose
+   * unresolvable source makes the producer declaration UNREADABLE rather
+   * than absent. Unreadable surfaces read false.
+   */
+  private static boolean isJdkProxiedType(Object factory, String factoryBean) {
+    try {
+      Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",
+          factoryBean, Boolean.FALSE);
+      return type != null && java.lang.reflect.Proxy.isProxyClass(type);
+    } catch (Throwable unreadable) {
+      return false;
+    }
   }
 
   /**
