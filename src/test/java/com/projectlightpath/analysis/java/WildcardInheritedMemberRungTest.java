@@ -116,6 +116,26 @@ final class WildcardInheritedMemberRungTest {
   private WildcardBindingResolution.Adjudication seamBinary(String id,
       Path sourceRoot, Path applicationClasses, String owner,
       boolean inheritedHeaderScoped, String simpleName) {
+    return seamBinaryConsult(id, sourceRoot, applicationClasses, owner,
+        inheritedHeaderScoped, simpleName).adjudication();
+  }
+
+  /**
+   * The seamBinary consult with its scanner and file exposed (the
+   * round-18 R18-4 fold, thread 5021041802): the resolver-seam
+   * assertion needs the same scanner the adjudication used — the
+   * present-but-unenumerable ABSTAIN is distinguishable from the
+   * absent-classfile noneOf only at the fullUniverseTypeFile
+   * seam, not through the verdict (both map to UNPROVABLE).
+   */
+  private record SeamBinaryConsult(
+      WildcardBindingResolution.Adjudication adjudication,
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {}
+
+  private SeamBinaryConsult seamBinaryConsult(String id,
+      Path sourceRoot, Path applicationClasses, String owner,
+      boolean inheritedHeaderScoped, String simpleName) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id(id + "-seam")
         .framework(AnalysisContext.Framework.QUARKUS)
@@ -137,11 +157,13 @@ final class WildcardInheritedMemberRungTest {
         new SourceMetadataScanner(builder.build());
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile(owner).orElseThrow();
-    return WildcardBindingResolution.adjudicate(
-        new WildcardBindingResolution.Site(
-            scanner, file, owner, file.source(), false,
-            inheritedHeaderScoped, null),
-        simpleName, registryCanonicals(simpleName));
+    return new SeamBinaryConsult(
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, owner, file.source(), false,
+                inheritedHeaderScoped, null),
+            simpleName, registryCanonicals(simpleName)),
+        scanner, file);
   }
 
   /** The registry canonical set for one simple name's method-value row. */
@@ -436,15 +458,44 @@ final class WildcardInheritedMemberRungTest {
         qualifiedClasses.resolve("some/binary/Only.class"), "stub");
     write(qualifiedRoot, "demo/Usage.java",
         usageWithImport("Usage extends some.binary.Only"));
-    WildcardBindingResolution.Adjudication qualified =
-        seamBinary("qualified-superclass", qualifiedRoot,
-            qualifiedClasses, "demo.Usage", false, "Path");
+    // The round-18 R18-4 fold (thread 5021041802): the resolver-seam
+    // assertion distinguishes the PRESENT-but-unenumerable abstain
+    // from the absent-classfile noneOf — both map to UNPROVABLE
+    // through the verdict, so the verdict alone cannot detect
+    // binary-probe removal.
+    SeamBinaryConsult consult = seamBinaryConsult("qualified-superclass",
+        qualifiedRoot, qualifiedClasses, "demo.Usage", false, "Path");
+    WildcardBindingUniverse.TypeResolution presentResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            consult.scanner(), consult.file(), "demo.Usage",
+            "some.binary.Only");
+    Assertions.assertTrue(presentResolution.abstain(),
+        "a PRESENT binary classfile abstains"
+            + " present-but-unenumerable at the resolver seam");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
-        qualified.verdict(),
+        consult.adjudication().verdict(),
         "the QUALIFIED extends spelling resolves through the T-6 head"
             + " qualification (#321) and abstains on the BINARY-ONLY"
             + " superclass — present-but-unenumerable");
+
+    // The no-classfile control: noneOf on the healthy universe.
+    Path absentRoot = root("qualified-superclass-absent");
+    write(absentRoot, "demo/Usage.java",
+        usageWithImport("Usage extends some.binary.Only"));
+    SeamBinaryConsult absentConsult = seamBinaryConsult(
+        "qualified-superclass-absent", absentRoot,
+        temp.resolve("qualified-superclass-absent/absent-classes"),
+        "demo.Usage", false, "Path");
+    WildcardBindingUniverse.TypeResolution absentResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(
+            absentConsult.scanner(), absentConsult.file(), "demo.Usage",
+            "some.binary.Only");
+    Assertions.assertFalse(absentResolution.abstain(),
+        "an absent classfile on a healthy universe answers noneOf —"
+            + " the control distinguishing the abstain arm");
+    Assertions.assertNull(absentResolution.resolved(),
+        "the absent-classfile noneOf carries no resolved type");
     // The round-11 R11-4 fold: the route-existence guard — this is
     // a seam cell; the route observable asserts only when scanned.
     Assertions.assertFalse(

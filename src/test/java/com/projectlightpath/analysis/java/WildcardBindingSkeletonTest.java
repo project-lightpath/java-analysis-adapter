@@ -1308,6 +1308,34 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6q-k (RED, thread 5021041763): a FULLY-QUALIFIED escaped
+   * annotation with NO imports at all — the row is not
+   * wildcard-bound (no single-type import AND no on-demand import
+   * of the canonical package), so the in-literal second view must
+   * NOT fire: the guard's Option-A semantics (§34.7) gate on the
+   * onDemand containment, which is empty here. The value keeps the
+   * canonical fallback. Pre-fix: the no-import guard conflation
+   * declines it.
+   */
+  @Test
+  void fullyQualifiedEscapedAnnotationWithNoImportsKeepsValue()
+      throws IOException {
+    Path root = root("qualified-escape-no-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @jakarta.ws.rs.Path(\"/a\\u0040b\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the not-wildcard-bound qualified row keeps its route");
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "no marker on a not-wildcard-bound row (the Option-A"
+            + " guard)");
+  }
+
+  /**
    * Cell 6q-j (pin, the OCR round-17 evidence-interplay fold): a
    * VISIBLE wrapper (nested) BESIDE a comment escape, under an
    * EXPLICIT import — the trust ladder's hoisted sentinel declines

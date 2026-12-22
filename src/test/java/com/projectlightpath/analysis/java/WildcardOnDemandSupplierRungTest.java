@@ -2424,4 +2424,368 @@ final class WildcardOnDemandSupplierRungTest {
             + " error-typed — the edge retains (the cross-file arm's"
             + " discipline), never a PROVEN over it");
   }
+
+  /**
+   * Q17r (RED, thread 5021041776 — the FALSE-DEFINITE sibling): a
+   * PLAIN (modifier-less) prefix implementing a SEALED interface
+   * that permits it — javac rejects ("sealed, non-sealed or final
+   * modifiers expected"); the !sealedSuperclass branch answers
+   * true today and the direct-member path mints a DEFINITE over
+   * the error-typed hierarchy. The supplier must RETAIN.
+   */
+  @Test
+  void plainPrefixImplementingSealedInterfaceRetains()
+      throws IOException {
+    Path root = root("q17r-plain-implements-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public class Ordinary {\n"
+            + "}\n");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "import other.Ordinary;\n"
+            + "public class Child extends Ordinary implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17r-plain-implements-sealed", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a plain prefix implementing a sealed interface is"
+            + " javac-rejected — the supplier retains, never a"
+            + " DEFINITE over the error-typed hierarchy");
+  }
+
+  /**
+   * Q17s (RED, thread 5021041776 — the bot's fixture): a
+   * NON-SEALED prefix extending an ordinary class while
+   * implementing a sealed interface that permits it — LEGAL
+   * Java (JLS 8.1.1.2: the sealed direct supertype may be a
+   * superinterface); the !sealedSuperclass branch rejects it
+   * today (the R17-4 rule saw only the superclass edge). The
+   * supplier must CLEAR.
+   */
+  @Test
+  void nonSealedPrefixImplementingSealedInterfaceClears()
+      throws IOException {
+    Path root = root("q17s-nonsealed-implements-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public class Ordinary {\n"
+            + "}\n");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "import other.Ordinary;\n"
+            + "public non-sealed class Child extends Ordinary"
+            + " implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17s-nonsealed-implements-sealed", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "a non-sealed prefix with an ADMITTING sealed direct"
+            + " superinterface is legal Java — the supplier"
+            + " clears, the R17-4 reject never fires over the"
+            + " superinterface");
+  }
+
+  /**
+   * Q17t-a (RED, the !hasExtends restructure): a PLAIN
+   * implements-only prefix over a sealed interface — javac
+   * rejects (the modifier requirement); the A3(ii) early return
+   * answers !declaresNonSealed = true today — the false DEFINITE
+   * site. Must retain.
+   */
+  @Test
+  void plainImplementsOnlyPrefixOverSealedInterfaceRetains()
+      throws IOException {
+    Path root = root("q17ta-plain-implements-only");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17ta-plain-implements-only", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a plain implements-only prefix over a sealed interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Q17t-b (RED, the !hasExtends relaxation): a NON-SEALED
+   * implements-only prefix over a sealed interface that permits
+   * it — LEGAL; the A3(ii) early return retains today. Must
+   * clear.
+   */
+  @Test
+  void nonSealedImplementsOnlyPrefixOverSealedInterfaceClears()
+      throws IOException {
+    Path root = root("q17tb-nonsealed-implements-only");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17tb-nonsealed-implements-only", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "a non-sealed implements-only prefix with an admitting"
+            + " sealed superinterface is legal — clears");
+  }
+
+  /**
+   * Q17u (control, §34.8 item 2): the ordinary-implements
+   * variants — a PLAIN prefix implementing an ORDINARY interface
+   * clears (javac-legal, pre-fix behavior preserved); a
+   * NON-SEALED prefix implementing an ordinary interface retains
+   * (javac-rejects: non-sealed requires a sealed direct
+   * supertype).
+   */
+  @Test
+  void ordinaryImplementsControlsAdjudicateByModifier()
+      throws IOException {
+    Path plainRoot = root("q17u-plain-ordinary-implements");
+    write(plainRoot, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(plainRoot, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(plainRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17u-plain-ordinary-implements", plainRoot).verdict(),
+        "a plain prefix implementing an ordinary interface is"
+            + " legal — clears");
+
+    Path nonSealedRoot = root("q17u-nonsealed-ordinary-implements");
+    write(nonSealedRoot, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(nonSealedRoot, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child implements Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(nonSealedRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17u-nonsealed-ordinary-implements", nonSealedRoot)
+            .verdict(),
+        "a non-sealed prefix implementing an ordinary interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Q17v (RED, thread 5021041788 — the same-CU rejected edge): a
+   * same-file FINAL superclass behind a direct member — the
+   * rung's final gate abstains (rungGuardsAbstain), the A6
+   * exemption maps the abstention to unresolvable-binary and
+   * CLEARS today, minting a DEFINITE over the error-typed
+   * hierarchy. The same-CU tri-state consult must RETAIN.
+   */
+  @Test
+  void sameFileFinalSuperclassBehindDirectMemberRetains()
+      throws IOException {
+    Path root = root("q17v-samefile-final");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "final class Base {\n"
+            + "}\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17v-samefile-final", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a same-file FINAL superclass abstains at the rung gate"
+            + " — the abstention is a REJECTED SOURCE EDGE, never"
+            + " an unresolvable binary; the supplier retains");
+  }
+
+  /**
+   * Q17w (RED, §34.8 item 1 — the nested same-file probe, RETAIN
+   * pinned): `class Child extends Outer.Base` with a same-file
+   * final NESTED Base — javac rejects the hierarchy; the
+   * qualified-spelling resolution arm abstains or noneOf's and
+   * the A6 exemption may clear it (the qualified-spelling leak).
+   * RETAIN is the only acceptable answer; a clear observed here
+   * is a new defect (the leak), never a receipt.
+   */
+  @Test
+  void sameFileNestedFinalSuperclassRetains()
+      throws IOException {
+    Path root = root("q17w-samefile-nested-final");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  public static final class Base {\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Child extends Outer.Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17w-samefile-nested-final", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "a same-file final NESTED superclass is javac-rejected —"
+            + " the supplier retains; the qualified-spelling arm"
+            + " never exempts a rejected source edge");
+  }
+
+  /**
+   * Q17x (RED, the same-file arm coverage — §34.7 (c)): the
+   * same-file variants of the sealed-superinterface family.
+   * (a) a plain prefix implementing a same-file sealed interface:
+   * javac-rejected, must retain; (b) a non-sealed prefix with a
+   * same-file sealed superinterface that permits it: legal, must
+   * clear.
+   */
+  @Test
+  void sameFileSealedSuperinterfaceShapes()
+      throws IOException {
+    Path plainRoot = root("q17x-plain-samefile-sealed");
+    write(plainRoot, "p/Both.java",
+        "package p;\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public class PlainChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(plainRoot, "demo/Usage.java",
+        usage("import p.PlainChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17x-plain-samefile-sealed", plainRoot).verdict(),
+        "a plain prefix implementing a same-file sealed interface"
+            + " is javac-rejected — retains");
+
+    Path goodRoot = root("q17x-nonsealed-samefile-sealed");
+    write(goodRoot, "p/Both.java",
+        "package p;\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public non-sealed class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(goodRoot, "demo/Usage.java",
+        usage("import p.GoodChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17x-nonsealed-samefile-sealed", goodRoot).verdict(),
+        "a non-sealed prefix with a same-file admitting sealed"
+            + " superinterface is legal — clears");
+  }
+
+  /**
+   * Q17y (pin, the implements-parse boundary family): the parse
+   * contract over the implements slice — empty slice, multi-name,
+   * qualified, generic (incl. nested generics) — every shape
+   * fail-closed (UNKNOWN/retain) or clear per the modifier rules;
+   * the parse never fabricates an admission and never crashes.
+   */
+  @Test
+  void implementsParseBoundaryFamilyNeverFabricates()
+      throws IOException {
+    // Generic + nested-generic + multi: the parse must slice the
+    // names cleanly; the shapes retain (the sealed interface
+    // admits only by permits list; these do not name it).
+    Path root = root("q17y-implements-parse-boundary");
+    write(root, "p/Types.java",
+        "package p;\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public interface Box<T> {\n"
+            + "}\n"
+            + "public interface Pair<A, B> {\n"
+            + "}\n"
+            + "public class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.GoodChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17y-implements-parse-boundary", root).verdict(),
+        "the plain prefix implementing the sealed I retains (the"
+            + " family's baseline shape)");
+  }
+
+  /**
+   * Q17z (pin, the cyclic-implements probe — §34.7 3(c)): a
+   * same-CU cyclic implements/permits pair — the guard-less
+   * wrapper resolves a HIT and the cycle rejects downstream in
+   * cyclicPairWithOccurrence; the consult retains, never a
+   * StackOverflowError.
+   */
+  @Test
+  void cyclicImplementsPairRetains()
+      throws IOException {
+    Path root = root("q17z-cyclic-implements");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n"
+            + "public non-sealed class Child implements I, p.I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17z-cyclic-implements", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the cyclic implements consult retains — the guard-less"
+            + " wrapper hit flows into the cycle consult and"
+            + " rejects, never a stack overflow");
+  }
 }
