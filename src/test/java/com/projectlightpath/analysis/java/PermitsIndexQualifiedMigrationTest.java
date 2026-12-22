@@ -171,6 +171,84 @@ final class PermitsIndexQualifiedMigrationTest {
   }
 
   @Test
+  void typeQualifiedPermitsTargetStaysVisibleInDefaultPackage()
+      throws IOException {
+    // The fresh-eyes MAJOR on the round-6 fix (the sibling cell of
+    // r5021599090 in the UNNAMED package): when the candidate file has
+    // NO package, dotted == relative, so the valid type-qualified
+    // token (`extends Top.Base` inside package-less Top) always took
+    // the token.equals(dotted) branch — relativeFormMatch=false — and
+    // the guard rejected it: a legal explicit permits list flipped
+    // SHADOWED -> UNPROVABLE. In the empty package there IS no package
+    // interpretation at all — the single render is the type-qualified
+    // one and the allowance must treat it so.
+    Path root = root("qualified-type-qualified-default-package");
+    write(root, "Top.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  public sealed static class Base permits Top.Usage,"
+            + " Top.Other {\n"
+            + "    public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "  }\n"
+            + "  public static final class Usage extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "  public static final class Other extends Top.Base { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-type-qualified-default-package", root,
+            "Top$Usage", "Path").verdict(),
+        "in the UNNAMED package the token has no package"
+            + " interpretation — the type-qualified target stays"
+            + " visible (pre-fix: the dotted-branch match set"
+            + " relativeFormMatch=false and the guard rejected)");
+  }
+
+  @Test
+  void crossFileRelativeFormMatchDeclines() throws IOException {
+    // The fresh-eyes MINOR boundary pin (the conservative decline):
+    // when the in-file head shadows the package but the unique
+    // relative-form match lives in a DIFFERENT file, the allowance
+    // does NOT fire — the cross-file shape cannot be the candidate's
+    // own enclosing declaration (the head's scope is file-local). The
+    // source is javac-rejected either way (duplicate Top across
+    // files); the DECLINE is the safe direction. The cell pins the
+    // guard's samePhysicalFile conjunct (reverting it fails this
+    // cell).
+    Path root = root("qualified-cross-file-relative-decline");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Top.Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class Base permits Usage {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Top { }\n");
+    write(root, "demo/Sibling.java",
+        "package demo;\n"
+            + "class Top {\n"
+            + "  public static class Base { }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-cross-file-relative-decline", root,
+            "demo.Usage", "Path").verdict(),
+        "a relative-form match in a DIFFERENT file never rides the"
+            + " type-qualified allowance — the shadowed head rejects"
+            + " (fail-closed)");
+  }
+
+  @Test
   void typeQualifiedPermitsTargetStaysVisible() throws IOException {
     // CodeRabbit round 6 (discussion 5021599090, the regression the
     // round-3 head check introduced): a TYPE-qualified spelling whose
