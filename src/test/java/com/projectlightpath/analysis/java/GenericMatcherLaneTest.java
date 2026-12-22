@@ -1289,10 +1289,10 @@ class GenericMatcherLaneTest {
    *  product's instantiation and accepts, but Spring's candidate check
    *  uses the DECLARED return, whose candidate wildcard rejects the
    *  invariant User argument (and Spring's definition-level type-match
-   *  cache ordering is unobservable). Parameterized members bound to
-   *  factory-method definitions abstain until PR2's declared-return
-   *  branch; PR1's h51 receipt (unresolved-T abstention) holds only for
-   *  GENERIC products like GenericRepo&lt;T&gt;. */
+   *  cache ordering is unobservable). At PR2 the declared-return branch
+   *  resolves the identity: the candidate wildcard REJECTS through the
+   *  core branch — this cell and h51 now discriminate it (probe-verified
+   *  on the PR2 head). */
   @Test
   void h51bProducerConcreteProductAbstains() throws Exception {
     JsonNode envelope = capture(harnessFixture()

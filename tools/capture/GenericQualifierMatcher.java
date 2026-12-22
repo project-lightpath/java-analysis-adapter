@@ -78,25 +78,76 @@ final class GenericQualifierMatcher {
       return true;
     }
     try {
-      // CodeRabbit thread 5011872505 (MAJOR): a factory-method bean'"'"'s
-      // generic identity is the DECLARED return type Spring'"'"'s candidate
-      // check applies — a CONCRETE product (Repo<? extends User>
-      // producing UserRepo implements Repo<User>) makes the runtime
-      // class MORE specific than the declaration, and resolving through
-      // it would admit a member the declared wildcard rejects. Spring'"'"'s
-      // definition-level type-match cache ordering (an earlier
-      // concrete-type check accepts later generic ones) is unobservable
-      // here too. Parameterized members bound to factory-method
-      // definitions ABSTAIN until PR2'"'"'s declared-return branch resolves
-      // the producer identity; raw-member pass-through and component
-      // beans are unchanged (h51b, h36b, h36).
+      ParameterizedType declared = (ParameterizedType) declaredGenericType;
+
+      // PR2 — the producer generic-identity branch (CodeRabbit thread
+      // 5011872505, lifted): a factory-method bean's generic identity is
+      // the DECLARED return type Spring's candidate check applies — the
+      // runtime product class is never proof (a CONCRETE product can be
+      // more specific than a declared wildcard return). The resolver is
+      // CandidateScanner.factoryMethodGenericReturnType BY IMPORT (the
+      // S3 seam contract — never a second factory-return resolver).
+      // AMBIGUOUS overloads abstain (h43c/h46); a same-raw return
+      // compares arguments directly (h40/h40b, h43/h43b); an
+      // assignable-raw return seeds its variables and resolves through
+      // its hierarchy (h45/h45b), raw/unresolvable REJECTING — the
+      // false-binding direction; null, unrelated, or Class returns fall
+      // through to the runtime-class path below exactly as the corpus's
+      // fall-through arm (the corpus's CodeRabbit round-3 finding 6).
       String producerFactoryMethod = boundMergedDefinition == null ? null
           : ContainerSurface.text(ContainerSurface.invoke(
               boundMergedDefinition, "getFactoryMethodName"));
       if (producerFactoryMethod != null) {
-        return false;
+        Type returnType = CandidateScanner.factoryMethodGenericReturnType(
+            factory, boundMergedDefinition);
+        if (returnType == CandidateScanner.AMBIGUOUS_FACTORY_RETURN) {
+          // Which overload produced the bean is unobservable — abstain.
+          return false;
+        }
+        if (returnType instanceof ParameterizedType) {
+          ParameterizedType returnParameterized = (ParameterizedType) returnType;
+          Class<?> declaredRaw = (Class<?>) declared.getRawType();
+          Class<?> returnRaw = (Class<?>) returnParameterized.getRawType();
+          if (returnRaw == declaredRaw) {
+            Type[] beanArguments = returnParameterized.getActualTypeArguments();
+            Type[] declaredArguments = declared.getActualTypeArguments();
+            if (beanArguments.length != declaredArguments.length) {
+              // Unreachable through reflection; the defensive direction
+              // abstains (the arity-family receipt).
+              return false;
+            }
+            Map<TypeVariable<?>, Type> empty = new LinkedHashMap<>();
+            for (int i = 0; i < beanArguments.length; i++) {
+              if (!argumentCompatible(declaredArguments[i], beanArguments[i],
+                  empty)) {
+                return false;
+              }
+            }
+            return true;
+          }
+          if (declaredRaw.isAssignableFrom(returnRaw)) {
+            // The declared return realizes the declared raw through its
+            // own hierarchy — seed the resolution with the return type's
+            // arguments and resolve (h45/h45b).
+            Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>();
+            TypeVariable<?>[] variables = returnRaw.getTypeParameters();
+            Type[] returnArguments = returnParameterized.getActualTypeArguments();
+            for (int i = 0; i < variables.length && i < returnArguments.length; i++) {
+              seed.put(variables[i], returnArguments[i]);
+            }
+            Object[] resolution = genericArgumentsOf(declaredRaw, returnRaw, seed);
+            if (resolution == null) {
+              // Raw or unresolvable instantiation: capture cannot
+              // ESTABLISH generic compatibility — abstain, the
+              // conservative rule.
+              return false;
+            }
+            return compareResolvedArguments(declared, resolution);
+          }
+          // An unrelated declared return carries no generic identity —
+          // fall through to the runtime class.
+        }
       }
-      ParameterizedType declared = (ParameterizedType) declaredGenericType;
       // Non-initializing lookup (h41b): the one-arg getType can
       // initialize a lazy SmartFactoryBean and let the capture observe
       // a factory its own lookup created.
@@ -192,8 +243,8 @@ final class GenericQualifierMatcher {
             Type[] actualArguments = parameterized.getActualTypeArguments();
             Map<TypeVariable<?>, Type> nested = new LinkedHashMap<>(substitution);
             // CodeRabbit thread 5012686327: an owner-parameterized
-            // supertype seeds its owner chain first — the inner type'"'"'s
-            // supertypes use the owner'"'"'s variables.
+            // supertype seeds its owner chain first — the inner type's
+            // supertypes use the owner's variables.
             seedOwnerArguments(parameterized, nested, substitution);
             TypeVariable<?>[] variables = raw.getTypeParameters();
             for (int i = 0; i < variables.length && i < actualArguments.length; i++) {
@@ -535,9 +586,9 @@ final class GenericQualifierMatcher {
             return false;
           }
           Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
-          // CodeRabbit thread 5012686327: the BOUND type'"'"'s owner chain
+          // CodeRabbit thread 5012686327: the BOUND type's owner chain
           // seeds before its own arguments — the walk through the
-          // bound'"'"'s hierarchy resolves the owner'"'"'s variables.
+          // bound's hierarchy resolves the owner's variables.
           seedOwnerArguments(lowerParameterized, seed, substitution);
           TypeVariable<?>[] variables = lowerRaw.getTypeParameters();
           Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
@@ -603,7 +654,7 @@ final class GenericQualifierMatcher {
     }
     if (boundArgument instanceof GenericArrayType) {
       // CodeRabbit thread 5012540575 (second requirement): a generic
-      // array written in the member'"'"'s DECLARED type is always fully
+      // array written in the member's DECLARED type is always fully
       // resolved (the declared side carries no variables) — compare it
       // structurally through the normal argument rules instead of
       // rejecting it solely for being a GenericArrayType. Unresolved
@@ -879,8 +930,8 @@ final class GenericQualifierMatcher {
       // dropping it abstains a valid binding), then the OTHER type's own
       // arguments so its variables resolve through the hierarchy. h78/h78b.
       Map<TypeVariable<?>, Type> seed = new LinkedHashMap<>(substitution);
-      // CodeRabbit thread 5012686327: the CANDIDATE'"'"'s owner chain seeds
-      // before its own arguments — the candidate'"'"'s owner instantiation
+      // CodeRabbit thread 5012686327: the CANDIDATE's owner chain seeds
+      // before its own arguments — the candidate's owner instantiation
       // overrides the stale outer traversal bindings.
       seedOwnerArguments(other, seed, substitution);
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
@@ -923,14 +974,14 @@ final class GenericQualifierMatcher {
   }
 
   /**
-   * Seeds the OWNER chain'"'"'s arguments into the walk substitution
-   * (CodeRabbit thread 5012686327): a non-static inner type'"'"'s
-   * supertypes use the owner'"'"'s variables, and the candidate'"'"'s owner
+   * Seeds the OWNER chain's arguments into the walk substitution
+   * (CodeRabbit thread 5012686327): a non-static inner type's
+   * supertypes use the owner's variables, and the candidate's owner
    * instantiation ({@code Outer<Integer>.Inner}) is the authoritative
    * binding for them — it overrides the stale outer traversal
    * bindings ({@code Outer.O -> String} from
    * {@code Bean extends Outer<String>}). Walked from the outermost
-   * owner inward, each owner'"'"'s raw-type parameters map to its actual
+   * owner inward, each owner's raw-type parameters map to its actual
    * arguments (resolved through the incoming substitution first);
    * installed AFTER the incoming substitution so they override stale
    * entries. The explicit-argument override and unresolved-variable
