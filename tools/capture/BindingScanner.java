@@ -381,11 +381,12 @@ final class BindingScanner {
     if (definition == null) {
       definition = boundRawDefinition;
     }
-    // The INTERIM Rule E seam (issue #373): S4 owns the matching body; at
-    // this boundary raw/erased members pass and parameterized members
-    // abstain. The bare type-variable abstention is a member-SHAPE rule
-    // of this pass and stays regardless of the seam body: the erased
-    // lookup cannot see the instance-class binding.
+    // The Rule E seam (issues #373/#374): S4 owns the matching body; at
+    // this boundary the body verifies PARAMETERIZED members (raw/erased
+    // members pass; a bare type-variable member passes the seam and is
+    // abstained by the member-SHAPE rule below, which stays regardless
+    // of the seam body: the erased lookup cannot see the instance-class
+    // binding, and h90 discriminates this rule).
     if (!GenericQualifierMatcher.compatible(factory, bound, definition,
         declaredGenericType)) {
       return;

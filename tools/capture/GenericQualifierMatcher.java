@@ -39,11 +39,12 @@ import java.util.Set;
  * {@code AMBIGUOUS_FACTORY_RETURN} marker — never a second
  * factory-return resolver.
  *
- * <p>Member-shape division of labor: a raw/erased {@link Class} member
- * reads TRUE (nothing to verify); a bare type-variable member abstains
- * through the member-shape rule in {@code BindingScanner.emitBinding},
- * NOT here — this body also abstains it (false), but the shape rule
- * stays regardless of the seam body.
+ * <p>Member-shape division of labor (corpus gating): the matcher
+ * verifies PARAMETERIZED members only; raw/erased {@link Class} members
+ * pass (nothing to verify) and bare type-variable members pass here and
+ * abstain through the member-shape rule in {@code BindingScanner
+ * .emitBinding} — that rule is S3-owned and stays regardless of this
+ * body; h90 discriminates it.
  *
  * <p>Reflection-only and Java-8 compatible: compiles against the
  * TARGET application's toolchain with no Spring classes on the compile
@@ -56,21 +57,20 @@ final class GenericQualifierMatcher {
 
   /**
    * True when the bound bean's generic instantiation of the declared
-   * member type is compatible. PR1 body: raw/erased {@link Class}
-   * members pass; parameterized members resolve the bound bean's
-   * instantiation through its generic supertype closure
-   * (non-initializing {@code getType(bound, false)}) and compare
-   * arguments; anything else abstains.
+   * member type is compatible. Corpus gating (PR #315's emitBinding
+   * consulted the matcher ONLY for parameterized members): raw/erased
+   * {@link Class} members and bare type-variable members pass here —
+   * the latter is then abstained by the member-shape rule in
+   * {@code BindingScanner.emitBinding}, which this body must not be
+   * able to drop (h90 discriminates it). PR1 body: parameterized
+   * members resolve the bound bean's instantiation through its generic
+   * supertype closure (non-initializing {@code getType(bound, false)})
+   * and compare arguments.
    */
   static boolean compatible(Object factory, String bound,
       Object boundMergedDefinition, Type declaredGenericType) {
-    if (declaredGenericType instanceof Class) {
-      return true;
-    }
     if (!(declaredGenericType instanceof ParameterizedType)) {
-      // Type variables (and any other non-parameterized Type shape):
-      // compatibility cannot be established — abstain.
-      return false;
+      return true;
     }
     try {
       ParameterizedType declared = (ParameterizedType) declaredGenericType;
@@ -285,6 +285,17 @@ final class GenericQualifierMatcher {
       Class<?> declaredRaw = (Class<?>) declaredParameterized.getRawType();
       Class<?> beanRaw = (Class<?>) beanParameterized.getRawType();
       if (declaredRaw.equals(beanRaw)) {
+        // Owner-qualified parameterized types carry their variable in the
+        // OWNER (the arguments array is EMPTY for e.g. Outer<T>.Inner), so
+        // an arguments-only comparison accepts any owner — a bean
+        // realizing Repo<Outer<Order>.Inner> would satisfy a declared
+        // Repo<Outer<String>.Inner> member (area-2 review finding 2). The
+        // corpus pinned owners only on the wildcard lower-bound path
+        // (h64i); the owners are compared here too. h64k/h64l.
+        if (!ownerCompatible(declaredParameterized.getOwnerType(),
+            beanParameterized.getOwnerType(), substitution)) {
+          return false;
+        }
         Type[] declaredArguments = declaredParameterized.getActualTypeArguments();
         Type[] beanArguments = beanParameterized.getActualTypeArguments();
         if (declaredArguments.length != beanArguments.length) {
@@ -307,6 +318,30 @@ final class GenericQualifierMatcher {
     // ParameterizedType): a known mismatch — reject (PR #315 round-5,
     // probed: Repo<String> does not satisfy Repo<List<User>>). h50.
     return false;
+  }
+
+  /**
+   * True when the OWNER types of two same-raw parameterized types are
+   * compatible (area-2 review finding 2): the bean side's owner is
+   * rebuilt through the retained substitution (an unresolved
+   * {@code Outer<T>} owner must reach {@code Outer<String>} before the
+   * comparison) and the two owners then compare through the normal
+   * argument rules — invariant for classes, recursed for parameterized
+   * owners, rejected for mixed owner forms (the safe direction). Null
+   * owners (top-level parameterized types) match only null owners.
+   */
+  private static boolean ownerCompatible(Type declaredOwner, Type beanOwner,
+      Map<TypeVariable<?>, Type> substitution) {
+    if (declaredOwner == null && beanOwner == null) {
+      return true;
+    }
+    if (declaredOwner == null || beanOwner == null) {
+      // An owner-qualified type against a top-level one: a known
+      // mismatch — reject.
+      return false;
+    }
+    return argumentCompatible(declaredOwner,
+        substituteNested(beanOwner, substitution), substitution);
   }
 
   /**
