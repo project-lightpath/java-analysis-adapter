@@ -23,11 +23,13 @@ import org.junit.jupiter.api.io.TempDir;
  * receipts with no corpus precedent (h29g, h94f, h94g — PLAN-375 finding
  * 4); h94f/h94g carry the S2-moved h94d/h94e guard legs.
  *
- * <p>Never-getBean discipline: every cell that boots asserts
+ * <p>Never-getBean discipline: every factory-product ABSTENTION cell and
+ * every emitting control asserts
  * {@code GET_BEAN_CALLS == 0} — the product evidence is the non-creating
  * cache read ({@code getCachedObjectForFactoryBean}), and the mini's
  * counter makes any creating probe a lane-visible failure (receipt: PR
- * #315 threads 4969623925/4969623937).
+ * #315 threads 4969623925/4969623937). h94g additionally pins the
+ * non-initializing type-lookup discipline on the guard's defined pass.
  */
 class FactoryProductLaneTest {
 
@@ -171,7 +173,9 @@ class FactoryProductLaneTest {
    *  creation state unobservable (isSingleton() is a factory-instance
    *  method) — the row abstains entirely; an active:false row would be a
    *  synthesized negative for a possibly-prototype product (receipt:
-   *  #315 CodeRabbit re-review follow-up). */
+   *  #315 CodeRabbit re-review follow-up). Composition cell: the
+   *  absent-instance leg co-abstains through the unreadable
+   *  product-semantics leg downstream (the pre-push area-3 review). */
   @Test
   void h29cAbsentFactoryInstanceAbstains() throws Exception {
     CaptureOutcome outcome = capture(harnessFixture()
@@ -206,7 +210,9 @@ class FactoryProductLaneTest {
    *  non-singleton abstention (the definition itself is singleton — the
    *  factory's scope — so only the product check catches it; the inbound
    *  edge isolates the candidate-side product-scope check, receipt: #315
-   *  CodeRabbit round 10). */
+   *  CodeRabbit round 10). The scope leg is co-enforced by the cache
+   *  read — Spring never retains a non-singleton product in the cache,
+   *  and the mini's cacheProduct models exactly that. */
   @Test
   void h29eNonSingletonFactoryProductAbstains() throws Exception {
     CaptureOutcome outcome = capture(harnessFixture()
@@ -274,15 +280,18 @@ class FactoryProductLaneTest {
   /** H29g (DERIVED, PLAN-375 finding 4 — the {@code getBean("&name")}
    *  residual): an inbound edge alone is NOT proven creation — the
    *  recorded edge can be a factory dereference that never obtained the
-   *  product. The self-edge shape puts the name in the edge set while
-   *  the product cache stays empty, and capture must abstain WITHOUT
-   *  probing (the cache read resolves the #315 {@code &name} residual;
-   *  tracker links in FactoryProductRules). */
+   *  product. The consumer's dependency edge puts the name in the edge
+   *  set while the mode FORCES the product cache empty, and capture must
+   *  abstain WITHOUT probing (the cache read resolves the #315
+   *  {@code &name} residual; tracker links in FactoryProductRules).
+   *  Discriminating: with the cache-read gate removed the row emits
+   *  (probe-receipted) — this is the strongest new pin. */
   @Test
   void h29gEdgeWithoutProductCreationAbstains() throws Exception {
     CaptureOutcome outcome = capture(harnessFixture()
         .factoryBeanProductNotCached("repo", "repo.support.JpaFactory",
             "demo.Repo", true)
+        .bean("edgeHolder", "demo.EdgeHolder", new String[] {"repo"})
         .sources(
             "package demo;\npublic interface Repo {}\n",
             "package repo.support;\n"
@@ -291,7 +300,8 @@ class FactoryProductLaneTest {
                 + "  public Object getObject() { return null; }\n"
                 + "  public Class<?> getObjectType() { return demo.Repo.class; }\n"
                 + "  public boolean isSingleton() { return true; }\n"
-                + "}\n")
+                + "}\n",
+            "package demo;\npublic class EdgeHolder {}\n")
         .appPackages("demo"));
     assertTrue(candidateRows(outcome.envelope(), "repo").isEmpty(),
         "an edge without a cached product is a factory dereference — the"
@@ -437,6 +447,8 @@ class FactoryProductLaneTest {
     assertEquals(1, outcome.envelope().path("resolvedBindings").size());
     assertEquals("demo.Sibling",
         onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the abstention path never probes getBean");
   }
 
   /** H58b: the positive control — a singleton-product FactoryBean
@@ -479,7 +491,12 @@ class FactoryProductLaneTest {
    *  SmartFactoryBean reporting isEagerInit()==true with a created
    *  factory but no product creation and no inbound edge abstains
    *  (receipt: #315 CodeRabbit round 10 probe: the product was created
-   *  zero times after refresh). */
+   *  zero times after refresh). The lazy check inside isEagerFactory is
+   *  defense-in-depth whose abstention is co-enforced by the cache read
+   *  — in Spring 5.3.31 as in the mini, a lazy definition's product is
+   *  never cached at refresh, so the two legs encode ONE Spring fact
+   *  (area-3 review finding 1; the mini's addLazyFactoryBean
+   *  deliberately omits the eager-refresh arm). */
   @Test
   void h59LazyEagerFactoryAbstains() throws Exception {
     CaptureOutcome outcome = capture(harnessFixture()
@@ -532,6 +549,8 @@ class FactoryProductLaneTest {
     assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
         "a vendor-declared FactoryBean producer identity is outside the"
             + " gate even when the runtime product is inside");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the identity abstention never probes getBean");
   }
 
   /** H73: a factory declared through a NON-FactoryBean interface is
@@ -574,6 +593,8 @@ class FactoryProductLaneTest {
             + " behind a non-FactoryBean declared return");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
         "and its binding abstains too");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the instance-recognized abstention never probes getBean");
   }
 
   /** H76: a PACKAGE-PRIVATE factory implementation is invoked through
@@ -639,6 +660,8 @@ class FactoryProductLaneTest {
             + " candidate row");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
         "and its binding abstains too");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the supplier abstention never probes getBean");
   }
 
   /** H89: a null-returning producer caches Spring's NullBean sentinel
@@ -669,6 +692,8 @@ class FactoryProductLaneTest {
             + " predicts from the definition)");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
         "no binding is attributed to a NullBean sentinel");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the sentinel detection is the non-creating singleton read");
   }
 
   // ---------------------------------------------------------------------
@@ -765,6 +790,8 @@ class FactoryProductLaneTest {
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
         "the binding pass must apply the factory-product checks, not emit"
             + " a selected binding from the raw definition");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the merged-classification abstention never probes getBean");
   }
 
   // ---------------------------------------------------------------------
@@ -924,5 +951,51 @@ class FactoryProductLaneTest {
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
         "a producer, an ordinary bean, and a lazy definition of one class"
             + " is a partial observation — the whole class abstains");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the guard's abstention never probes getBean");
+    assertTrue(!outcome.run().typeLookupInitialized(),
+        "the guard's defined-pass type lookup is non-initializing");
+  }
+
+  /** H94h (DERIVED, the pre-push area-2 review's fail-open shape — the
+   *  FOURTH deviation's boundary pin): the guard keys a PRODUCER under
+   *  its PRODUCT class (the issue's binding contract: one
+   *  bindingOwnerType key for both count passes, the guard, and member
+   *  discovery — Spring injects the product's members, so a producer's
+   *  observation is a Widget-owner observation, never a Config-owner
+   *  one). A LAZY sibling definition of the CONFIGURATION class
+   *  therefore abstains the Config class's own bindings but NOT the
+   *  producer's: the unobserved Config definition cannot produce a
+   *  Widget-member observation. The corpus's round-24 source keying
+   *  (config-class) would abstain the producer here — this cell pins
+   *  the issue-directed key and its fail-open boundary
+   *  (PLAN-375 finding: the fourth deviation receipt). */
+  @Test
+  void h94hProducerKeyingIgnoresConfigClassSiblings() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .notInstantiated("configTwo", "demo.Config")
+        .staticProducer("widgetA", "demo.Widget", "make", "demo.Config",
+            new String[] {"repo"})
+        .bean("repo", "demo.Repo", new String[0])
+        .sources(
+            "package demo;\npublic interface Repo {}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class Widget {\n"
+                + "  @Autowired Repo repo;\n"
+                + "}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Widget make() { return new Widget(); }\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(1, outcome.envelope().path("resolvedBindings").size(),
+        "the producer's product-class key is complete (1/1) — its binding"
+            + " emits; the lazy Config sibling is a partial observation of"
+            + " the CONFIG class only");
+    assertEquals("demo.Widget",
+        onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+    assertEquals(0, outcome.run().getBeanCalls());
   }
 }

@@ -291,7 +291,10 @@ final class CaptureLaneSupport {
       return this;
     }
 
-    /** A null-returning producer (NullBean sentinel; getType reads null). */
+    /** A null-returning producer: Spring 5.3.31 caches the NullBean
+     *  sentinel under the name in the SINGLETON cache while getType KEEPS
+     *  the declared type (the S1/PR #377 correction) — the fixture's
+     *  declared type is retained, so the lane can assert it. */
     Fixture nullBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "nullBean", null, null, null};
       beans.add(row);

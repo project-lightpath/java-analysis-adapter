@@ -78,9 +78,12 @@ final class CandidateScanner {
     Class<?> repositoryMarker = ContainerSurface.tryLoad(
         ContainerSurface.REPOSITORY_MARKER);
     // PLAN-269 CR3 (issue #375): a recorded dependency edge naming a bean
-    // proves that bean's PRODUCT was created (Spring records edges only
-    // through real product-dereference interactions) — one of the two
-    // proven-creation legs of the factory-product observability rule.
+    // is the PROVEN-CREATION leg of the factory-product observability
+    // rule — Spring records edges only through product-dereference
+    // interactions, each of which fully creates the product first. The
+    // leg is not proof of a NON-NULL product: an edge can be a
+    // getBean("&name") factory dereference (the #315 residual), which
+    // the non-creating cache read inside factoryProductRow resolves.
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
       for (String dep : (String[]) ContainerSurface.invoke(factory,
@@ -111,11 +114,13 @@ final class CandidateScanner {
         // different observations (factory instance, factory scope,
         // product type) — never a loop-2 injection owner, and a
         // candidates row only through the scoped observability rule.
-        // (An abstract definition is never instantiated, so the
-        // getSingleton-null guard inside covers the isAbstract case
-        // implicitly here.) The row identity is the observed product
-        // type — getType resolves the product for a definition-class
-        // factory.
+        // (An abstract factory-shaped definition abstains through the
+        // unreadable-product-semantics leg — reflectivelyInvokeBoolean
+        // reads null off a non-FactoryBean instance; the mini's abstract
+        // template deliberately registers a singleton, so the
+        // getSingleton-null guard is NOT the operative leg for that
+        // shape.) The row identity is the observed product type —
+        // getType resolves the product for a definition-class factory.
         String row = FactoryProductRules.factoryProductRow(factory, name,
             identityDefinition, type, type, repositoryMarker, packages,
             inboundEdges);
@@ -288,8 +293,8 @@ final class CandidateScanner {
   /** True when the definition's bean class is a {@code FactoryBean}
    *  (the interface is loaded reflectively; absent = inert = not
    *  factory-shaped). Package-private since S3 (issue #373):
-   *  {@code BindingScanner} and {@code FactoryProductRules} import it —
-   *  never a second shape test. */
+   *  {@code FactoryProductRules} imports it — never a second shape
+   *  test. */
   static boolean isFactoryShaped(Object definition) throws Exception {
     Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
         ContainerSurface.FACTORY_BEAN_INTERFACE);

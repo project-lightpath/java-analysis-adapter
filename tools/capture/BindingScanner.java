@@ -408,13 +408,12 @@ final class BindingScanner {
       return;
     }
     // S5 (issue #375): a factory-produced BOUND target passes only
-    // through the CR3 binding arm — the binding edge itself proves the
-    // product was created (an edge is recorded only through a
-    // product-dereference interaction), so the observable checks are
-    // the factory singleton, the product's singleton semantics, and
-    // the NON-NULL cached product (the cache read resolves the
-    // getBean("&name") dereference residual — an edge alone proves
-    // nothing about the product; tracker #287/#297).
+    // through the CR3 binding arm — the binding edge is the
+    // proven-creation leg (an edge is recorded only through a
+    // product-dereference interaction), NOT proof of a non-null product:
+    // an edge can be a getBean("&name") factory dereference, which the
+    // non-creating cache read inside factoryTargetObservable resolves
+    // (the #315 &name residual; tracker #287/#297).
     if (FactoryProductRules.classifyFactoryProduced(factory, bound,
         definition)) {
       if (!FactoryProductRules.factoryTargetObservable(factory, bound)) {

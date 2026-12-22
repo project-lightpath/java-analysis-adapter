@@ -167,6 +167,18 @@ stays an OPEN OWNER CALL (PLAN-373 receipt) — not acted on.
   never be an unobserved active definition), but its blast radius is
   named here: an abstract template plus an active same-class bean EMITS
   where the corpus abstained.
+  FOURTH receipted deviation (pre-push area-2 review finding 1): the
+  corpus keyed BOTH count passes by `resolveSourceType` (its round-24
+  source key); the issue's binding contract keys them by
+  `bindingOwnerType` — the PRODUCT class for producers (member
+  discovery agrees: Spring injects the product's members, h32). The
+  divergence is verdict-changing both ways: fail-closed in h94g (the
+  corpus's config-class keying would emit 2=2), fail-open in the
+  lazy-config-sibling shape — which is CORRECT under the issue's
+  semantics (an unobserved Config definition cannot produce a
+  Widget-member observation; its partial observation abstains the
+  CONFIG class's own bindings) and pinned by the derived cell h94h,
+  which the corpus keying would fail.
   Guard key behavior for factory-shaped definitions (plan-review finding
   6, deliberately corpus-conformant): a definition-class FactoryBean
   with an APP-package factory class is counted under the FACTORY class
@@ -385,3 +397,40 @@ candidates-empty assertion does not port and is NOT copied.
 - LOC: net code+test 1789 insertions / 119 deletions across 11 files
   (harness ~360 incl. the new file's 328, lane ~930, javadoc/stub
   edits the rest) — within the S3/S4 receipted ceiling range; ONE PR.
+- Pre-push adversarial review (2026-12-22, kubernaut fan-out + the
+  coderabbit-review-loop discipline; three parallel fresh-context areas,
+  then the chained synthesis): findings folded —
+  - Area 1 BLOCKER: the `factoryNoProduct` dispatch DROPPED the
+    self-edge (addFactoryBean is called without deps), so h29g never
+    constructed the `&name` shape and discriminated nothing over h29d.
+    FIXED: a consumer bean supplies the edge (the mode still forces the
+    cache empty); the cache-gate mutation probe re-run (h29g fails with
+    the gate removed — the receipt below).
+  - Area 1 MAJOR: two comments claimed "an edge proves the product was
+    created" while the slice's own cache read exists because of the
+    `&name` residual — both reworded to "the edge is the proven-creation
+    leg; the cache read resolves the dereference residual".
+  - Area 2 MAJOR: the guard's product-class producer keying is a FOURTH
+    deviation from the corpus code (the corpus used resolveSourceType) —
+    receipted above as issue-directed, with the derived cell h94h
+    pinning the fail-open boundary (a lazy CONFIG sibling abstains the
+    Config class's bindings, NOT the producer's; the corpus keying
+    fails the cell).
+  - Area 3 MAJOR x2: h59's lazy-flag leg is not falsifiable through the
+    mini (defense-in-depth, co-enforced by the cache read — javadocs
+    reworded); the lane's "every boot asserts GET_BEAN_CALLS" overclaim
+    — javadoc narrowed AND the assertion added to h58/h68/h73/h80/h89/
+    h95b/h94g (the factory-shaped abstention set).
+  - Area 3 MINOR: TYPE_LOOKUP_INITIALIZED now pinned by h94g; the
+    composition-only javadoc notes added (FactoryProductRules class
+    javadoc + h29c/h29e); isFactoryShaped javadoc corrected (names
+    FactoryProductRules only); the abstract-factory parenthetical
+    reworded to the real leg; CaptureLaneSupport's stale nullBean
+    javadoc ("getType reads null") corrected to the PR #377 shape
+    (comment-only, receipted here).
+  - Areas 1-3 verified clean: no getBean anywhere in tools/capture;
+    contract (a)-(d) satisfied; h94/h94b/h94c verdicts corpus-identical;
+    AMBIGUOUS_FACTORY_RETURN falls to the registered-instance fallback
+    (corpus-identical, safe direction); all boundary probes safe; the
+    mini hunk sound (all five sites, no behavior change for public
+    classes); BothPasses cells assert both passes; D2/F5 untouched.

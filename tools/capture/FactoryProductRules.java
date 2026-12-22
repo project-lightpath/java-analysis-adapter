@@ -39,7 +39,13 @@ import java.util.Set;
  * raw read exists here.
  *
  * <p>Abstention is always the safe direction (AGENTS: a false DEFINITE
- * is the primary bug class).
+ * is the primary bug class). The gates COMPOSE: the cache read
+ * co-enforces the product-semantics and proven-creation legs (in Spring
+ * 5.3.31 a non-singleton product is never retained in the cache, and
+ * an uncreated product is a miss), so a cell whose fixture abstains at
+ * one leg usually pins the composition, not the single gate — the
+ * lane's emitting controls (h29a/h29b/h58b/h30) carry the leg-specific
+ * discrimination (the pre-push area-3 review finding 3).
  */
 final class FactoryProductRules {
 
@@ -115,7 +121,11 @@ final class FactoryProductRules {
    * receipt: a lazy SmartFactoryBean reporting isEagerInit()==true had
    * its product created zero times after refresh), and plain
    * FactoryBean products are on demand. Reflection-only: absent
-   * interface = plain = false.
+   * interface = plain = false. The lazy check is defense-in-depth whose
+   * abstention is co-enforced by the cache read: in Spring 5.3.31 as in
+   * the mini's addLazyFactoryBean, a lazy definition's product is never
+   * cached at refresh, so the two legs encode ONE Spring fact (the h59
+   * receipt; the pre-push area-3 review finding 1).
    */
   static boolean isEagerFactory(Object factoryInstance,
       Object mergedDefinition) {
