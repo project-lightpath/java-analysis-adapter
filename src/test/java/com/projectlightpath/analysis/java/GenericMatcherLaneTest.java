@@ -1280,6 +1280,49 @@ class GenericMatcherLaneTest {
             + " abstain");
   }
 
+  /** H51b (derived, CodeRabbit thread 5011872505): a producer with a
+   *  CONCRETE product and a wildcard declared return —
+   *  {@code static Repo<? extends User> repoBean() { return new UserRepo(); }}
+   *  with {@code UserRepo implements Repo<User>} — must NOT emit for a
+   *  {@code Repo<User>} member: the PR1 runtime-class path resolves the
+   *  product's instantiation and accepts, but Spring's candidate check
+   *  uses the DECLARED return, whose candidate wildcard rejects the
+   *  invariant User argument (and Spring's definition-level type-match
+   *  cache ordering is unobservable). Parameterized members bound to
+   *  factory-method definitions abstain until PR2's declared-return
+   *  branch; PR1's h51 receipt (unresolved-T abstention) holds only for
+   *  GENERIC products like GenericRepo&lt;T&gt;. */
+  @Test
+  void h51bProducerConcreteProductAbstains() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("config", "demo.Config", new String[0])
+        .staticProducer("repoBean", "demo.UserRepo", "repoBean",
+            "demo.Config", new String[0])
+        .bean("service", "demo.CandidateWildcardService",
+            new String[] {"repoBean"})
+        .sources(
+            "package demo;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "public class User {}\n",
+            "package demo;\n"
+                + "public class UserRepo implements Repo<User> {}\n",
+            "package demo;\n"
+                + "public class Config {\n"
+                + "  public static Repo<? extends User> repoBean()\n"
+                + "      { return new UserRepo(); }\n"
+                + "}\n",
+            "package demo;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class CandidateWildcardService {\n"
+                + "  @Autowired(required = false) Repo<User> userRepo;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a producer-bound parameterized member abstains until the"
+            + " declared-return branch lands (PR2)");
+  }
+
   /** H62e (derived, area-3 review finding 2): the upper-bound RAW
    *  resolution carries NO constraint — a bean whose argument realizes
    *  the bound's raw type RAW ({@code G<T> implements List}, raw)
