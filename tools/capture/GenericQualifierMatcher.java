@@ -601,6 +601,18 @@ final class GenericQualifierMatcher {
       // below (the safe direction). h64x/h64y.
       resolvedCandidate = substituteNested(resolvedCandidate, substitution);
     }
+    if (boundArgument instanceof GenericArrayType) {
+      // CodeRabbit thread 5012540575 (second requirement): a generic
+      // array written in the member'"'"'s DECLARED type is always fully
+      // resolved (the declared side carries no variables) — compare it
+      // structurally through the normal argument rules instead of
+      // rejecting it solely for being a GenericArrayType. Unresolved
+      // CANDIDATE components still reject inside argumentCompatible
+      // (h65f/h65g; the h64x/h64y candidate normalization above runs
+      // first).
+      return argumentCompatible(boundArgument, resolvedCandidate,
+          substitution);
+    }
     if (isUnresolved(boundArgument) || isUnresolved(resolvedCandidate)) {
       return false;
     }
