@@ -304,16 +304,15 @@ final class PermitsIndexSiblingMigrationTest {
   }
 
   @Test
-  void localAndMemberOfLocalSiblingsRejectStructurally() throws IOException {
-    // The no-flip LOCAL controls: a sibling that IS a local class and
-    // one nested INSIDE a local class (the containment chain) are both
+  void localSiblingRejectsStructurally() throws IOException {
+    // The DIRECT-LOCAL control (CodeRabbit round 1 nitpick: the
+    // enclosure coverage is split so each shape is pinned
+    // independently — the member-of-local ancestor-propagation shape
+    // rides its own cell below): a sibling that IS a local class is
     // barred from extending a sealed class (JLS 8.1.1.2 / the r11-2
     // receipt: "local classes must not extend sealed classes" — no
     // canonical name). The textual locallyEnclosed walk and the parsed
-    // locallyEnclosed fact (self or an enclosing ClassTree is LOCAL —
-    // the probe receipts: direct locals parse as LOCAL nesting,
-    // members of locals as MEMBER with a LOCAL ancestor) must reject
-    // identically.
+    // locallyEnclosed fact reject identically.
     Path root = root("sibling-local-parity");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -325,7 +324,6 @@ final class PermitsIndexSiblingMigrationTest {
             + " public String h(String r) { return r; }\n"
             + "  void m() {\n"
             + "    class Sib extends Base {}\n"
-            + "    class L { class Sib2 extends Base {} }\n"
             + "  }\n"
             + "}\n"
             + "sealed class Base {\n"
@@ -336,9 +334,43 @@ final class PermitsIndexSiblingMigrationTest {
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("sibling-local-parity", root, "demo.Usage", "Path")
             .verdict(),
-        "a local sibling and a member-of-local sibling both reject the"
-            + " inferred sweep — the parsed locallyEnclosed fact and the"
-            + " textual containment walk agree");
+        "a local sibling rejects the inferred sweep — the parsed"
+            + " locallyEnclosed fact and the textual containment walk"
+            + " agree");
+  }
+
+  @Test
+  void memberOfLocalSiblingRejectsStructurally() throws IOException {
+    // The MEMBER-OF-LOCAL control (CodeRabbit round 1 nitpick, the
+    // split's second arm): a sibling nested INSIDE a local class is
+    // barred from extending a sealed class through ANCESTOR
+    // PROPAGATION (the containment chain passes through the local;
+    // the parsed fact: an enclosing ClassTree parses as LOCAL
+    // nesting) — exercised independently of the direct-local shape.
+    Path root = root("sibling-member-of-local-parity");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  void m() {\n"
+            + "    class L { class Sib2 extends Base {} }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-member-of-local-parity", root, "demo.Usage",
+            "Path").verdict(),
+        "a member-of-local sibling rejects the inferred sweep through"
+            + " ancestor propagation — independently of the"
+            + " direct-local shape");
   }
 
   @Test

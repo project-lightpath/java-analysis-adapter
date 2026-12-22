@@ -600,13 +600,31 @@ final class WildcardBindingUniverse {
       // The D3-T8 comment-stripping sweep (the round-3 review's
       // finding 1): an `/* extends X */` comment in the superclass
       // header must not fabricate a phantom deeper-hierarchy clause.
-      String superHeader = SourceMetadataScanner.maskStringLiterals(
-          SourceMetadataScanner.stripComments(
-              headerAtDeclaration(resolved.file(),
-                  resolved.declarationStart())));
-      if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
-          || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
-        return WildcardBindingResolution.Verdict.UNPROVABLE;
+      // The CodeRabbit round-1 parsed clause-presence read (PR #381):
+      // an ESCAPED keyword (`\u0065xtends`, JLS 3.3) is real to javac
+      // but invisible to the literal keyword read — the pre-fix clear
+      // minted a definite verdict over an unenumerable inherited set
+      // (the false-DEFINITE direction, the RED receipt). The javac
+      // representation fact applies (an interface superclass's extends
+      // rides the implements entries); a malformed header abstains
+      // (fail-closed). The textual keyword read is the R3 fallback.
+      PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(resolved.file(),
+          resolved.declarationStart());
+      if (superFacts != null) {
+        if (superFacts.parseErrorsInHeader() > 0
+            || superFacts.extendsClause() != null
+            || !superFacts.implementsEntries().isEmpty()) {
+          return WildcardBindingResolution.Verdict.UNPROVABLE;
+        }
+      } else {
+        String superHeader = SourceMetadataScanner.maskStringLiterals(
+            SourceMetadataScanner.stripComments(
+                headerAtDeclaration(resolved.file(),
+                    resolved.declarationStart())));
+        if (topLevelKeywordIndex(superHeader, "extends", 0) >= 0
+            || topLevelKeywordIndex(superHeader, "implements", 0) >= 0) {
+          return WildcardBindingResolution.Verdict.UNPROVABLE;
+        }
       }
     }
     return null;
@@ -4232,25 +4250,52 @@ final class WildcardBindingUniverse {
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
-    String superHeader = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(
-            headerAtDeclaration(resolved.file(),
-                resolved.declarationStart())));
-    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
-    if (extendsIndex < 0) {
-      return false;
-    }
-    int end = clauseEnd(superHeader, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return false;
+    // The CodeRabbit round-1 parsed back-edge read (PR #381): the
+    // escaped back-edge spellings (`\u0065xtends`, `Us\u0061ge`) are
+    // real to javac but invisible to the tokenized literal read — the
+    // pre-fix comparison missed the cycle and the error-typed CU
+    // flowed toward a definite verdict (the RED receipt). The javac
+    // representation fact applies (an interface superclass's extends
+    // rides the implements entries); a malformed header ABSTAINS
+    // (fail-closed — the cycle guard's own unestablishable-identity
+    // polarity). The tokenized read is the R3 fallback.
+    PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(resolved.file(),
+        resolved.declarationStart());
+    List<String> names;
+    if (superFacts != null) {
+      if (superFacts.parseErrorsInHeader() > 0) {
+        return true;
+      }
+      names = new ArrayList<>();
+      for (PermitsAstIndex.SupertypeEntry entry
+          : "interface".equals(typeKind(resolved))
+              ? superFacts.implementsEntries()
+              : superFacts.extendsEntries()) {
+        if (entry.extractable()) {
+          names.add(entry.spelling());
+        }
+      }
+    } else {
+      String superHeader = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(resolved.file(),
+                  resolved.declarationStart())));
+      int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+      if (extendsIndex < 0) {
+        return false;
+      }
+      int end = clauseEnd(superHeader, extendsIndex);
+      if (end < 0 || end <= extendsIndex + "extends".length()) {
+        return false;
+      }
+      names = SourceMetadataScanner.typeNames(
+          superHeader.substring(extendsIndex + "extends".length(), end));
     }
     // CodeRabbit round 11: the back edge is checked across EVERY
     // direct name — `interface Base extends Extra, Usage` is cyclic
     // for `interface Usage extends Base` (the r11-8 javac receipt:
     // "cyclic inheritance involving Usage"), the first-name-only
     // form missed it.
-    List<String> names = SourceMetadataScanner.typeNames(
-        superHeader.substring(extendsIndex + "extends".length(), end));
     if (!names.contains(occurrenceSimpleName)) {
       // The name-matched pre-check: no back-edge name equals the
       // occurrence's simple name ⇒ no resolution, not-cyclic.

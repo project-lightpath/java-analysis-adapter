@@ -203,12 +203,19 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
+    // CodeRabbit round 1 (PR #381, the quick win): the literal mask is
+    // built ONCE per compilation unit — the per-declaration call made
+    // the masking work O(D*N) in file size (every typeFacts call
+    // copied and scanned the whole source); the mask is
+    // offset-preserving so all positions stay valid against the raw
+    // source.
+    String masked = JavaSourceText.maskStringLiterals(source);
     new TreePathScanner<Void, Void>() {
       @Override
       public Void visitClass(ClassTree node, Void unused) {
         if (!node.getSimpleName().isEmpty()) {
           TreePath path = getCurrentPath();
-          out.add(typeFacts(cut, trees, source, path, node, errors, pkg));
+          out.add(typeFacts(cut, trees, source, masked, path, node, errors, pkg));
         }
         return super.visitClass(node, unused);
       }
@@ -219,12 +226,13 @@ final class PermitsAstIndex {
       CompilationUnitTree cut,
       Trees trees,
       String source,
+      String masked,
       TreePath path,
       ClassTree clazz,
       List<long[]> errors,
       String pkg) {
     SourcePositionsSpans spans = new SourcePositionsSpans(cut, trees);
-    Span header = headerWindow(source, cut, trees, path);
+    Span header = headerWindow(masked, cut, trees, path);
     String simple = clazz.getSimpleName().toString();
     Nesting nesting = nestingOf(path);
     boolean locallyEnclosed = locallyEnclosed(path);
@@ -398,24 +406,24 @@ final class PermitsAstIndex {
    * round-3 receipt's boundary case).
    */
   private static Span headerWindow(
-      String source, CompilationUnitTree cut, Trees trees, TreePath path) {
+      String maskedSource, CompilationUnitTree cut, Trees trees, TreePath path) {
     long start =
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
     // The fresh-eyes M2 / review F1 receipts: the scan runs over the
-    // LITERAL-MASKED source (offset-preserving) and skips braces at
+    // LITERAL-MASKED source (offset-preserving, built once per unit by
+    // the caller — the CodeRabbit quick win) and skips braces at
     // paren depth — a header annotation's argument braces
     // (@SuppressWarnings({"x"})) and the braces/semicolons inside its
     // string literals never terminate the window, and an unbalanced
     // paren inside an annotation string cannot poison the paren depth
     // (the textual arm's own masking discipline, mirrored here).
-    String masked = JavaSourceText.maskStringLiterals(source);
-    long body = bodyOpening(masked, start);
+    long body = bodyOpening(maskedSource, start);
     if (body >= 0 && (end < 0 || body <= end)) {
       end = body;
     }
     if (end < 0) {
-      end = source.length();
+      end = maskedSource.length();
     }
     return new Span(start, end);
   }
