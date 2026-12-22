@@ -75,11 +75,18 @@ envelope/loader round-trip (S6).
   `resolution = genericArgumentsOf(declaredRaw, boundType, null)`;
   null (raw/unresolvable) REJECTS — the false-binding direction;
   otherwise `compareResolvedArguments` with the retained substitution.
-  NO declared-return branch at PR1 (producer generic identity is PR2;
-  PR1 cells' fixtures use component beans, and a producer bean reaches
-  the core only through its runtime class — the unresolved-`T` reject
-  keeps every producer-shaped member abstained at PR1, matching the
-  corpus verdicts for every PR1 cell).
+  NO declared-return branch at PR1 (producer generic identity is PR2).
+  Producer abstention guard (CodeRabbit thread 5011872505, added after
+  the PR round): a PARAMETERIZED member bound to a factory-method
+  definition abstains outright — the runtime class is never proof for
+  a producer, because a CONCRETE product can be more specific than
+  the declared wildcard return and Spring's definition-level
+  type-match cache ordering is unobservable. (The pre-round claim
+  that the unresolved-`T` reject kept every producer-shaped member
+  abstained held only for GENERIC products like `GenericRepo<T>`; a
+  concrete product reached the runtime-class branch — h51b is the
+  red-first cell.) Raw-member pass-through and component-bean
+  matching are unchanged.
 
 Helpers ported from the corpus semantics (receipt-linked comments):
 `genericArgumentsOf` (substitution-accumulating BFS, raw realization
@@ -113,8 +120,10 @@ qualifier semantics `h36`, `h36b`, `h90`; wildcard bounds `h37`,
   `implements Repo<? extends User>` on a component bean (probed:
   "unexpected type; required: class or interface without bounds"), so
   no component-bean rebuild can reach the core's candidate-wildcard
-  branch. At PR1 the producer member abstains through the
-  unresolved-`T` path and h51 pins nothing beyond that abstention;
+  branch. At PR1 the producer member abstains — through the producer
+  abstention guard for a CONCRETE product (h51b, CodeRabbit
+  5011872505) or through the unresolved-`T` path for a generic one —
+  and h51 pins nothing beyond that abstention;
   PR2's declared-return branch is its discriminating environment, and
   PR2's acceptance probe inverts the
   `resolvedBean instanceof WildcardType → reject` branch to show it.

@@ -78,6 +78,24 @@ final class GenericQualifierMatcher {
       return true;
     }
     try {
+      // CodeRabbit thread 5011872505 (MAJOR): a factory-method bean'"'"'s
+      // generic identity is the DECLARED return type Spring'"'"'s candidate
+      // check applies — a CONCRETE product (Repo<? extends User>
+      // producing UserRepo implements Repo<User>) makes the runtime
+      // class MORE specific than the declaration, and resolving through
+      // it would admit a member the declared wildcard rejects. Spring'"'"'s
+      // definition-level type-match cache ordering (an earlier
+      // concrete-type check accepts later generic ones) is unobservable
+      // here too. Parameterized members bound to factory-method
+      // definitions ABSTAIN until PR2'"'"'s declared-return branch resolves
+      // the producer identity; raw-member pass-through and component
+      // beans are unchanged (h51b, h36b, h36).
+      String producerFactoryMethod = boundMergedDefinition == null ? null
+          : ContainerSurface.text(ContainerSurface.invoke(
+              boundMergedDefinition, "getFactoryMethodName"));
+      if (producerFactoryMethod != null) {
+        return false;
+      }
       ParameterizedType declared = (ParameterizedType) declaredGenericType;
       // Non-initializing lookup (h41b): the one-arg getType can
       // initialize a lazy SmartFactoryBean and let the capture observe
