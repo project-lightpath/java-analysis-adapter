@@ -4044,6 +4044,43 @@ pushed hash complete the receipt):
 - Full local suite: 335 tests, zero failures (serial default
   lane, 2026-12-22 09:30).
 
+### 33.18 The chained-synthesis folds (A14, at 004c49c1)
+
+The synthesis pass over the area findings + fix shapes returned
+three actionable items, all closed:
+1. The MEDIA CLASS lane kept the comment-stripped block — the F1
+   fail-open sibling (a comment-activated wrapper in the class
+   header leaks its argument into the canonical media scan).
+   Closed with the one-line raw threading: rawClassBlock now
+   feeds the ROUTE_MEDIA_CLASS row's trustedOrDefault AND
+   ladderAmbiguityEvidence.
+2. The TextLayer09 receipt (b) still carried the RETIRED R10-1
+   value-equivalence wording — rewritten to the A10 behavior
+   (value-changing decline on both provenances, unicode reason
+   under every verdict).
+3. ladderAmbiguityEvidence's method javadoc (and the media-arms
+   comment) said the marker fires ONLY on the UNPROVABLE verdict
+   — rewritten to the hoisted escaped-branch behavior.
+
+Synthesis clean items receipted: the occurrence scan on
+rawClassBlock is byte-identical to the stripped-input scan
+(annotationOccurrences strips internally; stripComments is
+length-preserving) — no consumer sees a difference; the
+mirror-authoritative paths genuinely skip both consults
+(orElseGet lazy + isPresent ternaries); no exact reason-list
+equality assertions exist near escaped fixtures; the SHADOWED
+marker semantics receipted-consistent (the decline is real, the
+adjudication reasons ride alongside, the historical-name
+precedent); the A7 guard returns BEFORE the occurrence scan for
+explicit rows (no extra scan); the R15 one-evaluation property
+is gone (the evidence consult re-evaluates the block predicate —
+negligible on header/method-sized blocks, receipted).
+
+The push receipt: helios08 gates re-run at 004c49c1 (the
+b67eac08 run superseded); the OCR pre-push pass on
+f221fdfb..004c49c1; the coverage map's observed results ride
+the EVIDENCE commit.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
