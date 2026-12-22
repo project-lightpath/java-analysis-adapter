@@ -489,6 +489,14 @@ final class GenericQualifierMatcher {
         ParameterizedType lowerParameterized = (ParameterizedType) lower;
         ParameterizedType otherParameterized = (ParameterizedType) other;
         if (lowerParameterized.getRawType().equals(otherParameterized.getRawType())) {
+          // CodeRabbit thread 5012540584: the lower-bound mirror of
+          // parameterizedWithinBound's owner check — owner-qualified
+          // bounds compare owners before the (possibly empty) argument
+          // loop. h65a/h64i.
+          if (!ownerCompatible(lowerParameterized.getOwnerType(),
+              otherParameterized.getOwnerType(), substitution)) {
+            return false;
+          }
           Type[] lowerArguments = lowerParameterized.getActualTypeArguments();
           Type[] otherArguments = otherParameterized.getActualTypeArguments();
           if (lowerArguments.length != otherArguments.length) {
@@ -576,6 +584,15 @@ final class GenericQualifierMatcher {
   private static boolean lowerArgumentAccepts(Type boundArgument,
       Type candidateArgument, Map<TypeVariable<?>, Type> substitution) {
     Type resolvedCandidate = resolveThrough(candidateArgument, substitution);
+    if (resolvedCandidate instanceof GenericArrayType) {
+      // CodeRabbit thread 5012540575: a generic-array candidate whose
+      // components the retained substitution resolves (T[] ->
+      // String[].class) is classified BEFORE the unresolved gate — the
+      // mirror of argumentCompatible's normalization. A component with
+      // no replacement stays a GenericArrayType and still rejects
+      // below (the safe direction). h64x/h64y.
+      resolvedCandidate = substituteNested(resolvedCandidate, substitution);
+    }
     if (isUnresolved(boundArgument) || isUnresolved(resolvedCandidate)) {
       return false;
     }
@@ -812,6 +829,15 @@ final class GenericQualifierMatcher {
     Class<?> boundRaw = (Class<?>) bound.getRawType();
     Class<?> otherRaw = (Class<?>) other.getRawType();
     if (boundRaw.equals(otherRaw)) {
+      // CodeRabbit thread 5012540584: an owner-qualified type carries
+      // its variable in the OWNER (the argument array is EMPTY for
+      // Outer<T>.Inner), so an arguments-only loop is owner-blind —
+      // the same ownerCompatible check the plain path applies (h64k).
+      // h64z/h65b.
+      if (!ownerCompatible(bound.getOwnerType(), other.getOwnerType(),
+          substitution)) {
+        return false;
+      }
       Type[] boundArguments = bound.getActualTypeArguments();
       Type[] otherArguments = other.getActualTypeArguments();
       if (boundArguments.length != otherArguments.length) {
@@ -851,7 +877,15 @@ final class GenericQualifierMatcher {
         // h64r/h64s).
         Type argument = otherArguments[i];
         Type resolved = substituteNested(argument, substitution);
-        if (!containsVariable(resolved, variables[i])) {
+        // CodeRabbit thread 5012540596: an UNRESOLVED candidate
+        // variable must not create a cross-variable mapping (a raw
+        // bean of Base<A,B> implements Repo<Base<B,String>>, Tag<A>
+        // would install A -> B and B -> String and match Tag<String>
+        // through the chain — nothing was established). Unresolved
+        // resolved-arguments skip the install; a remaining cycle
+        // (resolved still containing the variable being mapped) skips
+        // it too. h65c; h64r/h64t/h64u/h64v/h64w preserved.
+        if (!isUnresolved(resolved) && !containsVariable(resolved, variables[i])) {
           seed.put(variables[i], resolved);
         }
       }
