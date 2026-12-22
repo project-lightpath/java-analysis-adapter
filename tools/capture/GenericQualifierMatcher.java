@@ -836,21 +836,23 @@ final class GenericQualifierMatcher {
       TypeVariable<?>[] variables = otherRaw.getTypeParameters();
       Type[] otherArguments = other.getActualTypeArguments();
       for (int i = 0; i < variables.length && i < otherArguments.length; i++) {
-        // CodeRabbit threads 5011972573 + 5012117207: the candidate's
-        // argument is installed OVER the outer instantiation — an
+        // CodeRabbit threads 5011972573 + 5012117207 + 5012415207: the
+        // candidate's argument is SUBSTITUTED through the incoming map
+        // FIRST, then installed OVER the outer instantiation — an
         // EXPLICIT argument (Base<Integer>) overrides the outer binding
-        // (the candidate really realizes Tag<Integer>, not the outer
-        // Tag<String>) — EXCEPT a SELF-REFERENCE (the argument still
-        // contains the variable being mapped, e.g. Base<T> re-seeding
-        // T -> Base<T>): installing it would clobber the established
-        // binding with a cycle, so the established binding stays and
-        // the walk resolves through it (h64r). The argument is resolved
-        // through the incoming map first so other classes' variables
-        // do not leak unresolved into the seed; the mismatched
-        // candidate still rejects through the normal rules (h64s).
+        // (the candidate really realizes Tag<Integer>), and a NESTED
+        // self-reference (List<T> with T -> String) installs the
+        // substituted List<String> (the candidate realizes
+        // Tag<List<String>>, not the outer Tag<String>). The install is
+        // skipped only when the RESOLVED argument still contains the
+        // variable being mapped — a remaining cycle (an unresolvable
+        // self-reference), the safe direction (h64v/h64w/h64t/h64u;
+        // the direct-T control resolves to the outer value itself,
+        // h64r/h64s).
         Type argument = otherArguments[i];
-        if (!containsVariable(argument, variables[i])) {
-          seed.put(variables[i], substituteNested(argument, substitution));
+        Type resolved = substituteNested(argument, substitution);
+        if (!containsVariable(resolved, variables[i])) {
+          seed.put(variables[i], resolved);
         }
       }
       Object[] resolution = genericArgumentsOf(boundRaw, otherRaw, seed);
