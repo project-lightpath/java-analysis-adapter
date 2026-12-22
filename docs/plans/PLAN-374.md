@@ -448,3 +448,9 @@ beans and emit — probe receipts at EVIDENCE).
     heavy-lift alternative). h40j. Sibling sweep: the producer-branch
     cells h40*/h41b/h42/h43*/h45*/h46/h48*/h49*/h51* all green; lanes
     84/84 + 44/44 + 49/49 + 1/1.
+- CodeRabbit incremental pass (PR #382): ONE Minor thread (5019697327 —
+  h41b leaked its BootSession's URLClassLoader; compileAndBoot closes
+  only on boot failure). Fixed with try-with-resources (the capture
+  helper's pattern), assertions inside the scope; lane sweep clean (the
+  only other compileAndBoot call site is the capture helper itself).
+  Behavior-identical: 84/84.

@@ -2144,7 +2144,10 @@ class GenericMatcherLaneTest {
    *  (CodeRabbit round-6 strengthening). */
   @Test
   void h41bGenericPathTypeLookupsNeverInitialize() throws Exception {
-    CaptureLaneSupport.BootSession session =
+    // try-with-resources (CodeRabbit thread 5019697327): the session
+    // owns a URLClassLoader that must release on every path, including
+    // assertion failures — exactly what the capture helper does.
+    try (CaptureLaneSupport.BootSession session =
         CaptureLaneSupport.compileAndBoot(harnessFixture()
             .bean("userRepo", "demo.UserRepo", new String[0])
             .bean("service", "demo.GenericLookupService", new String[] {"userRepo"})
@@ -2160,12 +2163,13 @@ class GenericMatcherLaneTest {
                     + "public class GenericLookupService {\n"
                     + "  @Autowired Repo<User> userRepo;\n"
                     + "}\n")
-            .appPackages("demo"), temp);
-    assertEquals(0, session.run.exitCode(), "capture must succeed");
-    assertFalse(session.run.typeLookupInitialized(),
-        "the generic path's type lookups must also be non-initializing");
-    JsonNode envelope = JSON.readTree(Files.readString(session.run.outputFile()));
-    assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
+            .appPackages("demo"), temp)) {
+      assertEquals(0, session.run.exitCode(), "capture must succeed");
+      assertFalse(session.run.typeLookupInitialized(),
+          "the generic path's type lookups must also be non-initializing");
+      JsonNode envelope = JSON.readTree(Files.readString(session.run.outputFile()));
+      assertEquals("userRepo", onlyBinding(envelope).path("candidateId").asText());
+    }
   }
 
   /** H42: a non-static inner class whose constructor has a generic
