@@ -22,14 +22,15 @@ import org.junit.jupiter.api.io.TempDir;
  * type variables, mixed forms) abstains — the F3 restriction's
  * conservative rule.
  *
- * <p>PR1 (this lane's first 34 cells) pins the matcher CORE: invariant
- * concrete arguments, wildcard bounds on the injection point in both
- * directions (the candidate-side wildcard never proves a binding),
- * substitution through nested arguments (path-tracked cycles, chained
- * replacements, parameterized OWNER types, Class-array component
- * rebuilds), and the array component rules. PR2 adds the producer
- * generic-identity cells (declared-return resolution, overloads,
- * arrays) on top.
+ * <p>PR1 (this lane's 38 cells: the issue's 34 plus the derived h9b,
+ * h62e, h64k, h64l — review-closed cells, receipted in PLAN-374) pins
+ * the matcher CORE: invariant concrete arguments, wildcard bounds on
+ * the injection point in both directions (the candidate-side wildcard
+ * never proves a binding), substitution through nested arguments
+ * (path-tracked cycles, chained replacements, parameterized OWNER
+ * types, Class-array component rebuilds), and the array component
+ * rules. PR2 adds the producer generic-identity cells (declared-return
+ * resolution, overloads, arrays) on top.
  *
  * <p>Each cell carries its corpus receipt (PR #315's lane): the fixture
  * shapes are the probed Spring 5.3.31 behaviors — every mismatch leg
@@ -135,8 +136,11 @@ class GenericMatcherLaneTest {
 
   /** H90: a BARE type-variable member (T repo on Service<T extends Repo>)
    *  resolves against the instance class in Spring — the erased lookup
-   *  cannot see the binding, so the point abstains (the member-shape rule
-   *  pinned in BindingScanner.emitBinding regardless of the seam body). */
+   *  cannot see the binding, so the point abstains. The abstention is
+   *  owned by the member-shape rule in BindingScanner.emitBinding (the
+   *  seam passes bare type variables through, corpus gating): removing
+   *  that rule emits the row and fails this cell (area-2 review finding
+   *  1 probe). */
   @Test
   void h90BareTypeVariableMemberAbstains() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -151,9 +155,7 @@ class GenericMatcherLaneTest {
                 + "import org.springframework.beans.factory.annotation.Autowired;\n"
                 + "public class UserService<T extends Repo> {\n"
                 + "  @Autowired(required = false) T repo;\n"
-                + "}\n",
-            "package demo;\n"
-                + "public class UserRepo implements Repo {}\n")
+                + "}\n")
         .appPackages("demo"));
     assertEquals(0, envelope.path("resolvedBindings").size(),
         "a bare type-variable member abstains — the erased lookup cannot"
@@ -445,8 +447,11 @@ class GenericMatcherLaneTest {
 
   /** H64d: the flipped-direction negative (born-green control) — a
    *  Repo<ArrayList<User>> bean does not satisfy ? super List<User>
-   *  (probed: Spring rejects; pins the branch against a future symmetric
-   *  edit). */
+   *  (probed: Spring rejects). Area-2 review re-receipt: this cell pins
+   *  the null-resolution reject (redundantly with h64c) — the
+   *  isAssignableFrom DIRECTION guard is masked here (the flipped
+   *  direction also rejects through the unreachable reverse walk) and is
+   *  pinned by the positive h64a instead. */
   @Test
   void h64dLowerBoundSubtypeDirectionRejects() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -738,7 +743,8 @@ class GenericMatcherLaneTest {
                 + "  Repo<? super List<List<String>>> nested;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(1, envelope.path("resolvedBindings").size(),
+    assertEquals("repoBean",
+        onlyBinding(envelope).path("candidateId").asText(),
         "the retained T -> String substitution makes the nested concrete"
             + " lower-bound arguments structurally equal");
   }
@@ -804,7 +810,8 @@ class GenericMatcherLaneTest {
                 + "  Repo<? super List<List<List<String>>>> chained;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(1, envelope.path("resolvedBindings").size(),
+    assertEquals("repoBean",
+        onlyBinding(envelope).path("candidateId").asText(),
         "the chained T -> List<U>, U -> String substitution resolves the"
             + " nested argument exactly");
   }
@@ -840,7 +847,8 @@ class GenericMatcherLaneTest {
                 + "  Repo<? super Outer<String>.Inner> owned;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(1, envelope.path("resolvedBindings").size(),
+    assertEquals("repoBean",
+        onlyBinding(envelope).path("candidateId").asText(),
         "the owner's type variable substitutes: Outer<String>.Inner"
             + " satisfies the lower bound");
   }
@@ -849,8 +857,10 @@ class GenericMatcherLaneTest {
    *  as the runtime array CLASS (PR-315 round-2 review). {@code T[]}
    *  with {@code T -> String} must become {@code String[].class} — the
    *  bound side carries exactly that — not a GenericArrayType wrapper
-   *  the exact comparison can never equal. Parameterized components
-   *  keep the GenericArrayType representation. */
+   *  the exact comparison can never equal. (The parameterized-component
+   *  half of the corpus claim — List&lt;String&gt;[] components keep the
+   *  GenericArrayType representation — is corpus behavior left
+   *  unpinned here; only the Class-rebuild half is discriminated.) */
   @Test
   void h64jArrayComponentResolvesToClass() throws Exception {
     JsonNode envelope = capture(harnessFixture()
@@ -872,7 +882,8 @@ class GenericMatcherLaneTest {
                 + "  Repo<? super List<List<String[]>>> arrayed;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertEquals(1, envelope.path("resolvedBindings").size(),
+    assertEquals("repoBean",
+        onlyBinding(envelope).path("candidateId").asText(),
         "the resolved String component rebuilds T[] as String[].class —"
             + " exactly what the bound side carries");
   }

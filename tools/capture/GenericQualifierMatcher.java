@@ -500,30 +500,11 @@ final class GenericQualifierMatcher {
       return false;
     }
     if (boundArgument instanceof WildcardType) {
-      // A wildcard in the bound's argument position under ? super: the
-      // candidate must satisfy the wildcard's direction relative to the
-      // outer lower bound. Conservative: only accept when the candidate
-      // equals the bound's argument or satisfies both wildcard bounds in
-      // the ? super direction (the candidate must be a SUPERTYPE of the
-      // lower bound's inner type).
-      if (resolvedCandidate instanceof WildcardType) {
-        WildcardType boundWildcard = (WildcardType) boundArgument;
-        WildcardType candidateWildcard = (WildcardType) resolvedCandidate;
-        // ? super List<? extends Number> accepts ? super List<Integer>:
-        // the candidate's lower bound must accept the bound's lower bound.
-        for (Type boundLower : boundWildcard.getLowerBounds()) {
-          if (boundLower instanceof Class && resolvedCandidate instanceof WildcardType) {
-            for (Type candidateLower : candidateWildcard.getLowerBounds()) {
-              if (candidateLower instanceof Class
-                  && !((Class<?>) candidateLower)
-                      .isAssignableFrom((Class<?>) boundLower)) {
-                return false;
-              }
-            }
-          }
-        }
-        return true;
-      }
+      // Unreachable through the unresolved gate above (isUnresolved
+      // includes WildcardType): a wildcard in either argument position
+      // under ? super already rejected. Kept explicit so a future edit
+      // to the gate cannot silently turn wildcard pairs into the
+      // equality compares below — reject, the conservative direction.
       return false;
     }
     if (boundArgument instanceof Class && resolvedCandidate instanceof Class) {

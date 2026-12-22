@@ -64,8 +64,12 @@ envelope/loader round-trip (S6).
 `GenericQualifierMatcher.compatible` body REPLACED (same signature):
 
 - `Class` member → TRUE (unchanged; S3's raw-member emitting cells).
-- `TypeVariable` member → FALSE (redundant with the `emitBinding` shape
-  rule, kept for the seam's own safety; h90 pins the shape rule).
+- `TypeVariable` member → TRUE — corpus gating: the matcher verifies
+  PARAMETERIZED members only, and the bare-type-variable abstention is
+  owned by the member-shape rule in `emitBinding` (S3-owned, stays
+  regardless of this body; h90 discriminates it). This replaces the
+  interim body's own false for the shape (which had MASKED the S3
+  rule); outcome-identical for every reachable member shape.
 - `ParameterizedType` member → the core verification:
   `boundType = getType(bound, FALSE)` (non-initializing, h41b's slice),
   `resolution = genericArgumentsOf(declaredRaw, boundType, null)`;
@@ -84,18 +88,23 @@ returns null), `compareResolvedArguments`, `argumentCompatible`
 nested-raw-equal, invariant classes, covariant class arrays,
 exact nested raws), `wildcardAccepts` (upper and lower bounds, all four
 raw/parameterized pairs, multi-hop lower bounds through the bound's
-hierarchy, raw-resolution rejection), `lowerArgumentAccepts` (the
+hierarchy; raw-resolution REJECTS on the lower-bound walk — h64c —
+while the upper-bound walk carries NO constraint, the probed mirror
+semantics pinned by h62e), `lowerArgumentAccepts` (the
 round-24 direction fix), `substituteNested` (path-tracked cycle guard,
 CONTINUES inside replacements, OWNER substitution h64i, Class-array
 component rebuild h64j), `parameterizedWithinBound` (seeds the INCOMING
 substitution first — h78), `resolveThrough` (cycle guard),
 `isUnresolved`, `arrayComponentsCompatible`.
 
-PR1 cells (34): qualifier semantics `h36`, `h36b`, `h90`; wildcard
-bounds `h37`, `h37b`, `h62a`–`h62d`, `h64a`–`h64e`, `h64f`–`h64j`,
+PR1 cells (38 = the issue's 34 + 4 review-closed derived cells):
+qualifier semantics `h36`, `h36b`, `h90`; wildcard bounds `h37`,
+`h37b`, `h62a`–`h62d`, `h62e` (derived), `h64a`–`h64e`, `h64f`–`h64j`,
 `h65`, `h66`, `h66b`, `h67a`, `h67b`; nested substitution `h39`, `h78`,
 `h78b`; concrete invariance `h38`, `h44`, `h44b`, `h50`; array core
-`h61a`, `h61b`; candidate wildcard `h51` (pin-nothing-at-PR1, below).
+`h61a`, `h61b`; raw realization `h9b` (derived); candidate wildcard
+`h51` (pin-nothing-at-PR1, below); owner plain path `h64k`/`h64l`
+(derived, area-2 review finding 2).
 
 - **h51 pin-nothing-at-PR1 receipt (probe-verified, the S3 h97
   precedent):** the corpus shape uses a static producer
@@ -190,4 +199,44 @@ beans and emit — probe receipts at EVIDENCE).
 
 ## Receipts (filled as the slice lands)
 
-- (pending)
+- RED (round 1, 056c6b20): 34 cells against the interim seam —
+  observed 34 run / 16 failures, exactly the 16 positive-emission
+  cells (h36b, h37b, h44b, h61a, h62a, h62c, h64a, h64e, h64f, h64h,
+  h64i, h64j, h66b, h67a, h67b, h78); the abstention cells pass
+  against the interim body and are probe-discriminated at EVIDENCE.
+  (An initial h51 draft used a component bean `implements Repo<?
+  extends User>` — a javac error, probe-verified; the cell keeps the
+  corpus producer shape with the pin-nothing-at-PR1 receipt.)
+- GREEN (round 1, c2ef93cc): the core body + derived h9b. Lanes 35/35,
+  BindingRules 44/44, BootAndCandidate 49/49, S1 smoke 1/1.
+  `make adapter-test` BUILD SUCCESS (6:16) on c2ef93cc.
+- Pre-push adversarial review (2026-12-21, kubernaut fan-out): 3 areas
+  (corpus conformance, test hygiene, spec coverage). Findings folded:
+  - Area-1 MINOR 5 DISMISSED with a probe: `implements Repo<?>` is a
+    javac error like `Repo<? extends User>` — the h51 comment's
+    PR1-unreachability claim stands.
+  - Area-1 MINOR 6 / area-2 INFO 5: arrayComponentsCompatible is
+    PR1-reachable but pinned by PR2's h49/h49b (the issue's binding
+    cell-to-PR mapping) — receipted residual, comment updated.
+  - Area-3 MAJOR 1: stale INTERIM seam comment in BindingScanner —
+    fixed comment-only in GREEN round 2.
+  - Area-2 MAJOR 2 (owner comparison, false-DEFINITE): RED 6b055b61
+    (h64k fails 0-vs-1, the fabricated binding observed), GREEN
+    6f3faf2b (ownerCompatible + h64l positive control).
+  - Area-3 MAJOR 2 (upper-bound raw accept unpinned): h62e born-green
+    pin added in RED round 2.
+  - Area-2 MAJOR 1 (h90 masked the emitBinding shape rule): the seam
+    now gates corpus-faithfully (only parameterized members verified);
+    h90 discriminates the shape rule (probe: rule removed → emits).
+  - Area-3 MINOR 3 (arity-mismatch defaults accept in three spots):
+    DISMISSED — corpus-identical quirk (area-1 verified identical),
+    unreachable through reflection (same raw implies same arity).
+  - Area-3 MINOR 5 (RED receipt 17-vs-16): reconciled — 17 was the
+    pre-amendment observation including h51's fixture compile error;
+    the amended RED tree re-observed 34/16 (commit message corrected).
+  - REFACTOR: dead wildcard block under `? super` removed
+    (unreachable through the unresolved gate, corpus carried it dead),
+    substitution-quartet assertions strengthened to candidateId pins,
+    h64d re-receipted (pins the null-resolution reject; the direction
+    guard is pinned by h64a), h64j's parameterized-component claim
+    struck as unpinned, h90 fixture's dead UserRepo source dropped.
