@@ -4361,6 +4361,40 @@ for this."
    probe, and the R18-4 resolver-seam assertion + noneOf
    control.
 
+#### 34.8 The round-2 amendments (A18 — documentation folds)
+
+1. THE NESTED SAME-FILE PROBE PINS RETAIN (the spec-derived
+   expectation, not an exploratory outcome): javac rejects the
+   `extends Outer.Base` + final-nested-Base hierarchy, so RETAIN
+   is the only acceptable answer — a CLEAR observed at RED is a
+   NEW DEFECT requiring a fix (the qualified-spelling leak),
+   never a receipt. The probe is a RED cell failing for the
+   spec'd reason.
+2. The ordinary-implements control names BOTH variants: a PLAIN
+   prefix implementing an ordinary interface CLEARS (javac-legal,
+   pre-fix behavior); a NON-SEALED prefix implementing an
+   ordinary interface RETAINS (javac-rejects).
+3. The cyclic-implements fixture: same-CU Child implements I,
+   where I's permits/matched-clause machinery walks back to
+   Child — the guard-less wrapper resolves a HIT and the cycle
+   rejects downstream in cyclicPairWithOccurrence (the Q17d
+   site); the cell pins the supplier consult retains.
+4. The wrapper exposes the RAW MATCH ENUMERATION of
+   resolveSameCompilationUnitUnique (the duplicate/kind/final
+   split), NOT the conflated TypeResolution return — the
+   wrapper re-runs the match scan in Universe with private
+   access.
+5. Stale-prose additions: the Universe-side !sealedSuperclass
+   branch comment (:3122-3124 — "an ordinary one is non-sealed
+   modifier not allowed here" becomes false once the branch
+   consults sealed superinterfaces) and the A6-exemption
+   reference inside onDemandSupplierPresent (~:1744-1750).
+6. §34.5 and §34.6 are SUPERSEDED by §34.7/§34.8 where they
+   conflict (the both-halves instruction in §34.6 item 1 is
+   REJECTED; the four-cell RED list in §34.5 is grown to ten).
+   Round-2 confidence: 92% — the plan §34.1-§34.8 is the SPEC
+   OF RECORD; implementation begins with RED_cr18_01.
+
 ### 33.17 The pre-push area-review folds (§33.14 topology, round 1)
 
 Three parallel area reviews (conformance, finding-grounded
