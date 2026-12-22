@@ -53,6 +53,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "46e843cd8737417e751e76796878e7fb1196be8f67d88efd3d114433af6a57e7",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=692 (highest method 16) after the #368 CodeRabbit round-3 in-file head check (the PMD-forced inFileHeadShadowsPackage extraction — behavior identical; no method-level finding survived)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -80,6 +85,11 @@
         "classification": "maintainability",
         "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6047d0431e7c2d9b64fc094c55ab7201d16f2ee6ae621b180d51b6186ab702ed",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=692 after the #368 CodeRabbit round-3 in-file head check (the PMD-forced inFileHeadShadowsPackage extraction — behavior identical; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
@@ -138,11 +148,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9d5c0031f361003ce77356b32f5e4f1040ca466627ffb108d0d6300fdde15b72",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=687 (highest method 16) after the #368 CodeRabbit round-2 enclosing-edge fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -165,11 +170,6 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "ca68b271b0fd413bc14d7a144f2b8bf601ff185affae4a1a454be58b2fba688f",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=687 after the #368 CodeRabbit round-2 enclosing-edge fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification)."
       },
       {
         "classification": "maintainability",

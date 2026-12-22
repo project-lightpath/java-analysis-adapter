@@ -3904,17 +3904,10 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile candidateFile,
       SourceMetadataScannerState.TypeInfo candidateType,
       String token) {
-    int firstDot = token.indexOf('.');
-    if (firstDot > 0) {
-      String head = token.substring(0, firstDot);
-      for (SourceMetadataScannerState.TypeInfo declared
-          : SourceMetadataScanner.typeDeclarations(candidateFile)) {
-        if (head.equals(declared.name())) {
-          // The in-file head: the lexical scope shadows the package
-          // — never a package-qualified match (fail-closed).
-          return null;
-        }
-      }
+    if (inFileHeadShadowsPackage(candidateFile, token)) {
+      // The in-file head: the lexical scope shadows the package
+      // — never a package-qualified match (fail-closed).
+      return null;
     }
     List<ResolvedType> matches = new ArrayList<>();
     for (SourceMetadataScannerState.SourceFile source
@@ -3941,6 +3934,34 @@ final class WildcardBindingUniverse {
       }
     }
     return matches.size() == 1 ? matches.get(0) : null;
+  }
+
+  /**
+   * The OWNER-RULED conservative in-file head check (CodeRabbit round
+   * 3 on PR #381, option A — the PMD-forced extraction, behavior
+   * identical): true when the qualified token's FIRST SEGMENT names a
+   * type declared in the candidate's OWN FILE — the JLS 6.5.2 lexical
+   * scope shadows the package, so the package-qualified match must
+   * not fire. Closes both the annotated spelling (the PR's widening)
+   * and the pre-existing plain spelling for the in-file case; full
+   * scope resolution (imports, inherited shadowing, cross-file heads)
+   * stays T-6 territory per the standing deferral — the registered
+   * #264-family residual.
+   */
+  private static boolean inFileHeadShadowsPackage(
+      SourceMetadataScannerState.SourceFile candidateFile, String token) {
+    int firstDot = token.indexOf('.');
+    if (firstDot <= 0) {
+      return false;
+    }
+    String head = token.substring(0, firstDot);
+    for (SourceMetadataScannerState.TypeInfo declared
+        : SourceMetadataScanner.typeDeclarations(candidateFile)) {
+      if (head.equals(declared.name())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
