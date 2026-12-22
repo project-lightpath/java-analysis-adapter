@@ -1300,6 +1300,62 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q14-cr14 (RED, the round-14 outside-diff finding): the
+   * FINAL-superclass gate on the supplier paths — `p.Holder
+   * extends other.Base` with Base FINAL (javac rejects the
+   * hierarchy; the edge gates treat it as error-typed); the
+   * supplier consults cleared the reason and PROVEN'd over the
+   * illegal hierarchy. The gate now records the supplier-UNKNOWN
+   * (the reason rides) and the kind gate answers UNKNOWN.
+   */
+  @Test
+  void finalSuperclassSupplierReasons() throws IOException {
+    Path root = root("q14-final-superclass");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Holder extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Holder.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("q14-final-superclass", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo method =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(candidate -> "h".equals(candidate.name()))
+            .findFirst().orElse(null);
+    WildcardBindingResolution.Adjudication adjudication =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false,
+                false, method),
+            "Path", registryCanonicals("Path"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the final-superclass hierarchy is error-typed — the"
+            + " supplier reason rides, never a PROVEN over the"
+            + " illegal hierarchy");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand")),
+        "the supplier consult records the final-superclass"
+            + " supplier-UNKNOWN: " + adjudication.reasons());
+  }
+
+  /**
    * Q13b (pin): a block-local namesake in scope blocks the PROVEN;
    * out of scope (declared AFTER the occurrence, a closed block, a
    * different method, or a class-header site) the PROVEN stands —

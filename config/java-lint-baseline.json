@@ -128,11 +128,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
         "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
       },
@@ -168,8 +163,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4fa8920812e5b34d18b0269a72a8b79dac6cd56a757188f4e34a209a10f08f6d",
-        "rationale": "#321 round-13 fold refresh: the WBS GodClass entry (WMC=267, was the round-9 fold's 265) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-13 one-segment prefix resolution joined the consult surface (same fold as the class-CC entry)."
+        "fingerprint": "0989e30bd19c8dbe400613b63bee5aec2c5a5beedf29ea73d8822a21a8cfd25e",
+        "rationale": "#321 round-14 fold refresh: the WBS GodClass entry (WMC=269, was the round-13 fold's 267) — the degenerate TCC class of the all-static supplier seam (the #244 precedent), not god-object growth; the round-14 final-superclass gate joined the consult surface (same fold as the class-CC entry)."
       },
       {
         "classification": "maintainability",
@@ -183,13 +178,23 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "eac976c0fa9606c6e389c27991e7919e8aafbf9780426fdff040ae8e217f15b5",
-        "rationale": "#321 round-13 fold refresh: the WBS class-CC entry (267, was the round-9 fold's 265) — same fold as the WBS GodClass entry; the round-13 one-segment prefix resolution rides the class."
+        "fingerprint": "fc0df95de6f02ee66a78acb16928479a7c43dca79f29817c46dd8a4fc1a29000",
+        "rationale": "#321 round-14 fold refresh: the WBS class-CC entry (269, was the round-13 fold's 267) — same fold as the WBS GodClass entry; the round-14 final-superclass gate rides the class."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c05e4938756b229de80fd2b3f2fa3ed65ce3f21b68589676fef1047e538ea676",
-        "rationale": "#321 CodeRabbit-round-1 refresh: onDemandSupplierPresent's cyclomatic complexity (15) — the staticRequired fold PLUS the R1-6 inProgress threading (the guard passes through verbatim); the branches are the determinate declared-member cut's own."
+        "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
+        "rationale": "#321 round-14 fold refresh: onDemandSupplierPresent's cyclomatic complexity (16, was the round-1 fold's 15) — the staticRequired fold, the R1-6 inProgress threading, and the round-14 final-superclass gate; the branches are the determinate declared-member cut's own."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "45e18035db6a6de10621c97e968d22274d5fbe5467e1a82d4df2464fe85e5833",
+        "rationale": "#321 round-14 fold: onDemandSupplierPresent's cognitive complexity (20, AT the threshold, a NEW entry) — same shape as the cyclomatic entry; the final-superclass gate rode the same consult."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "89b597f79f56e0343d774a8253053d26d597e713120365c29a974745ed9d0e89",
+        "rationale": "#321 round-14 fold: prefixHierarchyKindResolving's cyclomatic complexity (19, a NEW entry — the final-superclass gate crossed the threshold) — the kind-gate consult with the inherited-member lookup and the final gate; one cohesive kind decision over one prefix, the T-5 cells pinning every arm."
       },
       {
         "classification": "maintainability",

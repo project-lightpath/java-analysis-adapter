@@ -229,6 +229,17 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
+    // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
+    // FINAL-superclass gate BEFORE the inherited-member lookup —
+    // a final superclass makes the hierarchy error-typed; the kind
+    // is UNKNOWN (never a TYPE minted over the illegal hierarchy,
+    // never a NON_TYPE clear). The comment-stripped prefix — the
+    // gate's own masking discipline.
+    if (WildcardBindingUniverse.superclassIsFinal(
+        WildcardBindingUniverse.commentStrippedPrefix(
+            resolved.file(), resolved.declarationStart()))) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             resolved.declarationStart(), simpleName);
@@ -1731,6 +1742,19 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
+    // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
+    // FINAL-superclass gate — the edge gates' own #351-B1
+    // discipline, checked BEFORE the inherited-member lookup: a
+    // final superclass makes every hierarchy over it error-typed
+    // (javac: "cannot inherit from final Base"); the supplier-UNKNOWN
+    // records (the reason rides, never a PROVEN over the illegal
+    // hierarchy). The comment-stripped declaration prefix — the
+    // gate's own masking discipline.
+    if (WildcardBindingUniverse.superclassIsFinal(
+        WildcardBindingUniverse.commentStrippedPrefix(
+            resolved.file(), resolved.declarationStart()))) {
+      return true;
+    }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             resolved.declarationStart(), simpleName);

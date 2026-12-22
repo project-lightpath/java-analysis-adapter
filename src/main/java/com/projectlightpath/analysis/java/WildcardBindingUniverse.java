@@ -3792,7 +3792,7 @@ final class WildcardBindingUniverse {
    * ("no interface expected here" / a final interface is illegal), so
    * the abstention is the safe direction.
    */
-  private static boolean superclassIsFinal(String superHeader) {
+  static boolean superclassIsFinal(String superHeader) {
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
             "(?<![\\p{javaJavaIdentifierPart}])final"
@@ -4239,7 +4239,7 @@ final class WildcardBindingUniverse {
    * are computed over the masked source), so this is the delegation
    * seam the six modifier reads share.
    */
-  private static String commentStrippedPrefix(
+  static String commentStrippedPrefix(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     return declarationPrefix(file, declarationStart);
   }
