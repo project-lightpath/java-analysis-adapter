@@ -337,11 +337,9 @@ Consumption discipline:
     full-lane `make adapter-test` exit 0 (04:55 on the final tree; the
     pre-refactor tree also exit 0), `make java-lint` PASS 0 new / 0
     resolved, both under pinned Temurin 17.0.21.1+2; focused 111/111 +
-    FrameworkEntrypointFactsTest 457/457 zero-flip. PENDING OWNER
-    RULING: the two `WildcardBindingSuppliers` census-consumer blocks
-    (lines 199-269, 1238-1278) — migrate facts-first now vs defer with
-    the R4 per-site receipt until PR #367 (T-6, OPEN, same machinery)
-    lands; recommendation: defer. The `{SIMPLE|QUALIFIED, spelling,
+    FrameworkEntrypointFactsTest 457/457 zero-flip. RULED (owner, 2026-12-22): the two `WildcardBindingSuppliers`
+    census-consumer blocks (lines 199-269, 1238-1278) are DEFERRED
+    with the explicit R4 per-site owner receipt — see §8 R4. The `{SIMPLE|QUALIFIED, spelling,
     dotted form}` entry vision is carried by `SupertypeEntry`.
  6. **Cell re-probe + residual register + the java25-lane
     compact-unit pass** — DONE (2026-12-22). The cell re-probe: every
@@ -446,6 +444,21 @@ parse-error-unit semantics question (§8 R3) and whatever §8 R1 rules out.
   same-pattern sibling in §2 (the ten verified permits-slicing sites) — each
   is migrated to the index or carries a per-site owner receipt; none is
   silently left textual.
+
+  - **Per-site receipt — `WildcardBindingSuppliers` census-consumer
+    blocks (lines 199-269 and 1238-1278), RULED DEFERRED (owner,
+    2026-12-22):** the two blocks read a resolved prefix's
+    single-extends-name header through `headerAtDeclaration` /
+    `topLevelKeywordIndex` / `clauseEnd`. Justification: T-6 (PR #367,
+    qualified-name resolution — the head qualification and the
+    `$`-form discipline) restructures the exact surface these blocks
+    consult; migrating them concurrently would collide with that
+    in-flight rework. The migration pattern is already landed and
+    mechanical (`extendsClauseOfFacts` + the interface representation
+    fact + the uniform empty-slice rule). Re-verification trigger:
+    #367's merge — the census for these two blocks is re-verified
+    against the post-merge tree and the migration (or a refreshed
+    receipt) follows there. The blocks are NOT edited.
 
 ## 9. Sequencing
 
