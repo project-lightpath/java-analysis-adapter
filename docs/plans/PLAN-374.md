@@ -306,3 +306,18 @@ beans and emit — probe receipts at EVIDENCE).
   map: PR comment 7937739427. Residual: the guard abstains producer
   parameterized bindings until PR2 (false abstention, safe direction).
   Thread resolution left to the owner.
+- CodeRabbit incremental pass (PR #380, head 8c054657): FOUR Minor
+  threads, all verified valid — 5011972551 (substituted generic-array
+  candidates rejected instead of classified after substitution),
+  5011972563 (the h64m mixed-owner form bypassed through both
+  wildcard Class-other fallbacks — a false-ACCEPT), 5011972568 (the
+  reversed lower-bound comparison left the candidate's variables
+  unsubstituted), 5011972573 (the reseed self-reference clobbered an
+  established substitution). Fixed red-first: seven cells (h61c,
+  h64n/h64o, h64p/h64q, h64r/h64s; RED 5/7 failing pre-fix), GREEN
+  daaa2400. All four were unpinned corpus gaps; the accepting fixes
+  are grounded in already-probed semantics plus retained substitutions
+  (receipt in the code comments). Gates on daaa2400: adapter-test
+  BUILD SUCCESS, java-lint PASS. Inline disposition with
+  per-requirement coverage map: PR comment 7938028636. Thread
+  resolution left to the owner. Lane: 47 cells.
