@@ -379,3 +379,88 @@ beans and emit — probe receipts at EVIDENCE).
   (structural GAT-pair and mixed-array compares; unresolved candidate
   components still reject). Lane: 61 cells; gates green. Inline
   disposition posted; single review triggered on the new head.
+
+## PR2 receipts (branch rebuild-308-s4-pr2 off main @ 440129e0)
+
+- RED (69592a7e): 14 PR2 cells against the PR1 producer guard — 75
+  run / 3 fail, exactly the three emitting producer cells (h40b, h43b,
+  h45b) abstained by the guard; the abstention cells and born-green
+  controls (h41b/h42/h48*/h49* — the last closing the PR1-unpinned
+  arrayComponentsCompatible receipt) green as predicted.
+- GREEN (c71cc0a4): the declared-return branch lifts the guard —
+  AMBIGUOUS abstains (h43c/h46); same-raw direct compare with the
+  corpus empty map (h40/h40b, h43/h43b); assignable-raw seeds and
+  resolves (h45/h45b), null REJECTS; null/unrelated/Class returns fall
+  through to the runtime-class path (the corpus's fall-through arm).
+  The resolver is CandidateScanner.factoryMethodGenericReturnType BY
+  IMPORT; AMBIGUOUS compared by identity. Also cleans 17 shell-escape
+  comment artifacts from the PR1 round-2 python-heredoc slip.
+  Lanes: 75/75 + S3 44/44 + S2 49/49 + smoke 1/1 (zero regressions).
+  Probes: candidate-wildcard accept -> h51/h51b fail 2/2 (the
+  pin-nothing-at-PR1 receipt CLOSES); provider guards removed ->
+  h97/h97b/h97c fail 3/3 (the S3 handoff re-verified).
+- Pre-push adversarial review (single area, fresh context): finding 1
+  (MAJOR — the three fall-through arms unpinned) fixed with h40c
+  (raw-Class declared return emits via the runtime path) / h40d (absent
+  declaration emits via the runtime fallback; the corpus's
+  synthetic-registration shape), probe-verified: fall-through removed
+  -> both fail 2/2. Finding 2/3 (stale h51/h51b prose; PR2 receipts
+  absent from the plan) fixed here. Finding 4 (h43c weakly
+  discriminates the AMBIGUOUS arm; h46 carries the pin) receipted in
+  the h43c javadoc. Finding 5 (arity defaults deviate from the corpus's
+  accept) receipted as the PR1 arity-family disposition. Lane: 77
+  cells.
+- Gates: make adapter-test BUILD SUCCESS, make java-lint PASS on the
+  GREEN head; final head re-gated before the PR.
+- OCR gate (PR2, pre-PR): round 1 = 3 findings. The HIGH (unrelated
+  parameterized declared returns fell through — a false-DEFINITE, the
+  runtime class never proof for a producer) and the type-variable MEDIUM
+  both verified valid and fixed red-first: h40e/h40f RED 1-vs-0 each,
+  GREEN with the abstentions (Class and null returns keep the corpus
+  fall-through, pinned by h40c/h40d). The owner-qualified MEDIUM was
+  REFUTED by observation: h40g (producer owner mismatch through the
+  same-raw direct compare) is green — argumentCompatible reaches
+  ownerCompatible (the h64k rule); the cell pins it. Lane: 80 cells.
+- CodeRabbit round (PR #382): THREE Minor threads, all verified valid
+  against the current code (each reproduced RED 1-vs-0):
+  - 5019427479 (top-level owner of the same-raw direct compare): the
+    owner-qualified member and return carry their variable in the
+    owner and both argument arrays are EMPTY, so an arguments-only
+    compare accepted any owner. Fixed with ownerCompatible before the
+    args loop; h40h (mismatch rejects, RED 1-vs-0) / h40i (matching
+    owner emits, control). h40g covers the NESTED owner; h40h the top
+    level.
+  - 5019427494 (declaring-class type variables seeded cross-variable
+    chains — the false-DEFINITE direction): an instance factory return
+    Factory<B,String> installed A->B and B->String; resolveThrough
+    chained A->B->String and matched Repo<String> though the factory
+    bean's A=Order. Fixed by skipping BARE type-variable arguments in
+    the producer seed loop (the variable stays unmapped; the
+    comparison rejects downstream) — the producer-side mirror of the
+    h65c rule; nested variable carriers reject through the normal
+    rules (trace-receipted). h40k.
+  - 5019427502 (owner identity lost through the assignable-raw walk):
+    genericArgumentsOf returns only the target's arguments, so an
+    owner-qualified member (Outer<String>.Base) matched a producer
+    declared Outer<Order>.Narrow. Conservative fix: an owner-qualified
+    member or return ABSTAINS on the assignable-raw path (owners are
+    not carried through the walk; carrying them is the receipted
+    heavy-lift alternative). h40j. Sibling sweep: the producer-branch
+    cells h40*/h41b/h42/h43*/h45*/h46/h48*/h49*/h51* all green; lanes
+    84/84 + 44/44 + 49/49 + 1/1.
+- CodeRabbit incremental pass (PR #382): ONE Minor thread (5019697327 —
+  h41b leaked its BootSession's URLClassLoader; compileAndBoot closes
+  only on boot failure). Fixed with try-with-resources (the capture
+  helper's pattern), assertions inside the scope; lane sweep clean (the
+  only other compileAndBoot call site is the capture helper itself).
+  Behavior-identical: 84/84.
+- CodeRabbit follow-up (PR #382, thread 5019427494): the bot correctly
+  re-opened the NESTED carrier — Factory<List<B>,String> seeded
+  A -> List<B> and B -> String, and the comparison-time substitution
+  resolved the nested B through the seed (my earlier trace was wrong:
+  the seed's own B -> String install makes the nested carrier
+  resolvable). Fixed red-first: h40l RED 1-vs-0, GREEN — a type
+  variable ANYWHERE in the return's arguments abstains the whole
+  producer comparison (containsTypeVariable; the bare-variable skip
+  was insufficient and is subsumed; h40k stays green through the
+  whole-branch abstention). Lane: 85 cells; all lanes green.
