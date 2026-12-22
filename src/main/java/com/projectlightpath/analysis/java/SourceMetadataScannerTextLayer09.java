@@ -172,7 +172,46 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
 
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
     String masked = maskLiteralsKeepComments(block == null ? "" : block);
-    return UNICODE_ESCAPE.matcher(masked).find();
+    return UNICODE_ESCAPE.matcher(masked).find()
+        // The fresh-eyes round-1 terminator fold (JLS 3.3.2): an
+        // escape for a QUOTE, APOSTROPHE, or LINE TERMINATOR inside
+        // a literal is a COMPILE-TIME ERROR (translation precedes
+        // lexing; the literal breaks) — the masker hides it, so the
+        // block-level view alone minted PROVEN over the rejected
+        // source (the RED receipt: the not-wildcard-bound qualified
+        // value minted; the in-literal second view is scoped to
+        // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
+        // a raw escape whose backslash the masker blanked was
+        // inside a literal; the terminator-value decode then
+        // declines the row. Precise — no legal shape declines (the
+        // four values in a literal are always errors; outside a
+        // literal the block-level view already catches every
+        // escape).
+        || containsLiteralTerminatorUnicodeEscape(block);
+  }
+
+  /** True when a terminator escape (0022/0027/000a/000d) sits
+   *  inside a literal in the RAW block (JLS 3.3.2's error class). */
+  private static boolean containsLiteralTerminatorUnicodeEscape(
+      String block) {
+    if (block == null) {
+      return false;
+    }
+    String masked = maskLiteralsKeepComments(block);
+    java.util.regex.Matcher raw = UNICODE_ESCAPE.matcher(block);
+    while (raw.find()) {
+      if (masked.charAt(raw.start()) == ' '
+          && block.charAt(raw.start()) != ' ') {
+        String escape = raw.group();
+        String hex = escape.substring(escape.lastIndexOf('u') + 1);
+        int value = Integer.parseInt(hex, 16);
+        if (value == 0x22 || value == 0x27
+            || value == 0x0a || value == 0x0d) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**

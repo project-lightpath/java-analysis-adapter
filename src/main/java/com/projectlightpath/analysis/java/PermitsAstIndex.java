@@ -458,6 +458,17 @@ final class PermitsAstIndex {
    * unannotated shape reports 1 — the false-DEFINITE direction).
    */
   private static long bodyOpening(String source, long start) {
+    // The round-19 OCR round-2 fold: a NOPOS start (-1, the
+    // synthesized/recovered tree shape — SourcePositions returns
+    // NOPOS for compact-unit wrappers under a 25+ JVM) must not
+    // enter the loop — charAt(-1) throws and the blanket catch in
+    // parse degrades the WHOLE unit to the text-layer fallback
+    // instead of letting the mapped() start<0 skip handle the one
+    // synthesized declaration. Fail to no-body-found (the end<0
+    // fallback downstream).
+    if (start < 0) {
+      return -1;
+    }
     int parenDepth = 0;
     for (int i = (int) start; i < source.length(); i++) {
       char c = source.charAt(i);

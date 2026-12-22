@@ -1343,6 +1343,38 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6q-m (RED, the fresh-eyes round-1 terminator fold — JLS
+   * 3.3.2): a LITERAL-TERMINATING escape ({@code \u0022}) inside a
+   * NOT-WILDCARD-BOUND qualified annotation value — javac
+   * translates the escape before lexing, the literal breaks
+   * ("unclosed string literal"), the CU is error-typed; the
+   * block-level sentinel masks literal interiors so the escape was
+   * invisible, the in-literal second view is scoped to
+   * wildcard-bound rows only, and the canonical fallback minted a
+   * PROVEN over the rejected source (the fail-OPEN direction,
+   * unreceipted — the R15-1/R17-1 receipts cover only
+   * over-declines). The terminator fold declines the row.
+   */
+  @Test
+  void literalTerminatingEscapeInUnrelatedLiteralDeclines()
+      throws IOException {
+    Path root = root("terminator-escape-unrelated-literal");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @jakarta.ws.rs.Path(\"/a\\u0022b\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "a literal-terminating escape in the row's block makes the"
+            + " CU error-typed — the canonical scan is untrustworthy,"
+            + " the row declines, never a PROVEN over the rejected"
+            + " source");
+    escapedTrustDeclinesAtSeam(root, false);
+  }
+
+  /**
    * Cell 6q-j (pin, the OCR round-17 evidence-interplay fold): a
    * VISIBLE wrapper (nested) BESIDE a comment escape, under an
    * EXPLICIT import — the trust ladder's hoisted sentinel declines

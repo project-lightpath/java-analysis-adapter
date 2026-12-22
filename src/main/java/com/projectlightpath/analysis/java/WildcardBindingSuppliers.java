@@ -2007,8 +2007,37 @@ final class WildcardBindingSuppliers {
       // A record/enum takes NO extends clause.
       return false;
     }
+    // The OCR round-2 MEDIUM fold (JLS 9.1.4): a plain INTERFACE
+    // takes NO implements clause — implementsNames reads the
+    // EXTENDS clause for interface prefixes, so the illegal entries
+    // would be silently dropped and the edge could clear over the
+    // error-typed hierarchy. Runs BEFORE the no-extends branch (the
+    // illegal shape HAS no extends clause).
+    if ("interface".equals(WildcardBindingUniverse.typeKind(prefixType))
+        && WildcardBindingUniverse.topLevelKeywordIndex(
+               SourceMetadataScanner.maskStringLiterals(
+                   SourceMetadataScanner.stripComments(
+                       WildcardBindingUniverse.headerAtDeclaration(
+                           prefixType.file(),
+                           prefixType.declarationStart()))),
+               "implements", 0) >= 0) {
+      return false;
+    }
+    if (!clause.hasExtends()) {
+      // No extends clause: the R17-4 fallback applies (no sealed
+      // direct supertype can exist — the flag is false).
+      return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+          scanner, prefixType,
+          WildcardBindingUniverse.implementsNames(prefixType),
+          inProgress, false);
+    }
+    if (!clause.parseable()) {
+      // The unparseable clause retains (fail-closed), before any
+      // implements work — the OCR round-2 lazy fold.
+      return false;
+    }
     boolean sealedSuperclassPresent = false;
-    if (clause.hasExtends() && clause.parseable() && clause.singleName()) {
+    if (clause.singleName()) {
       // The F1 flag: a resolved sealed direct SUPERCLASS (the
       // single-name class extends target; a multi-name clause is
       // interface-only and never carries a superclass). The scope
@@ -2025,23 +2054,24 @@ final class WildcardBindingSuppliers {
                 superResolution.resolved().declarationStart());
       }
     }
-    // The implements half: every kind but @interface runs the
-    // matrix's implements rules; the R17-4 fallback fires only
-    // when NO sealed direct supertype exists at all (the flag).
+    // The implements half (the OCR round-2 lazy fold: computed only
+    // on paths that consume it — the retain/reject short-circuits
+    // above never run the resolution walk). The R17-4 fallback
+    // fires only when NO sealed direct supertype exists at all.
     boolean implementsValid = WildcardBindingUniverse
         .sealedSuperinterfaceAdmits(scanner, prefixType,
             WildcardBindingUniverse.implementsNames(prefixType),
             inProgress, sealedSuperclassPresent);
-    if (!clause.hasExtends()) {
-      return implementsValid;
-    }
-    if (!clause.parseable()) {
-      return false;
-    }
     if (!clause.singleName()) {
-      // Multi-name extends: legal ONLY for an interface prefix.
-      if (!"interface".equals(
-          WildcardBindingUniverse.typeKind(prefixType))) {
+      // Multi-name extends: legal ONLY for an interface prefix, and
+      // NEVER over an empty slice — the OCR round-2 HIGH fold
+      // restores the R10-8 uniform empty-slice retention (a
+      // parseable-but-nameless slice is javac-rejected; the loop
+      // over zero names must not fall through to the implements
+      // half's plain-prefix clear).
+      if (clause.names().isEmpty()
+          || !"interface".equals(
+              WildcardBindingUniverse.typeKind(prefixType))) {
         return false;
       }
       for (String name : clause.names()) {
@@ -2147,6 +2177,16 @@ final class WildcardBindingSuppliers {
     if (!prefixAccessibleToImporter(
             resolved.file(), resolved.declarationStart(),
             prefixType.file().packageName())) {
+      return false;
+    }
+    // The fresh-eyes round-1 TARGET-side fold (the @interface
+    // "interface" kind hazard on the extends side): an ANNOTATION
+    // type as the extends/implements target is javac-rejected —
+    // compatibleSuperclassKind("interface","interface") passes for
+    // an @interface target, so the per-kind pairing alone cannot
+    // catch it; isAnnotationType closes the false-DEFINITE.
+    if (WildcardBindingUniverse.isAnnotationType(
+            resolved.file(), resolved.declarationStart())) {
       return false;
     }
     // The R14-1 fold (PLAN-321 §30.1): the FINAL-superclass gate —

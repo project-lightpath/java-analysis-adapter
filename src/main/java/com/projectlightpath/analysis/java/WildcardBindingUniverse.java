@@ -3461,9 +3461,19 @@ final class WildcardBindingUniverse {
    * @interfaces"): an @interface prefix with an extends clause is
    * ALWAYS javac-rejected, and an @interface is never a valid
    * permitted subtype ("subclass must extend sealed class").
-   * The header's leading token is the {@code @} — the prefix and
-   * the keyword both miss it.
+   * The type-declaration start positions the KEYWORD (one past the
+   * contiguous token's @) — see the body's probe receipt; the
+   * primary read is therefore the @ immediately preceding the
+   * start, with the bounded-token window search as the second arm.
    */
+  /** The @interface token search (hoisted at the fresh-eyes round-1
+   *  perf fold — the per-row compile removed; possessive/bounded,
+   *  linear on failure). */
+  private static final java.util.regex.Pattern ANNOTATION_TYPE_TOKEN =
+      java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}@])@interface"
+              + "(?![\\p{javaJavaIdentifierPart}])");
+
   static boolean isAnnotationType(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     // The round-19 fold (thread 5023133839's strengthened cell): the
@@ -3493,10 +3503,7 @@ final class WildcardBindingUniverse {
     String header = SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(headerAtDeclaration(
             file, declarationStart)));
-    return java.util.regex.Pattern
-        .compile("(?<![\\p{javaJavaIdentifierPart}@])@interface"
-            + "(?![\\p{javaJavaIdentifierPart}])")
-        .matcher(header).find();
+    return ANNOTATION_TYPE_TOKEN.matcher(header).find();
   }
 
   /**
@@ -3577,6 +3584,17 @@ final class WildcardBindingUniverse {
       // whole hierarchy; ordinary interfaces continue to the
       // sealed admission.
       if (!"interface".equals(typeKind(supertype))) {
+        return false;
+      }
+      // The fresh-eyes round-1 TARGET-side fold (the @interface
+      // "interface" kind hazard on the resolution side): an
+      // ANNOTATION type in the implements list is javac-rejected
+      // ("interface expected here") — kind() reads "interface" for
+      // @interface, so the check above passes; isAnnotationType
+      // closes the false-DEFINITE (a clear over the error-typed
+      // hierarchy).
+      if (isAnnotationType(supertype.file(),
+              supertype.declarationStart())) {
         return false;
       }
       if (!superclassIsSealed(supertype.file(),

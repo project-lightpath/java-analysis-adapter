@@ -3273,6 +3273,143 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bo (RED, the OCR round-2 HIGH — the dropped empty-names
+   * guard): an INTERFACE prefix with a parseable-but-EMPTY extends
+   * slice (`extends {}`) — javac-rejected; the multi-name branch
+   * skipped the loop over zero names and cleared on the
+   * implements half's plain-prefix fallback. Must retain.
+   */
+  @Test
+  void interfaceWithEmptyExtendsSliceRetains() throws IOException {
+    Path root = root("q17bo-empty-extends-slice");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bo-empty-extends-slice", root).verdict(),
+        "a parseable-but-nameless extends slice is javac-rejected"
+            + " — the empty-names retention (the R10-8 uniform"
+            + " empty-slice rule), never a member bind over the"
+            + " error-typed hierarchy");
+  }
+
+  /**
+   * Q17bp (RED, the OCR round-2 MEDIUM — JLS 9.1.4): a plain
+   * INTERFACE with an IMPLEMENTS clause — javac-rejected (an
+   * interface has no implements clause); implementsNames reads
+   * the extends clause for interface prefixes, so the illegal
+   * entries were silently dropped and the edge cleared. Must
+   * retain.
+   */
+  @Test
+  void plainInterfaceWithImplementsClauseRetains() throws IOException {
+    Path root = root("q17bp-interface-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder implements I {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bp-interface-implements", root).verdict(),
+        "an implements clause on a plain interface is javac-rejected"
+            + " (JLS 9.1.4) — the edge retains, never a member bind"
+            + " over the error-typed hierarchy");
+  }
+
+  /**
+   * Q17bq (RED, the fresh-eyes HIGH — the @interface TARGET): a
+   * class implementing an ANNOTATION type — javac-rejected
+   * ("interface expected here"); the implements-kind rule read
+   * kind()=="interface" for @interface targets and cleared. The
+   * interface-extends twin (Q17br) retains likewise.
+   */
+  @Test
+  void classImplementingAnnotationTypeRetains() throws IOException {
+    Path root = root("q17bq-implements-annotation");
+    write(root, "p/Anno.java",
+        "package p;\n"
+            + "public @interface Anno {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder implements Anno {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bq-implements-annotation", root).verdict(),
+        "an @interface in the implements list is javac-rejected —"
+            + " the target-side annotation check retains, never a"
+            + " member bind over the error-typed hierarchy");
+  }
+
+  /**
+   * Q17br (RED, the fresh-eyes HIGH — the extends twin): an
+   * interface EXTENDING an annotation type — javac-rejected; the
+   * compatibleSuperclassKind("interface","interface") pairing
+   * passed for @interface targets and cleared. Must retain.
+   */
+  @Test
+  void interfaceExtendingAnnotationTypeRetains() throws IOException {
+    Path root = root("q17br-extends-annotation");
+    write(root, "p/Anno.java",
+        "package p;\n"
+            + "public @interface Anno {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends Anno {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17br-extends-annotation", root).verdict(),
+        "an @interface in an interface's extends list is"
+            + " javac-rejected — the target-side annotation check"
+            + " retains");
+  }
+
+  /**
    * Q17bl (RED, 5023133773): a same-file permits clause on an
    * ordinary superclass — javac rejects (the r16-3 receipt); the
    * same-file arm clears today. Must retain.

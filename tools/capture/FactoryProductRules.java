@@ -262,6 +262,36 @@ final class FactoryProductRules {
   }
 
   /**
+   * The round-19 OCR folds (the compute-once + never-null findings):
+   * the per-active-bean bindingOwnerType results ride back to the
+   * caller - BindingScanner's main loop reuses them instead of
+   * recomputing the reflective owner per bean (the in-method
+   * comment's compute-once invariant now holds across the WHOLE
+   * pass), and the never-null contract (documented on
+   * bindingOwnerType) removed the dead null guards. The Java-8
+   * file tree forbids a record - the carrier is a plain static
+   * nested class.
+   */
+  static final class ActiveOwnerObservation {
+    private final Set<String> partialOwnerKeys;
+    private final List<Class<?>> activeOwnerTypes;
+
+    ActiveOwnerObservation(Set<String> partialOwnerKeys,
+        List<Class<?>> activeOwnerTypes) {
+      this.partialOwnerKeys = partialOwnerKeys;
+      this.activeOwnerTypes = activeOwnerTypes;
+    }
+
+    Set<String> partialOwnerKeys() {
+      return partialOwnerKeys;
+    }
+
+    List<Class<?>> activeOwnerTypes() {
+      return activeOwnerTypes;
+    }
+  }
+
+  /**
    * The partial-observation guard (the #315 CodeRabbit round-22 rule):
    * owner-type names whose class has an UNOBSERVED eligible singleton
    * definition — the whole class abstains (the missing definition might
@@ -308,36 +338,6 @@ final class FactoryProductRules {
    * Spring), so such a key is permanently defined>active and any
    * same-key producer or ordinary bean abstains. Corpus-conformant.
    */
-  /**
-   * The round-19 OCR folds (the compute-once + never-null findings):
-   * the per-active-bean bindingOwnerType results ride back to the
-   * caller - BindingScanner's main loop reuses them instead of
-   * recomputing the reflective owner per bean (the in-method
-   * comment's compute-once invariant now holds across the WHOLE
-   * pass), and the never-null contract (documented on
-   * bindingOwnerType) removed the dead null guards. The Java-8
-   * file tree forbids a record - the carrier is a plain static
-   * nested class.
-   */
-  static final class ActiveOwnerObservation {
-    private final Set<String> partialOwnerKeys;
-    private final List<Class<?>> activeOwnerTypes;
-
-    ActiveOwnerObservation(Set<String> partialOwnerKeys,
-        List<Class<?>> activeOwnerTypes) {
-      this.partialOwnerKeys = partialOwnerKeys;
-      this.activeOwnerTypes = activeOwnerTypes;
-    }
-
-    Set<String> partialOwnerKeys() {
-      return partialOwnerKeys;
-    }
-
-    List<Class<?>> activeOwnerTypes() {
-      return activeOwnerTypes;
-    }
-  }
-
   static ActiveOwnerObservation ownerObservation(Object factory,
       Set<String> packages, List<Object[]> activeBeans) throws Exception {
     // The owner key of each active bean is computed ONCE (the OCR round-1
