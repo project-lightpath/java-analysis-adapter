@@ -3500,6 +3500,165 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-cr17 (thread 5011238104, PLAN-321 §33.5): the QUALIFIED
+   * back-edge arm resolves a same-package qualified spelling and
+   * checks only DECLARATION IDENTITY — it never validates the KIND
+   * of the resolved edge. Here B's back edge `p.Face` resolves to a
+   * source INTERFACE; a CLASS cannot extend an interface (JLS 8.1.4),
+   * so the hierarchy is error-typed and the consult must fail closed
+   * (reject/return-true per the A2 amendment, matching the existing
+   * kind gates at the tail loop and D3-T8) — never SHADOWED from
+   * B.Path over the error-typed CU. Pre-fix the identity check (Face
+   * is not A) returns not-cyclic and the inherited member mints
+   * SHADOWED.
+   */
+  @Test
+  void qualifiedBackEdgeKindGateRejectsClassExtendsInterface() throws IOException {
+    Path root = root("qualified-kind-gate");
+    write(root, "p/Kinds.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/api\") public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends p.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Face {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-kind-gate", root, "p.A", "Path").verdict(),
+        "R17-5: the resolved qualified edge B extends p.Face is"
+            + " kind-INCOMPATIBLE (class extends interface) — the"
+            + " consult rejects (cyclic/abstain), never SHADOWED"
+            + " over the error-typed CU");
+  }
+
+  /**
+   * Cell 30-cr17 control (b): the same shape with Face a CLASS —
+   * the edge is kind-compatible and the consult keeps today's
+   * member-SHADOWED verdict (the gate must not over-decline legal
+   * hierarchies). Green before and after the fix.
+   */
+  @Test
+  void qualifiedBackEdgeKindGatePreservesClassEdge() throws IOException {
+    Path root = root("qualified-kind-gate-class-control");
+    write(root, "p/Kinds.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/api\") public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends p.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Face {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-kind-gate-class-control", root, "p.A", "Path").verdict(),
+        "R17-5 control (b): a compatible class-to-class qualified edge"
+            + " keeps the inherited-member SHADOWED verdict unchanged");
+  }
+
+  /**
+   * Cell 30-cr17 control (c): the interface-to-interface compatible
+   * case — interface A extends p.B, interface B extends p.Face,
+   * Face an interface. Legal kinds; the verdict stays SHADOWED.
+   * Green before and after the fix.
+   */
+  @Test
+  void qualifiedBackEdgeKindGatePreservesInterfaceEdge() throws IOException {
+    Path root = root("qualified-kind-gate-interface-control");
+    write(root, "p/Kinds.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public interface A extends p.B {\n"
+            + "  @Path(\"/api\") default String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface B extends p.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Face {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("qualified-kind-gate-interface-control", root, "p.A", "Path").verdict(),
+        "R17-5 control (c): a compatible interface-to-interface"
+            + " qualified edge keeps the inherited-member SHADOWED"
+            + " verdict unchanged");
+  }
+
+  /**
+   * Cell 30-cr17 (d): the PACKAGE-RELATIVE RETRY gets the same kind
+   * gate (the bot's spec: "Apply the same validation to the
+   * package-relative retry"). B's back edge `Outer.Face` misses the
+   * canonical lookup and the R15-2 retry resolves `p.Outer.Face` —
+   * an interface — so the class-to-interface edge rejects: cyclic/
+   * abstain, never SHADOWED.
+   */
+  @Test
+  void packageRelativeRetryKindGateRejectsClassExtendsInterface() throws IOException {
+    Path root = root("retry-kind-gate");
+    write(root, "p/Kinds.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/api\") public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends Outer.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Outer {\n"
+            + "  interface Face {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("retry-kind-gate", root, "p.A", "Path").verdict(),
+        "R17-5 (d): the package-relative retry resolves Outer.Face to"
+            + " p.Outer.Face (an interface) — the kind-incompatible"
+            + " edge rejects the consult, never SHADOWED");
+  }
+
+  /**
+   * Cell 30-cr17 (e), the A2 mixed-clause probe: a MIXED extends
+   * clause carrying a COMPATIBLE simple edge (Valid) beside an
+   * INCOMPATIBLE qualified edge (p.SomeClass — interface extends a
+   * class). The kind gate must REJECT THE CONSULT (return true), not
+   * merely skip the bad edge: an implementation that `continue`s on
+   * kind rejection would walk Valid, fall out not-cyclic, and mint
+   * SHADOWED over the error-typed CU — this cell pins the
+   * reject-the-consult semantics that cell (a) cannot distinguish
+   * from fall-through on its own.
+   */
+  @Test
+  void mixedClauseKindIncompatibleQualifiedEdgeRejectsTheConsult() throws IOException {
+    Path root = root("mixed-kind-gate");
+    write(root, "p/Kinds.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public interface A extends p.B {\n"
+            + "  @Path(\"/api\") default String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface B extends Valid, p.SomeClass {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "interface Valid {\n"
+            + "}\n"
+            + "class SomeClass {\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("mixed-kind-gate", root, "p.A", "Path").verdict(),
+        "R17-5 (e): the mixed clause's kind-incompatible qualified"
+            + " edge (interface B extends class p.SomeClass) rejects"
+            + " the WHOLE consult — not-cyclic fall-through must not"
+            + " mint SHADOWED over the error-typed CU");
+  }
+
+  /**
    * Cell 30 — the #351 item-15 family: the cyclic back-edge compares
    * DECLARATION IDENTITIES, not names. Pre-fix the guard checks the
    * occurrence's SIMPLE NAME against the superclass's extends names

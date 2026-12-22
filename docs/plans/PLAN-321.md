@@ -4133,3 +4133,43 @@ pattern-matching complexity) — then ONE chained synthesis
 subagent over the union + fix shapes (second-order
 interactions). Loop until no actionable items and per-finding
 confidence >90%.
+
+### 33.15 The RED-phase amendments (A8 — the observability fold)
+
+Discovered while writing the RED cells (2026-12-22); the plan
+reviews of rounds 1-3 missed it because none traced the FACT-
+EMISSION path past the ladder:
+
+1. A DECLINED CLASS-HEADER row (the 6p/6r/6s/6t shapes — the
+   sentinel declines the class path, quarkusClassPath() stays
+   false, FrameworkRouteScanning:426 suppresses the whole
+   callee) emits NO framework fact at all. The marker/reason
+   are therefore UNOBSERVABLE through routeDiagnostics/
+   routeAbstentionCode (empty stream fallback) — the R17-7
+   discriminating checks pin at the SEAM instead:
+   ladderTrustedArguments(...) is null and
+   ladderAmbiguityEvidence(...).indexDiagnostics() contains
+   unicode_escaped_annotation_head:Path (the
+   escapedTrustDeclinesAtSeam helper). These pass TODAY (the
+   sentinel fires) — they are the pins the mutation probe
+   defends, and the isEmpty assertions alone never
+   discriminate (the Quarkus class gate satisfies them).
+2. A DECLINED METHOD VALUE (the 6q shapes — the class path
+   "/api" is clean and trusted) still emits the fact: the
+   GREEN fold must return an EMPTY trusted-argument list
+   (suppressing the textual fallback) so the method path
+   collapses to "" and the fact carries pathTemplate "/api"
+   WITH the marker + unicode reason (cell-7's marker pattern).
+   The 6q expectations are therefore assertRoutePaths(["/api"])
+   + marker + reason — NOT "no route" as §33.6 first drafted;
+   the raw spelling (/api/a\\u0040b et al.) never mints.
+3. RED STATE RECEIPT (empirical, at head 6e790428 + the RED
+   cells): 16 RED cells across the three families — R17-5
+   three (qualified/retry/mixed SHADOWED-for-UNPROVABLE),
+   R17-2/3/4 eight (direct-member final/cyclic, unpermitted
+   sealed, permits-on-non-sealed, non-sealed-ordinary type
+   lane, static lane, no-extends, extends-resolution hit),
+   R17-1/6 five (comment-activation trust ["/leak"], 6q raw
+   spellings first/mid/last + text-block marker) — and 20
+   green controls/pins. All RED failures observed with the
+   current verdicts quoted in the run logs.

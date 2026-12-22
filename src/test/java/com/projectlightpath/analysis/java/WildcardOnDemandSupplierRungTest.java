@@ -1896,4 +1896,428 @@ final class WildcardOnDemandSupplierRungTest {
             method),
         "Path", registryCanonicals("Path"));
   }
+
+  // ------------------------------------------------------------------
+  // Q17 — the round-17 supplier-validator family (threads
+  // 5011238089 / 5011238093 / 5011238098, PLAN-321 §33.2-33.4).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q17a (RED, thread 5011238089): the DIRECT-MEMBER branch clears
+   * the supplier BEFORE the superclass-edge validation — a public
+   * p.Child extending a FINAL other.Base while declaring a PRIVATE
+   * Path member clears via importability alone (a private member
+   * supplies nothing cross-package), and the consult PROVENs over
+   * the error-typed hierarchy. The shared immediate-edge validator
+   * must run BEFORE the direct-member clear: the final-superclass
+   * edge is invalid, the supplier retains, and the row abstains.
+   */
+  @Test
+  void directMemberClearOverFinalSuperclassRetains() throws IOException {
+    Path root = root("q17-direct-member-final");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-direct-member-final", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-2: the direct-member clear never runs over an invalid"
+            + " superclass edge — the final-superclass supplier"
+            + " retains, never a PROVEN over the error-typed"
+            + " hierarchy");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand")),
+        "the supplier consult records the retained supplier: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Q17b (control, the bot's "preserve private-member hiding when
+   * the superclass edge is valid" clause): the same shape with Base
+   * NOT final — the edge is valid, the private member legitimately
+   * hides, and the clear keeps today's PROVEN_CANONICAL. Green
+   * before and after the fix.
+   */
+  @Test
+  void directMemberClearOverValidEdgeKeepsPrivateHiding()
+      throws IOException {
+    Path root = root("q17-direct-member-valid");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-direct-member-valid", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-2 control: over a VALID edge the private member still"
+            + " clears the supplier — private-member hiding is"
+            + " preserved");
+  }
+
+  /**
+   * Q17c (control, the A6 exemption): a BINARY superclass —
+   * p.Child extends java.lang.Thread (not on any probe medium) with
+   * a direct private Path member. The validator EXEMPTS
+   * source-unresolvable superclasses (the same decidable scope the
+   * R15 inherited-arm gates carry): the clear keeps its verdict, no
+   * mass abstention over the common legal shape. Green before and
+   * after the fix.
+   */
+  @Test
+  void directMemberClearOverBinarySuperclassStaysClear()
+      throws IOException {
+    Path root = root("q17-binary-superclass");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Thread {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-binary-superclass", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-2/A6 control: a binary (source-unresolvable) superclass"
+            + " is EXEMPT from the new gates — no mass abstention"
+            + " over extends Thread");
+  }
+
+  /**
+   * Q17d (RED, the A3(iii) cycle pinning cell): the validator runs
+   * superclass resolution on the DIRECT-MEMBER path where it never
+   * did — a CYCLIC hierarchy (Child extends Cycle, Cycle extends
+   * Child) behind a direct private member must abstain through the
+   * null-normalized inProgress discipline (:1686-1696), never
+   * PROVEN over the cyclic CU.
+   */
+  @Test
+  void directMemberClearOverCyclicHierarchyRetains() throws IOException {
+    Path root = root("q17-direct-member-cyclic");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Cycle {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Cycle extends Child {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-direct-member-cyclic", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-2/A3(iii): the newly-earlier superclass resolution on"
+            + " the direct-member path abstains on the cyclic"
+            + " hierarchy — never a PROVEN over it");
+  }
+
+  /**
+   * Q17e (RED, thread 5011238093): the SEALED-PERMITS gate — a
+   * public sealed other.Base permitting ONLY Allowed, with public
+   * final p.Child extending Base uninvited: javac rejects the
+   * edge ("Child is not a permitted subclass"); the supplier lanes
+   * never consult permits and the member-free superclass cleared
+   * the supplier, PROVENing over the illegal hierarchy. The
+   * validator reuses the edge-lane permits predicate and retains.
+   */
+  @Test
+  void unpermittedSealedSuperclassRetainsSupplier() throws IOException {
+    Path root = root("q17-sealed-unpermitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Allowed {\n"
+            + "}\n");
+    write(root, "other/Allowed.java",
+        "package other;\n"
+            + "public final class Allowed extends Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-sealed-unpermitted", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-3: the unpermitted sealed-superclass edge is"
+            + " error-typed — the supplier retains, never a PROVEN"
+            + " over the illegal hierarchy");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand")),
+        "the supplier consult records the retained supplier: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Q17f (control, the bot's preserve clause): the PERMITTED,
+   * final, member-free subclass — sealed Base permits Child; the
+   * clear result is preserved. Green before and after the fix.
+   */
+  @Test
+  void permittedFinalMemberFreeSubclassStaysClear() throws IOException {
+    Path root = root("q17-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-sealed-permitted", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-3 control: a permitted, final, member-free subclass"
+            + " keeps its clear result — the permits gate never"
+            + " over-declines legal shapes");
+  }
+
+  /**
+   * Q17g (control): the NON-SEALED modifier on a PERMITTED subclass
+   * of a sealed base — legal Java (JLS 8.1.1.2); the modifier
+   * check passes and the clear keeps its verdict. Green before and
+   * after the fix.
+   */
+  @Test
+  void nonSealedPermittedSubclassStaysClear() throws IOException {
+    Path root = root("q17-non-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-non-sealed-permitted", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-3 control: a permitted non-sealed subclass is legal —"
+            + " the modifier check passes, the clear keeps its"
+            + " verdict");
+  }
+
+  /**
+   * Q17h (control, JLS 8.1.6 same-CU admission): a sealed Base
+   * OMITTING the permits clause with the subclass in the SAME
+   * compilation unit — the subclass is inferred-permitted; the
+   * validator admits the edge and the clear keeps its verdict.
+   * Green before and after the fix.
+   */
+  @Test
+  void sameCompilationUnitOmittedPermitsStaysClear() throws IOException {
+    Path root = root("q17-same-cu-permits");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "public sealed class Base {\n"
+            + "}\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-same-cu-permits", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-3 control: the same-CU omitted-permits admission (JLS"
+            + " 8.1.6) keeps the clear result");
+  }
+
+  /**
+   * Q17i (RED, the Universe:2986 receipt shape against the reused
+   * predicate): a permits clause on a NON-sealed superclass is
+   * error-typed ("invalid permits clause", the r16-3 receipt) —
+   * Child's edge into it is invalid, the supplier retains. Today
+   * the member-free Base clears the supplier and the consult
+   * PROVENs over the illegal hierarchy.
+   */
+  @Test
+  void permitsOnNonSealedSuperclassRetainsSupplier() throws IOException {
+    Path root = root("q17-permits-non-sealed");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-permits-non-sealed", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-3 (the r16-3 receipt): a permits clause on a non-sealed"
+            + " superclass errors the edge — the supplier retains,"
+            + " never a PROVEN over the illegal hierarchy");
+  }
+
+  /**
+   * Q17j (RED, thread 5011238098, the type-on-demand lane): a
+   * `non-sealed` class whose direct supertype is ORDINARY — invalid
+   * Java ("non-sealed modifier not allowed here", the bot's
+   * finding); the modifier check fails closed and the supplier
+   * retains across all four caller lanes. This is the type-lane
+   * reason cell; Q17k is the static-lane reason cell, and the
+   * extends-resolution lane lives in
+   * WildcardQualifiedNameResolutionTest (Q17m).
+   */
+  @Test
+  void nonSealedOverOrdinarySupertypeRetainsTypeLane()
+      throws IOException {
+    Path root = root("q17-non-sealed-ordinary-type");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-non-sealed-ordinary-type", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-4 (type lane): non-sealed over an ordinary supertype"
+            + " is error-typed — the supplier retains, never a"
+            + " PROVEN over the illegal hierarchy");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand")),
+        "the type-on-demand reason lane records the retained"
+            + " supplier: " + adjudication.reasons());
+  }
+
+  /**
+   * Q17k (RED, thread 5011238098, the static lane): the same
+   * invalid `non-sealed` Child consulted through `import static
+   * p.Child.*` — the static-on-demand reason lane (the Suppliers
+   * :1240 caller) records the retained supplier too.
+   */
+  @Test
+  void nonSealedOverOrdinarySupertypeRetainsStaticLane()
+      throws IOException {
+    Path root = root("q17-non-sealed-ordinary-static");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-non-sealed-ordinary-static", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-4 (static lane): non-sealed over an ordinary supertype"
+            + " is error-typed — the static supplier retains, never"
+            + " a PROVEN over the illegal hierarchy");
+    Assertions.assertTrue(
+        adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("on_demand")),
+        "the static reason lane records the retained supplier: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * Q17l (control, the bot's preserve clause): a plain
+   * Child-extends-Base declaration — no modifiers, ordinary base:
+   * the modifier check no-ops and today's verdict is unchanged.
+   * Green before and after the fix.
+   */
+  @Test
+  void plainChildExtendsBaseStaysClear() throws IOException {
+    Path root = root("q17-plain-extends");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-plain-extends", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "R17-4 control: a plain Child extends Base keeps its clear"
+            + " result — the modifier check never fires over it");
+  }
+
+  /**
+   * Q17m (RED, thread 5011238098's resolution-lane manifestation,
+   * the A3(ii) no-extends shape): `non-sealed` with NO extends
+   * clause at all — the `extendsIndex < 0` clear at :1750-1751
+   * bypassed every gate today; the modifier check must run even
+   * without an edge and fail closed.
+   */
+  @Test
+  void nonSealedWithoutExtendsClauseFailsClosed() throws IOException {
+    Path root = root("q17-non-sealed-no-extends");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("q17-non-sealed-no-extends", root);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "R17-4/A3(ii): non-sealed with no extends clause is"
+            + " error-typed — the modifier check fails closed even"
+            + " past the extendsIndex < 0 clear");
+  }
 }

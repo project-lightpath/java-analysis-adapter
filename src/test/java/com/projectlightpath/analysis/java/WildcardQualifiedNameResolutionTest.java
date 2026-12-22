@@ -2204,4 +2204,86 @@ final class WildcardQualifiedNameResolutionTest {
         "the same-package head resolves at (a) — the on-demand"
             + " candidates never run (M2)");
   }
+
+  /**
+   * Q17n (RED, thread 5011238098's resolution-lane manifestation,
+   * PLAN-321 §33.4): a `non-sealed` class whose direct supertype is
+   * ORDINARY (invalid Java) consulted as a STATIC-ON-DEMAND head
+   * supplier — `import static p.Child.*` beside `import p2.*` with
+   * `Usage extends Head.Tail`. Today the member-free Base clears
+   * the supplier and the package reading selects the unrelated
+   * p2.Head$Tail (whose Tail.Path can then mint SHADOWED
+   * end-to-end); the retained supplier must ABSTAIN the qualified
+   * reading over the error-typed prefix CU. The plain-extends
+   * control (Q17o) keeps the hit.
+   */
+  @Test
+  void nonSealedStaticSupplierAbstainsQualifiedHead() throws IOException {
+    Path root = root("q17-static-supplier-non-sealed");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "p2/Head.java",
+        "package p2;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import static p.Child.*;\n"
+            + "import p2.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17-static-supplier-non-sealed", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
+   * Q17o (control, the plain Child-extends-Base shape at the SAME
+   * seam): no modifiers, ordinary base — the static supplier
+   * legitimately clears and the package reading keeps its
+   * DEFINITE hit. Green before and after the fix.
+   */
+  @Test
+  void plainChildStaticSupplierKeepsQualifiedHead() throws IOException {
+    Path root = root("q17-static-supplier-plain");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "p2/Head.java",
+        "package p2;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "    public @interface Path { String value() default \"\"; }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import static p.Child.*;\n"
+            + "import p2.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17-static-supplier-plain", root);
+    Assertions.assertEquals("p2.Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "R17-4 control: a plain Child extends Base keeps the"
+            + " qualified head's DEFINITE resolution — the supplier"
+            + " legitimately clears");
+  }
 }

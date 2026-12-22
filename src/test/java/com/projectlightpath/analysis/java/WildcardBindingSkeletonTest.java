@@ -9,6 +9,8 @@ import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -120,6 +122,55 @@ final class WildcardBindingSkeletonTest {
         new WildcardBindingResolution.Site(
             scanner, file, "demo.Usage", file.source(), false, false, null),
         "Path", AnnotationSurfaceRegistry.canonicalSet(row)).verdict();
+  }
+
+  /**
+   * The R17-7 discriminating checks, pinned at the SEAM (thread
+   * 5011238109's nitpick): the trust result is NULL (the sentinel
+   * declines the row) and the ladder's ambiguity evidence carries
+   * the unicode-escape reason. Pinned here because a declined
+   * CLASS-HEADER row emits NO framework fact at all — the class
+   * gate suppresses the route — so the facts channel cannot
+   * observe the decline and the isEmpty assertion alone is
+   * satisfiable without the sentinel ever firing (the round-17
+   * observability fold; the plan's A8 amendment).
+   */
+  private void escapedTrustDeclinesAtSeam(Path fixtureRoot)
+      throws IOException {
+    Path repository = fixtureRoot.getParent().getParent();
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("k316-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-316-seam")
+        .javaRelease(21)
+        .repositoryRoot(repository)
+        .applicationClasses(repository.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    assertNull(
+        AnnotationSurfaceWildcard.ladderTrustedArguments(
+            row, scanner, file, "demo.Usage", file.source(), null),
+        "the trust result is null — the sentinel declines the row");
+    assertTrue(
+        AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+            row, scanner, file, "demo.Usage", file.source(),
+            "demo.Usage", null)
+            .indexDiagnostics()
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the ladder's ambiguity evidence carries the unicode-escape"
+            + " reason");
   }
 
   /**
@@ -1041,16 +1092,23 @@ final class WildcardBindingSkeletonTest {
         "the escaped wrapper head never mints a route — the row"
             + " declines (the nested value is the wrapper's, never"
             + " the class path)");
+    escapedTrustDeclinesAtSeam(root);
   }
 
   /**
-   * Cell 6q (the §29.5 string-literal control): an escape INSIDE
-   * a string literal (`@Path("/a\u0040b")` — legal Java, the
-   * escape translates within the string) never fires the
-   * sentinel — the masked view keeps the row's verdict.
+   * Cell 6q (REBUILT, thread 5011238109, PLAN-321 §33.6 — the
+   * owner-default DECLINE): an escape INSIDE the string-literal
+   * VALUE of a WILDCARD-BOUND Path — javac translates the escape
+   * to an at-sign inside the literal (JLS 3.3), so the value javac
+   * reads is {@code /a@b}; the trusted extraction copies the
+   * textual argument unchanged and previously pinned the RAW
+   * spelling under PROVEN. The in-literal second view (scoped to
+   * the annotation argument, wildcard-bound rows only) DECLINES
+   * the row: no route, the unicode-escape reason, the marker. The
+   * DECODE alternative is owner-overridable.
    */
   @Test
-  void stringLiteralEscapeNeverDeclinesTheRow() throws IOException {
+  void inLiteralEscapeInWildcardBoundValueDeclines() throws IOException {
     Path root = root("escaped-string-literal");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -1060,11 +1118,128 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the row carries the abstention marker");
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the in-literal decline rides the unicode-escape reason");
+  }
+
+  /**
+   * Cell 6q-b (RED, the R17-6 first-char boundary): the escape at
+   * the VALUE's first character — same decline.
+   */
+  @Test
+  void inLiteralEscapeAtValueFirstCharDeclines() throws IOException {
+    Path root = root("escaped-value-first-char");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"\\u0040/items\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the row carries the abstention marker");
+  }
+
+  /**
+   * Cell 6q-c (RED, the R17-6 last-char boundary): the escape at
+   * the VALUE's last character — same decline.
+   */
+  @Test
+  void inLiteralEscapeAtValueLastCharDeclines() throws IOException {
+    Path root = root("escaped-value-last-char");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\\u0040\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the row carries the abstention marker");
+  }
+
+  /**
+   * Cell 6q-d (RED, the R17-6 text-block form): the escape inside
+   * a TEXT BLOCK value — a text block is a string literal; the
+   * decline must cover the form.
+   */
+  @Test
+  void inLiteralEscapeInTextBlockValueDeclines() throws IOException {
+    Path root = root("escaped-textblock-value");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"\"\"/a\\u0040b\"\"\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the row carries the abstention marker");
+  }
+
+  /**
+   * Cell 6q-e (control, the A4 scoping pin): an in-literal escape
+   * in UNRELATED literals elsewhere in the row — a field
+   * initializer and a char literal — while the wildcard-bound Path
+   * values are clean. The second view is scoped to the annotation
+   * ARGUMENT, so the unrelated literals never fire it and the row
+   * keeps its PROVEN trust. Green before and after.
+   */
+  @Test
+  void unrelatedLiteralEscapeNeverDeclinesTheRow() throws IOException {
+    Path root = root("unrelated-literal-escape");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.*;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  private String copyright = \"\\u00A9 Lightpath\";\n"
+        + "  private char at = '\\u0040';\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "an escape inside a string literal is masked away — the"
-            + " row keeps its PROVEN trust (the sentinel runs on"
-            + " the masked view)");
+        "an escape in an UNRELATED literal is out of the"
+            + " annotation-argument scope — the row keeps its"
+            + " PROVEN trust");
+  }
+
+  /**
+   * Cell 6q-f (control, the A7 explicit-import guard pin): the
+   * same in-literal escape under an EXPLICIT single-type import —
+   * the second view fires only on the WILDCARD-BOUND trust ladder;
+   * an explicitly-imported row keeps today's behavior (no new
+   * decline). Green before and after the fix.
+   */
+  @Test
+  void inLiteralEscapeUnderExplicitImportNeverDeclines()
+      throws IOException {
+    Path root = root("escaped-value-explicit-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/a\\u0040b\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the explicitly-imported row still mints its route");
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the in-literal decline never fires over an"
+            + " explicitly-imported row (the A7 wildcard-bound"
+            + " guard)");
   }
 
   /**
@@ -1095,6 +1270,7 @@ final class WildcardBindingSkeletonTest {
     assertTrue(routes(facts, CALLEE).isEmpty(),
         "the escaped parenthesis never mints a route — any Unicode"
             + " escape in the masked view declines the row");
+    escapedTrustDeclinesAtSeam(root);
   }
 
   /**
@@ -1121,6 +1297,7 @@ final class WildcardBindingSkeletonTest {
     assertTrue(routes(facts, CALLEE).isEmpty(),
         "the escaped space never mints a route — the widened"
             + " sentinel declines the row");
+    escapedTrustDeclinesAtSeam(root);
   }
 
   /**
@@ -1147,6 +1324,201 @@ final class WildcardBindingSkeletonTest {
     assertTrue(routes(facts, CALLEE).isEmpty(),
         "the escaped name character never mints a route — the"
             + " widened sentinel declines the row");
+    escapedTrustDeclinesAtSeam(root);
+  }
+
+  /**
+   * Cell 6u (RED, thread 5011238084): a Unicode escape INSIDE a
+   * line comment that javac translates to a NEWLINE — JLS 3.3
+   * translates {@code \\u000a} before comment recognition, so the
+   * comment ENDS at the escape and the following {@code @WrapPath(}
+   * becomes active syntax with {@code @Path("/leak")} as its
+   * argument. Both guards search the comment-STRIPPED view, so
+   * today neither fires and {@code /leak} is trusted as a
+   * class-level Path value. The comment-aware sentinel view
+   * (PLAN-321 §33.10 A1) sees the escape in the comment interior
+   * and declines the row.
+   */
+  @Test
+  void unicodeEscapeInCommentActivatingWrapperDeclines()
+      throws IOException {
+    Path root = root("escaped-comment-newline");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "// \\u000a @WrapPath(\n"
+            + "@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "an escape that javac translates to a newline ENDS the"
+            + " comment — the wrapper it activates is real syntax,"
+            + " the row declines, never a /leak class route");
+    escapedTrustDeclinesAtSeam(root);
+  }
+
+  /**
+   * Cell 6v (pin, the A1 comment-quote probe): a QUOTE inside a
+   * line comment before a REAL out-of-literal escaped wrapper head.
+   * The current strip-then-mask pipeline handles this; the
+   * comment-aware masker must keep handling it — a comment-blind
+   * literal mask would enter string mode at the comment's quote and
+   * blank the real escape (the false-exempt fabrication direction
+   * the round-1 plan review proved against the withdrawn pre-strip
+   * design). Green before and after the masker change.
+   */
+  @Test
+  void commentQuoteBeforeEscapedWrapperStillDeclines()
+      throws IOException {
+    Path root = root("comment-quote-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "// broken quote \"\n"
+            + "\\u0040WrapPath(@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "a quote inside a comment never masks the real"
+            + " out-of-literal escape — the row still declines");
+  }
+
+  /**
+   * Cell 6w (pin, the A1 comment-apostrophe probe): an APOSTROPHE
+   * inside a line comment (`// don't`) before a real escaped
+   * wrapper head — the char-literal corruption shape. Green before
+   * and after the masker change.
+   */
+  @Test
+  void commentApostropheBeforeEscapedWrapperStillDeclines()
+      throws IOException {
+    Path root = root("comment-apostrophe-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "// don't do this\n"
+            + "\\u0040WrapPath(@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "an apostrophe inside a comment never masks the real"
+            + " out-of-literal escape — the row still declines");
+  }
+
+  /**
+   * Cell 6x (pin, the A1 text-block-precedence probe): a {@code
+   * "engine"} inside a line comment before a REAL string literal in
+   * the wrapper argument — the {@code """}-before-{@code "} and
+   * in-literal escape-flag precedences (the round-2 minor folds)
+   * must survive the masker change. Green before and after.
+   */
+  @Test
+  void textBlockSequenceInCommentBeforeRealLiteralStillDeclines()
+      throws IOException {
+    Path root = root("comment-textblock-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "// triple quote \"\"\" here\n"
+            + "\\u0040WrapPath(@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "a triple-quote sequence inside a comment never corrupts"
+            + " the real literal masking — the row still declines");
+  }
+
+  /**
+   * Cell 6y (pin, the A1 multi-u form): {@code \\uu0040} — JLS 3.3
+   * allows the multiple-u form; the R15-1 {@code \\u++} pattern
+   * already matches it. Green before and after.
+   */
+  @Test
+  void multiUEscapeFormStillDeclines() throws IOException {
+    Path root = root("multi-u-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "\\uu0040WrapPath(@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the multiple-u escape form still declines the row (JLS"
+            + " 3.3 — the u++ pattern)");
+  }
+
+  /**
+   * Cell 6z (pin, the R15-1 grammar-neutral over-decline receipt):
+   * a DOUBLE-backslash {@code \\\\u0040} is NOT an escape for javac
+   * (the first backslash escapes the second; the u is plain text)
+   * — no wrapper activates, the row is legal. The sentinel
+   * over-declines it anyway (the receipted grammar-neutral
+   * over-decline class); this cell pins the receipt rather than
+   * narrowing the pattern. Green before and after.
+   */
+  @Test
+  void doubleBackslashNonEscapeOverDeclinesReceipted()
+      throws IOException {
+    Path root = root("double-backslash-non-escape");
+    write(root, "demo/WrapPath.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "public @interface WrapPath {\n"
+            + "  Path value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "\\\\u0040WrapPath(@Path(\"/leak\"))\n"
+            + "public class Usage {\n"
+            + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the double-backslash non-escape over-declines by receipt"
+            + " (R15-1's grammar-neutral class) — never trusted as"
+            + " a wrapper");
+    escapedTrustDeclinesAtSeam(root);
   }
 
   /**
