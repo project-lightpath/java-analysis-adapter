@@ -2001,6 +2001,70 @@ class GenericMatcherLaneTest {
         "the candidate Outer<Integer>.Inner realizes Tag<Integer>");
   }
 
+  /** H65f (derived, CodeRabbit thread 5012540575, second requirement):
+   *  a FULLY RESOLVED generic array written in the member'"'"'s declared
+   *  type — {@code Repo<? super List<List<String>[]>} — compares
+   *  STRUCTURALLY through the normal argument rules instead of
+   *  rejecting solely for being a GenericArrayType (the declared side
+   *  carries no variables, so its generic arrays are always fully
+   *  resolved). */
+  @Test
+  void h65fResolvedGenericArrayBoundMatches() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("arrayRepo", "demo.ArrayRepo", new String[0])
+        .bean("service", "demo.ArrayService",
+            new String[] {"arrayRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ArrayRepo implements Repo<List<List<String>[]>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>[]>> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals("arrayRepo",
+        onlyBinding(envelope).path("candidateId").asText(),
+        "a fully resolved generic-array bound argument compares"
+            + " structurally — the equal candidate emits");
+  }
+
+  /** H65g (derived, control for CodeRabbit thread 5012540575): a
+   *  generic-array bound argument that differs component-wise —
+   *  {@code List<List<Integer>[]>} under
+   *  {@code Repo<? super List<List<String>[]>>} — still rejects. */
+  @Test
+  void h65gResolvedGenericArrayBoundMismatchRejects() throws Exception {
+    JsonNode envelope = capture(harnessFixture()
+        .bean("arrayRepo", "demo.ArrayRepo", new String[0])
+        .bean("service", "demo.ArrayService",
+            new String[] {"arrayRepo"})
+        .sources(
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public interface Repo<T> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "public class ArrayRepo implements Repo<List<List<Integer>[]>> {}\n",
+            "package demo;\n"
+                + "import java.util.List;\n"
+                + "import org.springframework.beans.factory.annotation.Autowired;\n"
+                + "public class ArrayService {\n"
+                + "  @Autowired(required = false)\n"
+                + "  Repo<? super List<List<String>[]>> arrayed;\n"
+                + "}\n")
+        .appPackages("demo"));
+    assertEquals(0, envelope.path("resolvedBindings").size(),
+        "a generic-array bound argument that differs component-wise"
+            + " rejects");
+  }
+
   // ---------------------------------------------------------------------
   // Array components (core).
   // ---------------------------------------------------------------------
