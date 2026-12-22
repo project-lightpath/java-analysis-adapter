@@ -321,3 +321,13 @@ beans and emit — probe receipts at EVIDENCE).
   BUILD SUCCESS, java-lint PASS. Inline disposition with
   per-requirement coverage map: PR comment 7938028636. Thread
   resolution left to the owner. Lane: 47 cells.
+- CodeRabbit incremental pass 2 (PR #380, head 50ce7169): ONE Minor
+  thread (5012117207 — my 5011972573 put-if-absent over-corrected: an
+  EXPLICIT candidate argument must override the outer instantiation,
+  only self-references retain the established binding). Verified
+  valid, fixed red-first: h64t (false-ACCEPT reproduced 1-vs-0) /
+  h64u (complementary bound 0-vs-1) RED, GREEN eb49faed with the
+  containsVariable distinguishing rule + substituteNested-resolved
+  installs; h64r/h64s unaffected (self-reference branch). Lanes
+  49/49 + 44/44 + 49/49 + 1; gates green. Inline disposition: PR
+  comment (coverage map). Lane: 49 cells.
