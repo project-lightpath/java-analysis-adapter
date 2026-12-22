@@ -3313,3 +3313,41 @@ receipt's own family).
    oracle — any blank-package cell pairing a one-segment
    wildcard import flips PROVEN→UNPROVABLE by design (the
    javac oracle); the trace receipts whichever cells flip.
+
+## 30. The CodeRabbit ROUND 14 on PR #367 — the single outside-diff finding (at 506cef6c)
+
+One COMMENTED finding (outside the diff — a pre-existing gap the
+supplier paths inherit): the FINAL-SUPERCLASS gate missing from
+the supplier lanes.
+
+### 30.1 R14-1 — the final-superclass gate on both supplier paths
+
+SPEC (verbatim): "When p.Holder extends other.Base and other.Base
+is final, javac rejects the extends clause. The repository binding
+gates treat that edge as error-typed and reject it ... The supplier
+paths do not apply this gate ... In onDemandSupplierPresent, the
+empty-member branch returns false for a member-free final
+superclass. Record the supplier instead. In
+prefixHierarchyKindResolving, the header check returns NON_TYPE for
+that superclass. Return UNKNOWN instead. The inherited-member
+branch can also return TYPE for a final superclass that declares a
+member type. Place the final check before that lookup ... Use the
+same final-modifier check that the edge gates use, applied to the
+resolved superclass comment-stripped declaration prefix. A
+non-final, member-free superclass must still clear."
+
+FIX: superclassIsFinal widened package-private (the isDirectMemberOf
+precedent — visibility-only); BOTH supplier paths check it after
+the superclass resolution, BEFORE the inherited-member lookup:
+onDemandSupplierPresent records the supplier (TRUE — the reason
+rides, never a PROVEN over the illegal hierarchy);
+prefixHierarchyKindResolving answers UNKNOWN (the kind is
+undeterminable over the error-typed hierarchy, never a TYPE mint
+and never a NON_TYPE clear).
+
+PROBES: RED cell — the bot exact shape (p.Holder extends the final
+other.Base; import p.Holder.*; + the canonical wildcard + a simple
+@Path): UNPROVABLE with the supplier reason (RED at 506cef6c:
+PROVEN_CANONICAL). Controls: the non-final member-free superclass
+cells unchanged (the Q10 family); the edge-gate cells (the B1
+family) unchanged; the suite as the flip oracle.
