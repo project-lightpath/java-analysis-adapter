@@ -178,9 +178,11 @@ final class AnnotationSurfaceWildcard {
   /**
    * The R17-6/A4/A7 second-view consult: true when a row-typed
    * occurrence's argument value carries an in-literal Unicode
-   * escape on a WILDCARD-BOUND row (the R10-1 import-set predicate
-   * — an explicit single-type import makes the row definite and the
-   * second view never fires, the A7 guard). The occurrence filter
+   * escape on a WILDCARD-BOUND row — the guard is the R10-1
+   * single-type-import predicate AND the round-18 R18-1 onDemand
+   * containment over the canonical FQNs' package prefixes (an
+   * explicitly-imported OR not-wildcard-bound row never fires
+   * the second view). The occurrence filter
    * mirrors the trust loop's type check; the shadowed-occurrence
    * skip is deliberately NOT replicated — a shadowed escaped
    * occurrence still declines, the fail-closed over-decline
@@ -304,10 +306,13 @@ final class AnnotationSurfaceWildcard {
     }
     // The round-5 F-cr5-3 exception (thread 4995032534) + the
     // round-10 R10-1 fold (thread 5004770223): the NESTED-only
-    // branch keeps the WILDCARD-BOUND gate — an explicit-import
+    // branch keeps the EXPLICIT-IMPORT gate — an explicit-import
     // PROVEN's canonical fallback is value-equivalent (the wrapper
     // value is masked from the canonical scan) and the label never
-    // fires over it (cell 6o).
+    // fires over it (cell 6o). A not-wildcard-bound row (the 6q-k
+    // no-import shape) is NOT gated here — the nested marker may
+    // fire on it; the round-18 R18-1 containment scopes only the
+    // in-literal second view.
     if (nested
         && WildcardBindingResolution.singleTypeImportFqns(
             file, row.simpleName()).isEmpty()) {

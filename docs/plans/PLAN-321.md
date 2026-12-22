@@ -4361,6 +4361,52 @@ for this."
    probe, and the R18-4 resolver-seam assertion + noneOf
    control.
 
+#### 34.9 The area-review + OCR receipts (A19 — the pre-push folds)
+
+1. D1 AMENDED (the anySource criterion is the DECIDED A6 test):
+   the §34.7/§34.8 resolveSameCompilationUnitUnique wrapper was
+   superseded by anySourceDeclaration — a whole-universe
+   simple-name existence scan. Grounds: strictly safer (every
+   abstention with a source-visible name retains), one criterion
+   instead of a wrapper re-running the match enumeration, and
+   the divergence cell (a binary superclass whose simple name
+   matches an unrelated source type retains where the wrapper
+   would clear) is the receipted over-abstention — pinned
+   Q17ai. The plan's wrapper text is superseded by this
+   amendment.
+2. The invisible-files hole (a name declared only in a
+   scanner-SKIPPED file — budget/parse failure — is invisible to
+   scanner.files(), so the exemption may clear): receipted with
+   the upstream health-gate argument (the supplier consult only
+   matters under a healthy binding walk; the row abstains when
+   the scan is unhealthy) and REGISTERED on #264 (the scan-
+   visibility rule wants the anySource criterion health-guarded
+   when the binding lane's health gates are ever relaxed).
+3. The review-B javac probes: `@interface A extends X` is
+   ALWAYS javac-rejected ("'extends' not allowed") — the fold-7
+   gate rejects @interface extends clauses (Q17ah-annot);
+   `record R() implements sealed I` is LEGAL (exit 0) — records
+   and enums are implicitly-final permitted subtypes, read as
+   modifier-present (Q17ad).
+4. The implementsNames slice is COMMENT-STRIPPED before masking
+   (the D3-T8 discipline; a commented name never feeds
+   typeNames — Q17ag).
+5. The same-file arm consults the superinterface admission for
+   PLAIN prefixes too (Q17af); the kind lane gains the
+   blank-package retention (A.4); the inherited arm's implements
+   retention stays fail-closed — the receipted asymmetry,
+   pinned (Q17aj).
+6. The cyclic-implements detection gap (a TRUE mutual extends/
+   implements cycle) stays the implements-clause residual family
+   (#264/FLPATH-5124) — Q17z's legal mutual-reference shape
+   pins the guard safety.
+7. D2 (undecidable-then-admit) was fixed by the OCR any/all
+   fold's ordering (sawUndecidable before anyAdmitted) — pinned
+   Q17ae; the review read the pre-OCR head.
+8. The F4 reason-switch (nested + in-literal escape carries the
+   unicode reason) holds by the fold-4 alignment — the parity
+   verified by both reviews at the current head.
+
 #### 34.8 The round-2 amendments (A18 — documentation folds)
 
 1. THE NESTED SAME-FILE PROBE PINS RETAIN (the spec-derived

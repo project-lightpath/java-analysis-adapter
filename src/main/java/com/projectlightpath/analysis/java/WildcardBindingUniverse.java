@@ -3092,18 +3092,24 @@ final class WildcardBindingUniverse {
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
       // The OCR synthesis fold (round 17, the same-file R17-4 gap):
       // the delegation's non-sealed-superclass branch checks only
-      // the permits clause — the round-18 R18-2 fold: a NON-SEALED
-      // prefix over an ordinary same-file superclass is legal when a
-      // SEALED direct SUPERINTERFACE admits it (JLS 8.1.1.2) — the
-      // superinterface consult decides; the sealed-superclass shapes
-      // stay with the full same-file machinery (the modifier rules
+      // the permits clause — the round-18 R18-2/B.1 fold: the
+      // superinterface consult runs for PLAIN prefixes too (the
+      // modifier requirement rejects them over a sealed
+      // superinterface — javac "sealed, non-sealed or final
+      // modifiers expected"); the sealed-superclass shapes stay
+      // with the full same-file machinery (the modifier rules
       // ride sealedPermitsOccurrence's own branches).
       if (!superclassIsSealed(commentStrippedPrefix(
-              resolved.file(), resolved.declarationStart()))
-          && declaresNonSealed(prefixType.file(),
-              prefixType.declarationStart())) {
-        return sealedSuperinterfaceAdmits(scanner, prefixType,
-            implementsNames(prefixType), inProgress);
+              resolved.file(), resolved.declarationStart()))) {
+        List<String> implementsNames = implementsNames(prefixType);
+        if (!implementsNames.isEmpty()) {
+          return sealedSuperinterfaceAdmits(scanner, prefixType,
+              implementsNames, inProgress);
+        }
+        // No implements clause: the R17-4 rule over the ordinary
+        // superclass (non-sealed rejects, plain clears).
+        return !declaresNonSealed(prefixType.file(),
+            prefixType.declarationStart());
       }
       return sealedPermitsOccurrence(scanner, prefixType.file(),
           prefixType.declaredName(), resolved, inProgress);
@@ -3157,9 +3163,13 @@ final class WildcardBindingUniverse {
    */
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    // The review-B B.3 fold: the slice is COMMENT-STRIPPED before
+    // masking (the D3-T8 discipline every sibling permits/sealed
+    // read carries — a commented name must never feed typeNames
+    // and flip a verdict in either direction).
     String header = SourceMetadataScanner.maskStringLiterals(
-        headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
+        SourceMetadataScanner.stripComments(headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart())));
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     if (implementsIndex < 0) {
       return List.of();
@@ -3184,6 +3194,39 @@ final class WildcardBindingUniverse {
     }
     return SourceMetadataScanner.typeNames(
         header.substring(implementsIndex + "implements".length(), end));
+  }
+
+  /**
+   * True when the declaration is a RECORD or ENUM kind (the
+   * review-B B.2 fold): both are implicitly final (JLS 8.10 /
+   * 8.9) and legal permitted subtypes without explicit modifiers.
+   * Reads the declaration HEADER at the keyword —
+   * {@code headerAtDeclaration} starts AT the keyword, so the
+   * leading token IS the kind (the round-12 lesson inverted: the
+   * prefix sees the modifiers but never the keyword).
+   */
+  static boolean declaresRecordOrEnum(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(file, declarationStart));
+    return header.startsWith("record ") || header.startsWith("enum ")
+        || header.startsWith("record\t") || header.startsWith("enum\t");
+  }
+
+  /**
+   * True when the declaration is an ANNOTATION type (@interface —
+   * the review-B B.4 fold, javac probe: "'extends' not allowed for
+   * @interfaces"): an @interface prefix with an extends clause is
+   * ALWAYS javac-rejected, and an @interface is never a valid
+   * permitted subtype ("subclass must extend sealed class").
+   * The header's leading token is the {@code @} — the prefix and
+   * the keyword both miss it.
+   */
+  static boolean isAnnotationType(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        headerAtDeclaration(file, declarationStart));
+    return header.startsWith("@interface");
   }
 
   /**
@@ -3214,7 +3257,13 @@ final class WildcardBindingUniverse {
       List<String> implementsNames,
       Set<String> inProgress) {
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
-        prefixType.file(), prefixType.declaredName());
+        prefixType.file(), prefixType.declaredName())
+        // The review-B B.2 fold (the javac probe, exit 0): records
+        // and enums are IMPLICITLY FINAL — legal permitted subtypes
+        // of a sealed supertype without any explicit modifier; the
+        // modifier requirement reads them as present.
+        || declaresRecordOrEnum(prefixType.file(),
+            prefixType.declarationStart());
     boolean sawUndecidable = false;
     boolean anyAdmitted = false;
     for (String name : implementsNames) {

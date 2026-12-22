@@ -2867,4 +2867,278 @@ final class WildcardOnDemandSupplierRungTest {
             + " is javac-rejected — the all-match consult retains,"
             + " never a PROVEN over the error-typed hierarchy");
   }
+
+  /**
+   * Q17ad (pin, the review-B B.2 + javac probe exit 0): a RECORD
+   * implementing a sealed interface that permits it — implicitly
+   * final, LEGAL Java; the modifier requirement reads records as
+   * modifier-present and the consult clears.
+   */
+  @Test
+  void recordImplementingSealedInterfaceClears() throws IOException {
+    Path root = root("q17ad-record-implements-sealed");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits p.R {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public record R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17ad-record-implements-sealed", root).verdict(),
+        "a record is implicitly final — a legal permitted subtype;"
+            + " the modifier requirement reads it present and the"
+            + " consult clears");
+  }
+
+  /**
+   * Q17ae (pin, the review-B D2 shape — undecidable-then-admit): a
+   * non-sealed prefix implementing an ADMITTING sealed interface
+   * beside an UNRESOLVABLE one — javac rejects the CU (cannot find
+   * symbol); the sawUndecidable check retains even after an
+   * admission. (Verified fixed by the any/all fold's ordering.)
+   */
+  @Test
+  void undecidableSuperinterfaceBesideAdmittingRetains()
+      throws IOException {
+    Path root = root("q17ae-undecidable-beside-admitting");
+    write(root, "other/Good.java",
+        "package other;\n"
+            + "public sealed interface Good permits p.Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Good;\n"
+            + "public non-sealed class Child implements Good, Missing {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17ae-undecidable-beside-admitting", root).verdict(),
+        "an unresolvable superinterface beside an admitting one —"
+            + " javac rejects the CU; the consult retains");
+  }
+
+  /**
+   * Q17af (pin, the review-B B.1 shape): a PLAIN same-file prefix
+   * extending an ordinary same-file superclass while implementing
+   * a sealed interface that permits it — javac rejects (the
+   * modifier requirement); the same-file arm consults for PLAIN
+   * prefixes too and retains.
+   */
+  @Test
+  void sameFilePlainSealedSuperinterfaceRetains() throws IOException {
+    Path root = root("q17af-samefile-plain-sealed");
+    write(root, "p/Both.java",
+        "package p;\n"
+            + "public class Ordinary {\n"
+            + "}\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public class PlainChild extends Ordinary implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/GoodChild.java",
+        "package p;\n"
+            + "public non-sealed class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.PlainChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17af-samefile-plain-sealed", root).verdict(),
+        "a plain same-file prefix implementing a sealed interface"
+            + " is javac-rejected — the same-file consult retains");
+  }
+
+  /**
+   * Q17ag (pin, the review-B B.3 shape — the comment-fabrication
+   * guard): a COMMENTED implements name beside the real one —
+   * `implements /* SealedI *&#47; Ordinary` — the comment-stripped
+   * slice never feeds the consult; the ordinary-only shape keeps
+   * the plain-clear/non-sealed-retain semantics.
+   */
+  @Test
+  void commentedImplementsNameNeverFeedsTheConsult()
+      throws IOException {
+    Path root = root("q17ag-commented-implements");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements /* I */ Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17ag-commented-implements", root).verdict(),
+        "the commented name is stripped — the ordinary-only"
+            + " implements keeps the plain clear");
+  }
+
+  /**
+   * Q17ah (pin, the fold-7 family): the interface multi-name
+   * allowance — an INTERFACE prefix extending multiple interfaces
+   * (legal Java, JLS 9.1.3) supplies the member Path (SHADOWED);
+   * a CLASS prefix's multi-name clause retains (the jakarta
+   * wildcard wins, PROVEN — the contrast proves the consult
+   * rejected the TYPE answer); an @interface prefix with ANY
+   * extends clause retains (the javac probe: 'extends' not
+   * allowed). The imports name the PATH member — the kind
+   * consult's binding-observable.
+   */
+  @Test
+  void multiNameExtendsKindsAdjudicate() throws IOException {
+    Path ifaceRoot = root("q17ah-iface-multiname");
+    write(ifaceRoot, "p/Kinds.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n"
+            + "public interface J {\n"
+            + "}\n"
+            + "public interface Holder extends I, J {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(ifaceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17ah-iface-multiname", ifaceRoot).verdict(),
+        "an interface prefix's multi-name extends is legal — the"
+            + " per-name gates clear and the member Path binds");
+
+    Path classRoot = root("q17ah-class-multiname");
+    write(classRoot, "p/Kinds.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n"
+            + "public interface J {\n"
+            + "}\n"
+            + "public class Holder extends Base, J {\n"
+            + "  public static @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(classRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication classAdjudication =
+        seam("q17ah-class-multiname", classRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        classAdjudication.verdict(),
+        "a class prefix's multi-name extends is javac-rejected —"
+            + " the consult retains (the supplier reason rides)");
+    Assertions.assertTrue(
+        classAdjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("static_")),
+        "the retained kind consult records the reason: "
+            + classAdjudication.reasons());
+
+    Path annotRoot = root("q17ah-annot-extends");
+    write(annotRoot, "p/Kinds.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n"
+            + "public @interface Holder extends I {\n"
+            + "  public static class Head {\n"
+            + "  }\n"
+            + "}\n");
+    write(annotRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Head;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17ah-annot-extends", annotRoot).verdict(),
+        "an @interface prefix with an extends clause is javac-"
+            + "rejected — the consult retains and NO member-type"
+            + " supplier mints over the error-typed declaration"
+            + " (the jakarta wildcard wins)");
+  }
+
+  /**
+   * Q17ai (pin, the D1 divergence cell): a BINARY superclass whose
+   * simple name matches an unrelated SOURCE type in another
+   * package — the anySource criterion retains (the §34.9-
+   * receipted over-abstention: the wrapper would clear; the
+   * anySource scan is the decided criterion, the safe direction).
+   */
+  @Test
+  void binarySuperclassWithSourceNamesakeRetains() throws IOException {
+    Path root = root("q17ai-binary-namesake");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends q.Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17ai-binary-namesake", root).verdict(),
+        "a binary superclass whose simple name matches an"
+            + " unrelated source type — the anySource criterion"
+            + " retains (the receipted over-abstention)");
+  }
+
+  /**
+   * Q17aj (pin, the review-B B.8 — the inherited-arm asymmetry):
+   * the INHERITED arm retains unconditionally on an implements
+   * clause — the member-free legal non-sealed+sealed-superinterface
+   * shape that the direct arm clears stays UNKNOWN here (the
+   * receipted asymmetry, PLAN-321 §34.9).
+   */
+  @Test
+  void inheritedArmImplementsAsymmetryRetains() throws IOException {
+    Path root = root("q17aj-inherited-asymmetry");
+    write(root, "other/Good.java",
+        "package other;\n"
+            + "public sealed interface Good permits p.Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Good;\n"
+            + "public non-sealed class Child implements Good {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17aj-inherited-asymmetry", root).verdict(),
+        "the inherited arm's implements retention — the"
+            + " receipted asymmetry: the member-free legal shape"
+            + " stays UNKNOWN on this arm while the direct arm"
+            + " clears");
+  }
 }

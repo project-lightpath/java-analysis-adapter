@@ -211,6 +211,15 @@ final class WildcardBindingSuppliers {
     // declaration).
     ExtendsClauseParse clause = parseExtendsClause(prefixType);
     if (!clause.hasExtends()) {
+      // The review-B A.4 fold: the blank-package retention rides
+      // the KIND lane too — a single-static import of an
+      // unnamed-package type (import static Outer.Inner.CONST)
+      // is javac-invalid (JLS 7.5.1/7.5.3); the kind consult
+      // answers UNKNOWN, never a TYPE mint over the invalid
+      // import line.
+      if (prefixType.file().packageName().isBlank()) {
+        return KindDecision.of(StaticImportKind.UNKNOWN);
+      }
       // The round-17 A3(ii)/R17-4 fold: non-sealed with no extends
       // clause fails closed (UNKNOWN), never a NON_TYPE clear; the
       // plain and implements-only shapes are unchanged.
@@ -1784,12 +1793,13 @@ final class WildcardBindingSuppliers {
     // declaration).
     ExtendsClauseParse clause = parseExtendsClause(prefixType);
     if (!clause.hasExtends()) {
-      // The round-17 A3(ii)/R17-4 fold (thread 5011238098): the
-      // modifier check runs even past the extendsIndex < 0 clear —
-      // a non-sealed declaration with NO extends clause (and an
-      // unconsultable implements-only shape, the documented
-      // residual) fails closed; the plain no-extends clear is
-      // unchanged (the control cell).
+      // The round-17 A3(ii)/R17-4 fold (thread 5011238098), as
+      // amended by the round-18 R18-2 reviews: a non-sealed
+      // declaration with NO extends clause fails closed; the
+      // implements-only shape is CONSULTABLE on the direct arm
+      // now (the sealed-superinterface admission), and the
+      // INHERITED arm's implements retention stays fail-closed —
+      // the receipted asymmetry (PLAN-321 §34.9).
       return clause.implementsClause()
           || WildcardBindingUniverse.declaresNonSealed(
               prefixType.file(), prefixType.declarationStart());
@@ -1918,13 +1928,15 @@ final class WildcardBindingSuppliers {
    * resolves the prefix's single extends name and runs the shared
    * hierarchy gates; a failed gate RETAINS the supplier (the
    * reason rides, never a PROVEN over the error-typed hierarchy).
-   * The A6 exemption (§33.11): a source-UNRESOLVABLE superclass
-   * (binary/classpath — {@code extends Thread}) keeps the
-   * pre-fix clear — no mass abstention over the common legal
-   * shape; the sealed-binary residual is receipted on #264. The
-   * {@code extendsIndex < 0} shape runs the A3(ii) modifier check
-   * even without an edge — a {@code non-sealed} declaration with
-   * no extends clause fails closed.
+   * The round-18 R18-3/R18-5 folds: the A6 exemption fires ONLY
+    * when NO source declaration of the name exists anywhere (the
+    * anySource criterion — extends Thread exempts; a same-CU rung
+    * reject, namesake duplicate, or any source-visible name
+    * retains), and an INTERFACE prefix's multi-name extends clause
+    * validates PER NAME (a CLASS prefix's multi-name clause
+    * retains, as does ANY extends clause on an @interface).
+    * The extendsIndex < 0 shape consults the sealed-superinterface
+    * admission (the R18-2 fold) before the A3(ii) modifier check.
    */
   private static boolean directMemberEdgeValid(
       SourceMetadataScanner scanner,
@@ -1952,6 +1964,14 @@ final class WildcardBindingSuppliers {
       // The fresh-eyes round-17 finding 3: the unparseable clause
       // RETAINS (fail-closed), matching the inherited arm's
       // discipline — never a clear over an unreadable hierarchy.
+      return false;
+    }
+    if (WildcardBindingUniverse.isAnnotationType(
+            prefixType.file(), prefixType.declarationStart())) {
+      // The review-B B.4 fold (the javac probe: "'extends' not
+      // allowed for @interfaces"): an @interface prefix with ANY
+      // extends clause is javac-rejected — the supplier retains,
+      // never a DEFINITE over the error-typed declaration.
       return false;
     }
     if (!clause.singleName()) {
