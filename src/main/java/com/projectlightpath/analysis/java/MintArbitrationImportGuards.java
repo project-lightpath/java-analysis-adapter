@@ -144,6 +144,21 @@ final class MintArbitrationImportGuards {
         return null;
       }
 
+      if (after < source.length() && source.charAt(after) == '*') {
+        // CodeRabbit round 7 (thread 5009133107): the ON-DEMAND
+        // wildcard tail — {@code import static x.Inject.} newline
+        // {@code *;} is the legal dot-split spelling of the
+        // static-on-demand form (k202b's shape); consume the star and
+        // its terminating semicolon (a star with no semicolon is
+        // malformed — the body falls to the relevance check).
+        after++;
+        after = skipAsciiWhitespace(source, after);
+        if (after < source.length() && source.charAt(after) == ';') {
+          return null;
+        }
+        return body.toString();
+      }
+
       if (after < source.length() && source.charAt(after) == '.') {
         // A DOT always continues the qualified name (a dot never
         // starts a statement) - including the post-segment form
@@ -155,20 +170,29 @@ final class MintArbitrationImportGuards {
       if (after < source.length()
           && body.charAt(body.length() - 1) == '.'
           && Character.isJavaIdentifierStart(source.codePointAt(after))) {
-        // CodeRabbit round 6 (thread 5005645123): supplementary-plane
-        // identifiers are surrogate PAIRS — the char-level checks
-        // return false for the high surrogate and stop the join
-        // mid-identifier; read CODE POINTS and advance by charCount.
-        while (after < source.length()
-            && Character.isJavaIdentifierPart(source.codePointAt(after))) {
-          int codePoint = source.codePointAt(after);
-          body.appendCodePoint(codePoint);
-          after += Character.charCount(codePoint);
-        }
+        after = appendIdentifierCodePoints(source, body, after);
         continue;
       }
       return body.toString();
     }
+  }
+
+  /**
+   * Appends the identifier chunk starting at the given index to the
+   * body, CODE-POINT wise (CodeRabbit round 6, thread 5005645123):
+   * supplementary-plane identifiers are surrogate PAIRS — the
+   * char-level checks return false for the high surrogate and would
+   * stop the join mid-identifier. Returns the index after the chunk.
+   */
+  private static int appendIdentifierCodePoints(
+      String source, StringBuilder body, int index) {
+    while (index < source.length()
+        && Character.isJavaIdentifierPart(source.codePointAt(index))) {
+      int codePoint = source.codePointAt(index);
+      body.appendCodePoint(codePoint);
+      index += Character.charCount(codePoint);
+    }
+    return index;
   }
 
   /**

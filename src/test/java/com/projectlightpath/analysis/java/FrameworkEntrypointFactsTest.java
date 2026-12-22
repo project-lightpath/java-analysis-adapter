@@ -20774,7 +20774,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "p/Holder/SomeFile.java", """
         package p.Holder;
         public class SomeFile { }
-        \u0040interface Inject { }
+        public \u0040interface Inject { }
         """);
     write(root, "q/Inert/Other.java", """
         package q.Inert;

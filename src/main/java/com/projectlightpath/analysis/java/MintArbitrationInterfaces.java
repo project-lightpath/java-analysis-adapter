@@ -1,0 +1,187 @@
+package com.projectlightpath.analysis.java;
+
+/**
+ * The mint arbiter's DIRECT-SUPERINTERFACE arm with its clause
+ * parsing, extracted from {@link MintArbitrationHolders} as a
+ * PMD-forced placement change (PR #370 round-7 gates: the GodClass
+ * metric's WMC threshold; behavior identical, receipted in the commit
+ * message per the AGENTS placement rule).
+ *
+ * <p>The family answers whether a DIRECT superinterface of the holder
+ * (JLS 8.1.5) declares an accessible static member type the import
+ * binds: the implements-clause parse (TYPE_USE annotation stripping,
+ * the permits-aware clause end), the same-CU top-level resolution
+ * (the secondary-interface shape), the fail-closed unknowns
+ * (unresolvable or classpath-resolved-but-out-of-scan interfaces
+ * veto), and the member check shared with the inherited arms.
+ */
+final class MintArbitrationInterfaces {
+
+  private MintArbitrationInterfaces() {}
+
+/**
+   * CodeRabbit round 5 (thread 5005062225): whether a DIRECT
+   * SUPERINTERFACE of the holder declares an ACCESSIBLE STATIC member
+   * type of the simple name that a single-static import binds (JLS
+   * 8.1.5 — member types are inherited from implemented interfaces;
+   * interface members are implicitly public static, JLS §9). DIRECT
+   * clauses only, one level — the AGENTS-documented house residual
+   * (multi-level chains, the clause tail after the first name)
+   * stands; an UNRESOLVABLE interface contributes nothing (the
+   * open-world residual, same class as the extends arm's).
+   */
+  static boolean directSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(holderFile, holder));
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    if (implementsIndex < 0) {
+      return false;
+    }
+    int from = implementsIndex + "implements".length();
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
+    int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    for (String rawSpelling : SourceMetadataScanner.typeNames(
+        header.substring(from, end))) {
+      // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
+      // on the interface (implements @Tag Markers) stays in the clause
+      // spelling and resolves to nothing — strip leading annotations
+      // (qualified names, balanced argument parentheses) first.
+      String spelling = stripLeadingTypeAnnotations(rawSpelling);
+      if (spelling.isEmpty()) {
+        continue;
+      }
+      // CodeRabbit round 7 (thread 5009133079): the holder's OWN
+      // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
+      // delegated resolver's same-package arm sees only primary type
+      // names, so a SECONDARY top-level interface in the holder's
+      // file would otherwise never resolve. A same-unit hit carries
+      // full member knowledge: the member check runs directly in the
+      // holder's file.
+      java.util.Optional<String> sameUnit =
+          sameCompilationUnitTopLevelName(holderFile, spelling);
+      if (sameUnit.isPresent()) {
+        String unitTypeName = sameUnit.orElseThrow();
+        if (MintArbitrationHolders.inheritedMemberDeclarationBinds(
+                scanner, requestingFile, holderFile, unitTypeName, simpleName)) {
+          return true;
+        }
+        continue;
+      }
+      java.util.Optional<String> interfaceTypeName =
+          scanner.resolveReferenceType(spelling, holderFile);
+      if (interfaceTypeName.isEmpty()) {
+        // CodeRabbit round 7 (thread 5009133079): an UNRESOLVABLE
+        // direct superinterface leaves the holder's inherited member
+        // types UNKNOWN — fail-closed: the wildcard admit declines
+        // (the unresolved-holder veto precedent). Receipted
+        // over-decline: the common implements-Serializable shape
+        // declines too — decline-direction, same class.
+        return true;
+      }
+      String typeName = interfaceTypeName.orElseThrow();
+      // Round 7 follow-through: the delegated resolver can succeed
+      // against the CLASSPATH (java.io.Serializable) while the
+      // selectedTypeFile walk sees only scanned files — a resolved
+      // but OUT-OF-SCAN interface still leaves the inherited members
+      // unknown: fail-closed veto (the same receipted over-decline).
+      java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
+          InheritedSuperclassResolution.selectedTypeFile(scanner, typeName);
+      if (interfaceFile.isEmpty()) {
+        return true;
+      }
+      if (MintArbitrationHolders.inheritedMemberDeclarationBinds(
+              scanner, requestingFile, interfaceFile.orElseThrow(),
+              typeName, simpleName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+/**
+   * The holder's OWN compilation unit's TOP-LEVEL type of the given
+   * simple spelling (CodeRabbit round 7, thread 5009133079): any
+   * position in the file — the SECONDARY top-level interface the
+   * delegated resolver's primary-name arms cannot see. Top-level is
+   * {@code enclosingType == null}; the qualified name is the package
+   * plus the simple name.
+   */
+  static java.util.Optional<String> sameCompilationUnitTopLevelName(
+      SourceMetadataScannerState.SourceFile holderFile, String spelling) {
+    if (spelling.indexOf('.') >= 0) {
+      // A qualified spelling targets another compilation unit.
+      return java.util.Optional.empty();
+    }
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(holderFile)) {
+      if (spelling.equals(type.name())
+          && SourceMetadataScanner.enclosingType(holderFile, type) == null) {
+        return java.util.Optional.of(
+            holderFile.packageName().isBlank()
+                ? spelling
+                : holderFile.packageName() + "." + spelling);
+      }
+    }
+    return java.util.Optional.empty();
+  }
+
+/**
+   * Strips LEADING TYPE_USE annotations from one clause spelling
+   * (CodeRabbit round 6, thread 5005511704): the annotation grammar
+   * is a qualified name with optional balanced-parenthesis arguments
+   * ({@code @Tag}, {@code @a.b.Tag}, {@code @Tag(x = 1)}), possibly
+   * repeated, followed by whitespace. Token-level arithmetic on the
+   * already-masked clause text — the typeNames clause parse is
+   * already textual, and the residual (an annotation argument
+   * containing an unbalanced paren inside a masked literal) cannot
+   * survive the mask.
+   */
+  private static String stripLeadingTypeAnnotations(String spelling) {
+    String text = spelling.strip();
+    while (text.startsWith("@")) {
+      int index = 1;
+      while (index < text.length()
+          && Character.isJavaIdentifierPart(text.codePointAt(index))) {
+        index += Character.charCount(text.codePointAt(index));
+      }
+      while (index < text.length() && text.charAt(index) == '.') {
+        index++;
+        while (index < text.length()
+            && Character.isJavaIdentifierPart(text.codePointAt(index))) {
+          index += Character.charCount(text.codePointAt(index));
+        }
+      }
+      if (index < text.length() && text.charAt(index) == '(') {
+        index = consumeBalancedParentheses(text, index);
+      }
+      text = text.substring(index).strip();
+    }
+    return text;
+  }
+
+/**
+   * Consumes one balanced-parenthesis argument list from the clause
+   * text starting at the opening paren, returning the index AFTER the
+   * matching close (or the text end — a malformed annotation on a
+   * non-compiling file consumes the rest, fail-closed for the strip).
+   */
+  private static int consumeBalancedParentheses(String text, int index) {
+    int depth = 0;
+    do {
+      if (text.charAt(index) == '(') {
+        depth++;
+      } else if (text.charAt(index) == ')') {
+        depth--;
+      }
+      index++;
+    } while (index < text.length() && depth > 0);
+    return index;
+  }
+
+}

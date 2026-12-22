@@ -1,0 +1,164 @@
+package com.projectlightpath.analysis.java;
+
+/**
+ * The mint arbiter's HOLDER-RESOLUTION arms, extracted from
+ * {@link MintArbitration} as a PMD-forced placement change (PR #370
+ * round-7 gates: MintArbitration crossed the GodClass metric —
+ * WMC/ATFD/TCC; the holder/member-type family is a cohesive unit and
+ * moves VERBATIM, behavior identical, receipted in the commit message
+ * per the AGENTS placement rule).
+ *
+ * <p>The family answers ONE question: what IN-SCAN member type can a
+ * single-static import from a given holder actually BIND — the
+ * own-member loop with hiding (JLS 8.1), the single-level inherited
+ * arm with the declaration-level staticness/accessibility recheck,
+ * and the direct-superinterface arm with same-CU resolution and
+ * fail-closed unknowns.
+ */
+final class MintArbitrationHolders {
+
+  private MintArbitrationHolders() {}
+
+/**
+   * True when the holder's file declares — or INHERITS — a member TYPE
+   * of the simple name that a single-static import from the REQUESTING
+   * compilation unit can bind (#340 CR1, threads 4980952594/4980952609):
+   * <ul>
+   * <li>OWN declarations: the matched member type must be ACCESSIBLE
+   *     from the requesting unit (public — explicit, or implicit when
+   *     immediately owned by an interface, JLS §9 — or
+   *     package-private/protected within the same package, JLS 6.6.1)
+   *     and STATIC (declared static, a nested interface — annotation
+   *     interfaces included — or interface-owned, all implicitly
+   *     static, JLS §9). A private or non-static class-owned member
+   *     annotation is INACCESSIBLE to the import —
+   *     the import binds the accessible FIELD instead and never
+   *     vetoes.
+   * <li>INHERITED member types: the #301 D5 machinery
+   *     ({@link InheritedMemberNames#inheritedMemberTypeNames}) — a
+   *     holder extending a parent that declares the type resolves the
+   *     importable type and vetoes; deeper chains are the documented
+   *     house residual. An accessible FIELD-only import (no type
+   *     member, own or inherited) stays non-shadowing (JLS 6.5.2).
+   * </ul>
+   */
+  static boolean holderMemberTypeCanBind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      String holder, String simpleName) {
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (!candidate.typeName().equals(holder)) {
+        continue;
+      }
+      boolean ownMemberTypeSeen = false;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        if (!simpleName.equals(type.name())
+            || !(holder + "$" + simpleName)
+                .equals(scanner.typeContaining(candidate, type.start()))) {
+          continue;
+        }
+        ownMemberTypeSeen = true;
+        if (MintArbitrationSuppliers.staticImportableMemberType(
+            requestingFile, candidate, type)) {
+          return true;
+        }
+      }
+      // #340 CR1 (thread 4980952594): the inherited arm — a resolved
+      // holder inheriting the member type from its (single-level)
+      // superclass binds the import the same way. CodeRabbit round 1
+      // (thread 500151624689): the memoized NAME-SET consult is the
+      // cheap gate, but a single-static import binds only ACCESSIBLE
+      // STATIC members — the inherited DECLARATION is re-checked
+      // (inheritedMemberTypeBindsFromHolder): a non-static inherited
+      // member type or a protected one inaccessible from the
+      // requesting unit binds nothing, so the wildcard admit stands;
+      // public inherited annotation types (implicitly static, k349)
+      // keep vetoing. CodeRabbit round 5 (thread 5004921034): the
+      // holder's OWN member type of the name HIDES the inherited one
+      // (JLS 8.1) — an own declaration seen above (bindable or not)
+      // makes the own result FINAL; the inherited arm is not
+      // consulted past it. CodeRabbit round 5 (thread 5005062225):
+      // DIRECT SUPERINTERFACES bind the same way (JLS 8.1.5 — member
+      // types are inherited from implemented interfaces; interface
+      // members are implicitly public static) — the extends-only
+      // name-set gate cannot see them, so the superinterface arm
+      // runs independently (single-level, direct clauses only — the
+      // AGENTS-documented house residual for deeper chains).
+      if (ownMemberTypeSeen) {
+        return false;
+      }
+      if (InheritedMemberNames.inheritedMemberTypeNames(
+              scanner, candidate, holder, true).contains(simpleName)
+          && inheritedMemberTypeBindsFromHolder(
+              scanner, requestingFile, candidate, holder, simpleName)) {
+        return true;
+      }
+      return MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
+          scanner, requestingFile, candidate, holder, simpleName);
+    }
+    return false;
+  }
+
+/**
+   * CodeRabbit round 1 (thread 500151624689): whether the holder's
+   * INHERITED member type of the simple name is an ACCESSIBLE STATIC
+   * member from the requesting unit — the declaration-level recheck
+   * the memoized name-set walk cannot do (it returns NAMES only,
+   * including non-static and protected members a single-static import
+   * can never bind). The single-level superclass resolution follows
+   * the shared {@code extendedSuperclass}/{@code selectedTypeFile}
+   * machinery (the drift rule); the member check is the SAME
+   * {@link #staticImportableMemberType} the holder's OWN member types
+   * consult. The single-level walk keeps the documented house
+   * residual (multi-level superclass chains, PLAN-302).
+   */
+  private static boolean inheritedMemberTypeBindsFromHolder(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName) {
+    return InheritedSuperclassResolution.extendedSuperclass(
+            scanner, holderFile, holder)
+        .flatMap(superTypeName -> InheritedSuperclassResolution
+            .selectedTypeFile(scanner, superTypeName)
+            .filter(superFile -> inheritedMemberDeclarationBinds(
+                scanner, requestingFile, superFile, superTypeName, simpleName)))
+        .isPresent();
+  }
+
+/**
+   * Whether the superclass's IMMEDIATELY-OWNED member type of the
+   * simple name passes the static-importable check (the same
+   * member-owner arithmetic the shared {@code
+   * levelInheritedMemberNames} walk applies).
+   */
+  static boolean inheritedMemberDeclarationBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile superFile,
+      String superTypeName, String simpleName) {
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(superFile)) {
+      if (simpleName.equals(member.name())
+          && (superTypeName + "$" + simpleName).equals(
+              scanner.typeContaining(superFile, member.start()))
+          && MintArbitrationSuppliers.staticImportableMemberType(requestingFile, superFile, member)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+
+
+
+
+/** True when a scanned file's top-level type IS the holder. */
+  static boolean typeResolvesInScan(
+      SourceMetadataScanner scanner, String holder) {
+    return scanner.files().stream()
+        .anyMatch(candidate -> candidate.typeName().equals(holder));
+  }
+
+}
