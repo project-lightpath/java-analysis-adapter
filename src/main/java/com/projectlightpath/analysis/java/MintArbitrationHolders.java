@@ -47,6 +47,15 @@ final class MintArbitrationHolders {
       SourceMetadataScannerState.SourceFile requestingFile,
       String holder, String simpleName) {
     for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      // OCR round 2 (findings 7+8): COMPACT units are skipped like
+      // every sibling resolution arm (the selectedTypeFile CR2-4/#266
+      // receipt) — the implicit class's file-derived name is not
+      // source-referenceable (probe P16), so it can never be the
+      // import's holder; matching it would kill the fail-closed
+      // unresolved-holder veto.
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
       if (!candidate.typeName().equals(holder)) {
         continue;
       }
@@ -157,8 +166,12 @@ final class MintArbitrationHolders {
 /** True when a scanned file's top-level type IS the holder. */
   static boolean typeResolvesInScan(
       SourceMetadataScanner scanner, String holder) {
+    // OCR round 2 (findings 7+8): compact units' implicit names are
+    // never resolvable holders (not source-referenceable, P16).
     return scanner.files().stream()
-        .anyMatch(candidate -> candidate.typeName().equals(holder));
+        .anyMatch(candidate -> !CompactSourceFileDetection
+                .isCompactUnit(scanner.context, candidate)
+            && candidate.typeName().equals(holder));
   }
 
 }

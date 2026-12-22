@@ -115,6 +115,16 @@ final class MintArbitration {
    * captured with the comment blanked to spaces and vetoes like the
    * compact form (k367 pins the decline).
    */
+  /**
+   * The loose TERMINATED import-line matcher (OCR round 2, finding 2:
+   * hoisted to a precompiled constant like its SINGLE_STATIC_IMPORT
+   * sibling — the per-call recompile repeated for every declined
+   * candidate consult).
+   */
+  private static final java.util.regex.Pattern LOOSE_TERMINATED_IMPORT =
+      java.util.regex.Pattern.compile(
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^;]*);");
+
   private static final java.util.regex.Pattern SINGLE_STATIC_IMPORT =
       java.util.regex.Pattern.compile(
           // #340 CR3 (thread 4981861849, both sub-findings): the forward
@@ -326,11 +336,16 @@ final class MintArbitration {
     // (d) the same-package namesake in another SCANNED CU (the walk
     // includes the requesting CU's own top-level type — already
     // declined by (b); compact units are missed vacuously, k225).
-    if (!scanner.samePackageTypeCandidates(simpleName, file).isEmpty()) {
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "samePackage",
+        () -> !scanner.samePackageTypeCandidates(simpleName, file).isEmpty())) {
       return false;
     }
-    // (e) the single-static TYPE-form import.
-    if (staticImportShadowsSimpleName(scanner, file, simpleName)) {
+    // (e) the single-static TYPE-form import (file-scoped — the
+    // whole-file matcher pass is memoized under (file, simpleName)).
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "staticImport",
+        () -> staticImportShadowsSimpleName(scanner, file, simpleName))) {
       return false;
     }
     // (g) the COMPETING WILDCARD SUPPLIER (CodeRabbit round 1, thread
@@ -358,13 +373,13 @@ final class MintArbitration {
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
     // line vetoes).
-    if (unparsedImportMentions(file, simpleName)) {
+    if (unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
     // The unicode-escape fail-closed (the class javadoc's drop): a
     // requesting file whose raw source carries an eligible escape has
     // unmatchable-raw import lines — decline the whole wildcard path.
-    return !MintArbitrationImportGuards.unicodeEscapePresent(file);
+    return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 
   /**
@@ -483,6 +498,17 @@ final class MintArbitration {
    * line contains it, decline-direction fail-closed).
    */
   static boolean unparsedImportMentions(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // OCR round 2 (finding 1): the whole-file pass is file-scoped —
+    // memoized under (file, simpleName), shared across every
+    // annotation-block consult.
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "unparsed",
+        () -> unparsedImportMentionsUncached(file, simpleName));
+  }
+
+  private static boolean unparsedImportMentionsUncached(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     String source = SourceMetadataScannerFileExtracts.of(file)
         .literalMaskedSource();
@@ -495,9 +521,7 @@ final class MintArbitration {
       statics.add(SourceMetadataScannerState.normalizeAnnotationText(
           staticMatcher.group(1)));
     }
-    java.util.regex.Matcher lines = java.util.regex.Pattern
-        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^;]*);")
-        .matcher(source);
+    java.util.regex.Matcher lines = LOOSE_TERMINATED_IMPORT.matcher(source);
     while (lines.find()) {
       String body = SourceMetadataScannerState.normalizeAnnotationText(
           lines.group(1));
@@ -518,18 +542,5 @@ final class MintArbitration {
         source, simpleName);
   }
 
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
   private MintArbitration() {}
 }

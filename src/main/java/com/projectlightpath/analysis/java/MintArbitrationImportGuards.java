@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.Map;
+
 /**
  * The mint arbiter's IMPORT-LINE FAIL-CLOSED guards, extracted from
  * {@link MintArbitration} as a PMD-forced placement change (PR #370
@@ -19,6 +21,41 @@ final class MintArbitrationImportGuards {
   private MintArbitrationImportGuards() {}
 
   /**
+   * The per-scanner FILE-SCOPED conjunct memo (OCR round 2, finding
+   * 1): most of the arbiter's arms depend only on
+   * (file, simpleName) — the whole-file passes re-ran per annotation
+   * block — so their verdicts are memoized under that key (the
+   * scanner-keyed WeakHashMap precedent; no re-entry — the guarded
+   * computations never consult the memo). The block/owner-keyed
+   * admit memo in MintArbitration stays for the masked-view arms.
+   */
+  private static final Map<SourceMetadataScanner,
+      Map<FileConjunctKey, Boolean>> FILE_SCOPED_MEMO =
+          java.util.Collections.synchronizedMap(
+              new java.util.WeakHashMap<>());
+
+  /** The file-scoped memo key: file identity, simple name, conjunct. */
+  private record FileConjunctKey(
+      java.nio.file.Path file, String name, String conjunct) {}
+
+  /**
+   * Consults one file-scoped conjunct through the memo — the verdict
+   * supplier runs at most once per (scanner, file, name, conjunct).
+   */
+  static boolean fileScoped(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, String conjunct,
+      java.util.function.BooleanSupplier verdict) {
+    Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
+        scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
+    return byScanner.computeIfAbsent(
+        new FileConjunctKey(
+            file.path().toAbsolutePath().normalize(), simpleName, conjunct),
+        ignored -> verdict.getAsBoolean());
+  }
+
+  /**
    * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
    * (e)): TRUE when the RAW source contains an eligible JLS 3.3
    * unicode escape — a backslash run of ODD length whose last
@@ -32,6 +69,13 @@ final class MintArbitrationImportGuards {
    * runs, multi-{@code u}, truncated and empty digit runs.
    */
   static boolean unicodeEscapePresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return fileScoped(scanner, file, "", "escape",
+        () -> unicodeEscapePresentUncached(file));
+  }
+
+  private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
     String source = file.source();
     // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
@@ -73,6 +117,18 @@ final class MintArbitrationImportGuards {
   }
 
   /**
+   * The line-bounded UNTERMINATED import matcher (OCR round 2,
+   * finding 3: hoisted to a precompiled constant like its siblings).
+   * CodeRabbit round 5 (thread 5005062208): CR is a Java line
+   * terminator (JLS 3.4) and the masked source keeps it — a CR-only
+   * file's body must stop at CR exactly like LF, or the next line's
+   * semicolon masquerades as the terminator.
+   */
+  private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
+      java.util.regex.Pattern.compile(
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\r\\n;]*[^\\s;\\n])");
+
+  /**
    * CodeRabbit round 1 (thread 5001512352): the UNTERMINATED-relevant
    * pass — a {@code ;}-less import line is invisible to every bounded
    * parser, and the loose terminated matcher swallows it into the NEXT
@@ -100,13 +156,7 @@ final class MintArbitrationImportGuards {
    */
   static boolean unterminatedRelevantImportPresent(
       String source, String simpleName) {
-    java.util.regex.Matcher lines = java.util.regex.Pattern
-        // CodeRabbit round 5 (thread 5005062208): CR is a Java line
-        // terminator (JLS 3.4) and the masked source keeps it — a
-        // CR-only file's body must stop at CR exactly like LF, or
-        // the next line's semicolon masquerades as the terminator.
-        .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\r\\n;]*[^\\s;\\n])")
-        .matcher(source);
+    java.util.regex.Matcher lines = UNTERMINATED_IMPORT_LINE.matcher(source);
     while (lines.find()) {
       String body = unterminatedBodyOf(source, lines);
       if (body == null) {

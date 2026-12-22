@@ -81,6 +81,14 @@ final class MintArbitrationSuppliers {
         continue;
       }
       for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+        // OCR round 2 (finding 6): compact units are skipped
+        // defensively (their members are never package-level types)
+        // — UNREACHABLE via a legal import today (a compact unit is
+        // unnamed-package only, and no import names the unnamed
+        // package), receipted in the thread reply.
+        if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+          continue;
+        }
         // CodeRabbit round 7 (thread 5009133096): no primary-name
         // pre-filter — publicTopLevelNamesakePresent scans EVERY
         // top-level type of the file (a SECONDARY top-level type in
