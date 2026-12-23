@@ -148,8 +148,11 @@ final class InheritedSuperclassResolution {
   /**
    * One level's inherited member-type names, fail-open on unresolvable
    * (#301: package-private for {@link InheritedMemberNames} — the PMD
-   * GodClass placement extraction, behavior-identical widening; the
-   * body is the former private addLevelMemberNames, moved verbatim).
+   * GodClass placement extraction, behavior-identical widening).
+   * CodeRabbit round 14 (thread 5026446848): the superclass's DOTTED
+   * resolved spelling carries the matched declaration RENDERING into
+   * the member-owner comparison (the \$-joined identity the scan
+   * renders), not the dotted name.
    */
   static void levelInheritedMemberNames(
       SourceMetadataScanner scanner,

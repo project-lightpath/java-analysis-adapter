@@ -290,7 +290,11 @@ final class MintArbitrationInterfaces {
    * level by JLS 6.3 and is NOT seen here — the consult then falls
    * through to the top-level lookup, the false-ADMIT direction; a
    * follow-up candidate (PLAN-302's multi-level inheritance chain
-   * residual class). Returns the {@code $}-rendered qualified name
+   * residual class). CodeRabbit round 14 (thread 5026446857): a
+   * literal {@code $} in a TOP-LEVEL class name produces no phantom
+   * enclosing level — every candidate level requires
+   * {@link InheritedMemberNames#positionallyEncloses} (the K147
+   * discipline, one guard for every walk). Returns the {@code $}-rendered qualified name
    * ({@code demo.Outer$Markers}) or empty when no enclosing level
    * declares it.
    */

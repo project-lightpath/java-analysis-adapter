@@ -222,18 +222,19 @@ threads; the /ocr-review task runs as the owner's regression gate.
 
 | Req | Location | Probe | Result |
 |---|---|---|---|
-| F1 rendering-preserved member identities (InheritedSuperclassResolution) | levelInheritedMemberNames | k411 RED→GREEN | pending |
-| F1 sibling (MintArbitrationHolders) | inheritedMemberTypeBindsFromHolder | k411 + suite | pending |
-| F1 top-level-superclass regression | suite (k349 class) | full adapter-test | pending |
+| F1 rendering-preserved member identities (InheritedSuperclassResolution) | levelInheritedMemberNames | k411 RED→GREEN | done — RED `expected: <0> but was: <1>`; GREEN at 43bb7436 |
+| F1 sibling (MintArbitrationHolders) | inheritedMemberTypeBindsFromHolder | k411 + suite | done — same cell green |
+| F1 top-level-superclass regression | suite (k349 class) | full adapter-test | done — k349 green |
 | F1 javac legality | scratch javac P1b | DONE — compiles, inherited type wins (inner-Class draft rejected, receipt) | done |
-| F2 same-unit dotted nested resolution | sameCompilationUnitNestedName + oneSuperinterfaceSpellingBinds | k412 RED→GREEN | pending |
-| F2 member-free control ADMITs | k412 control | same cell | pending |
-| F2 lowercase-qualified regression | k404 | suite | pending |
+| F2 same-unit dotted nested resolution | sameCompilationUnitNestedName + oneSuperinterfaceSpellingBinds | k412 RED→GREEN | done — RED minted; GREEN after the join-order fix (normalize BEFORE prefix-strip, probe-observed) |
+| F2 member-free control ADMITs | k412 control | same cell | done — Host412b count 1 |
+| F2 lowercase-qualified regression | k404 | suite | done — green |
 | F2 holder-side flip receipted | plan + thread reply | k386/k385 receipt class | fact-cited |
 | F2 javac legality | scratch javac P2b | DONE — plain-interface twin compiles, inherited wins (@interface-Markers draft fails on annotationType(), receipt) | done |
-| F3 positional-enclosure guard | enclosingMemberTypeName | k413 RED→GREEN | pending |
-| F3 genuine-nesting regression | k402/k406 | suite | pending |
-| F3 $-named interface regression | k408 | suite | pending |
+| F2 same-CU literal-$ coexistence probe | join normalization | scratch run | done — the dotted spelling resolves to the NESTED declaration (joins=[10]); the literal-$ declaration's rendering matches only a non-dotted spelling, which the helper early-empties to the pre-existing arms — no cross-wiring (probe-observed, scratch deleted) |
+| F3 positional-enclosure guard | enclosingMemberTypeName | k413 RED→GREEN | done — RED minted; GREEN at 43bb7436 |
+| F3 genuine-nesting regression | k402/k406 | suite | done — green |
+| F3 $-named interface regression | k408 | suite | done — green |
 | F3 javac legality | scratch javac P3 | DONE — top-level Outer$Host compiles, inherited wins | done |
 
 ## Revision 2 — adversarial plan-review fold (2026-12-23; five items)

@@ -458,10 +458,12 @@ final class MintArbitration {
    * in-scan member-kind resolution (k210): a holder that resolves and
    * declares no type member of the name is a FIELD-form import — no
    * veto; an unresolved holder is textually indistinguishable from
-   * the type form — veto (the receipted decline-direction residual). The
-   * holder resolution is TOP-LEVEL, first-position-biased like
-   * selectedTypeFile — a nested holder name does not resolve and
-   * vetoes (the same receipted bias).
+   * the type form — veto (the receipted decline-direction residual).
+   * The holder resolves to its DECLARING FILE by the typeContaining
+   * rendering (nested and secondary top-level holders included, round
+   * 9 — DeclaringFileResolution.declaringFilesOfType); a holder
+   * outside the scan does not resolve and vetoes (the receipted
+   * open-world residual).
    */
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,

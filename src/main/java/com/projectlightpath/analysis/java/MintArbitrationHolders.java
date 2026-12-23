@@ -225,8 +225,11 @@ final class MintArbitrationHolders {
    * the memoized name-set walk cannot do (it returns NAMES only,
    * including non-static and protected members a single-static import
    * can never bind). The single-level superclass resolution follows
-   * the shared {@code extendedSuperclass}/{@code selectedTypeFile}
-   * machinery (the drift rule); the member check is the SAME
+   * the shared {@code extendedSuperclass}/
+   * {@code DeclaringFileResolution.declaringFilesOfType} machinery,
+   * carrying the matched RENDERING into the member arithmetic
+   * (CodeRabbit round 14, thread 5026446848 — the drift rule); the
+   * member check is the SAME
    * {@link #staticImportableMemberType} the holder's OWN member types
    * consult. The single-level walk keeps the documented house
    * residual (multi-level superclass chains, PLAN-302).
