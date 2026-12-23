@@ -368,9 +368,11 @@ final class FactoryProductRules {
     for (String definedName : names) {
       Object rawDefinition = ContainerSurface.invoke(factory,
           "getBeanDefinition", definedName);
-      Object merged = ContainerSurface.mergedDefinition(factory,
-          definedName, rawDefinition);
-      Object definition = merged != null ? merged : rawDefinition;
+      // The OCR pass-10 fold: the shared merged-then-raw idiom —
+      // ContainerSurface.effectiveDefinition (BY IMPORT, never a
+      // second implementation).
+      Object definition = ContainerSurface.effectiveDefinition(
+          factory, definedName, rawDefinition);
       if (definition == null
           || !((Boolean) ContainerSurface.invoke(definition, "isSingleton"))) {
         continue;

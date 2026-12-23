@@ -119,6 +119,18 @@ final class BindingScanner {
         FactoryProductRules.ownerObservation(factory, packages,
             scanResult.activeBeans());
     List<Object[]> activeBeans = scanResult.activeBeans();
+    // The OCR pass-10 fold: the POSITIONAL COUPLING invariant made
+    // explicit — activeOwnerTypes() must be exactly parallel to
+    // activeBeans (one owner per bean, same order); a future skip,
+    // filter, or reorder in ownerObservation would silently read the
+    // WRONG owner (and guard the wrong key) with no failure signal.
+    // Fail fast instead.
+    if (observation.activeOwnerTypes().size() != activeBeans.size()) {
+      throw new IllegalStateException(
+          "activeOwnerTypes parallel-list invariant broken: "
+              + observation.activeOwnerTypes().size()
+              + " owners for " + activeBeans.size() + " active beans");
+    }
     for (int beanIndex = 0; beanIndex < activeBeans.size(); beanIndex++) {
       Object[] active = activeBeans.get(beanIndex);
       String name = (String) active[0];
@@ -398,11 +410,10 @@ final class BindingScanner {
     }
     Object boundRawDefinition = ContainerSurface.invoke(factory,
         "getBeanDefinition", bound);
-    Object definition = ContainerSurface.mergedDefinition(factory, bound,
-        boundRawDefinition);
-    if (definition == null) {
-      definition = boundRawDefinition;
-    }
+    // The OCR pass-10 fold: the shared merged-then-raw idiom —
+    // ContainerSurface.effectiveDefinition (BY IMPORT).
+    Object definition = ContainerSurface.effectiveDefinition(
+        factory, bound, boundRawDefinition);
     // The Rule E seam (issues #373/#374): S4 owns the matching body; at
     // this boundary the body verifies PARAMETERIZED members (raw/erased
     // members pass; a bare type-variable member passes the seam and is

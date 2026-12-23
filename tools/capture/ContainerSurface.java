@@ -158,6 +158,17 @@ final class ContainerSurface {
     }
   }
 
+  /** The effective definition for one bean (the OCR pass-10 fold):
+   *  the MERGED view with the RAW as the null fallback — the single
+   *  implementation of the idiom every producer-fact read uses (the
+   *  BY IMPORT discipline; the three former inline copies could
+   *  drift). */
+  static Object effectiveDefinition(Object factory, String name,
+      Object rawDefinition) {
+    Object merged = mergedDefinition(factory, name, rawDefinition);
+    return merged != null ? merged : rawDefinition;
+  }
+
   /**
    * Non-creating evidence of a factory product (receipt: PR #315's
    * H29f threads): Spring 5.3.31 separates the product cache from the

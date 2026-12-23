@@ -97,14 +97,9 @@ final class CandidateScanner {
           "getBeanDefinition", edgeSource);
       // The OCR pass-8 consistency fold: the producer-fact reads go
       // through the MERGED definition (the pass's own contract — the
-      // child-inheriting shapes read the merged view, never the raw),
-      // with the raw as the null fallback, mirroring the main loop's
-      // identityDefinition discipline.
-      Object edgeDefinition = ContainerSurface.mergedDefinition(
+      // child-inheriting shapes read the merged view, never the raw).
+      Object edgeDefinition = ContainerSurface.effectiveDefinition(
           factory, edgeSource, edgeRawDefinition);
-      if (edgeDefinition == null) {
-        edgeDefinition = edgeRawDefinition;
-      }
       Boolean edgeAbstract = edgeDefinition == null ? null
           : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
               "isAbstract");
