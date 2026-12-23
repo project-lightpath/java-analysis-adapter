@@ -17,6 +17,15 @@ final class DeclaringFileResolution {
 
   private DeclaringFileResolution() {}
 
+  /**
+   * The first declaring file of a resolved type name (the CR1
+   * receipt, carried over from the former
+   * {@code InheritedSuperclassResolution.selectedTypeFile} javadoc):
+   * duplicated type names across selected files (illegal Java)
+   * resolve to the FIRST declaring file; both over- and
+   * under-shadow remain possible on such non-compiling input —
+   * decline-direction at every caller.
+   */
   static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
       SourceMetadataScanner scanner, String typeName) {
     java.util.List<DeclaringFileMatch> matches =

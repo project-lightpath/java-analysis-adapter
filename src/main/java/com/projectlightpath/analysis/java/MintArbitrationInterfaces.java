@@ -194,10 +194,12 @@ final class MintArbitrationInterfaces {
       return false;
     }
     // CodeRabbit round 7 (thread 5009133079): the holder's OWN
-    // compilation unit resolves FIRST (JLS 6.4.1 precedence) — the
-    // delegated resolver's same-package arm sees only primary type
-    // names, so a SECONDARY top-level interface in the holder's
-    // file would otherwise never resolve. SINGLE-LEVEL scope: the
+    // compilation unit resolves FIRST (JLS 6.4.1 precedence:
+    // same-CU types beat same-package ones, so a namesake in both
+    // scopes selects the same-CU declaration — the delegated
+    // resolver's same-package arm, secondary-aware since the R6
+    // widening, cannot encode that precedence by itself).
+    // SINGLE-LEVEL scope: the
     // member check sees only types IMMEDIATELY owned by the
     // same-unit interface — its own superinterface-inherited
     // members are the receipted house residual (the multi-level

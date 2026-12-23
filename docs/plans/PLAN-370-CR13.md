@@ -331,3 +331,58 @@ replies on all six threads; then `@coderabbitai full review`.
 | R6 secondary same-package interface veto | oneSuperinterfaceSpellingBinds fallback | k409 RED→GREEN | pending |
 | R6 ambiguity safety | samePackageTypeCandidates 2-hit shape | k409 probe | pending |
 | R6 shared-resolver widening decision | receipt rides the thread reply | CR1 R2 drift-rule precedent | pending |
+
+## Revision 2 (2026-12-22, fresh-eyes pre-push pass — supersedes two
+## implementation details above; deviations were javac-receipted in the
+## CR13 commit message at landing, this note makes them survive the squash)
+
+- **R6 — implemented TREE-WIDE, not arbiter-local.** The committed fix
+  widens the SHARED `resolveReferenceType` same-package arm itself
+  (`SourceMetadataScannerTextLayer14`: primary-only
+  `simpleTypeName` filter → every top-level declaration via
+  `typeDeclarations` + `isTopLevelIn`), NOT the planned
+  `oneSuperinterfaceSpellingBinds` fallback. The bot's literal ask was
+  the tree-wide form; the corpus-validated "zero flips" run and the
+  R6 sibling-sweep receipts in this plan therefore describe the
+  tree-wide behavior (each same-package consumer —
+  FragmentLayer:128/152, FrameworkLayer00:56/131, FrameworkLayer01:63,
+  ConfigurationLayer:52/92, TextLayer20:38 — sees the widened arm).
+  The CR1 R2 drift-rule receipt still rides the thread reply.
+- **R6 follow-up (fresh-eyes finding 1, HIGH — fixed RED-first as
+  k410):** the widened arm initially had NO compact-unit skip — a
+  compact unit's member interface passed `isTopLevelIn` (the implicit
+  class has no `TypeInfo`, so nothing contains the member) and
+  resolved by simple name, a fabricated resolution fed to every
+  consumer (probe-observed `Optional[Markers410]`; the arbiter's
+  owner-side consult masked it downstream because the declaring-file
+  identity renders `Holder$Markers410` and never matches — which is
+  why k410 pins the RESOLVER seam, not the arbiter outcome). Fix:
+  the CR2-4/#266 skip
+  (`CompactSourceFileDetection.isCompactUnit`) in the arm — the
+  house pattern's 11th site. Secondary flip receipted: the compact
+  file's filename-derived implicit name no longer resolves (the
+  pre-R6 arm matched `simpleTypeName`) — the P16 direction; both
+  pinned by k410's controls (GREEN_k410, cb5fea9a).
+- **R4 — the type-on-demand arm ends BEFORE the inherited arms.**
+  The committed `memberTypeSuppliableToImport(..., requireStatic)`
+  returns false for the `requireStatic=false` flavor before the
+  inherited arms and unknown-superclass veto
+  (MintArbitrationHolders:142-145): javac probe P4 showed JLS 7.5.2
+  supplies nothing a holder merely inherits, so the plan's "inherited
+  arms all survive" applies to the STATIC-on-demand flavor only.
+  The declaring-file scan, duplicate-match fail-closed, and
+  own-member HIDING finality survive verbatim in both flavors.
+- **Stale-prose audit misses (fixed in the prose follow-up commit):**
+  `MintArbitrationInterfaces` round-7 comment claimed the delegated
+  resolver's same-package arm "sees only primary type names" — false
+  since the R6 widening; now states the JLS 6.4.1 precedence reason
+  that keeps the same-CU lookup first. The
+  `DeclaringFileResolution.selectedTypeFile` duplicate-policy receipt
+  (first declaring file; over/under-shadow possible on illegal input)
+  lost in the extraction from `InheritedSuperclassResolution` is
+  restored on the helper.
+- **Coverage map:** every "pending" probe above ran green at the CR13
+  batch head 761bb346; adapter-test (513 cells, zero failures),
+  java-lint, and adapter-coverage (85% floor, "All coverage checks
+  have been met") all passed pre-k410; k410 lands with its own gate
+  re-run before push.
