@@ -1,70 +1,47 @@
 # AGENTS.md — java-analysis-adapter
 
 Guidance for AI agents reviewing and changing this repository. This is a
-living document: when a review cycle reveals a new failure class, add it here.
+living document: when a review cycle reveals a new failure class, add it
+here. Rules only — a line belongs here only if a future session must act
+on it; history and receipts go to docs/plans, docs/resolutions, or the
+PR record, not this file.
 
-## PR granularity (lesson from #243, 2026-12-14; HARD THRESHOLD added 2026-12-17 from the #280 post-mortem)
-A multi-item issue split into ONE PR accumulates its TDD receipts
-(RED/GREEN/REFACTOR/EVIDENCE per finding) across every review round:
-#243 reached 117 commits and nine CodeRabbit rounds before merging.
-The per-finding commit discipline is correct and stays — the PR SCOPE
-was too big. Chunk instead:
+## PR granularity (from the #243/#280 post-mortems; HARD THRESHOLD 2026-12-17)
+A multi-item issue split into ONE PR accumulates its TDD receipts across
+every review round until the loop has no natural terminus (#243: 117
+commits / 9 rounds; #280: 124 commits / 18 rounds, closed unmerged).
+Chunk instead:
 - One PR per heavy lift (the plan's own item numbering is the split).
-- A blocking defect found while a PR is open is fixed on that SAME
-  PR before merge — fix commits inside the review loop are the
-  route; stacked PRs are reserved for follow-up work after the
+- A blocking defect found while a PR is open is fixed on that SAME PR
+  before merge; stacked PRs are reserved for follow-up work after the
   predecessor has merged.
-- Review-round follow-up batches as stacked PRs against the merged
-  previous one, not as further commits on the same PR.
-- The repo squash-merges, so a PR branch's commit count is reviewable
-  history only — but every extra round on a big PR re-reads the whole
-  diff against the bot's per-PR Fair-Usage budget.
 - Never split a PR mid-review-loop: the bot's thread resolutions and
   receipts are anchored to the PR and cannot move.
+- The repo squash-merges: a PR branch's commit count is reviewable
+  history only, but every extra round on a big PR re-reads the whole
+  diff against the bot's per-PR Fair-Usage budget.
 
-**HARD WARNING (the #280 lesson, 2026-12-17): a PR whose diff exceeds
-~2k lines, or whose review loop passes ~10 CodeRabbit rounds, is at
-risk of entering a self-sustaining review loop — every fix spawns
-follow-up findings against a re-read of the entire diff, receipts
-accumulate on anchors that cannot move, and the loop has no natural
-terminus inside the PR.** #280 reached 124 commits and 18 rounds
-before the owner closed it unmerged and split its CI-green tree into
-four stacked domain PRs driven by sub-issues (#300-#303 under #243).
-The split methodology is receipted in Engram (query: "PR split
-methodology") — the load-bearing rules, each learned the hard way:
-- Slice the CI-green reference tree into one-squashed-commit domain
-  PRs; never redo reviewed work. (OWNER EXCEPTION, 2026-12-17: for the
-  #243 split, sub-issues #300-#303 are REBUILT FRESH off main instead
-  — the reference tree carried patched-on review-loop debt a sliced
-  diff would transplant. Steps 2-7 still apply to a clean-slate
-  rebuild. Receipted in Engram, query: "PR split methodology".)
-- Sub-issues under the parent issue, scope captured BEFORE cutting;
-  cell/test ownership by METHOD NAME, never bare K-ids.
-- Hunk-level ownership contracts for shared files; compile-dependency
-  call-graph closure traced before cutting (a "3-helper" hoist was
-  really 18 methods + a constant across 10 files).
-- Two adversarial review rounds on the ISSUE BODIES themselves (then
-  a cross-boundary pass) before cutting any branch — ~2 hours that
-  preempts dozens of bot rounds.
-- Pitfall sections per sub-issue (the bot's re-finding patterns:
-  receipted residuals need tracker-issue links; it probes its own
-  examples by run; "bounded by contrivedness" never survives its
-  verify step; it reads assertion messages for stale prose).
-When you notice the loop shape (rounds that never reach zero
-findings, a diff nobody can hold in mind, threads re-raising
-receipted residuals), STOP and propose the split to the owner —
-do not spend another round fixing into the spiral.
+**HARD WARNING: a PR whose diff exceeds ~2k lines, or whose review loop
+passes ~10 CodeRabbit rounds, is at risk of a self-sustaining review
+loop — every fix spawns follow-up findings against a re-read of the
+entire diff, and receipts accumulate on anchors that cannot move.**
+When you notice the loop shape (rounds that never reach zero findings,
+a diff nobody can hold in mind, threads re-raising receipted
+residuals), STOP and propose the split to the owner — do not spend
+another round fixing into the spiral. The split methodology (the
+seven load-bearing rules) is receipted in
+docs/resolutions/RESOLUTION-280.md, including the 2026-12-17 owner
+exception: the #243 sub-issues (#300-#303) were REBUILT FRESH off main
+rather than sliced from the debt-carrying reference tree.
 
 ## Standing CodeRabbit resolution loop (owner prompt of record, 2026-12-15)
 The owner's standing prompt for addressing unresolved CodeRabbit threads on
-any PR in this repo. The escalation-prevention additions (versus the
-pre-#280 form) are the plan's mandatory sibling sweeps, empirical probes,
-and the pre-push fresh-eyes pass — those three are what catch a round's
-edge findings before the bot does.
+any PR in this repo. The mandatory sibling sweeps, empirical probes, and
+pre-push fresh-eyes pass are what catch a round's edge findings before
+the bot does.
 
-> Address unresolved comments. Triage with engram using the provided
-> prompt to fix the issue from coderabbit and consolidate the changes
-> in a plan. The plan must, for EVERY finding: (a) restate the bot's
+> Address unresolved comments. Triage the findings and consolidate the
+> changes in a plan. The plan must, for EVERY finding: (a) restate the bot's
 > requirement verbatim as the spec of record, (b) enumerate every
 > sibling site of the same pattern across the ENTIRE codebase — fix or
 > explicitly receipt each, never fix only the flagged site, (c) list
@@ -87,7 +64,7 @@ edge findings before the bot does.
 > if it were a brand-new PR (regex complexity/backtracking,
 > data-integrity edges, sibling patterns, stale prose/javadoc claims,
 > test hygiene: pins-nothing fixtures, save/restore correctness, leak
-> pins), grounded in facts using engram. Loop over these reviews with
+> pins), grounded in facts against the actual code. Loop over these reviews with
 > subsequent full reviews until no actionable items and confidence is
 > >90%, or escalate.
 >
@@ -115,7 +92,8 @@ column-zero declarations, whitespace spellings, and comments by construction.
 Hand-rolled regex for Java code is the failure class that consumed PR #340's
 rounds 3-5 (the `arcConstructorEligible` gate's scan spawned edge findings
 every round: nested generic bounds, generic record headers, signature
-whitespace — receipted in Engram, query "javac-first"). Regex for Java syntax
+whitespace — receipted in docs/plans/PLAN-340-CR1.md, PR #340
+rounds 3-5). Regex for Java syntax
 requires an explicit owner-receipted justification per site. Distinguish
 PARSE (robust, no compile sensitivity — the right mechanism for gates and
 admission decisions) from COMPILE (build-failed-chain-sensitive — why the
@@ -136,21 +114,9 @@ Import-line matching (a much simpler grammar) is not covered by this ruling.
   entry. State this blast radius in the commit message when adding a
   diagnostic.
 - Stale suite inputs must be visible too (the suite-level mirror of
-  incomplete-scan visibility, found in the #217 GREEN transient):
-  `E2eScenarioSuiteTest` and `E2eFixtureSupport` resolve fixtures from
-  the SOURCE tree (`src/test/resources/e2e`) — fixed in #231. Before
-  #231 they read the maven-copied `target/test-classes/e2e` tree, and
-  Maven's incremental resource copy never deletes removed scenario
-  directories, so a renamed or removed scenario silently kept
-  executing from a stale target copy (observed on #224 after #214
-  renamed `inherited-observer-decline`; receipt in
-  RESOLUTION-230-231). No code path reads the copied tree anymore —
-  the old `rm -rf target/test-classes/e2e` workaround is historical.
-  Residual (documented in PLAN-230-231's weakness disposition):
-  `Java25EndToEndTest`'s `/java25-e2e` fixtures still resolve from the
-  copied tree, but name their fixtures directly (no discovery), so the
-  phantom arm cannot fire there — re-check at the next java25-fixture
-  rename.
+  incomplete-scan visibility): suite fixtures resolve from the SOURCE
+  tree, never the maven-copied tree — the rule, the #231 receipt, and
+  the java25 residual live in "TDD and gates" below.
 
 ## Review scope: derive equivalence classes from the spec
 Do not enumerate test cases from examples. When a change touches name
@@ -200,141 +166,93 @@ class, lambda x switch, catch x nested type, import x declaration. Features
 green in isolation do not prove their composition.
 
 ## TDD and gates
-- TDD methodology is red -> green -> refactor: write the failing test (red),
-  make it pass with the minimal change (green), then refactor under the
-  green tests as its own commit. The repository records this as RED_nn /
-  GREEN_nn / REFACTOR_nn / EVIDENCE_nn commits: RED commits contain the
-  failing tests (plus, if unavoidable, a behavior-neutral compile stub —
-  documented in the message); GREEN commits contain the minimal fix;
-  REFACTOR commits contain behavior-identical restructuring under green
-  tests (never mixed into GREEN or EVIDENCE); EVIDENCE commits contain
-  the gates run, floor raise, and evidence receipts.
-  TDD applies to production code and its tests only; documentation
-  commits (plans, resolution records, evidence receipts, AGENTS.md) need
-  no red-first cell and land as ordinary commits (owner direction,
-  2026-12-08).
-- Gates after every item, mandatory: `make adapter-test` (zero
-  failures), `make java-lint` (zero findings). SurefireTestCounter was
-  REMOVED entirely at the owner's direction: the intent of the former
-  count gate was minimum code coverage, not test count, and the
-  `adapter-coverage` lane (85% line floor) is the only regression gate
-  for test adequacy (for the adapter suite — the #164 java25-e2e lane
-  keeps a VISIBILITY guard, Surefire-native since #190: `failIfNoTests`
-  is pinned in the pom's java25-test execution and
-  `failIfNoSpecifiedTests` (native default) fails a `-Dtest=` filter
-  matching nothing, so a zero-test run fails the lane; the exact
-  expected-test count was deprecated lane-locally too at the owner's
-  direction, 2026-12-08 — the number of tests is not a quality measure
-  anywhere). `make adapter-test` is now just the surefire run —
-  zero failures is the pass condition; there is no post-suite count
-  check and no printed total (the per-lane "Tests run" lines Maven
-  prints remain in the log). The former
-  `make evidence-validate` gate was removed (#56): the FLPATH-5000 spike
-  records are frozen documentation, and the one load-bearing record
-  (`spike/results/javac-symbol-resolver-observation.json`) is guarded by
-  `JavacResolverAccuracyTest`, which compares fresh runs against the
-  committed baseline every CI run.
-  `make java-lint` runs Maven — and therefore the in-process PMD analysis —
-  under a digest-verified Temurin 17.0.21.1
-  (`spike/scripts/bootstrap-jdk17.sh`); the validator rejects measurements from
-  any other JVM, because the GodClass metric empirically diverges across JVM
-  majors (#64). A pre-installed JDK can be supplied via
-  `JDK_BOOTSTRAP=<java-home> make java-lint`; it is version-verified, not
-  trusted. The validator's runtime check compares the normalized
-  `java.version` only (a same-version foreign-vendor JVM would pass a direct
-  `mvn` invocation); the Temurin vendor/build is verified by the bootstrap
-  script on the `make java-lint` path, which is the authoritative gate.
-
-- `make adapter-coverage` (#75) is the coverage lane: it runs the same suite
-  as adapter-test under the pinned JDK 17 with the JaCoCo agent attached (the
-  agent reaches the default, large-archive AND sootup surefire executions
-  — #206 ruling 4, 2026-12-09: once every scene-building cell is tagged
-  into the sootup lane, that lane is the only measurer of the SootUp
-  scene pipeline, so measured == tested) and enforces the business-logic
-  line floor natively via JaCoCo's `check` goal (`check@coverage-floor`
-  execution in pom.xml, #190 native-gates): BUNDLE LINE COVEREDRATIO >=
-  0.85, excluding `ManualAnalysisMain` (manual-analysis CLI entry point;
-  #75 rationale; floor 85.0 derived from the measured 86.07% baseline).
-  Since #230 the java25 execution joins the denominator: a SECOND maven
-  invocation under the digest-pinned JDK 25 (both JDK digests pinned —
-  #64 reproducibility) arms the java25-tests whose agent APPENDS to the
-  same `target/jacoco.exec`, so the bundle ratio is a mixed-JVM union
-  over unchanged class-ids. Two guards make the merge fail-closed:
-  `-Dmaven.main.skip` (never recompile main classes under 25) and a
-  before/after digest of `target/classes` (a recompile would change
-  class-ids, orphan the 17-pinned sessions, and silently lose coverage;
-  JaCoCo's union merge makes the armed ratio monotone vs the unarmed
-  one). The CI
-  `adapter-coverage` job is a merge-blocking required check. The former
-  Python gate scripts were REMOVED at the owner's direction (#190,
-  2026-12-08): hand-rolled enforcement was replaced by the tools' native
-  features; `tools/gates/` now holds ONLY the awk triage-guard program
-  (`trivyignore_guard.awk`, invoked by `make supply-chain-scan`) and its
-  bash matrix runner (`test_trivyignore_guard.sh`,
-  `make trivyignore-guard-test`) — a test harness, not a validator
-  replacement. (The license-inventory generator that briefly lived here
-  was in turn removed by #219's move to the MojoHaus license plugin,
-  #205 native-tool direction.)
-- `make supply-chain-scan` (#74) is the supply-chain lane: it generates
-  CycloneDX SBOMs for BOTH poms and runs Trivy against the
-  with-tests SBOMs, failing on MEDIUM/HIGH/CRITICAL. The scan definition
-  lives only in the make recipe; CI's digest-pinned setup-trivy action is
-  purely the installer. Triage entries in `.trivyignore.yaml` carry `id`,
-  `expired_at`, and a `statement`; Trivy 0.72.0 itself honors `expired_at`
-  (an expired entry stops suppressing and the scan fails if the
-  vulnerability is still present). `statement` is a reviewed-by-convention
-  field (#190 native-gates): the former Python validator was removed — the
-  kubernaut precedent (`.govulncheck-ignore.yaml` + tool-native
-  enforcement) shows the policy holds with zero repo-owned validation
-  code, and the triage file is a small reviewed diff.
-
-- `make license-inventory` (#86, native-tool direction #205) is the license
-  attribution drift gate: the MojoHaus `license-maven-plugin`
-  (`add-third-party`, pinned `LICENSE_PLUGIN_VERSION` in the Makefile)
-  regenerates the third-party list directly from each pom's resolved
-  runtime dependency tree — no repo-owned generator. The drift check
-  diffs the committed `THIRD-PARTY-NOTICES.md` against a fresh
-  regeneration and never writes it;
-  `make license-inventory-write` updates it deliberately.
-  `config/license-missing.properties` is the plugin's missing-file
-  triage path: the recipe wires `-Dlicense.missingFile` and
-  `-Dlicense.useMissingFile=true`, but the file itself is INTENTIONALLY
-  ABSENT from the tree — every runtime dependency self-reports a license
-  today, so nothing to triage exists; if a dependency ever omits
-  `<licenses>`, `failOnMissing=true` fails the lane until the omission is
-  triaged by deliberately creating the file. The former Python generator (and, before that,
-  the reviewed Java port in the closed PR #204) was removed at the
-  owner's direction: the plugin's native output lists POM-declared
-  license names as-is and makes no SPDX-validity claims, which removes
-  the entire marker/validation surface by design.
-
-  `make adapter-test` is the only JUnit gate target (adapter-coverage runs the
-  same suite for measurement, not as an extra gate): JUnit schedules the test methods
-  in parallel (`src/test/resources/junit-platform.properties`) and the target
-  derives the pool from CPU count (capped at 8, 1.5 GB heap per slot — the
-  lane runs in-JVM javac compilations, and 1 GB per slot OOMs
-  intermittently at four parallel slots, 512 MB per slot OOMs under
-  four parallel initializations;
-  `ADAPTER_TEST_PARALLELISM=N` overrides). SootUp scene tests are tagged
-  `sootup` and run in their own surefire execution with a fixed 6 GB heap and
-  parallelism 2 (one scene needs ~3 GB of ASM-materialized classpath;
-  measured: 1–3 GB heaps OOM the lane), so a green run always reports the
-  full execution count across the three report directories. Lane
-  convention (#206, owner rulings 2026-12-09): a test cell that builds a
-  SootUp scene — one-arg `analyze(context)`, `analyzeSourceArchive`,
-  `SootUpBaseGraphProvider` direct, `SootUpInputLocationFactory.createView`
-  (any direct JavaView construction), or a CLI path to them — carries
-  `@Tag("sootup")`. Method-level tagging is always acceptable; class-level
-  is the terse form for classes whose every cell builds a scene; mixed
-  classes tag their scene cells only, leaving their cheap non-scene
-  cells in the fast default lane (coverage is NOT the reason: the
-  sootup execution carries the JaCoCo agent too, so class-tagged cells
-  still write execution data — the boundary is the lane budget, the
-  fixed 6 GB heap / parallelism 2 that cheap cells have no reason to
-  pay). On a
-  memory-constrained host,
-  `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false make
-  adapter-test` runs the same suite serially.
+- TDD is red -> green -> refactor: write the failing test (red), make it
+  pass with the minimal change (green), then refactor under the green
+  tests as its own commit. The repository records this as RED_nn /
+  GREEN_nn / REFACTOR_nn / EVIDENCE_nn commits: RED holds the failing
+  tests (plus, if unavoidable, a behavior-neutral compile stub,
+  documented in the message); GREEN the minimal fix; REFACTOR
+  behavior-identical restructuring (never mixed into GREEN or EVIDENCE);
+  EVIDENCE the gates run, floor raise, and evidence receipts. TDD applies
+  to production code and its tests only; documentation commits (plans,
+  resolution records, evidence receipts, AGENTS.md) need no red-first
+  cell and land as ordinary commits (owner direction, 2026-12-08).
+- Gates after every item, mandatory, all must exit 0:
+- `make adapter-test` — the only JUnit gate target; zero failures is the
+  pass condition. There is no test-count check: the coverage floor is
+  the only regression gate for test adequacy (owner direction,
+  2026-12-08). The java25 lane keeps a VISIBILITY guard instead:
+  `failIfNoTests` is pinned in the pom's java25-test execution, so a
+  zero-test run fails the lane (and a `-Dtest=` filter matching nothing
+  fails natively). The suite runs JUnit-parallel with a pool derived
+  from CPU count (capped at 8, 1.5 GB heap per slot — the lane runs
+  in-JVM javac compilations, which OOM at smaller per-slot heaps;
+  `ADAPTER_TEST_PARALLELISM=N` overrides; on a memory-constrained host
+  `JAVA_TOOL_OPTIONS=-Djunit.jupiter.execution.parallel.enabled=false`
+  runs the same suite serially). A green run reports the full execution
+  count across the three report directories (default, large-archive,
+  sootup).
+- `make java-lint` — Maven plus the in-process PMD analysis under a
+  digest-verified Temurin 17.0.21.1 (the GodClass metric diverges
+  across JVM majors, #64; `JDK_BOOTSTRAP=<java-home>` supplies a
+  version-verified JDK instead of the bootstrap download).
+- `make adapter-coverage` — the same suite under the JaCoCo agent
+  (reaching the default, large-archive, AND sootup executions), both
+  JDK digests pinned, enforcing BUNDLE LINE COVEREDRATIO >= 0.85
+  natively via JaCoCo's `check` goal (`check@coverage-floor` in
+  pom.xml), excluding `ManualAnalysisMain` (#75; floor derived from the
+  measured 86.07% baseline). A merge-blocking required CI check. The
+  java25 execution joins the denominator under the pinned JDK 25,
+  appending to the same `target/jacoco.exec` under two fail-closed
+  guards: `-Dmaven.main.skip` (never recompile main classes under 25)
+  and a before/after digest of `target/classes` (a recompile changes
+  class-ids, orphans the 17-pinned sessions, and silently loses
+  coverage).
+- SootUp scene tests carry `@Tag("sootup")` and run in their own surefire
+  execution with a fixed 6 GB heap and parallelism 2 (one scene needs
+  ~3 GB of ASM-materialized classpath; smaller heaps OOM the lane). A
+  cell that builds a SootUp scene — one-arg `analyze(context)`,
+  `analyzeSourceArchive`, `SootUpBaseGraphProvider` direct,
+  `SootUpInputLocationFactory.createView` (any direct JavaView
+  construction), or a CLI path to them — carries the tag. Method-level
+  tagging is always acceptable; class-level is the terse form for
+  classes whose every cell builds a scene; mixed classes tag their
+  scene cells only, leaving cheap cells in the fast default lane (the
+  boundary is the lane budget, not coverage — the sootup execution
+  carries the JaCoCo agent too, so tagged cells still write execution
+  data).
+- `make supply-chain-scan` — generates CycloneDX SBOMs for both poms and
+  runs Trivy against the with-tests SBOMs, failing on
+  MEDIUM/HIGH/CRITICAL. The scan definition lives only in the make
+  recipe (CI's digest-pinned setup-trivy action is purely the
+  installer). Gate scripts are the tools' native features, not
+  repo-owned validators: `tools/gates/` holds ONLY the awk
+  triage-guard program (`trivyignore_guard.awk`, invoked by the scan)
+  and its bash matrix runner (`make trivyignore-guard-test`). Triage
+  entries in `.trivyignore.yaml` carry
+  `id`, `expired_at`, and a reviewed `statement`; Trivy 0.72.0 honors
+  `expired_at` natively (an expired entry stops suppressing and the
+  scan fails if the vulnerability is still present).
+- `make license-inventory` — the license attribution drift gate: diffs
+  the committed `THIRD-PARTY-NOTICES.md` against a fresh MojoHaus
+  `license-maven-plugin` regeneration (pinned
+  `LICENSE_PLUGIN_VERSION` in the Makefile; the recipe wires
+  `-Dlicense.missingFile` and `-Dlicense.useMissingFile=true`; never
+  writes the list —
+  `make license-inventory-write` updates it deliberately). If a runtime
+  dependency ever omits `<licenses>`, `failOnMissing=true` fails the
+  lane until the omission is triaged by deliberately creating
+  `config/license-missing.properties` (intentionally absent today —
+  every dependency self-reports a license).
+- Suite fixtures resolve from the SOURCE tree (`src/test/resources/e2e`)
+  — `E2eScenarioSuiteTest` and `E2eFixtureSupport` are the consumers;
+  no code path reads the maven-copied tree (#231: Maven's incremental
+  resource copy never deletes removed scenario directories, so a renamed
+  or removed scenario silently kept executing from a stale target copy).
+  Residual: `Java25EndToEndTest`'s `/java25-e2e` fixtures still resolve
+  from the copied tree but name their fixtures directly (no discovery),
+  so the phantom arm cannot fire there — re-check at the next
+  java25-fixture rename.
 - Zero edits to existing tests unless the plan sanctions one explicitly.
 - Pre-push adversarial reviews are FULL-tree sweeps, not round-
   verifications. When a review finding is fixed, the pre-push
@@ -348,7 +266,6 @@ green in isolation do not prove their composition.
   fixture lacks the canonical import pins nothing — K127b's first
   draft, then K123, both caught late by CodeRabbit instead of by
   us).
-
 - If PMD forces a helper placement change, keep behavior identical and
   document the placement in the commit message.
 
