@@ -22806,6 +22806,285 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K424 (CodeRabbit round 16, thread 5033862008 — REFUTED BY
+   * PROBE, pinned as a regression cell): the finding claimed a
+   * nested class named {@code A$B} with a wildcard-bound
+   * constructor {@code A$B(Store)} bypasses the constructor-shape
+   * guard (the raw {@code $}-split yields segment {@code B}) and
+   * mints a METHOD point. Probed (scratch, deleted): the member
+   * extraction {@code SourceMetadataScanner.methods} never emits
+   * ANY method whose name contains {@code $} — the constructor
+   * never reaches the shape guard or the arbiter, and no fact of
+   * any type mints (wildcard AND declared variants both probed).
+   * The guard's raw split does mis-segment textually, but the
+   * mis-segmentation is UNREACHABLE through the method-scan path —
+   * the bot's harm does not reproduce. The cell pins the no-mint.
+   * EXPOSED RESIDUAL (receipted to S2b/#302 per DD-001): the
+   * extraction blindness itself — a LEGAL method named
+   * {@code A$B} in an unrelated class is equally invisible (a
+   * false-NEGATIVE, the safe direction per AGENTS, but the
+   * "incomplete scans must be visible" class). The fix is the
+   * mirror-primary member extraction (javac's parser handles
+   * {@code $} natively), riding S2b. Control: a genuine
+   * wildcard-bound METHOD (no {@code $} in name) in the same
+   * class keeps its admit — the class's members ARE scanned.
+   */
+  @Test
+  void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
+    Path root = temp.resolve("spring-k424/src/main/java");
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/Host424.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Host424 {
+          class A$B {
+            \u0040Autowired
+            A$B(Store424 store) { }
+            \u0040Autowired
+            void genuine(Store424 store) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("A$B#A$B"))
+            .count(),
+        "the $-name constructor never reaches the mint (the member "
+            + "extraction drops $-containing method names — the "
+            + "refutation receipt); no fact of any type mints; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("A$B#genuine"))
+            .count(),
+        "control: a genuine wildcard-bound METHOD in the same "
+            + "$-named class keeps its admit; facts: " + injections);
+  }
+
+  /**
+   * K427 (CodeRabbit round 16, thread 5033862046): a literal-`$`
+   * member name is legal Java (JLS 3.8) — {@code interface
+   * Outer$Markers} inside {@code Container} renders as
+   * {@code demo.Container$Outer$Markers}, the SAME raw string the
+   * k422 lexical walk constructs for the dotted spelling
+   * {@code Outer.Markers} at level {@code demo.Container}. The raw
+   * equality cross-wires: the walk returns the empty literal-`$`
+   * decoy, the top-level {@code Outer.Markers} (whose member
+   * {@code @interface Inject} vetoes) is never consulted, and the
+   * wildcard ADMITS a binding Java cannot make (the false DEFINITE
+   * class). Fix (DD-001 javac-first): compare the JOIN-NORMALIZED
+   * candidate rendering (typeContainingJoins — only true nesting
+   * joins convert) against the DOTTED expected; the raw `$`-string
+   * comparison drops out of the walk entirely (the
+   * topLevelRelativeMatch/matchInFile shape). Control: a top-level
+   * holder implementing the same dotted spelling still resolves
+   * the true top-level Outer.Markers and declines via its member.
+   */
+  @Test
+  void k427LiteralDollarNameDoesNotCrossWireTheLexicalWalk() throws IOException {
+    Path root = quarkusRoot("quarkus-k427/src/main/java");
+    write(root, "demo/Widget427.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget427 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          interface Outer$Markers { }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget427 widget;
+          }
+        }
+        @ApplicationScoped
+        class Host427b implements Outer.Markers {
+          @Inject Widget427 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Container"))
+            .count(),
+        "the literal-$ decoy does not cross-wire the lexical walk — "
+            + "the top-level Outer.Markers resolves and its member "
+            + "annotation type vetoes the wildcard — DECLINE; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host427b#control"))
+            .count(),
+        "control: a top-level holder implementing the dotted spelling "
+            + "resolves the true top-level Outer.Markers — the member "
+            + "Inject vetoes — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K425 (CodeRabbit round 16, thread 5033862028): a missing
+   * semicolon between two imports on one line —
+   * {@code import static x.Outer.Inject import java.util.List;} —
+   * lets the UNTERMINATED_IMPORT_LINE body greedily swallow the
+   * second import; the trailing {@code ;} makes the join read
+   * "terminated", the terminated pass's body ends in
+   * {@code .List}, and the relevant {@code x.Outer.Inject} never
+   * vetoes — the wildcard ADMITS a shadowed binding on
+   * non-compiling input (fail-open, the false DEFINITE class).
+   * Fix: the captured body ends before a following
+   * {@code import} keyword (a keyword is never a segment of a
+   * qualified name) — the relevance check fires, the veto runs.
+   * Control: the well-formed twin (both imports terminated) keeps
+   * the unshadowed admit — the relevant static import is captured
+   * and vetoes.
+   */
+  @Test
+  void k425SecondImportKeywordDoesNotJoinTheBody() throws IOException {
+    Path root = quarkusRoot("quarkus-k425/src/main/java");
+    write(root, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static @interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget425.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget425 { }
+        """);
+    write(root, "demo/Host425.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject import java.util.List;
+        @ApplicationScoped
+        public class Host425 {
+          @Inject Widget425 widget;
+        }
+        """);
+    write(root, "demo/Host425b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject;
+        import java.util.List;
+        @ApplicationScoped
+        public class Host425b {
+          @Inject Widget425 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host425#widget"))
+            .count(),
+        "the body ends before the following import keyword — the "
+            + "relevant static import is captured and vetoes the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host425b#control"))
+            .count(),
+        "control: the well-formed twin's relevant static import is "
+            + "captured and vetoes — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K426 (CodeRabbit round 16, thread 5033862040): a dangling-dot
+   * relevant import — {@code import x.Inject.} newline
+   * {@code import jakarta.inject.*;} — lets the dot-continuation
+   * join append the {@code import} keyword (identifier-start
+   * {@code i}), producing body {@code x.Inject.import} which
+   * matches nothing; the veto never fires and the wildcard ADMITS
+   * a shadowed binding on non-compiling input (the false DEFINITE
+   * class). Fix: the join stops before the {@code import} keyword
+   * (a keyword is never a valid segment); trailing-dot removal
+   * yields {@code x.Inject}, the relevance check fires. Control:
+   * the legal continuation ({@code import x.Inject.} newline
+   * {@code REGION;} — a static constant, k376's shape) stays
+   * terminated and admits.
+   */
+  @Test
+  void k426KeywordDoesNotJoinTheDanglingDotBody() throws IOException {
+    Path root = quarkusRoot("quarkus-k426/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public @interface Inject { }
+        """);
+    write(root, "x/Region.java", """
+        package x;
+        public class Region {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget426.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget426 { }
+        """);
+    write(root, "demo/Host426.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject.
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Host426 {
+          @Inject Widget426 widget;
+        }
+        """);
+    write(root, "demo/Host426b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Region.REGION;
+        @ApplicationScoped
+        public class Host426b {
+          @Inject Widget426 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host426#widget"))
+            .count(),
+        "the join stops before the import keyword — trailing-dot "
+            + "removal yields x.Inject and the veto fires — DECLINE; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host426b#control"))
+            .count(),
+        "control: the legal static-constant continuation stays "
+            + "terminated (k376) and the unshadowed wildcard admit "
+            + "stands; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;

@@ -313,67 +313,244 @@ re-run the neutral-charter pass — the exit criterion is now TWO
 consecutive neutral passes at zero, given the leading-background pass
 under-reported.
 
-## Revision 10 (2026-12-23) — the owner-ruled mirror consult (thread 5001512340, k423)
+## Revision 11 (2026-12-23, rev 2 post adversarial review + empirical RED) — the round-16 findings
 
-The owner's ruling on the escalated unicode-escape thread: **fix
-via javac** — the mirror-based consult the probe receipt
-(comment 5004977686) named as the principled fix.
+Per the coderabbit-review-loop skill: both fields restated verbatim,
+sibling sweeps, probes, coverage map. All four verified against HEAD;
+adversarial plan review (session ses_d5c9fb3e9ffe4UuuLhfGn36lBA)
+dispositioned; empirical RED runs establish the cell states:
 
-**Requirement (restated from the finding):** "Before wildcard
-admission in the path containing
-`scanner.samePackageTypeCandidates`, check whether any consulted
-same-package candidate, inherited-member chain file, or
-single-static holder file can declare the simple name through an
-eligible Unicode escape; decline admission when such an escape is
-found, while preserving admission when none is found."
+| Cell | Pre-fix state | Verdict |
+|---|---|---|
+| k424 | PASSES (no mint) | F1 REFUTED end-to-end — pinned |
+| k425 | RED (false ADMIT) | F2 VALID |
+| k426 | RED (false ADMIT) | F3 VALID |
+| k427 | RED (false ADMIT) | F4 VALID |
 
-**Fix design (mirror-based, arbiter-local):** javac performs the
-JLS 3.3 unicode-escape translation BEFORE lexing — the mirror
-(`JavacSourceSymbolIndex`) carries DECODED type names that the
-textual extraction (`extractTypeDeclarations`) cannot see. The
-consult: after the textual conjuncts (c)/(d)/(e) decline nothing,
-query the mirror for the canonical name
-`<requestingPackage>.<simpleName>` — a mirror hit where the textual
-same-package walk found nothing is EXACTLY the escape-spelled
-sibling (a normal-spelled sibling hits conjunct (d) first); veto.
-Gate on `JavacSourceSymbolIndex.enabled()` — with the flag off, the
-consult is skipped and the residual stands (the flag's default-ON
-since #66; the disabled state is the documented degradation).
-Direction: decline-only (a mirror miss changes nothing — the
-textual consults already ran).
+### F1 — 5033862008 (InjectionMemberScanning): $-in-name constructor bypass — REFUTED BY PROBE
 
-**Scope decision (the finding's three consulted-unit families):**
-the same-package arm is the flagship (conjunct (d), the probe's
-shape). The inherited-member chain files and single-static holder
-files arms ride the SAME mirror consult when the holder/chain
-spelling is same-package or when the mirror hit's declaring file
-is among the consulted units — the full per-consult wiring lands
-with the S2b producer-consult slice (#354); this slice closes the
-same-package shape the bot's finding names first.
+**Issue (verbatim):** "The constructor guard finds the owner's
+simple name by splitting the binary owner at the last `$` or `.`.
+For a nested class named `A$B`, the owner `p.Host$A$B` yields `B`,
+not `A$B`. The guard therefore does not match the constructor named
+`A$B`... The member reaches the wildcard arbiter. If the arbiter
+admits the wildcard-only `@Inject`, the constructor becomes a
+`method` injection point."
 
-**Cell k423:** package demo; sibling file declares
-`@interface \u0049nject {}` (literal backslash-u bytes on disk);
-requesting file carries `import jakarta.inject.*;` + `@Inject`
-field with NO eligible escape of its own. Pre-fix: conjunct (d)
-misses the escape-spelled sibling → ADMIT (RED, the false
-DEFINITE). Post-fix: the mirror consult sees `demo.Inject` in the
-sibling's file → veto → DECLINE. Controls: (a) the same sibling
-with the LITERAL spelling `@interface Inject {}` already declines
-via conjunct (d) (regression, k225's shape); (b) a clean tree with
-no namesake keeps the admit.
+**Refutation (empirical):** the claimed path is UNREACHABLE.
+`SourceMetadataScanner.methods` never emits ANY method whose name
+contains `$` — the `A$B` constructor never becomes a method row,
+never reaches the shape guard or the arbiter, and mints NO fact of
+any type. Probed twice (wildcard-only AND declared-annotation
+variants; both zero facts; a legal METHOD named `A$B` in an
+unrelated class is equally invisible — confirming extraction
+blindness, not constructor identification). The guard's raw
+`Math.max(lastIndexOf('$'), lastIndexOf('.'))` split at
+`wildcardAdmitsConstructorShape` (InjectionMemberScanning.java:53-60)
+does mis-segment TEXTUALLY, but through the method-scan path the
+mis-segmentation is dead code for this shape.
 
-**Probes:** RED run pre-fix; the mirror's errorType handling
-(probe receipt: the compile error from the file-name mismatch does
-NOT poison the mirror's TypeInfo — errorType=false, publicType=true
-— verified in the probe); the flag-off degradation (a scratch
-run with the flag disabled keeps the residual — pinned by the
-existing flag-off test infra).
+**Disposition:** pin the no-mint as the k424 regression cell
+(control: the genuine `genuine` method in the same `$`-named class
+keeps its admit — the class's members ARE scanned); reply on the
+thread with the probe receipt.
 
-**Stale prose:** the `wildcardSimpleNameAdmitted` javadoc's
-CROSS-FILE blindness receipt (the "(b)" residual in the
-UNICODE-ESCAPE FAIL-CLOSED paragraph) is superseded for the
-same-package arm — rewritten to state the mirror consult. PLAN-353
-§7's residual paragraph gains the supersession note.
+**Exposed residual (receipted, NOT fixed here — S2b/#302 per
+DD-001):** the extraction blindness itself is a false-NEGATIVE
+(a legal method named `A$B` is invisible — the SAFE direction per
+AGENTS, but the "incomplete scans must be visible" class). The
+principled fix is mirror-primary member extraction (javac's parser
+handles `$` natively) — the S2b DD-001 vehicle. Fixing extraction
+HERE would SURFACE `$`-name constructors to the mint sites and
+make the guard's mis-segmentation reachable, coupling extraction
++ guard + every sibling into one mid-review change — exactly the
+PR-granularity spiral AGENTS forbids.
+
+**Sibling sweep (complete, per the adversarial review):**
+- `wildcardAdmitsConstructorShape` (InjectionMemberScanning:57-59)
+  — the raw split; UNREACHABLE for `$`-name shapes via method
+  extraction (receipt above). The javadoc receipt at :42-44
+  ("a `$`-in-name simple name mis-segments... tracker #302")
+  stays TRUE and gains the reachability note.
+- `WildcardBindingUniverse.java:2729-2733` (`superSimpleName`),
+  `:2891-2893`, `:3599-3603`, `:4477-4480` — the same raw-split
+  class over `declaredName()`. UNLIKE the method path, TYPE
+  extraction handles `$` (typeDeclarations captures `A$B`), so
+  these sites are potentially REACHABLE (sealed-permits lane).
+  Receipted to S2b's mirror-primary work: the same fix (join-aware
+  declared simple name) applies, and the S2b consult layer already
+  touches this file. Explicitly NOT fixed in this PR: mid-review
+  scope, S2b is the DD-001 vehicle.
+- `WildcardBindingUniverse.java:2734, 2894, 3604` —
+  `declaredName().replace('$', '.')` raw constructions (the F4
+  pattern class in another file) — same S2b receipt.
+- `enclosingMemberTypeName`, `ownerChainSuperinterfaceMemberTypeBinds`,
+  `InheritedMemberNames` walk — positionallyEncloses-guarded
+  (receipted in rev 8/9).
+
+### F2 — 5033862028 (MintArbitrationImportGuards): second import keyword joins the body — VALID (RED confirmed)
+
+**Issue (verbatim):** "A missing semicolon between two imports on
+one line bypasses the veto: `import static x.Outer.Inject import
+java.util.List;` — `UNTERMINATED_IMPORT_LINE` captures
+`x.Outer.Inject import java.util.List` as one body. The next
+character is `;`, so `unterminatedBodyOf` returns `null`. The
+terminated pass sees a body that ends in `.List`, so it does not
+veto either."
+
+**Prompt field (verbatim):** "End the captured body before a
+following `import` keyword. The guard then checks `x.Outer.Inject`
+and vetoes. Terminated imports keep their current result."
+
+**Fix:** the regex body gains a lazy quantifier with a possessive
+lookahead stopping before a following `import` keyword:
+`([^\r\n;]*?[^\s;])(?=[\t\f ]*+(?:[;\r\n]|\z)|\s++import\s)`.
+Adversarial review confirmed: no exponential backtracking (the
+lookahead alternatives are possessive; body and terminator classes
+are disjoint); legal shapes trace safe (single-line terminated,
+cross-line `;`, CR-only lines, `myimport`-prefix cannot mis-fire
+because `\s++import\s` requires whitespace after the keyword; the
+pass runs on literalMaskedSource so comment/string `import`
+occurrences are moot).
+
+**MANDATORY timing probe (AGENTS regex gate — no disposition by
+inspection):** adversarial single-line rejected shape —
+`import a` + (space-run + `a`)*n + `;` at large n (masked literals
+also become space runs). Lazy expansion fires the lookahead at
+every position; measure the rejected-match time and confirm it
+scales linearly, not quadratically. Run before committing.
+
+**Boundary probes:** body ` y` mid-line tail (`import x.myimport
+y;` — must stay one body, no keyword split); bare `import ;` (no
+match, same as today); EOF-after-`import` (`import a.B import` —
+body `a.B import` via `\z`); two terminated imports on one line
+(first match unchanged); the k376/k397/k421 regressions.
+
+**Stale prose:** the matcher javadoc (MintArbitrationImportGuards
+:119-126) and the pass javadoc (:131-156) describe the greedy
+capture — rewrite for the lazy/lookahead stop rule.
+
+**Cell k425:** RED confirmed (false ADMIT pre-fix). Post-fix
+DECLINE. Control: the well-formed twin (both imports terminated)
+— its relevant static import is captured and vetoes (DECLINE,
+not admit — the control pins that the veto FIRES, not that
+admission stands).
+
+### F3 — 5033862040 (MintArbitrationImportGuards): keyword joins the dangling-dot body — VALID (RED confirmed)
+
+**Issue (verbatim):** "A relevant import with a trailing dot and
+no semicolon bypasses the veto: `import x.Inject.` newline
+`import jakarta.inject.*;` — The identifier branch appends the
+next `import` keyword because the body ends in `.`. The join stops
+at `jakarta` and returns `x.Inject.import`."
+
+**Fix:** after the dot-continuation, the join compares the FULL
+next token (up to whitespace) against `import` — EXACT match only
+(`importable` is a legal identifier segment and MUST continue the
+join); on match, the join stops and returns the body (trailing-dot
+strip then yields `x.Inject` → veto).
+
+**Boundary probes:** prefix overlap `importable.Foo` (the join
+continues — exact-token comparison); EOF immediately after the
+keyword (`import x.Inject.` \n `import` — the word check at
+end-of-source still fires); keyword mid-name
+(`import x.Inject.import.Foo;` — non-compiling, fix returns the
+body → veto, decline-direction, receipted); the k376 `REGION;`
+legal continuation (join consumes `REGION`, reaches `;`,
+terminated); k397 star branch untouched.
+
+**Stale prose:** the join-stop javadocs (MintArbitrationImportGuards
+:149-155 and :183-192) gain the keyword-stop rule; the :183-192
+"COMPLETE segment" claim stays true; the :149-155 class-level claim
+becomes incomplete without the keyword case.
+
+**Cell k426:** RED confirmed. Post-fix DECLINE; control (the k376
+`REGION;` shape) keeps the admit.
+
+### F4 — 5033862046 (MintArbitrationSameUnit): $ cross-wire in the lexical walk — VALID (RED confirmed; fix spec CORRECTED per adversarial review)
+
+**Issue (verbatim):** "A literal `$` is legal in an identifier.
+`Outer$Markers` is not the qualified name `Outer.Markers`. This
+same-unit case selects the wrong interface... The lexical walk
+reaches `demo.Container`. It constructs `demo.Container$Outer$Markers`.
+That raw string matches the literal-dollar declaration."
+
+**Fix spec (rev 2 — the rev-1 spec was internally contradictory
+and would have REINTRODUCED the bug; corrected per the adversarial
+review):** the raw `$`-string comparison drops out of the walk
+ENTIRELY. The walk compares the JOIN-NORMALIZED candidate
+rendering (`DeclaringFileResolution.joinNormalized(rendering,
+typeContainingJoins(...))` — only TRUE nesting-join positions
+convert) against the DOTTED expected (`level + "." + spelling`),
+prefix-stripped — the exact shape `topLevelRelativeMatch`
+(:152-171) and `DeclaringFileResolution.matchInFile` (:79-91)
+already follow. There is NO raw arm: `expected` was a raw
+`$`-string by construction, so raw equality IS the cross-wire.
+The `qualifierRendering` site (:116) gets the same treatment
+(dotted `level + "." + firstQualifier`, join-normalized compare);
+`firstQualifier` itself can contain `$` when the source says
+`implements Outer$Foo.Bar` — the dotted form carries it through
+unchanged.
+
+**Stale prose:** MintArbitrationSameUnit :56-60 already claims
+"JOIN-NORMALIZED ... so a literal-`$` simple name never
+cross-wires" — written for the top-level arm, currently FALSE for
+the k422 walk in the same method. The fix makes it true; the
+:98-102 walk comment gains the join-aware statement.
+
+**Sibling sweep:** both construction sites in the lexical walk
+(:116, :117) — fixed; `topLevelRelativeMatch`/`matchInFile` are
+the pattern being adopted (no fix); the WildcardBindingUniverse
+`replace('$','.')` sites are receipted to S2b (F1's sweep).
+
+**Cell k427:** RED confirmed (the cross-wire ADMIT). Post-fix:
+join-normalized compare misses the decoy, the walk falls through
+to the top-level match, the true `Outer.Markers` member `Inject`
+vetoes — DECLINE. Control: a top-level holder implementing the
+same dotted spelling resolves the true top-level `Outer.Markers`
+and declines via its member. k422/k412 regressions must stay
+green (true-nested renderings normalize to the dotted expected).
+
+## Revision 11 order of implementation (rev 2)
+
+F4 → F2 → F3 (each RED-first, minimal GREEN; the k424 pin needs
+no production change). Gates serial after the batch; F2's timing
+probe before commit; pre-push fresh-eyes over the cumulative
+diff; one push; paced replies on all four threads (F1 refutation
+receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
+
+## Revision 11 coverage map (rev 2)
+
+| Req | Location | Probe | Result |
+|---|---|---|---|
+| F1 no-mint pin | methods() extraction blindness | k424 (passes pre-fix) | pinned |
+| F1 genuine-method control | same class, no `$` in name | k424 control | green |
+| F2 body stops before `import` | UNTERMINATED_IMPORT_LINE | k425 RED→GREEN | RED confirmed |
+| F2 well-formed twin vetoes | terminated twin | k425 control | pending |
+| F2 rejected-shape timing | adversarial space/ident alternation | timing probe | pending (mandatory) |
+| F2 myimport prefix | boundary probe | scratch | pending |
+| F3 keyword stops the join | unterminatedBodyOf | k426 RED→GREEN | RED confirmed |
+| F3 importable continues | boundary probe | scratch | pending |
+| F3 EOF-after-keyword | boundary probe | scratch | pending |
+| F3 k376 REGION continuation | k426 control | pending |
+| F4 join-normalized walk | sameCompilationUnitNestedName | k427 RED→GREEN | RED confirmed |
+| F4 top-level holder control | dotted spelling at top level | k427 control | pending |
+| F4 k422/k412 regressions | suite | suite | pending |
+
+## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
+
+The owner ruled "fix via javac" for the cross-file unicode-escape
+blindness (thread 5001512340). The probe (receipt in the k423
+cell javadoc and the thread reply) REFUTED the finding's premise:
+the textual extraction DOES capture the escape-spelled
+same-package sibling — conjunct (d) finds and vetoes it without
+any mirror consult. The cell pins the correct behavior; the
+mirror-primary GENERALIZATION (the owner's standing "javac all
+the way" ruling, issue #302 comment 7996173073, DD-001) rides
+S2b (#354). The original design text (the mirror consult at the
+arbiter's conjunct (d), flag-gated, decline-only) is preserved in
+git history at commit 6015f488's parent and remains the S2b
+starting point.
 
 ## Revision 9 (2026-12-23) — the post-convergence CodeRabbit triage (4 unresolved threads)
 
