@@ -139,11 +139,8 @@ final class DeclaringFileResolution {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        Optional<DeclaringFileMatch> match =
-            matchInFile(scanner, candidate, type, typeName);
-        if (match.isPresent()) {
-          matches.add(match.orElseThrow());
-        }
+        matchInFile(scanner, candidate, type, typeName)
+            .ifPresent(matches::add);
       }
     }
     return matches;

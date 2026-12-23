@@ -59,10 +59,34 @@ final class MintArbitrationClauseParsing {
       }
       dot = text.indexOf('.', dot + 1);
     }
-    // Whitespace between the dot and the (now-annotation-free) name is
-    // handled by the downstream normalizeAnnotationText at the
-    // resolution boundary; collapse the dot-adjacent form here so the
-    // spelling is a plain qualified name.
+    // OCR neutral-charter pass (ba73f9bb, R6-1 sibling, k419):
+    // whitespace around a qualifier dot is legal Java (javac-probed)
+    // and the resolution arms exact-compare — collapse ALL
+    // dot-adjacent whitespace so the spelling is a plain qualified
+    // name ({@code Outer. Markers} and {@code Outer . Markers} both
+    // become {@code Outer.Markers}). Applied AFTER the embedded
+    // strip (the strip's probes skip whitespace themselves).
+    if (text.indexOf('.') >= 0) {
+      StringBuilder collapsed = new StringBuilder(text.length());
+      for (int i = 0; i < text.length(); i++) {
+        char c = text.charAt(i);
+        if (c == '.') {
+          while (collapsed.length() > 0
+              && Character.isWhitespace(collapsed.charAt(collapsed.length() - 1))) {
+            collapsed.deleteCharAt(collapsed.length() - 1);
+          }
+          collapsed.append('.');
+          do {
+            i++;
+          } while (i < text.length()
+              && Character.isWhitespace(text.charAt(i)));
+          i--;
+          continue;
+        }
+        collapsed.append(c);
+      }
+      text = collapsed.toString();
+    }
     return text;
   }
 
@@ -71,10 +95,16 @@ final class MintArbitrationClauseParsing {
    * qualified name, optional whitespace, and optional balanced-paren
    * argument list — OCR round 3, finding 5: whitespace between the
    * name and the arguments is legal, JLS 3), returning the index
-   * after it.
+   * after it. OCR neutral-charter pass (ba73f9bb, R6-1, k418):
+   * whitespace between the {@code @} and the name is legal too
+   * (JLS 3.11 — javac-probed) — consumed before the qualified name,
+   * or the strip leaves the annotation NAME glued to the spelling
+   * and every resolution arm fails (the owner-side consult then
+   * SKIPS — the false-ADMIT direction).
    */
   static int consumeOneTypeAnnotation(String text) {
     int index = 1;
+    index = consumeAsciiWhitespace(text, index);
     index = consumeQualifiedName(text, index);
     index = consumeAsciiWhitespace(text, index);
     if (index < text.length() && text.charAt(index) == '(') {
