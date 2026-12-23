@@ -1,0 +1,93 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.Optional;
+
+/**
+ * The DECLARING-FILE resolution family (CodeRabbit thread 5021480179):
+ * the ONE "{@code $} rule" every declaring-file lookup consults —
+ * selectedTypeFile, declaringFilesOfType, the join normalization, and
+ * the match record. EXTRACTED from
+ * {@link InheritedSuperclassResolution} as a PMD-forced placement
+ * change (PR #370 CR13 gates: the GodClass metric's WMC threshold;
+ * behavior identical, receipted in the commit message per the AGENTS
+ * placement rule — the MintArbitrationClauseParsing/Holders/
+ * ImportGuards/Interfaces/Suppliers precedents).
+ */
+final class DeclaringFileResolution {
+
+  private DeclaringFileResolution() {}
+
+  static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
+      SourceMetadataScanner scanner, String typeName) {
+    java.util.List<DeclaringFileMatch> matches =
+        declaringFilesOfType(scanner, typeName);
+    return matches.isEmpty()
+        ? Optional.empty()
+        : Optional.of(matches.get(0).file());
+  }
+
+  /** One declaring-file match: the file and its raw $-rendered identity. */
+  record DeclaringFileMatch(
+      SourceMetadataScannerState.SourceFile file, String rendering) {}
+
+  /**
+   * CodeRabbit thread 5021480179: EVERY declaring-file lookup's ONE
+   * "{@code $} rule" — the resolved name matches a declaration's RAW
+   * rendering (verbatim: a {@code $}-named top-level type such as
+   * {@code foreign.Markers$V1} or {@code $AutoValue_Foo} — the former
+   * blanket {@code replace('$','.')} normalization destroyed its own
+   * {@code $}s and could never match) OR its JOIN-NORMALIZED
+   * rendering (a nested type's dotted resolved spelling —
+   * {@code foreign.Outer.Markers} for the rendering
+   * {@code foreign.Outer$Markers}), where ONLY the positions the
+   * typeContaining construction APPENDS a {@code $} convert
+   * (PLAN-342's canonical-or-verbatim rule; the {@code $}s inside
+   * simple names are never joins and never convert). ALL matches
+   * return in files() order — each caller keeps its own duplicate
+   * policy (first / fail-closed / any); compact units are skipped
+   * (the CR2-4/#266 receipt). One rule for the superinterface arm,
+   * the holder arm, {@code typeResolvesInScan}, and
+   * {@code selectedTypeFile} — the four lookups cannot drift apart
+   * (the round-11 selectedTypeFile raw-only residual dies here too:
+   * a nested SUPERCLASS's dotted spelling now resolves, so the
+   * extends arm's blanket unknown-superclass veto can lift when the
+   * file is in-scan — a precision gain in both directions, every
+   * flip gated by the suite).
+   */
+  static java.util.List<DeclaringFileMatch> declaringFilesOfType(
+      SourceMetadataScanner scanner, String typeName) {
+    java.util.List<DeclaringFileMatch> matches = new java.util.ArrayList<>();
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      // CR2-4 (#266): a compact unit's implicit class is not a textual
+      // declaration and its members are never the named type's file
+      // (release-25-gated; the javac-probed compact mirror precedent).
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String containing = scanner.typeContaining(candidate, type.start());
+        if (typeName.equals(containing)
+            || typeName.equals(joinNormalized(containing,
+                scanner.typeContainingJoins(candidate, type.start())))) {
+          matches.add(new DeclaringFileMatch(candidate, containing));
+        }
+      }
+    }
+    return matches;
+  }
+
+  /** The rendering with ONLY its true nesting joins converted to dots. */
+  private static String joinNormalized(
+      String rendering, java.util.Set<Integer> joins) {
+    if (joins.isEmpty()) {
+      return rendering;
+    }
+    StringBuilder dotted = new StringBuilder(rendering.length());
+    for (int i = 0; i < rendering.length(); i++) {
+      char c = rendering.charAt(i);
+      dotted.append(joins.contains(i) && c == '$' ? '.' : c);
+    }
+    return dotted.toString();
+  }
+}

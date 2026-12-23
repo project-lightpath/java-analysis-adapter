@@ -43,6 +43,29 @@ static List<String> values(List<String> arguments, String attribute) {
     return List.copyOf(result);
   }
 
+  /**
+   * SPIKE (R6, 5021480168): whether the declaration is TOP-LEVEL in
+   * its file — no other declared type's [start, end) contains its
+   * start (the typeContaining arithmetic, inlined for this layer:
+   * typeContaining is defined in a LATER layer). A secondary
+   * top-level type is in scope for same-package resolution exactly
+   * like a file-primary one (JLS 6.5.5.1; javac-probed; the #186 /
+   * RESOLUTION-186 precedent for the simpleTypeName first-type
+   * filter's insufficiency).
+   */
+  private static boolean isTopLevelIn(SourceFile file,
+      SourceMetadataScannerState.TypeInfo decl) {
+    for (SourceMetadataScannerState.TypeInfo other
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (other != decl
+          && other.start() < decl.start()
+          && decl.start() < other.end()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** Resolves a source type using explicit imports, the declaring package, or java.lang. */
   Optional<String> resolveReferenceType(String type, SourceFile sourceFile) {
     String normalized = stripBalancedGenericArguments(type == null ? "" : type).trim();
@@ -69,8 +92,12 @@ static List<String> values(List<String> arguments, String attribute) {
     }
     List<String> samePackage = files().stream()
         .filter(file -> file.packageName().equals(sourceFile.packageName()))
-        .filter(file -> file.simpleTypeName().equals(referenceName))
-        .map(SourceFile::typeName)
+        .flatMap(file -> SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(decl -> decl.name().equals(referenceName))
+            .filter(decl -> isTopLevelIn(file, decl))
+            .map(decl -> file.packageName().isBlank()
+                ? decl.name()
+                : file.packageName() + "." + decl.name()))
         .distinct()
         .toList();
     if (samePackage.size() > 1) {

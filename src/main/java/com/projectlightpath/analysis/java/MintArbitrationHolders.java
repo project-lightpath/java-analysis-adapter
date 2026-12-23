@@ -46,6 +46,34 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       String holder, String simpleName) {
+    return holderMemberTypeCanBind(
+        scanner, requestingFile, holder, simpleName, true);
+  }
+
+  /**
+   * CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
+   * {@code requireStatic} variant — JLS 7.5.2 (type-on-demand NAMING
+   * a type) supplies the named type's OWN DECLARED accessible member
+   * types REGARDLESS of staticness ({@code false}; javac-probed P1/P2
+   * — a public inner class member resolves through
+   * {@code import p.Holder.*;}); JLS 7.5.4 static imports keep the
+   * static-only predicate ({@code true}, every pre-R4 caller). P4
+   * javac probe: 7.5.2 supplies NOTHING INHERITED ({@code import
+   * p.Holder.*;} with {@code Inject} inherited from a parent fails
+   * "cannot find symbol" — "declared in" excludes inherited members),
+   * so the {@code false} variant SKIPS the inherited arms and the
+   * unknown-superclass veto entirely (a holder with an unknown
+   * superclass cannot hide what 7.5.2 never supplied — the k403
+   * false-veto class). Both forms share the declaring-file scan,
+   * the duplicate-match fail-closed, and the own-member HIDING
+   * finality (JLS 8.1) — the static-import behavior and
+   * holder-owned hiding rule the bot asked to preserve.
+   */
+  static boolean holderMemberTypeCanBind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      String holder, String simpleName,
+      boolean requireStatic) {
     // OCR round 7 (finding 3): the caller passes the CONTEXTUALLY
     // RESOLVED holder (round 6, finding 1 — the single-static caller
     // resolves per JLS 6.5.5.1; the static-on-demand caller's
@@ -53,45 +81,35 @@ final class MintArbitrationHolders {
     // here. A duplicate match on the resolved name is illegal input
     // — fail-closed veto (the round-6 reviewer's guard).
     String matchName = holder;
-    SourceMetadataScannerState.SourceFile matched = null;
-    String rendering = null;
     // CodeRabbit round 9 (thread 5012615001): the holder resolves to
     // its DECLARING FILE by the typeContaining rendering — a NESTED
     // holder (import static p.Outer.Holder.*, JLS 7.5.4) or a
     // SECONDARY top-level holder never equals the file's primary
     // typeName, so the former typeName-only match missed both (the
     // on-demand arm's false DEFINITE). The rendering $-joins NESTING
-    // levels while the import spelling dots them — the comparison
-    // normalizes ($->.), and the RAW rendering ($-joined) becomes the
-    // member-identity name the own/inherited arithmetic expects.
-    // Compact units stay skipped (the CR2-4/#266 receipt); a
-    // duplicate declaring file is illegal input — fail-closed veto.
-    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        String containing =
-            scanner.typeContaining(candidate, type.start());
-        if (matchName.equals(containing.replace('$', '.'))) {
-          if (matched != null) {
-            return true;
-          }
-          matched = candidate;
-          rendering = containing;
-          break;
-        }
-      }
+    // levels while the import spelling dots them. CodeRabbit thread
+    // 5021480179: the SHARED declaring-file rule (raw-or-join-
+    // normalized, DeclaringFileResolution.declaringFilesOfType)
+    // — a $-named top-level holder matches VERBATIM (the blanket
+    // $->. normalization could never match it), a nested holder's
+    // dotted spelling through the JOIN conversion. The RAW rendering
+    // ($-joined) becomes the member-identity name the own/inherited
+    // arithmetic expects. A duplicate declaring file is illegal
+    // input — fail-closed veto (the round-6 reviewer's guard).
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, matchName);
+    if (matches.size() > 1) {
+      return true;
     }
-    if (matched == null) {
+    if (matches.isEmpty()) {
       return false;
     }
-    matchName = rendering;
+    matchName = matches.get(0).rendering();
     {
-      SourceMetadataScannerState.SourceFile candidate = matched;
+      SourceMetadataScannerState.SourceFile candidate = matches.get(0).file();
       OwnMemberOutcome ownOutcome = ownMemberBindOutcome(
-          scanner, requestingFile, candidate, matchName, simpleName);
+          scanner, requestingFile, candidate, matchName, simpleName,
+          requireStatic);
       if (ownOutcome == OwnMemberOutcome.BINDS) {
         return true;
       }
@@ -121,14 +139,19 @@ final class MintArbitrationHolders {
       }
       // OCR round 4 (finding 1): the extends arm's fail-closed
       // unknown-superclass veto (the helper's javadoc carries the
-      // receipts).
+      // receipts). R4 (5018904416, javac-probed P4): the 7.5.2
+      // variant supplies nothing inherited, so its arms end here.
+      if (!requireStatic) {
+        return false;
+      }
       if (superclassUnknownToScan(scanner, candidate, matchName)) {
         return true;
       }
       if (InheritedMemberNames.inheritedMemberTypeNames(
               scanner, candidate, matchName, true).contains(simpleName)
           && inheritedMemberTypeBindsFromHolder(
-              scanner, requestingFile, candidate, matchName, simpleName)) {
+              scanner, requestingFile, candidate, matchName, simpleName,
+              requireStatic)) {
         return true;
       }
       return MintArbitrationInterfaces.directSuperinterfaceMemberTypeBinds(
@@ -151,7 +174,7 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile candidate,
-      String holder, String simpleName) {
+      String holder, String simpleName, boolean requireStatic) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(candidate)) {
       if (!simpleName.equals(type.name())
@@ -159,8 +182,8 @@ final class MintArbitrationHolders {
               .equals(scanner.typeContaining(candidate, type.start()))) {
         continue;
       }
-      return MintArbitrationSuppliers.staticImportableMemberType(
-          requestingFile, candidate, type)
+      return MintArbitrationSuppliers.memberTypeSuppliableToImport(
+          requestingFile, candidate, type, requireStatic)
               ? OwnMemberOutcome.BINDS
               : OwnMemberOutcome.SEEN_NOT_BINDABLE;
     }
@@ -191,7 +214,7 @@ final class MintArbitrationHolders {
     java.util.Optional<String> resolved = InheritedSuperclassResolution
         .extendedSuperclass(scanner, holderFile, holder);
     return resolved.isEmpty()
-        || InheritedSuperclassResolution
+        || DeclaringFileResolution
             .selectedTypeFile(scanner, resolved.orElseThrow()).isEmpty();
   }
 
@@ -212,13 +235,14 @@ final class MintArbitrationHolders {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
-      String holder, String simpleName) {
+      String holder, String simpleName, boolean requireStatic) {
     return InheritedSuperclassResolution.extendedSuperclass(
             scanner, holderFile, holder)
-        .flatMap(superTypeName -> InheritedSuperclassResolution
+        .flatMap(superTypeName -> DeclaringFileResolution
             .selectedTypeFile(scanner, superTypeName)
             .filter(superFile -> inheritedMemberDeclarationBinds(
-                scanner, requestingFile, superFile, superTypeName, simpleName)))
+                scanner, requestingFile, superFile, superTypeName,
+                simpleName, requireStatic)))
         .isPresent();
   }
 
@@ -233,12 +257,22 @@ final class MintArbitrationHolders {
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile superFile,
       String superTypeName, String simpleName) {
+    return inheritedMemberDeclarationBinds(
+        scanner, requestingFile, superFile, superTypeName, simpleName, true);
+  }
+
+  static boolean inheritedMemberDeclarationBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile superFile,
+      String superTypeName, String simpleName, boolean requireStatic) {
     for (SourceMetadataScannerState.TypeInfo member
         : SourceMetadataScanner.typeDeclarations(superFile)) {
       if (simpleName.equals(member.name())
           && (superTypeName + "$" + simpleName).equals(
               scanner.typeContaining(superFile, member.start()))
-          && MintArbitrationSuppliers.staticImportableMemberType(requestingFile, superFile, member)) {
+          && MintArbitrationSuppliers.memberTypeSuppliableToImport(
+              requestingFile, superFile, member, requireStatic)) {
         return true;
       }
     }
@@ -253,22 +287,11 @@ final class MintArbitrationHolders {
     // CodeRabbit round 9 (thread 5012615001): the SAME declaration
     // identity as holderMemberTypeCanBind — the typeContaining
     // rendering, so nested and secondary-top-level holders resolve
-    // identically in both checks.
-    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        // The same $->. normalization as holderMemberTypeCanBind.
-        if (holder.equals(
-                scanner.typeContaining(candidate, type.start())
-                    .replace('$', '.'))) {
-          return true;
-        }
-      }
-    }
-    return false;
+    // identically in both checks. CodeRabbit thread 5021480179: the
+    // SHARED declaring-file rule (raw-or-join-normalized), the same
+    // single "$ rule" the holder arm consults.
+    return !DeclaringFileResolution
+        .declaringFilesOfType(scanner, holder).isEmpty();
   }
 
 }

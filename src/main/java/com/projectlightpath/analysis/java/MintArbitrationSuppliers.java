@@ -52,7 +52,18 @@ final class MintArbitrationSuppliers {
    *     simple name (the {@link #holderMemberTypeCanBind} machinery;
    *     MEMBER-ONLY — a holder whose own simple name equals the
    *     marker with no member type of that name supplies nothing,
-   *     the k202b guard).
+   *     the k202b guard);
+   * <li>type-on-demand NAMING A TYPE {@code import p.Holder.*;}
+   *     (thread 5009133096 follow-up + reply 5018904416 — LEGAL per
+   *     JLS 7.5.2 PackageOrTypeName, javac-probed) — the named
+   *     type's ACCESSIBLE member types are supplied REGARDLESS of
+   *     staticness (the requireStatic=false variant; a non-static
+   *     public member class ambiguates the canonical wildcard —
+   *     k407). OWN DECLARED members only: 7.5.2 supplies nothing
+   *     INHERITED (javac-probed P4 — "declared in"), so the variant
+   *     skips the inherited arms and the unknown-superclass veto;
+   *     both forms share the declaring-file scan, the
+   *     duplicate-match fail-closed, and the hiding finality.
    * </ul>
    * The canonical FQNs' packages are EXCLUDED before any supplier
    * check (k222/k230/k202/k202b/k203b regression guards). Open-world
@@ -79,14 +90,20 @@ final class MintArbitrationSuppliers {
             scanner, file, simpleName, canonicalPackages, scannedPackages)) {
       return true;
     }
-    // CodeRabbit thread 5009133096 follow-up: a type-on-demand
-    // spelling that names a CLASS (import p.Holder.*; where p.Holder
-    // is a class — a MALFORMED import, JLS 7.5.2 requires a package;
-    // the file does not compile) is a competing-supplier shape under
-    // the fail-closed policy: resolve the imported name as a TYPE and
-    // check its accessible member types, exactly like the static arm.
-    // An INERT class (no same-named member) still admits; an
-    // unresolvable name stays the open-world residual.
+    // CodeRabbit thread 5009133096 follow-up + reply 5018904416: a
+    // type-on-demand spelling that NAMES A TYPE (import p.Holder.*;
+    // where p.Holder is a class — LEGAL, JLS 7.5.2's PackageOrTypeName
+    // names a type as well as a package) imports the named type's
+    // ACCESSIBLE member types REGARDLESS of staticness (javac-probed:
+    // a public inner class member resolves through it; the former
+    // static-only predicate missed the non-static member class and
+    // admitted an ambiguous use). Resolve the imported name as a TYPE
+    // and check its accessible member types with the
+    // requireStatic=false variant — a competing-supplier shape under
+    // the fail-closed policy. An INERT class (no same-named member)
+    // still admits; an unresolvable name stays the open-world
+    // residual; the STATIC-on-demand arm below keeps the JLS 7.5.4
+    // static-only predicate.
     for (String imported : SourceMetadataScanner.onDemandImportPackages(file)) {
       if (canonicalPackages.contains(imported)) {
         continue;
@@ -97,7 +114,7 @@ final class MintArbitrationSuppliers {
         continue;
       }
       if (MintArbitrationHolders.holderMemberTypeCanBind(
-              scanner, file, resolved.orElseThrow(), simpleName)) {
+              scanner, file, resolved.orElseThrow(), simpleName, false)) {
         return true;
       }
     }
@@ -252,6 +269,29 @@ final class MintArbitrationSuppliers {
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
       SourceMetadataScannerState.TypeInfo type) {
+    return memberTypeSuppliableToImport(requestingFile, holderFile, type, true);
+  }
+
+  /**
+   * CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
+   * member-type supply predicate for BOTH on-demand import forms. JLS
+   * 7.5.4 (static-on-demand) supplies ACCESSIBLE STATIC members only
+   * ({@code requireStatic = true}, every pre-R4 caller); JLS 7.5.2
+   * (type-on-demand naming a TYPE — legal since PackageOrTypeName)
+   * supplies the named type's ACCESSIBLE member types REGARDLESS of
+   * staticness ({@code requireStatic = false}; javac-probed under the
+   * pinned Temurin 17: a {@code public class Inject {}} member of
+   * {@code p.Holder} resolves through {@code import p.Holder.*;} and
+   * AMBIGUATES a same-named canonical wildcard — the decline class;
+   * a package-private member is NOT supplied cross-package — the
+   * inaccessible control). The ACCESSIBILITY rule is identical in
+   * both forms (JLS 6.6.1); only the staticness requirement differs.
+   */
+  static boolean memberTypeSuppliableToImport(
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      SourceMetadataScannerState.TypeInfo type,
+      boolean requireStatic) {
     String source = holderFile.structuralSource();
     String masked = SourceMetadataScanner.maskAnnotationArguments(source);
     int boundary = type.start() - 1;
@@ -267,6 +307,9 @@ final class MintArbitrationSuppliers {
             && !SourceMetadataScanner.hasModifier(header, "private"));
     if (!accessible) {
       return false;
+    }
+    if (!requireStatic) {
+      return true;
     }
     if (SourceMetadataScanner.hasModifier(header, "static")) {
       return true;

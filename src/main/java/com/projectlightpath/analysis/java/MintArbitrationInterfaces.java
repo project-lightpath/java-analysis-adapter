@@ -243,41 +243,29 @@ final class MintArbitrationInterfaces {
     // resolved spelling is DOT-qualified (foreign.Outer.Markers)
     // while the declaring-file identity renders $-joined
     // (foreign.Outer$Markers) — selectedTypeFile (typeName equality)
-    // misses it. The same declaring-file scan as
-    // holderMemberTypeCanBind applies: the file whose typeDeclarations
-    // contain a type whose $-rendering (dots-normalized) equals the
-    // resolved spelling.
-    java.util.Optional<SourceMetadataScannerState.SourceFile> interfaceFile =
-        java.util.Optional.empty();
-    String rendering = null;
-    outer:
-    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        String containing =
-            scanner.typeContaining(candidate, type.start());
-        if (typeName.equals(containing.replace('$', '.'))) {
-          interfaceFile = java.util.Optional.of(candidate);
-          rendering = containing;
-          break outer;
-        }
-      }
-    }
-    if (interfaceFile.isEmpty()) {
+    // missed it. CodeRabbit thread 5021480179: the SHARED
+    // declaring-file rule (raw-or-join-normalized,
+    // DeclaringFileResolution.declaringFilesOfType — the same
+    // single "$ rule" the holder arm and selectedTypeFile consult),
+    // so a $-named top-level interface matches VERBATIM too; the
+    // FIRST match in files() order (the former break-outer order).
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, typeName);
+    if (matches.isEmpty()) {
       return failClosedOnUnknown;
     }
     return MintArbitrationHolders.inheritedMemberDeclarationBinds(
-        scanner, requestingFile, interfaceFile.orElseThrow(),
-        rendering, simpleName);
+        scanner, requestingFile, matches.get(0).file(),
+        matches.get(0).rendering(), simpleName);
   }
 
   /**
    * The ENCLOSING member type of the given simple spelling (CodeRabbit
-   * round 10, thread 5019093853): walks the holder's {@code $}-chain
-   * from the innermost-1 level outward, checking each enclosing
+   * round 10, thread 5019093853; reply 5021480202): walks the holder's
+   * {@code $}-chain from the INNERMOST enclosing level outward
+   * (JLS 6.4.1 shadowing selects the innermost namesake; the former
+   * outermost-first walk could select an outer interface over an inner
+   * one that declares the namesake), checking each enclosing
    * level's member types for the spelling (JLS 6.3/6.4.1 — an
    * enclosing member interface shadows the top-level namesake within
    * the owner's scope). Returns the {@code $}-rendered qualified name
@@ -288,7 +276,7 @@ final class MintArbitrationInterfaces {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile holderFile,
       String holder, String spelling) {
-    int dollar = holder.indexOf('$');
+    int dollar = holder.lastIndexOf('$');
     while (dollar >= 0) {
       String level = holder.substring(0, dollar);
       for (SourceMetadataScannerState.TypeInfo type
@@ -299,7 +287,7 @@ final class MintArbitrationInterfaces {
           return java.util.Optional.of(level + "$" + spelling);
         }
       }
-      dollar = holder.indexOf('$', dollar + 1);
+      dollar = holder.lastIndexOf('$', dollar - 1);
     }
     return java.util.Optional.empty();
   }

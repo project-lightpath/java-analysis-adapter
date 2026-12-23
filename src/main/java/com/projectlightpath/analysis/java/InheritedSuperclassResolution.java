@@ -156,7 +156,8 @@ final class InheritedSuperclassResolution {
       String level,
       java.util.Set<String> names) {
     extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
-        selectedTypeFile(scanner, superTypeName).ifPresent(superFile -> {
+        DeclaringFileResolution.selectedTypeFile(scanner, superTypeName)
+            .ifPresent(superFile -> {
           for (SourceMetadataScannerState.TypeInfo member
               : SourceMetadataScanner.typeDeclarations(superFile)) {
             String memberOwner =
@@ -223,41 +224,7 @@ final class InheritedSuperclassResolution {
         .contains(simpleName);
   }
 
-  /**
-   * The selected file declaring the named type, at ANY declaration
-   * position: {@code SourceFile.typeName()} carries only the file's
-   * FIRST top-level type, so a superclass at a secondary position (or a
-   * nested type) is invisible to a file-level lookup — the same
-   * first-position bias the same-CU and same-package arms close for
-   * direct resolution (plan-review round on the coderabbit dispositions;
-   * K41). Duplicated type names across selected files (illegal Java)
-   * resolve to the first declaring file; both over- and under-shadow
-   * remain possible on that illegal input (the sibling arms abstain on
-   * ambiguity; this lookup cannot, and the shapes are outside the
-   * compilable-input contract).
-   */
-  // CodeRabbit round 1 on PR #370 (thread 500151624689): widened to
-  // package-private — MintArbitration's inherited-arm declaration
-  // recheck resolves the superclass file through the SAME selection
-  // (the drift rule; visibility only, no behavior change).
-  static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
-      SourceMetadataScanner scanner, String typeName) {
-    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      // CR2-4 (#266): a compact unit's implicit class is not a textual
-      // declaration and its members are never the named type's file
-      // (release-25-gated; the javac-probed compact mirror precedent).
-      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (scanner.typeContaining(candidate, type.start()).equals(typeName)) {
-          return Optional.of(candidate);
-        }
-      }
-    }
-    return Optional.empty();
-  }
+
 
   /**
    * True when the superclass's member type is inherited into a subclass
