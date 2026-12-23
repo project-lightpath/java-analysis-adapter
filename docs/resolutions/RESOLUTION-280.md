@@ -2,8 +2,11 @@
 
 Issue: project-lightpath/java-analysis-adapter#280 (closed unmerged).
 Branch/PR: #280 (124 commits, 18 CodeRabbit rounds before the owner
-closed it unmerged and split its CI-green tree into four stacked domain
-PRs driven by sub-issues #300-#303 under #243).
+closed it unmerged and drove four stacked domain PRs from sub-issues
+#300-#303 under #243 — REBUILT FRESH off main, not sliced from #280's
+tree: the owner ruled on 2026-12-17 that slicing the CI-green
+reference tree would transplant its patched-on review-loop debt; see
+rule 1 below).
 Carrier note (2026-12-22): this document is the durable in-repo record
 of the split methodology previously receipted only in local tooling;
 AGENTS.md's "PR granularity" section points here.

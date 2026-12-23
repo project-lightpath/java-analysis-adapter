@@ -181,10 +181,17 @@ green in isolation do not prove their composition.
 - `make adapter-test` — the only JUnit gate target; zero failures is the
   pass condition. There is no test-count check: the coverage floor is
   the only regression gate for test adequacy (owner direction,
-  2026-12-08). The java25 lane keeps a VISIBILITY guard instead:
-  `failIfNoTests` is pinned in the pom's java25-test execution, so a
-  zero-test run fails the lane (and a `-Dtest=` filter matching nothing
-  fails natively). The suite runs JUnit-parallel with a pool derived
+  2026-12-08). The java25 lane's zero-test visibility lives in the
+  coverage lane, NOT the pom: surefire's `failIfNoTests` (pinned on
+  the pom's java25-test execution) does NOT fail a group-filtered
+  java25 run that selects zero tests (probed in #230 E1; the pom
+  comment carries the receipt) — a `-Dtest=` filter matching nothing
+  still fails natively via `failIfNoSpecifiedTests`. The real
+  zero-test guard is `make adapter-coverage`, whose recipe requires
+  repopulated `TEST-*.xml` with executed tests in
+  `target/surefire-reports-java25` before enforcing the floor;
+  standalone `make java25-e2e` has no such check, so its CI job can
+  pass with zero tests. The suite runs JUnit-parallel with a pool derived
   from CPU count (capped at 8, 1.5 GB heap per slot — the lane runs
   in-JVM javac compilations, which OOM at smaller per-slot heaps;
   `ADAPTER_TEST_PARALLELISM=N` overrides; on a memory-constrained host

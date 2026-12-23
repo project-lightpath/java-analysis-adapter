@@ -33,11 +33,15 @@ e2e-test:
 # sources under the digest-pinned Temurin 25, asserting the
 # framework_entrypoint roots emit. The reports directory is cleaned first so
 # no stale run can influence anything. The visibility guard is Surefire-native
-# (#190 native-gates): failIfNoTests is pinned in the pom's java25-test
-# execution and failIfNoSpecifiedTests (native default) fails a -Dtest=
-# filter matching nothing — a zero-test run fails the lane. The NUMBER of
-# tests is not a quality measure (owner direction 2026-12-08); coverage is
-# the adequacy gate. Since #230 this lane IS inside the coverage
+# (#190 native-gates): a -Dtest= filter matching nothing fails natively
+# via failIfNoSpecifiedTests, but surefire's failIfNoTests (pinned in the
+# pom's java25-test execution) does NOT fail a group-filtered zero-test
+# run (probed in #230 E1; the pom comment carries the receipt) — the
+# zero-test guard lives in make adapter-coverage, which requires
+# repopulated TEST-*.xml with executed tests; THIS standalone lane has
+# no such check and can pass with zero tests. The NUMBER of tests is not
+# a quality measure (owner direction 2026-12-08); coverage is the
+# adequacy gate. Since #230 this lane IS inside the coverage
 # denominator when armed by make adapter-coverage (second JDK-25
 # invocation, agent appending to the shared jacoco.exec); standalone
 # java25-e2e runs remain behavior checks (the pom-declared
