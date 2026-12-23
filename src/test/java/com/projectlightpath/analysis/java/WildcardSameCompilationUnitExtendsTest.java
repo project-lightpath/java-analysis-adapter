@@ -3429,6 +3429,120 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-r20b (RED, thread 5023540997 — the superclass's scope):
+   * `interface A<Outer> extends B` and `interface B extends
+   * Outer.Face` in one file — the back-edge names come from B's
+   * clause, resolved in B's scope; the occurrence's type parameter
+   * Outer must NOT apply to them. The pre-fix consult passed the
+   * occurrence's level and the Outer head matched A's type
+   * parameter — the lookup abstained and the valid inherited
+   * member degraded UNPROVABLE. Must keep its SHADOWED.
+   */
+  @Test
+  void backEdgeResolvesAtSuperclassLevelNotOccurrenceLevel()
+      throws IOException {
+    Path root = root("cyclic-superclass-level-back-edge");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public interface A<Outer> extends p.B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "interface B extends Outer.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cyclic-superclass-level-back-edge", root, "p.A", "Path")
+            .verdict(),
+        "the back edge resolves at the SUPERCLASS's level — the"
+            + " occurrence's type parameters never apply; the"
+            + " inherited member keeps its SHADOWED");
+  }
+
+  /**
+   * Cell 30-r20c (RED, thread 5023541010 — the retry gate): the
+   * original scoped lookup RESOLVES `Outer.Face` through a
+   * single-type import; the package-relative retry still
+   * scope-resolved `p.Outer.Face`, and a same-file class `p`
+   * without member `Outer` made that lookup abstain — the valid
+   * inherited edge degraded UNPROVABLE. The retry's scoped
+   * consult runs only on an original MISS; must keep SHADOWED.
+   */
+  @Test
+  void resolvedOriginalScopedLookupSkipsRetryScopeConsult()
+      throws IOException {
+    Path root = root("cyclic-resolved-original-skip-retry");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import other.Outer;\n"
+            + "public class A extends B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends Outer.Face {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class p {\n"
+            + "}\n");
+    write(root, "other/Outer.java",
+        "package other;\n"
+            + "public class Outer {\n"
+            + "  public static class Face {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cyclic-resolved-original-skip-retry", root, "p.A", "Path")
+            .verdict(),
+        "a resolved original scoped lookup keeps its target — the"
+            + " package-relative scope consult never runs; the"
+            + " valid inherited edge keeps its SHADOWED");
+  }
+
+  /**
+   * Cell 30-r20d (RED, thread 5025386929 — the scoped identity):
+   * `import imp.p;` shadows the package qualifier — the name
+   * `p.A` scoped-resolves to `imp.p`'s member A while the
+   * canonical lookup binds the occurrence itself; the identity
+   * check comparing the CANONICAL target reported a false cycle.
+   * The identity consult uses the scoped target when it resolves;
+   * the acyclic inherited member keeps its verdict.
+   */
+  @Test
+  void cycleIdentityUsesScopeResolvedTarget() throws IOException {
+    Path root = root("cyclic-scoped-identity");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import imp.p;\n"
+            + "public class A extends B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends p.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "imp/p.java",
+        "package imp;\n"
+            + "public class p {\n"
+            + "  public static class A {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("cyclic-scoped-identity", root, "p.A", "Path").verdict(),
+        "the identity consult uses the SCOPE-RESOLVED target — the"
+            + " import-shadowed `p.A` (imp.p$A) is not the"
+            + " occurrence; no false cycle over the acyclic edge");
+  }
+
+  /**
    * Cell 30-cr15 (RED, the round-15 thread 5010190269): the
    * PACKAGE-RELATIVE qualified back edge — `Outer.A` in package p
    * names `p.Outer.A` (the same-package qualified form); the

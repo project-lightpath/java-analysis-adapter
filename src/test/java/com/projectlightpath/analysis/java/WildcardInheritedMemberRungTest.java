@@ -506,6 +506,45 @@ final class WildcardInheritedMemberRungTest {
             + " pins either way");
   }
 
+  /**
+   * Cell r20-a (RED, thread 5025386917 — the binary-FOUND back edge):
+   * a same-file `B extends some.lib.Real` with the classfile
+   * PLANTED in the application classes — the scoped consult's
+   * source miss followed by the binary probe's FOUND abstains, and
+   * the abstention is treated as a CYCLE: the inherited member
+   * degrades UNPROVABLE. A present binary that follows a source
+   * miss in a healthy universe is provably NOT the occurrence (a
+   * walked source) — not a cycle; the verdict keeps its SHADOWED.
+   * The sibling control (classpathQualifiedBackEdgeStaysNotCyclic)
+   * covers only the ABSENT-classfile noneOf arm.
+   */
+  @Test
+  void plantedBinaryBackEdgeIsNotCyclic() throws IOException {
+    Path root = root("cyclic-binary-found-back-edge");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B extends some.lib.Real {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Path classes = temp.resolve("cyclic-binary-found-back-edge/classes");
+    Files.createDirectories(classes.resolve("some/lib"));
+    Files.writeString(classes.resolve("some/lib/Real.class"), "stub");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seamBinary("cyclic-binary-found-back-edge", root, classes,
+            "p.A", false, "Path").verdict(),
+        "a FOUND binary back edge after a source miss is not the"
+            + " occurrence — not a cycle; the inherited member keeps"
+            + " its SHADOWED (only UNREADABLE/unestablishable states"
+            + " retain)");
+  }
+
   // ------------------------------------------------------------------
   // Cell 19: the positional permits boundary family.
   // ------------------------------------------------------------------
