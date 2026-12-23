@@ -2145,19 +2145,27 @@ final class WildcardBindingSuppliers {
     // prefix the extends half owns the admission (the multi-name
     // tail's rule, verbatim) — the implements half is vacuous; a
     // CLASS prefix keeps the composition with the
-    // sealedSuperclassPresent flag. The OCR pass-7 laziness fold:
-    // the flag's resolution consult runs ONLY on the consuming arm
-    // (the || short-circuit skips it for interface prefixes).
+    // sealedSuperclassPresent flag. The round-21 G7 fold (the recall
+    // run's double-consult family): the single resolution consult is
+    // hoisted ONCE and threaded — directMemberEdgeNameValid consumes
+    // it through the resolution-taking overload, and the flag reads
+    // the SAME result (the former sealedSuperclassPresent re-ran the
+    // identical consult directMemberEdgeNameValid had just
+    // performed; hierarchyEdgesValid sits on the resolveDotted hot
+    // path, per direct-head hit).
     boolean interfacePrefix = "interface".equals(
         WildcardBindingUniverse.typeKind(prefixType));
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
     return directMemberEdgeNameValid(scanner, prefixType,
-               clause.names().get(0), inProgress)
+               clause.names().get(0), superResolution, inProgress)
         && (interfacePrefix
               || WildcardBindingUniverse.sealedSuperinterfaceAdmits(
                     scanner, prefixType, implementsList,
                     inProgress,
-                    sealedSuperclassPresent(scanner, prefixType,
-                        clause, inProgress)));
+                    sealedSuperclassPresent(superResolution)));
   }
 
   /**
@@ -2265,18 +2273,13 @@ final class WildcardBindingSuppliers {
    * consult, one extra read).
    */
   private static boolean sealedSuperclassPresent(
-      SourceMetadataScanner scanner,
-      WildcardBindingUniverse.ResolvedType prefixType,
-      ExtendsClauseParse clause,
-      Set<String> inProgress) {
-    if (!clause.singleName()) {
-      return false;
-    }
-    WildcardBindingUniverse.TypeResolution superResolution =
-        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(),
-            clause.names().get(0), inProgress);
-    if (superResolution.abstain() || superResolution.resolved() == null) {
+      WildcardBindingUniverse.TypeResolution superResolution) {
+    // The G7 fold: the resolution-taking form — the caller hoists
+    // ONE consult and threads it (the former 4-arg form re-ran the
+    // identical consult directMemberEdgeNameValid had just
+    // performed on the resolveDotted hot path).
+    if (superResolution == null || superResolution.abstain()
+        || superResolution.resolved() == null) {
       return false;
     }
     return WildcardBindingUniverse.superclassIsSealed(
@@ -2296,10 +2299,24 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.ResolvedType prefixType,
       String name,
       Set<String> inProgress) {
-    WildcardBindingUniverse.TypeResolution superResolution =
+    return directMemberEdgeNameValid(scanner, prefixType, name,
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
             prefixType.file(), prefixType.declaredName(), name,
-            inProgress);
+            inProgress), inProgress);
+  }
+
+  /**
+   * The G7 resolution-taking form: the caller may hoist ONE consult
+   * (the single-name tail threads it to both the name gate and the
+   * sealedSuperclassPresent flag — never a second identical
+   * resolution on the hot path).
+   */
+  private static boolean directMemberEdgeNameValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String name,
+      WildcardBindingUniverse.TypeResolution superResolution,
+      Set<String> inProgress) {
     if (superResolution.abstain() || superResolution.resolved() == null) {
       // The round-18 R18-3 fold (thread 5021041788): distinguish a
       // REJECTED source edge from a genuine miss before the A6
