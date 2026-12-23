@@ -387,12 +387,18 @@ final class FrameworkRouteScanning {
         // supplied real values while the sentinel declined the
         // trusted list); minting the placeholder there drops the
         // mirror's real paths and emits the FALSE route fact the
-        // comment forbids. With the conjunct, the guard equals
-        // methodPathsAllowed's arm-1 verbatim.
+        // comment forbids. The round-21 C2 fold (5028898990): the
+        // CLASS GATE joins too — a Quarkus class with no class-level
+        // @Path is dropped by methodPathsAllowed's final arm, and the
+        // placeholder must not mint a row the final gate would drop
+        // (the output-validity lens: the minted row, not the guard's
+        // arm-equality, is what gets verified). The guard now equals
+        // arm-1 AND the final gate.
         if (trustedMethodPathArguments == null
             || !trustedMethodPathArguments.isEmpty()
             || !quarkusExplicitPath
-            || !methodPaths.isEmpty()) {
+            || !methodPaths.isEmpty()
+            || !request.quarkusClassPath()) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(
