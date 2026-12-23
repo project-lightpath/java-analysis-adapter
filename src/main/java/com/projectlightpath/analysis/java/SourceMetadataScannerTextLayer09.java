@@ -207,6 +207,21 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     while (raw.find()) {
       if (masked.charAt(raw.start()) == ' '
           && block.charAt(raw.start()) != ' ') {
+        // The OCR round-7 fold (JLS 3.3 backslash eligibility): a
+        // raw match starting at a backslash that is ITSELF escaped
+        // (an odd run of preceding backslashes — `"\\u0022"` is an
+        // escaped backslash followed by the characters u0022, not
+        // a unicode escape) is not an escape at all; skipping it
+        // removes the false-decline class (the fail-closed
+        // direction stays for genuine in-literal terminators).
+        int backslashes = 0;
+        for (int before = raw.start() - 1; before >= 0
+            && block.charAt(before) == '\\'; before--) {
+          backslashes++;
+        }
+        if ((backslashes & 1) == 1) {
+          continue;
+        }
         String escape = raw.group();
         String hex = escape.substring(escape.lastIndexOf('u') + 1);
         int value = Integer.parseInt(hex, 16);
