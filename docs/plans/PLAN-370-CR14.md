@@ -269,6 +269,68 @@ threads; the /ocr-review task runs as the owner's regression gate.
   regression); the duplicate-policy consumers need the full scan; a
   first-match variant is an optional follow-up.
 
+## Revision 5 (2026-12-23) — the independent neutral-charter pass (run 7aec4baa, 4 findings, all low)
+
+The leading-background confirming pass (62756cd4) returned 0; the
+neutral-charter pass peeled 4 more at falling severity — the
+convergence pattern, not a contradiction. All four are NEW findings,
+full treatment:
+
+- **N-A (maintainability — FIX):** the match predicate is duplicated
+  verbatim between firstDeclaringFileOfType and declaringFilesOfType
+  — the class's own "the four lookups cannot drift apart" contract
+  is unenforced between these two. Fix: one private
+  matchInFile(scanner, candidate, type, typeName) helper returning
+  Optional<DeclaringFileMatch>, both loops over it (the short-circuit
+  keeps its early return; the full scan keeps collecting).
+- **N-B (maintainability/duplicate policy — FIX):**
+  publicTopLevelNamesakePresent RETURNS on the FIRST same-named
+  top-level type in a file — on illegal duplicate per-file namesakes
+  the first's non-publicness suppresses a public second → false
+  "no supplier" → false ADMIT, against the family standard (veto
+  fail-closed on duplicates). Fix: seenNamesake → return true.
+  SIBLING SWEEP (item (b)): ownMemberBindOutcome has the same
+  first-match-return shape (a duplicate own member's second
+  bindability is missed — illegal input, but the family standard is
+  fail-closed): the duplicate-own case returns BINDS (veto).
+  inheritedMemberDeclarationBinds scans-all-then-ORs (no early exit
+  on non-match) — safe, receipted.
+- **N-C (style — FIX):** col-0/mis-indented javadoc blocks across the
+  MintArbitration* files (paste artifacts from the PMD-forced
+  extractions) — mechanical reindent, behavior-identical.
+- **N-D (documentation — FIX):** DeclaringFileResolution's class
+  javadoc claims "behavior identical" for the extraction while the
+  predicate gained the joinNormalized arm (a stated precision change
+  in the same class's method javadoc) — reword the class header to
+  state both facts (placement move identical; predicate extended
+  per thread 5021480179).
+
+Cells: N-B is decline-direction on illegal input only (a duplicate
+per-file namesake fixture pins the veto — k416, shaped like k415's
+illegal-input family); N-A/N-C/N-D are behavior-identical (no cells,
+the full suite is the guard). Gates serial at the new HEAD; push;
+re-run the neutral-charter pass — the exit criterion is now TWO
+consecutive neutral passes at zero, given the leading-background pass
+under-reported.
+
+## Revision 5 fold (plan review, 2026-12-23; four items)
+
+1. **ownMemberBindOutcome is an explicit FIX** (the revision-5 wording
+   was ambiguous): it CHANGES to return BINDS on a duplicate
+   own-member namesake (current: first-match decides — a non-bindable
+   first returns SEEN_NOT_BINDABLE, FINAL, inherited arm skipped →
+   false ADMIT, the same class). Veto context; decline-direction.
+2. **N-C scope widened:** MintArbitrationInterfaces.java:3's 2-space
+   class javadoc joins the reindent set (ClauseParsing, Suppliers,
+   Holders, Interfaces).
+3. **N-B stale prose:** publicTopLevelNamesakePresent's javadoc gains
+   the illegal-input fail-closed statement (its "vetoing it would
+   false-decline a compiling file" claim now carries the duplicate
+   exception).
+4. **Commit-message receipt:** typeOnDemandSupplierPresent's
+   per-candidate early return is NOT a duplicate-policy site
+   (distinct files, legal shape).
+
 ## Revision 4 — adversarial plan-review fold (2026-12-23; five items)
 
 1. **N1 WITHDRAWN (refuted by trace):** the dot-branch is ALREADY

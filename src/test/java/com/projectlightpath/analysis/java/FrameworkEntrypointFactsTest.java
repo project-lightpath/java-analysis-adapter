@@ -22311,6 +22311,79 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K416 (OCR neutral-charter pass, run 7aec4baa): a DUPLICATE
+   * per-file top-level namesake (two same-named top-level types in
+   * ONE file — javac-illegal, textually parseable, the k415
+   * fail-closed family) must veto at the type-on-demand supplier
+   * arm: publicTopLevelNamesakePresent returned on the FIRST
+   * namesake, so a non-public first suppressed a public second →
+   * false "no supplier" → a false ADMIT at the wildcard mint. Wiring
+   * (plan-review pinned): requesting package ≠ the supplier package
+   * (else conjunct (d) fires first); the supplier package is
+   * non-canonical and in-scan; both declarations top-level; no
+   * single-static import, inherited namesake, or unparsable import
+   * (each vetoes earlier and masks the cell). Control: a single
+   * NON-public namesake keeps the admit (the legal-input behavior —
+   * a package-private type is not supplied cross-package).
+   */
+  @Test
+  void k416DuplicatePerFileNamesakeVetoesTheSupplierArm() throws IOException {
+    Path root = quarkusRoot("quarkus-k416/src/main/java");
+    write(root, "p/Dup.java", """
+        package p;
+        class Inject { }
+        public class Inject { }
+        """);
+    write(root, "q/Single.java", """
+        package q;
+        class Inject { }
+        """);
+    write(root, "demo/Widget416.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget416 { }
+        """);
+    write(root, "demo/Host416.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.*;
+        @ApplicationScoped
+        public class Host416 {
+          @Inject Widget416 widget;
+        }
+        """);
+    write(root, "demo/Host416b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.*;
+        @ApplicationScoped
+        public class Host416b {
+          @Inject Widget416 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host416#widget"))
+            .count(),
+        "the duplicate per-file namesake vetoes fail-closed at the "
+            + "supplier arm — no first-match take past a duplicate — "
+            + "DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host416b#control"))
+            .count(),
+        "control: a single package-private namesake supplies nothing "
+            + "cross-package — the unshadowed wildcard admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
