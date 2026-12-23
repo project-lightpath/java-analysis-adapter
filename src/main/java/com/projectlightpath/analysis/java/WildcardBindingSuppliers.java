@@ -340,7 +340,7 @@ final class WildcardBindingSuppliers {
    * members (the #349 discipline, mirroring
    * {@link WildcardBindingUniverse#directMembersOf}).
    */
-  private static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
+  static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
       SourceMetadataScannerState.SourceFile file,
       String declared,
       int ownerDeclarationStart,
@@ -1897,9 +1897,26 @@ final class WildcardBindingSuppliers {
     }
   }
 
-  private static ExtendsClauseParse parseExtendsClause(
+  static ExtendsClauseParse parseExtendsClause(
       WildcardBindingUniverse.ResolvedType prefixType) {
     return parseExtendsClause(prefixType, preparedHeader(prefixType));
+  }
+
+  /**
+   * The E2 fold's single-extends-name read (thread 4995385584): the
+   * prefix's single extends-clause name, or NULL for no parseable
+   * single-name clause (the multi-name interface form and the
+   * unparseable shapes) — the ExtendsClauseParse record stays
+   * private (only the name rides).
+   */
+  static String singleExtendsName(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    if (!clause.hasExtends() || !clause.parseable()
+        || !clause.singleName()) {
+      return null;
+    }
+    return clause.names().get(0);
   }
 
   /** The comment-stripped, literal-masked header — the shared read

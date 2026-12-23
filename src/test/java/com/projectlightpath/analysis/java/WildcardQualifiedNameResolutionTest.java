@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,6 +54,120 @@ final class WildcardQualifiedNameResolutionTest {
 
   private SourceMetadataScanner scanner(String id, Path sourceRoot) {
     return WildcardTestHarness.scanner(id, sourceRoot, temp);
+  }
+
+  // ------------------------------------------------------------------
+  // Q17bz — the inherited-member head binding (thread 4995385584).
+  // ------------------------------------------------------------------
+
+  /**
+   * Q17bz (RED): `import p.Child.*` makes the INHERITED Head
+   * (declared on p.Parent, which p.Child extends) accessible by
+   * simple name. The resolver searched only the declared spelling
+   * p.Child.Head, missed, and fell through to the PACKAGE reading —
+   * binding Head.Tail to the UNRELATED package Head. The expected
+   * resolution: p.Parent.Head.Tail (the inherited path).
+   */
+  @Test
+  void inheritedHeadFromOnDemandImportBindsParent()
+      throws IOException {
+    Path root = root("q17bz-inherited-head-binding");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "}\n");
+    write(root, "Head/Tail.java",
+        "package Head;\n"
+            + "public class Tail {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17bz-inherited-head-binding", root);
+    assertEquals("p.Parent$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the on-demand import supplies the INHERITED Head — the"
+            + " resolution binds p.Parent.Head.Tail, never the"
+            + " unrelated package Head");
+  }
+
+  /**
+   * Q17bz-b (control): a DECLARED p.Child.Head wins — the inherited
+   * path never hijacks a direct declaration.
+   */
+  @Test
+  void declaredHeadWinsOverInheritedPath() throws IOException {
+    Path root = root("q17bz-direct-head-control");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17bz-direct-head-control", root);
+    assertEquals("p.Child$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the DECLARED Head on p.Child wins — the inherited path"
+            + " never hijacks a direct declaration");
+  }
+
+  /**
+   * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
+   * never the package binding over the missing type.
+   */
+  @Test
+  void unresolvableOnDemandPrefixAbstains() throws IOException {
+    Path root = root("q17bz-inconclusive-control");
+    // The p package EXISTS (the bot's fixture shape) — the import
+    // `p.Missing.*` names a real package's missing member: javac
+    // errors the CU ("package Missing does not exist"), the
+    // error-typed shape — ABSTAIN, never the package binding.
+    write(root, "p/Real.java",
+        "package p;\n"
+            + "public class Real {\n"
+            + "}\n");
+    write(root, "Head/Tail.java",
+        "package Head;\n"
+            + "public class Tail {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Missing.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17bz-inconclusive-control", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
   }
 
   /** The scanner with planted binary inputs (the T-2 seam pattern). */
@@ -1706,16 +1821,17 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Round-3 finding 1 (the bot's inline): an INHERITED member head
-   * through a type-on-demand import (`import p.Child.*;` with Child
-   * inheriting Head from Parent) — javac binds the inherited
-   * `p.Parent.Head`; the declared-spelling search misses
-   * (`p.Child.Head` has no declaration), and the package reading
-   * must NOT mint a HIT over the unrelated package `Head`. The
-   * (b'') stage abstains.
+   * Round-3 finding 1 (the bot's inline), SUPERSEDED at the round-21
+   * E2 fold (thread 4995385584): an INHERITED member head through a
+   * type-on-demand import (`import p.Child.*;` with Child inheriting
+   * Head from Parent) — javac binds the inherited `p.Parent.Head`.
+   * The pre-E2 receipt abstained (the safe direction over the
+   * package-reading false HIT); the E2 fold resolves the inherited
+   * path — the binding is p.Parent.Head.Tail, never the unrelated
+   * package Head. The over-decline receipt RETIRED.
    */
   @Test
-  void inheritedHeadThroughTypeOnDemandAbstains() throws IOException {
+  void inheritedHeadThroughTypeOnDemandBindsParent() throws IOException {
     Path root = root("r3-inherited-head");
     write(root, "p/Parent.java",
         "package p;\n"
@@ -1746,11 +1862,16 @@ final class WildcardQualifiedNameResolutionTest {
     WildcardBindingUniverse.TypeResolution resolution =
         WildcardBindingUniverse.fullUniverseTypeFile(
             scanner, file, "demo.Usage", "Head.Tail");
-    Assertions.assertTrue(resolution.abstain(),
-        "the inherited-member head through the type-on-demand"
-            + " import abstains — never a package-reading HIT over"
-            + " the unrelated package Head");
-    Assertions.assertNull(resolution.resolved());
+    Assertions.assertFalse(resolution.abstain(),
+        "the inherited-member head RESOLVES through the inherited"
+            + " path — the pre-E2 abstention receipt retired");
+    Assertions.assertNotNull(resolution.resolved(),
+        "the inherited binding is a HIT, never noneOf");
+    Assertions.assertEquals("p.Parent$Head$Tail",
+        resolution.resolved().declaredName(),
+        "javac binds the inherited p.Parent.Head — the superclass"
+            + " is p.Parent.Head.Tail, never the unrelated package"
+            + " Head");
   }
 
   /**

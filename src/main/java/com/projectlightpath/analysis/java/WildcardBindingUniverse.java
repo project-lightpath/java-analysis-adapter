@@ -1356,6 +1356,8 @@ final class WildcardBindingUniverse {
     // from p.Parent). A prefix that supplies — or may supply — the
     // head ABSTAINS before the package reading can mint a HIT over
     // an unrelated package named like the head.
+    // The E2 fold's candidate collector — declared before the loop.
+    List<String> inheritedHeadCandidates = new ArrayList<>();
     for (String importedPackage
         : WildcardBindingResolution.onDemandImportedPackages(file)) {
       if (importedPackage.indexOf('.') < 0) {
@@ -1383,8 +1385,29 @@ final class WildcardBindingUniverse {
                 .typePrefixClassfiles(importedPackage))) {
           return TypeResolution.abstainOf();
         }
-        // A genuine miss (not a type at all — a package or
-        // missing): the (b) stage and the package consult own it.
+        // The round-21 E2 fold, arm 2 (thread 4995385584) — THREE
+        // classes of the unresolved prefix:
+        // (i) it names a REAL package (equals a walked package or
+        // is its ancestor — `a.b` in q4-multi): the GENUINE-MISS
+        // continue, the (b) candidate resolves through it;
+        // (ii) its FIRST SEGMENT names a walked package but the
+        // full spelling resolves NOWHERE (`p.Missing.*` with p
+        // existing): javac errors the CU ("package Missing does
+        // not exist") — the bot's inconclusive rule: ABSTAIN,
+        // never the package-reading binding over the error-typed
+        // CU;
+        // (iii) its first segment names NO walked package
+        // (`jakarta.ws.rs.*` with the classpath off): the
+        // framework-package artifact — CONTINUE (the pre-E21
+        // receipt; the adapter cannot prove a classpath package
+        // missing).
+        if (!namesSourcePackage(scanner, importedPackage)
+            && firstSegmentNamesSourcePackage(scanner,
+                importedPackage)) {
+          return TypeResolution.abstainOf();
+        }
+        // A genuine miss: the (b) stage and the package consult own
+        // it.
         continue;
       }
       // The round-4 MINOR-3 fold: a DIRECT declaration of the
@@ -1411,11 +1434,35 @@ final class WildcardBindingUniverse {
         // search finds it) — the (b) stage resolves it.
         continue;
       }
+      // The E2 fold, arm 1's (a)-loop half: the INHERITED head —
+      // resolve it BEFORE the supplier abstention; a hit collects
+      // the superclass-qualified spelling and skips the abstention
+      // (the head IS resolvable through the inherited path; the
+      // (b) stage's candidate join resolves).
+      String inheritedHead = inheritedHeadSpelling(scanner,
+          prefixResolution.resolved(), head, inProgress);
+      if (inheritedHead != null) {
+        inheritedHeadCandidates.add(inheritedHead);
+        continue;
+      }
       if (WildcardBindingSuppliers.onDemandSupplierPresent(
           scanner, file, importedPackage, head, false, inProgress)) {
         return TypeResolution.abstainOf();
       }
     }
+    // The round-21 E2 fold (thread 4995385584), arm 1 — the
+    // INHERITED-member head: the on-demand import supplies the
+    // prefix's inherited member types too (JLS 6.5.5/7.5.2); the
+    // declared-spelling search misses `p.Child.Head` when Head is
+    // declared on p.Parent. The superclass-qualified spelling joins
+    // the (b) candidate set below (single level, the family's
+    // residual scope) — the inherited path resolves p.Parent.Head
+    // and the tail walk composes p.Parent$Head$Tail, never the
+    // unrelated package Head. A DECLARED head wins by construction
+    // (the direct spelling resolved above and continued); an
+    // inherited head skips the supplier abstention below (the head
+    // IS resolvable — the unresolvable-head abstention must not
+    // fire).
     // (b) the TYPE-IMPORT-ON-DEMAND candidates: the DECLARED side
     // first — duplicates abstain BEFORE any binary consult (R21-5).
     List<String> importedPackages =
@@ -1424,6 +1471,20 @@ final class WildcardBindingUniverse {
     for (String importedPackage : importedPackages) {
       TypeResolution candidate = resolveDottedResolution(
           scanner, importedPackage + "." + head);
+      if (candidate.abstain()) {
+        return TypeResolution.abstainOf();
+      }
+      if (candidate.resolved() != null) {
+        candidates.add(candidate.resolved());
+      }
+    }
+    // The E2 fold, arm 1's candidate join: the inherited-head
+    // spellings resolve through the same declared-side discipline
+    // (duplicates abstain; a unique hit joins the candidate set —
+    // competing with any declared candidate, the ambiguity rule).
+    for (String inherited : inheritedHeadCandidates) {
+      TypeResolution candidate = resolveDottedResolution(
+          scanner, inherited);
       if (candidate.abstain()) {
         return TypeResolution.abstainOf();
       }
@@ -6119,6 +6180,93 @@ final class WildcardBindingUniverse {
     return occurrenceBackEdgeResolvesToOccurrence(scanner, file,
         resolved, names, occurrenceSimpleName, occurrenceStart,
         inProgress);
+  }
+
+  /**
+   * True when any walked source file's PACKAGE equals the imported
+   * package or is a SUBPACKAGE of it (the E2 arm-2 continue-guard):
+   * the import names a REAL source package (or its ancestor,
+   * `a.b` in q4-multi) — the genuine-miss classpath shape.
+   */
+  private static boolean namesSourcePackage(
+      SourceMetadataScanner scanner, String importedPackage) {
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      String walkedPackage = walked.packageName();
+      if (walkedPackage.equals(importedPackage)
+          || walkedPackage.startsWith(importedPackage + ".")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when any walked source file's PACKAGE equals the imported
+   * package's FIRST SEGMENT or declares a subpackage of it (the E2
+   * arm-2 abstain-guard): the first segment names a real source
+   * package, so a full spelling that resolves NOWHERE (checked
+   * AFTER the continue-guard fails) is javac-error-typed ("package
+   * X does not exist") — never the classpath artifact.
+   */
+  private static boolean firstSegmentNamesSourcePackage(
+      SourceMetadataScanner scanner, String importedPackage) {
+    int firstDot = importedPackage.indexOf('.');
+    String firstSegment = firstDot < 0 ? importedPackage
+        : importedPackage.substring(0, firstDot);
+    if (firstSegment.isEmpty()) {
+      return false;
+    }
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      String walkedPackage = walked.packageName();
+      if (walkedPackage.equals(firstSegment)
+          || walkedPackage.startsWith(firstSegment + ".")
+          || firstSegment.startsWith(walkedPackage + ".")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The E2 fold's inherited-head spelling (thread 4995385584): the
+   * superclass-qualified spelling for a head that the prefix INHERITS
+   * — single level (the family's residual scope): the prefix's own
+   * extends target resolves, and a member type of the head's name
+   * declared on it yields the superclass-declared-name + "." + head
+   * spelling. NULL when the prefix has no resolvable superclass, the
+   * superclass is unresolvable (the inconclusive shape — the caller
+   * treats it per the supplier discipline), or the head is not
+   * declared there.
+   */
+  private static String inheritedHeadSpelling(
+      SourceMetadataScanner scanner,
+      ResolvedType prefixType,
+      String head,
+      Set<String> inProgress) {
+    String superName = WildcardBindingSuppliers
+        .singleExtendsName(prefixType);
+    if (superName == null) {
+      return null;
+    }
+    TypeResolution superResolution = fullUniverseTypeFile(scanner,
+        prefixType.file(), prefixType.declaredName(),
+        superName, inProgress);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return null;
+    }
+    ResolvedType superclass = superResolution.resolved();
+    // The direct-member consult (the Suppliers helper — the same
+    // machinery the kind gate's direct-member arm uses).
+    List<SourceMetadataScannerState.TypeInfo> members =
+        WildcardBindingSuppliers.memberTypesOfName(
+            superclass.file(), superclass.declaredName(),
+            superclass.declarationStart(), head);
+    if (members.size() == 1) {
+      return superclass.declaredName() + "." + head;
+    }
+    return null;
   }
 
   /**
