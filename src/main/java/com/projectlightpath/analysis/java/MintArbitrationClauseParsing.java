@@ -66,28 +66,41 @@ final class MintArbitrationClauseParsing {
     // name ({@code Outer. Markers} and {@code Outer . Markers} both
     // become {@code Outer.Markers}). Applied AFTER the embedded
     // strip (the strip's probes skip whitespace themselves).
-    if (text.indexOf('.') >= 0) {
-      StringBuilder collapsed = new StringBuilder(text.length());
-      for (int i = 0; i < text.length(); i++) {
-        char c = text.charAt(i);
-        if (c == '.') {
-          while (collapsed.length() > 0
-              && Character.isWhitespace(collapsed.charAt(collapsed.length() - 1))) {
-            collapsed.deleteCharAt(collapsed.length() - 1);
-          }
-          collapsed.append('.');
-          do {
-            i++;
-          } while (i < text.length()
-              && Character.isWhitespace(text.charAt(i)));
-          i--;
-          continue;
-        }
-        collapsed.append(c);
-      }
-      text = collapsed.toString();
+    // (PMD-forced extraction: the collapse began its life inline and
+    // pushed stripLeadingTypeAnnotations over the
+    // Cognitive/Cyclomatic/NPath thresholds — behavior identical,
+    // receipted in the commit message per the AGENTS placement rule.)
+    return collapseDotAdjacentWhitespace(text);
+  }
+
+  /**
+   * The dot-adjacent whitespace collapse (k419): removes whitespace
+   * before AND after every dot, so a legally-spaced qualified name
+   * becomes its plain form. Skipped entirely for dot-free spellings.
+   */
+  private static String collapseDotAdjacentWhitespace(String text) {
+    if (text.indexOf('.') < 0) {
+      return text;
     }
-    return text;
+    StringBuilder collapsed = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '.') {
+        while (collapsed.length() > 0
+            && Character.isWhitespace(collapsed.charAt(collapsed.length() - 1))) {
+          collapsed.deleteCharAt(collapsed.length() - 1);
+        }
+        collapsed.append('.');
+        do {
+          i++;
+        } while (i < text.length()
+            && Character.isWhitespace(text.charAt(i)));
+        i--;
+        continue;
+      }
+      collapsed.append(c);
+    }
+    return collapsed.toString();
   }
 
   /**
