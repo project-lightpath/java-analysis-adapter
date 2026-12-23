@@ -22,11 +22,6 @@
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "0abcf7eb82329c23a63c8fabbdd3bd5c533be7ccaf6cf845fe1277ea0717b2dd",
-        "rationale": "Round 20 pass 9: WildcardBindingUniverse class cyclomatic \u2014 the dead-fallback removal; the same receipt class the prior entry carried."
-      },
-      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
@@ -35,6 +30,11 @@
         "classification": "maintainability",
         "fingerprint": "0f12aa014428c822f0d1d746a084bf8573b43263bd8d493f93fa29d45b80ca94",
         "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) \u2014 deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash \u2014 the opposite of the fail-closed contract."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "0f9a4fb9cf60625eda8bff0b4bba5e7a26b2e1b68652e6883ff8270a9cadec0c",
+        "rationale": "Round 21: WildcardBindingSuppliers class cyclomatic \u2014 the G7 overloads and the E2 helpers; the same receipt class."
       },
       {
         "classification": "maintainability",
@@ -63,6 +63,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "24940926ad620d2be6ba77fc0a5791dbf43f96b3423831800b9147a0b2039cb8",
+        "rationale": "Round 21: sealedSuperinterfaceAdmits cognitive \u2014 the G2 facts arms and the A6 carve-out; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -73,8 +78,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "36d4031cfce5383e6bd66093d44d149488d9789f4cdaeb305723d737ab205229",
-        "rationale": "Round 20 OCR pass 3: WildcardBindingSuppliers class cyclomatic \u2014 the same receipt class the prior entry carried."
+        "fingerprint": "2f43eed671849d7b285ebcbce08be2beb599b9941eacf4bb50cfc1c6d1dd2c4f",
+        "rationale": "Round 21: PermitsAstIndex GodClass \u2014 the G3/G5/F1/F4 folds; the family receipt class."
       },
       {
         "classification": "maintainability",
@@ -98,8 +103,23 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "3bf2f2b6ef3ac0d44c436c53cbf14ba12ee67cbfe3fe5659b30ee218fbcc7c5a",
+        "rationale": "Round 21: qualifiedSpellingResolution NPath \u2014 the E2 fold; cell-pinned (Q17bz/b/c)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "49347abb1db0c7694d59e14e5ea7bb3e45e56abad62f97aa9b862d9fcba5aa8a",
+        "rationale": "Round 21: qualifiedSpellingResolution NCSS \u2014 the E2 fold; receipted."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "524fcd099951948b5224419ccdba0ecb18547504cc5e3e625c0fd2acb72434d6",
+        "rationale": "Round 21: supplierSealedEdgeAdmits cyclomatic \u2014 the G2 scoped facts arms; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -133,33 +153,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "6478ef545f2ee7e8beb8004ac8076ec44bc365e31d9211780324969cd49131a8",
-        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution cyclomatic \u2014 the direct-head arm's edge validation fold; same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "71568529cb1b1bb0207ce8453fc28f08375ea4fc400008e8ddeba3304ed35628",
-        "rationale": "Round 19 OCR round-2 folds: PermitsAstIndex GodClass \u2014 the NOPOS bodyOpening guard; the class crossed the threshold at the defensive fold; receipted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "72ab4a4d423d93caf1daef98e123d5eb45ddf1a59bc62d7c8147a83b4aee8444",
-        "rationale": "Round 20 pass 9: WildcardBindingUniverse GodClass \u2014 the same receipt class the prior entry carried."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
         "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) \u2014 the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "79289eeaaa483841eee390e9bfd8a8804796ac5f4341cbddd1a4c510243994f2",
-        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution cognitive \u2014 the direct-head arm's edge validation fold (the JLS 6.5.2 stage ladder plus the supplier-edge consult); receipted at the fold."
       },
       {
         "classification": "maintainability",
@@ -173,8 +173,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "897e276388449a2df77f4467a0deded742674714e41d9dde2d3ff0dd671d4b1e",
-        "rationale": "Round 20 OCR pass 3: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
+        "fingerprint": "83f001f552e01fffe50d65f7a9af1891e3a68c5b267803bf34358c04dfff879d",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
       },
       {
         "classification": "maintainability",
@@ -223,8 +223,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b6054afafadb0b574806da44f47431c2a1e2cd6ae01255ccada7b90d8b96f96f",
-        "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution NPath \u2014 the direct-head arm's edge validation fold; the interaction-matrix shape."
+        "fingerprint": "baa3e127c91a1bb585b65e7f164b8cafd606d4abd281cf937106e0b52651e9d5",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c21e69fe916d8c0b48bdfbcfb8dd752ffc783577e046070b488c61b16615a93d",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
       },
       {
         "classification": "maintainability",
@@ -243,6 +248,21 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "ccb4ed9ce7c36dc44df06f5cfb74466a141c4c242ad962144a65d26942b1e63b",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d5e25807437da575ff38d0c850984c53c7696cee4affbc61526e14ec2ca34d3e",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d7b9d531cf4871d2e5017251ce5920604f4ecafa2b5c49171a4c798675c5f949",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
         "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) \u2014 the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
       },
@@ -250,6 +270,11 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "e1463c9dbbe710ab041c13b1b806725cad004052b2a5b4de00ccb7965c8e9515",
+        "rationale": "Round 21:  \u2014 the round folds; receipted."
       },
       {
         "classification": "intentional",
