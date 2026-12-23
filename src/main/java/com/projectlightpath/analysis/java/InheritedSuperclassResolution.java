@@ -165,21 +165,28 @@ final class InheritedSuperclassResolution {
       // member-owner arithmetic renders $-joined — carry the matched
       // DECLARING FILE's raw rendering (the same pattern the holder
       // arm and the superinterface arm follow), not the dotted name.
+      // OCR loop continuation (k415, revision 4): on a DUPLICATE
+      // declaring file (illegal input, or LEGAL literal-$ coexistence
+      // input) the member names of ALL matches UNION into the set —
+      // fail-closed over-shadow, decline-direction; a first-match take
+      // could miss a bindable member in the second file and
+      // false-ADMIT. Identical on legal input (matches <= 1), so the
+      // memoized shared #301 name-set — and the value lanes it feeds —
+      // cannot regress on legal shapes.
       java.util.List<DeclaringFileResolution.DeclaringFileMatch> superMatches =
           DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName);
-      if (superMatches.isEmpty()) {
-        return;
-      }
-      String superRendering = superMatches.get(0).rendering();
-      SourceMetadataScannerState.SourceFile superFile = superMatches.get(0).file();
-      for (SourceMetadataScannerState.TypeInfo member
-          : SourceMetadataScanner.typeDeclarations(superFile)) {
-        String memberOwner =
-            scanner.typeContaining(superFile, member.start());
-        if (memberOwner.equals(superRendering + "$" + member.name())
-            && isInheritedIntoPackage(
-                scanner, superFile, member, file.packageName())) {
-          names.add(member.name());
+      for (DeclaringFileResolution.DeclaringFileMatch superMatch : superMatches) {
+        String superRendering = superMatch.rendering();
+        SourceMetadataScannerState.SourceFile superFile = superMatch.file();
+        for (SourceMetadataScannerState.TypeInfo member
+            : SourceMetadataScanner.typeDeclarations(superFile)) {
+          String memberOwner =
+              scanner.typeContaining(superFile, member.start());
+          if (memberOwner.equals(superRendering + "$" + member.name())
+              && isInheritedIntoPackage(
+                  scanner, superFile, member, file.packageName())) {
+            names.add(member.name());
+          }
         }
       }
     });

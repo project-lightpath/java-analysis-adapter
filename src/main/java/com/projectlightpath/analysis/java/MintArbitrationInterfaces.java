@@ -270,6 +270,18 @@ final class MintArbitrationInterfaces {
     if (matches.isEmpty()) {
       return failClosedOnUnknown;
     }
+    // OCR loop continuation (k415, revision 4): a DUPLICATE declaring
+    // file (two files rendering the same identity — illegal input, or
+    // LEGAL literal-$ coexistence input via the raw-or-join rule)
+    // vetoes fail-closed — the family standard (holderMemberTypeCanBind
+    // and inheritedMemberTypeBindsFromHolder carry the same guard). A
+    // first-match take could miss a namesake in the second file and
+    // false-ADMIT. The owner-side failClosedOnUnknown=false policy
+    // skips UNKNOWN interfaces; a duplicate is resolved-in-scan twice,
+    // so the veto is consistent there.
+    if (matches.size() > 1) {
+      return true;
+    }
     return MintArbitrationHolders.inheritedMemberDeclarationBinds(
         scanner, requestingFile, matches.get(0).file(),
         matches.get(0).rendering(), simpleName);

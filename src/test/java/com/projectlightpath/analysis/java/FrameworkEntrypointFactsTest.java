@@ -22243,7 +22243,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "p/Bbb.java", """
         package p;
         class Markers415 {
-          @interface Inject { }
+          public @interface Inject { }
         }
         """);
     write(root, "p/Inert.java", """
