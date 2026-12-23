@@ -155,7 +155,6 @@ final class MintArbitrationSuppliers {
    * first-match take false-ADMITS).
    */
   static boolean publicTopLevelNamesakePresent(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile candidate,
       String simpleName) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(
@@ -221,7 +220,7 @@ final class MintArbitrationSuppliers {
         // top-level type of the file (a SECONDARY top-level type in
         // the imported package escapes the simpleTypeName check).
         if (candidate.packageName().equals(imported)
-            && publicTopLevelNamesakePresent(scanner, candidate, simpleName)) {
+            && publicTopLevelNamesakePresent(candidate, simpleName)) {
           return true;
         }
       }
