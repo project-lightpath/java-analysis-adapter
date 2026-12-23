@@ -422,7 +422,11 @@ final class MintArbitration {
    * INCLUDING the unicode-escape fail-closed (the shared
    * {@link #wildcardSimpleNameAdmitted} core applies it), so an
    * escaped file never fabricates a {@code ResourceDefault:}
-   * enrichment either.
+   * enrichment either. OCR loop continuation (revision 4): both mint
+   * sites guard this consult with the canonical pre-check
+   * ({@code !hasCanonicalResourceAnnotation && wildcardResourceAdmitted}
+   * — behavior-identical for the enrichment's OR); the CR3
+   * per-marker contract is unchanged.
    */
   static boolean wildcardResourceAdmitted(
       SourceMetadataScanner scanner,

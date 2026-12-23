@@ -186,7 +186,14 @@ final class JavacFrameworkQualifierFamilies {
    * at BOTH mint sites, independent of which marker admitted the
    * point (a mixed {@code @Inject @Resource} declaration keeps the
    * default name), and defaults to {@code false} at every other
-   * caller.
+   * caller. OCR loop continuation (revision 4): the mint sites guard
+   * the consult with the canonical pre-check — when
+   * {@code hasCanonicalResourceAnnotation} already satisfies this
+   * method's Resource conjunct, the flag is skipped
+   * ({@code !canonical && wildcardResourceAdmitted},
+   * behavior-identical for the OR); the CR3 contract (computed for
+   * the Resource marker, never the admitting row) is unchanged by
+   * the guard.
    */
   static Optional<List<String>> injectionQualifiers(
       SourceMetadataScannerState.SourceFile file,

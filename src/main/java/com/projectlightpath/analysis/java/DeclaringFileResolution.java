@@ -28,11 +28,40 @@ final class DeclaringFileResolution {
    */
   static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
       SourceMetadataScanner scanner, String typeName) {
-    java.util.List<DeclaringFileMatch> matches =
-        declaringFilesOfType(scanner, typeName);
-    return matches.isEmpty()
-        ? Optional.empty()
-        : Optional.of(matches.get(0).file());
+    return firstDeclaringFileOfType(scanner, typeName)
+        .map(DeclaringFileMatch::file);
+  }
+
+  /**
+   * OCR loop continuation (revision 4): the SHORT-CIRCUIT first-match
+   * form of the declaring-file rule — returns at the first hit instead
+   * of scanning every file. Behavior-identical to
+   * {@code declaringFilesOfType(...).get(0)} for the isEmpty/first
+   * consumers; the DUPLICATE-policy consumers (holderMemberTypeCanBind,
+   * inheritedMemberTypeBindsFromHolder, oneSuperinterfaceSpellingBinds
+   * — size&gt;1 vetoes — and levelInheritedMemberNames — the union)
+   * MUST keep the full scan and do not use this form. Both current
+   * callers of selectedTypeFile (typeResolvesInScan,
+   * superclassUnknownToScan) are isEmpty-only, so routing
+   * selectedTypeFile through this variant is behavior-identical.
+   */
+  private static Optional<DeclaringFileMatch> firstDeclaringFileOfType(
+      SourceMetadataScanner scanner, String typeName) {
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(candidate)) {
+        String containing = scanner.typeContaining(candidate, type.start());
+        if (typeName.equals(containing)
+            || typeName.equals(joinNormalized(containing,
+                scanner.typeContainingJoins(candidate, type.start())))) {
+          return Optional.of(new DeclaringFileMatch(candidate, containing));
+        }
+      }
+    }
+    return Optional.empty();
   }
 
   /** One declaring-file match: the file and its raw $-rendered identity. */
@@ -52,8 +81,17 @@ final class DeclaringFileResolution {
    * typeContaining construction APPENDS a {@code $} convert
    * (PLAN-342's canonical-or-verbatim rule; the {@code $}s inside
    * simple names are never joins and never convert). ALL matches
-   * return in files() order — each caller keeps its own duplicate
-   * policy (first / fail-closed / any); compact units are skipped
+   * return in files() order. OCR loop continuation (revision 4,
+   * k415): the per-caller duplicate policy is now UNIFORM fail-closed
+   * across the family — holderMemberTypeCanBind,
+   * inheritedMemberTypeBindsFromHolder, and
+   * oneSuperinterfaceSpellingBinds veto on size&gt;1;
+   * levelInheritedMemberNames unions all matches (over-shadow); the
+   * two isEmpty-only consumers (typeResolvesInScan,
+   * superclassUnknownToScan) are dominated by the vetoing siblings
+   * (ordering-dependency receipted in the plan) and route through
+   * the short-circuit firstDeclaringFileOfType. Compact units are
+   * skipped
    * (the CR2-4/#266 receipt). One rule for the superinterface arm,
    * the holder arm, {@code typeResolvesInScan}, and
    * {@code selectedTypeFile} — the four lookups cannot drift apart

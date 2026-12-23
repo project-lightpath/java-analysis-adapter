@@ -196,7 +196,19 @@ final class InjectionMemberScanning {
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
-              MintArbitration.wildcardResourceAdmitted(
+              // OCR loop continuation (revision 4): the !canonical
+              // guard — a canonical @Resource already satisfies the
+              // enrichment's OR (hasCanonicalResourceAnnotation inside
+              // injectionQualifiers), so the six-conjunct arbiter
+              // consult is skipped (the file-scoped memo makes repeats
+              // cheap, but a canonical-present block pays it for
+              // nothing). Behavior-identical: canonical => true makes
+              // the OR's right operand irrelevant. The predicate runs
+              // twice on the canonical-present path (here and inside)
+              // — cheap, receipted.
+              !SourceMetadataScannerTextLayer16
+                  .hasCanonicalResourceAnnotation(file, annotations)
+              && MintArbitration.wildcardResourceAdmitted(
                   scanner, file, owner, annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
@@ -282,7 +294,12 @@ final class InjectionMemberScanning {
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
                 method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
-                MintArbitration.wildcardResourceAdmitted(
+                // OCR loop continuation (revision 4): the !canonical
+                // guard — the field site's twin (see its comment).
+                !SourceMetadataScannerTextLayer16
+                    .hasCanonicalResourceAnnotation(
+                        file, method.annotationBlock())
+                && MintArbitration.wildcardResourceAdmitted(
                     scanner, file, owner, method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
