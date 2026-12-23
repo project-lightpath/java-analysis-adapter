@@ -313,6 +313,68 @@ re-run the neutral-charter pass — the exit criterion is now TWO
 consecutive neutral passes at zero, given the leading-background pass
 under-reported.
 
+## Revision 10 (2026-12-23) — the owner-ruled mirror consult (thread 5001512340, k423)
+
+The owner's ruling on the escalated unicode-escape thread: **fix
+via javac** — the mirror-based consult the probe receipt
+(comment 5004977686) named as the principled fix.
+
+**Requirement (restated from the finding):** "Before wildcard
+admission in the path containing
+`scanner.samePackageTypeCandidates`, check whether any consulted
+same-package candidate, inherited-member chain file, or
+single-static holder file can declare the simple name through an
+eligible Unicode escape; decline admission when such an escape is
+found, while preserving admission when none is found."
+
+**Fix design (mirror-based, arbiter-local):** javac performs the
+JLS 3.3 unicode-escape translation BEFORE lexing — the mirror
+(`JavacSourceSymbolIndex`) carries DECODED type names that the
+textual extraction (`extractTypeDeclarations`) cannot see. The
+consult: after the textual conjuncts (c)/(d)/(e) decline nothing,
+query the mirror for the canonical name
+`<requestingPackage>.<simpleName>` — a mirror hit where the textual
+same-package walk found nothing is EXACTLY the escape-spelled
+sibling (a normal-spelled sibling hits conjunct (d) first); veto.
+Gate on `JavacSourceSymbolIndex.enabled()` — with the flag off, the
+consult is skipped and the residual stands (the flag's default-ON
+since #66; the disabled state is the documented degradation).
+Direction: decline-only (a mirror miss changes nothing — the
+textual consults already ran).
+
+**Scope decision (the finding's three consulted-unit families):**
+the same-package arm is the flagship (conjunct (d), the probe's
+shape). The inherited-member chain files and single-static holder
+files arms ride the SAME mirror consult when the holder/chain
+spelling is same-package or when the mirror hit's declaring file
+is among the consulted units — the full per-consult wiring lands
+with the S2b producer-consult slice (#354); this slice closes the
+same-package shape the bot's finding names first.
+
+**Cell k423:** package demo; sibling file declares
+`@interface \u0049nject {}` (literal backslash-u bytes on disk);
+requesting file carries `import jakarta.inject.*;` + `@Inject`
+field with NO eligible escape of its own. Pre-fix: conjunct (d)
+misses the escape-spelled sibling → ADMIT (RED, the false
+DEFINITE). Post-fix: the mirror consult sees `demo.Inject` in the
+sibling's file → veto → DECLINE. Controls: (a) the same sibling
+with the LITERAL spelling `@interface Inject {}` already declines
+via conjunct (d) (regression, k225's shape); (b) a clean tree with
+no namesake keeps the admit.
+
+**Probes:** RED run pre-fix; the mirror's errorType handling
+(probe receipt: the compile error from the file-name mismatch does
+NOT poison the mirror's TypeInfo — errorType=false, publicType=true
+— verified in the probe); the flag-off degradation (a scratch
+run with the flag disabled keeps the residual — pinned by the
+existing flag-off test infra).
+
+**Stale prose:** the `wildcardSimpleNameAdmitted` javadoc's
+CROSS-FILE blindness receipt (the "(b)" residual in the
+UNICODE-ESCAPE FAIL-CLOSED paragraph) is superseded for the
+same-package arm — rewritten to state the mirror consult. PLAN-353
+§7's residual paragraph gains the supersession note.
+
 ## Revision 9 (2026-12-23) — the post-convergence CodeRabbit triage (4 unresolved threads)
 
 - **T-esc (5001512340):** the cross-file unicode-escape receipt —

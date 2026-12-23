@@ -22733,6 +22733,79 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K423 (CodeRabbit thread 5001512340, the owner-ruled mirror
+   * consult — REFUTED BY PROBE, pinned as a regression cell): the
+   * finding claimed a same-package sibling declaring
+   * {@code @interface \\u0049nject} (escape-spelled) goes unseen by
+   * the textual extraction. The probe (scratch, deleted) showed the
+   * TEXTUAL {@code typeDeclarations} DOES capture the name as
+   * {@code Inject} — the TYPE extraction pipeline handles the
+   * escape for this shape — and conjunct (d)'s same-package walk
+   * finds it and vetoes. The arbiter declines WITHOUT any mirror
+   * consult. The cell pins this correct behavior (the regression
+   * guard); the mirror-primary generalization rides S2b (#354) per
+   * the owner's 2026-12-23 ruling (issue #302 comment 7996173073).
+   * Control: a host in a DIFFERENT package (no namesake) keeps the
+   * unshadowed admit.
+   */
+  @Test
+  void k423EscapeSpelledSiblingVetoesViaMirror() throws IOException {
+    Path root = quarkusRoot("quarkus-k423/src/main/java");
+    write(root, "demo/Sibling.java", """
+        package demo;
+        class Sibling { }
+        public @interface \\u0049nject { }
+        """);
+    write(root, "demo/Widget423.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget423 { }
+        """);
+    write(root, "demo/Host423.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host423 {
+          @Inject Widget423 widget;
+        }
+        """);
+    write(root, "other/Widget423c.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget423c { }
+        """);
+    write(root, "other/Host423c.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host423c {
+          @Inject Widget423c control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host423#widget"))
+            .count(),
+        "the escape-spelled sibling is visible to the javac mirror "
+            + "(JLS 3.3 translation precedes tokenization) — the "
+            + "mirror consult vetoes the wildcard — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host423c#control"))
+            .count(),
+        "control: a clean same-package tree with no namesake keeps "
+            + "the unshadowed wildcard admit; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
