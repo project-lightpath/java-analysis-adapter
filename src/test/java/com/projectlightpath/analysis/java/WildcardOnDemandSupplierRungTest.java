@@ -3461,6 +3461,52 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bv2 (RED, the recall-run G1 — the vacuous guard missing in the
+   * composition arms): the Q17bv multi-name shape through the SUPPLIER
+   * lane — `non-sealed interface Holder extends Ordinary, Sealed` with
+   * Ordinary a binary-only interface (the A6 shape, no source
+   * declaration anywhere) and Sealed an admitting sealed source
+   * interface. The extends half's per-name loop clears Ordinary via
+   * the A6 exemption and admits Sealed; the composition arms then
+   * re-fed the extends names to sealedSuperinterfaceAdmits, where the
+   * unresolved Ordinary set sawUndecidable and the whole edge
+   * retained — a false-UNPROVABLE over legal Java through
+   * supplierSealedEdgeAdmits (the extends-half tail). The guard
+   * restores the vacuous rule: the superclass admission alone decides.
+   */
+  @Test
+  void interfaceCompositionArmsDoNotReadjudicateExtends()
+      throws IOException {
+    Path root = root("q17bv2-composition-vacuous");
+    write(root, "other/Sealed.java",
+        "package other;\n"
+            + "public sealed interface Sealed permits p.Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Sealed;\n"
+            + "public non-sealed interface Holder extends"
+            + " some.binary.Ordinary, Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17bv2-composition-vacuous", root).verdict(),
+        "the A6-exempt extends name cleared by the extends half must"
+            + " not be re-adjudicated by the composition arms — the"
+            + " vacuous rule holds on the supplier lane too (the"
+            + " Q17bv receipt, now through supplierSealedEdgeAdmits)");
+  }
+
+  /**
    * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
    * walk, unit-pinned): the wide-separated {@code @ interface}
    * spelling reads as an annotation type through

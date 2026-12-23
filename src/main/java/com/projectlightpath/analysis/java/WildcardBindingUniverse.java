@@ -3664,7 +3664,29 @@ final class WildcardBindingUniverse {
           prefixType.file(), prefixType.declaredName(), name,
           inProgress, true);
       if (resolution.abstain() || resolution.resolved() == null) {
-        sawUndecidable = true;
+        // The recall-run G1 fold (the HIGH finding, session 5410209e):
+        // the A6 carve-out, mirroring directMemberEdgeNameValid's own
+        // exemption — INTERFACE prefixes only: implementsNames returns
+        // their EXTENDS list (the §35 fold), whose names the extends
+        // half ALREADY validated — an unresolvable one with NO source
+        // declaration anywhere was A6-exempted there (the binary-only
+        // shape), and re-adjudicating it here poisons the whole
+        // admission via sawUndecidable (the Q17bv receipt, the
+        // false-UNPROVABLE). CLASS prefixes keep the undecidable
+        // discipline — their implements names had no pre-validation
+        // (Q17ae: a dangling implements name beside an admitting
+        // sealed one retains, javac "cannot find symbol").
+        if (!"interface".equals(typeKind(prefixType))) {
+          sawUndecidable = true;
+        } else {
+          int lastDot = name.lastIndexOf('.');
+          String simple = lastDot < 0 ? name
+              : name.substring(lastDot + 1);
+          if (WildcardBindingSuppliers.anySourceDeclaration(scanner,
+                  simple)) {
+            sawUndecidable = true;
+          }
+        }
         continue;
       }
       ResolvedType supertype = resolution.resolved();

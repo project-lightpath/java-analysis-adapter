@@ -2317,7 +2317,7 @@ final class WildcardBindingSuppliers {
    * simple segment is covered). O(files x types) per consult,
    * bounded by the scanned universe.
    */
-  private static boolean anySourceDeclaration(
+  static boolean anySourceDeclaration(
       SourceMetadataScanner scanner, String simpleName) {
     // The round-19 §35 fold (5023133723): the scan covers the
     // WALKED universe — every declared root, admitted or not —
