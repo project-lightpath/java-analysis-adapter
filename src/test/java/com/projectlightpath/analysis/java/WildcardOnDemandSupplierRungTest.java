@@ -3351,11 +3351,14 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bq (RED, the fresh-eyes HIGH — the @interface TARGET): a
-   * class implementing an ANNOTATION type — javac-rejected
-   * ("interface expected here"); the implements-kind rule read
-   * kind()=="interface" for @interface targets and cleared. The
-   * interface-extends twin (Q17br) retains likewise.
+   * Q17bq (REBUILT, thread 5028899092 — the javac probe receipt):
+   * a class implementing an ANNOTATION interface — the SUPERTYPE
+   * relationship is LEGAL (javac's Attr.checkBase requires only the
+   * INTERFACE flag, which @interface carries; the probe: a concrete
+   * class fails ONLY on the unimplemented annotationType() — an
+   * abstract-method completeness check the adapter does not model,
+   * the receipted residual). The former target-side guard rejected
+   * this LEGAL edge; removed at the round-21 fold. The member binds.
    */
   @Test
   void classImplementingAnnotationTypeRetains() throws IOException {
@@ -3378,18 +3381,20 @@ final class WildcardOnDemandSupplierRungTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.SHADOWED,
         seam("q17bq-implements-annotation", root).verdict(),
-        "an @interface in the implements list is javac-rejected —"
-            + " the target-side annotation check retains, never a"
-            + " member bind over the error-typed hierarchy");
+        "an @interface is a VALID supertype (the javac probe: only"
+            + " the unimplemented annotationType() errors — a"
+            + " completeness check outside the adapter's model,"
+            + " receipted) — the legal member edge binds");
   }
 
   /**
-   * Q17br (RED, the fresh-eyes HIGH — the extends twin): an
-   * interface EXTENDING an annotation type — javac-rejected; the
-   * compatibleSuperclassKind("interface","interface") pairing
-   * passed for @interface targets and cleared. Must retain.
+   * Q17br (REBUILT, thread 5028899092 — the javac probe receipt):
+   * an interface EXTENDING an annotation interface — LEGAL Java
+   * (the probe compiles clean; JLS 9.1: an annotation interface
+   * IS an interface). The former target-side guard rejected this
+   * legal edge; removed at the round-21 fold. The member binds.
    */
   @Test
   void interfaceExtendingAnnotationTypeRetains() throws IOException {
@@ -3412,11 +3417,10 @@ final class WildcardOnDemandSupplierRungTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.SHADOWED,
         seam("q17br-extends-annotation", root).verdict(),
-        "an @interface in an interface's extends list is"
-            + " javac-rejected — the target-side annotation check"
-            + " retains");
+        "an @interface is a valid superinterface (the javac probe"
+            + " compiles clean) — the legal member edge binds");
   }
 
   /**

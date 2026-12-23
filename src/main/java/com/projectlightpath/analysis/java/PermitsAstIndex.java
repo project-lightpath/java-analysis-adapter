@@ -158,16 +158,18 @@ final class PermitsAstIndex {
   static UnitFacts parse(String source, String unitName) {
     try {
       return parseUnit(source, unitName);
-    } catch (IOException | RuntimeException | Error parseFailure) {
+    } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
       // RuntimeException included deliberately (the AdvisoryJavacPartitioner
       // containment discipline): javac's recovery can throw on pathological
-      // input, and the whole unit must degrade, not the scan. Error added
-      // at the round-19 OCR pass: StackOverflowError on deeply nested
-      // pathological source is javac's documented parse-only failure mode,
-      // and this class runs from the scanner hot path on arbitrary file
-      // content — an escaping Error must degrade the unit, never the scan
-      // (the same containment goal the adjacent comment states).
+      // input, and the whole unit must degrade, not the scan.
+      // StackOverflowError ONLY (the round-21 fold, thread 5028899015):
+      // deeply nested source is javac's documented parse-only failure
+      // mode and this class runs from the scanner hot path. Other
+      // Errors (OutOfMemoryError above all) ESCAPE per the repository
+      // convention (JavacSourceSymbolIndex's receipt): masking JVM
+      // failure as a text-layer fallback hides the failure from the
+      // operator — the previously-broad Error catch was removed.
       return new UnitFacts(List.of(), true);
     }
   }

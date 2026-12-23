@@ -2360,16 +2360,6 @@ final class WildcardBindingSuppliers {
             prefixType.file().packageName())) {
       return false;
     }
-    // The fresh-eyes round-1 TARGET-side fold (the @interface
-    // "interface" kind hazard on the extends side): an ANNOTATION
-    // type as the extends/implements target is javac-rejected —
-    // compatibleSuperclassKind("interface","interface") passes for
-    // an @interface target, so the per-kind pairing alone cannot
-    // catch it; isAnnotationType closes the false-DEFINITE.
-    if (WildcardBindingUniverse.isAnnotationType(
-            resolved.file(), resolved.declarationStart())) {
-      return false;
-    }
     // The R14-1 fold (PLAN-321 §30.1): the FINAL-superclass gate —
     // a final superclass makes every hierarchy over it error-typed.
     if (WildcardBindingUniverse.superclassIsFinal(

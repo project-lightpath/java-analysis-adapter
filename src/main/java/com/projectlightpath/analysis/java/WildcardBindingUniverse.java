@@ -3676,17 +3676,15 @@ final class WildcardBindingUniverse {
       if (!"interface".equals(typeKind(supertype))) {
         return false;
       }
-      // The fresh-eyes round-1 TARGET-side fold (the @interface
-      // "interface" kind hazard on the resolution side): an
-      // ANNOTATION type in the implements list is javac-rejected
-      // ("interface expected here") — kind() reads "interface" for
-      // @interface, so the check above passes; isAnnotationType
-      // closes the false-DEFINITE (a clear over the error-typed
-      // hierarchy).
-      if (isAnnotationType(supertype.file(),
-              supertype.declarationStart())) {
-        return false;
-      }
+      // The round-21 REMOVAL receipt (thread 5028899092, the javac
+      // probe): an ANNOTATION interface IS a valid supertype — javac's
+      // Attr.checkBase only requires the INTERFACE flag, which
+      // @interface carries (probe: `interface X extends Anno` compiles
+      // clean; a class implements Anno fails only on the unimplemented
+      // annotationType() — a supertype-INDEPENDENT error the adapter
+      // does not model, receipted). The former target-side isAnnotation
+      // reject here and in inheritedEdgeGatesValid cleared nothing and
+      // rejected LEGAL edges (the false-UNPROVABLE direction); removed.
       if (!superclassIsSealed(supertype.file(),
               supertype.declarationStart())) {
         continue;
@@ -3804,6 +3802,19 @@ final class WildcardBindingUniverse {
 
   static boolean declaresNonSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // The round-21 fold (thread 5028899056): the FACTS-FIRST arm —
+    // javac's ModifiersTree carries the non-sealed flag for
+    // unicode-escaped spellings (JLS 3.3 folds before lexing;
+    // {@code \u006Eon-sealed} is the same modifier) that the
+    // textual NON_SEALED_WORD match cannot see. The sibling
+    // extendingDeclarationIsNonSealed already reads the facts; this
+    // helper now matches its discipline. NULL facts keep the
+    // textual match (the R3 fallback).
+    PermitsAstIndex.TypeFacts facts =
+        parsedFactsAt(file, declarationStart);
+    if (facts != null) {
+      return facts.nonSealed();
+    }
     String prefix = commentStrippedPrefix(file, declarationStart);
     return NON_SEALED_WORD.matcher(prefix).find();
   }
