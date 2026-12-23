@@ -237,6 +237,38 @@ threads; the /ocr-review task runs as the owner's regression gate.
 | F3 $-named interface regression | k408 | suite | done — green |
 | F3 javac legality | scratch javac P3 | DONE — top-level Outer$Host compiles, inherited wins | done |
 
+## OCR regression pass (2026-12-23, run 473567a4 on c09849fb..43a77858; 23 files, 5 findings)
+
+- **MEDIUM (bug) — FIXED:** the CR14 `inheritedMemberTypeBindsFromHolder`
+  restructure took `matches.get(0)` without the duplicate-match
+  fail-closed guard its sibling `holderMemberTypeCanBind` carries —
+  on illegal duplicate-declaration input a first-match take could
+  skip a bindable member in the second file and false-ADMIT. The
+  method now mirrors the sibling's `size() > 1 → true` veto
+  (decline-direction on illegal input; the method restructured out
+  of the flatMap chain to express it).
+- **LOW (maintainability) — FIXED:** the `staticImportableMemberType`
+  wrapper (requireStatic=true shorthand) had zero callers since the
+  R4 refactor — deleted, its boundary-shape receipt javadoc merged
+  onto the live `memberTypeSuppliableToImport`; the broken
+  `{@link #staticImportableMemberType}` references in
+  MintArbitrationHolders corrected to the live predicate.
+- **LOW (style) — FIXED:** double blank line at the former
+  selectedTypeFile removal site collapsed.
+- **LOW (performance) — RECEIPTED, no change:** eager
+  `wildcardResourceAdmitted` at both mint sites runs the six-conjunct
+  matrix even when a canonical @Resource is present (the OR's right
+  operand irrelevant). The file-scoped memo makes repeats cheap;
+  a `!canonical` guard is a behavior-preserving optional follow-up —
+  the CR3 "computed for the Resource marker itself" contract prose
+  must be re-audited before touching it.
+- **LOW (performance) — RECEIPTED, no change:**
+  `declaringFilesOfType` scans all files with no early exit; its
+  first-match consumers (`selectedTypeFile`, the level walk) could
+  short-circuit. Pre-existing since the R5 extraction (not a CR14
+  regression); the duplicate-policy consumers need the full scan; a
+  first-match variant is an optional follow-up.
+
 ## Revision 2 — adversarial plan-review fold (2026-12-23; five items)
 
 1. **F1 cell prose corrected:** the first probe draft's inner-Class

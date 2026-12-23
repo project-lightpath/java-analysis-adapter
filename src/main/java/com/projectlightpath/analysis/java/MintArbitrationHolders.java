@@ -164,7 +164,7 @@ final class MintArbitrationHolders {
 
   /**
    * The holder's OWN member-type outcome for the simple name: BINDS
-   * (a declaration passes staticImportableMemberType — the import
+   * (a declaration passes memberTypeSuppliableToImport — the import
    * binds it, veto), SEEN_NOT_BINDABLE (a declaration exists but
    * fails the check — it HIDES any inherited namesake, JLS 8.1, and
    * the import binds nothing), or NONE (no own declaration — the
@@ -230,7 +230,7 @@ final class MintArbitrationHolders {
    * carrying the matched RENDERING into the member arithmetic
    * (CodeRabbit round 14, thread 5026446848 — the drift rule); the
    * member check is the SAME
-   * {@link #staticImportableMemberType} the holder's OWN member types
+   * {@link MintArbitrationSuppliers#memberTypeSuppliableToImport} the holder's OWN member types
    * consult. The single-level walk keeps the documented house
    * residual (multi-level superclass chains, PLAN-302).
    */
@@ -242,19 +242,28 @@ final class MintArbitrationHolders {
     // CodeRabbit round 14 (thread 5026446848): carry the matched
     // rendering into the member arithmetic — the resolved spelling is
     // DOTTED for a nested superclass while typeContaining renders
-    // $-joined (the levelInheritedMemberNames twin).
-    return InheritedSuperclassResolution.extendedSuperclass(
-            scanner, holderFile, holder)
-        .flatMap(superTypeName -> {
-          java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
-              DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName);
-          return matches.isEmpty()
-              ? java.util.Optional.<DeclaringFileResolution.DeclaringFileMatch>empty()
-              : java.util.Optional.of(matches.get(0));
-        })
+    // $-joined (the levelInheritedMemberNames twin). OCR regression
+    // pass (2026-12-23): a DUPLICATE declaring file (illegal input)
+    // vetoes fail-closed — the holder arm's round-6 guard mirrored (a
+    // first-match take could skip a bindable member in the second
+    // file and false-ADMIT).
+    java.util.Optional<String> superTypeName =
+        InheritedSuperclassResolution.extendedSuperclass(
+            scanner, holderFile, holder);
+    if (superTypeName.isEmpty()) {
+      return false;
+    }
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(
+            scanner, superTypeName.orElseThrow());
+    if (matches.size() > 1) {
+      return true;
+    }
+    return matches.stream()
         .filter(match -> inheritedMemberDeclarationBinds(
             scanner, requestingFile, match.file(),
             match.rendering(), simpleName, requireStatic))
+        .findFirst()
         .isPresent();
   }
 

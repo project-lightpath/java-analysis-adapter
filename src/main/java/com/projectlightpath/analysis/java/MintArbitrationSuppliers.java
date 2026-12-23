@@ -264,16 +264,14 @@ final class MintArbitrationSuppliers {
    * a private member type behind a 600-char {@code @SuppressWarnings}
    * argument false-vetoed a compiling import (k366 pins the fixed
    * admit). Identical to the {@code typeAnnotationBlock} shape.
-   */
-  static boolean staticImportableMemberType(
-      SourceMetadataScannerState.SourceFile requestingFile,
-      SourceMetadataScannerState.SourceFile holderFile,
-      SourceMetadataScannerState.TypeInfo type) {
-    return memberTypeSuppliableToImport(requestingFile, holderFile, type, true);
-  }
-
-  /**
-   * CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
+   *
+   * <p>OCR regression pass (2026-12-23): the former
+   * {@code staticImportableMemberType} wrapper (the requireStatic=true
+   * shorthand) is DELETED — zero callers since the requireStatic
+   * refactor; THIS method is the one member-supply predicate (the
+   * big receipt block above moved here from the wrapper).
+   *
+   * <p>CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
    * member-type supply predicate for BOTH on-demand import forms. JLS
    * 7.5.4 (static-on-demand) supplies ACCESSIBLE STATIC members only
    * ({@code requireStatic = true}, every pre-R4 caller); JLS 7.5.2

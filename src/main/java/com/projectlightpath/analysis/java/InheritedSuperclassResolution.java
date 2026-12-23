@@ -238,8 +238,6 @@ final class InheritedSuperclassResolution {
         .contains(simpleName);
   }
 
-
-
   /**
    * True when the superclass's member type is inherited into a subclass
    * declared in the given package: private members never are, and
