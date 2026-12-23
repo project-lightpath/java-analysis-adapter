@@ -21310,8 +21310,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Host399#widget"))
             .count(),
-        "the member of a CLASS named by the malformed type-on-demand "
-            + "import is a competing supplier — DECLINE; facts: "
+        "the member of a CLASS named by the type-on-demand import "
+            + "that NAMES A CLASS (legal, JLS 7.5.2 — the decline class "
+            + "is the AMBIGUITY with jakarta.*, not malformation) is a "
+            + "competing supplier — DECLINE; facts: "
             + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("InertHost399#inert"))

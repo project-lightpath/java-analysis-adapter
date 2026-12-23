@@ -63,8 +63,9 @@ final class InheritedSuperclassResolution {
       // on-demand import arm (JLS 6.4.1: on-demand is the weakest form),
       // but NOT the single-type import — so this runs only when the file
       // has no single-type import of the spelling (CodeRabbit round on
-      // #214, K38; the delegated resolver's samePackage arm sees only
-      // each file's FIRST top-level type).
+      // #214, K38; the delegated resolver checks importedTypes FIRST,
+      // TextLayer14:83-89, so it cannot encode the same-CU /
+      // same-package precedence this walk enforces).
       if (SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
         Optional<String> samePackage =
             samePackageTypeName(scanner, file, spelling, typeName);

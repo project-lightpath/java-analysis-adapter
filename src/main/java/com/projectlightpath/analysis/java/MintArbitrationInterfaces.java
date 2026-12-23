@@ -268,9 +268,15 @@ final class MintArbitrationInterfaces {
    * (JLS 6.4.1 shadowing selects the innermost namesake; the former
    * outermost-first walk could select an outer interface over an inner
    * one that declares the namesake), checking each enclosing
-   * level's member types for the spelling (JLS 6.3/6.4.1 — an
-   * enclosing member interface shadows the top-level namesake within
-   * the owner's scope). Returns the {@code $}-rendered qualified name
+   * level's DIRECTLY DECLARED member types for the spelling (JLS
+   * 6.3/6.4.1 — an enclosing member interface shadows the top-level
+   * namesake within the owner's scope). RESIDUAL, receipted (the
+   * fresh-eyes round-13 pass, finding 4): a member type an enclosing
+   * level INHERITS (rather than declares) stays in scope at the inner
+   * level by JLS 6.3 and is NOT seen here — the consult then falls
+   * through to the top-level lookup, the false-ADMIT direction; a
+   * follow-up candidate (PLAN-302's multi-level inheritance chain
+   * residual class). Returns the {@code $}-rendered qualified name
    * ({@code demo.Outer$Markers}) or empty when no enclosing level
    * declares it.
    */

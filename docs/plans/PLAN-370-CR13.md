@@ -381,6 +381,36 @@ replies on all six threads; then `@coderabbitai full review`.
   (first declaring file; over/under-shadow possible on illegal input)
   lost in the extraction from `InheritedSuperclassResolution` is
   restored on the helper.
+- **Fresh-eyes pass 2 (the prior session's reviewer, relayed):**
+  - MAJOR 1/2 — three stale-prose sites the R6 widening made
+    false, fixed in the prose follow-up batch: the k399 assertion
+    message ("malformed type-on-demand import" — the decline class
+    is AMBIGUITY, not malformation, JLS 7.5.2 legality);
+    InheritedSuperclassResolution's same-package justification
+    ("sees only each file's FIRST top-level type" — replaced with
+    the JLS 6.4.1 precedence argument: the delegated resolver
+    checks importedTypes FIRST and cannot encode same-CU /
+    same-package precedence); MintArbitrationInterfaces' round-7
+    comment (fixed in the first prose commit).
+  - MINOR 3 — the "SPIKE (R6, ...)" prefix on the isTopLevelIn
+    javadoc dropped ("spike" denotes frozen FLPATH-5000 records).
+  - MINOR 4 — the enclosingMemberTypeName declared-only residual
+    receipted in its javadoc: a member type an enclosing level
+    INHERITS stays in scope at the inner level (JLS 6.3) and is not
+    seen — false-ADMIT direction, the PLAN-302 multi-level
+    inheritance chain residual class.
+  - MINOR 5 — the R6 conjunct-(e) flip receipt: a same-package
+    SECONDARY top-level holder that previously hit the
+    unresolvedShadows veto (MintArbitration.java:494-496) now
+    resolves, and a member-less holder ADMITS — the JLS 6.5.2
+    field-form decline→admit flip, JLS-correct on pre-existing
+    shapes, covered by the corpus validation (zero unexpected
+    flips across the 513-cell suite).
+  - NIT 6 — receipted, no change: the R4 type-on-demand loop can
+    resolveReferenceType a plain package spelling (lowercase
+    early-return) and scan all files for a nonexistent type —
+    inert, cosmetic; the scannedPackages pre-filter is an optional
+    follow-up.
 - **Coverage map:** every "pending" probe above ran green at the CR13
   batch head 761bb346; adapter-test (513 cells, zero failures),
   java-lint, and adapter-coverage (85% floor, "All coverage checks

@@ -44,7 +44,7 @@ static List<String> values(List<String> arguments, String attribute) {
   }
 
   /**
-   * SPIKE (R6, 5021480168): whether the declaration is TOP-LEVEL in
+   * (R6, 5021480168): whether the declaration is TOP-LEVEL in
    * its file — no other declared type's [start, end) contains its
    * start (the typeContaining arithmetic, inlined for this layer:
    * typeContaining is defined in a LATER layer). A secondary
