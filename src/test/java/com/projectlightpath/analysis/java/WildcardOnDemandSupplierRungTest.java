@@ -3461,6 +3461,68 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17by (RED pair, the round-21 A2 — declaresNonSealed's facts arm,
+   * the doubled-backslash discipline per the plan's M3): an escaped
+   * {@code non-sealed} modifier spelling (JLS 3.3 folds before lexing
+   * — legal Java the textual NON_SEALED_WORD match cannot see). TWO
+   * arms: (a) the REJECT — an escaped non-sealed prefix over an
+   * ORDINARY superclass retains (the R17-4 reject now through the
+   * facts arm); (b) the POSITIVE — an escaped non-sealed prefix over
+   * a legal admitting sealed superinterface clears.
+   */
+  @Test
+  void escapedNonSealedModifierReachesFactsArm() throws IOException {
+    Path rejectRoot = root("q17by-escaped-nonsealed-reject");
+    write(rejectRoot, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(rejectRoot, "p/Holder.java",
+        "package p;\n"
+            + "public \\u006Eon-sealed class Holder extends Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(rejectRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17by-escaped-nonsealed-reject", rejectRoot).verdict(),
+        "an escaped non-sealed prefix over an ORDINARY superclass is"
+            + " javac-rejected — the facts arm retains");
+
+    Path positiveRoot = root("q17by-escaped-nonsealed-positive");
+    write(positiveRoot, "other/Sealed.java",
+        "package other;\n"
+            + "public sealed interface Sealed permits p.Holder {\n"
+            + "}\n");
+    write(positiveRoot, "p/Holder.java",
+        "package p;\n"
+            + "import other.Sealed;\n"
+            + "public \\u006Eon-sealed class Holder implements Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(positiveRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17by-escaped-nonsealed-positive", positiveRoot).verdict(),
+        "an escaped non-sealed prefix over an ADMITTING sealed"
+            + " superinterface is legal Java — the facts arm clears");
+  }
+
+  /**
    * Q17bv2 (RED, the recall-run G1 — the vacuous guard missing in the
    * composition arms): the Q17bv multi-name shape through the SUPPLIER
    * lane — `non-sealed interface Holder extends Ordinary, Sealed` with
