@@ -1133,7 +1133,10 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped wrapper head never mints a route — the row"
+            + " declines (the nested value is the wrapper's, never"
+            + " the class path)");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1550,7 +1553,9 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped parenthesis never mints a route — any Unicode"
+            + " escape in the masked view declines the row");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1575,7 +1580,9 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped space never mints a route — the widened"
+            + " sentinel declines the row");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1600,7 +1607,9 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the escaped name character never mints a route — the"
+            + " widened sentinel declines the row");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1635,7 +1644,10 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "an escape that javac translates to a newline ENDS the"
+            + " comment — the wrapper it activates is real syntax,"
+            + " the row declines, never a /leak class route");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1703,7 +1715,9 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "a quote inside a comment never masks the real"
+            + " out-of-literal escape — the row still declines");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1732,7 +1746,9 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "an apostrophe inside a comment never masks the real"
+            + " out-of-literal escape — the row still declines");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1762,7 +1778,9 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "a triple-quote sequence inside a comment never corrupts"
+            + " the real literal masking — the row still declines");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1788,7 +1806,9 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the multiple-u escape form still declines the row (JLS"
+            + " 3.3 — the u++ pattern)");
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1822,7 +1842,10 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    declinedRowKeepsMarker(facts);
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the double-backslash non-escape over-declines by receipt"
+            + " (R15-1's grammar-neutral class) — never trusted as"
+            + " a wrapper");
     escapedTrustDeclinesAtSeam(root);
   }
 

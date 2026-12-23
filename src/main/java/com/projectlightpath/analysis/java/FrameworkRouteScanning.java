@@ -286,6 +286,7 @@ final class FrameworkRouteScanning {
         return List.of();
       }
       List<String> methodPaths;
+      List<String> trustedMethodPathArguments = null;
       if (framework == AnalysisContext.Framework.QUARKUS) {
         // #262 registry pilot: the Path method-value row (body form,
         // owner = the method owner) supplies BOTH the canonical textual
@@ -316,10 +317,11 @@ final class FrameworkRouteScanning {
         // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,
         // the inherited-member walk) —
         // declined, unmarked, like every non-PROVEN verdict.
-        List<String> trustedMethodPathArguments =
+        List<String> trustedLadderArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
                 method.annotationBlock(), method);
+        trustedMethodPathArguments = trustedLadderArguments;
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -337,8 +339,7 @@ final class FrameworkRouteScanning {
               AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                   methodPathRow, scanner, file, request.methodOwner(),
                   method.annotationBlock(), methodIdentity, method));
-        }
-      } else {
+        }} else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
             JavacFrameworkAnnotationValues.argumentsOutcome(
                 methodMirrors, file, method.annotationBlock(), annotationName, true);
@@ -351,13 +352,21 @@ final class FrameworkRouteScanning {
       }
       if (!methodPathsAllowed(request, methodPaths)) {
         // The round-20 fold (thread 5023740787): the declined branch
-        // KEEPS the row — the empty-path placeholder (the line-355
-        // pattern) carries the merged abstention, so the unicode
-        // reason (and every other marker in methodSlot) reaches the
-        // output; the early List.of() return silently dropped the
-        // evidence (the incomplete-scan-visibility defect class).
-        // The placeholder path never mints a trusted value — the
-        // abstention marks the row declined.
+        // KEEPS the row when the METHOD-LANE SENTINEL declined the
+        // trusted arguments (the empty-list signal — the finding's
+        // exact trigger): the empty-path placeholder (the line-355
+        // pattern) carries the merged marker so the decline's reason
+        // reaches the output; the early List.of() return silently
+        // dropped it (the incomplete-scan-visibility defect class).
+        // Every OTHER shape keeps the receipted drop: the flag-off
+        // folded constants, the mirror-unattributed plumbing, and
+        // the no-occurrence shapes mint nothing (their "decline"
+        // carries no ladder evidence — a placeholder row there is a
+        // FALSE route fact, the matrix run-and-diff receipt).
+        if (trustedMethodPathArguments == null
+            || !trustedMethodPathArguments.isEmpty()) {
+          return List.of();
+        }
         return routeVariants(new RouteVariantsRequest(
             request.scanner(),
             request.framework(),
