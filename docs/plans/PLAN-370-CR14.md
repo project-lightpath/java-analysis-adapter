@@ -528,8 +528,25 @@ join-normalized compare misses the decoy, the walk falls through
 to the top-level match, the true `Outer.Markers` member `Inject`
 vetoes — DECLINE. Control: a top-level holder implementing the
 same dotted spelling resolves the true top-level `Outer.Markers`
-and declines via its member. k422/k412 regressions must stay
-green (true-nested renderings normalize to the dotted expected).
+and declines via its member. k422/k412 regressions green.
+
+**Fresh-eyes fold (pre-push review finding 1 → k428):** the first
+k427 GREEN built a MIXED expected — raw `$`-rendered level +
+dotted spelling (`demo.Container$Host.Outer.Markers`) — while the
+candidate is fully dotted. At every `$`-bearing level the match
+never fired (over-decline; the top-level fallback ran instead),
+and a literal-`$` LEVEL name cross-wired in the mirror direction.
+Both prior cells stayed green by fixture accident (k412's holder
+is top-level; k422's shadowing qualifier lives at the `$`-free
+level `demo.Container`). Fix: the LEVEL is join-normalized too
+(its own rendering + joins, from the declarations pass); an
+unresolved level skips fail-closed. Cell k428 (the missing probe):
+a NESTED holder implementing its OWN member `Outer.Markers` at
+the walk's first `$`-bearing level — primary DECLINE (RED
+confirmed against the mixed-form GREEN), control: the in-scope
+member-free namesake shadows the top-level member-bearing one —
+ADMIT (the k422 lexical rule at a `$`-bearing level, no
+fall-through).
 
 ## Revision 11 order of implementation (rev 2)
 
@@ -559,6 +576,10 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 | F4 join-normalized walk | sameCompilationUnitNestedName | k427 RED→GREEN | GREEN (commit e00ddee8) |
 | F4 top-level holder control | dotted spelling at top level | k427 control | green |
 | F4 k422/k412 regressions | run with k427 | 3/3 green | green |
+| F4 $-bearing level resolution (k428, fresh-eyes finding 1) | the walk's first level | k428 RED→GREEN | RED confirmed, GREEN (6/6 with k427/k422/k412/k423/k424) |
+| F4 in-scope member-free shadow at a $-bearing level | k428 control | ADMIT stands (no fall-through) | green |
+| k423 message/javadoc alignment (fresh-eyes finding 2) | assertion message | rewritten to the textual-extraction receipt | fixed |
+| k424 message precision (fresh-eyes finding 3) | assertion message | "never reaches the injection mint" | fixed |
 
 ## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
 

@@ -22794,9 +22794,11 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Host423#widget"))
             .count(),
-        "the escape-spelled sibling is visible to the javac mirror "
-            + "(JLS 3.3 translation precedes tokenization) — the "
-            + "mirror consult vetoes the wildcard — DECLINE; facts: "
+        "the escape-spelled sibling is caught by the TEXTUAL "
+            + "typeDeclarations extraction (JLS 3.3 decodes before "
+            + "the TYPE pattern runs) — conjunct (d)'s same-package "
+            + "walk finds it and vetoes — DECLINE, no mirror consult "
+            + "needed; facts: "
             + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Host423c#control"))
@@ -22858,10 +22860,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("A$B#A$B"))
             .count(),
-        "the $-name constructor never reaches the mint (the member "
-            + "extraction drops $-containing method names — the "
-            + "refutation receipt); no injection fact mints; "
-            + "facts: " + injections);
+        "the $-name constructor never reaches the injection mint "
+            + "(the member extraction drops $-containing method "
+            + "names — the refutation receipt); facts: "
+            + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("A$B#genuine"))
             .count(),
@@ -22937,6 +22939,94 @@ final class FrameworkEntrypointFactsTest {
         "control: a top-level holder implementing the dotted spelling "
             + "resolves the true top-level Outer.Markers — the member "
             + "Inject vetoes — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K428 (fresh-eyes pre-push review, finding 1 — the missing probe
+   * cell for the k427 fix): a NESTED holder implementing its OWN
+   * member dotted spelling — the walk's FIRST level, which bears a
+   * {@code $} rendering ({@code demo.Container$Host}). The k427
+   * GREEN built the expected as RAW level + "." + spelling (a
+   * MIXED form: {@code demo.Container$Host.Outer.Markers}) while
+   * the candidate is FULLY dotted — the match never fires at any
+   * {@code $}-bearing level, the top-level fallback runs instead,
+   * and the in-scope member {@code @interface Inject} never vetoes
+   * — an ADMIT of a binding Java cannot make on COMPILING input
+   * (the false DEFINITE class). Fix: the level itself is
+   * join-normalized (the level's own rendering + joins), the
+   * expected is DOTTED level + "." + spelling. Controls: (a) the
+   * same shape with a member-FREE own-level {@code Outer.Markers}
+   * and the member-bearing one at TOP level admits via the k422
+   * lexical-scope rule (the in-scope qualifier shadows — the
+   * walk's empty-return must NOT fall through).
+   */
+  @Test
+  void k428NestedHolderOwnMemberResolvesAtDollarLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k428/src/main/java");
+    write(root, "demo/Widget428.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget428 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Host {
+            static class Outer {
+              interface Markers {
+                @interface Inject { }
+              }
+            }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget428 widget;
+            }
+          }
+        }
+        """);
+    write(root, "demo/All2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container2 {
+          static class Host2 {
+            static class Outer {
+              interface Markers { }
+            }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget428 control;
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("H#widget"))
+            .count(),
+        "the nested holder's OWN member Outer.Markers resolves at the "
+            + "$-bearing first level — its member annotation type "
+            + "vetoes the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("H#control"))
+            .count(),
+        "control: the in-scope member-free Outer.Markers shadows the "
+            + "top-level member-bearing namesake (the k422 lexical "
+            + "rule at a $-bearing level) — no fall-through, the "
+            + "unshadowed wildcard admit stands; facts: "
+            + injections);
   }
 
   /**

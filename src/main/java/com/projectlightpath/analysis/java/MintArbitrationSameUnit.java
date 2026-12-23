@@ -116,34 +116,51 @@ final class MintArbitrationSameUnit {
       }
       dollar = holder.lastIndexOf('$', dollar - 1);
     }
+    // k427 (thread 5033862046, rev-11 rev-2) + k428 (fresh-eyes
+    // finding 1): BOTH sides of the comparison are fully dotted.
+    // The candidate rendering is JOIN-NORMALIZED (only TRUE
+    // nesting-join $ positions convert, via typeContainingJoins);
+    // the LEVEL is normalized the same way — the k427 GREEN built
+    // a MIXED expected (raw $-rendered level + dotted spelling),
+    // which never matched at any $-bearing level (over-decline,
+    // the top-level fallback ran instead) and could cross-wire a
+    // literal-$ level name. The pre-k427 raw `$`-string
+    // construction (level + "$" + spelling.replace('.', '$'))
+    // cross-wired literal-$ member names the other way. No
+    // prefix-strip here (the level carries the package; the strip
+    // is the top-level arm's own step); a match returns the RAW
+    // rendering (the downstream member check compares $-rendered
+    // owners, the topLevelRelativeMatch shape).
+    java.util.List<String[]> declarations = new java.util.ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(holderFile)) {
+      String rendering = scanner.typeContaining(holderFile, type.start());
+      declarations.add(new String[] {rendering,
+          DeclaringFileResolution.joinNormalized(rendering,
+              scanner.typeContainingJoins(holderFile, type.start()))});
+    }
+    java.util.Map<String, String> dottedByLevel = new java.util.HashMap<>();
+    for (String[] declaration : declarations) {
+      dottedByLevel.put(declaration[0], declaration[1]);
+    }
     for (String level : levels) {
-      // k427 (thread 5033862046, rev-11 rev-2): the walk compares
-      // the JOIN-NORMALIZED candidate rendering (only TRUE
-      // nesting-join $ positions convert, via
-      // typeContainingJoins) against the DOTTED expected — the
-      // pre-fix raw `$`-string construction
-      // (level + "$" + spelling.replace('.', '$')) WAS the
-      // cross-wire: it raw-equalled a literal-$ member rendering
-      // (Outer$Markers vs the dotted spelling Outer.Markers —
-      // both render level$Outer$Markers). No prefix-strip here
-      // (level already carries the package; the strip is the
-      // top-level arm's own step); a match returns the RAW
-      // rendering (the downstream member check compares
-      // $-rendered owners, the topLevelRelativeMatch shape).
-      String qualifierExpected = level + "." + firstQualifier;
-      String expected = level + "." + spelling;
+      String dottedLevel = dottedByLevel.get(level);
+      if (dottedLevel == null) {
+        // Fail-closed: a positionally-enclosing level always has a
+        // declaration; an unresolved level skips to the next (the
+        // top-level fallback governs) rather than matching raw.
+        continue;
+      }
+      String qualifierExpected = dottedLevel + "." + firstQualifier;
+      String expected = dottedLevel + "." + spelling;
       boolean qualifierDeclared = false;
       String expectedRendering = null;
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(holderFile)) {
-        String rendering = scanner.typeContaining(holderFile, type.start());
-        String dotted = DeclaringFileResolution.joinNormalized(rendering,
-            scanner.typeContainingJoins(holderFile, type.start()));
-        if (qualifierExpected.equals(dotted)) {
+      for (String[] declaration : declarations) {
+        if (qualifierExpected.equals(declaration[1])) {
           qualifierDeclared = true;
         }
-        if (expected.equals(dotted)) {
-          expectedRendering = rendering;
+        if (expected.equals(declaration[1])) {
+          expectedRendering = declaration[0];
         }
       }
       if (expectedRendering != null) {
