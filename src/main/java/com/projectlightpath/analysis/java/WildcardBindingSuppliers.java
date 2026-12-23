@@ -2089,9 +2089,6 @@ final class WildcardBindingSuppliers {
       // implements work — the OCR round-2 lazy fold.
       return false;
     }
-    boolean sealedSuperclassPresent =
-        sealedSuperclassPresent(scanner, prefixType, clause,
-            inProgress);
     if (!clause.singleName()) {
       // Multi-name extends: legal ONLY for an interface prefix, and
       // NEVER over an empty slice — the OCR round-2 HIGH fold
@@ -2131,7 +2128,9 @@ final class WildcardBindingSuppliers {
     // prefix the extends half owns the admission (the multi-name
     // tail's rule, verbatim) — the implements half is vacuous; a
     // CLASS prefix keeps the composition with the
-    // sealedSuperclassPresent flag.
+    // sealedSuperclassPresent flag. The OCR pass-7 laziness fold:
+    // the flag's resolution consult runs ONLY on the consuming arm
+    // (the || short-circuit skips it for interface prefixes).
     boolean interfacePrefix = "interface".equals(
         WildcardBindingUniverse.typeKind(prefixType));
     return directMemberEdgeNameValid(scanner, prefixType,
@@ -2139,7 +2138,9 @@ final class WildcardBindingSuppliers {
         && (interfacePrefix
               || WildcardBindingUniverse.sealedSuperinterfaceAdmits(
                     scanner, prefixType, implementsList,
-                    inProgress, sealedSuperclassPresent));
+                    inProgress,
+                    sealedSuperclassPresent(scanner, prefixType,
+                        clause, inProgress)));
   }
 
   /**

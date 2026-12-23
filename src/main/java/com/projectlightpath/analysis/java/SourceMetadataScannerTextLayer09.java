@@ -208,8 +208,12 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     }
     java.util.regex.Matcher raw = UNICODE_ESCAPE.matcher(block);
     while (raw.find()) {
-      if (masked.charAt(raw.start()) == ' '
-          && block.charAt(raw.start()) != ' ') {
+      // The OCR pass-7 fold: the masker is LENGTH-PRESERVING with the
+      // ' ' filler, so a position the masker blanked reads ' ' in the
+      // masked view while the raw view holds the escape's own
+      // backslash (the regex matched there — raw can never hold ' '
+      // at the match start; the former `!= ' '` conjunct was dead).
+      if (masked.charAt(raw.start()) == ' ') {
         // The OCR round-7 fold (JLS 3.3 backslash eligibility): a
         // raw match starting at a backslash that is ITSELF escaped
         // (an odd run of preceding backslashes — `"\\u0022"` is an
