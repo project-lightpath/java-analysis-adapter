@@ -2998,19 +2998,28 @@ final class WildcardOnDemandSupplierRungTest {
   @Test
   void implementsSliceEndsBeforePermitsClause() throws IOException {
     Path root = root("q17bd-implements-permits-slice");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.Child, p.Grand {\n"
+    // The round-21 A3+A4 restructure (5028899068 + 5028899075): the
+    // sealed hierarchy moves into ONE package (an unnamed module
+    // requires permitted subtypes in the sealed type's package — the
+    // cross-package original was javac-INVALID, the bot's finding),
+    // and Grand EXTENDS Child (a permitted class must directly extend
+    // the sealed class listing it) while keeping implements I (I also
+    // permits Grand). The permits spellings become simple names
+    // (same-package, the A13 matching). The verdict re-derived: the
+    // slice grammar under test is unchanged — PROVEN_CANONICAL holds,
+    // now over legal Java.
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child, Grand {\n"
             + "}\n");
     write(root, "p/Grand.java",
         "package p;\n"
-            + "import other.I;\n"
-            + "public non-sealed class Grand implements I {\n"
+            + "public non-sealed class Grand extends Child"
+            + " implements I {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.I;\n"
-            + "public sealed class Child implements I permits p.Grand {\n"
+            + "public sealed class Child implements I permits Grand {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(root, "demo/Usage.java",
