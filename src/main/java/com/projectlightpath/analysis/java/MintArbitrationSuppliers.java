@@ -16,7 +16,7 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationSuppliers {
 
-private MintArbitrationSuppliers() {}
+  private MintArbitrationSuppliers() {}
 
   /**
    * The static-on-demand import probe (CodeRabbit round 1, thread
@@ -230,76 +230,76 @@ private MintArbitrationSuppliers() {}
   }
 
   /**
-     * #340 CR1 (thread 4980952609): whether one matched member TYPE is
-     * accessible and static from the requesting compilation unit. The
-     * modifier text sits BEFORE the declaration keyword
-     * ({@code TypeInfo.start()} anchors there), so the header is the
-     * backward slice to the preceding statement boundary.
-     * <ul>
-     * <li>#340 CR3 (thread 4981861818): a member type IMMEDIATELY owned
-     *     by an interface is implicitly PUBLIC (JLS §9) — the access
-     *     decision applies it before the modifier arithmetic.
-     * <li>#340 CR3 (thread 4981861823): a PROTECTED member type is
-     *     accessible within the declaring package (JLS 6.6.1) — the
-     *     same-package branch excludes only PRIVATE; cross-package
-     *     package-private and protected stay inaccessible.
-     * <li>#340 CR3 (thread 4981861837): a nested interface — annotation
-     *     interfaces included, which render kind "interface" in the
-     *     TYPE_DECLARATION kind group — is implicitly STATIC (JLS §9)
-     *     with no static token; the matched type's own kind decides
-     *     first, then the IMMEDIATE owner's (an enclosing interface
-     *     makes its member types implicitly static too — the former
-     *     any-containing probe over-accepted staticness for deeper
-     *     nesting, an over-veto in the safe direction, now exact).
-     * <li>Class-owned private members stay inaccessible in every
-     *     package (the k350 negative control).
-     * </ul>
-     *
-     * <p>#340 CR4 (thread 4983002782): the boundary scan runs over the
-     * ANNOTATION-ARGUMENT-MASKED view — the mask is 1:1
-     * length-preserving (comments, string-literal interiors, and
-     * annotation argument interiors blanked; annotation NAME tokens
-     * survive), so an annotation argument's braces ({@code
-     * @SuppressWarnings({"unused"}) @interface ...}) never terminate
-     * the modifier prefix, and the header keeps its access modifiers
-     * for BOTH directions (losing {@code public} false-declines a
-     * cross-package import; losing {@code private} false-vetoes a
-     * same-package one). The same composition the
-     * TextLayer11.typeAnnotationBlock sibling scan already uses; the
-     * header text itself stays the ORIGINAL source at the same
-     * offsets.
-     *
-     * <p>BOUNDARY SHAPE (S2a, #353 — CodeRabbit round-5 thread
-     * 4983804708, verbatim: "Do not use file start when the boundary
-     * search exceeds 500 characters."): the scan walks back to the
-     * ACTUAL {@code {};} boundary in the masked view with NO floor and
-     * NO file-start fallback — the reference's 500-char floor fell to
-     * {@code boundary = 0} on long argument spans, and the resulting
-     * header (everything from file start) carried ENCLOSING modifiers:
-     * a private member type behind a 600-char {@code @SuppressWarnings}
-     * argument false-vetoed a compiling import (k366 pins the fixed
-     * admit). Identical to the {@code typeAnnotationBlock} shape.
-     *
-     * <p>OCR regression pass (2026-12-23): the former
-     * {@code staticImportableMemberType} wrapper (the requireStatic=true
-     * shorthand) is DELETED — zero callers since the requireStatic
-     * refactor; THIS method is the one member-supply predicate (the
-     * big receipt block above moved here from the wrapper).
-     *
-     * <p>CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
-     * member-type supply predicate for BOTH on-demand import forms. JLS
-     * 7.5.4 (static-on-demand) supplies ACCESSIBLE STATIC members only
-     * ({@code requireStatic = true}, every pre-R4 caller); JLS 7.5.2
-     * (type-on-demand naming a TYPE — legal since PackageOrTypeName)
-     * supplies the named type's ACCESSIBLE member types REGARDLESS of
-     * staticness ({@code requireStatic = false}; javac-probed under the
-     * pinned Temurin 17: a {@code public class Inject {}} member of
-     * {@code p.Holder} resolves through {@code import p.Holder.*;} and
-     * AMBIGUATES a same-named canonical wildcard — the decline class;
-     * a package-private member is NOT supplied cross-package — the
-     * inaccessible control). The ACCESSIBILITY rule is identical in
-     * both forms (JLS 6.6.1); only the staticness requirement differs.
-     */
+   * #340 CR1 (thread 4980952609): whether one matched member TYPE is
+   * accessible and static from the requesting compilation unit. The
+   * modifier text sits BEFORE the declaration keyword
+   * ({@code TypeInfo.start()} anchors there), so the header is the
+   * backward slice to the preceding statement boundary.
+   * <ul>
+   * <li>#340 CR3 (thread 4981861818): a member type IMMEDIATELY owned
+   *     by an interface is implicitly PUBLIC (JLS §9) — the access
+   *     decision applies it before the modifier arithmetic.
+   * <li>#340 CR3 (thread 4981861823): a PROTECTED member type is
+   *     accessible within the declaring package (JLS 6.6.1) — the
+   *     same-package branch excludes only PRIVATE; cross-package
+   *     package-private and protected stay inaccessible.
+   * <li>#340 CR3 (thread 4981861837): a nested interface — annotation
+   *     interfaces included, which render kind "interface" in the
+   *     TYPE_DECLARATION kind group — is implicitly STATIC (JLS §9)
+   *     with no static token; the matched type's own kind decides
+   *     first, then the IMMEDIATE owner's (an enclosing interface
+   *     makes its member types implicitly static too — the former
+   *     any-containing probe over-accepted staticness for deeper
+   *     nesting, an over-veto in the safe direction, now exact).
+   * <li>Class-owned private members stay inaccessible in every
+   *     package (the k350 negative control).
+   * </ul>
+   *
+   * <p>#340 CR4 (thread 4983002782): the boundary scan runs over the
+   * ANNOTATION-ARGUMENT-MASKED view — the mask is 1:1
+   * length-preserving (comments, string-literal interiors, and
+   * annotation argument interiors blanked; annotation NAME tokens
+   * survive), so an annotation argument's braces ({@code
+   * @SuppressWarnings({"unused"}) @interface ...}) never terminate
+   * the modifier prefix, and the header keeps its access modifiers
+   * for BOTH directions (losing {@code public} false-declines a
+   * cross-package import; losing {@code private} false-vetoes a
+   * same-package one). The same composition the
+   * TextLayer11.typeAnnotationBlock sibling scan already uses; the
+   * header text itself stays the ORIGINAL source at the same
+   * offsets.
+   *
+   * <p>BOUNDARY SHAPE (S2a, #353 — CodeRabbit round-5 thread
+   * 4983804708, verbatim: "Do not use file start when the boundary
+   * search exceeds 500 characters."): the scan walks back to the
+   * ACTUAL {@code {};} boundary in the masked view with NO floor and
+   * NO file-start fallback — the reference's 500-char floor fell to
+   * {@code boundary = 0} on long argument spans, and the resulting
+   * header (everything from file start) carried ENCLOSING modifiers:
+   * a private member type behind a 600-char {@code @SuppressWarnings}
+   * argument false-vetoed a compiling import (k366 pins the fixed
+   * admit). Identical to the {@code typeAnnotationBlock} shape.
+   *
+   * <p>OCR regression pass (2026-12-23): the former
+   * {@code staticImportableMemberType} wrapper (the requireStatic=true
+   * shorthand) is DELETED — zero callers since the requireStatic
+   * refactor; THIS method is the one member-supply predicate (the
+   * big receipt block above moved here from the wrapper).
+   *
+   * <p>CodeRabbit reply 5018904416 (thread 5009133096 follow-up): the
+   * member-type supply predicate for BOTH on-demand import forms. JLS
+   * 7.5.4 (static-on-demand) supplies ACCESSIBLE STATIC members only
+   * ({@code requireStatic = true}, every pre-R4 caller); JLS 7.5.2
+   * (type-on-demand naming a TYPE — legal since PackageOrTypeName)
+   * supplies the named type's ACCESSIBLE member types REGARDLESS of
+   * staticness ({@code requireStatic = false}; javac-probed under the
+   * pinned Temurin 17: a {@code public class Inject {}} member of
+   * {@code p.Holder} resolves through {@code import p.Holder.*;} and
+   * AMBIGUATES a same-named canonical wildcard — the decline class;
+   * a package-private member is NOT supplied cross-package — the
+   * inaccessible control). The ACCESSIBILITY rule is identical in
+   * both forms (JLS 6.6.1); only the staticness requirement differs.
+   */
   static boolean memberTypeSuppliableToImport(
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,

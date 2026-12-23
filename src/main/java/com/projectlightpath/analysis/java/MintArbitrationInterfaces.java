@@ -21,7 +21,7 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationInterfaces {
 
-private MintArbitrationInterfaces() {}
+  private MintArbitrationInterfaces() {}
 
   /**
    * CodeRabbit round 5 (thread 5005062225): whether a DIRECT

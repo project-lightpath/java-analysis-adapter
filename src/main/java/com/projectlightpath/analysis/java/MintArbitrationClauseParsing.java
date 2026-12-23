@@ -18,16 +18,16 @@ final class MintArbitrationClauseParsing {
   private MintArbitrationClauseParsing() {}
 
   /**
-     * Strips LEADING TYPE_USE annotations from one clause spelling
-     * (CodeRabbit round 6, thread 5005511704): the annotation grammar
-     * is a qualified name with optional balanced-parenthesis arguments
-     * ({@code @Tag}, {@code @a.b.Tag}, {@code @Tag(x = 1)}), possibly
-     * repeated, followed by whitespace. Token-level arithmetic on the
-     * already-masked clause text — the typeNames clause parse is
-     * already textual, and the residual (an annotation argument
-     * containing an unbalanced paren inside a masked literal) cannot
-     * survive the mask.
-     */
+   * Strips LEADING TYPE_USE annotations from one clause spelling
+   * (CodeRabbit round 6, thread 5005511704): the annotation grammar
+   * is a qualified name with optional balanced-parenthesis arguments
+   * ({@code @Tag}, {@code @a.b.Tag}, {@code @Tag(x = 1)}), possibly
+   * repeated, followed by whitespace. Token-level arithmetic on the
+   * already-masked clause text — the typeNames clause parse is
+   * already textual, and the residual (an annotation argument
+   * containing an unbalanced paren inside a masked literal) cannot
+   * survive the mask.
+   */
   static String stripLeadingTypeAnnotations(String spelling) {
     String text = spelling.strip();
     while (text.startsWith("@")) {
@@ -67,12 +67,12 @@ final class MintArbitrationClauseParsing {
   }
 
   /**
-     * Consumes ONE leading type annotation (the {@code @} plus its
-     * qualified name, optional whitespace, and optional balanced-paren
-     * argument list — OCR round 3, finding 5: whitespace between the
-     * name and the arguments is legal, JLS 3), returning the index
-     * after it.
-     */
+   * Consumes ONE leading type annotation (the {@code @} plus its
+   * qualified name, optional whitespace, and optional balanced-paren
+   * argument list — OCR round 3, finding 5: whitespace between the
+   * name and the arguments is legal, JLS 3), returning the index
+   * after it.
+   */
   static int consumeOneTypeAnnotation(String text) {
     int index = 1;
     index = consumeQualifiedName(text, index);
@@ -83,7 +83,7 @@ final class MintArbitrationClauseParsing {
     return index;
   }
 
-/** Consumes a dotted qualified name of identifier segments (code points). */
+  /** Consumes a dotted qualified name of identifier segments (code points). */
   static int consumeQualifiedName(String text, int index) {
     while (index < text.length()) {
       if (Character.isJavaIdentifierPart(text.codePointAt(index))) {
@@ -99,7 +99,7 @@ final class MintArbitrationClauseParsing {
     return index;
   }
 
-/** Consumes ASCII whitespace (space, tab, newline, CR, form feed). */
+  /** Consumes ASCII whitespace (space, tab, newline, CR, form feed). */
   static int consumeAsciiWhitespace(String text, int index) {
     while (index < text.length()
         && (text.charAt(index) == ' ' || text.charAt(index) == '\t'
@@ -111,11 +111,11 @@ final class MintArbitrationClauseParsing {
   }
 
   /**
-     * Consumes one balanced-parenthesis argument list from the clause
-     * text starting at the opening paren, returning the index AFTER the
-     * matching close (or the text end — a malformed annotation on a
-     * non-compiling file consumes the rest, fail-closed for the strip).
-     */
+   * Consumes one balanced-parenthesis argument list from the clause
+   * text starting at the opening paren, returning the index AFTER the
+   * matching close (or the text end — a malformed annotation on a
+   * non-compiling file consumes the rest, fail-closed for the strip).
+   */
   static int consumeBalancedParentheses(String text, int index) {
     int depth = 0;
     do {

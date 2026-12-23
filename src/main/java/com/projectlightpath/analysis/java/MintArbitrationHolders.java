@@ -17,7 +17,7 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationHolders {
 
-private MintArbitrationHolders() {}
+  private MintArbitrationHolders() {}
 
   /**
    * True when the holder's file declares — or INHERITS — a member TYPE
@@ -183,21 +183,26 @@ private MintArbitrationHolders() {}
               .equals(scanner.typeContaining(candidate, type.start()))) {
         continue;
       }
-      // OCR neutral-charter pass (7aec4baa, revision 5 fold): a
-      // DUPLICATE own-member namesake (illegal input) returns BINDS —
-      // the family fail-closed standard; the former first-match take
-      // let a non-bindable first suppress a bindable second and
-      // false-ADMIT (veto context: BINDS vetoes, the safe direction).
+      // OCR neutral-charter pass (7aec4baa) + the rev-5 pre-push
+      // review (finding F1): a BINDABLE namesake short-circuits
+      // (BINDS — the veto); a DUPLICATE (illegal input, the k417
+      // family) also returns BINDS — the family fail-closed standard
+      // (the former first-match take let a non-bindable first
+      // suppress a bindable second and false-ADMIT). Only a SINGLE
+      // non-bindable namesake falls through to the k381 FINAL
+      // SEEN_NOT_BINDABLE at the loop's end.
       if (seenOwnNamesake) {
         return OwnMemberOutcome.BINDS;
       }
       seenOwnNamesake = true;
-      return MintArbitrationSuppliers.memberTypeSuppliableToImport(
-          requestingFile, candidate, type, requireStatic)
-              ? OwnMemberOutcome.BINDS
-              : OwnMemberOutcome.SEEN_NOT_BINDABLE;
+      if (MintArbitrationSuppliers.memberTypeSuppliableToImport(
+          requestingFile, candidate, type, requireStatic)) {
+        return OwnMemberOutcome.BINDS;
+      }
     }
-    return OwnMemberOutcome.NONE;
+    return seenOwnNamesake
+        ? OwnMemberOutcome.SEEN_NOT_BINDABLE
+        : OwnMemberOutcome.NONE;
   }
 
   /**
@@ -310,7 +315,7 @@ private MintArbitrationHolders() {}
     return false;
   }
 
-/** True when a scanned file's top-level type IS the holder. */
+  /** True when a scanned file's top-level type IS the holder. */
   static boolean typeResolvesInScan(
       SourceMetadataScanner scanner, String holder) {
     // OCR round 2 (findings 7+8): compact units' implicit names are
