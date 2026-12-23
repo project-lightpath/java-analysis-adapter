@@ -183,21 +183,26 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
         // a raw escape whose backslash the masker blanked was
         // inside a literal; the terminator-value decode then
-        // declines the row. Precise — no legal shape declines (the
-        // four values in a literal are always errors; outside a
-        // literal the block-level view already catches every
-        // escape).
-        || containsLiteralTerminatorUnicodeEscape(block);
+        // declines the row. RECEIPTED over-decline (the OCR round-3
+        // correction): the masker blanks TEXT-BLOCK interiors with
+        // the same filler, so a folded quote inside a text block
+        // (LEGAL — a text block terminates on """, not the folded
+        // quote) also declines — the fail-closed direction; a
+        // per-kind mask would change the shared masker's contract,
+        // so the over-decline is deliberate. Outside a literal the
+        // block-level view already catches every escape.
+        || containsLiteralTerminatorUnicodeEscape(block, masked);
   }
 
   /** True when a terminator escape (0022/0027/000a/000d) sits
-   *  inside a literal in the RAW block (JLS 3.3.2's error class). */
+   *  inside a literal in the RAW block (JLS 3.3.2's error class).
+   *  Takes the caller's length-preserving mask — the OCR round-3
+   *  fold: no second state-machine pass. */
   private static boolean containsLiteralTerminatorUnicodeEscape(
-      String block) {
+      String block, String masked) {
     if (block == null) {
       return false;
     }
-    String masked = maskLiteralsKeepComments(block);
     java.util.regex.Matcher raw = UNICODE_ESCAPE.matcher(block);
     while (raw.find()) {
       if (masked.charAt(raw.start()) == ' '

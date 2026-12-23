@@ -3410,6 +3410,42 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bs (RED, the OCR round-3 MEDIUM — the escaped keyword): an
+   * interface-implements clause spelled with a UNICODE-ESCAPED
+   * keyword ({@code \u0069mplements}) — javac-rejected identically
+   * to the literal spelling, but invisible to every textual read
+   * in the predicate (the extendsClauseOfFacts hazard class); the
+   * parse-only index's HEADER-ERROR fact retains. Must retain.
+   */
+  @Test
+  void escapedInterfaceImplementsKeywordRetains() throws IOException {
+    Path root = root("q17bs-escaped-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder \\u0069mplements I {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bs-escaped-implements", root).verdict(),
+        "an escaped interface-implements keyword is javac-rejected"
+            + " — the parse-error gate retains, never a member bind"
+            + " over the error-typed hierarchy");
+  }
+
+  /**
    * Q17bl (RED, 5023133773): a same-file permits clause on an
    * ordinary superclass — javac rejects (the r16-3 receipt); the
    * same-file arm clears today. Must retain.

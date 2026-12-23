@@ -3476,6 +3476,18 @@ final class WildcardBindingUniverse {
 
   static boolean isAnnotationType(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // The OCR round-3 facts-first arm: javac's Tree.Kind is
+    // AUTHORITATIVE for annotation types — the textual reads below
+    // miss a unicode-escaped {@code \u0040interface} spelling (the
+    // exact hazard the extendsClauseOfFacts/backEdgeNames javadocs
+    // receipt: real to javac, invisible to the literal read). NULL
+    // facts keep the textual arms (the R3 fallback discipline).
+    PermitsAstIndex.TypeFacts facts =
+        parsedFactsAt(file, declarationStart);
+    if (facts != null) {
+      return facts.kind()
+          == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE;
+    }
     // The round-19 fold (thread 5023133839's strengthened cell): the
     // ORIGINAL startsWith read required the header window to BEGIN
     // at the @ — but the type-declaration start positions the
@@ -4658,9 +4670,11 @@ final class WildcardBindingUniverse {
    * was made authoritative for the file; NULL otherwise — the R3
    * fallback signal (the textual path keeps serving those files:
    * unparseable units, implicit-class compact files, and
-   * containment-guard fallbacks).
+   * containment-guard fallbacks). Package-private for the
+   * hierarchy predicate's own facts-first arms (the OCR round-3
+   * fold — the parse-error gate and the annotation-kind read).
    */
-  private static PermitsAstIndex.TypeFacts parsedFactsAt(
+  static PermitsAstIndex.TypeFacts parsedFactsAt(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     return SourceMetadataScannerFileExtracts.of(file)
         .typeDeclarationAuthority().factsByStart().get(declarationStart);

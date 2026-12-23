@@ -1985,6 +1985,22 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
+    // The OCR round-3 MEDIUM fold (the escaped-keyword hazard): the
+    // parse-only index's HEADER-ERROR fact is consulted FIRST — a
+    // declaration whose header javac recovered with errors (the
+    // illegal interface-implements shape, an escaped
+    // {@code \u0069mplements} spelling invisible to every textual
+    // read in this predicate) RETAINS, never a clear over the
+    // error-typed hierarchy. NULL facts keep the textual path (the
+    // R3 fallback discipline — unparseable units already retain
+    // through their own gates).
+    PermitsAstIndex.TypeFacts prefixFacts =
+        WildcardBindingUniverse.parsedFactsAt(
+            prefixType.file(), prefixType.declarationStart());
+    if (prefixFacts != null
+        && prefixFacts.parseErrorsInHeader() > 0) {
+      return false;
+    }
     // The kind derivation precedes everything (the @interface
     // "interface" hazard: TypeInfo.kind() reads "interface" for
     // annotation types — isAnnotationType is the separate check).
@@ -2054,21 +2070,15 @@ final class WildcardBindingSuppliers {
                 superResolution.resolved().declarationStart());
       }
     }
-    // The implements half (the OCR round-2 lazy fold: computed only
-    // on paths that consume it — the retain/reject short-circuits
-    // above never run the resolution walk). The R17-4 fallback
-    // fires only when NO sealed direct supertype exists at all.
-    boolean implementsValid = WildcardBindingUniverse
-        .sealedSuperinterfaceAdmits(scanner, prefixType,
-            WildcardBindingUniverse.implementsNames(prefixType),
-            inProgress, sealedSuperclassPresent);
     if (!clause.singleName()) {
       // Multi-name extends: legal ONLY for an interface prefix, and
       // NEVER over an empty slice — the OCR round-2 HIGH fold
       // restores the R10-8 uniform empty-slice retention (a
       // parseable-but-nameless slice is javac-rejected; the loop
       // over zero names must not fall through to the implements
-      // half's plain-prefix clear).
+      // half's plain-prefix clear). These early rejects run BEFORE
+      // the implements walk (the OCR round-3 lazy correction: the
+      // resolution consult never executes on a discarded path).
       if (clause.names().isEmpty()
           || !"interface".equals(
               WildcardBindingUniverse.typeKind(prefixType))) {
@@ -2080,10 +2090,25 @@ final class WildcardBindingSuppliers {
           return false;
         }
       }
-      return implementsValid;
+      // The implements half — computed here, the LAST consuming
+      // path before the single-name tail (the R17-4 fallback fires
+      // only when NO sealed direct supertype exists at all; the
+      // multi-name clause is interface-only, so no sealed
+      // superclass can exist — the flag is false).
+      return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+          scanner, prefixType,
+          WildcardBindingUniverse.implementsNames(prefixType),
+          inProgress, false);
     }
+    // The implements half — computed on the two consuming paths only
+    // (the OCR round-3 lazy correction); the single-name tail's flag
+    // is sealedSuperclassPresent.
     return directMemberEdgeNameValid(scanner, prefixType,
-        clause.names().get(0), inProgress) && implementsValid;
+               clause.names().get(0), inProgress)
+        && WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+               scanner, prefixType,
+               WildcardBindingUniverse.implementsNames(prefixType),
+               inProgress, sealedSuperclassPresent);
   }
 
   /**
