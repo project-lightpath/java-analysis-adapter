@@ -86,6 +86,21 @@ final class CandidateScanner {
     // resolves.
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
+      // The OCR round-4 MEDIUM fold: an ABSTRACT template never
+      // instantiates (it supplies metadata only — Spring 5.3.31) and
+      // therefore records NO dependency edges through dereference;
+      // excluding its (mini-stub-registered) dependencies keeps the
+      // proven-creation leg's Spring semantics — an abstract template
+      // naming a factory bean must not falsely satisfy it (the
+      // false-DEFINITE class).
+      Object edgeDefinition = ContainerSurface.invoke(factory,
+          "getBeanDefinition", edgeSource);
+      Boolean edgeAbstract = edgeDefinition == null ? null
+          : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
+              "isAbstract");
+      if (edgeAbstract != null && edgeAbstract.booleanValue()) {
+        continue;
+      }
       for (String dep : (String[]) ContainerSurface.invoke(factory,
           "getDependenciesForBean", edgeSource)) {
         inboundEdges.add(dep);

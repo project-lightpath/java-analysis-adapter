@@ -386,9 +386,15 @@ final class FactoryProductRules {
         // Thread 5021624651: an eligible definition whose product type
         // cannot be read is never silently dropped — the classes it can
         // produce are unobservable, so every active owner abstains.
-        if (!activeNames.contains(definedName)) {
-          unobservableProductType = true;
-        }
+        // The active-set containment check is REMOVED (the OCR round-4
+        // dead-guard fold): a bean in the active set always has a
+        // non-null type (CandidateScanner.scanDetailed abstains on a
+        // null getType BEFORE adding to activeBeans, and both passes
+        // invoke the same non-initializing getType on the same merged
+        // definition), so type==null here implies the bean is not
+        // active — the flag is unconditional and the invariant is
+        // documented rather than guarded.
+        unobservableProductType = true;
         continue;
       }
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
