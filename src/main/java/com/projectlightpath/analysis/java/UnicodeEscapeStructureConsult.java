@@ -178,49 +178,15 @@ final class UnicodeEscapeStructureConsult {
    * comments/text blocks intact.
    */
   static String neutralize(String source) {
-    if (source == null) {
-      return "";
-    }
-    StringBuilder sb = new StringBuilder(source.length() + 16);
-    int i = 0;
-    int n = source.length();
-    while (i < n) {
-      if (source.charAt(i) == '\\') {
-        int runStart = i;
-        while (i < n && source.charAt(i) == '\\') {
-          i++;
-        }
-        int runLen = i - runStart;
-        int u = i;
-        while (u < n && source.charAt(u) == 'u') {
-          u++;
-        }
-        boolean fourHex = u - i >= 1 && u + 4 <= n
-            && isHex(source.charAt(u)) && isHex(source.charAt(u + 1))
-            && isHex(source.charAt(u + 2)) && isHex(source.charAt(u + 3));
-        if (fourHex && (runLen & 1) == 1) {
-          // Eligible escape: replace it with ONE benign character so
-          // every literal KIND stays well-formed (a char literal
-          // holds exactly one char — backslash-doubling broke it,
-          // the recall-run fix); the consult compares annotation
-          // STRUCTURE only, so the changed value never reaches the
-          // signature.
-          sb.append('x');
-          i = u + 4;
-        } else {
-          sb.append(source, runStart, i);
-        }
-      } else {
-        sb.append(source.charAt(i));
-        i++;
-      }
-    }
-    return sb.toString();
-  }
-
-  private static boolean isHex(char c) {
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-        || (c >= 'A' && c <= 'F');
+    // The CPD dedup: the shared odd-run scan (JavaSourceText) with
+    // the one-char transform — every eligible escape becomes ONE
+    // benign character so every literal KIND stays well-formed (a
+    // char literal holds exactly one char — backslash-doubling
+    // broke it, the recall-run fix); the consult compares annotation
+    // STRUCTURE only, so the changed value never reaches the
+    // signature.
+    return JavaSourceText.transformEligibleUnicodeEscapes(
+        source, (text, hexStart) -> "x");
   }
 
   // ------------------------------------------------------------------

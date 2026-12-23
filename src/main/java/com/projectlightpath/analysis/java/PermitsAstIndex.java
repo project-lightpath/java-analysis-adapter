@@ -598,41 +598,13 @@ final class PermitsAstIndex {
    * recall-run escape-awareness fold on the masked-source chain.
    */
   static String foldLineTerminatorEscapes(String source) {
-    if (source == null || source.indexOf('\\') < 0) {
-      return source == null ? "" : source;
-    }
-    StringBuilder sb = new StringBuilder(source.length() + 16);
-    int i = 0;
-    int n = source.length();
-    while (i < n) {
-      if (source.charAt(i) == '\\') {
-        int runStart = i;
-        while (i < n && source.charAt(i) == '\\') {
-          i++;
-        }
-        int runLen = i - runStart;
-        int u = i;
-        while (u < n && source.charAt(u) == 'u') {
-          u++;
-        }
-        boolean fourHex = u - i >= 1 && u + 4 <= n && isHex(source.charAt(u))
-            && isHex(source.charAt(u + 1)) && isHex(source.charAt(u + 2))
-            && isHex(source.charAt(u + 3));
-        if (fourHex && (runLen & 1) == 1
-            && (isLineTerminatorHex(source, u))) {
-          char terminator = source.charAt(u + 3) == 'a' ? '\n' : '\r';
-          sb.append(source, runStart, i - 1).append(terminator)
-              .append("     ");
-          i = u + 4;
-        } else {
-          sb.append(source, runStart, i);
-        }
-      } else {
-        sb.append(source.charAt(i));
-        i++;
-      }
-    }
-    return sb.toString();
+    // The CPD dedup: the shared odd-run scan (JavaSourceText) with
+    // the terminator-only transform — non-terminator eligible
+    // escapes return null and stay verbatim.
+    return JavaSourceText.transformEligibleUnicodeEscapes(source,
+        (text, hexStart) -> isLineTerminatorHex(text, hexStart)
+            ? (text.charAt(hexStart + 3) == 'a' ? "\n     " : "\r     ")
+            : null);
   }
 
   private static boolean isLineTerminatorHex(String source, int hexStart) {
@@ -640,11 +612,6 @@ final class PermitsAstIndex {
         && (source.charAt(hexStart + 2) == '0' || source.charAt(hexStart + 2) == 'd')
         && (source.charAt(hexStart + 3) == 'a' || source.charAt(hexStart + 3) == 'd')
         && source.charAt(hexStart + 2) != source.charAt(hexStart + 3);
-  }
-
-  private static boolean isHex(char c) {
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-        || (c >= 'A' && c <= 'F');
   }
 
   private static int countInside(List<long[]> errors, Span span) {

@@ -7,6 +7,90 @@ import java.util.List;
 final class JavaSourceText {
   private JavaSourceText() {}
 
+  /**
+   * The caller's replacement for one ELIGIBLE escape (the four hex
+   * digits start at {@code hexStart}), or NULL to leave the escape
+   * unchanged — shared by the B3 consult's neutralize (the one-char
+   * value substitute) and PermitsAstIndex's line-terminator fold
+   * (the terminator + length-preserving padding).
+   */
+  @FunctionalInterface
+  interface EligibleEscapeTransform {
+    CharSequence replacement(String source, int hexStart);
+  }
+
+  /**
+   * The manual ODD-RUN eligible-escape scan (the CPD dedup: the B3
+   * consult's neutralize and PermitsAstIndex's line-terminator fold
+   * carried identical private copies). JLS 3.3 eligibility: an
+   * ODD-length backslash run, then one or more {@code u}s, then four
+   * hex digits. The MANUAL scan, never a regex — a naive pattern
+   * matches even-length runs too and silently inverts the lookalike
+   * class (the 6z receipt). The transform's replacement, when
+   * non-null, REPLACES the whole escape (the six-or-more source
+   * characters); the caller owns length preservation if it needs
+   * offsets to stay valid. A null replacement leaves the run
+   * verbatim.
+   */
+  static String transformEligibleUnicodeEscapes(
+      String source, EligibleEscapeTransform transform) {
+    if (source == null) {
+      return "";
+    }
+    StringBuilder sb = new StringBuilder(source.length() + 16);
+    int i = 0;
+    int n = source.length();
+    while (i < n) {
+      if (source.charAt(i) == '\\') {
+        int runStart = i;
+        while (i < n && source.charAt(i) == '\\') {
+          i++;
+        }
+        int hexStart = (i - runStart) % 2 == 1
+            ? eligibleEscapeHexStart(source, i) : -1;
+        if (hexStart >= 0) {
+          CharSequence replacement = transform.replacement(source, hexStart);
+          if (replacement != null) {
+            sb.append(source, runStart, i - 1).append(replacement);
+            i = hexStart + 4;
+            continue;
+          }
+        }
+        sb.append(source, runStart, i);
+      } else {
+        sb.append(source.charAt(i));
+        i++;
+      }
+    }
+    return sb.toString();
+  }
+
+  /**
+   * The hex-digit start of the eligible escape whose backslash run
+   * ends at {@code runEnd}, or -1: one or more {@code u}s then four
+   * hex digits (the parity of the run is the CALLER's conjunct —
+   * the odd-run rule).
+   */
+  private static int eligibleEscapeHexStart(String source, int runEnd) {
+    int u = runEnd;
+    while (u < source.length() && source.charAt(u) == 'u') {
+      u++;
+    }
+    if (u - runEnd < 1 || u + 4 > source.length()
+        || !isHexDigit(source.charAt(u))
+        || !isHexDigit(source.charAt(u + 1))
+        || !isHexDigit(source.charAt(u + 2))
+        || !isHexDigit(source.charAt(u + 3))) {
+      return -1;
+    }
+    return u;
+  }
+
+  private static boolean isHexDigit(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+        || (c >= 'A' && c <= 'F');
+  }
+
   static List<String> splitBalanced(String source, char separator, boolean inferGenericStarts) {
     List<String> result = new ArrayList<>();
     SplitState state = new SplitState();

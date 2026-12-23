@@ -78,16 +78,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2f43eed671849d7b285ebcbce08be2beb599b9941eacf4bb50cfc1c6d1dd2c4f",
-        "rationale": "Round 21: PermitsAstIndex GodClass \u2014 the G3/G5/F1/F4 folds; the family receipt class."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "35abc07bd466363cdba88190a3d1d81f0947c4e524fd9f31aada2b132e597f3b",
-        "rationale": "Recall-run fixes: Universe class cyclomatic \u2014 the fail-closed head conjunct and the lazy-header fold; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "37817b52a40673130e5400060edaafa63bc5f77a7de925b57e54de4ce150cb15",
         "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
@@ -113,11 +103,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "47e44cc722916a012577ca147c7ac94a848dc97334b453ce84afc7d5b68bd552",
-        "rationale": "Recall-run fixes: supplierSealedEdgeAdmits cognitive \u2014 the laziness fold moved the header read off the facts path; cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "49347abb1db0c7694d59e14e5ea7bb3e45e56abad62f97aa9b862d9fcba5aa8a",
         "rationale": "Round 21: qualifiedSpellingResolution NCSS \u2014 the E2 fold; receipted."
       },
@@ -130,6 +115,11 @@
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55ddeb6052c9f549512428921d68523d7e5019a19dde96604a6187629c0fc709",
+        "rationale": "Recall-2 CPD dedup: PermitsAstIndex GodClass \u2014 the fold delegated to JavaSourceText.transformEligibleUnicodeEscapes (the shared odd-run scan); the WMC/ATFD/TCC numbers shifted, the receipt class unchanged."
       },
       {
         "classification": "maintainability",
@@ -180,6 +170,16 @@
         "classification": "maintainability",
         "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "827c7889b0d82ca3894620cdedfd484d5d97ebd0d9d06a96555907c8b0c2eb2c",
+        "rationale": "Recall-2 fixes: Universe GodClass \u2014 the fail-closed head conjunct and the dead-disjunct removal; the family receipt class."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "82d03fb9d12e06d6bf98d046c427f85f9d1e5684c09c9bcab583a11165c0b1d3",
+        "rationale": "Recall-2 fixes: Universe class cyclomatic \u2014 the same folds; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -272,6 +272,11 @@
         "rationale": "Round 21: qualifiedSpellingResolution cyclomatic \u2014 the E2 fold; cell-pinned (Q17bz/b/c)."
       },
       {
+        "classification": "maintainability",
+        "fingerprint": "e938684ace67a127a3a7d875ad7a78f52811257d86b2689fb7f7343ea98d8dee",
+        "rationale": "Recall-2 fixes: supplierSealedEdgeAdmits cognitive \u2014 the once-and-thread fallback header fold; cell-pinned."
+      },
+      {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
@@ -305,11 +310,6 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fcd3ead894b913f78c2f7d874a555204424b899ec0452abe81bcdbd42a7eb010",
-        "rationale": "Recall-run fixes: Universe GodClass \u2014 the fail-closed head conjunct; the family receipt class."
       }
     ],
     "includeTests": false,
