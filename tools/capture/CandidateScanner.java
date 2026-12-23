@@ -93,8 +93,18 @@ final class CandidateScanner {
       // proven-creation leg's Spring semantics — an abstract template
       // naming a factory bean must not falsely satisfy it (the
       // false-DEFINITE class).
-      Object edgeDefinition = ContainerSurface.invoke(factory,
+      Object edgeRawDefinition = ContainerSurface.invoke(factory,
           "getBeanDefinition", edgeSource);
+      // The OCR pass-8 consistency fold: the producer-fact reads go
+      // through the MERGED definition (the pass's own contract — the
+      // child-inheriting shapes read the merged view, never the raw),
+      // with the raw as the null fallback, mirroring the main loop's
+      // identityDefinition discipline.
+      Object edgeDefinition = ContainerSurface.mergedDefinition(
+          factory, edgeSource, edgeRawDefinition);
+      if (edgeDefinition == null) {
+        edgeDefinition = edgeRawDefinition;
+      }
       Boolean edgeAbstract = edgeDefinition == null ? null
           : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
               "isAbstract");
