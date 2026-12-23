@@ -136,6 +136,23 @@ public final class MiniFactory {
     singletonInstances.put(name, new Object());
   }
 
+  /** A LAZY, NOT-INSTANTIATED static producer definition (S5-additive,
+   *  CodeRabbit PR #384 threads 5021624635/5021624651): getType returns
+   *  the PREDICTED type — Spring 5.3.31's AbstractBeanFactory#getType
+   *  predicts from the factory method's declared return while the bean
+   *  is uninstantiated (an instantiated bean reads its runtime class
+   *  from the singleton cache). A NULL predictedType models the
+   *  UNRESOLVED shape: overloaded factory methods with unrelated return
+   *  types, where getTypeForFactoryMethod returns null. */
+  public void addLazyStaticProducerBean(String name, Class<?> predictedType,
+      String factoryMethodName, Class<?> configClass) {
+    types.put(name, predictedType);
+    definitions.put(name, new MiniBeanDefinition(
+        configClass.getName(), null, factoryMethodName, true, false, true,
+        true));
+    dependencies.put(name, new String[0]);
+  }
+
   /** A registered singleton with NO bean definition (Spring 5.3.31
    *  DefaultSingletonBeanRegistry#registerSingleton). */
   public void addDefinitionLessSingleton(String name, Class<?> type, String[] dependencies) {
@@ -190,7 +207,7 @@ public final class MiniFactory {
     dependencies.put(name, new String[0]);
     if (instantiated) {
       instantiatedSingletons.add(name);
-      Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
+      Object factoryInstance = newFixtureInstance(factoryInstanceClass);
       singletonInstances.put(name, factoryInstance);
       if (cacheProduct(factoryInstance, productCreated)) {
         productInstances.put(name, new Object());
@@ -223,7 +240,7 @@ public final class MiniFactory {
     dependencies.put(name, new String[0]);
     if (instantiated) {
       instantiatedSingletons.add(name);
-      Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
+      Object factoryInstance = newFixtureInstance(factoryInstanceClass);
       singletonInstances.put(name, factoryInstance);
       if (cacheProduct(factoryInstance, productCreated)) {
         Class<?> nullBean = Class.forName(
@@ -267,7 +284,7 @@ public final class MiniFactory {
         declaredClass.getName(), null, null, true, false, true, false, true));
     dependencies.put(name, new String[0]);
     instantiatedSingletons.add(name);
-    Object factoryInstance = instanceClass.getDeclaredConstructor().newInstance();
+    Object factoryInstance = newFixtureInstance(instanceClass);
     singletonInstances.put(name, factoryInstance);
     if (cacheProduct(factoryInstance, productCreated)) {
       productInstances.put(name, new Object());
@@ -297,7 +314,7 @@ public final class MiniFactory {
     this.dependencies.put(name, dependencies);
     if (instantiated) {
       instantiatedSingletons.add(name);
-      Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
+      Object factoryInstance = newFixtureInstance(factoryInstanceClass);
       singletonInstances.put(name, factoryInstance);
       if (cacheProduct(factoryInstance, productCreated)) {
         productInstances.put(name, new Object());
@@ -333,7 +350,7 @@ public final class MiniFactory {
         factoryInstanceClass.getName(), null, null, true, false, true, true));
     dependencies.put(name, new String[0]);
     instantiatedSingletons.add(name);
-    Object factoryInstance = factoryInstanceClass.getDeclaredConstructor().newInstance();
+    Object factoryInstance = newFixtureInstance(factoryInstanceClass);
     singletonInstances.put(name, factoryInstance);
     if (productCreated && factoryReportsSingleton(factoryInstance)) {
       productInstances.put(name, new Object());
@@ -461,6 +478,21 @@ public final class MiniFactory {
 
   public String[] getBeanDefinitionNames() {
     return definitions.keySet().toArray(new String[0]);
+  }
+
+  /** Constructs a FIXTURE-declared factory class reflectively
+   *  (S5-additive, issue #375): a fixture class may be PACKAGE-PRIVATE
+   *  (the h76 shape — Spring's own factory registrations face the same
+   *  access check and pass because the container's reflective surface
+   *  uses accessible-object overrides), so the no-arg constructor is
+   *  made accessible first. Additive-only: public fixture classes
+   *  construct exactly as before. */
+  private static Object newFixtureInstance(Class<?> fixtureClass)
+      throws ReflectiveOperationException {
+    java.lang.reflect.Constructor<?> constructor =
+        fixtureClass.getDeclaredConstructor();
+    constructor.setAccessible(true);
+    return constructor.newInstance();
   }
 
   public boolean containsBeanDefinition(String name) {

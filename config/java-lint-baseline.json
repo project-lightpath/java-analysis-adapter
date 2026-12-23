@@ -7,14 +7,39 @@
   "pmd": {
     "findings": [
       {
+        "classification": "maintainability",
+        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27."
+      },
+      {
         "classification": "intentional",
         "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
+        "classification": "maintainability",
+        "fingerprint": "07c0dbfcffd54d3eb2d3c248a154ac41d1ec142d2af9c50017ab8798e0d98271",
+        "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
+      },
+      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "config-noise",
@@ -33,6 +58,21 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
+        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
+        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
+        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "592874351e49201189a31737b98093a2fbb594ef9891812507279f1bb3efc16b",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -43,8 +83,33 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "616e854224e48928cd2c5a1d123db51629a6a3c4ebded4e60324a912fb004fde",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
+        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
+        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
       },
       {
         "classification": "maintainability",
@@ -78,8 +143,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "b4b842fb9fa367e0db309b99402974c277627eb453e0db474c2a00ccbf4ed31b",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "b51db80c5392e5c0f6f34647ff5620ac168bca6bce09af0b10995aaf3594b557",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
+        "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
       },
       {
         "classification": "maintainability",
@@ -88,8 +163,23 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "c9c5ed355e7a55e219c9d023eae28149ceb4a3d9e755e3959024493e51d1f689",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "config-noise",
+        "fingerprint": "e11d8b0a5e2b56bcc25f904b350a07797eee5d8859f0323840c92b011aaba182",
+        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the literal-masked, paren-shielded header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 after the item-6 unit-name threading and the review-round window hardening."
       },
       {
         "classification": "intentional",
@@ -122,94 +212,9 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "intentional",
-        "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
-        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
         "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "bbff70db68ce560b19fd0dfd5db4235051ee3a89ba70b588ed56b12567fa2615",
-        "rationale": "#320 (T-5): onDemandSupplierPresent - the determinate declared-member model, the both-directions inherited consult, and the fail-closed unenumerable branches in one reviewable predicate; cells 31-36 pin each arm."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "616e854224e48928cd2c5a1d123db51629a6a3c4ebded4e60324a912fb004fde",
-        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
-        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
-        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
-        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "30948badcd77057fbb87ee1ce67837c1e6d830f361a091a5ce01a85eb1febd1d",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam, re-derived at WMC=549 after the round-7 tail-kind follow-up (#4994754629: the implements-context tail resolution with the caller-side kind check); re-derived at WMC=548 after the #365 round-7 fixes (the whole-clause implements validation, the candidate- uniqueness/immediate-reject loop, the matched-token qualified resolution, the sibling-side clause-kind gate); re-derived at WMC=512 after the #365 rounds 4-6 fixes (the kind-paired record/enum gate, the third sibling spelling, the clause-tail kind check, the cyclic identity-loop extraction, the namesInClause CPD dedup, the dead packageRelativeOf removal; reviewed at WMC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix). Re-derived at WMC=552 after the #363 B1 final-superclass gate (superclassIsFinal + the three occurrence-superclass sites: edgeKindPermitsAdmit, the rung tail, resolveSamePackageUnique). Re-derived at WMC=569 after the #363 B2 switch-group label cap (switchGroupScopeEnd + isSwitchLabelAt). Re-derived at WMC=570 after the #363 B3 enclosing-edge cyclic guard. Re-derived at WMC=576 after the #363 B5 compact-unit sweep (isCompactUnit + five site wirings). Re-derived at WMC=588 after the #363 B8 block-local shadow check at the rung. Re-derived at WMC=591 (ATFD=43) after the #363 B9 positional reads. Re-derived at WMC=592 after the #363 round-4 folds (the perf hoist)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "94d41ca46c581ac7429315b794f92924d3bf839fec0858a63c0716845e3d1aef",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) — one seam, re-derived at total CC=549 (highest method 14) after the round-7 tail-kind follow-up (#4994754629); re-derived at total CC=548 (highest method 14) after the #365 round-7 fixes (the whole-clause implements validation, the candidate-uniqueness/immediate-reject loop, the matched-token qualified resolution, the sibling-side clause-kind gate); re-derived at total CC=512 (highest method 14) after the #365 rounds 4-6 fixes (the kind-paired record/enum gate, the third sibling spelling, the clause-tail kind check, the cyclic identity-loop extraction, the namesInClause CPD dedup, the dead packageRelativeOf removal; reviewed at total CC=499 after the coderabbit-review-loop D3 fixes (the implements-context resolution, the identity/accessibility gates, the entry-slice exemption, the masked-boundary prefix). Re-derived at total CC=552 (highest method 14) after the #363 B1 final-superclass gate. Re-derived at total CC=569 (highest method 14) after the #363 B2 switch-group label cap. Re-derived at total CC=570 (highest method 14) after the #363 B3 enclosing-edge cyclic guard. Re-derived at total CC=576 (highest method 14) after the #363 B5 compact-unit sweep. Re-derived at total CC=588 (highest method 15) after the #363 B8 block-local shadow check at the rung. Re-derived at total CC=591 (highest method 17) after the #363 B9 positional reads. Re-derived at total CC=592 after the #363 round-4 folds (the perf hoist)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
-        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
-        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d866877d74c033c666474ea7c4eac40cc7a4a7b0eda9570cb635646750038d3f",
-        "rationale": "#363 B3 (item 12): enclosingInheritedScopeType — the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates plus the #351-PR3 cyclic-pair guard (the 4-before-4b order, the R351-12 receipt); one cohesive resolution pass over one input shape (the guard's two branches re-crossed the CC threshold the pre-#365 row sat under; the method-level row is re-derived at the new measurement). Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget — the fingerprint COINCIDES with the retired pre-#365 row (the #365 merge dropped the method below threshold; the #363 additions restored the same measurement)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289."
       }
     ],
     "includeTests": false,

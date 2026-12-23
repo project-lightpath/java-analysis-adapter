@@ -176,6 +176,19 @@ final class CaptureLaneSupport {
       return this;
     }
 
+    /** A LAZY, not-instantiated static producer (CodeRabbit PR #384
+     *  threads 5021624635/5021624651): getType returns the PREDICTED
+     *  declared-return type — or null for the unresolved-overload shape
+     *  (Spring's getTypeForFactoryMethod returns null for overloaded
+     *  factory methods with unrelated returns). */
+    Fixture lazyStaticProducer(String name, String predictedType,
+        String factoryMethod, String configClass) {
+      Object[] row = {name, predictedType, new String[0], "lazyStaticProducer",
+          factoryMethod, configClass, null};
+      beans.add(row);
+      return this;
+    }
+
     Fixture proxied(String name, String runtimeType, String definitionClass,
         String[] dependencies) {
       Object[] row = {name, runtimeType, dependencies, "proxied", definitionClass, null, null};
@@ -248,12 +261,12 @@ final class CaptureLaneSupport {
     }
 
     /** A factory-shaped bean with an INBOUND edge that never dereferenced
-     *  the product. The row's self-edge puts the name in the global
-     *  referenced set, but the dispatch FORCES {@code productCreated}
-     *  false for this mode — the row expresses the &-dereference reading
-     *  of an edge (the factory, not the product, was obtained), so the
-     *  product cache stays empty and capture must abstain without
-     *  probing. */
+     *  the product (the {@code getBean("&name")} shape). The mode FORCES
+     *  {@code productCreated} false — the row's own dependency array is
+     *  INERT for this mode (the dispatch ignores it; the mini registers
+     *  empty deps), so the CELL supplies a second, ordinary bean whose
+     *  dependency edge is the real inbound edge while the product cache
+     *  stays empty and capture must abstain without probing. */
     Fixture factoryBeanProductNotCached(String name, String factoryInstanceClass,
         String productType, boolean instantiated) {
       Object[] row = {name, productType, new String[] {name}, "factoryNoProduct",
@@ -291,7 +304,10 @@ final class CaptureLaneSupport {
       return this;
     }
 
-    /** A null-returning producer (NullBean sentinel; getType reads null). */
+    /** A null-returning producer: Spring 5.3.31 caches the NullBean
+     *  sentinel under the name in the SINGLETON cache while getType KEEPS
+     *  the declared type (the S1/PR #377 correction) — the fixture's
+     *  declared type is retained, so the lane can assert it. */
     Fixture nullBean(String name, String type, String[] dependencies) {
       Object[] row = {name, type, dependencies, "nullBean", null, null, null};
       beans.add(row);
@@ -707,6 +723,9 @@ final class CaptureLaneSupport {
         String.class, String.class, String[].class);
     Method addStaticProducer = miniFactory.getMethod("addStaticProducerBean",
         String.class, Class.class, String.class, Class.class, String[].class);
+    Method addLazyStaticProducer = miniFactory.getMethod(
+        "addLazyStaticProducerBean", String.class, Class.class, String.class,
+        Class.class);
     Method addProxied = miniFactory.getMethod("addProxiedBean", String.class, Class.class,
         Class.class, String[].class);
     Method addDefinitionLess = miniFactory.getMethod("addDefinitionLessSingleton",
@@ -763,6 +782,8 @@ final class CaptureLaneSupport {
         case "producer" -> addProducer.invoke(factory, name, type, row[4], row[5], deps);
         case "staticProducer" -> addStaticProducer.invoke(factory, name, type, row[5],
             loader.loadClass((String) row[4]), deps);
+        case "lazyStaticProducer" -> addLazyStaticProducer.invoke(factory, name,
+            type, row[4], loader.loadClass((String) row[5]));
         case "proxied" -> addProxied.invoke(factory, name, type,
             loader.loadClass((String) row[4]), deps);
         case "jdkProxied" -> {

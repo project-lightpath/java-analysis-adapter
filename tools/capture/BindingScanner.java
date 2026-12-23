@@ -3,7 +3,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.nio.charset.StandardCharsets;
@@ -49,17 +48,17 @@ import java.util.Set;
  * type-variable member passes the seam and abstains through the
  * member-shape rule of THIS pass, which stays regardless of the body.
  *
- * <p>S5 stacking boundary (declared abstention): a factory-shaped BOUND
- * target — the definition's bean class assignable to {@code FactoryBean},
- * a producer whose declared return is assignable, or a registered
- * singleton implementing it — ABSTAINS its binding here. S2 already
- * abstains these beans' candidates rows; S5 owns the factory-product
- * activeness/observability rule and restores the provable-emission path.
- * The corpus's partial-observation guard (a class with an unscanned
- * singleton definition abstains whole) is ALSO absent at this boundary —
- * S5's slice — so a partially-observed owner class can emit here; that
- * fail-open residual is plan-sanctioned (PLAN-373, no cell covers it)
- * and closes when S5's guard lands (which must re-run this lane).
+ * <p>S5 (issue #375): a factory-shaped BOUND target — the merged
+ * definition's bean class assignable to FactoryBean, a producer whose
+ * declared return is assignable, or a registered singleton implementing
+ * it — passes only through FactoryProductRules.classifyFactoryProduced
+ * + factoryTargetObservable (the CR3 binding arm; the binding edge is
+ * the proven-creation leg, the cache read the non-null evidence). The
+ * partial-observation guard
+ * (FactoryProductRules.partiallyObservedOwnerKeys, keyed by THIS
+ * class's bindingOwnerType) abstains a whole owner class when any
+ * eligible singleton definition of it is unobserved — the S3-boundary
+ * fail-open residual is closed.
  *
  * <p>Reflection-only and Java-8 compatible: compiles against the TARGET
  * application's toolchain with no Spring classes on the compile classpath.
@@ -110,17 +109,29 @@ final class BindingScanner {
     }
     Class<?> valueAnnotation = ContainerSurface.tryLoad(VALUE_ANNOTATION);
     Class<?> lazyAnnotation = ContainerSurface.tryLoad(LAZY_ANNOTATION);
+    // S5 (issue #375): the partial-observation guard — one
+    // bindingOwnerType key for both count passes, the guard, and member
+    // discovery; a class with an unobserved eligible singleton
+    // definition abstains whole.
+    Set<String> partiallyObservedOwners = FactoryProductRules
+        .partiallyObservedOwnerKeys(factory, packages,
+            scanResult.activeBeans());
     for (Object[] active : scanResult.activeBeans()) {
       String name = (String) active[0];
       Class<?> runtimeType = (Class<?>) active[1];
       Object effectiveDefinition = active[3];
       Class<?> ownerType = bindingOwnerType(factory, name, runtimeType,
           effectiveDefinition, packages);
+      if (partiallyObservedOwners.contains(ownerType.getName())) {
+        // Some eligible singleton definition of this owner class was not
+        // scanned (failed the gate, was lazy, or was excluded): a
+        // partial observation — the whole class abstains.
+        continue;
+      }
       // Rule A's factory/supplier detection reads the MERGED definition
       // (S2's ContainerSurface surface): a child inheriting a factory
       // method or a parent's instance supplier is factory/supplier-created
-      // here too. S5's richer shape classification composes later without
-      // changing these reads.
+      // here too.
       String factoryMethod = ContainerSurface.text(
           ContainerSurface.invoke(effectiveDefinition, "getFactoryMethodName"));
       boolean supplierCreated = hasInstanceSupplier(effectiveDefinition);
@@ -396,13 +407,19 @@ final class BindingScanner {
     if (declaredGenericType instanceof TypeVariable) {
       return;
     }
-    // S5 stacking boundary: a factory-shaped BOUND target abstains here —
-    // the product's activeness/observability rule is S5's slice, and S2
-    // already abstains these beans' candidates rows.
-    if (isFactoryShapedBoundTarget(factory, bound, definition)) {
-      return;
-    }
-    if (!(((Boolean) ContainerSurface.invoke(definition, "isSingleton"))
+    // S5 (issue #375): a factory-produced BOUND target passes only
+    // through the CR3 binding arm — the binding edge is the
+    // proven-creation leg (an edge is recorded only through a
+    // product-dereference interaction), NOT proof of a non-null product:
+    // an edge can be a getBean("&name") factory dereference, which the
+    // non-creating cache read inside factoryTargetObservable resolves
+    // (the #315 &name residual; tracker #287/#297).
+    if (FactoryProductRules.classifyFactoryProduced(factory, bound,
+        definition)) {
+      if (!FactoryProductRules.factoryTargetObservable(factory, bound)) {
+        return;
+      }
+    } else if (!(((Boolean) ContainerSurface.invoke(definition, "isSingleton"))
         && ((Boolean) ContainerSurface.invoke(factory, "containsSingleton",
             bound))
         && !ContainerSurface.isNullBean(factory, bound))) {
@@ -465,48 +482,6 @@ final class BindingScanner {
       return false;
     }
     return true;
-  }
-
-  /**
-   * True when the BOUND bean is factory-shaped at this boundary: the
-   * definition's bean class assignable to {@code FactoryBean}, a producer
-   * whose declared return is assignable, or a registered singleton
-   * instance implementing it (a factory declared through a
-   * non-FactoryBean interface). S5 replaces this abstention with the
-   * scoped observability rule.
-   */
-  private static boolean isFactoryShapedBoundTarget(Object factory,
-      String bound, Object definition) throws Exception {
-    Class<?> factoryBeanInterface = ContainerSurface.tryLoad(
-        ContainerSurface.FACTORY_BEAN_INTERFACE);
-    if (factoryBeanInterface == null) {
-      return false;
-    }
-    if (CandidateScanner.isFactoryShaped(definition)) {
-      return true;
-    }
-    Object registeredInstance = ContainerSurface.invoke(factory,
-        "getSingleton", bound);
-    if (registeredInstance != null
-        && factoryBeanInterface.isInstance(registeredInstance)) {
-      return true;
-    }
-    String boundFactoryMethod = ContainerSurface.text(
-        ContainerSurface.invoke(definition, "getFactoryMethodName"));
-    if (boundFactoryMethod != null) {
-      Type returnType = CandidateScanner.factoryMethodGenericReturnType(
-          factory, definition);
-      Class<?> raw = null;
-      if (returnType instanceof ParameterizedType) {
-        raw = (Class<?>) ((ParameterizedType) returnType).getRawType();
-      } else if (returnType instanceof Class) {
-        raw = (Class<?>) returnType;
-      }
-      if (raw != null && factoryBeanInterface.isAssignableFrom(raw)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /**
