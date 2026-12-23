@@ -22384,6 +22384,56 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K417 (rev-5 pre-push review, finding F1): a DUPLICATE own-member
+   * namesake in the holder (two same-named member types — illegal
+   * input, the k416 fail-closed family) must veto at the holder arm:
+   * the first-match take let a non-bindable first (a package-private
+   * member class) suppress a bindable second (a public member
+   * interface) — SEEN_NOT_BINDABLE is FINAL, the inherited arm is
+   * skipped, the wildcard ADMITS a provable shadow (the false
+   * DEFINITE class). Post-fix the duplicate returns BINDS (the
+   * family fail-closed standard).
+   */
+  @Test
+  void k417DuplicateOwnMemberNamesakeVetoesTheHolderArm() throws IOException {
+    Path root = quarkusRoot("quarkus-k417/src/main/java");
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder {
+          class Inject { }
+          public interface Inject { }
+        }
+        """);
+    write(root, "p/Widget417.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget417 { }
+        """);
+    write(root, "p/Host417.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        @ApplicationScoped
+        public class Host417 {
+          @Inject Widget417 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host417#widget"))
+            .count(),
+        "the duplicate own-member namesake vetoes fail-closed at the "
+            + "holder arm — no first-match take past a duplicate — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
