@@ -137,6 +137,20 @@ static List<AnonymousType> anonymousTypes(SourceFile file) {
 
   /** Computes the anonymous-class ranges for one file without consulting the cache. */
 static List<AnonymousType> extractAnonymousTypes(String source) {
+    return extractAnonymousTypes(source,
+        SourceMetadataScannerTextLayer08.extractTypeDeclarations(source));
+  }
+
+  /**
+   * The #368 item-2 sibling form: the enum-constant-body walk consumes
+   * the SAME declaration list the memo slot serves (the index-backed
+   * {@link PermitsTypeDeclarations} authority, fail-closed to the
+   * regex list), never a second textual extraction of its own — one
+   * source of kind/name facts per file. The single-argument overload
+   * keeps the raw-extraction semantics for its direct callers.
+   */
+static List<AnonymousType> extractAnonymousTypes(
+      String source, List<TypeInfo> typeDeclarations) {
     Matcher matcher = NEW_EXPRESSION.matcher(source);
     List<AnonymousType> ranges = new ArrayList<>();
     while (matcher.find()) {
@@ -158,7 +172,7 @@ static List<AnonymousType> extractAnonymousTypes(String source) {
       int closing = matchingDelimiter(source, opening, '{', '}');
       ranges.add(new AnonymousType(opening, closing));
     }
-    appendEnumConstantBodyRanges(source, ranges);
+    appendEnumConstantBodyRanges(source, typeDeclarations, ranges);
     return List.copyOf(ranges);
   }
 
@@ -185,8 +199,9 @@ static List<AnonymousType> extractAnonymousTypes(String source) {
    * over-detected range only adds "unknown" attribution (decline), an
    * under-detected one preserves emission.
    */
-  private static void appendEnumConstantBodyRanges(String source, List<AnonymousType> ranges) {
-    for (TypeInfo type : SourceMetadataScannerTextLayer08.extractTypeDeclarations(source)) {
+  private static void appendEnumConstantBodyRanges(String source,
+      List<TypeInfo> typeDeclarations, List<AnonymousType> ranges) {
+    for (TypeInfo type : typeDeclarations) {
       if (!"enum".equals(type.kind())) {
         continue;
       }

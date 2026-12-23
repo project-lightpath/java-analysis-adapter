@@ -65,6 +65,7 @@ final class SourceMetadataScannerFileExtracts {
 
   private final String rawSource;
   private final boolean implicitClass;
+  private final String unitName;
   private final String structuralSource;
   private final String literalMaskedSource;
   private final int[] bracePositions;
@@ -72,6 +73,7 @@ final class SourceMetadataScannerFileExtracts {
   private final Map<Integer, Integer> fieldInitializerEnds = new HashMap<>();
   private String declarationMaskedSource;
   private List<TypeInfo> typeDeclarations;
+  private PermitsTypeDeclarations.Authority typeDeclarationAuthority;
   private List<MethodInfo> methods;
   private List<MethodInfo> constructors;
   private List<AnonymousType> anonymousTypes;
@@ -87,6 +89,7 @@ final class SourceMetadataScannerFileExtracts {
   private SourceMetadataScannerFileExtracts(SourceFile file) {
     this.rawSource = file.source();
     this.implicitClass = file.implicitClass();
+    this.unitName = unitNameOf(file.path());
     this.structuralSource = file.structuralSource();
     this.literalMaskedSource = JavaSourceText.maskStringLiterals(structuralSource);
     List<Integer> positions = new ArrayList<>();
@@ -185,9 +188,66 @@ final class SourceMetadataScannerFileExtracts {
     return end;
   }
 
+  /**
+   * The #368 item-3 authority view: the declaration list actually
+   * served (identical to {@link #typeDeclarations()}), whether the
+   * parse-only index was made authoritative, and the parsed facts
+   * keyed by declaration start. Memoized WITH the list in one pass.
+   */
+  synchronized PermitsTypeDeclarations.Authority typeDeclarationAuthority() {
+    if (typeDeclarationAuthority == null) {
+      // #368 item 2: the parse-only index is the kind/name authority,
+      // fail-closed to the regex extraction (PermitsTypeDeclarations).
+      // #368 item 6: the in-memory parse unit is named after the FILE
+      // (the phantom-wrapper defect fix — a 25+ JVM's compact-unit
+      // implicit class is named after the unit).
+      typeDeclarationAuthority = PermitsTypeDeclarations.authority(
+          rawSource, literalMaskedSource, implicitClass, unitName);
+    }
+    return typeDeclarationAuthority;
+  }
+
+  /**
+   * The parse unit name of one file path: the file base name when it
+   * is a valid ASCII identifier (the implicit wrapper a 25+ JVM
+   * synthesizes for compact units is named after it; non-ASCII
+   * identifiers would break {@code URI.create} in the in-memory file
+   * object — the fresh-eyes Minor 7 receipt — so they fall back to
+   * the fixed name and keep the R3 routing), never the retained
+   * {@link Path} (the retention contract).
+   */
+  private static String unitNameOf(Path path) {
+    Path fileName = path == null ? null : path.getFileName();
+    String name = fileName == null ? "" : fileName.toString();
+    int dot = name.lastIndexOf('.');
+    String base = dot > 0 ? name.substring(0, dot) : name;
+    if (base.isEmpty() || base.length() > 64
+        || !isAsciiIdentifier(base)) {
+      return "PermitsAstIndex";
+    }
+    return base;
+  }
+
+  private static boolean isAsciiIdentifier(String value) {
+    char first = value.charAt(0);
+    if (!(Character.isLetter(first) && first < 128) && first != '$'
+        && first != '_') {
+      return false;
+    }
+    for (int index = 1; index < value.length(); index++) {
+      char c = value.charAt(index);
+      boolean part = (Character.isLetterOrDigit(c) && c < 128)
+          || c == '$' || c == '_';
+      if (!part) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   synchronized List<TypeInfo> typeDeclarations() {
     if (typeDeclarations == null) {
-      typeDeclarations = SourceMetadataScannerTextLayer08.extractTypeDeclarations(literalMaskedSource);
+      typeDeclarations = typeDeclarationAuthority().declarations();
     }
     return typeDeclarations;
   }
@@ -209,7 +269,8 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<AnonymousType> anonymousTypes() {
     if (anonymousTypes == null) {
-      anonymousTypes = SourceMetadataScannerTextLayer15.extractAnonymousTypes(literalMaskedSource);
+      anonymousTypes = SourceMetadataScannerTextLayer15.extractAnonymousTypes(
+          literalMaskedSource, typeDeclarations());
     }
     return anonymousTypes;
   }
