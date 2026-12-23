@@ -3420,6 +3420,43 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bv (RED, the OCR pass-3 MEDIUM — the kind-paired mapping):
+   * an INTERFACE prefix whose extends target is BINARY-ONLY (no
+   * source declaration anywhere — the A6 exemption shape). javac's
+   * InterfaceTree carries the extends list in getImplementsClause,
+   * so the parse index's implementsEntries hold the extends names;
+   * the first facts-clause draft read extendsEntries (EMPTY for
+   * interfaces) — the extends half silently skipped, the extends
+   * names rode the implements half, and the unresolvable target
+   * retained via sawUndecidable where the extends half's A6
+   * exemption clears. Must keep the member bind (the A6 clear).
+   */
+  @Test
+  void interfaceExtendsBinaryOnlyTargetClearsViaA6() throws IOException {
+    Path root = root("q17bv-interface-binary-extends");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends some.binary.Only {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("q17bv-interface-binary-extends", root).verdict(),
+        "an interface's extends target with NO source declaration"
+            + " anywhere is the A6 binary-only shape — the extends"
+            + " half's exemption clears; never the implements"
+            + " half's sawUndecidable retain");
+  }
+
+  /**
    * Q17bu (RED, the OCR post-refactor HIGH — the LEGAL escaped
    * keyword): `Child \u0065xtends Base` — JLS 3.3 folds the escape
    * before lexing, so this is LEGAL Java with NO header parse

@@ -350,7 +350,21 @@ final class FrameworkRouteScanning {
         methodSlot = FrameworkRouteValues.firstPresent(methodSlot,
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
       }
-      if (!methodPathsAllowed(request, methodPaths)) {
+      boolean quarkusExplicitPath =
+          framework == AnalysisContext.Framework.QUARKUS
+              && AnnotationSurfaceRegistry.surfaceDeclared(
+                  scanner,
+                  AnnotationSurfaceRegistry.row(
+                      AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE,
+                      "Path"),
+                  request.file(), request.methodOwner(),
+                  method.annotationBlock());
+      // The OCR pass-3 LOW fold: the explicit-path consult runs ONCE
+      // — methodPathsAllowed and the declined branch below both
+      // consume the same boolean (the former re-derived it inside a
+      // helper, a duplicate registry lookup per decline).
+      if (!methodPathsAllowed(request, methodPaths,
+          quarkusExplicitPath)) {
         // The round-20 fold (thread 5023740787): the declined branch
         // KEEPS the row when the METHOD-LANE SENTINEL declined the
         // trusted arguments (the empty-list signal — the finding's
@@ -369,7 +383,7 @@ final class FrameworkRouteScanning {
         // the no-occurrence shapes mint nothing.
         if (trustedMethodPathArguments == null
             || !trustedMethodPathArguments.isEmpty()
-            || !declinedByQuarkusSentinelArm(request, methodPaths)) {
+            || !quarkusExplicitPath) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(
@@ -434,45 +448,14 @@ final class FrameworkRouteScanning {
           abstention));
     }
 
-    /**
-     * The OCR post-refactor MEDIUM fold (thread-adjacent): true when
-     * the methodPathsAllowed decline came from the QUARKUS
-     * EXPLICIT-EMPTY SENTINEL ARM — the arm the 5023740787 fold's
-     * placeholder row exists for. The class-gate arm (a Quarkus file
-     * without a class-level @Path) and the Spring arm keep the
-     * receipted drop even when the trusted list is incidentally
-     * empty (a placeholder row there is a FALSE route fact, the
-     * finding's own receipt).
-     */
-    private static boolean declinedByQuarkusSentinelArm(
-        RouteAnnotationRequest request, List<String> methodPaths) {
-      if (request.framework() != AnalysisContext.Framework.QUARKUS
-          || !methodPaths.isEmpty()) {
-        return false;
-      }
-      return AnnotationSurfaceRegistry.surfaceDeclared(
-          request.scanner(),
-          AnnotationSurfaceRegistry.row(
-              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
-          request.file(), request.methodOwner(),
-          request.method().annotationBlock());
-    }
 
     private static boolean methodPathsAllowed(
-        RouteAnnotationRequest request, List<String> methodPaths) {
+        RouteAnnotationRequest request, List<String> methodPaths,
+        boolean quarkusExplicitPath) {
       SourceMetadataScanner scanner = request.scanner();
       AnalysisContext.Framework framework = request.framework();
       MethodInfo method = request.method();
       String annotationName = request.annotationName();
-      // #262 registry pilot: the :344 presence consults the Path
-      // method-value row's adapter (always-mask; a @Wrap(@Path) VALUE
-      // never marks an explicit method path).
-      boolean quarkusExplicitPath = framework == AnalysisContext.Framework.QUARKUS
-          && AnnotationSurfaceRegistry.surfaceDeclared(
-              scanner,
-              AnnotationSurfaceRegistry.row(
-                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
-              request.file(), request.methodOwner(), method.annotationBlock());
       if (framework == AnalysisContext.Framework.QUARKUS && quarkusExplicitPath
           && methodPaths.isEmpty()) {
         return false;

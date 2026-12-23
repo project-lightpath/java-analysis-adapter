@@ -2023,17 +2023,20 @@ final class WildcardBindingSuppliers {
     boolean recordOrEnumPrefix = !annotationPrefix
         && WildcardBindingUniverse.declaresRecordOrEnum(
             prefixType.file(), prefixType.declarationStart());
-    // The OCR round-5 perf fold: the prepared header is built ONCE
-    // per predicate call and threaded into every clause consult
-    // (parseExtendsClause, the interface-implements reject,
-    // implementsNames) — three full-header scans collapse to one.
-    String preparedHeader = preparedHeader(prefixType);
-    // The extends clause parses FIRST (the F1 fold): the
-    // sealed-SUPERCLASS flag threads into the implements half.
-    ExtendsClauseParse clause =
-        parseExtendsClause(prefixType, preparedHeader);
-    List<String> implementsList =
-        WildcardBindingUniverse.implementsNames(prefixType,
+    // The OCR pass-3 LOW folds: the textual header reads run ONLY on
+    // the FALLBACK path (facts == null) — the facts path was paying
+    // three full-header passes it discarded; and the presence check
+    // consumes the ALREADY-COMPUTED implements list (the round-5
+    // fold's own once-and-thread rule).
+    String preparedHeader = prefixFacts == null
+        ? preparedHeader(prefixType)
+        : null;
+    ExtendsClauseParse clause = prefixFacts != null
+        ? factsExtendsClause(prefixFacts)
+        : parseExtendsClause(prefixType, preparedHeader);
+    List<String> implementsList = prefixFacts != null
+        ? factsImplementsNames(prefixFacts)
+        : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
     // The OCR post-refactor HIGH fold (the LEGAL escaped keyword):
     // when the parse-only index owns the file, the CLAUSE READS are
@@ -2047,12 +2050,9 @@ final class WildcardBindingSuppliers {
     // all produce header PARSE ERRORS on the facts path — the gate
     // above already retained them — so the two presence checks and
     // the kind-clause rejects below are the FALLBACK path's own.
-    if (prefixFacts != null) {
-      clause = factsExtendsClause(prefixFacts);
-      implementsList = factsImplementsNames(prefixFacts);
-    }
     if (prefixFacts == null
-        && presentButEmptyImplements(preparedHeader, prefixType)) {
+        && presentButEmptyImplements(preparedHeader,
+            implementsList)) {
       return false;
     }
     if (annotationPrefix) {
@@ -2104,56 +2104,85 @@ final class WildcardBindingSuppliers {
           return false;
         }
       }
-      // The implements half — computed here, the LAST consuming
-      // path before the single-name tail (the R17-4 fallback fires
-      // only when NO sealed direct supertype exists at all; the
-      // multi-name clause is interface-only, so no sealed
-      // superclass can exist — the flag is false).
-      return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-          scanner, prefixType, implementsList, inProgress, false);
+      // The OCR pass-3 fold (the kind-pairing consequence): for an
+      // INTERFACE prefix the extends half OWNS the whole
+      // superinterface admission — the per-name loop just ran the
+      // full gates (accessibility, kind pairing, cyclic, the
+      // sealed-permits consult with its modifier requirement inside
+      // supplierEdgeValid), and javac gives interfaces NO implements
+      // clause. The implements half is VACUOUS here: re-feeding the
+      // extends names to sealedSuperinterfaceAdmits would
+      // re-adjudicate admitted targets (the A6-exempt binary-only
+      // name retains via sawUndecidable where the extends half
+      // cleared it — the Q17bv receipt), and the R17-4 fallback
+      // must not reject a legal non-sealed interface over its
+      // admitted sealed superinterface (the Q17ba receipt).
+      return true;
     }
-    // The implements half — computed on the two consuming paths only
-    // (the OCR round-3 lazy correction); the single-name tail's flag
-    // is sealedSuperclassPresent.
+    // The single-name tail. The OCR pass-3 fold: for an INTERFACE
+    // prefix the extends half owns the admission (the multi-name
+    // tail's rule, verbatim) — the implements half is vacuous; a
+    // CLASS prefix keeps the composition with the
+    // sealedSuperclassPresent flag.
+    boolean interfacePrefix = "interface".equals(
+        WildcardBindingUniverse.typeKind(prefixType));
     return directMemberEdgeNameValid(scanner, prefixType,
                clause.names().get(0), inProgress)
-        && WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-               scanner, prefixType, implementsList,
-               inProgress, sealedSuperclassPresent);
+        && (interfacePrefix
+              || WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+                    scanner, prefixType, implementsList,
+                    inProgress, sealedSuperclassPresent));
   }
 
   /**
    * The OCR post-refactor HIGH fold's facts arm: the extends clause
-   * from the parse-only index — the clean tree-descended names
-   * (extendsEntries), never the textual keyword scan. An
-   * empty-but-present clause or an illegal kind clause cannot
-   * appear here (both produce header parse errors, retained by the
-   * gate above), so parseable is unconditionally true and the
-   * presence semantics ride the entry list.
+   * from the parse-only index — the clean tree-descended names,
+   * never the textual keyword scan. The OCR pass-3 MEDIUM fold: the
+   * KIND-PAIRED mapping every sibling facts reader carries
+   * (extendsClauseOfFacts, backEdgeNames) — javac's InterfaceTree
+   * carries the extends list in getImplementsClause, so an
+   * INTERFACE prefix's supertypes ride implementsEntries; reading
+   * extendsEntries there (EMPTY) silently skipped the entire
+   * extends half for interfaces. An empty-but-present clause or an
+   * illegal kind clause cannot appear here (both produce header
+   * parse errors, retained by the gate above), so parseable is
+   * unconditionally true and the presence semantics ride the entry
+   * list.
    */
   private static ExtendsClauseParse factsExtendsClause(
       PermitsAstIndex.TypeFacts facts) {
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+            ? facts.implementsEntries()
+            : facts.extendsEntries();
     List<String> names = new ArrayList<>();
-    for (PermitsAstIndex.SupertypeEntry entry
-        : facts.extendsEntries()) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.extractable()) {
         names.add(entry.dottedForm());
       }
     }
-    return new ExtendsClauseParse(!facts.extendsEntries().isEmpty(),
-        !facts.implementsEntries().isEmpty(), true, names);
+    return new ExtendsClauseParse(!entries.isEmpty(),
+        !facts.implementsEntries().isEmpty()
+            && facts.kind() != com.sun.source.tree.Tree.Kind.INTERFACE,
+        true, names);
   }
 
   /**
    * The implements list from the parse-only index — the clean
-   * tree-descended names (implementsEntries). An @interface or
-   * interface with implements entries is a header parse error
-   * (retained above); a class's entries feed the sealed admission
-   * loop directly, so an escaped {@code \u0069mplements} ENTRY
-   * reaches the gates the textual slice could not see.
+   * tree-descended names (implementsEntries). The kind-paired
+   * mapping: an INTERFACE's implementsEntries ARE its extends list
+   * (consumed by the extends half above), and an interface takes NO
+   * implements clause — the list is empty for interface prefixes.
+   * An @interface or interface with implements entries is a header
+   * parse error (retained above); a class's entries feed the sealed
+   * admission loop directly, so an escaped {@code \u0069mplements}
+   * ENTRY reaches the gates the textual slice could not see.
    */
   private static List<String> factsImplementsNames(
       PermitsAstIndex.TypeFacts facts) {
+    if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
+      return List.of();
+    }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
@@ -2170,16 +2199,15 @@ final class WildcardBindingSuppliers {
    * implementsNames drops clause presence, so the textual fallback
    * path read {@code implements { }} as an absent clause and
    * cleared. The parse-error gate closes the facts path; this
-   * presence check closes the FALLBACK path.
+   * presence check closes the FALLBACK path. The OCR pass-3 fold:
+   * consumes the already-computed implements list — never a second
+   * header slice.
    */
   private static boolean presentButEmptyImplements(
-      String preparedHeader,
-      WildcardBindingUniverse.ResolvedType prefixType) {
+      String preparedHeader, List<String> implementsList) {
     return WildcardBindingUniverse.topLevelKeywordIndex(
                preparedHeader, "implements", 0) >= 0
-        && WildcardBindingUniverse
-               .implementsNames(prefixType, preparedHeader)
-               .isEmpty();
+        && implementsList.isEmpty();
   }
 
   /**

@@ -22,11 +22,6 @@
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "0d0b3b6ea74a7eeec9ff805fba80c9acd4b16391d48b89f35666167b9eedccdd",
-        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid cognitive \u2014 the facts-first clause override; every branch cell-pinned (Q17bu/Q17bh)."
-      },
-      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
@@ -40,11 +35,6 @@
         "classification": "maintainability",
         "fingerprint": "10097de0071a153d5afd9cf7aeb6a7430d7b760d8aa09935835d652252f70943",
         "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cyclomatic \u2014 the blank-package retention; receipted at the fold."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1a6bfdc2cedc7fc300a10bf9678204be507d0d871cff3d8526c0b3c03edcb22e",
-        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -63,6 +53,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "243b9ba7a5f3dd6ed525735768258cf361241f63eca2fb6a06a31644f6c257ae",
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cyclomatic \u2014 the kind-paired facts mapping and the vacuous-interface tails; every branch cell-pinned (Q17ba/bv)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -70,6 +65,16 @@
         "classification": "config-noise",
         "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
         "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "36d4031cfce5383e6bd66093d44d149488d9789f4cdaeb305723d737ab205229",
+        "rationale": "Round 20 OCR pass 3: WildcardBindingSuppliers class cyclomatic \u2014 the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "37817b52a40673130e5400060edaafa63bc5f77a7de925b57e54de4ce150cb15",
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -163,8 +168,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "8786c357a069b9d34ba65ff7125547df593b7b74788ac67b273a1be3a5838aea",
-        "rationale": "Round 20 OCR pass 2: FrameworkRouteScanning GodClass \u2014 the sentinel-arm helper; the same receipt class the family carries."
+        "fingerprint": "897e276388449a2df77f4467a0deded742674714e41d9dde2d3ff0dd671d4b1e",
+        "rationale": "Round 20 OCR pass 3: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -188,8 +193,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9ae078fbdf313cbbc838a16d94f82c5d3022f7ac58bdcce7cc40e29be90e1e2c",
-        "rationale": "Round 20 OCR pass 2: WildcardBindingSuppliers class cyclomatic \u2014 the facts helpers; receipted."
+        "fingerprint": "9b4400835dde0260b3ee1609cb66a519a1ce74fd2a2558f0358da4f8daae867e",
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cognitive \u2014 the kind-paired mapping; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -278,18 +283,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f653b250da2aefbc24e9e66be0f9c459c93184146d312ee0aa382f1209a674e0",
-        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid cyclomatic \u2014 the facts override; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fafb42ef563a1e02b65ef17d63132de60fb7affff6153545b6e1c35d10ffe847",
-        "rationale": "Round 20 OCR pass 2: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       }
     ],
     "includeTests": false,
