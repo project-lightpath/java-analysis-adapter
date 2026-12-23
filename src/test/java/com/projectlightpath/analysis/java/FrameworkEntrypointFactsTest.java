@@ -22434,6 +22434,103 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K418 (OCR neutral-charter pass ba73f9bb, R6-1): whitespace between
+   * {@code @} and the annotation name is legal Java (JLS 3.11;
+   * javac-probed: {@code implements @ Tag418 Outer.Markers} compiles).
+   * consumeOneTypeAnnotation consumed the qualified name at index 1
+   * without skipping whitespace, so the strip left the annotation
+   * NAME glued to the spelling ("Tag418 Outer.Markers") — every
+   * resolution arm fails, the owner-side consult SKIPS, and the
+   * wildcard ADMITS a binding Java cannot make (the false DEFINITE
+   * class). Post-fix the whitespace is consumed and the spelling
+   * resolves through the CR14 same-unit nested helper — the member
+   * annotation type shadows the wildcard — DECLINE.
+   */
+  @Test
+  void k418SpaceAfterAnnotationAtIsStripped() throws IOException {
+    Path root = quarkusRoot("quarkus-k418/src/main/java");
+    write(root, "demo/Widget418.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget418 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import java.lang.annotation.*;
+        @Target(ElementType.TYPE_USE)
+        @interface Tag418 { }
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host418 implements @ Tag418 Outer.Markers {
+          @Inject Widget418 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host418#widget"))
+            .count(),
+        "the spaced @-and-name spelling strips whole — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K419 (rev-6 plan review, the dotted-space sibling): whitespace
+   * around a qualifier dot is legal Java (javac-probed:
+   * {@code implements Outer. Markers} compiles). The clause spelling
+   * preserved the internal space, every resolution arm
+   * exact-compared, and the owner-side consult SKIPPED — the same
+   * false ADMIT. Post-fix the dot-adjacent whitespace collapses and
+   * the spelling resolves — DECLINE.
+   */
+  @Test
+  void k419SpaceAroundQualifierDotResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k419/src/main/java");
+    write(root, "demo/Widget419.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget419 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host419 implements Outer. Markers {
+          @Inject Widget419 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host419#widget"))
+            .count(),
+        "the dot-adjacent whitespace collapses — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;

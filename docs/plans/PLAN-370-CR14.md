@@ -313,6 +313,48 @@ re-run the neutral-charter pass — the exit criterion is now TWO
 consecutive neutral passes at zero, given the leading-background pass
 under-reported.
 
+## Revision 6 (2026-12-23) — neutral-charter pass ba73f9bb at 48750a69 (5 findings)
+
+- **R6-1 (low, bug, FALSE-ADMIT — FIX as k418):** whitespace between
+  {@code @} and the annotation name is legal Java (JLS 3.11 —
+  probed: {@code implements @ Tag Outer.Markers} compiles under
+  pinned 17). consumeOneTypeAnnotation starts consuming the
+  qualified name at index 1 WITHOUT skipping whitespace, so
+  {@code "@ Tag Markers"} strips only the {@code @}+space and
+  leaves "Tag Markers" — the spelling resolves to nothing; the
+  holder-side consult vetoes fail-closed (safe) but the owner-side
+  (failClosedOnUnknown=false) SKIPS — the false-ADMIT direction.
+  Fix: consumeAsciiWhitespace between the @ and the qualified name
+  (mirroring the name-to-arguments whitespace handling). Cell k418:
+  owner implements {@code @ Tag418 Outer.Markers} (spaced) where
+  Markers declares the member {@code @interface Inject} — RED
+  pre-fix (the fact mints), DECLINE post-fix; control: the compact
+  form (k401/k401b) unchanged.
+- **R6-2 (low/medium, perf — FIX, the empty-families manifestation
+  of the receipted family):** the wildcardResourceAdmitted consult
+  (+ its !canonical pre-check) evaluates eagerly at BOTH mint sites
+  before injectionQualifiers knows whether the qualifier table is
+  non-empty — on the Optional.empty shape the six-conjunct consult
+  fires for nothing. Fix: the flag parameter becomes a
+  {@code BooleanSupplier} (lazy) — the consult runs only inside the
+  enrichment when families are present. CR3 prose re-audit: the
+  JFF/MintArbitration guard receipts extended to name the lazy form
+  (the per-marker contract unchanged — computed for the Resource
+  marker, never the admitting row, whenever the enrichment runs).
+- **R6-3 (low, style — FIX):** declaringFilesOfType's
+  isPresent/orElseThrow pair → {@code match.ifPresent(matches::add)}
+  (the short-circuit caller keeps its isPresent early return).
+
+Sibling sweep: the space-after-@ class — consumeQualifiedName's
+segments consume leading whitespace nowhere else (the DOT branch
+requires an identifier immediately after; {@code a. b} is legal too!
+Check: is {@code foreign.@ Tag Markers} the only new-edge, or does
+{@code Outer. Markers} (space after dot, no annotation) also fail?
+typeNames produces the spelling; resolveReferenceType handles
+whitespace? The fix scope: R6-1's whitespace skip in
+consumeOneTypeAnnotation only; the dotted-spelling whitespace is a
+separate cell — probe it in the plan review and fix-or-receipt.
+
 ## Revision 5 fold (plan review, 2026-12-23; four items)
 
 1. **ownMemberBindOutcome is an explicit FIX** (the revision-5 wording
