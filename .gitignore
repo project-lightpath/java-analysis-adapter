@@ -27,3 +27,4 @@ analysis/java-callgraph-adjudication/fixture/out/
 .zvec-grep/
 *.generated
 target/generated-sources/
+.opencodereview/
