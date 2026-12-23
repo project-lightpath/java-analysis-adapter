@@ -87,7 +87,7 @@ final class DeclaringFileResolution {
   }
 
   /** The rendering with ONLY its true nesting joins converted to dots. */
-  private static String joinNormalized(
+  static String joinNormalized(
       String rendering, java.util.Set<Integer> joins) {
     if (joins.isEmpty()) {
       return rendering;

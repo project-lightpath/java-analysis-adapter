@@ -236,13 +236,22 @@ final class MintArbitrationHolders {
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile holderFile,
       String holder, String simpleName, boolean requireStatic) {
+    // CodeRabbit round 14 (thread 5026446848): carry the matched
+    // rendering into the member arithmetic — the resolved spelling is
+    // DOTTED for a nested superclass while typeContaining renders
+    // $-joined (the levelInheritedMemberNames twin).
     return InheritedSuperclassResolution.extendedSuperclass(
             scanner, holderFile, holder)
-        .flatMap(superTypeName -> DeclaringFileResolution
-            .selectedTypeFile(scanner, superTypeName)
-            .filter(superFile -> inheritedMemberDeclarationBinds(
-                scanner, requestingFile, superFile, superTypeName,
-                simpleName, requireStatic)))
+        .flatMap(superTypeName -> {
+          java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+              DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName);
+          return matches.isEmpty()
+              ? java.util.Optional.<DeclaringFileResolution.DeclaringFileMatch>empty()
+              : java.util.Optional.of(matches.get(0));
+        })
+        .filter(match -> inheritedMemberDeclarationBinds(
+            scanner, requestingFile, match.file(),
+            match.rendering(), simpleName, requireStatic))
         .isPresent();
   }
 

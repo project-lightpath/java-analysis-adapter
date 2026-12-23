@@ -223,6 +223,20 @@ final class MintArbitrationInterfaces {
       return MintArbitrationHolders.inheritedMemberDeclarationBinds(
           scanner, requestingFile, holderFile, unitTypeName, simpleName);
     }
+    // CodeRabbit round 14 (thread 5026446853): a DOTTED same-unit
+    // spelling (implements Outer.Markers, uppercase-initial) resolves
+    // to its nested declaration identity — the delegated resolver
+    // raw-returns lowercase-initial dotted spellings only, so this
+    // shape fell through every arm and the owner-side consult
+    // skipped (a false DEFINITE). Same precedence point as the
+    // top-level helper (JLS 6.4.1: same-CU beats imports).
+    java.util.Optional<String> sameUnitNested =
+        sameCompilationUnitNestedName(scanner, holderFile, spelling);
+    if (sameUnitNested.isPresent()) {
+      String nestedRendering = sameUnitNested.orElseThrow();
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, nestedRendering, simpleName);
+    }
     java.util.Optional<String> interfaceTypeName =
         scanner.resolveReferenceType(spelling, holderFile);
     if (interfaceTypeName.isEmpty()) {
@@ -287,6 +301,18 @@ final class MintArbitrationInterfaces {
     int dollar = holder.lastIndexOf('$');
     while (dollar >= 0) {
       String level = holder.substring(0, dollar);
+      // CodeRabbit round 14 (thread 5026446857): a literal $ in a
+      // TOP-LEVEL class name (class Outer$Host) must not produce a
+      // phantom enclosing level — require positional enclosure (the
+      // same guard the inherited-names and owner-chain walks carry,
+      // the K147 discipline, one guard for every walk) before the
+      // level is consulted; non-enclosing levels continue the
+      // innermost-first walk.
+      if (!InheritedMemberNames.positionallyEncloses(
+          scanner, holderFile, holder, level)) {
+        dollar = holder.lastIndexOf('$', dollar - 1);
+        continue;
+      }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(holderFile)) {
         if (spelling.equals(type.name())
@@ -322,6 +348,55 @@ final class MintArbitrationInterfaces {
             holderFile.packageName().isBlank()
                 ? spelling
                 : holderFile.packageName() + "." + spelling);
+      }
+    }
+    return java.util.Optional.empty();
+  }
+
+  /**
+   * CodeRabbit round 14 (thread 5026446853): the holder's OWN
+   * compilation unit's NESTED type named by a DOTTED spelling
+   * ({@code Outer.Markers}) — the gap: the top-level helper above
+   * rejects dotted spellings, and the delegated resolver raw-returns
+   * lowercase-initial dotted spellings only, so an uppercase-initial
+   * same-unit dotted spelling fell through every arm and the
+   * owner-side consult SKIPPED, admitting a binding Java cannot
+   * make. Resolution: each declaration's {@code typeContaining}
+   * rendering, minus the file's package prefix (only when
+   * non-blank), JOIN-NORMALIZED ({@code typeContainingJoins} — only
+   * the true nesting-join {@code $} positions convert, so a
+   * literal-{@code $} simple name never cross-wires), is compared
+   * against the spelling; a match returns the RAW rendering, which
+   * feeds the same member check the top-level path uses (single-level
+   * IMMEDIATE ownership — deeper member chains are the house
+   * residual). Consulted at the same precedence point as the
+   * top-level helper (JLS 6.4.1: same-CU types beat imports).
+   * Residuals, receipted: an IN-SCOPE qualifier (a dotted spelling
+   * whose FIRST segment is a member of an enclosing type, JLS 6.3)
+   * binds in Java but misses here — the PLAN-302 multi-level
+   * residual class, false-admit direction; a CROSS-FILE
+   * uppercase-initial dotted spelling stays unresolved (owner-side
+   * skip, holder-side fail-closed veto).
+   */
+  static java.util.Optional<String> sameCompilationUnitNestedName(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile, String spelling) {
+    if (spelling.indexOf('.') < 0) {
+      return java.util.Optional.empty();
+    }
+    String prefix = holderFile.packageName().isBlank()
+        ? "" : holderFile.packageName() + ".";
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(holderFile)) {
+      String rendering = scanner.typeContaining(holderFile, type.start());
+      // Normalize FIRST (the join indexes are positions in the FULL
+      // rendering), then strip the package prefix.
+      String dotted = DeclaringFileResolution.joinNormalized(rendering,
+          scanner.typeContainingJoins(holderFile, type.start()));
+      String relative = dotted.startsWith(prefix)
+          ? dotted.substring(prefix.length()) : dotted;
+      if (spelling.equals(relative)) {
+        return java.util.Optional.of(rendering);
       }
     }
     return java.util.Optional.empty();

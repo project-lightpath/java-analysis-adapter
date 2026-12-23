@@ -156,20 +156,30 @@ final class InheritedSuperclassResolution {
       SourceMetadataScannerState.SourceFile file,
       String level,
       java.util.Set<String> names) {
-    extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
-        DeclaringFileResolution.selectedTypeFile(scanner, superTypeName)
-            .ifPresent(superFile -> {
-          for (SourceMetadataScannerState.TypeInfo member
-              : SourceMetadataScanner.typeDeclarations(superFile)) {
-            String memberOwner =
-                scanner.typeContaining(superFile, member.start());
-            if (memberOwner.equals(superTypeName + "$" + member.name())
-                && isInheritedIntoPackage(
-                    scanner, superFile, member, file.packageName())) {
-              names.add(member.name());
-            }
-          }
-        }));
+    extendedSuperclass(scanner, file, level).ifPresent(superTypeName -> {
+      // CodeRabbit round 14 (thread 5026446848): the resolved spelling
+      // is DOTTED for a nested superclass (p.Outer.Parent) while the
+      // member-owner arithmetic renders $-joined — carry the matched
+      // DECLARING FILE's raw rendering (the same pattern the holder
+      // arm and the superinterface arm follow), not the dotted name.
+      java.util.List<DeclaringFileResolution.DeclaringFileMatch> superMatches =
+          DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName);
+      if (superMatches.isEmpty()) {
+        return;
+      }
+      String superRendering = superMatches.get(0).rendering();
+      SourceMetadataScannerState.SourceFile superFile = superMatches.get(0).file();
+      for (SourceMetadataScannerState.TypeInfo member
+          : SourceMetadataScanner.typeDeclarations(superFile)) {
+        String memberOwner =
+            scanner.typeContaining(superFile, member.start());
+        if (memberOwner.equals(superRendering + "$" + member.name())
+            && isInheritedIntoPackage(
+                scanner, superFile, member, file.packageName())) {
+          names.add(member.name());
+        }
+      }
+    });
   }
 
   /**
