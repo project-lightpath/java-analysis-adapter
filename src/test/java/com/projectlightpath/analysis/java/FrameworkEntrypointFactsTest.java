@@ -22531,6 +22531,60 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K420 (rev-6 fresh-eyes pass, finding 1 — the unswept sibling of
+   * the round's own sweep question): whitespace around the dot
+   * INSIDE the annotation's qualified name is legal Java
+   * (javac-probed: {@code implements @ Tag420 . Sub Outer.Markers}
+   * compiles). consumeQualifiedName's dot branch required an
+   * identifier immediately after the dot, so the spaced-dotted
+   * annotation name stopped the consume mid-name — the residue
+   * corrupted irrecoverably by the collapse, every resolution arm
+   * failed, the owner-side consult SKIPPED — the false ADMIT again.
+   * Post-fix the qualified-name consume skips dot-adjacent
+   * whitespace and the strip is whole — DECLINE.
+   */
+  @Test
+  void k420SpacedDottedAnnotationNameStrips() throws IOException {
+    Path root = quarkusRoot("quarkus-k420/src/main/java");
+    write(root, "demo/Widget420.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget420 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import java.lang.annotation.*;
+        class Tag420 {
+          @Target(ElementType.TYPE_USE)
+          @interface Sub { }
+        }
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host420 implements @ Tag420 . Sub Outer.Markers {
+          @Inject Widget420 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host420#widget"))
+            .count(),
+        "the spaced-dotted annotation name strips whole — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
