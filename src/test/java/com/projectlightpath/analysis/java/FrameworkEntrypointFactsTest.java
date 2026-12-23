@@ -22219,6 +22219,98 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K415 (OCR regression pass + the retro sibling sweep): a DUPLICATE
+   * declaring file (two files declaring the same top-level type name
+   * in one package — illegal Java; the raw-or-join rule can also
+   * yield two matches on LEGAL literal-$ coexistence input, decline
+   * both ways) must veto fail-closed at EVERY declaringFilesOfType
+   * consumer, not only the holder arm. Wired through SINGLE-TYPE
+   * imports (the same-package arms abstain on duplicates upstream,
+   * TextLayer14:114 / samePackageTypeName:145 — the no-import path
+   * never reaches the helper). Host415 pins the superinterface arm
+   * (first-match take on the member-free first file missed the
+   * namesake in the second — false ADMIT); Host415b pins the
+   * level-walk UNION (the name-set missed the inherited member).
+   * Control: a member-free non-duplicate type keeps the admit.
+   */
+  @Test
+  void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
+    Path root = quarkusRoot("quarkus-k415/src/main/java");
+    write(root, "p/Aaa.java", """
+        package p;
+        class Markers415 { }
+        """);
+    write(root, "p/Bbb.java", """
+        package p;
+        class Markers415 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "p/Inert.java", """
+        package p;
+        public class Inert { }
+        """);
+    write(root, "demo/Widget415.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget415 { }
+        """);
+    write(root, "demo/Host415.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Markers415;
+        @ApplicationScoped
+        public class Host415 implements Markers415 {
+          @Inject Widget415 widget;
+        }
+        """);
+    write(root, "demo/Host415b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Markers415;
+        @ApplicationScoped
+        public class Host415b extends Markers415 {
+          @Inject Widget415 inherited;
+        }
+        """);
+    write(root, "demo/Host415c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Inert;
+        @ApplicationScoped
+        public class Host415c implements Inert {
+          @Inject Widget415 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host415#widget"))
+            .count(),
+        "the duplicate declaring file vetoes fail-closed at the "
+            + "superinterface arm — no first-match take past a "
+            + "duplicate — DECLINE; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host415b#inherited"))
+            .count(),
+        "the duplicate declaring file unions ALL matches' members at "
+            + "the level walk — the inherited namesake shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host415c#control"))
+            .count(),
+        "control: a member-free NON-duplicate type keeps the "
+            + "unshadowed wildcard admit; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;

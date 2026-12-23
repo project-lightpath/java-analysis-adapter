@@ -269,7 +269,130 @@ threads; the /ocr-review task runs as the owner's regression gate.
   regression); the duplicate-policy consumers need the full scan; a
   first-match variant is an optional follow-up.
 
-## Revision 2 — adversarial plan-review fold (2026-12-23; five items)
+## Revision 4 — adversarial plan-review fold (2026-12-23; five items)
+
+1. **N1 WITHDRAWN (refuted by trace):** the dot-branch is ALREADY
+   code-point-aware (`MintArbitrationClauseParsing.java:93`,
+   `codePointAt(index + 1)` — introduced GREEN_10 451ad0a1, moved
+   verbatim at 0ecae95c). The OCR run 054041df mis-transcribed the
+   existing code; the full ClauseParsing family is supplementary-safe
+   (each site swept: the paren/whitespace/`@` comparisons can never
+   match surrogates). No fix, no cell — the javac shape probe (k414
+   draft) confirmed the shape is legal Java that the CURRENT code
+   already strips cleanly. Receipt: refuted findings close as
+   not-applicable citing the fact.
+2. **k415 wiring specified:** same-package duplicates ABSTAIN upstream
+   (`TextLayer14:114 size()>1 → empty`; `samePackageTypeName:145
+   size()==1`), so the duplicate never reaches declaringFilesOfType
+   through the no-import path. The cell wires resolution through a
+   SINGLE-TYPE IMPORT (`import p.Markers415;` — the importedTypes arm
+   returns one name regardless of scan duplicates), with the
+   member-FREE file deliberately first in files() order; pre-fix the
+   first-match take misses the namesake in the second file → ADMIT
+   (RED); post-fix the size>1 veto/union → DECLINE.
+3. **firstDeclaringFileOfType scope corrected:** after the
+   unification, the ONLY switchable consumers are selectedTypeFile's
+   two isEmpty callers (`typeResolvesInScan`,
+   `superclassUnknownToScan`) — early-exit is behavior-identical
+   there. holderMemberTypeCanBind, inheritedMemberTypeBindsFromHolder,
+   oneSuperinterfaceSpellingBinds (veto), and levelInheritedMemberNames
+   (union) MUST stay on the full scan.
+4. **!canonical guard placement + prose scope:** the guard lands at
+   the two CALL SITES (InjectionMemberScanning:199/:285 — eager
+   argument evaluation), not inside injectionQualifiers (a reorder
+   there is a perf no-op); hasCanonicalResourceAnnotation then runs
+   twice per site (call site + inside) — cheap, receipted. The CR3
+   "computed FOR the Resource marker itself" prose re-audit spans
+   FIVE sites (JavacFrameworkQualifierFamilies:176-190,
+   MintArbitration:414-426, InjectionMemberScanning:44-56/:185-192/
+   :273-276) plus TextLayer16:341-349 — each re-audited.
+5. **Receipts added:** (a) "duplicates are illegal input" is not
+   strictly true — the raw-or-join-normalized rule can yield 2 matches
+   for LEGAL input (literal-`$` top-level `p.A$B` beside nested
+   `p.A.B`, both rendering `p.A$B`; the F2 coexistence probe receipts
+   the shape) — decline-direction, receipted in the veto/union
+   javadocs and the two existing silent veto sites; (b) the
+   isCompactUnit reorder makes the (uncached) predicate run once per
+   MATCHING DECL rather than once per file — a file with a top-level
+   type plus a nested namesake pays it twice; net win, receipted;
+   (c) the superclassUnknownToScan domination receipt depends on the
+   level-walk union landing (the member name enters the memoized set
+   so the inheritedMemberTypeBindsFromHolder veto fires) — ordering
+   dependency stated; the union lands in this same batch.
+
+## Revision 3 (2026-12-23) — the retro-fit and the OCR loop continuation
+
+The OCR-batch fixes (0af5d12e) were made WITHOUT this plan-first
+discipline — a process defect the owner called out. This revision
+retro-fits the (a)-(e) treatment onto them and carries the loop
+forward to the zero-findings confirming pass the skill requires.
+
+### Retro-fit of the 0af5d12e batch
+
+- (a) Requirements: the OCR run 473567a4's five finding texts (restated
+  in the OCR section above).
+- (b) Sibling sweep (completed now — was incomplete at fix time): the
+  duplicate-policy register across every declaringFilesOfType/selectedTypeFile
+  consumer (table in the PR thread discussion): two VETO sites
+  (holderMemberTypeCanBind, inheritedMemberTypeBindsFromHolder), two
+  FIRST-MATCH-NO-VETO sites in THIS PR's diff (oneSuperinterfaceSpellingBinds,
+  levelInheritedMemberNames — both fixed in this revision), two
+  DOMINATED isEmpty sites (typeResolvesInScan, superclassUnknownToScan
+  — every consult path reaches a vetoing sibling first; receipted).
+- (c) Probes owed and now run: the FULL adapter-test at 0af5d12e (was
+  wrongly carried over from 43a77858); the duplicate-shape direction
+  pin (k415); the code-point strip cell (k414).
+- (d) Stale prose: the superinterface arm's "the FIRST match in
+  files() order (the former break-outer order)" comment at
+  Interfaces:266 — superseded by the duplicate veto; the
+  levelInheritedMemberNames javadoc — states the union-over-shadow
+  policy this revision adds.
+
+### The two NEW second-pass findings (run 054041df)
+
+- **N1 (low, bug, FIXED RED-first as k414):** consumeQualifiedName's
+  dot-branch uses the CHAR-level isJavaIdentifierPart on the char
+  after the dot — a supplementary-plane identifier segment stops the
+  consume mid-annotation, stripLeadingTypeAnnotations leaves residue,
+  the owner-side consult misses the namesake (false ADMIT; the exact
+  class round-6's appendIdentifierCodePoints fixed for the import
+  join). Fix: codePointAt in the dot branch. Cell k414: a TYPE_USE
+  annotation with a dotted supplementary segment
+  ({@code @T.𝕏}) on an implements clause naming an in-scan interface
+  declaring the member — javac-probed for legality first.
+- **N2 (low, perf, FIXED behavior-identically):** the
+  isCompactUnit filter in TextLayer14's same-package stream runs its
+  uncached regex scan BEFORE the name filter — moved inside the
+  flatMap after the decl-name filter (non-matching files skip the
+  scan).
+
+### The duplicate-policy unification (this revision)
+
+Both unguarded first-match sites move to the family standard:
+- oneSuperinterfaceSpellingBinds: `matches.size() > 1 → true` (a
+  veto — a duplicate declaring file is illegal input; the owner-side
+  failClosedOnUnknown=false policy is about UNKNOWN interfaces, and a
+  duplicate is resolved-in-scan twice, so the veto is consistent).
+- levelInheritedMemberNames: on duplicates, the member names of ALL
+  matches union into the set (fail-closed over-shadow, decline-
+  direction; the walk itself is fail-open by #301 design, and
+  over-shadowing illegal input is the safe direction).
+Cell k415: a duplicate-declaration fixture (illegal Java — the same
+file twice? no: two files declaring the same top-level type name in
+one package, plus a nested member namesake in the SECOND file) pins
+the veto direction at the superinterface arm; the level-walk arm is
+pinned by the same fixture's holder-side consult.
+
+### The two perf receipts (owner direction pending)
+
+The eager wildcardResourceAdmitted and declaringFilesOfType
+no-early-exit receipts re-derive every pass. Owner options: fix
+(requires a CR3-contract prose re-audit and a first-match variant
+keeping the duplicate consumers on the full scan) or waive in the
+OCR gate's waiver record. Default taken: FIX BOTH in this revision —
+the !canonical guard with the CR3 prose re-audit, and a
+firstDeclaringFileOfType variant for the first-match consumers
+(duplicate consumers keep the full scan).
 
 1. **F1 cell prose corrected:** the first probe draft's inner-Class
    failure was the enclosing-instance requirement (javac: "an
