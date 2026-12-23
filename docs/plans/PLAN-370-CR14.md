@@ -1,0 +1,282 @@
+# PLAN-370-CR14 — Three round-14 findings: the rendering-preserved inherited
+# lookup (5026446848), the same-unit dotted superinterface (5026446853), and
+# the positional-enclosure guard on the enclosing walk (5026446857)
+
+Per the standing loop: both fields restated verbatim as the spec of record,
+sibling sweeps, probes, coverage map. Every finding verified against the
+current tree (c461048a) BEFORE acting. All three are false-ADMIT (false
+DEFINITE class) — the primary bug class.
+
+## F1 — 5026446848 (InheritedSuperclassResolution:160): use the matched
+## rendering for inherited member identities
+
+**Issue (verbatim):** "The new lookup accepts a dotted nested superclass
+name, but Line 166 still compares member identities against that dotted
+name. The scanner renders those identities with nesting dollars. This can
+admit a foreign annotation as a canonical injection marker. Preserve the
+matched `DeclaringFileMatch.rendering()` through the inherited-member
+lookup. Keep the holder-side name gate and declaration recheck on that
+same rendering."
+**Prompt field (verbatim):** "Update the inherited-member lookup in
+InheritedSuperclassResolution to carry the matched
+DeclaringFileMatch.rendering() forward and use that rendering for member
+identity comparisons instead of the dotted superclass name. Keep the
+holder-side name gate and declaration recheck based on that same
+rendering."
+
+**Verified valid — at TWO sites.** (i) The flagged site:
+`levelInheritedMemberNames` compares `memberOwner.equals(superTypeName +
+"$" + member.name())` where `superTypeName` is the RESOLVED DOTTED
+spelling (`p.Outer.Parent`) and `typeContaining` renders `$`-joined
+(`p.Outer$Parent$Inject`) — never equal, so no inherited name is
+recorded. This is the R5 extraction's unfinished half: the round-11
+k404 SUPERCLASS-flavor residual the fresh-eyes R5 finding claimed
+"dies with the fourth site" does NOT die — declaringFilesOfType now
+MATCHES the dotted spelling, but the member arithmetic still compares
+against it. (ii) The SIBLING (sweep finding):
+`MintArbitrationHolders.inheritedMemberTypeBindsFromHolder` threads the
+same dotted `superTypeName` into `inheritedMemberDeclarationBinds`,
+whose `(superTypeName + "$" + simpleName).equals(typeContaining(...))`
+fails identically.
+
+**Fix:** both sites route through
+`DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName)`,
+take the FIRST match (the selectedTypeFile duplicate policy), and use
+`.rendering()` for the member-owner comparison — the exact pattern
+`oneSuperinterfaceSpellingBinds` and `holderMemberTypeCanBind` already
+follow. `superclassUnknownToScan` (isEmpty check only, no member
+arithmetic) and `typeResolvesInScan` (isEmpty only) are receipted
+out of pattern.
+
+**Cell k411 (shape javac-probed P1b):** package p; top-level `Outer`
+declaring `public static class Parent { public @interface Inject {} }`
+(the member @interface is implicitly static in 17 — the import binds
+it; the FIRST probe draft used a non-static inner Parent and javac
+rejected the extends — receipt); `x.Holder extends p.Outer.Parent`
+(the resolved superclass spelling is DOTTED — the discriminating
+shape; a top-level superclass renders dot-free and never had the
+bug); requesting `p.Host` with `import static x.Holder.Inject;` +
+`jakarta.inject.*` + `@Inject` → the inherited member annotation type
+wins the binding (probed: P1b compiles with NO ambiguity error) →
+DECLINE. Pre-fix RED: the fact mints (1 where 0 expected).
+**Probes:** RED run; regression: the TOP-LEVEL superclass shape
+(k349's class) still declines via the suite; the member-free
+nested-superclass control admits.
+
+## F2 — 5026446853 (MintArbitrationInterfaces:227): same-unit
+## `Outer.Markers` superinterfaces do not resolve
+
+**Issue (verbatim):** "When `Host implements Outer.Markers` and `Outer`
+is declared in the same compilation unit, the owner-side check cannot
+resolve the superinterface spelling. The spelling is skipped, so the
+wildcard import is admitted... The owner-side check should resolve
+`Outer.Markers` to its nested declaration identity, or decline the
+wildcard admit when the in-scan interface cannot be resolved. A
+lowercase-qualified spelling such as `demo.Outer.Markers` already
+returns its raw identity, so the gap is specific to uppercase-initial
+dotted spellings."
+**Prompt field (verbatim):** "Update the owner-side superinterface
+resolution in MintArbitrationInterfaces so same-unit uppercase dotted
+names such as Outer.Markers resolve to their nested declaration
+identity; if an in-scan interface cannot be resolved, decline the
+wildcard admit rather than skipping it. Preserve the existing handling
+of lowercase-qualified names."
+
+**Verified valid by trace:** `sameCompilationUnitTopLevelName` returns
+empty for ANY dotted spelling (its guard); `resolveReferenceType`
+raw-returns only lowercase-initial dotted spellings; the same-package
+arm compares simple names; the empty result reaches the owner-side
+call with `failClosedOnUnknown=false` → skip → admit. The bot's shape
+(class Outer with member @interface Markers { @interface Inject {} },
+same-CU Host implements Outer.Markers, wildcard @Inject) admits a
+binding Java cannot make.
+
+**Fix (first option — the precision fix, arbiter-local per the drift
+rule):** a new helper `sameCompilationUnitNestedName(holderFile,
+spelling)` beside the top-level one, consulted at the SAME precedence
+point (after the enclosing-member lookup, before the delegated
+resolver): for each `typeDeclarations(holderFile)` entry, the
+`typeContaining` rendering minus the file's package prefix is
+JOIN-NORMALIZED (`typeContainingJoins`) and compared against the
+spelling; a match returns the RAW rendering, which feeds
+`inheritedMemberDeclarationBinds` (the same member check the
+top-level path uses — single-level IMMEDIATE ownership, the house
+residual stands for deeper member chains). The shared
+`resolveReferenceType` is NOT widened (the uppercase-dotted gap is
+its documented behavior; tree-wide widening is the CR1 R2 drift-rule
+class, out of the ask).
+**HOLDER-SIDE FLIP, receipted:** the shared seam means the
+holder-side consult (failClosedOnUnknown=true) previously VETOED
+fail-closed on this shape; post-fix it resolves — a member-FREE
+same-unit nested interface flips veto→admit (precision gain,
+decline→admit, the k386/k385 receipt class).
+**Cell k412 (shape javac-probed P2b):** the bot's shape with the
+annotation-interface Markers replaced by a PLAIN interface (the
+bot's exact `@interface Markers` shape fails compilation on the
+implements clause — "does not override annotationType()", probed;
+the plain-interface twin isolates the RESOLUTION question): package
+demo; `class Outer { interface Markers { @interface Inject {} } }`;
+`class Host implements Outer.Markers { @Inject String field; }`;
+wildcard import on Host's own file → the inherited member type wins
+(probed: P2b compiles with NO ambiguity error) → DECLINE. Pre-fix
+RED: the fact mints.
+**Probes:** RED run; control — member-free same-unit nested interface
+→ ADMIT; the lowercase-qualified `demo.Outer.Markers` shape (k404)
+regression; a CROSS-FILE uppercase-dotted spelling stays unresolved
+(owner-side skip, holder-side veto — the receipted residual, direction
+pinned); javac P2b (legality receipt above).
+
+## F3 — 5026446857 (MintArbitrationInterfaces:289): check positional
+## enclosure before using a dollar prefix
+
+**Issue (verbatim):** "A literal `$` can occur in a top-level class
+name. For `Outer$Host`, this loop selects the empty `Outer.Markers`.
+It never reaches the top-level `Markers`, whose `Inject` is the
+inherited annotation. Require `InheritedMemberNames.positionallyEncloses`
+before searching a candidate level. Keep the current innermost-first
+order for genuine nested owners."
+**Prompt field (verbatim):** "Before searching a candidate level
+derived from the dollar prefix in `holder`, require
+`InheritedMemberNames.positionallyEncloses` to confirm that the
+candidate is positionally enclosing; retain the current innermost-first
+search order for genuine nested owners."
+
+**Verified valid:** `enclosingMemberTypeName` walks the `$`-chain with
+NO positional-enclosure guard — the only unguarded walk of the three
+(the InheritedMemberNames walk and the CR12 owner-chain walk both
+guard). A top-level class literally named `Outer$Host` yields the
+phantom level `Outer`; if `Outer` (a sibling top-level type) declares
+an empty member `Markers`, the phantom is selected and short-circuits
+(`enclosing.isPresent()` returns the WRONG member check), never
+reaching the top-level `Markers` declaring `Inject`.
+
+**Fix:** the walk guards each candidate level with
+`InheritedMemberNames.positionallyEncloses(scanner, holderFile,
+holder, level)` (the FULL holder as typeName — the same call shape
+the owner-chain walk uses); non-enclosing levels continue the
+innermost-first walk. The javadoc's residual note is extended: a
+literal-`$` simple name never produces a phantom level now (the K147
+discipline, one guard for every walk).
+**Cell k413:** the bot's exact shape — default package or demo:
+`interface Markers { @interface Inject {} }`; `class Outer { interface
+Markers {} }` (empty); `class Outer$Host implements Markers { @Inject
+Object field; }` — both `Outer$Host` and `Outer` top-level in one
+file, wildcard import on the declaring class's own file → DECLINE
+(the top-level Markers.Inject is inherited and shadows). Pre-fix RED:
+the phantom empty Outer.Markers is selected → no veto → the fact
+mints.
+**Probes:** RED run; javac P3 (a top-level class named `Outer$Host`
+implementing top-level Markers compiles and binds Markers.Inject);
+controls — k402/k406 (genuine nested owners) regression; the
+`$`-named top-level INTERFACE shape (k408) regression.
+
+## Sibling-sweep register (the standing loop's item (b))
+
+- F1: every selectedTypeFile/declaringFilesOfType consumer —
+  levelInheritedMemberNames (FIX), inheritedMemberTypeBindsFromHolder
+  (FIX), superclassUnknownToScan (isEmpty only — receipt),
+  typeResolvesInScan (isEmpty only — receipt),
+  oneSuperinterfaceSpellingBinds (already uses rendering() — the
+  pattern followed), holderMemberTypeCanBind (already uses
+  rendering()).
+- F2: every dotted-spelling resolution site in the arbiter — the
+  enclosing-member lookup (SIMPLE spellings only — out of pattern),
+  sameCompilationUnitTopLevelName (kept; the new nested helper sits
+  beside it), the shared resolveReferenceType (receipted unchanged —
+  the drift rule), samePackageTypeCandidates (simple names only).
+- F3: every `$`-chain walk — enclosingMemberTypeName (FIX),
+  ownerChainSuperinterfaceMemberTypeBinds (guarded, CR12),
+  InheritedMemberNames.inheritedMemberTypeNames (guarded),
+  wildcardAdmitsConstructorShape (segment arithmetic, not a walk —
+  receipt).
+
+## Stale-prose audit (item (d))
+
+- `DeclaringFileResolution.declaringFilesOfType` javadoc claims "the
+  extends arm's blanket unknown-superclass veto can now lift when the
+  file is in-scan — a precision gain in both directions" — FALSE
+  until F1 lands (the member arithmetic broke the lift); the claim
+  becomes TRUE with F1 — receipt in the F1 commit message.
+- `inheritedMemberTypeBindsFromHolder`'s javadoc cites
+  "extendedSuperclass/selectedTypeFile" — now declaringFilesOfType +
+  rendering; update.
+- `enclosingMemberTypeName`'s javadoc residual note gains the
+  positional-enclosure guard statement.
+- PLAN-370-CR13 revision 2's "the extends arm's blanket
+  unknown-superclass veto can now lift" paragraph — same F1 receipt;
+  a CR14 note supersedes it.
+- `sameCompilationUnitTopLevelName`'s javadoc ("any position in the
+  file — the SECONDARY top-level interface") stays true; the new
+  nested helper's javadoc states the single-level immediate-ownership
+  residual.
+
+## Order of implementation
+
+F1 → F3 → F2 (F1 is the simplest mechanical fix; F3 is a two-line
+guard; F2 adds a helper). Each lands RED → GREEN with its own
+commits; full gates after the batch; the pre-push review topology
+over the cumulative diff; one push; paced replies on all three
+threads; the /ocr-review task runs as the owner's regression gate.
+
+## Coverage map
+
+| Req | Location | Probe | Result |
+|---|---|---|---|
+| F1 rendering-preserved member identities (InheritedSuperclassResolution) | levelInheritedMemberNames | k411 RED→GREEN | pending |
+| F1 sibling (MintArbitrationHolders) | inheritedMemberTypeBindsFromHolder | k411 + suite | pending |
+| F1 top-level-superclass regression | suite (k349 class) | full adapter-test | pending |
+| F1 javac legality | scratch javac P1b | DONE — compiles, inherited type wins (inner-Class draft rejected, receipt) | done |
+| F2 same-unit dotted nested resolution | sameCompilationUnitNestedName + oneSuperinterfaceSpellingBinds | k412 RED→GREEN | pending |
+| F2 member-free control ADMITs | k412 control | same cell | pending |
+| F2 lowercase-qualified regression | k404 | suite | pending |
+| F2 holder-side flip receipted | plan + thread reply | k386/k385 receipt class | fact-cited |
+| F2 javac legality | scratch javac P2b | DONE — plain-interface twin compiles, inherited wins (@interface-Markers draft fails on annotationType(), receipt) | done |
+| F3 positional-enclosure guard | enclosingMemberTypeName | k413 RED→GREEN | pending |
+| F3 genuine-nesting regression | k402/k406 | suite | pending |
+| F3 $-named interface regression | k408 | suite | pending |
+| F3 javac legality | scratch javac P3 | DONE — top-level Outer$Host compiles, inherited wins | done |
+
+## Revision 2 — adversarial plan-review fold (2026-12-23; five items)
+
+1. **F1 cell prose corrected:** the first probe draft's inner-Class
+   failure was the enclosing-instance requirement (javac: "an
+   enclosing instance that contains Outer.Parent is required"), NOT
+   implicit-staticness — a class-owned member @interface IS
+   implicitly static in 17 (JLS 8.5/9.1.1.4). The static-class P1b
+   shape stands; the CLASS-owner package-private shape is the
+   non-binding accessibility control (a package-private member is
+   not inherited cross-package, JLS 6.6.1) — receipted, no cell.
+2. **Stale-prose additions:** (a) MintArbitration.java:462-464 —
+   conjunct-(e)'s javadoc claims "the holder resolution is TOP-LEVEL,
+   first-position-biased like selectedTypeFile — a nested holder name
+   does not resolve and vetoes": FALSE since round 9
+   (holderMemberTypeCanBind resolves nested holders via
+   declaringFilesOfType) — pre-existing staleness in F1's blast
+   radius, corrected in the CR14 prose batch. (b)
+   InheritedSuperclassResolution:151-153 — levelInheritedMemberNames'
+   "moved verbatim" note goes when F1 edits the body.
+3. **F2 sweep receipts (decline-direction residuals, javadoc'd):**
+   (a) extendedSuperclass's own dotted path — a same-CU nested
+   SUPERCLASS (`extends Top.Parent`) resolves empty (the same
+   uppercase-dotted gap) and superclassUnknownToScan vetoes
+   fail-closed; F2's helper deliberately does not touch that
+   machinery. (b) The in-scope-qualifier residual: `implements
+   B.Markers` where B is a member of an ENCLOSING type binds in Java
+   but the full-suffix comparison misses it — false-admit direction,
+   the PLAN-302 multi-level residual class, receipted.
+4. **F2 helper spec:** the package-prefix strip runs ONLY when
+   packageName() is non-blank (mirroring
+   sameCompilationUnitTopLevelName:322-324 — the default-package
+   rendering `Outer$Markers` must match). NEW PROBE: the same-CU
+   literal-`$` coexistence shape — top-level `Outer$Markers`
+   (literal $) beside nested `Outer.Markers` in ONE CU — the join
+   normalization disambiguates (the literal `$` is not a joins
+   position), run empirically, never inspected.
+5. **F3 sweep register tightened:** the "every $-chain walk" claim is
+   scoped to the member-shadow-resolution walks —
+   InheritedMemberNames:87 (guarded), the CR12 owner-chain (guarded),
+   enclosingMemberTypeName (FIX). TextLayer00:20 (sourceFile),
+   TextLayer01:28 (enclosingDeclaredTypes), ReflectionLayer02:52
+   (visibleFieldOwners) are receiver/field-visibility sites, out of
+   pattern; WildcardBindingUniverse/TextLayer18 carry the CR13 R1
+   receipts by name.

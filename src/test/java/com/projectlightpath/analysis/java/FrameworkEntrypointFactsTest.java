@@ -22021,6 +22021,204 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K411 (CodeRabbit thread 5026446848): a NESTED superclass's dotted
+   * resolved spelling ({@code p.Outer.Parent}) must carry the matched
+   * declaration RENDERING into the inherited-member arithmetic — the
+   * scanner renders member identities {@code $}-joined
+   * ({@code p.Outer$Parent$Inject}), so the dotted comparison never
+   * matched and the inherited annotation type never vetoed (a false
+   * DEFINITE; javac-probed P1b: the shape compiles with the
+   * inherited type winning the binding, no ambiguity error). The
+   * holder resolves, has no own {@code Inject} member, and INHERITS
+   * the interface-owned member type (implicitly public static,
+   * JLS §9) — DECLINE. Control: a member-free nested superclass
+   * keeps the unshadowed admit.
+   */
+  @Test
+  void k411NestedSuperclassRenderingPreservedInTheInheritedLookup() throws IOException {
+    Path root = quarkusRoot("quarkus-k411/src/main/java");
+    write(root, "p/Outer.java", """
+        package p;
+        public class Outer {
+          public static class Parent {
+            public @interface Inject { }
+          }
+        }
+        """);
+    write(root, "p/OuterInert.java", """
+        package p;
+        public class OuterInert {
+          public static class ParentInert { }
+        }
+        """);
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder extends p.Outer.Parent { }
+        """);
+    write(root, "x/HolderInert.java", """
+        package x;
+        public class HolderInert extends p.OuterInert.ParentInert { }
+        """);
+    write(root, "p/Widget411.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget411 { }
+        """);
+    write(root, "p/Host411.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        @ApplicationScoped
+        public class Host411 {
+          @Inject Widget411 widget;
+        }
+        """);
+    write(root, "p/Host411b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.HolderInert.Inject;
+        @ApplicationScoped
+        public class Host411b {
+          @Inject Widget411 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host411#widget"))
+            .count(),
+        "the nested superclass's dotted spelling carries the matched "
+            + "RENDERING into the member arithmetic — the inherited "
+            + "member annotation type shadows the wildcard — DECLINE; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host411b#inert"))
+            .count(),
+        "control: a member-free nested superclass supplies no namesake "
+            + "— the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K412 (CodeRabbit thread 5026446853): a SAME-COMPILATION-UNIT
+   * dotted superinterface spelling ({@code implements Outer.Markers},
+   * uppercase-initial) resolves to its nested declaration identity —
+   * the top-level same-CU helper rejects dotted spellings and the
+   * delegated resolver raw-returns lowercase-initial dotted spellings
+   * only, so the spelling fell through every arm and the owner-side
+   * consult SKIPPED, admitting a binding Java cannot make (a false
+   * DEFINITE; javac-probed P2b: the plain-interface twin compiles
+   * with the inherited member type winning). The nested helper
+   * resolves the rendering — the member annotation type shadows the
+   * wildcard — DECLINE. Control: a member-free same-unit nested
+   * interface keeps the unshadowed admit.
+   */
+  @Test
+  void k412SameUnitDottedSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k412/src/main/java");
+    write(root, "demo/Widget412.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget412 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class OuterInert {
+          interface MarkersInert { }
+        }
+        @ApplicationScoped
+        class Host412 implements Outer.Markers {
+          @Inject Widget412 widget;
+        }
+        @ApplicationScoped
+        class Host412b implements OuterInert.MarkersInert {
+          @Inject Widget412 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host412#widget"))
+            .count(),
+        "the same-unit dotted spelling resolves to the nested "
+            + "declaration identity — its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host412b#inert"))
+            .count(),
+        "control: a member-free same-unit nested interface keeps the "
+            + "unshadowed admit; facts: " + injections);
+  }
+
+  /**
+   * K413 (CodeRabbit thread 5026446857): a literal {@code $} in a
+   * top-level class name must not produce a PHANTOM enclosing level —
+   * the walk now requires positional enclosure (the same guard the
+   * inherited-names and owner-chain walks carry) before consulting a
+   * candidate level. For the top-level {@code Outer$Host}, the
+   * sibling {@code Outer}'s EMPTY {@code Markers} was selected and
+   * short-circuited the consult, never reaching the top-level
+   * {@code Markers} declaring {@code @interface Inject} (a false
+   * DEFINITE; javac-probed P3: the shape compiles with the inherited
+   * annotation winning). Post-fix the phantom level is skipped and
+   * the top-level {@code Markers} shadows the wildcard — DECLINE.
+   */
+  @Test
+  void k413LiteralDollarTopLevelDoesNotPhantomEnclose() throws IOException {
+    Path root = quarkusRoot("quarkus-k413/src/main/java");
+    write(root, "demo/Widget413.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget413 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        interface Markers {
+          @interface Inject { }
+        }
+        class Outer {
+          interface Markers { }
+        }
+        @ApplicationScoped
+        class Outer$Host implements Markers {
+          @Inject Widget413 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Outer$Host"))
+            .count(),
+        "the literal-$ top-level owner produces no phantom enclosing "
+            + "level — the top-level Markers shadows the wildcard — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
