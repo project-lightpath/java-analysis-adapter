@@ -92,6 +92,17 @@ static List<String> values(List<String> arguments, String attribute) {
     }
     List<String> samePackage = files().stream()
         .filter(file -> file.packageName().equals(sourceFile.packageName()))
+        // K410 (fresh-eyes round-13 pass, finding 1): the CR2-4/#266
+        // skip — a compact unit's members belong to the implicitly
+        // declared class and are never same-package top-level types
+        // (the real name is <File>$<Member>; javac-probed: a sibling
+        // CU cannot reference the member by simple name). Without
+        // the skip the R6-widened walk resolved the member as a
+        // top-level type (the implicit class has no TypeInfo, so
+        // nothing contains it) — a fabricated resolution fed to every
+        // resolveReferenceType consumer.
+        .filter(file ->
+            !CompactSourceFileDetection.isCompactUnit(context, file))
         .flatMap(file -> SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(decl -> decl.name().equals(referenceName))
             .filter(decl -> isTopLevelIn(file, decl))
