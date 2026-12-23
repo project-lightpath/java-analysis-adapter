@@ -158,22 +158,13 @@ final class MintArbitrationSameUnit {
         // top-level fallback governs) rather than matching raw.
         continue;
       }
-      String qualifierExpected = dottedLevel + "." + firstQualifier;
-      String expected = dottedLevel + "." + spelling;
-      boolean qualifierDeclared = false;
-      String expectedRendering = null;
-      for (String[] declaration : declarations) {
-        if (qualifierExpected.equals(declaration[1])) {
-          qualifierDeclared = true;
-        }
-        if (expected.equals(declaration[1])) {
-          expectedRendering = declaration[0];
-        }
-      }
+      String expectedRendering = renderingNormalizingTo(
+          declarations, dottedLevel + "." + spelling);
       if (expectedRendering != null) {
         return java.util.Optional.of(expectedRendering);
       }
-      if (qualifierDeclared) {
+      if (declaresNormalized(
+          declarations, dottedLevel + "." + firstQualifier)) {
         // The k422 P3 receipt: the in-scope qualifier shadows the
         // top-level name but the full spelling is unresolvable (a
         // compile error) — the top-level fallback does NOT run; the
@@ -182,6 +173,41 @@ final class MintArbitrationSameUnit {
       }
     }
     return topLevelRelativeMatch(scanner, holderFile, spelling);
+  }
+
+  /**
+   * The raw rendering of the first declaration whose JOIN-NORMALIZED
+   * form equals the given dotted name (k427/k428 — the walk's
+   * candidate side), or null when none does. (PMD-forced extraction:
+   * the k428 declarations pass pushed the walk over the
+   * CognitiveComplexity threshold — behavior identical to the
+   * inlined single pass, receipted in the commit message per the
+   * AGENTS placement rule.)
+   */
+  private static String renderingNormalizingTo(
+      java.util.List<String[]> declarations, String dotted) {
+    for (String[] declaration : declarations) {
+      if (dotted.equals(declaration[1])) {
+        return declaration[0];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether ANY declaration's JOIN-NORMALIZED form equals the given
+   * dotted name (the walk's qualifier check, k427/k428). The
+   * renderingNormalizingTo sibling (PMD-forced extraction, same
+   * receipt).
+   */
+  private static boolean declaresNormalized(
+      java.util.List<String[]> declarations, String dotted) {
+    for (String[] declaration : declarations) {
+      if (dotted.equals(declaration[1])) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
