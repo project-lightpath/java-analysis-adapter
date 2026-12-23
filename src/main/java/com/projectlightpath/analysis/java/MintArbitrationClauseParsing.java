@@ -113,20 +113,48 @@ final class MintArbitrationClauseParsing {
     return index;
   }
 
-  /** Consumes a dotted qualified name of identifier segments (code points). */
+  /**
+   * Consumes a dotted qualified name of identifier segments (code
+   * points). Rev-6 fresh-eyes pass (finding 1, k420): dot-adjacent
+   * whitespace INSIDE the qualified name is legal Java (javac-probed:
+   * {@code @ Tag420 . Sub Outer.Markers} compiles) — the dot branch
+   * skips ASCII whitespace on BOTH sides of the dot (the
+   * thread-4995031244 ASCII-only class), or a spaced-dotted name
+   * stops the consume mid-name and the residue corrupts.
+   */
   static int consumeQualifiedName(String text, int index) {
     while (index < text.length()) {
       if (Character.isJavaIdentifierPart(text.codePointAt(index))) {
         index += Character.charCount(text.codePointAt(index));
-      } else if (text.charAt(index) == '.'
-          && index + 1 < text.length()
-          && Character.isJavaIdentifierPart(text.codePointAt(index + 1))) {
-        index++;
-      } else {
+        continue;
+      }
+      if (text.charAt(index) == '.') {
+        int probe = consumeAsciiWhitespace(text, index + 1);
+        if (probe < text.length()
+            && Character.isJavaIdentifierPart(text.codePointAt(probe))) {
+          index = probe;
+          continue;
+        }
         return index;
       }
+      // Whitespace AFTER a segment continues the name ONLY when a
+      // dot follows it (a bare space ends the qualified name — the
+      // next token is the TYPE, not part of the annotation).
+      if (isAsciiWhitespace(text.charAt(index))) {
+        int probe = consumeAsciiWhitespace(text, index);
+        if (probe < text.length() && text.charAt(probe) == '.') {
+          index = probe;
+          continue;
+        }
+      }
+      return index;
     }
     return index;
+  }
+
+  /** The thread-4995031244 ASCII-only whitespace class. */
+  private static boolean isAsciiWhitespace(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
   }
 
   /** Consumes ASCII whitespace (space, tab, newline, CR, form feed). */

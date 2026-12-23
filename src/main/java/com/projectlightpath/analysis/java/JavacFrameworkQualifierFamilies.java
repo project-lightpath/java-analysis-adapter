@@ -185,9 +185,8 @@ final class JavacFrameworkQualifierFamilies {
    * marker itself ({@link MintArbitration#wildcardResourceAdmitted}),
    * at BOTH mint sites, independent of which marker admitted the
    * point (a mixed {@code @Inject @Resource} declaration keeps the
-   * default name), and defaults to {@code false} at every other
-   * caller. OCR neutral-charter pass (ba73f9bb, R6-2): the flag is
-   * now a LAZY {@code BooleanSupplier} — the consult (and its
+   * default name). OCR neutral-charter pass (ba73f9bb, R6-2): the
+   * flag is now a LAZY {@code BooleanSupplier} — the consult (and its
    * canonical pre-check) fires only inside the enrichment when the
    * qualifier table is non-empty; the empty-families shape pays
    * nothing. The CR3 contract (computed for the Resource marker,
@@ -197,7 +196,9 @@ final class JavacFrameworkQualifierFamilies {
    * {@code hasCanonicalResourceAnnotation} already satisfies this
    * method's Resource conjunct, the supplier returns false
    * ({@code !canonical && wildcardResourceAdmitted},
-   * behavior-identical for the OR).
+   * behavior-identical for the OR). The two production callers are
+   * the mint sites (InjectionMemberScanning); both pass the lazy
+   * supplier.
    */
   static Optional<List<String>> injectionQualifiers(
       SourceMetadataScannerState.SourceFile file,
