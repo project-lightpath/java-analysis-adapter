@@ -163,44 +163,110 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     * comment-aware view carries an escape), the value never
     * mints, and the evidence seam carries the unicode reason
     * under every verdict (cell 6q-g).
-   * DELIBERATE over-decline (receipted): a grammar-neutral legal
-   * escape (an escaped letter in an identifier) also declines —
-   * the fail-closed direction per the adapter doctrine.
+   * DELIBERATE over-decline (receipted, REVISED at the round-21
+   * B1/B2 folds): a grammar-neutral legal escape does NOT decline
+   * when backslash eligibility disqualifies it (the shared parity
+   * helper — an escaped backslash plus the characters u0041 is
+   * never an escape), and the terminator decline is LITERAL-KIND-
+   * AWARE: a folded apostrophe in a STRING and a folded quote in a
+   * CHAR are LEGAL (the kinds own terminators alone break the
+   * literal); TEXT BLOCKS break on none of the four terminator
+   * values. The remaining fail-closed direction: an escape in CODE
+   * or COMMENT position (outside literals) still declines — the
+   * grammar-reshaping class (the R15-1 receipt core).
    */
   private static final Pattern UNICODE_ESCAPE =
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
 
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
     String masked = maskLiteralsKeepComments(block == null ? "" : block);
-    return UNICODE_ESCAPE.matcher(masked).find()
+    // The round-21 B1 fold (5028899039): the block-level scan gains the
+    // backslash-eligibility parity check the terminator helper already
+    // carries — an ODD run of preceding backslashes means the match's
+    // own backslash is escaped (`\\u0041` in a comment is an escaped
+    // backslash plus the characters u0041, legal Java, NO escape) —
+    // the two sites share the helper so the check cannot drift.
+    // The mask is LENGTH-PRESERVING and comments stay VISIBLE in both
+    // views, so the parity check reads the raw block at the masked
+    // match's position directly.
+    java.util.regex.Matcher blockLevel =
+        UNICODE_ESCAPE.matcher(masked);
+    while (blockLevel.find()) {
+      if (isEscapedBackslashRun(block, blockLevel.start())) {
+        // The round-21 lookalike arm (the B3 preflight's probe-b
+        // receipt): a PARITY-DISQUALIFIED match means an escaped
+        // backslash — legal only inside a LITERAL or a COMMENT. The
+        // B1 loop only sees comment/code positions (literal interiors
+        // are mask-blanked), so the comment-stripped view (length-
+        // preserving) decides: blanked at the position = comment =
+        // LEGAL, skip; still visible = CODE position, where a bare
+        // backslash is javac-ILLEGAL ("illegal character '\\'")
+        // — DECLINE, the fail-closed lookalike class (the 6z
+        // receipt: the R15-1 over-decline re-receipted for the
+        // ILLEGAL lookalike only).
+        String commentStripped =
+            SourceMetadataScanner.stripComments(
+                block == null ? "" : block);
+        if (commentStripped.length() > blockLevel.start()
+            && commentStripped.charAt(blockLevel.start()) != ' ') {
+          return true;
+        }
+        continue;
+      }
+      return true;
+    }
+    return false
         // The fresh-eyes round-1 terminator fold (JLS 3.3.2): an
         // escape for a QUOTE, APOSTROPHE, or LINE TERMINATOR inside
-        // a literal is a COMPILE-TIME ERROR (translation precedes
-        // lexing; the literal breaks) — the masker hides it, so the
+        // a literal is a COMPILE-TIME ERROR per the LITERAL KIND (the
+        // round-21 B2 fold: a folded apostrophe in a STRING and a
+        // folded quote in a CHAR are LEGAL — only the kinds' own
+        // terminators break them) — the masker hides it, so the
         // block-level view alone minted PROVEN over the rejected
         // source (the RED receipt: the not-wildcard-bound qualified
         // value minted; the in-literal second view is scoped to
         // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
         // a raw escape whose backslash the masker blanked was
-        // inside a literal; the terminator-value decode then
-        // declines the row. RECEIPTED over-decline (the OCR round-3
-        // correction, tightened at the synthesis F7): the masker
-        // blanks TEXT-BLOCK interiors with the same filler, so a
-        // folded QUOTE or a folded LINE TERMINATOR (the 000a
-        // spelling — a text block terminates on """, not the
-        // folded character)
-        // inside a text block also declines — both legal, both the
-        // fail-closed direction; a per-kind mask would change the
-        // shared masker's contract, so the over-decline is
-        // deliberate. Outside a literal the block-level view
-        // already catches every escape.
+        // inside a literal; the kind-aware terminator decode then
+        // declines the row.
         || containsLiteralTerminatorUnicodeEscape(block, masked);
+  }
+
+  /**
+   * True when the regex match at {@code matchStart} begins at a
+   * backslash that is ITSELF escaped — an ODD run of preceding
+   * backslashes (JLS 3.3 eligibility; the round-21 B1 extraction of
+   * the round-7 parity check, shared by the block-level scan and the
+   * terminator helper so the discipline cannot drift between them).
+   */
+  private static boolean isEscapedBackslashRun(
+      String rawSource, int matchStart) {
+    if (rawSource == null) {
+      return false;
+    }
+    int backslashes = 0;
+    for (int before = matchStart - 1; before >= 0
+        && rawSource.charAt(before) == '\\'; before--) {
+      backslashes++;
+    }
+    return (backslashes & 1) == 1;
   }
 
   /** True when a terminator escape (0022/0027/000a/000d) sits
    *  inside a literal in the RAW block (JLS 3.3.2's error class).
    *  Takes the caller's length-preserving mask — the OCR round-3
-   *  fold: no second state-machine pass. */
+   *  fold: no second state-machine pass. The round-21 B2 fold
+   *  (5028899026): the check is LITERAL-KIND-AWARE — a folded
+   *  apostrophe in a STRING and a folded quote in a CHAR are LEGAL
+   *  (javac reads them as ordinary characters); only the kind's own
+   *  terminators break the literal. The kind is read by walking the
+   *  MASK back from the escape to the literal's opening delimiter:
+   *  interiors are blanked, so the nearest non-blank char before
+   *  the escape is the opener (a '"' — and the two-char check
+   *  masked[open-1]=='"' && masked[open-2]=='"' distinguishes a
+   *  TEXT BLOCK, whose terminators are NONE of the four values —
+   *  true per-kind semantics; the former F7 receipt's deliberate
+   *  text-block over-decline is REVISED by this fold). */
   private static boolean containsLiteralTerminatorUnicodeEscape(
       String block, String masked) {
     if (block == null) {
@@ -214,31 +280,61 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       // backslash (the regex matched there — raw can never hold ' '
       // at the match start; the former `!= ' '` conjunct was dead).
       if (masked.charAt(raw.start()) == ' ') {
-        // The OCR round-7 fold (JLS 3.3 backslash eligibility): a
-        // raw match starting at a backslash that is ITSELF escaped
-        // (an odd run of preceding backslashes — `"\\u0022"` is an
-        // escaped backslash followed by the characters u0022, not
-        // a unicode escape) is not an escape at all; skipping it
-        // removes the false-decline class (the fail-closed
-        // direction stays for genuine in-literal terminators).
-        int backslashes = 0;
-        for (int before = raw.start() - 1; before >= 0
-            && block.charAt(before) == '\\'; before--) {
-          backslashes++;
-        }
-        if ((backslashes & 1) == 1) {
+        // The round-21 B1 fold: the shared parity helper.
+        if (isEscapedBackslashRun(block, raw.start())) {
           continue;
         }
         String escape = raw.group();
         String hex = escape.substring(escape.lastIndexOf('u') + 1);
         int value = Integer.parseInt(hex, 16);
-        if (value == 0x22 || value == 0x27
-            || value == 0x0a || value == 0x0d) {
+        if (terminatorBreaksLiteralKind(masked, raw.start(), value)) {
           return true;
         }
       }
     }
     return false;
+  }
+
+  /**
+   * True when the folded {@code value} terminates the enclosing
+   * literal KIND (the B2 walk-back): STRING literals break on the
+   * double quote (0x22) and line terminators; CHAR literals on the
+   * apostrophe (0x27) and line terminators; TEXT BLOCKS on none of
+   * the four (they terminate on the """ sequence — a real newline
+   * inside one is ordinary content). The walk-back finds the opener
+   * in the MASK (interiors blanked, length-preserving): the nearest
+   * non-blank char before the escape.
+   */
+  private static boolean terminatorBreaksLiteralKind(
+      String masked, int escapeStart, int value) {
+    int open = -1;
+    for (int before = escapeStart - 1; before >= 0; before--) {
+      if (masked.charAt(before) != ' ') {
+        open = before;
+        break;
+      }
+    }
+    if (open < 0) {
+      // No opener found (an escape before any literal — the caller
+      // only reaches here for masker-blanked positions, so this is
+      // defensive; fail-closed).
+      return value == 0x22 || value == 0x27
+          || value == 0x0a || value == 0x0d;
+    }
+    boolean textBlock = open >= 2
+        && masked.charAt(open) == '"'
+        && masked.charAt(open - 1) == '"'
+        && masked.charAt(open - 2) == '"';
+    if (textBlock) {
+      return false;
+    }
+    if (masked.charAt(open) == '\'') {
+      // CHAR literal: the apostrophe and line terminators break it.
+      return value == 0x27 || value == 0x0a || value == 0x0d;
+    }
+    // STRING literal (the default opener '"'): the double quote and
+    // line terminators break it.
+    return value == 0x22 || value == 0x0a || value == 0x0d;
   }
 
   /**

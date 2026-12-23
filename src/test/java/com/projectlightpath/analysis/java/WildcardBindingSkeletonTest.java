@@ -1367,6 +1367,70 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6q-r21 (RED pair, the round-21 B1+B2 folds — the parity and
+   * kind dimensions): (a) B1 — an escaped-backslash pseudo-escape in
+   * a COMMENT (`// caf\\u0041`) never declines (legal Java, no
+   * escape; the block-level scan lacked the parity check); (b) B2 —
+   * the kind matrix: a folded apostrophe in a STRING and a folded
+   * quote in a CHAR keep their rows (legal — javac reads them as
+   * ordinary characters); a folded quote in a STRING still declines;
+   * a folded newline in a text block keeps (text blocks break on
+   * none of the four terminators — the F7 receipt REVISED).
+   */
+  @Test
+  void parityAndKindDimensionsOnEscapes() throws IOException {
+    // (a) B1: the comment pseudo-escape keeps the row.
+    Path parityRoot = root("b1-comment-pseudo-escape");
+    write(parityRoot, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.GET;\n"
+        + "@Path(\"/api\") public class Usage {\n"
+        + "  // caf\\\\u0041\n"
+        + "  @Path(\"/items\") @GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts parityFacts = quarkusRoutes(temp, parityRoot);
+    assertRoutePaths(parityFacts, CALLEE, List.of("/api/items"));
+
+    // (b) B2: the kind matrix.
+    Path kindRoot = root("b2-kind-matrix");
+    write(kindRoot, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.GET;\n"
+        + "import jakarta.ws.rs.Produces;\n"
+        + "@Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/a\") @GET"
+        + " public String stringApos(String r) { return r; }\n"
+        + "  @Path(\"/b\") @GET"
+        + " public String charQuote(String r) { return r; }\n"
+        + "  @Path(\"/c\") @GET"
+        + " public String stringQuote(String r) { return r; }\n"
+        + "  @Path(\"/d\") @GET"
+        + " public String textBlockNewline(String r) { return r; }\n"
+        + "  private String s1 = \"user\\u0027s orders\";\n"
+        + "  private char c1 = '\\u0022';\n"
+        + "  private String s2 = \"a\\u0022b\";\n"
+        + "  private String s3 = \"\"\"x\\u000ay\"\"\";\n"
+        + "}\n");
+    SemanticCallFacts kindFacts = quarkusRoutes(temp, kindRoot);
+    assertRoutePaths(kindFacts, "demo.Usage#stringApos",
+        List.of("/api/a"));
+    assertRoutePaths(kindFacts, "demo.Usage#charQuote",
+        List.of("/api/b"));
+    assertTrue(
+        routes(kindFacts, "demo.Usage#stringQuote").isEmpty()
+            || routeAbstentionCode(kindFacts,
+                "demo.Usage#stringQuote") != null,
+        "a folded quote in a STRING breaks the literal — the row"
+            + " declines (the terminator for its kind)");
+    assertRoutePaths(kindFacts, "demo.Usage#textBlockNewline",
+        List.of("/api/d"));
+  }
+
+
+  /**
    * Cell 6q-n (RED, thread 5023740787 — the explicit-lane comment
    * escape): a unicode escape in a COMMENT inside the method's
    * annotation block, under an EXPLICIT single-type import — the
