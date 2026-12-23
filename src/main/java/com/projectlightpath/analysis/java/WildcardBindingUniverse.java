@@ -3372,16 +3372,23 @@ final class WildcardBindingUniverse {
       // ride sealedPermitsOccurrence's own branches).
       if (!superclassIsSealed(resolved.file(),
               resolved.declarationStart())) {
-        // The round-19 §35 fold (5023133773): a permits clause on
-        // a NON-sealed same-file superclass is javac-rejected (the
-        // r16-3 receipt) — the same-file arm matches the
-        // cross-file discipline before the ordinary return.
+        // The round-21 G2 fold (the recall run's MEDIUM): the
+        // FACTS-FIRST arm — a unicode-escaped permits spelling
+        // (JLS 3.3 folds before lexing; javac rejects in Attr, so
+        // parseErrorsInHeader==0 and no upstream facts gate
+        // retains it) is invisible to the textual keyword scan;
+        // the parsed permits presence decides when the index owns
+        // the file, the textual scan stays the fallback.
+        PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
+            resolved.file(), resolved.declarationStart());
         String superHeader = SourceMetadataScanner.maskStringLiterals(
             SourceMetadataScanner.stripComments(
                 headerAtDeclaration(resolved.file(),
                     resolved.declarationStart())));
-        if (malformedPermitsIndex(superHeader, 0) >= 0
-            || positionalPermitsIndex(superHeader, 0) >= 0) {
+        if (superFacts != null
+            ? !superFacts.permits().isEmpty()
+            : (malformedPermitsIndex(superHeader, 0) >= 0
+                || positionalPermitsIndex(superHeader, 0) >= 0)) {
           return false;
         }
         List<String> implementsNames = implementsNames(prefixType);
@@ -3420,9 +3427,25 @@ final class WildcardBindingUniverse {
     if (malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
-    int permitsIndex = positionalPermitsIndex(superHeader, 0);
     boolean sealedSuperclass = superclassIsSealed(
         resolved.file(), resolved.declarationStart());
+    // The round-21 G2 fold (the facts arm, correctly scoped): the
+    // r16-3 permits-on-NON-sealed reject reads the PARSED permits
+    // presence when the index owns the file — an escaped
+    // \\u0070ermits spelling is invisible to the textual scan
+    // (javac rejects in Attr, so parseErrorsInHeader==0 and no
+    // upstream facts gate retains it). A SEALED superclass's
+    // permits are LEGAL — the presence gate applies only to the
+    // non-sealed branch.
+    PermitsAstIndex.TypeFacts crossFileFacts = parsedFactsAt(
+        resolved.file(), resolved.declarationStart());
+    int permitsIndex;
+    if (crossFileFacts != null) {
+      permitsIndex = (!sealedSuperclass
+          && !crossFileFacts.permits().isEmpty()) ? 0 : -1;
+    } else {
+      permitsIndex = positionalPermitsIndex(superHeader, 0);
+    }
     if (!sealedSuperclass) {
       // r16-3 (permits on non-sealed rejects) unchanged; the round-18
       // R18-2 fold (thread 5021041776): the sealed direct supertype
