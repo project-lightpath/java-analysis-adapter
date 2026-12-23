@@ -83,6 +83,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "35abc07bd466363cdba88190a3d1d81f0947c4e524fd9f31aada2b132e597f3b",
+        "rationale": "Recall-run fixes: Universe class cyclomatic \u2014 the fail-closed head conjunct and the lazy-header fold; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "37817b52a40673130e5400060edaafa63bc5f77a7de925b57e54de4ce150cb15",
         "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
@@ -108,6 +113,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "47e44cc722916a012577ca147c7ac94a848dc97334b453ce84afc7d5b68bd552",
+        "rationale": "Recall-run fixes: supplierSealedEdgeAdmits cognitive \u2014 the laziness fold moved the header read off the facts path; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "49347abb1db0c7694d59e14e5ea7bb3e45e56abad62f97aa9b862d9fcba5aa8a",
         "rationale": "Round 21: qualifiedSpellingResolution NCSS \u2014 the E2 fold; receipted."
       },
@@ -115,11 +125,6 @@
         "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "524fcd099951948b5224419ccdba0ecb18547504cc5e3e625c0fd2acb72434d6",
-        "rationale": "Round 21: supplierSealedEdgeAdmits cyclomatic \u2014 the G2 scoped facts arms; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -135,6 +140,11 @@
         "classification": "maintainability",
         "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
         "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) \u2014 the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "582995b7b7286b53b6eef0dae5bfded643af9dcf578c748cad352d38a2cb22b9",
+        "rationale": "Recall-run fixes: supplierSealedEdgeAdmits cyclomatic \u2014 the laziness fold; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -170,11 +180,6 @@
         "classification": "maintainability",
         "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "83f001f552e01fffe50d65f7a9af1891e3a68c5b267803bf34358c04dfff879d",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
       },
       {
         "classification": "maintainability",
@@ -224,12 +229,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "baa3e127c91a1bb585b65e7f164b8cafd606d4abd281cf937106e0b52651e9d5",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
+        "rationale": "Round 21: WildcardBindingSuppliers GodClass \u2014 the G7 overloads and the E2 helpers; the same receipt class the family carries."
       },
       {
         "classification": "maintainability",
         "fingerprint": "c21e69fe916d8c0b48bdfbcfb8dd752ffc783577e046070b488c61b16615a93d",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
+        "rationale": "Round 21: qualifiedSpellingResolution cognitive \u2014 the E2 fold (the inherited-head candidates and the three-class arm); cell-pinned (Q17bz/b/c)."
       },
       {
         "classification": "maintainability",
@@ -248,18 +253,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ccb4ed9ce7c36dc44df06f5cfb74466a141c4c242ad962144a65d26942b1e63b",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d5e25807437da575ff38d0c850984c53c7696cee4affbc61526e14ec2ca34d3e",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "d7b9d531cf4871d2e5017251ce5920604f4ecafa2b5c49171a4c798675c5f949",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
+        "rationale": "Round 21: FrameworkRouteScanning GodClass \u2014 the C2 conjunct; the same receipt class the family carries."
       },
       {
         "classification": "maintainability",
@@ -274,7 +269,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "e1463c9dbbe710ab041c13b1b806725cad004052b2a5b4de00ccb7965c8e9515",
-        "rationale": "Round 21:  \u2014 the round folds; receipted."
+        "rationale": "Round 21: qualifiedSpellingResolution cyclomatic \u2014 the E2 fold; cell-pinned (Q17bz/b/c)."
       },
       {
         "classification": "intentional",
@@ -310,6 +305,11 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "fcd3ead894b913f78c2f7d874a555204424b899ec0452abe81bcdbd42a7eb010",
+        "rationale": "Recall-run fixes: Universe GodClass \u2014 the fail-closed head conjunct; the family receipt class."
       }
     ],
     "includeTests": false,

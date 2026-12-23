@@ -4,8 +4,11 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -84,6 +87,16 @@ final class CandidateScanner {
     // can be a getBean("&name") factory dereference (the #315 residual),
     // which the non-creating cache read inside factoryProductRow
     // resolves.
+    // The recall-run hoist: ONE merged-definition pass shared by the
+    // edge scan and the main loop (the former shape merged every name
+    // TWICE — once per pass — and the two independent merges could
+    // theoretically read different views; the shared map guarantees
+    // the merged-view consistency the pass-8 fold claims).
+    Map<String, Object> mergedDefs = new LinkedHashMap<>();
+    for (String name : names) {
+      Object raw = ContainerSurface.invoke(factory, "getBeanDefinition", name);
+      mergedDefs.put(name, ContainerSurface.effectiveDefinition(factory, name, raw));
+    }
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
       // The OCR round-4 MEDIUM fold: an ABSTRACT template never
@@ -93,13 +106,11 @@ final class CandidateScanner {
       // proven-creation leg's Spring semantics — an abstract template
       // naming a factory bean must not falsely satisfy it (the
       // false-DEFINITE class).
-      Object edgeRawDefinition = ContainerSurface.invoke(factory,
-          "getBeanDefinition", edgeSource);
       // The OCR pass-8 consistency fold: the producer-fact reads go
       // through the MERGED definition (the pass's own contract — the
-      // child-inheriting shapes read the merged view, never the raw).
-      Object edgeDefinition = ContainerSurface.effectiveDefinition(
-          factory, edgeSource, edgeRawDefinition);
+      // child-inheriting shapes read the merged view, never the raw);
+      // the shared mergedDefs map supplies it (merged once, above).
+      Object edgeDefinition = mergedDefs.get(edgeSource);
       Boolean edgeAbstract = edgeDefinition == null ? null
           : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
               "isAbstract");
@@ -112,10 +123,9 @@ final class CandidateScanner {
       }
     }
     for (String name : names) {
-      Object definition = ContainerSurface.invoke(factory, "getBeanDefinition", name);
-      Object merged = ContainerSurface.mergedDefinition(factory, name, definition);
-      Object identityDefinition = merged != null ? merged : definition;
-      if (merged == null || definition == null
+      Object identityDefinition = mergedDefs.get(name);
+      Object merged = identityDefinition;
+      if (merged == null
           || !((Boolean) ContainerSurface.invoke(merged, "isSingleton"))) {
         // Non-singleton scopes are a declared abstention: the
         // instantiation probes are singleton-only, so an active flag for

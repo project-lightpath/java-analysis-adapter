@@ -3454,7 +3454,7 @@ final class WildcardOnDemandSupplierRungTest {
    * this LEGAL edge; removed at the round-21 fold. The member binds.
    */
   @Test
-  void classImplementingAnnotationTypeRetains() throws IOException {
+  void classImplementingAnnotationTypeClears() throws IOException {
     Path root = root("q17bq-implements-annotation");
     write(root, "p/Anno.java",
         "package p;\n"
@@ -3490,7 +3490,7 @@ final class WildcardOnDemandSupplierRungTest {
    * legal edge; removed at the round-21 fold. The member binds.
    */
   @Test
-  void interfaceExtendingAnnotationTypeRetains() throws IOException {
+  void interfaceExtendingAnnotationTypeClears() throws IOException {
     Path root = root("q17br-extends-annotation");
     write(root, "p/Anno.java",
         "package p;\n"

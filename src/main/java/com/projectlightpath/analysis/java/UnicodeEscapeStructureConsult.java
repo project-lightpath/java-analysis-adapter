@@ -8,7 +8,10 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePathScanner;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
@@ -91,6 +94,17 @@ import javax.tools.ToolProvider;
 final class UnicodeEscapeStructureConsult {
 
   /**
+   * The per-file verdict memo (the recall-run memoization): identity-
+   * keyed and weak — bounded by the live SourceFile set, never a
+   * stale cross-scan verdict (each scanner walk allocates its own
+   * file objects).
+   */
+  private static final
+  Map<SourceMetadataScannerState.SourceFile, Boolean> CONSULT_MEMO =
+      Collections.synchronizedMap(
+          new WeakHashMap<SourceMetadataScannerState.SourceFile, Boolean>());
+
+  /**
    * The B3 seam predicate: TRUE when the block's escape sentinel has
    * fired AND the raw-vs-folded structural consult confirms the
    * decline. FALSE un-declines the row (the grammar-neutral escape
@@ -107,6 +121,24 @@ final class UnicodeEscapeStructureConsult {
         .containsUnicodeEscapedAnnotationHead(rawBlock)) {
       return false;
     }
+    // The recall-run memoization fold: the consult parses the WHOLE
+    // unit, so its verdict is a per-FILE fact — the seams invoke it
+    // per annotated row, and an escape-carrying file with N rows
+    // would otherwise re-run BOTH parses 2x per row. The identity-
+    // keyed weak memo runs the two parses at most once per live
+    // SourceFile (per scanner walk — a rescan allocates fresh file
+    // objects and re-derives, never a stale cross-scan verdict).
+    Boolean cached = CONSULT_MEMO.get(file);
+    if (cached != null) {
+      return cached;
+    }
+    boolean decline = consultDeclines(file);
+    CONSULT_MEMO.put(file, decline);
+    return decline;
+  }
+
+  private static boolean consultDeclines(
+      SourceMetadataScannerState.SourceFile file) {
     String unitName = unitNameOf(file);
     ParseView folded = parse(file.source(), unitName);
     ParseView raw = parse(neutralize(file.source()), unitName);
@@ -124,15 +156,20 @@ final class UnicodeEscapeStructureConsult {
   // ------------------------------------------------------------------
 
   /**
-   * Neutralizes every javac-ELIGIBLE Unicode escape (JLS 3.3: the
-   * escape's own backslash ends an ODD-length backslash run and is
-   * followed by {@code u+} and four hex digits) by doubling that
-   * final backslash — the manual ODD-RUN scan, never a regex (a
-   * naive {@code \\u+[0-9a-f]{4}} match fires on even runs too and
-   * silently inverts 6z). Lookalikes (even-length runs) are
-   * untouched, so raw == folded there; a doubled backslash in a
-   * literal or comment is legal Java, so the raw view's GRAMMAR
-   * stays intact for exactly the shapes the folded view reads.
+   * whole escape with ONE benign character — the manual ODD-RUN
+   * scan, never a regex (a naive escape-matching regex fires on even
+   * runs too and silently inverts 6z). Lookalikes (even-length runs)
+   * are untouched, so raw == folded there. THE ONE-CHAR REPLACEMENT
+   * (the recall-run fix): the consult compares annotation STRUCTURE
+   * only — values are excluded from the signature — so a benign
+   * value-substitute is always safe, and it keeps EVERY literal kind
+   * well-formed: a CHAR literal holds exactly one character, so the
+   * former backslash-doubling (a doubled final backslash plus the
+   * four hex chars = a five-character literal) made javac reject the
+   * raw view of any source with a legal char-literal escape, and R3
+   * then spuriously declined the grammar-neutral class. One char
+   * keeps the char literal closed, the string balanced, and
+   * comments/text blocks intact.
    */
   static String neutralize(String source) {
     if (source == null) {
@@ -156,10 +193,14 @@ final class UnicodeEscapeStructureConsult {
             && isHex(source.charAt(u)) && isHex(source.charAt(u + 1))
             && isHex(source.charAt(u + 2)) && isHex(source.charAt(u + 3));
         if (fourHex && (runLen & 1) == 1) {
-          // Eligible escape: double its final backslash — javac then
-          // reads an ESCAPED BACKSLASH plus the literal characters,
-          // never translating the escape.
-          sb.append(source, runStart, i - 1).append("\\\\");
+          // Eligible escape: replace it with ONE benign character so
+          // every literal KIND stays well-formed (a char literal
+          // holds exactly one char — backslash-doubling broke it,
+          // the recall-run fix); the consult compares annotation
+          // STRUCTURE only, so the changed value never reaches the
+          // signature.
+          sb.append('x');
+          i = u + 4;
         } else {
           sb.append(source, runStart, i);
         }

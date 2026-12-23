@@ -264,6 +264,56 @@ final class PermitsIndexQualifiedMigrationTest {
             + " SHADOWED)");
   }
 
+  /**
+   * The recall-run FAIL-CLOSED pin (the OCR recall's MEDIUM): the
+   * walk's former unconditional fall-through granted the
+   * type-qualified allowance whenever no enclosing-level member named
+   * as the head existed — WITHOUT verifying a top-level head-named
+   * declaration encloses the match (the fail-open direction the fix
+   * closes). THE REACHABILITY RECEIPT: today this shape declines on
+   * BOTH sides of the fix — the matcher's dotted render carries the
+   * wrapper chain ({@code Wrapper.Top.Usage}), so the relative-form
+   * token {@code Top.Usage} never matches a sibling-nested head and
+   * the fall-through is unreachable for it. The cell pins the
+   * DECLINE so a future matcher change that drops the wrapper chain
+   * (making the shape reachable) must STILL decline — the
+   * fail-closed conjunct is what holds it then. Verified by the
+   * revert trace: with the fall-through restored AND the wrapper
+   * chain dropped from the render, the shape would ride the
+   * allowance; javac errors the permits entry ("cannot find symbol:
+   * Top") either way.
+   */
+  @Test
+  void siblingNestedHeadLookalikeDeclines() throws IOException {
+    Path root = root("qualified-sibling-nested-head");
+    write(root, "demo/All.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Wrapper {\n"
+            + "  public static class Top {\n"
+            + "    @jakarta.ws.rs.Path(\"/api\") public static final class"
+            + " Usage extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "sealed class Base permits Top.Usage {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("qualified-sibling-nested-head", root,
+            "demo.Wrapper$Top$Usage", "Path").verdict(),
+        "a head nested only inside a SIBLING is not in scope at the"
+            + " candidate's header — the shape declines under the"
+            + " matcher's full-chain render today, and the fail-closed"
+            + " walk holds the decline if a future render ever makes it"
+            + " reachable");
+  }
+
   @Test
   void literalDollarEnclosingLevelNeverPhantoms() throws IOException {
     // The round-7 fan-out F1 fix (the fresh-eyes HIGH): the render-

@@ -186,10 +186,10 @@ final class FactoryProductRules {
    * through a non-FactoryBean interface); for a factory-method target,
    * the DECLARED return assignable to FactoryBean, falling back to the
    * registered instance (a factory declared through a non-FactoryBean
-    * interface). Imported helpers — CandidateScanner.isFactoryShaped
-    * and factoryMethodGenericReturnType — never a second
-    * factory-return resolver or shape test (the BY IMPORT
-    * discipline).
+     * interface). Imported helpers — CandidateScanner.isFactoryShaped
+     * and factoryMethodGenericReturnType — never a second
+     * factory-return resolver or shape test (the BY IMPORT
+     * discipline).
    *
    * <p>Routing precedence (CodeRabbit PR #384 thread 5022218437 — the
    * binding mirror of the candidate-pass 5021519815 fix): the MERGED

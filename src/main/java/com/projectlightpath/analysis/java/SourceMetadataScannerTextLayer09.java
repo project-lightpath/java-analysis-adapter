@@ -321,7 +321,13 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       String masked, int escapeStart, int value) {
     int open = -1;
     for (int before = escapeStart - 1; before >= 0; before--) {
-      if (masked.charAt(before) != ' ') {
+      char c = masked.charAt(before);
+      // The recall-run fix: the masker PRESERVES line terminators
+      // inside literal interiors (multi-line text blocks) \u2014 they
+      // are content, not the opener. Skipping them cannot cross a
+      // literal boundary: the interiors are otherwise fully blanked
+      // and the opener quote is non-blank.
+      if (c != ' ' && c != '\n' && c != '\r') {
         open = before;
         break;
       }

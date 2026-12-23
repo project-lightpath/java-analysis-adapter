@@ -1380,6 +1380,82 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The recall-run char-literal RED cell (the OCR recall's MEDIUM,
+   * the neutralize fix): the 6q-g grammar-neutral comment escape
+   * PLUS a legal char-literal escape elsewhere in the file. The
+   * former backslash-doubling neutralization broke the CHAR literal
+   * ({@code '\u0062'} became a five-character literal javac
+   * rejects), the RAW view of the whole file errored, and R3
+   * spuriously declined the row whose raw and folded annotation
+   * structures are symmetric — defeating the B3 un-decline for the
+   * grammar-neutral class whenever such a literal coexisted. The
+   * one-char replacement keeps every literal kind well-formed; the
+   * row un-declines and mints.
+   */
+  @Test
+  void charLiteralEscapeDoesNotBlockTheUnDecline() throws IOException {
+    Path root = root("char-literal-neutralize");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "// copyright \\u00a9 Lightpath\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  private char c = '\\u0062';\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a legal char-literal escape anywhere in the file must not"
+            + " error the raw view and R3-decline the symmetric row"
+            + " (pre-fix: the doubled backslash broke the literal)");
+    escapedTrustUnDeclinesAtSeam(root, true);
+  }
+
+   /**
+    * The recall-run multi-line-text-block pin (the OCR recall's
+    * MEDIUM, the walk-back fix): a legal escape folding to a newline
+    * on the SECOND line of a multi-line text block inside the row's
+    * method. The masker PRESERVES line terminators inside literal
+    * interiors, so the former walk-back (nearest non-blank char)
+    * stopped at the preserved newline, misread the opener as a
+    * STRING, and treated the folded newline as a string terminator
+    * — the over-decline class the B2 fold claims to have revised.
+    * The walk-back now skips preserved terminators and finds the
+    * text-block opener. THE REACHABILITY RECEIPT (the revert trace):
+    * this shape mints under BOTH sides of the walk-back fix — the
+    * consult re-adjudicates the gate's misclassification (both
+    * parses are clean; the folded newline is legal text-block
+    * content), so the fix is defense-in-depth for the gate's own
+    * classification and any non-consulted consumer of the sentinel.
+    * The cell pins the MINT so a future consult or gate change
+    * cannot silently re-decline a legal shape.
+    */
+  @Test
+  void multilineTextBlockEscapeOnSecondLineMints() throws IOException {
+    Path root = root("walkback-multiline-textblock");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/x\") @GET public String h(String r) {\n"
+            + "    String s = \"\"\"line1\n"
+            + "\\u000aline2\"\"\";\n"
+            + "    return s;\n"
+            + "  }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/x"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "a folded newline inside a multi-line text block is legal"
+            + " content — the walk-back must skip the preserved"
+            + " terminators and find the text-block opener; facts: "
+            + routes(facts, CALLEE));
+  }
+
+  /**
    * Cell 6q-k (RED, thread 5021041763): a FULLY-QUALIFIED escaped
    * annotation with NO imports at all — the row is not
    * wildcard-bound (no single-type import AND no on-demand import
@@ -1453,7 +1529,7 @@ final class WildcardBindingSkeletonTest {
         + " public String stringApos(String r) { return r; }\n"
         + "  @Path(\"/b\") @GET"
         + " public String charQuote(String r) { return r; }\n"
-        + "  @Path(\"/c\") @GET"
+        + "  @Path(\"/c\\u0022\") @GET"
         + " public String stringQuote(String r) { return r; }\n"
         + "  @Path(\"/d\") @GET"
         + " public String textBlockNewline(String r) { return r; }\n"
@@ -1467,12 +1543,19 @@ final class WildcardBindingSkeletonTest {
         List.of("/api/a"));
     assertRoutePaths(kindFacts, "demo.Usage#charQuote",
         List.of("/api/b"));
-    assertTrue(
-        routes(kindFacts, "demo.Usage#stringQuote").isEmpty()
-            || routeAbstentionCode(kindFacts,
-                "demo.Usage#stringQuote") != null,
+    // The recall-run fix, both halves: (i) the former `!= null`
+    // disjunct was tautological (routeAbstentionCode returns "" —
+    // never null), so the cell pinned nothing; (ii) the probe showed
+    // the FIELD-escape fixture never gated this row (the block-scoped
+    // sentinel) — the row minted /api/c all along. The escape now
+    // rides the row's OWN annotation literal, so the B2 string
+    // terminator declines it with the marker, and the strict
+    // assertion matches the declinedRowKeepsMarker discipline.
+    assertNotEquals("",
+        routeAbstentionCode(kindFacts, "demo.Usage#stringQuote"),
         "a folded quote in a STRING breaks the literal — the row"
-            + " declines (the terminator for its kind)");
+            + " declines with the abstention marker (the terminator"
+            + " for its kind)");
     assertRoutePaths(kindFacts, "demo.Usage#textBlockNewline",
         List.of("/api/d"));
   }

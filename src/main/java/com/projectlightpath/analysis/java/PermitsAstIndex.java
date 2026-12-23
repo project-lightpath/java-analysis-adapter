@@ -603,7 +603,8 @@ final class PermitsAstIndex {
     }
   }
 
-  private static final class MemSource extends SimpleJavaFileObject {    private final String source;
+  private static final class MemSource extends SimpleJavaFileObject {
+    private final String source;
 
     MemSource(String source, String unitName) throws java.net.URISyntaxException {
       // The round-21 G3 fold (the recall run's MEDIUM): the multi-arg

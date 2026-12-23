@@ -2192,7 +2192,13 @@ final class WildcardBindingSuppliers {
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.extractable()) {
-        names.add(entry.dottedForm());
+        // The recall-run uniformity fold: spelling(), the same
+        // accessor every Universe-side facts reader consumes
+        // (identical to dottedForm for SupertypeEntry by
+        // construction — both rebuilt from the tree parts — but ONE
+        // accessor across the lanes keeps the claimed R3-fallback
+        // parity checkable).
+        names.add(entry.spelling());
       }
     }
     return new ExtendsClauseParse(!entries.isEmpty(),
@@ -2221,7 +2227,9 @@ final class WildcardBindingSuppliers {
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
       if (entry.extractable()) {
-        names.add(entry.dottedForm());
+        // The recall-run uniformity fold (the factsExtendsClause
+        // sibling): spelling(), never dottedForm().
+        names.add(entry.spelling());
       }
     }
     return names;

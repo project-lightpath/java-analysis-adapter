@@ -3381,14 +3381,15 @@ final class WildcardBindingUniverse {
         // the file, the textual scan stays the fallback.
         PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
             resolved.file(), resolved.declarationStart());
-        String superHeader = SourceMetadataScanner.maskStringLiterals(
-            SourceMetadataScanner.stripComments(
-                headerAtDeclaration(resolved.file(),
-                    resolved.declarationStart())));
-        if (superFacts != null
-            ? !superFacts.permits().isEmpty()
-            : (malformedPermitsIndex(superHeader, 0) >= 0
-                || positionalPermitsIndex(superHeader, 0) >= 0)) {
+        // The recall-run laziness fold: the textual header is read
+        // ONLY on the fallback path (the OCR pass-3 LOW discipline —
+        // this consult sits on the supplier-lane hot path).
+        if (superFacts != null) {
+          if (!superFacts.permits().isEmpty()) {
+            return false;
+          }
+        } else if (malformedPermitsIndex(preparedHeaderOf(resolved), 0) >= 0
+            || positionalPermitsIndex(preparedHeaderOf(resolved), 0) >= 0) {
           return false;
         }
         List<String> implementsNames = implementsNames(prefixType);
@@ -5520,10 +5521,13 @@ final class WildcardBindingUniverse {
    * declaration list — never render-string {@code $}-stripping: a
    * literal {@code $} in a simple name is not a nesting join, the
    * typeContainingJoins discipline). With no enclosing-level shadow,
-   * the head resolves to the same-file top-level type — which, for
-   * the relative-form match in the same file, IS the target's
-   * outermost enclosing type. Cross-file matches decline (the
-   * round-6 same-file conjunct). Full JLS 6.5.2/6.4.1 scope
+   * the head must resolve to a same-file TOP-LEVEL declaration named
+   * head that positionally encloses the match (the recall-run
+   * fail-closed check — the former unconditional fall-through
+   * admitted sibling-nested head lookalikes javac errors); for the
+   * relative-form match in the same file, that top-level type IS the
+   * target's outermost enclosing type. Cross-file matches decline
+   * (the round-6 same-file conjunct). Full JLS 6.5.2/6.4.1 scope
    * resolution (imports, inherited shadowing, cross-file heads)
    * stays T-6 territory per the standing deferral — the registered
    * #264-family residual.
@@ -5569,7 +5573,26 @@ final class WildcardBindingUniverse {
       }
       level = innermostEnclosingDeclaration(candidateFile, level);
     }
-    return true;
+    // The recall-run FAIL-CLOSED fix: the fall-through formerly
+    // granted the allowance whenever no enclosing-level member named
+    // as the head existed — without verifying that a TOP-LEVEL
+    // declaration named head exists at all. A head-named type nested
+    // only inside a SIBLING is NOT in scope at the candidate's
+    // header (javac errors the CU), yet the old fall-through admitted
+    // the permits entry — the fail-open direction. The allowance now
+    // requires the top-level, non-locally-enclosed head that
+    // POSITIONALLY ENCLOSES the match (the javadoc's own claim,
+    // checked rather than asserted).
+    for (SourceMetadataScannerState.TypeInfo top
+        : SourceMetadataScanner.typeDeclarations(candidateFile)) {
+      if (head.equals(top.name())
+          && innermostEnclosingDeclaration(candidateFile, top) == null
+          && top.start() < match.declarationStart()
+          && match.declarationStart() < top.end()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
