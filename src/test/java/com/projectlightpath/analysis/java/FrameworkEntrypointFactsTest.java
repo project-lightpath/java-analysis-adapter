@@ -21939,6 +21939,86 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K410 (fresh-eyes round-13 pass, finding 1): a compact unit's
+   * member interface is NOT a same-package top-level type — it
+   * belongs to the implicitly declared class (JEP 512; the real name
+   * is {@code Holder$Markers410}, rendering
+   * {@code Holder$Markers410} in the typeContaining identity), and a
+   * sibling compilation unit cannot reference it by simple name (the
+   * CR2-4/#266 receipt: every same-package top-level scan skips
+   * compact units). The R6-widened same-package arm of the SHARED
+   * resolver must skip compact files too — pinned at the resolver
+   * seam (the arbiter's owner-side consult happens to skip the false
+   * resolution downstream because the declaring-file identity
+   * renders {@code Holder$Markers410} and never matches, but every
+   * OTHER resolveReferenceType consumer — SPI supertypes, bean
+   * scanning, quartz registration, overload bijection — is fed the
+   * fabricated {@code Markers410} resolution directly, the false
+   * DEFINITE class). PRE-FIX PROBE (receipt): the widened arm
+   * returned {@code Optional[Markers410]} for the compact member —
+   * RED. Controls: the compact unit's IMPLICIT name never resolves
+   * (P16), and a NON-compact same-package sibling still resolves
+   * (the skip must not over-skip).
+   */
+  @Test
+  void k410CompactUnitMemberInterfaceIsNotSamePackageTopLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k410/src/main/java");
+    write(root, "Holder.java", """
+        interface Markers410 {
+          @interface Inject { }
+        }
+
+        void main() { }
+        """);
+    write(root, "Widget410.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget410 { }
+        """);
+    write(root, "Host410.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host410 implements Markers410 {
+          @Inject Widget410 widget;
+        }
+        """);
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId("quarkus-k410")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(root)
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .selectedProfile("production")
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile host =
+        scanner.sourceFile("Host410").orElseThrow();
+    assertEquals(java.util.Optional.empty(),
+        scanner.resolveReferenceType("Markers410", host),
+        "the compact unit's member interface is not a same-package "
+            + "top-level type — the CR2-4/#266 skip: the arm must not "
+            + "resolve the implicit class's member by simple name");
+    assertEquals(java.util.Optional.empty(),
+        scanner.resolveReferenceType("Holder", host),
+        "control: the compact unit's implicit name is never "
+            + "source-referenceable (P16)");
+    assertEquals(java.util.Optional.of("Widget410"),
+        scanner.resolveReferenceType("Widget410", host),
+        "control: a NON-compact same-package sibling still resolves — "
+            + "the skip must not over-skip");
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;
