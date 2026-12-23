@@ -2032,32 +2032,49 @@ final class WildcardBindingSuppliers {
     // sealed-SUPERCLASS flag threads into the implements half.
     ExtendsClauseParse clause =
         parseExtendsClause(prefixType, preparedHeader);
-    if (presentButEmptyImplements(preparedHeader, prefixType)) {
+    List<String> implementsList =
+        WildcardBindingUniverse.implementsNames(prefixType,
+            preparedHeader);
+    // The OCR post-refactor HIGH fold (the LEGAL escaped keyword):
+    // when the parse-only index owns the file, the CLAUSE READS are
+    // facts-first — extendsEntries()/implementsEntries() carry the
+    // clean tree-descended names, so a legal {@code \u0065xtends}
+    // spelling (JLS 3.3 folds before lexing, NO header parse error)
+    // reaches the extends gates instead of silently reading as a
+    // clause-less prefix. The textual reads stay as the R3 fallback
+    // (facts == null). The illegal shapes (empty-but-present
+    // implements, interface-implements, @interface/record clauses)
+    // all produce header PARSE ERRORS on the facts path — the gate
+    // above already retained them — so the two presence checks and
+    // the kind-clause rejects below are the FALLBACK path's own.
+    if (prefixFacts != null) {
+      clause = factsExtendsClause(prefixFacts);
+      implementsList = factsImplementsNames(prefixFacts);
+    }
+    if (prefixFacts == null
+        && presentButEmptyImplements(preparedHeader, prefixType)) {
       return false;
     }
     if (annotationPrefix) {
       // An @interface takes NEITHER clause (javac: "'extends' not
       // allowed", JLS 9.6.1 has no implements).
-      return WildcardBindingUniverse
-                 .implementsNames(prefixType, preparedHeader)
-                 .isEmpty()
+      return implementsList.isEmpty()
           && !clause.hasExtends();
     }
     if (recordOrEnumPrefix && clause.hasExtends()) {
       // A record/enum takes NO extends clause.
       return false;
     }
-    if (plainInterfaceWithImplements(prefixType, preparedHeader)) {
+    if (prefixFacts == null
+        && plainInterfaceWithImplements(prefixType,
+            preparedHeader)) {
       return false;
     }
     if (!clause.hasExtends()) {
       // No extends clause: the R17-4 fallback applies (no sealed
       // direct supertype can exist — the flag is false).
       return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-          scanner, prefixType,
-          WildcardBindingUniverse.implementsNames(prefixType,
-              preparedHeader),
-          inProgress, false);
+          scanner, prefixType, implementsList, inProgress, false);
     }
     if (!clause.parseable()) {
       // The unparseable clause retains (fail-closed), before any
@@ -2093,10 +2110,7 @@ final class WildcardBindingSuppliers {
       // multi-name clause is interface-only, so no sealed
       // superclass can exist — the flag is false).
       return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-          scanner, prefixType,
-          WildcardBindingUniverse.implementsNames(prefixType,
-              preparedHeader),
-          inProgress, false);
+          scanner, prefixType, implementsList, inProgress, false);
     }
     // The implements half — computed on the two consuming paths only
     // (the OCR round-3 lazy correction); the single-name tail's flag
@@ -2104,10 +2118,50 @@ final class WildcardBindingSuppliers {
     return directMemberEdgeNameValid(scanner, prefixType,
                clause.names().get(0), inProgress)
         && WildcardBindingUniverse.sealedSuperinterfaceAdmits(
-               scanner, prefixType,
-               WildcardBindingUniverse.implementsNames(prefixType,
-                   preparedHeader),
+               scanner, prefixType, implementsList,
                inProgress, sealedSuperclassPresent);
+  }
+
+  /**
+   * The OCR post-refactor HIGH fold's facts arm: the extends clause
+   * from the parse-only index — the clean tree-descended names
+   * (extendsEntries), never the textual keyword scan. An
+   * empty-but-present clause or an illegal kind clause cannot
+   * appear here (both produce header parse errors, retained by the
+   * gate above), so parseable is unconditionally true and the
+   * presence semantics ride the entry list.
+   */
+  private static ExtendsClauseParse factsExtendsClause(
+      PermitsAstIndex.TypeFacts facts) {
+    List<String> names = new ArrayList<>();
+    for (PermitsAstIndex.SupertypeEntry entry
+        : facts.extendsEntries()) {
+      if (entry.extractable()) {
+        names.add(entry.dottedForm());
+      }
+    }
+    return new ExtendsClauseParse(!facts.extendsEntries().isEmpty(),
+        !facts.implementsEntries().isEmpty(), true, names);
+  }
+
+  /**
+   * The implements list from the parse-only index — the clean
+   * tree-descended names (implementsEntries). An @interface or
+   * interface with implements entries is a header parse error
+   * (retained above); a class's entries feed the sealed admission
+   * loop directly, so an escaped {@code \u0069mplements} ENTRY
+   * reaches the gates the textual slice could not see.
+   */
+  private static List<String> factsImplementsNames(
+      PermitsAstIndex.TypeFacts facts) {
+    List<String> names = new ArrayList<>();
+    for (PermitsAstIndex.SupertypeEntry entry
+        : facts.implementsEntries()) {
+      if (entry.extractable()) {
+        names.add(entry.dottedForm());
+      }
+    }
+    return names;
   }
 
   /**

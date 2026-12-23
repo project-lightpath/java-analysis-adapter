@@ -22,6 +22,11 @@
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
       {
+        "classification": "maintainability",
+        "fingerprint": "0d0b3b6ea74a7eeec9ff805fba80c9acd4b16391d48b89f35666167b9eedccdd",
+        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid cognitive \u2014 the facts-first clause override; every branch cell-pinned (Q17bu/Q17bh)."
+      },
+      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
@@ -35,6 +40,11 @@
         "classification": "maintainability",
         "fingerprint": "10097de0071a153d5afd9cf7aeb6a7430d7b760d8aa09935835d652252f70943",
         "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cyclomatic \u2014 the blank-package retention; receipted at the fold."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1a6bfdc2cedc7fc300a10bf9678204be507d0d871cff3d8526c0b3c03edcb22e",
+        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -78,11 +88,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "48e8e10c0c60cb52b31a6316f2277425680f4d8eb5a8f1a184c109f2f71d3b82",
-        "rationale": "Round 20 REFACTOR: WildcardBindingUniverse class cyclomatic \u2014 the qualifiedBackEdgeCyclic extraction; the same receipt class the prior entry carried."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -110,16 +115,6 @@
         "classification": "maintainability",
         "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "5ab3a1ae9e5c1624174c97f5cb12fe447580c228aec7736444826f54a0a7968b",
-        "rationale": "Round 20 REFACTOR: WildcardBindingSuppliers class cyclomatic \u2014 the named arms extracted; the same receipt class the prior entry carried."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "5f0baf6672c294170a5ca1d1ecf0398e06c3e5b9c9c30ca706bd0fadaeef0edf",
-        "rationale": "Round 20 REFACTOR: hierarchyEdgesValid cognitive \u2014 the named arms; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -163,6 +158,16 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "8772bd762932cb1241090be4ec103e0d7bbd5b0da6b788b5cbdc329c96ca9386",
+        "rationale": "Round 20 OCR pass 2: WildcardBindingUniverse class cyclomatic \u2014 the backward-scan isAnnotationType arm; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8786c357a069b9d34ba65ff7125547df593b7b74788ac67b273a1be3a5838aea",
+        "rationale": "Round 20 OCR pass 2: FrameworkRouteScanning GodClass \u2014 the sentinel-arm helper; the same receipt class the family carries."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -175,6 +180,16 @@
         "classification": "maintainability",
         "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "96b3d929204a6bbd92ab5b20e40bfe71d243a8f11344b9bff4242cee9976c176",
+        "rationale": "Round 20 OCR pass 2: WildcardBindingUniverse GodClass \u2014 the class totals follow the fold; the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "9ae078fbdf313cbbc838a16d94f82c5d3022f7ac58bdcce7cc40e29be90e1e2c",
+        "rationale": "Round 20 OCR pass 2: WildcardBindingSuppliers class cyclomatic \u2014 the facts helpers; receipted."
       },
       {
         "classification": "maintainability",
@@ -195,11 +210,6 @@
         "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "b38570ae42b9fada6c944341a9c5aa41561e8bd53bb932ead013aaed93a784f9",
-        "rationale": "Round 20 REFACTOR: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -225,11 +235,6 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 \u00a72.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "cc74ffa73d6e3c78f46ee9e5e0c77ae063f84c75f816c9475f32834cbca7bfd2",
-        "rationale": "Round 20 REFACTOR: hierarchyEdgesValid cyclomatic \u2014 the named arms; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -273,13 +278,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "f653b250da2aefbc24e9e66be0f9c459c93184146d312ee0aa382f1209a674e0",
+        "rationale": "Round 20 OCR pass 2: hierarchyEdgesValid cyclomatic \u2014 the facts override; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "fe023a371d8571048cc9629a01fd347e30b9bbefc5b538aa9ad6708c67eb0b91",
-        "rationale": "Round 20 REFACTOR: WildcardBindingUniverse GodClass \u2014 the same receipt class the prior entry carried."
+        "fingerprint": "fafb42ef563a1e02b65ef17d63132de60fb7affff6153545b6e1c35d10ffe847",
+        "rationale": "Round 20 OCR pass 2: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       }
     ],
     "includeTests": false,

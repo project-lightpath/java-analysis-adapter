@@ -3504,16 +3504,8 @@ final class WildcardBindingUniverse {
    * The type-declaration start positions the KEYWORD (one past the
    * contiguous token's @) — see the body's probe receipt; the
    * primary read is therefore the @ immediately preceding the
-   * start, with the bounded-token window search as the second arm.
+   * start, with the bounded backward scan as the second arm.
    */
-  /** The @interface token search (hoisted at the fresh-eyes round-1
-   *  perf fold — the per-row compile removed; possessive/bounded,
-   *  linear on failure). */
-  private static final java.util.regex.Pattern ANNOTATION_TYPE_TOKEN =
-      java.util.regex.Pattern.compile(
-          "(?<![\\p{javaJavaIdentifierPart}@])@interface"
-              + "(?![\\p{javaJavaIdentifierPart}])");
-
   static boolean isAnnotationType(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     // The OCR round-3 facts-first arm: javac's Tree.Kind is
@@ -3552,10 +3544,28 @@ final class WildcardBindingUniverse {
         && source.charAt(declarationStart - 1) == '@') {
       return true;
     }
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(headerAtDeclaration(
-            file, declarationStart)));
-    return ANNOTATION_TYPE_TOKEN.matcher(header).find();
+    // The OCR post-refactor MEDIUM fold: '@' and 'interface' are
+    // SEPARATE TOKENS per JLS 9.6.1 — `public @ interface Foo` is
+    // LEGAL Java (the former comment's "javac-invalid" claim was
+    // wrong, the finding's receipt). The bounded backward scan
+    // over the comment-stripped window before the keyword start
+    // skips whitespace (and comment content, stripped to spaces)
+    // to the '@'; the bounded 32-char window keeps the read O(1)
+    // — a window that starts INSIDE an unterminated comment
+    // strips to whitespace and reads false (the fail-open
+    // residual, receipted: the facts-first arm above owns the
+    // parse-owned files; this arm is the R3 fallback's).
+    int windowStart = Math.max(0, declarationStart - 32);
+    String window = SourceMetadataScanner.stripComments(
+        source.substring(windowStart, declarationStart));
+    for (int index = window.length() - 1; index >= 0; index--) {
+      char current = window.charAt(index);
+      if (Character.isWhitespace(current)) {
+        continue;
+      }
+      return current == '@';
+    }
+    return false;
   }
 
   /**

@@ -3164,12 +3164,22 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(annotRoot, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    // The OCR post-refactor fold: the over-decline receipt RETIRES
+    // on the facts path — `implements @Deprecated I` is LEGAL Java
+    // (a type-use annotation), and the parse-only index's
+    // implementsEntries strip the annotation by TREE DESCENT, so
+    // the entry resolves and the legal shape clears. The TEXTUAL
+    // fallback path keeps the over-decline (its slice cannot strip
+    // the annotation) — the receipt is now fallback-scoped.
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seam("q17bh-annot-qualified-implements", annotRoot)
             .verdict(),
-        "an annotation-qualified implements name reads"
-            + " unresolvable — retain (the over-decline receipt)");
+        "an annotation-qualified implements name is legal Java —"
+            + " the facts-first entry strips the annotation and"
+            + " resolves; the shape clears (the over-decline"
+            + " receipt retired on the facts path, kept on the"
+            + " textual fallback)");
   }
 
   /**
@@ -3407,6 +3417,46 @@ final class WildcardOnDemandSupplierRungTest {
         "an @interface in an interface's extends list is"
             + " javac-rejected — the target-side annotation check"
             + " retains");
+  }
+
+  /**
+   * Q17bu (RED, the OCR post-refactor HIGH — the LEGAL escaped
+   * keyword): `Child \u0065xtends Base` — JLS 3.3 folds the escape
+   * before lexing, so this is LEGAL Java with NO header parse
+   * error; the predicate's clause reads are all TEXTUAL, the
+   * parse-error gate passes, the textual reads see no extends
+   * clause, and the no-extends branch cleared the prefix over a
+   * FINAL superclass (the false-DEFINITE direction). The facts
+   * path must own the clause reads (extendsEntries — the clean
+   * tree-descended names), the textual reads staying as the R3
+   * fallback. Must retain.
+   */
+  @Test
+  void legalEscapedExtendsKeywordRetains() throws IOException {
+    Path root = root("q17bu-escaped-extends");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child \\u0065xtends other.Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bu-escaped-extends", root).verdict(),
+        "a legal escaped extends keyword over a FINAL superclass"
+            + " is error-typed — the facts-first clause read retains,"
+            + " never a member bind over the illegal hierarchy");
   }
 
   /**

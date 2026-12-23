@@ -317,11 +317,10 @@ final class FrameworkRouteScanning {
         // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,
         // the inherited-member walk) —
         // declined, unmarked, like every non-PROVEN verdict.
-        List<String> trustedLadderArguments =
+        trustedMethodPathArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
                 method.annotationBlock(), method);
-        trustedMethodPathArguments = trustedLadderArguments;
         List<String> effectiveMethodPathArguments =
             trustedMethodPathArguments != null
                 ? trustedMethodPathArguments
@@ -339,7 +338,8 @@ final class FrameworkRouteScanning {
               AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                   methodPathRow, scanner, file, request.methodOwner(),
                   method.annotationBlock(), methodIdentity, method));
-        }} else {
+        }
+      } else {
         JavacFrameworkAnnotationValues.ArgumentsOutcome outcome =
             JavacFrameworkAnnotationValues.argumentsOutcome(
                 methodMirrors, file, method.annotationBlock(), annotationName, true);
@@ -358,13 +358,18 @@ final class FrameworkRouteScanning {
         // pattern) carries the merged marker so the decline's reason
         // reaches the output; the early List.of() return silently
         // dropped it (the incomplete-scan-visibility defect class).
+        // The OCR post-refactor MEDIUM fold: the DECLINE'S SOURCE is
+        // threaded — only the Quarkus explicit-empty SENTINEL ARM
+        // mints the placeholder; the class-gate arm (a Quarkus file
+        // without a class-level @Path) with an incidentally-empty
+        // trusted list is NOT a sentinel decline and keeps the
+        // drop (a placeholder row there is a FALSE route fact).
         // Every OTHER shape keeps the receipted drop: the flag-off
         // folded constants, the mirror-unattributed plumbing, and
-        // the no-occurrence shapes mint nothing (their "decline"
-        // carries no ladder evidence — a placeholder row there is a
-        // FALSE route fact, the matrix run-and-diff receipt).
+        // the no-occurrence shapes mint nothing.
         if (trustedMethodPathArguments == null
-            || !trustedMethodPathArguments.isEmpty()) {
+            || !trustedMethodPathArguments.isEmpty()
+            || !declinedByQuarkusSentinelArm(request, methodPaths)) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(
@@ -427,6 +432,30 @@ final class FrameworkRouteScanning {
           headers.values(),
           params.values(),
           abstention));
+    }
+
+    /**
+     * The OCR post-refactor MEDIUM fold (thread-adjacent): true when
+     * the methodPathsAllowed decline came from the QUARKUS
+     * EXPLICIT-EMPTY SENTINEL ARM — the arm the 5023740787 fold's
+     * placeholder row exists for. The class-gate arm (a Quarkus file
+     * without a class-level @Path) and the Spring arm keep the
+     * receipted drop even when the trusted list is incidentally
+     * empty (a placeholder row there is a FALSE route fact, the
+     * finding's own receipt).
+     */
+    private static boolean declinedByQuarkusSentinelArm(
+        RouteAnnotationRequest request, List<String> methodPaths) {
+      if (request.framework() != AnalysisContext.Framework.QUARKUS
+          || !methodPaths.isEmpty()) {
+        return false;
+      }
+      return AnnotationSurfaceRegistry.surfaceDeclared(
+          request.scanner(),
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
+          request.file(), request.methodOwner(),
+          request.method().annotationBlock());
     }
 
     private static boolean methodPathsAllowed(
