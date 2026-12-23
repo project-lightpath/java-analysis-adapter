@@ -1911,6 +1911,34 @@ final class WildcardBindingSuppliers {
    */
   static String singleExtendsName(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    // The recall pass's facts-first arm (the SIXTH textual reader the
+    // E2 fold introduced — the exact hazard class hierarchyEdgesValid
+    // documents: an escaped \u0065xtends spelling folds before
+    // lexing with parseErrorsInHeader == 0 and reads as a
+    // clause-less prefix textually, sending the inherited-head
+    // resolution to the package-reading consult, which can mint the
+    // unrelated-package false HIT the Q17bz cell was filed against).
+    // The kind-paired facts read (an interface's extends ride
+    // implementsEntries), matching factsExtendsClause's discipline.
+    PermitsAstIndex.TypeFacts facts =
+        WildcardBindingUniverse.parsedFactsAt(
+            prefixType.file(), prefixType.declarationStart());
+    if (facts != null) {
+      if (facts.parseErrorsInHeader() > 0) {
+        return null;
+      }
+      List<PermitsAstIndex.SupertypeEntry> entries =
+          facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+              ? facts.implementsEntries()
+              : facts.extendsEntries();
+      List<String> names = new ArrayList<>();
+      for (PermitsAstIndex.SupertypeEntry entry : entries) {
+        if (entry.extractable()) {
+          names.add(entry.spelling());
+        }
+      }
+      return names.size() == 1 ? names.get(0) : null;
+    }
     ExtendsClauseParse clause = parseExtendsClause(prefixType);
     if (!clause.hasExtends() || !clause.parseable()
         || !clause.singleName()) {

@@ -576,44 +576,79 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The errors inside one span, INCLUSIVE of the end position (the
-   * #368 item-5 boundary receipt): the header window ends AT the
-   * body-opening brace, and a header that cannot terminate cleanly
-   * (`class G extends Base< {`) has its recovery error reported
-   * exactly THERE — the round-3 boundary fact extended by one
-   * position. An error at the opening brace is always a
-   * header-termination failure, never a body error (body errors sit
-   * strictly after it).
-   */
-  /**
-   * Folds every javac-ELIGIBLE {\u000a}/{\u000d} escape to a real
-   * line terminator plus padding spaces (LENGTH-PRESERVING — the six
-   * escape characters become one terminator char + five spaces, so
-   * every downstream offset stays valid against the raw source), the
-   * manual ODD-RUN parity scan (an even-length backslash run is the
-   * lookalike class — never folded; a naive regex inverts it, the
-   * neutralize discipline). JLS 3.3 translates these escapes BEFORE
-   * comment recognition, so the comment stripper must see the
-   * terminator to end the comment where javac ends it — the
-   * recall-run escape-awareness fold on the masked-source chain.
+   * Folds every javac-ELIGIBLE line-terminator escape (backslash,
+   * one or more {@code u}s, then the hex digits 000a/000d — JLS 3.3
+   * hex digits are case-insensitive) to a real line terminator plus
+   * padding spaces (LENGTH-PRESERVING: the replaced span is
+   * 1 backslash + uCount u's + 4 hex digits, and the replacement is
+   * the terminator + exactly that many minus one padding spaces, so
+   * every downstream offset stays valid against the raw source — the
+   * multi-u fix; the former fixed-6-char form shrank multi-u
+   * escapes), the manual ODD-RUN parity scan (an even-length
+   * backslash run is the lookalike class — never folded; a naive
+   * regex inverts it, the neutralize discipline). JLS 3.3 translates
+   * these escapes BEFORE comment recognition, so the comment stripper
+   * must see the terminator to end the comment where javac ends it —
+   * the recall-run escape-awareness fold on the masked-source chain.
    */
   static String foldLineTerminatorEscapes(String source) {
     // The CPD dedup: the shared odd-run scan (JavaSourceText) with
     // the terminator-only transform — non-terminator eligible
     // escapes return null and stay verbatim.
     return JavaSourceText.transformEligibleUnicodeEscapes(source,
-        (text, hexStart) -> isLineTerminatorHex(text, hexStart)
-            ? (text.charAt(hexStart + 3) == 'a' ? "\n     " : "\r     ")
-            : null);
+        (text, hexStart) -> {
+          if (!isLineTerminatorHex(text, hexStart)) {
+            return null;
+          }
+          // The recall pass's length-preservation fix: the replaced
+          // span is 1 backslash + uCount 'u's + 4 hex digits
+          // (JLS 3.3 allows the multi-u form); the replacement is the
+          // terminator + EXACTLY enough padding spaces to match that
+          // span, so every downstream offset stays valid (the fixed
+          // 6-char form shrank multi-u escapes and shifted the
+          // header window against the raw-source spans).
+          int uCount = 0;
+          for (int p = hexStart - 1;
+              p >= 0 && text.charAt(p) == 'u'; p--) {
+            uCount++;
+          }
+          char terminator =
+              Character.toLowerCase(text.charAt(hexStart + 3)) == 'a'
+                  ? '\n' : '\r';
+          StringBuilder replacement = new StringBuilder(5 + uCount);
+          replacement.append(terminator);
+          for (int pad = 0; pad < 4 + uCount; pad++) {
+            replacement.append(' ');
+          }
+          return replacement;
+        });
   }
 
+  /**
+   * True when the eligible escape's hex digits are exactly the LINE
+   * TERMINATOR values 000a/000d (JLS 3.3 hex digits are
+   * CASE-INSENSITIVE — an uppercase A/D spelling is the same escape;
+   * the recall pass's two bug fixes: the case-sensitive miss and the
+   * {\u00da} false positive — the looser per-digit pattern accepted
+   * the non-terminator 00da).
+   */
   private static boolean isLineTerminatorHex(String source, int hexStart) {
+    char third = Character.toLowerCase(source.charAt(hexStart + 2));
+    char fourth = Character.toLowerCase(source.charAt(hexStart + 3));
     return source.charAt(hexStart) == '0' && source.charAt(hexStart + 1) == '0'
-        && (source.charAt(hexStart + 2) == '0' || source.charAt(hexStart + 2) == 'd')
-        && (source.charAt(hexStart + 3) == 'a' || source.charAt(hexStart + 3) == 'd')
-        && source.charAt(hexStart + 2) != source.charAt(hexStart + 3);
+        && third == '0' && (fourth == 'a' || fourth == 'd');
   }
 
+  /**
+   * The errors inside one span, INCLUSIVE of the end position (the
+   * #368 item-5 boundary receipt): the header window ends AT the
+   * body-opening brace, and a header that cannot terminate cleanly
+   * ({@code class G extends Base< { }) has its recovery error reported
+   * exactly THERE — the round-3 boundary fact extended by one
+   * position. An error at the opening brace is always a
+   * header-termination failure, never a body error (body errors sit
+   * strictly after it).
+   */
   private static int countInside(List<long[]> errors, Span span) {
     // The recall-run neutralization: a NOPOS-start span (the
     // synthesized-wrapper shape — headerWindow falls back to

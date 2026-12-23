@@ -206,8 +206,16 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // The recall-run hoist: the comment-stripped view is O(n) per
     // call — computed ONCE before the loop (the former shape
     // re-stripped on every parity-disqualified match).
+    // The recall pass's escape-awareness fix: javac translates the
+    // line-terminator escapes BEFORE comment recognition, so a
+    // parity-disqualified match AFTER a folded in-comment newline is
+    // CODE to javac but comment to the raw-view stripper — the
+    // un-decline continued where javac declines. The same
+    // length-preserving fold the PermitsAstIndex chain uses aligns
+    // the classification (the divergence class receipted there).
     String commentStripped = SourceMetadataScanner.stripComments(
-        block == null ? "" : block);
+        PermitsAstIndex.foldLineTerminatorEscapes(
+            block == null ? "" : block));
     while (blockLevel.find()) {
       if (isEscapedBackslashRun(block, blockLevel.start())) {
         // The round-21 lookalike arm (the B3 preflight's probe-b
@@ -340,10 +348,41 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       return value == 0x22 || value == 0x27
           || value == 0x0a || value == 0x0d;
     }
-    boolean textBlock = open >= 2
-        && masked.charAt(open) == '"'
-        && masked.charAt(open - 1) == '"'
-        && masked.charAt(open - 2) == '"';
+    // The recall pass's opener/closer fix: the former three-quote
+    // check misread a text-block CLOSER followed by a string opener
+    // (the closing quotes stay unmasked) as a text-block opener, so
+    // a terminator escape inside that STRING broke nothing and the
+    // row minted over javac-rejected source — with the gate blocking
+    // the B3 consult, R3 could not catch it. The JLS 3.10.6 rule
+    // discriminates structurally: an OPENING quote run is followed
+    // by only whitespace to the line terminator; a closer run is
+    // followed by code (the next literal or statement).
+    boolean textBlock = false;
+    if (masked.charAt(open) == '"') {
+      int runStart = open;
+      while (runStart - 1 >= 0 && masked.charAt(runStart - 1) == '"') {
+        runStart--;
+      }
+      int runEnd = open;
+      while (runEnd + 1 < masked.length()
+          && masked.charAt(runEnd + 1) == '"') {
+        runEnd++;
+      }
+      if (runEnd - runStart + 1 >= 3) {
+        boolean openerFollows = true;
+        for (int after = runEnd + 1; after < masked.length(); after++) {
+          char c = masked.charAt(after);
+          if (c == '\n' || c == '\r') {
+            break;
+          }
+          if (c != ' ' && c != '\t') {
+            openerFollows = false;
+            break;
+          }
+        }
+        textBlock = openerFollows;
+      }
+    }
     if (textBlock) {
       return false;
     }

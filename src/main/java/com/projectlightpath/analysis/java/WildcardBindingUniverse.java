@@ -1474,7 +1474,12 @@ final class WildcardBindingUniverse {
       if (candidate.abstain()) {
         return TypeResolution.abstainOf();
       }
-      if (candidate.resolved() != null) {
+      if (candidate.resolved() != null
+          && candidates.stream().noneMatch(existing ->
+              samePhysicalFile(existing.file(),
+                  candidate.resolved().file())
+              && existing.declarationStart()
+                  == candidate.resolved().declarationStart())) {
         candidates.add(candidate.resolved());
       }
     }
@@ -1488,7 +1493,21 @@ final class WildcardBindingUniverse {
       if (candidate.abstain()) {
         return TypeResolution.abstainOf();
       }
-      if (candidate.resolved() != null) {
+      // The recall pass's dedup: the SAME declaration can arrive
+      // twice — the (b) declared side already resolved p.Parent.Head
+      // via one import while an inherited spelling for another
+      // prefix resolves the IDENTICAL declaration (two prefixes
+      // inheriting Head from the same parent, or a declared and an
+      // inherited import of the same type). JLS 6.5.5.1's ambiguity
+      // rule fires only on DIFFERENT types; ResolvedType is not
+      // identity-stable across consults, so the key is
+      // (file, declarationStart).
+      if (candidate.resolved() != null
+          && candidates.stream().noneMatch(existing ->
+              samePhysicalFile(existing.file(),
+                  candidate.resolved().file())
+              && existing.declarationStart()
+                  == candidate.resolved().declarationStart())) {
         candidates.add(candidate.resolved());
       }
     }
@@ -4460,6 +4479,16 @@ final class WildcardBindingUniverse {
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         sibling.start());
     if (facts != null) {
+      // The recall pass's uniform-gate fix: every sibling facts arm
+      // (namingOfEntries, indexOwnedPermitsOccurrence,
+      // occurrenceHasSealedSuperinterface) enforces the plan-§4
+      // error-attribution rule — a parse error INSIDE the header
+      // window makes its clause reads malformed; this arm was the
+      // one without it, adjudicating the D3-T2 gate over an
+      // error-typed header. Null is the caller's fail-closed arm.
+      if (facts.parseErrorsInHeader() > 0) {
+        return null;
+      }
       String kind = typeKindOfDeclaration(file, sibling);
       boolean superIsInterface =
           "interface".equals(typeKindOfDeclaration(file, sibling));
@@ -5627,9 +5656,20 @@ final class WildcardBindingUniverse {
       return false;
     }
     String head = token.substring(0, firstDot);
+    // The recall pass's scope fix: a locally-enclosed (method-body)
+    // or anonymous-body-contained type named like the head is NOT in
+    // lexical scope at a class header (JLS 6.4.1/6.5.2) — the same
+    // filter the sibling guards (crossCuBinaryCollision,
+    // qualifiedSupertypeIdentity) apply before consulting
+    // typeDeclarations; a coincidental local name must not trigger
+    // the fail-closed abstain over a shape javac binds to the
+    // package-qualified interpretation.
     for (SourceMetadataScannerState.TypeInfo declared
         : SourceMetadataScanner.typeDeclarations(candidateFile)) {
-      if (head.equals(declared.name())) {
+      if (head.equals(declared.name())
+          && !locallyEnclosedOrFact(candidateFile, declared)
+          && SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+              candidateFile, declared.start()) == null) {
         return true;
       }
     }

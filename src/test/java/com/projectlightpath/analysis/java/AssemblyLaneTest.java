@@ -85,19 +85,6 @@ class AssemblyLaneTest {
     }
   }
 
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    JsonNode found = null;
-    int matches = 0;
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        found = row;
-        matches++;
-      }
-    }
-    assertEquals(1, matches, "exactly one candidates row for '" + id + "'");
-    return found;
-  }
-
   // ---------------------------------------------------------------------
   // H1 — the end-to-end happy path.
   // ---------------------------------------------------------------------
@@ -108,7 +95,7 @@ class AssemblyLaneTest {
   @Test
   void h1HappyPathEmitsRepositoryCandidateAndSelectedBinding() throws Exception {
     JsonNode envelope = capture(happyPathFixture()).envelope();
-    JsonNode repositoryRow = candidateRow(envelope, "accountRepository");
+    JsonNode repositoryRow = CaptureLaneSupport.candidateRow(envelope, "accountRepository");
     assertEquals("demo.AccountRepository",
         repositoryRow.path("candidateType").asText(),
         "the repository bean's candidates row carries the interface identity");
@@ -119,10 +106,10 @@ class AssemblyLaneTest {
         "the primary flag is always serialized");
     // The service bean's own row exists too — the happy path's candidate
     // surface is both app beans; the REPOSITORY row is the join target.
-    candidateRow(envelope, "accountService");
+    CaptureLaneSupport.candidateRow(envelope, "accountService");
     assertEquals(2, envelope.path("candidates").size(),
         "both app beans emit their candidates rows");
-    JsonNode binding = onlyBinding(envelope);
+    JsonNode binding = CaptureLaneSupport.onlyBinding(envelope);
     assertEquals("demo.AccountService",
         binding.path("injectionOwner").asText());
     assertEquals("accountRepository", binding.path("injectionMember").asText());
@@ -221,6 +208,13 @@ class AssemblyLaneTest {
    *  would reject the file names, not the escaping. */
   @Test
   void h12bContextDocumentEscapesPathsWithQuotes() throws Exception {
+    // The recall pass's platform guard: the quote/control directory
+    // spellings are illegal on Windows — an unguarded createDirectories
+    // would ERROR (not skip), making the environment limitation
+    // indistinguishable from an escaping regression.
+    org.junit.jupiter.api.Assumptions.assumeFalse(
+        System.getProperty("os.name").toLowerCase().contains("win"),
+        "quote/control directory spellings are illegal on Windows");
     Path quoteRoot = Files.createDirectories(temp.resolve("we\"ird"));
     Path controlClasses =
         Files.createDirectories(quoteRoot.resolve("con\ntrol"));
@@ -323,12 +317,12 @@ class AssemblyLaneTest {
       assertFalse(Files.exists(marker),
           "the lazy bean's static initializer must never run during a"
               + " full capture");
-      JsonNode lazyRow = candidateRow(envelope, "lazyRepository");
+      JsonNode lazyRow = CaptureLaneSupport.candidateRow(envelope, "lazyRepository");
       assertEquals("demo.LazyStatic", lazyRow.path("candidateType").asText());
       assertFalse(lazyRow.path("active").asBoolean(),
           "a defined-but-never-requested lazy bean is an inactive"
               + " candidate — still OBSERVED without initialization");
-      JsonNode binding = onlyBinding(envelope);
+      JsonNode binding = CaptureLaneSupport.onlyBinding(envelope);
       assertEquals("accountRepository", binding.path("candidateId").asText(),
           "the selected binding is emitted over the same non-initializing"
               + " capture");
@@ -341,12 +335,6 @@ class AssemblyLaneTest {
   // ---------------------------------------------------------------------
   // Lane helpers.
   // ---------------------------------------------------------------------
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
-  }
 
   /** Embeds the RAW capture envelope bytes into a full 0.2.0 context
    *  document built through the shared single-pass substitution helper

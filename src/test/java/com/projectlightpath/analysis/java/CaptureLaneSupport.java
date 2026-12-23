@@ -57,6 +57,44 @@ final class CaptureLaneSupport {
    * five synchronized edits. One constant, one edit. Read from the
    * SOURCE tree (the #231 stale-fixture lesson).
    */
+  // The recall pass's helper dedup (the HARNESS_SOURCES precedent:
+  // one spelling, one edit — the two lanes' private copies had
+  // diverged: AssemblyLaneTest counted matches inline while
+  // FactoryProductLaneTest built a list). Shared envelope navigation.
+  static List<com.fasterxml.jackson.databind.JsonNode> candidateRows(
+      com.fasterxml.jackson.databind.JsonNode envelope, String id) {
+    List<com.fasterxml.jackson.databind.JsonNode> rows = new ArrayList<>();
+    for (com.fasterxml.jackson.databind.JsonNode row
+        : envelope.path("candidates")) {
+      if (id.equals(row.path("id").asText())) {
+        rows.add(row);
+      }
+    }
+    return rows;
+  }
+
+  static com.fasterxml.jackson.databind.JsonNode candidateRow(
+      com.fasterxml.jackson.databind.JsonNode envelope, String id) {
+    List<com.fasterxml.jackson.databind.JsonNode> rows =
+        candidateRows(envelope, id);
+    if (rows.size() != 1) {
+      throw new AssertionError(
+          "exactly one candidates row expected for '" + id + "' but found "
+              + rows.size());
+    }
+    return rows.get(0);
+  }
+
+  static com.fasterxml.jackson.databind.JsonNode onlyBinding(
+      com.fasterxml.jackson.databind.JsonNode envelope) {
+    if (envelope.path("resolvedBindings").size() != 1) {
+      throw new AssertionError(
+          "exactly one binding row expected but found "
+              + envelope.path("resolvedBindings").size());
+    }
+    return envelope.path("resolvedBindings").get(0);
+  }
+
   static final List<Path> HARNESS_SOURCES = List.of(
       Path.of("tools/capture/CaptureMain.java"),
       Path.of("tools/capture/ContainerSurface.java"),

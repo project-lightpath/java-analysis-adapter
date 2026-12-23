@@ -144,6 +144,92 @@ final class WildcardQualifiedNameResolutionTest {
    * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
    * never the package binding over the missing type.
    */
+  /**
+   * The recall pass's DEDUP cell (the third recall's HIGH): TWO
+   * on-demand imports supplying the SAME inherited member type —
+   * `import p.Parent.*;` (the declared side) and `import p.Child.*;`
+   * (Child inherits Head from Parent) — resolve the IDENTICAL
+   * declaration p.Parent.Head. JLS 6.5.5.1's ambiguity rule fires
+   * only on DIFFERENT types; the former candidate join double-counted
+   * the same declaration and abstained a legal, unambiguous binding.
+   * Must HIT.
+   */
+  @Test
+  void duplicateInheritedCandidateDeduplicatesToHit() throws IOException {
+    Path root = root("q17bz-dedup");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Parent.*;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q17bz-dedup", root);
+    Assertions.assertEquals("p.Parent$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "both imports supply the SAME declaration — the join dedups"
+            + " by (file, declarationStart) and the unique binding"
+            + " HITS (pre-fix: the double-count abstained)");
+  }
+
+  /**
+   * The recall pass's SIXTH-reader cell (the third recall's MEDIUM):
+   * an ESCAPED extends spelling on the prefix — `Child extends
+   * \u0046ather` — folds before lexing (parseErrorsInHeader == 0)
+   * and read as a clause-less prefix by the textual reader; the
+   * inherited-head consult fell to the package reading, which minted
+   * the unrelated-package FALSE HIT. The facts-first arm reads the
+   * folded clause name; the binding resolves through Father's member
+   * — never the package Head.
+   */
+  @Test
+  void escapedExtendsOnPrefixBindsInheritedHead() throws IOException {
+    Path root = root("q17bz-escaped-extends");
+    write(root, "p/Father.java",
+        "package p;\n"
+            + "public class Father {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends \\u0046ather {\n"
+            + "}\n");
+    // The unrelated package the package reading would bind.
+    write(root, "Head/Tail.java",
+        "package Head;\n"
+            + "public class Tail {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner = scanner("q17bz-escaped-extends", root);
+    Assertions.assertEquals("p.Father$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the escaped extends spelling folds to Father — the inherited"
+            + " head resolves through the facts arm, never the"
+            + " unrelated package Head (pre-fix: the textual reader"
+            + " saw no clause and the package reading minted"
+            + " Head.Tail)");
+  }
+
   @Test
   void unresolvableOnDemandPrefixAbstains() throws IOException {
     Path root = root("q17bz-inconclusive-control");

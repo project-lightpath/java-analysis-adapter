@@ -18,6 +18,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "06163c96dd24e08c0680d1856b471584a93a870e26b15caa179bad68f1e1b5a3",
+        "rationale": "Recall-3 fixes: qualifiedSpellingResolution cyclomatic \u2014 the (file, declarationStart) dedup; cell-pinned (the dedup cell)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "07c0dbfcffd54d3eb2d3c248a154ac41d1ec142d2af9c50017ab8798e0d98271",
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
@@ -30,11 +35,6 @@
         "classification": "maintainability",
         "fingerprint": "0f12aa014428c822f0d1d746a084bf8573b43263bd8d493f93fa29d45b80ca94",
         "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) \u2014 deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash \u2014 the opposite of the fail-closed contract."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "0f9a4fb9cf60625eda8bff0b4bba5e7a26b2e1b68652e6883ff8270a9cadec0c",
-        "rationale": "Round 21: WildcardBindingSuppliers class cyclomatic \u2014 the G7 overloads and the E2 helpers; the same receipt class."
       },
       {
         "classification": "maintainability",
@@ -68,6 +68,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "2734928da54b9aa0623e93528a08c8c18f0e24fe09d63a2552e6927124fc32e2",
+        "rationale": "Recall-3 fixes: qualifiedSpellingResolution NPath \u2014 the dedup; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -98,8 +103,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3bf2f2b6ef3ac0d44c436c53cbf14ba12ee67cbfe3fe5659b30ee218fbcc7c5a",
-        "rationale": "Round 21: qualifiedSpellingResolution NPath \u2014 the E2 fold; cell-pinned (Q17bz/b/c)."
+        "fingerprint": "43044729294a1cb4600cb7ebcda47a88407adea1c100e7c0f5e9437c8ee8617c",
+        "rationale": "Recall-3 fixes: terminatorBreaksLiteralKind cyclomatic \u2014 the JLS 3.10.6 opener/closer rule; cell-pinned by the walk-back family."
       },
       {
         "classification": "maintainability",
@@ -110,6 +115,11 @@
         "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "521abb3110e042138e4b864eb973811b19660f76edbe8a836e588250764927d0",
+        "rationale": "Recall-3 fixes: Universe class cyclomatic \u2014 the dedup and the shadow-scope filter; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -173,16 +183,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "827c7889b0d82ca3894620cdedfd484d5d97ebd0d9d06a96555907c8b0c2eb2c",
-        "rationale": "Recall-2 fixes: Universe GodClass \u2014 the fail-closed head conjunct and the dead-disjunct removal; the family receipt class."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "82d03fb9d12e06d6bf98d046c427f85f9d1e5684c09c9bcab583a11165c0b1d3",
-        "rationale": "Recall-2 fixes: Universe class cyclomatic \u2014 the same folds; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -213,8 +213,28 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "a3532374cd4d68030d08238bd8a444e43f966efd401e3aa3dfdb57b7cb1550c4",
+        "rationale": "Recall-3 fixes: Suppliers class cyclomatic \u2014 the singleExtendsName facts arm; cell-pinned (the escaped-extends cell)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "a3a6f167bb5eddb4324c9bfba230e3592ac7f311eebc844ca7df75c8785fd778",
         "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic cyclomatic \u2014 the extracted fold family; every fold cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a78f0d4fe1a01e99eb5e48cf19595f36abc466573a77380ed9a1928a605f1db4",
+        "rationale": "Recall-3 fixes: Suppliers GodClass \u2014 the same fold; the family receipt class."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ab843555d157fae2c840eb1d1f3a35698ed302d5aaf5dd190fd1f1d53dcd4604",
+        "rationale": "Recall-3 fixes: qualifiedSpellingResolution cognitive \u2014 the dedup; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ae5a1289efaf2662fcb75571143b0c0329e15de402b6f90e6efcfa2b85f2aac2",
+        "rationale": "Recall-3 fixes: terminatorBreaksLiteralKind cognitive \u2014 the opener/closer rule; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -223,18 +243,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "b3031f85e256747b2205b8b1a9853f60c6aa2e7b32a7db491d0a5484ad566e32",
+        "rationale": "Recall-3 fixes: matchedClauseToken cognitive \u2014 the uniform parse-error gate; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "b51db80c5392e5c0f6f34647ff5620ac168bca6bce09af0b10995aaf3594b557",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "baa3e127c91a1bb585b65e7f164b8cafd606d4abd281cf937106e0b52651e9d5",
-        "rationale": "Round 21: WildcardBindingSuppliers GodClass \u2014 the G7 overloads and the E2 helpers; the same receipt class the family carries."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "c21e69fe916d8c0b48bdfbcfb8dd752ffc783577e046070b488c61b16615a93d",
-        "rationale": "Round 21: qualifiedSpellingResolution cognitive \u2014 the E2 fold (the inherited-head candidates and the three-class arm); cell-pinned (Q17bz/b/c)."
+        "fingerprint": "bbdc2e1a239a05db2ba36059de7d8589f7196847b3ff84b2cf54c2d37bfd61d3",
+        "rationale": "Recall-3 fixes: terminatorBreaksLiteralKind NPath \u2014 the opener/closer rule; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -253,6 +273,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "d2a76a8afc3accd50d16959c4d64de78f8b775ec041621e0762fe6e5982d2cb8",
+        "rationale": "Recall-3 fixes: Universe GodClass \u2014 the same folds; the family receipt class."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "d7b9d531cf4871d2e5017251ce5920604f4ecafa2b5c49171a4c798675c5f949",
         "rationale": "Round 21: FrameworkRouteScanning GodClass \u2014 the C2 conjunct; the same receipt class the family carries."
       },
@@ -265,11 +290,6 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "e1463c9dbbe710ab041c13b1b806725cad004052b2a5b4de00ccb7965c8e9515",
-        "rationale": "Round 21: qualifiedSpellingResolution cyclomatic \u2014 the E2 fold; cell-pinned (Q17bz/b/c)."
       },
       {
         "classification": "maintainability",

@@ -218,32 +218,12 @@ final class SourceMetadataScannerFileExtracts {
    */
   private static String unitNameOf(Path path) {
     Path fileName = path == null ? null : path.getFileName();
-    String name = fileName == null ? "" : fileName.toString();
-    int dot = name.lastIndexOf('.');
-    String base = dot > 0 ? name.substring(0, dot) : name;
-    if (base.isEmpty() || base.length() > 64
-        || !isAsciiIdentifier(base)) {
-      return "PermitsAstIndex";
-    }
-    return base;
+    // The recall pass's shared sanitization (JavaSourceText
+    // .parseUnitName — the consult's divergent rule unified).
+    return JavaSourceText.parseUnitName(
+        fileName == null ? "" : fileName.toString(), "PermitsAstIndex");
   }
 
-  private static boolean isAsciiIdentifier(String value) {
-    char first = value.charAt(0);
-    if (!(Character.isLetter(first) && first < 128) && first != '$'
-        && first != '_') {
-      return false;
-    }
-    for (int index = 1; index < value.length(); index++) {
-      char c = value.charAt(index);
-      boolean part = (Character.isLetterOrDigit(c) && c < 128)
-          || c == '$' || c == '_';
-      if (!part) {
-        return false;
-      }
-    }
-    return true;
-  }
 
   synchronized List<TypeInfo> typeDeclarations() {
     if (typeDeclarations == null) {

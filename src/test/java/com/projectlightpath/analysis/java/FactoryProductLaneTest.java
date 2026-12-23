@@ -72,28 +72,6 @@ class FactoryProductLaneTest {
     }
   }
 
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
-  }
-
-  private static List<JsonNode> candidateRows(JsonNode envelope, String id) {
-    List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        rows.add(row);
-      }
-    }
-    return rows;
-  }
-
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    List<JsonNode> rows = candidateRows(envelope, id);
-    assertEquals(1, rows.size(), "exactly one candidates row for '" + id + "'");
-    return rows.get(0);
-  }
-
   /** The eager-SmartFactoryBean singleton-product stub every eager cell
    *  shares (implements Spring 5.3.31's stub SmartFactoryBean). */
   private static final String EAGER_FACTORY = "package repo.support;\n"
@@ -139,7 +117,7 @@ class FactoryProductLaneTest {
             "demo.AccountRepository", true)
         .sources(EAGER_FACTORY, ACCOUNT_REPOSITORY, ACCOUNT_SERVICE)
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "accountRepository");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "accountRepository");
     assertEquals("demo.AccountRepository", row.path("candidateType").asText());
     assertTrue(row.path("active").asBoolean());
     assertEquals(0, outcome.run().getBeanCalls(),
@@ -158,11 +136,11 @@ class FactoryProductLaneTest {
             new String[] {"accountRepository"})
         .sources(JPA_FACTORY, ACCOUNT_REPOSITORY, ACCOUNT_SERVICE)
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "accountRepository");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "accountRepository");
     assertEquals("demo.AccountRepository", row.path("candidateType").asText());
     assertTrue(row.path("active").asBoolean());
     assertEquals("accountRepository",
-        onlyBinding(outcome.envelope()).path("candidateId").asText());
+        CaptureLaneSupport.onlyBinding(outcome.envelope()).path("candidateId").asText());
     assertEquals(0, outcome.run().getBeanCalls(),
         "the edge-proven row is admitted through the non-creating cache"
             + " read — never getBean");
@@ -182,7 +160,7 @@ class FactoryProductLaneTest {
             "demo.AccountRepository", false)
         .sources(JPA_FACTORY, ACCOUNT_REPOSITORY)
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
         "an absent factory leaves the product's scope and state"
             + " unobservable — no candidates row");
     assertEquals(0, outcome.run().getBeanCalls());
@@ -198,7 +176,7 @@ class FactoryProductLaneTest {
             "demo.AccountRepository", true)
         .sources(JPA_FACTORY, ACCOUNT_REPOSITORY)
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
         "an edge-less plain-FactoryBean product must emit no candidates"
             + " row");
     assertEquals(0, outcome.run().getBeanCalls(),
@@ -230,7 +208,7 @@ class FactoryProductLaneTest {
             ACCOUNT_REPOSITORY,
             "package demo;\npublic class EdgeHolder {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
         "a non-singleton factory product must emit no candidates row even"
             + " with an inbound edge");
     assertEquals(0, outcome.run().getBeanCalls());
@@ -266,7 +244,7 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Repo repo;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "repo").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "repo").isEmpty(),
         "a null FactoryBean product is not an active candidates row — the"
             + " type lookup still advertises demo.Repo, only the cache"
             + " value distinguishes");
@@ -302,7 +280,7 @@ class FactoryProductLaneTest {
                 + "}\n",
             "package demo;\npublic class EdgeHolder {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "repo").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "repo").isEmpty(),
         "an edge without a cached product is a factory dereference — the"
             + " product's creation state is unobservable");
     assertEquals(0, outcome.run().getBeanCalls(),
@@ -329,7 +307,7 @@ class FactoryProductLaneTest {
         .sources(JPA_FACTORY, ACCOUNT_REPOSITORY, ACCOUNT_SERVICE)
         .appPackages("demo"));
     assertEquals("accountRepository",
-        onlyBinding(singletonLeg.envelope()).path("candidateId").asText());
+        CaptureLaneSupport.onlyBinding(singletonLeg.envelope()).path("candidateId").asText());
     assertEquals(0, singletonLeg.run().getBeanCalls());
 
     CaptureOutcome nonSingletonLeg = capture(harnessFixture()
@@ -359,7 +337,7 @@ class FactoryProductLaneTest {
         "the non-singleton factory product abstains its binding while the"
             + " sibling survives");
     assertEquals("repoB",
-        onlyBinding(nonSingletonLeg.envelope()).path("injectionMember").asText());
+        CaptureLaneSupport.onlyBinding(nonSingletonLeg.envelope()).path("injectionMember").asText());
     assertEquals(0, nonSingletonLeg.run().getBeanCalls(),
         "the abstaining boot never probes getBean either");
   }
@@ -442,12 +420,12 @@ class FactoryProductLaneTest {
                 + "  public Sibling(AccountRepository repository) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "widget").isEmpty(),
         "a FactoryBean-returned producer with a non-singleton product must"
             + " abstain");
     assertEquals(1, outcome.envelope().path("resolvedBindings").size());
     assertEquals("demo.Sibling",
-        onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+        CaptureLaneSupport.onlyBinding(outcome.envelope()).path("injectionOwner").asText());
     assertEquals(0, outcome.run().getBeanCalls(),
         "the abstention path never probes getBean");
   }
@@ -479,7 +457,7 @@ class FactoryProductLaneTest {
                 + "      { return new SingletonDemoFactory(); }\n"
                 + "}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "widget");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "widget");
     assertEquals("demo.SingletonDemoFactory", row.path("candidateType").asText(),
         "the declared return type is the joinable producer identity");
     assertTrue(row.path("active").asBoolean(),
@@ -514,7 +492,7 @@ class FactoryProductLaneTest {
                 + "}\n",
             ACCOUNT_REPOSITORY)
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
         "a lazy definition never earns the eager flag — with no inbound"
             + " edge the product state is unobservable");
     assertEquals(0, outcome.run().getBeanCalls(),
@@ -547,7 +525,7 @@ class FactoryProductLaneTest {
                 + "      { return new vendor.WidgetFactory(); }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "widget").isEmpty(),
         "a vendor-declared FactoryBean producer identity is outside the"
             + " gate even when the runtime product is inside");
     assertEquals(0, outcome.run().getBeanCalls(),
@@ -589,7 +567,7 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Widget widget;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "widget").isEmpty(),
         "a non-singleton factory product abstains its candidate row even"
             + " behind a non-FactoryBean declared return");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
@@ -621,7 +599,7 @@ class FactoryProductLaneTest {
             ACCOUNT_REPOSITORY,
             ACCOUNT_SERVICE)
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "accountRepository");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "accountRepository");
     assertTrue(row.path("active").asBoolean(),
         "a package-private factory's singleton product is observable"
             + " through the public interface");
@@ -656,7 +634,7 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Widget widget;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "widget").isEmpty(),
         "a supplier-registered non-singleton factory product abstains its"
             + " candidate row");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
@@ -685,7 +663,7 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Repo repo;\n"
                 + "}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "repoBean");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "repoBean");
     assertTrue(!row.path("active").asBoolean(),
         "the sentinel is not an active candidates row — the honest negative");
     assertEquals("demo.Repo", row.path("candidateType").asText(),
@@ -727,7 +705,7 @@ class FactoryProductLaneTest {
                 + "  public Config() {}\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "gateway").isEmpty(),
         "an inherited default @Bean method gates on its declared vendor"
             + " return type — the row must not claim the runtime product"
             + " identity");
@@ -785,7 +763,7 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Widget widget;\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "widget").isEmpty(),
         "the merged definition's producer identity classifies the bean as"
             + " factory-produced — no ordinary component row");
     assertEquals(0, outcome.envelope().path("resolvedBindings").size(),
@@ -917,7 +895,7 @@ class FactoryProductLaneTest {
     assertEquals(1, outcome.envelope().path("resolvedBindings").size(),
         "the abstract template is not an eligible defined definition —"
             + " the active bean's complete observation emits");
-    assertTrue(candidateRows(outcome.envelope(), "template").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "template").isEmpty(),
         "the template's own candidates row still abstains (h94d's leg)");
   }
 
@@ -1000,7 +978,7 @@ class FactoryProductLaneTest {
             + " (2 defined > 1 active) so its own configRepo binding"
             + " abstains (a missing guard would emit it — 2 rows)");
     assertEquals("demo.Widget",
-        onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+        CaptureLaneSupport.onlyBinding(outcome.envelope()).path("injectionOwner").asText());
     assertEquals(0, outcome.run().getBeanCalls());
   }
 
@@ -1032,7 +1010,7 @@ class FactoryProductLaneTest {
             "package demo;\n"
                 + "class Repo$$Lambda$1 {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(outcome.envelope(), "lambdaProduct").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(outcome.envelope(), "lambdaProduct").isEmpty(),
         "a lambda class returned by getObjectType is never a candidate"
             + " identity — HotSpot lambda names embed a runtime address and"
             + " have no stable source spelling");
@@ -1076,7 +1054,7 @@ class FactoryProductLaneTest {
                 + "}\n",
             "package demo;\npublic class Widget {}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "widget");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "widget");
     assertEquals("demo.SingletonDemoFactory", row.path("candidateType").asText(),
         "the DECLARED return is the joinable producer identity — never the"
             + " runtime product, even when the holder implements"
@@ -1123,12 +1101,12 @@ class FactoryProductLaneTest {
                 + "  @Autowired(required = false) Widget widget;\n"
                 + "}\n")
         .appPackages("demo"));
-    JsonNode row = candidateRow(outcome.envelope(), "widget");
+    JsonNode row = CaptureLaneSupport.candidateRow(outcome.envelope(), "widget");
     assertTrue(row.path("active").asBoolean(),
         "the candidate pass classifies widget() as an ordinary producer"
             + " (the 1aa77a19 fix) — the control leg");
     assertEquals("widget",
-        onlyBinding(outcome.envelope()).path("candidateId").asText(),
+        CaptureLaneSupport.onlyBinding(outcome.envelope()).path("candidateId").asText(),
         "the binding pass agrees: an ordinary producer's target emits —"
             + " never the factory arm for a FactoryBean-implementing holder");
     assertEquals(0, outcome.run().getBeanCalls());
@@ -1181,7 +1159,7 @@ class FactoryProductLaneTest {
             + " runtime Owner — so the Owner class abstains; the"
             + " ControlService binding survives (the abstention is scoped)");
     assertEquals("demo.ControlService",
-        onlyBinding(outcome.envelope()).path("injectionOwner").asText());
+        CaptureLaneSupport.onlyBinding(outcome.envelope()).path("injectionOwner").asText());
     assertEquals(0, outcome.run().getBeanCalls(),
         "the lazy producer is classified from its declared return — never"
             + " instantiated");

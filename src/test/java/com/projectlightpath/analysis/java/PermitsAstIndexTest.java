@@ -21,6 +21,45 @@ class PermitsAstIndexTest {
   // kind / name / modifiers
   // ------------------------------------------------------------------
 
+  /**
+   * The recall pass's fold fixes, probed directly (the third recall's
+   * three bugs): (i) CASE-INSENSITIVE hex — an uppercase 000A spelling
+   * is the same escape to javac (JLS 3.3) and must fold; (ii) the
+   * 00da FALSE POSITIVE — a non-terminator escape must stay verbatim;
+   * (iii) the MULTI-U length preservation — the replacement must match
+   * the replaced span (1 backslash + uCount u's + 4 hex), never the
+   * fixed 6-char form that shrank \uu000a and shifted offsets.
+   */
+  @Test
+  void lineTerminatorFoldCasePaddingAndFalsePositive() {
+    // (i) uppercase A folds to a newline (length-preserving: the
+    // 6-char escape becomes '\n' + 5 padding spaces)
+    String upper = PermitsAstIndex.foldLineTerminatorEscapes(
+        "x\\u000Ay");
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "x\n     y", upper,
+        "the uppercase hex spelling folds (JLS 3.3 hex digits are"
+            + " case-insensitive), terminator + padding");
+    // (ii) 00da is NOT a terminator — verbatim
+    String notTerminator = PermitsAstIndex.foldLineTerminatorEscapes(
+        "x\\u00day");
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "x\\u00day", notTerminator,
+        "00da folds to a LETTER (U+00DA), never a terminator — the"
+            + " former per-digit pattern false-positived it");
+    // (iii) the multi-u form is length-preserving
+    String multiU = PermitsAstIndex.foldLineTerminatorEscapes(
+        "ab\\uu000acd");
+    org.junit.jupiter.api.Assertions.assertEquals(
+        11, multiU.length(),
+        "the replaced span is 7 chars (1 backslash + 2 u's + 4 hex)"
+            + " — the replacement must be the terminator + 6 padding"
+            + " spaces, never the shrunken 6-char form");
+    org.junit.jupiter.api.Assertions.assertEquals(
+        '\n', multiU.charAt(2),
+        "the terminator lands where the escape was");
+  }
+
   @Test
   void kindAndNameComeFromTheTreeNotTheRegex() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(

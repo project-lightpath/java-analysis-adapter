@@ -130,10 +130,12 @@ final class UnicodeEscapeStructureConsult {
     // The recall-run memoization fold: the consult parses the WHOLE
     // unit, so its verdict is a per-FILE fact — the seams invoke it
     // per annotated row, and an escape-carrying file with N rows
-    // would otherwise re-run BOTH parses 2x per row. The identity-
-    // keyed weak memo runs the two parses at most once per live
-    // SourceFile (per scanner walk — a rescan allocates fresh file
-    // objects and re-derives, never a stale cross-scan verdict).
+    // would otherwise re-run BOTH parses 2x per row. The value-keyed
+    // weak memo (SourceFile is a record) runs the two parses at most
+    // once per live SourceFile — a field-equal key re-derives the
+    // identical verdict (the verdict is a pure function of the
+    // record fields); a changed source yields a field-unequal key
+    // and re-parses, never a stale cross-scan verdict.
     Boolean cached = CONSULT_MEMO.get(file);
     if (cached != null) {
       return cached;
@@ -305,17 +307,12 @@ final class UnicodeEscapeStructureConsult {
     if (candidate == null || candidate.isEmpty()) {
       candidate = file.simpleTypeName();
     }
-    if (candidate == null || candidate.isEmpty()) {
-      return "SyntheticUnit";
-    }
-    if (candidate.endsWith(".java")) {
-      candidate = candidate.substring(0, candidate.length() - 5);
-    }
-    StringBuilder name = new StringBuilder(candidate.length());
-    for (char c : candidate.toCharArray()) {
-      name.append(Character.isJavaIdentifierPart(c) ? c : '_');
-    }
-    return name.length() == 0 ? "SyntheticUnit" : name.toString();
+    // The recall pass's shared sanitization (JavaSourceText
+    // .parseUnitName — the ASCII/URI rule and the 64-char cap now
+    // match the PermitsAstIndex channel's; non-ASCII names fall back
+    // instead of synthesizing a differently-named phantom than the
+    // sibling channel would for the same file).
+    return JavaSourceText.parseUnitName(candidate, "SyntheticUnit");
   }
 
   /** The in-memory source unit (the PermitsAstIndex G3 pattern). */

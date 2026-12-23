@@ -32,6 +32,49 @@ final class JavaSourceText {
    * offsets to stay valid. A null replacement leaves the run
    * verbatim.
    */
+  /**
+   * The parse unit name of one raw file name (the recall pass's
+   * shared sanitization — PermitsAstIndex's extracts and the B3
+   * consult carried divergent rules for the SAME file, so the two
+   * javac parse units synthesized differently-named phantom classes
+   * on error recovery): strip the extension, then require a non-empty
+   * (max 64), valid ASCII identifier — non-ASCII identifiers would
+   * break {@code URI.create} in the in-memory file object (the
+   * fresh-eyes Minor 7 receipt). The FALLBACK is per-channel (the
+   * compact-unit lane pins "PermitsAstIndex"; the consult pins
+   * "SyntheticUnit") — the rule is shared, the pinned spellings are
+   * not, so no cell moves; the "one name serves both parses"
+   * discipline is per-consult and unaffected.
+   */
+  static String parseUnitName(String rawName, String fallback) {
+    String candidate = rawName == null ? "" : rawName;
+    int dot = candidate.lastIndexOf('.');
+    if (dot > 0) {
+      candidate = candidate.substring(0, dot);
+    }
+    if (candidate.isEmpty() || candidate.length() > 64
+        || !isAsciiIdentifier(candidate)) {
+      return fallback;
+    }
+    return candidate;
+  }
+
+  private static boolean isAsciiIdentifier(String value) {
+    char first = value.charAt(0);
+    if (!(Character.isLetter(first) && first < 128) && first != '$'
+        && first != '_') {
+      return false;
+    }
+    for (int i = 1; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (!(Character.isLetterOrDigit(c) && c < 128) && c != '$'
+          && c != '_') {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static String transformEligibleUnicodeEscapes(
       String source, EligibleEscapeTransform transform) {
     if (source == null) {
