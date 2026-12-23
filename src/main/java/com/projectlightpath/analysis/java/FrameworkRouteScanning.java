@@ -381,9 +381,18 @@ final class FrameworkRouteScanning {
         // Every OTHER shape keeps the receipted drop: the flag-off
         // folded constants, the mirror-unattributed plumbing, and
         // the no-occurrence shapes mint nothing.
+        // The OCR pass-5 fold: the guard is the SENTINEL ARM'S EXACT
+        // condition — methodPaths must be EMPTY. The class-gate arm
+        // can decline with NON-empty methodPaths (the mirror
+        // supplied real values while the sentinel declined the
+        // trusted list); minting the placeholder there drops the
+        // mirror's real paths and emits the FALSE route fact the
+        // comment forbids. With the conjunct, the guard equals
+        // methodPathsAllowed's arm-1 verbatim.
         if (trustedMethodPathArguments == null
             || !trustedMethodPathArguments.isEmpty()
-            || !quarkusExplicitPath) {
+            || !quarkusExplicitPath
+            || !methodPaths.isEmpty()) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(
