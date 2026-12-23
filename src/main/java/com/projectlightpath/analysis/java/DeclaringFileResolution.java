@@ -40,10 +40,12 @@ final class DeclaringFileResolution {
    * consumers; the DUPLICATE-policy consumers (holderMemberTypeCanBind,
    * inheritedMemberTypeBindsFromHolder, oneSuperinterfaceSpellingBinds
    * — size&gt;1 vetoes — and levelInheritedMemberNames — the union)
-   * MUST keep the full scan and do not use this form. Both current
-   * callers of selectedTypeFile (typeResolvesInScan,
-   * superclassUnknownToScan) are isEmpty-only, so routing
-   * selectedTypeFile through this variant is behavior-identical.
+   * MUST keep the full scan and do not use this form.
+   * selectedTypeFile's ONE caller (superclassUnknownToScan,
+   * isEmpty-only) routes through this variant;
+   * typeResolvesInScan calls declaringFilesOfType(...).isEmpty()
+   * directly and stays on the full scan (also duplicate-safe —
+   * dominated by the vetoing sibling consumers).
    */
   private static Optional<DeclaringFileMatch> firstDeclaringFileOfType(
       SourceMetadataScanner scanner, String typeName) {
@@ -87,11 +89,11 @@ final class DeclaringFileResolution {
    * inheritedMemberTypeBindsFromHolder, and
    * oneSuperinterfaceSpellingBinds veto on size&gt;1;
    * levelInheritedMemberNames unions all matches (over-shadow); the
-   * two isEmpty-only consumers (typeResolvesInScan,
-   * superclassUnknownToScan) are dominated by the vetoing siblings
-   * (ordering-dependency receipted in the plan) and route through
-   * the short-circuit firstDeclaringFileOfType. Compact units are
-   * skipped
+   * two isEmpty-only consumers: superclassUnknownToScan (via
+   * selectedTypeFile's short-circuit) and typeResolvesInScan (direct
+   * isEmpty on this method — the full scan; dominated by the vetoing
+   * siblings, ordering-dependency receipted in the plan). Compact
+   * units are skipped
    * (the CR2-4/#266 receipt). One rule for the superinterface arm,
    * the holder arm, {@code typeResolvesInScan}, and
    * {@code selectedTypeFile} — the four lookups cannot drift apart
