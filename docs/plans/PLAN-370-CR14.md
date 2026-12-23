@@ -545,17 +545,20 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 |---|---|---|---|
 | F1 no-mint pin | methods() extraction blindness | k424 (passes pre-fix) | pinned |
 | F1 genuine-method control | same class, no `$` in name | k424 control | green |
-| F2 body stops before `import` | UNTERMINATED_IMPORT_LINE | k425 RED→GREEN | RED confirmed |
-| F2 well-formed twin vetoes | terminated twin | k425 control | pending |
-| F2 rejected-shape timing | adversarial space/ident alternation | timing probe | pending (mandatory) |
-| F2 myimport prefix | boundary probe | scratch | pending |
-| F3 keyword stops the join | unterminatedBodyOf | k426 RED→GREEN | RED confirmed |
-| F3 importable continues | boundary probe | scratch | pending |
-| F3 EOF-after-keyword | boundary probe | scratch | pending |
-| F3 k376 REGION continuation | k426 control | pending |
-| F4 join-normalized walk | sameCompilationUnitNestedName | k427 RED→GREEN | RED confirmed |
-| F4 top-level holder control | dotted spelling at top level | k427 control | pending |
-| F4 k422/k412 regressions | suite | suite | pending |
+| F2 body stops before `import` | UNTERMINATED_IMPORT_LINE | k425 RED→GREEN | GREEN (commit e00ddee8+) |
+| F2 well-formed twin vetoes | terminated twin | k425 control | green |
+| F2 rejected-shape timing | adversarial space/ident alternation | timing probe (run) | LINEAR — ratios 2n/n=1.42, 4n/2n=1.30 (quadratic would be ~4.0); space-run variant linear |
+| F2 myimport prefix | boundary probe (run) | `import x.myimport y;` one body, no split | confirmed |
+| F2 bare `import ;` / two-terminated / cross-line / CR | boundary probes (run) | no unterminated match / first match unchanged / terminated / CR regression | confirmed |
+| F2 EOF-after-relevant keyword | boundary probe (run) | `import static x.Outer.Inject import` EOF → body ends `import`, irrelevant | UNCHANGED from pre-fix — receipted (the finding's arms are the mid-line and cross-line forms; the terminated-pass still handles the terminated EOF form identically) |
+| F3 keyword stops the join | unterminatedBodyOf | k426 RED→GREEN | GREEN |
+| F3 importable continues | boundary probe (run) | join continued to terminated `x.Inject.importable.Foo` | confirmed (exact-token compare) |
+| F3 EOF-after-keyword | boundary probe (run) | word check at end-of-source fires | confirmed (veto) |
+| F3 mid-name keyword | boundary probe (run) | `import x.Inject.import.Foo;` terminated-irrelevant | UNCHANGED from pre-fix — receipted |
+| F3 k376 REGION continuation | k426 control + probe | terminated, admit stands | green |
+| F4 join-normalized walk | sameCompilationUnitNestedName | k427 RED→GREEN | GREEN (commit e00ddee8) |
+| F4 top-level holder control | dotted spelling at top level | k427 control | green |
+| F4 k422/k412 regressions | run with k427 | 3/3 green | green |
 
 ## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
 

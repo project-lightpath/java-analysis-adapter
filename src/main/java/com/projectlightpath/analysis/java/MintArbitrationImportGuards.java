@@ -122,11 +122,25 @@ final class MintArbitrationImportGuards {
    * CodeRabbit round 5 (thread 5005062208): CR is a Java line
    * terminator (JLS 3.4) and the masked source keeps it — a CR-only
    * file's body must stop at CR exactly like LF, or the next line's
-   * semicolon masquerades as the terminator.
+   * semicolon masquerades as the terminator. CodeRabbit round 16
+   * (thread 5033862028, k425): the body is LAZY with a possessive
+   * lookahead — it ends at the first terminator boundary
+   * ({@code ;}, CR, LF, EOF past optional spaces/tabs) OR before a
+   * following {@code import} keyword (whitespace-run then the full
+   * word then whitespace; a keyword is never a segment of a
+   * qualified name). The pre-fix GREEDY body swallowed a second
+   * import on the same line ({@code import static x.Outer.Inject
+   * import java.util.List;}), and the trailing {@code ;} made the
+   * join read "terminated" — the relevant dropped import never
+   * vetoed. The possessive lookahead alternatives cannot
+   * backtrack across body positions (rejected-shape timing probed
+   * linear, rev-11 rev-2).
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(
-          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^\\r\\n;]*[^\\s;\\n])");
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?"
+              + "([^\\r\\n;]*?[^\\s;])"
+              + "(?=[\\t\\f ]*+(?:[;\\r\\n]|\\z)|\\s++import\\s)");
 
   /**
    * CodeRabbit round 1 (thread 5001512352): the UNTERMINATED-relevant
@@ -152,7 +166,13 @@ final class MintArbitrationImportGuards {
    * spans lines with no semicolon and both bounded passes are blind
    * to it (the fresh-eyes fold; the join stops at a fresh identifier
    * start after a COMPLETE segment — a new statement, e.g. the
-   * {@code import} keyword).
+   * {@code import} keyword). CodeRabbit round 16 (thread
+   * 5033862040, k426): a dangling-dot body followed by the
+   * {@code import} KEYWORD stops the join as well (FULL-TOKEN,
+   * exact comparison — the keyword is never a segment of a
+   * qualified name; {@code importable} is, and continues the
+   * join), so the caller's trailing-dot strip yields the relevant
+   * prefix and the veto fires.
    */
   static boolean unterminatedRelevantImportPresent(
       String source, String simpleName) {
@@ -189,7 +209,9 @@ final class MintArbitrationImportGuards {
    * reaches; the legal cross-line form {@code import a.B} newline
    * {@code ;} included). A fresh IDENTIFIER start after a COMPLETE
    * segment (no dot) is a NEW statement (the {@code import} keyword
-   * or code) and stops the join.
+   * or code) and stops the join; so does the {@code import} keyword
+   * after a DOTTED segment (k426 — full-token exact comparison,
+   * {@code importable} continues).
    */
   private static String unterminatedBodyOf(
       String source, java.util.regex.Matcher lines) {
@@ -216,7 +238,20 @@ final class MintArbitrationImportGuards {
       if (after < source.length()
           && body.charAt(body.length() - 1) == '.'
           && Character.isJavaIdentifierStart(source.codePointAt(after))) {
-        after = appendIdentifierCodePoints(source, body, after);
+        // CodeRabbit round 16 (thread 5033862040, k426): the
+        // `import` KEYWORD is never a segment of a qualified name —
+        // a FULL-TOKEN comparison (exact: `importable` is a legal
+        // segment and continues the join) stops the join before it;
+        // the body is returned WITH its dangling dot so the
+        // caller's trailing-dot strip yields the relevant prefix
+        // and the relevance check vetoes.
+        StringBuilder token = new StringBuilder();
+        int tokenEnd = appendIdentifierCodePoints(source, token, after);
+        if (token.toString().equals("import")) {
+          return body.toString();
+        }
+        body.append(token);
+        after = tokenEnd;
         continue;
       }
       return body.toString();
