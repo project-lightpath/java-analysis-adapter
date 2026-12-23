@@ -582,7 +582,9 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 | k424 message precision (fresh-eyes finding 3) | assertion message | "never reaches the injection mint" | fixed |
 | k423 method name (re-review finding 1) | renamed to ...CaughtByTextualExtraction | plan-sanctioned rename (the old name asserted the refuted mirror-consult semantics) | fixed |
 | P3 arm at a $-bearing level (re-review finding 2) | the walk's EMPTY return | k429 | GREEN at HEAD (1: the owner-side-skip admit, the receipted P3 policy), RED against the mixed-form pre-k428 code (0: the fall-through decline) — discrimination proven both ways |
-| fail-closed comment holder-level clause (re-review finding 3) | MintArbitrationSameUnit comment | the positional-guard vs caller-provenance distinction | fixed |
+| fail-closed comment holder-level clause (re-review finding 3) | MintArbitrationSameUnit comment | the positional-guard vs caller-provenance distinction | fixed (the first attempt was clobbered by the RED-probe checkout and receipted falsely — re-applied and verified in-tree; receipt corrected) |
+| $-free P3 sibling (delta review finding 2) | the original k422 residual shape | k430 | green (1: the owner-side-skip admit, no fall-through — matching the k422 P3 receipt at the $-free level) |
+| duplicate-rendering collapse in dottedByLevel (delta review finding 3) | last-wins map + last-wins expectedRendering | plan receipt | receipted: the same illegal-duplicate class as the top-level arm's receipt (MintArbitrationSameUnit :89-93) — order-independent verdicts, last-wins byte-identical to the pre-k427 loop |
 
 ## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
 

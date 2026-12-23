@@ -23091,6 +23091,61 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K430 (delta-review finding 2 — the \$-free P3 sibling): the
+   * same owner-side-skip ADMIT as k429, but the declared
+   * qualifier lives at a \$-FREE level ({@code demo.Container} —
+   * the original k422 residual shape). The holder's own level
+   * (dotted {@code demo.Container.Host}) declares no member
+   * {@code Outer}; the enclosing {@code Container} does (with no
+   * {@code Markers} member — a compile error), while a
+   * MEMBER-BEARING top-level {@code Outer.Markers} namesake sits
+   * beside it. The walk returns EMPTY at the Container level —
+   * no top-level fall-through — and the admit stands. A
+   * fall-through bug resolves the member-bearing namesake and
+   * vetoes (the discriminator).
+   */
+  @Test
+  void k430P3AtDollarFreeLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
+    Path root = quarkusRoot("quarkus-k430/src/main/java");
+    write(root, "demo/Widget430.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget430 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          static class Outer { }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget430 widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget"))
+            .count(),
+        "the $-free level's declared qualifier with no full spelling "
+            + "returns EMPTY (the original k422 P3 shape) — NO "
+            + "top-level fall-through to the member-bearing namesake; "
+            + "the owner-side consult skips and the admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
    * K425 (CodeRabbit round 16, thread 5033862028): a missing
    * semicolon between two imports on one line —
    * {@code import static x.Outer.Inject import java.util.List;} —

@@ -146,8 +146,15 @@ final class MintArbitrationSameUnit {
     for (String level : levels) {
       String dottedLevel = dottedByLevel.get(level);
       if (dottedLevel == null) {
-        // Fail-closed: a positionally-enclosing level always has a
-        // declaration; an unresolved level skips to the next (the
+        // Fail-closed: for the positionally-enclosing levels
+        // (levels[1..]) the declaration is exact — positionallyEncloses
+        // requires a non-empty typeDeclaration at the level, and
+        // typeDeclaration filters typeDeclarations by the exact
+        // typeContaining rendering, so a passing level is always a
+        // map key. The HOLDER level (levels[0]) rests on the
+        // caller's rendering provenance instead (the holder is
+        // consumed as a typeContaining rendering throughout the
+        // family); an unresolved level skips to the next (the
         // top-level fallback governs) rather than matching raw.
         continue;
       }
