@@ -139,7 +139,15 @@ final class PermitsAstIndex {
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
-    return parse(source, "PermitsAstIndex");
+    // The round-21 F3 fold: the TEST-SEAM-ONLY default — the fixed
+    // name "PermitsAstIndex" is the EXACT phantom-wrapper name the
+    // item-6 fix removed from the production path (a 25+ JVM
+    // synthesizes the compact-unit implicit class named after the
+    // unit). A synthetic marker prevents any phantom collision with a
+    // real class name; production threads the FILE name
+    // (SourceMetadataScannerFileExtracts.unitNameOf) and never lands
+    // here. Receipt: the recall run's LOW.
+    return parse(source, "PermitsAstIndexSyntheticUnit");
   }
 
   /**
@@ -182,7 +190,7 @@ final class PermitsAstIndex {
     JavacTask task = (JavacTask) compiler.getTask(
         null, null, collector,
         List.of("-proc:none", "-encoding", "UTF-8"), null,
-        List.of(new MemSource(source, unitName)));
+        List.of(memSourceOf(source, unitName)));
     Iterable<? extends CompilationUnitTree> parsed = task.parse();
     Trees trees = Trees.instance(task);
     List<TypeFacts> types = new ArrayList<>();
@@ -555,7 +563,15 @@ final class PermitsAstIndex {
   private static int countInside(List<long[]> errors, Span span) {
     int count = 0;
     for (long[] e : errors) {
-      if (e[0] >= span.start() && e[0] <= span.end()) {
+      // The round-21 G5 fold: the e[0] >= 0 conjunct — a NOPOS start
+      // (-1, the synthesized-wrapper shape) makes span.start() -1 and
+      // every unit error's e[0] >= -1 passes, misattributing unrelated
+      // errors to the type's headerErrors. NOPOS positions never
+      // count (the defensive guard; mapped() filters the wrappers
+      // before factsByStart today, but TypeFacts carries the value —
+      // any future consumer reading it directly gets the guarded
+      // count).
+      if (e[0] >= 0 && e[0] >= span.start() && e[0] <= span.end()) {
         count++;
       }
     }
@@ -572,11 +588,36 @@ final class PermitsAstIndex {
     }
   }
 
-  private static final class MemSource extends SimpleJavaFileObject {
-    private final String source;
+  /**
+   * The G3 fold's adapter: MemSource's checked URISyntaxException
+   * rides the IOException parseUnit already declares (the
+   * containment discipline unchanged — an odd-but-legal file name
+   * parses, never degrades the unit).
+   */
+  private static MemSource memSourceOf(
+      String source, String unitName) throws IOException {
+    try {
+      return new MemSource(source, unitName);
+    } catch (java.net.URISyntaxException badName) {
+      throw new IOException(badName);
+    }
+  }
 
-    MemSource(String source, String unitName) {
-      super(URI.create("mem:///" + unitName + ".java"), Kind.SOURCE);
+  private static final class MemSource extends SimpleJavaFileObject {    private final String source;
+
+    MemSource(String source, String unitName) throws java.net.URISyntaxException {
+      // The round-21 G3 fold (the recall run's MEDIUM): the multi-arg
+      // URI constructor — URI.create threw IllegalArgumentException on
+      // file names with spaces, '%', or other URI-significant
+      // characters, and the blanket catch in parse() silently
+      // converted it to parseFailed (the WHOLE unit degrading to the
+      // text-layer fallback with no diagnostic — defeating the item-6
+      // name-threading for exactly those files). The multi-arg form
+      // escapes the path segment by construction; its checked
+      // URISyntaxException rides parseUnit's IOException (the
+      // containment discipline unchanged).
+      super(new java.net.URI("mem", null, "/" + unitName + ".java",
+          null), Kind.SOURCE);
       this.source = source;
     }
 

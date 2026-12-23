@@ -3,7 +3,6 @@ package com.projectlightpath.analysis.java;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
-import javax.lang.model.element.Modifier;
 import com.sun.source.tree.Tree;
 import org.junit.jupiter.api.Test;
 
@@ -54,8 +53,14 @@ class PermitsAstIndexTest {
 
   @Test
   void unicodeEscapedSealedKeywordIsSealed() {
+    // The round-21 F2 fold: the DOUBLED backslash — the single escape
+    // folded at TEST-compile time (the string reaching parse() was
+    // already plain "sealed interface U1 permits V {}" — the cell
+    // pinned NOTHING about javac folding; the recall run's MEDIUM).
+    // The doubled form delivers the literal backslash-u to javac,
+    // which folds it per JLS 3.3 — the real coverage the cell claims.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
-        "\u0073ealed interface U1 permits V {}");
+        "\\u0073ealed interface U1 permits V {}");
     assertTrue(facts.types().get(0).sealed());
   }
 
