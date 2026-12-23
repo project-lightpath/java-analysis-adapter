@@ -171,9 +171,21 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * AWARE: a folded apostrophe in a STRING and a folded quote in a
    * CHAR are LEGAL (the kinds own terminators alone break the
    * literal); TEXT BLOCKS break on none of the four terminator
-   * values. The remaining fail-closed direction: an escape in CODE
-   * or COMMENT position (outside literals) still declines — the
-   * grammar-reshaping class (the R15-1 receipt core).
+   * values.
+   * <p>THE ROUND-21 B3 FOLD (thread 5028898969, the owner's
+   * OPTION-A ruling): the remaining CODE/COMMENT-position decline
+   * is no longer RAW-TEXT — this sentinel is now the GATE of the
+   * {@link UnicodeEscapeStructureConsult} (parse-only javac, both
+   * views): the row declines only on a STRUCTURAL-SYMMETRIC
+   * raw-vs-folded annotation disagreement (either direction) or an
+   * ERRORED parse (the R3 fail-closed rule — a parse with ERROR
+   * diagnostics keeps this text-layer verdict; recovered names are
+   * never promoted). The grammar-neutral escape class (a comment
+   * escape beside live annotations) UN-DECLINES — the R15-1 receipt
+   * is RETIRED for those shapes (cells 6q-g/6q-j/6q-n); the wrapper
+   * family keeps its declines through the disagreement (6r-6y) and
+   * the lookalike/terminator classes through the R3 gate (6z, 6q-m
+   * — their folded parses are javac-error shapes by construction).
    */
   private static final Pattern UNICODE_ESCAPE =
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");

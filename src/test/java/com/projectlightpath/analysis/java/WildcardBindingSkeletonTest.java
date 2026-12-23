@@ -202,6 +202,62 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The B3 un-decline discriminator at the seam (round-21, thread
+   * 5028898969): the trust is NOT the empty list (the consult
+   * un-declined the row — a NULL is the nested-wrapper canonical
+   * fallback, also un-declined) and the evidence carries NO unicode
+   * reason. The grammar-neutral escape class (cells 6q-g/6q-j/6q-n)
+   * must satisfy BOTH — never the R15-1 decline.
+   */
+  private void escapedTrustUnDeclinesAtSeam(Path fixtureRoot, boolean classRow)
+      throws IOException {
+    Path repository = fixtureRoot.getParent().getParent();
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("k316-seam")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-316-seam")
+        .javaRelease(21)
+        .repositoryRoot(repository)
+        .applicationClasses(repository.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", fixtureRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        classRow
+            ? AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE
+            : AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE,
+        "Path");
+    String rawBlock = classRow
+        ? file.source().substring(0,
+            Math.min(file.typeDeclarationStart(), file.source().length()))
+        : file.source();
+    List<String> trusted = AnnotationSurfaceWildcard.ladderTrustedArguments(
+        row, scanner, file, "demo.Usage", rawBlock, null);
+    assertNotEquals(List.of(), trusted,
+        "the trust is not the empty list — the grammar-neutral"
+            + " escape un-declines (a null is the nested-wrapper"
+            + " canonical fallback, also un-declined)");
+    assertFalse(
+        AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
+            row, scanner, file, "demo.Usage", rawBlock,
+            "demo.Usage", null)
+            .indexDiagnostics()
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the ladder's ambiguity evidence carries NO unicode reason —"
+            + " the R15-1 receipt is retired for the grammar-neutral"
+            + " escape class");
+  }
+
+  /**
    * The javacRouteAbstentionDiagnostics payload on one callee's route
    * facts ("" when absent) — the T-1 reason channel.
    */
@@ -1291,26 +1347,19 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-g (pin, REWRITTEN by the fresh-eyes F3/F1 fold): a
-   * LEGAL comment escape in the CLASS-HEADER region of an
-   * EXPLICITLY-IMPORTED row. The F1 fold hoisted the comment-aware
-   * sentinel ABOVE the verdict gate: the canonical occurrence scan
-   * ran on the stripped view and cannot be trusted when the
-   * comment-aware view carries an escape (the comment-activated
-   * wrapper's argument re-mints through the fallback — the bot's
-   * exact fixture), so the decline is now VALUE-CHANGING on BOTH
-   * provenances (the R10-1 value-equivalence receipt is RETIRED
-   * for the escape class). Fail-closed AND visible: the row
-   * declines, the seam evidence carries the unicode reason —
-   * never a silent route loss, never an untrusted value minted.
-   * RESIDUAL (receipted, #264 follow-up): a comment escape in the
-   * METHOD-BLOCK region is invisible to the method consult (the
-   * method annotation block stays comment-stripped; the raw
-   * threading needs offset plumbing) — that shape is not pinned
-   * here.
+   * Cell 6q-g (REWRITTEN by the round-21 B3 fold, thread 5028898969
+   * — the owner's OPTION-A ruling): a LEGAL comment escape in the
+   * CLASS-HEADER region of an EXPLICITLY-IMPORTED row. The B3
+   * consult re-adjudicates the sentinel's decline against javac's
+   * own parse in BOTH views: the folded translation and the
+   * raw-neutralized parse carry IDENTICAL annotation structure (the
+   * © folds inside a comment — grammar-neutral), so the row
+   * UN-DECLINES and mints normally. The R15-1 receipt is RETIRED
+   * for this shape: the decline was the raw-text sentinel's
+   * over-reach, never a real translation disagreement.
    */
   @Test
-  void legalCommentEscapeOnExplicitRowDeclinesVisibly()
+  void legalCommentEscapeOnExplicitRowMints()
       throws IOException {
     Path root = root("comment-escape-explicit-row");
     write(root, "demo/Usage.java",
@@ -1322,13 +1371,12 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the legal class-header comment escape declines the row on"
-            + " the explicit lane too — the canonical scan is"
-            + " untrustworthy whenever the comment-aware view"
-            + " carries an escape (the R15-1 over-decline receipt"
-            + " extended; never an untrusted value minted)");
-    escapedTrustDeclinesAtSeam(root, true);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "no marker on the un-declined row — the R15-1 receipt is"
+            + " retired for the grammar-neutral escape class; facts: "
+            + routes(facts, CALLEE));
+    escapedTrustUnDeclinesAtSeam(root, true);
   }
 
   /**
@@ -1431,18 +1479,19 @@ final class WildcardBindingSkeletonTest {
 
 
   /**
-   * Cell 6q-n (RED, thread 5023740787 — the explicit-lane comment
-   * escape): a unicode escape in a COMMENT inside the method's
-   * annotation block, under an EXPLICIT single-type import — the
-   * sentinel declines the trusted arguments, methodPathsAllowed
-   * rejects the empty method paths, and the early return DROPPED
-   * the methodSlot abstention: the route vanished with NO marker
-   * (the silent-skip defect class). The declined branch now keeps
-   * the row with the empty-path placeholder and the unicode
-   * abstention rides.
+   * Cell 6q-n (REWRITTEN by the round-21 B3 fold, thread 5023740787
+   * + 5028898969 — the explicit-lane comment escape): a unicode
+   * escape in a COMMENT inside the method's annotation block, under
+   * an EXPLICIT single-type import. The consult shows NO structural
+   * disagreement (the é folds inside a comment — grammar-neutral),
+   * so the row UN-DECLINES and the method value mints /api/x with
+   * NO marker and NO placeholder. The 5023740787 placeholder pin
+   * MIGRATES to 6q-m and the designed
+   * {@code foldedNewlineCommentAfterMethodAnnotationsDeclinesWithMarker}
+   * cell — the two declines that survive the B3 predicate.
    */
   @Test
-  void explicitImportCommentEscapeKeepsAbstention() throws IOException {
+  void explicitImportCommentEscapeMints() throws IOException {
     Path root = root("explicit-comment-escape-marker");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -1453,15 +1502,12 @@ final class WildcardBindingSkeletonTest {
         + "  @GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertFalse(routes(facts, CALLEE).isEmpty(),
-        "the declined method route EXISTS — the empty-path"
-            + " placeholder row carries the abstention, never a"
-            + " silent disappearance");
-    assertTrue(routeDiagnostics(facts, CALLEE)
-            .contains("unicode_escaped_annotation_head:Path"),
-        "the comment-escape decline rides the unicode reason to"
-            + " the row (the marker the early return used to"
-            + " drop)");
+    assertRoutePaths(facts, CALLEE, List.of("/api/x"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "no marker — the grammar-neutral comment escape un-declines"
+            + " (the R15-1 receipt retired for the shape); facts: "
+            + routes(facts, CALLEE));
+    escapedTrustUnDeclinesAtSeam(root, false);
   }
 
   /**
@@ -1489,20 +1535,75 @@ final class WildcardBindingSkeletonTest {
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     declinedRowKeepsMarker(facts);
+    // The round-21 B3 fold: the 5023740787 placeholder pin MIGRATES
+    // here (6q-n un-declines) — the terminator-arm decline must ride
+    // the unicode reason explicitly, and the consult's R3 gate
+    // CONFIRMS it (the folded parse is the javac-error shape: the
+    // literal breaks at the folded quote).
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the terminator-arm decline rides the unicode reason to the"
+            + " row — the 5023740787 pin's surviving anchor");
     escapedTrustDeclinesAtSeam(root, false);
   }
 
   /**
-   * Cell 6q-j (pin, the OCR round-17 evidence-interplay fold): a
-   * VISIBLE wrapper (nested) BESIDE a comment escape, under an
-   * EXPLICIT import — the trust ladder's hoisted sentinel declines
-   * the value via the escape regardless of the wrapper, so the
-   * evidence must carry the UNICODE reason (not the nested reason,
-   * and not the R10-1-gated NONE): the decline's cause and its
-   * visibility must match.
+   * Cell 6q-s (RED, the round-21 B3 DESIGNED PIN — the preflight's
+   * verified placeholder-path shape, thread 5028898969): the escape
+   * line AFTER the method's annotations — {@code @GET @Path("/x")}
+   * then a line comment whose {@code \u000a} folds to a newline.
+   * Javac ends the comment at the translated newline, so the folded
+   * parse goes LIVE on {@code @WrapPath(} and swallows the method
+   * header — a STRUCTURAL disagreement the raw view cannot see (the
+   * comment stays a comment, the method parses normally). The
+   * consult declines; the row keeps the empty-path placeholder with
+   * the unicode marker (the 5023740787 discipline's new anchor
+   * beside 6q-m).
    */
   @Test
-  void explicitRowWithWrapperAndCommentEscapeCarriesUnicodeReason()
+  void foldedNewlineCommentAfterMethodAnnotationsDeclinesWithMarker()
+      throws IOException {
+    Path root = root("comment-newline-after-annotations");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.GET;\n"
+        + "@Path(\"/api\") public class Usage {\n"
+        + "  @GET\n"
+        + "  @Path(\"/x\")\n"
+        + "  // \\u000a @WrapPath(\n"
+        + "  public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the declined method row EXISTS — the empty-path placeholder"
+            + " carries the abstention, never a silent disappearance");
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the structural disagreement rides the unicode reason to the"
+            + " row — the designed pin's placeholder path");
+    escapedTrustDeclinesAtSeam(root);
+  }
+
+  /**
+   * Cell 6q-j (REWRITTEN by the round-21 B3 fold, thread 5028898969):
+   * a VISIBLE wrapper (nested) BESIDE a comment escape, under an
+   * EXPLICIT import. The consult's raw-vs-folded comparison shows
+   * NO annotation disagreement (the wrapper is raw-visible, the ©
+   * folds inside a comment — grammar-neutral), so the class row
+   * UN-DECLINES and the evidence carries NO unicode reason — the
+   * R15-1 receipt is retired for the shape. The un-declined row now
+   * behaves EXACTLY like its non-escaped twin (cell 6o's fixture):
+   * the class value channel carries BOTH the canonical /api and the
+   * wrapper's nested /leak — the canonical-channel VALUE-nested
+   * leak, the RESIDUAL_PINNED boundary (AnnotationSurfaceRegistry's
+   * adapter 2, ledger entry 10: occurrences carry no positions; the
+   * exclusion is the raw-slicing redesign's charter, NOT the escape
+   * predicate's). B3's goal is translation-state-independence: the
+   * escape no longer changes the verdict; the leak predates it.
+   */
+  @Test
+  void explicitRowWithWrapperAndCommentEscapeMintsClassPath()
       throws IOException {
     Path root = root("explicit-wrapper-comment-escape");
     write(root, "demo/WrapPath.java",
@@ -1521,12 +1622,14 @@ final class WildcardBindingSkeletonTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty()
-            || routes(facts, CALLEE).stream()
-                .noneMatch(route -> route.selectionCriteria()
-                    .pathTemplate().contains("leak")),
-        "the visible wrapper's /leak never mints");
-    escapedTrustDeclinesAtSeam(root);
+    // The non-escaped twin's observable (cell 6o's shape): the
+    // canonical class value carries /api AND the residual /leak.
+    assertRoutePaths(facts, CALLEE, List.of("/api/items", "/leak/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "no unicode marker — the grammar-neutral comment escape"
+            + " un-declines, matching the non-escaped twin; facts: "
+            + routes(facts, CALLEE));
+    escapedTrustUnDeclinesAtSeam(root, false);
   }
 
   /**

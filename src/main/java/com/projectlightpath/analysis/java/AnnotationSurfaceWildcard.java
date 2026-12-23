@@ -115,8 +115,14 @@ final class AnnotationSurfaceWildcard {
     // check below keeps its post-verdict position (its canonical
     // fallback is value-equivalent — the wrapper value is masked
     // from the canonical scan, cell 6o's pin).
-    if (SourceMetadataScannerTextLayer09
-        .containsUnicodeEscapedAnnotationHead(rawBlock)) {
+    // The round-21 B3 fold (thread 5028898969, the owner's OPTION-A
+    // ruling): the decline is no longer the raw-text sentinel alone —
+    // the consult (UnicodeEscapeStructureConsult) re-adjudicates it
+    // against javac's own parse in BOTH views (raw-neutralized and
+    // folded): only a STRUCTURAL-SYMMETRIC annotation disagreement
+    // (or an errored parse, R3 fail-closed) declines; the
+    // grammar-neutral escape class un-declines (cells 6q-g/6q-j/6q-n).
+    if (UnicodeEscapeStructureConsult.declinesAtSeam(file, rawBlock)) {
       return List.of();
     }
     // The fresh-eyes 6q-i fold: the in-literal second view is ALSO
@@ -273,8 +279,8 @@ final class AnnotationSurfaceWildcard {
         .simpleOccurrenceNestedInWrapperValue(
             rawBlock, row.simpleName(),
             AnnotationSurfaceRegistry.canonicalSet(row));
-    boolean blockEscaped = SourceMetadataScannerTextLayer09
-        .containsUnicodeEscapedAnnotationHead(rawBlock);
+    boolean blockEscaped = UnicodeEscapeStructureConsult
+        .declinesAtSeam(file, rawBlock);
     // The round-18 R18-4 fold (thread 5020841224): the evidence's
     // escaped computation mirrors the TRUST's hoisted order — the
     // sentinel and the in-literal view fire BEFORE the nested
@@ -282,6 +288,10 @@ final class AnnotationSurfaceWildcard {
     // declined via the ESCAPE carries the unicode reason here
     // (the decline's actual cause), never a divergent nested
     // reason; the nested-only branch (no escape) is unchanged.
+    // The round-21 B3 fold: blockEscaped rides the CONSULT (the
+    // same predicate ladderTrustedArguments gates on — the two
+    // seams agree by construction); the grammar-neutral escape
+    // class un-declines and carries NO unicode reason.
     boolean escaped = blockEscaped
         || inLiteralEscapeInRowValues(row, file, rawBlock);
     if (escaped) {

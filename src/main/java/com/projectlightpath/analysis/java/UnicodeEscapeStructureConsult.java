@@ -1,0 +1,333 @@
+package com.projectlightpath.analysis.java;
+
+import com.sun.source.tree.AnnotationTree;
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePathScanner;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.util.List;
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
+
+/**
+ * The round-21 B3 consult (thread 5028898969, PR #367 round 21 — the
+ * owner's OPTION-A ruling, 2026-12-23): a {@code JavacTask.parse()}
+ * annotation-structure consult OWNED by the annotation-surface
+ * family, consumed by the three escape seams ({@code
+ * AnnotationSurfaceWildcard.ladderTrustedArguments}, {@code
+ * ladderAmbiguityEvidence}, and the class-prefix caller at {@code
+ * FrameworkRouteValues} whose raw block is the whole file prefix).
+ *
+ * <p>THE PREDICATE (the spike-2 + preflight consensus):
+ * STRUCTURAL-SYMMETRIC — the row declines only when the RAW parse
+ * (every javac-ELIGIBLE Unicode escape neutralized, JLS 3.3
+ * translation disabled) and the FOLDED parse (javac's own escape
+ * translation) disagree in ANY annotation structure — a head
+ * appears, nesting changes, a literal breaks — EITHER DIRECTION.
+ * Presence alone cannot reproduce the wrapper family's declines
+ * (6r/6s: the wrapper is raw-visible but the argument-list open is
+ * raw-invisible); the disagreement can.
+ *
+ * <p>THE R3 FAIL-CLOSED RULE: a parse with ERROR diagnostics keeps
+ * the TEXT-LAYER verdict (the decline) — recovered names from an
+ * errored parse are never promoted. This is what preserves 6z (the
+ * double-backslash lookalike: BOTH views are the same javac-illegal
+ * source, both error) and 6q-m (the terminator arm: the folded
+ * literal breaks, the folded parse errors) — their declines ride the
+ * R3 gate, not the structural comparison.
+ *
+ * <p>MECHANISM (the spike receipts, honored):
+ * <ul>
+ * <li>PARSE-ONLY, never {@code task.analyze()} (the AGENTS
+ *     parser-selection gate — javac's own parse is the translation
+ *     authority; any hand-written layer between raw text and the
+ *     post-translation answer is bug surface).</li>
+ * <li>the {@code <error>} IDENTIFIER-tree filter: error-carrying
+ *     parses produce error sentinels; annotation entries named
+ *     {@code <error>} are dropped from the signature (belt and
+ *     braces under R3 — never promote a recovered name).</li>
+ * <li>the WRAPPER-NAMING discipline (the item-6 phantom lesson): the
+ *     in-memory unit is named after the SOURCE FILE the text came
+ *     from (never a fixed name — error recovery synthesizes a class
+ *     from the file name), and ONE name serves BOTH parses so the
+ *     phantom cannot leak asymmetrically.</li>
+ * <li>the manual ODD-RUN parity scan in {@code neutralize}: a naive
+ *     regex would match even backslash runs and silently invert 6z
+ *     (an escaped backslash plus the characters {@code u0040} is
+ *     never an escape; doubling its final backslash is what
+ *     disables translation while keeping the source length class
+ *     legal in the literal/comment positions).</li>
+ * <li>{@code TreePathScanner}, never {@code TreePath.getPath} (the
+ *     NPE risk on recovered trees).</li>
+ * </ul>
+ *
+ * <p>SCOPE: the consult parses the WHOLE compilation unit (the
+ * preflight mechanism that produced the empirical 14-cell table —
+ * the fragment wrap of the feasibility spike is unnecessary when the
+ * seams already hold the {@code SourceFile}; the block's role is the
+ * GATE, the file's the comparison). Offsets therefore need no
+ * wrapper-prefix shift. The comparison covers CLASS and METHOD
+ * annotations (the preflight's surface); the block-level sentinel
+ * ({@code containsUnicodeEscapedAnnotationHead}) stays the GATE, so
+ * the consult runs ONLY on escape-carrying blocks — rare by
+ * construction, no hot-path concern. {@code
+ * inLiteralEscapeInRowValues} is deliberately OUT of scope (the
+ * value-vs-structure discriminator, cell 6q-i: values may differ
+ * while annotation structure is identical — keep).
+ *
+ * <p>FAIL-CLOSED: a parse that THROWS (IOException, RuntimeException
+ * — javac's recovery can throw on pathological input, the
+ * AdvisoryJavacPartitioner containment discipline — StackOverflowError
+ * only, the round-21 C1 convention; other Errors escape per the
+ * JavacSourceSymbolIndex receipt) declines the row.
+ */
+final class UnicodeEscapeStructureConsult {
+
+  /**
+   * The B3 seam predicate: TRUE when the block's escape sentinel has
+   * fired AND the raw-vs-folded structural consult confirms the
+   * decline. FALSE un-declines the row (the grammar-neutral escape
+   * class: cells 6q-g/6q-j/6q-n — the R15-1 receipt retired for
+   * those shapes).
+   */
+  static boolean declinesAtSeam(
+      SourceMetadataScannerState.SourceFile file, String rawBlock) {
+    // The GATE stays the block-level sentinel (the B1 lookalike and
+    // B2 kind-aware terminator arms unchanged — 6z and 6q-m keep
+    // their declines through them, the consult's R3 gate confirming:
+    // their folded parses are javac-error shapes by construction).
+    if (!SourceMetadataScannerTextLayer09
+        .containsUnicodeEscapedAnnotationHead(rawBlock)) {
+      return false;
+    }
+    String unitName = unitNameOf(file);
+    ParseView folded = parse(file.source(), unitName);
+    ParseView raw = parse(neutralize(file.source()), unitName);
+    // R3 fail-closed: a THREW or ERROR-diagnostic parse keeps the
+    // text-layer verdict (the decline); never promote recovered
+    // names. The structural comparison only runs over TWO CLEAN
+    // parses — the symmetric disagreement (either direction).
+    return raw.threw || folded.threw
+        || raw.hasErrors || folded.hasErrors
+        || !raw.structure.equals(folded.structure);
+  }
+
+  // ------------------------------------------------------------------
+  // The raw view
+  // ------------------------------------------------------------------
+
+  /**
+   * Neutralizes every javac-ELIGIBLE Unicode escape (JLS 3.3: the
+   * escape's own backslash ends an ODD-length backslash run and is
+   * followed by {@code u+} and four hex digits) by doubling that
+   * final backslash — the manual ODD-RUN scan, never a regex (a
+   * naive {@code \\u+[0-9a-f]{4}} match fires on even runs too and
+   * silently inverts 6z). Lookalikes (even-length runs) are
+   * untouched, so raw == folded there; a doubled backslash in a
+   * literal or comment is legal Java, so the raw view's GRAMMAR
+   * stays intact for exactly the shapes the folded view reads.
+   */
+  static String neutralize(String source) {
+    if (source == null) {
+      return "";
+    }
+    StringBuilder sb = new StringBuilder(source.length() + 16);
+    int i = 0;
+    int n = source.length();
+    while (i < n) {
+      if (source.charAt(i) == '\\') {
+        int runStart = i;
+        while (i < n && source.charAt(i) == '\\') {
+          i++;
+        }
+        int runLen = i - runStart;
+        int u = i;
+        while (u < n && source.charAt(u) == 'u') {
+          u++;
+        }
+        boolean fourHex = u - i >= 1 && u + 4 <= n
+            && isHex(source.charAt(u)) && isHex(source.charAt(u + 1))
+            && isHex(source.charAt(u + 2)) && isHex(source.charAt(u + 3));
+        if (fourHex && (runLen & 1) == 1) {
+          // Eligible escape: double its final backslash — javac then
+          // reads an ESCAPED BACKSLASH plus the literal characters,
+          // never translating the escape.
+          sb.append(source, runStart, i - 1).append("\\\\");
+        } else {
+          sb.append(source, runStart, i);
+        }
+      } else {
+        sb.append(source.charAt(i));
+        i++;
+      }
+    }
+    return sb.toString();
+  }
+
+  private static boolean isHex(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+        || (c >= 'A' && c <= 'F');
+  }
+
+  // ------------------------------------------------------------------
+  // The parse view
+  // ------------------------------------------------------------------
+
+  /** One parse attempt: the annotation-structure signature + health. */
+  private static final class ParseView {
+    String structure = "";
+    boolean threw;
+    boolean hasErrors;
+  }
+
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private static ParseView parse(String source, String unitName) {
+    ParseView out = new ParseView();
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    DiagnosticCollector<JavaFileObject> collector =
+        new DiagnosticCollector<>();
+    StringBuilder struct = new StringBuilder();
+    try {
+      JavacTask task = (JavacTask) compiler.getTask(
+          null, null, collector,
+          List.of("-proc:none", "-encoding", "UTF-8"), null,
+          List.of(new MemSource(source, unitName)));
+      // PARSE-ONLY — never task.analyze() (the AGENTS gate).
+      for (CompilationUnitTree cut : task.parse()) {
+        // TreePathScanner, never TreePath.getPath (the NPE risk on
+        // recovered trees — the spike receipt).
+        new TreePathScanner<Void, Void>() {
+          @Override
+          public Void visitClass(ClassTree node, Void unused) {
+            struct.append("class ").append(node.getSimpleName()).append('[');
+            render(node.getModifiers().getAnnotations(), struct);
+            struct.append(']');
+            return super.visitClass(node, unused);
+          }
+
+          @Override
+          public Void visitMethod(MethodTree node, Void unused) {
+            struct.append("method ").append(node.getName()).append('[');
+            render(node.getModifiers().getAnnotations(), struct);
+            struct.append(']');
+            return super.visitMethod(node, unused);
+          }
+        }.scan(cut, null);
+      }
+    } catch (IOException
+        | URISyntaxException
+        | RuntimeException
+        | StackOverflowError parseFailure) {
+      // Fail-closed: a throwing parse declines the row (the
+      // PermitsAstIndex.parse containment discipline; the round-21
+      // C1 fold scopes the Error catch to StackOverflowError ONLY).
+      // URISyntaxException rides here from the MemSource constructor
+      // (unreachable — the sanitized identifier name — but checked);
+      // the containment discipline is the same either way.
+      out.threw = true;
+    }
+    for (Diagnostic<? extends JavaFileObject> d
+        : collector.getDiagnostics()) {
+      if (d.getKind() == Diagnostic.Kind.ERROR) {
+        out.hasErrors = true;
+        break;
+      }
+    }
+    out.structure = struct.toString();
+    return out;
+  }
+
+  /**
+   * Renders one declaration's annotations as
+   * {@code @Type(argCount)} pairs — the STRUCTURAL signature: heads
+   * and nesting arity, never the VALUES (the value-vs-structure
+   * discriminator, cell 6q-i). The {@code <error>} filter: an
+   * error-carrying parse produces error-sentinel annotation trees —
+   * never promoted into the signature.
+   */
+  private static void render(
+      Iterable<? extends AnnotationTree> annotations, StringBuilder out) {
+    for (AnnotationTree a : annotations) {
+      String type = String.valueOf(a.getAnnotationType());
+      if ("<error>".equals(type)) {
+        continue;
+      }
+      out.append('@').append(type)
+          .append('(').append(a.getArguments().size()).append(')');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // The in-memory unit
+  // ------------------------------------------------------------------
+
+  /**
+   * The unit name — the SOURCE FILE's name, never a fixed name (the
+   * item-6 phantom lesson: javac's error recovery synthesizes a class
+   * from the file name; one name serves BOTH parses so the phantom
+   * stays symmetric). Sanitized to identifier characters; the
+   * fallbacks keep the name deterministic when the path is absent.
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private static String unitNameOf(SourceMetadataScannerState.SourceFile file) {
+    String candidate = null;
+    try {
+      if (file.path() != null
+          && file.path().getFileName() != null) {
+        candidate = file.path().getFileName().toString();
+      }
+    } catch (RuntimeException ignored) {
+      // The reviewed suppression (the parse() twin's convention): a
+      // pathological Path NEVER breaks the consult — fall through to
+      // the type-name fallback (deterministic either way; the row
+      // declines fail-closed through the same consult either way).
+    }
+    if (candidate == null || candidate.isEmpty()) {
+      candidate = file.simpleTypeName();
+    }
+    if (candidate == null || candidate.isEmpty()) {
+      return "SyntheticUnit";
+    }
+    if (candidate.endsWith(".java")) {
+      candidate = candidate.substring(0, candidate.length() - 5);
+    }
+    StringBuilder name = new StringBuilder(candidate.length());
+    for (char c : candidate.toCharArray()) {
+      name.append(Character.isJavaIdentifierPart(c) ? c : '_');
+    }
+    return name.length() == 0 ? "SyntheticUnit" : name.toString();
+  }
+
+  /** The in-memory source unit (the PermitsAstIndex G3 pattern). */
+  private static final class MemSource extends SimpleJavaFileObject {
+    private final String source;
+
+    MemSource(String source, String unitName) throws URISyntaxException {
+      // The multi-arg URI constructor (the G3 fold): escapes the path
+      // segment by construction — file names with spaces or '%' never
+      // degrade the parse (URI.create would throw).
+      super(new java.net.URI("mem", null, "/" + unitName + ".java",
+          null), Kind.SOURCE);
+      this.source = source;
+    }
+
+    @Override
+    public String getCharContent(boolean ignoreEncodingErrors) {
+      return source;
+    }
+
+    @Override
+    public boolean isNameCompatible(String simpleName, Kind kind) {
+      return true;
+    }
+  }
+
+  private UnicodeEscapeStructureConsult() {}
+}
