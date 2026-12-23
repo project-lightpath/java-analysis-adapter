@@ -462,6 +462,20 @@ final class MintArbitrationInterfaces {
         return java.util.Optional.empty();
       }
     }
+    return topLevelRelativeMatch(scanner, holderFile, spelling);
+  }
+
+  /**
+   * The top-level-suffix match (the pre-k422 form, the k412 path):
+   * each declaration's rendering join-normalized and
+   * package-stripped against the spelling. (PMD-forced extraction:
+   * the lexical-scope walk pushed the parent method over the
+   * CognitiveComplexity threshold — behavior identical, receipted in
+   * the commit message per the AGENTS placement rule.)
+   */
+  private static java.util.Optional<String> topLevelRelativeMatch(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile, String spelling) {
     String prefix = holderFile.packageName().isBlank()
         ? "" : holderFile.packageName() + ".";
     for (SourceMetadataScannerState.TypeInfo type
