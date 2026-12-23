@@ -579,3 +579,31 @@ repos (the frameworkBindingMetadata contract and the reachability
 composition output) is fixed and unchanged; VPE #38 consumes the existing
 output. If the EVIDENCE run surfaces a contract-level gap (a fact shape
 the loader rejects), that is the escalation trigger.
+
+## Capture rebuild postscript (#308, 2026-12-22)
+
+The capture harness was REBUILT from the closed PR #315 tree as the six
+stacked slices of #308 (sub-issues #371–#376; plans
+`docs/plans/PLAN-371.md` … `PLAN-376.md`, resolution record
+`docs/resolutions/RESOLUTION-308.md`). Contract status against this
+plan's decisions:
+
+- UNCHANGED: the envelope contract (D2) — the bare
+  `{schemaVersion: "0.1.0", candidates, resolvedBindings}` output file,
+  loader-primary key spellings, wrong-value wholesale rejection,
+  output-file-only-on-success. S6's `h12EnvelopeRoundTripsThroughTheContextLoader`
+  proves the rebuilt writer satisfies the adapter-side
+  `AnalysisContextLoader` without adapter changes.
+- MOVED: the harness now lives at `tools/capture/` (six Java-8,
+  default-package, reflection-only files) instead of the #315 tree's
+  single-file layout; the stub mini-container and lane machinery live
+  under `src/test/resources/capture/stubs/` +
+  `CaptureLaneSupport` (S1, #371).
+- RECEIPTED DEVIATIONS from the #315 corpus (per slice plan, not
+  re-litigated here): the real NullBean FQN, the non-creating
+  cache-read product evidence (never `getBean`), merged-definition
+  reads, the partial-observation guard's abstract exclusion and
+  product-class producer keying, and the h89 singleton-cache-sentinel
+  correction.
+- RESIDUALS: every owner-tracked residual of the rebuild is gathered in
+  RESOLUTION-308's consolidated ledger (#385–#391, #287, #297, #374).
