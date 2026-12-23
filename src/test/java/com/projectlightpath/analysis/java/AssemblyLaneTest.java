@@ -43,19 +43,12 @@ class AssemblyLaneTest {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   /** The six harness files (the landed S5 surface, d8668ee2). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
-  /** One capture's outcome: the RAW envelope file bytes (what the
-   *  harness wrote — embedded into context documents VERBATIM, so the
-   *  strict loader MAPPER faces the writer's bytes, never a test-side
-   *  re-serialization) and the parsed envelope for expected-side
-   *  assertions. */
+  // The recall-run dedup: the shared list (the five
+  // private copies could drift when a seventh harness
+  // file lands — AGENTS: every HARNESS-listing lane
+  // carries ALL SIX; one constant, one edit).
+  private static final List<Path> HARNESS =
+      CaptureLaneSupport.HARNESS_SOURCES;
   private record Captured(String raw, JsonNode envelope) {}
 
   private static CaptureLaneSupport.Fixture harnessFixture() {

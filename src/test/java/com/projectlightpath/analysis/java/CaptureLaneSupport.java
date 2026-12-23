@@ -48,6 +48,24 @@ final class CaptureLaneSupport {
    *  target/test-classes tree (AGENTS #231 stale-fixture lesson). */
   private static final Path STUB_ROOT = Path.of("src/test/resources/capture/stubs");
 
+  /**
+   * The SIX capture-harness sources (AGENTS: every HARNESS-listing
+   * lane must carry ALL SIX — an empty-classpath compile fails any
+   * missing file; the mechanical enforcement). THE SHARED CONSTANT
+   * (the recall-run dedup): five lanes carried this list as private
+   * copies in lockstep — a seventh harness file would have needed
+   * five synchronized edits. One constant, one edit. Read from the
+   * SOURCE tree (the #231 stale-fixture lesson).
+   */
+  static final List<Path> HARNESS_SOURCES = List.of(
+      Path.of("tools/capture/CaptureMain.java"),
+      Path.of("tools/capture/ContainerSurface.java"),
+      Path.of("tools/capture/CandidateScanner.java"),
+      Path.of("tools/capture/BindingScanner.java"),
+      Path.of("tools/capture/GenericQualifierMatcher.java"),
+      Path.of("tools/capture/FactoryProductRules.java"));
+
+
   private CaptureLaneSupport() {}
 
   /** One cell's fixture: stub set, app sources, bean registrations. */

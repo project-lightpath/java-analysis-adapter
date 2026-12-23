@@ -38,13 +38,12 @@ class FactoryProductLaneTest {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   /** The six harness files (S5 widens the S3/S4 five, issue #375). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
+  // The recall-run dedup: the shared list (the five
+  // private copies could drift when a seventh harness
+  // file lands — AGENTS: every HARNESS-listing lane
+  // carries ALL SIX; one constant, one edit).
+  private static final List<Path> HARNESS =
+      CaptureLaneSupport.HARNESS_SOURCES;
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()

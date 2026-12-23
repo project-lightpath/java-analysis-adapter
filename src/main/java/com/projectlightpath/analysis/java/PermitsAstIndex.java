@@ -231,8 +231,19 @@ final class PermitsAstIndex {
     // receipts), and a quote inside a comment never opens a bogus
     // literal span (the ordering probe). Both transforms preserve
     // offsets, so all positions stay valid against the raw source.
-    String masked =
-        JavaSourceText.maskStringLiterals(JavaSourceText.stripComments(source));
+    // The recall-run escape-awareness fold: a line-terminator unicode
+    // escape (backslash-u-000a / -000d) inside a // comment ends it for JAVAC (JLS 3.3 translates
+    // before comment recognition — the text after the fold is REAL
+    // code), but the raw-view comment stripper blanks it as comment
+    // interior, so the window could run past the real body-opening
+    // brace (a body parse error becoming a header error — the same
+    // false-attribution direction r5019256419 closed). The fold is
+    // LENGTH-PRESERVING (the terminator + padding spaces), applied
+    // under the manual odd-run parity scan (a naive regex matches
+    // even runs and inverts the lookalikes — the neutralize
+    // discipline), so all offsets stay valid.
+    String masked = JavaSourceText.maskStringLiterals(
+        JavaSourceText.stripComments(foldLineTerminatorEscapes(source)));
     new TreePathScanner<Void, Void>() {
       @Override
       public Void visitClass(ClassTree node, Void unused) {
@@ -327,14 +338,28 @@ final class PermitsAstIndex {
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
     Tree name = cleanNameTree(t);
-    if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
+    if (name instanceof IdentifierTree id && !id.getName().isEmpty()
+        // The recall-run fail-closed guard: javac recovery produces
+        // IDENTIFIER trees named "<error>" — never validated as a
+        // clean supertype naming (the permitsEntry sentinel rule).
+        && !"<error>".contentEquals(id.getName())) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
           spans.start(t), spans.end(t), true);
     }
-    if (name instanceof MemberSelectTree memberSelect) {
+    if (name instanceof MemberSelectTree memberSelect
+        // The recall-run fail-closed guards (mirroring permitsEntry's
+        // malformed arm): a recovered `extends p.` (an EMPTY-identifier
+        // member select) must not mint the raw spelling "p." as an
+        // extractable name, and a recovered {@code <error>} sentinel
+        // (qualifier or identifier) is never validated as a clean
+        // supertype naming — the over-ACCEPT direction the permits
+        // side closes.
+        && !memberSelect.getIdentifier().isEmpty()
+        && !"<error>".contentEquals(memberSelect.getIdentifier())) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
-      if (qualifier != null) {
+      if (qualifier != null && !qualifier.isEmpty()
+          && !"<error>".contentEquals(qualifier)) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
             spans.start(t), spans.end(t), true);
@@ -560,17 +585,81 @@ final class PermitsAstIndex {
    * header-termination failure, never a body error (body errors sit
    * strictly after it).
    */
+  /**
+   * Folds every javac-ELIGIBLE {\u000a}/{\u000d} escape to a real
+   * line terminator plus padding spaces (LENGTH-PRESERVING — the six
+   * escape characters become one terminator char + five spaces, so
+   * every downstream offset stays valid against the raw source), the
+   * manual ODD-RUN parity scan (an even-length backslash run is the
+   * lookalike class — never folded; a naive regex inverts it, the
+   * neutralize discipline). JLS 3.3 translates these escapes BEFORE
+   * comment recognition, so the comment stripper must see the
+   * terminator to end the comment where javac ends it — the
+   * recall-run escape-awareness fold on the masked-source chain.
+   */
+  static String foldLineTerminatorEscapes(String source) {
+    if (source == null || source.indexOf('\\') < 0) {
+      return source == null ? "" : source;
+    }
+    StringBuilder sb = new StringBuilder(source.length() + 16);
+    int i = 0;
+    int n = source.length();
+    while (i < n) {
+      if (source.charAt(i) == '\\') {
+        int runStart = i;
+        while (i < n && source.charAt(i) == '\\') {
+          i++;
+        }
+        int runLen = i - runStart;
+        int u = i;
+        while (u < n && source.charAt(u) == 'u') {
+          u++;
+        }
+        boolean fourHex = u - i >= 1 && u + 4 <= n && isHex(source.charAt(u))
+            && isHex(source.charAt(u + 1)) && isHex(source.charAt(u + 2))
+            && isHex(source.charAt(u + 3));
+        if (fourHex && (runLen & 1) == 1
+            && (isLineTerminatorHex(source, u))) {
+          char terminator = source.charAt(u + 3) == 'a' ? '\n' : '\r';
+          sb.append(source, runStart, i - 1).append(terminator)
+              .append("     ");
+          i = u + 4;
+        } else {
+          sb.append(source, runStart, i);
+        }
+      } else {
+        sb.append(source.charAt(i));
+        i++;
+      }
+    }
+    return sb.toString();
+  }
+
+  private static boolean isLineTerminatorHex(String source, int hexStart) {
+    return source.charAt(hexStart) == '0' && source.charAt(hexStart + 1) == '0'
+        && (source.charAt(hexStart + 2) == '0' || source.charAt(hexStart + 2) == 'd')
+        && (source.charAt(hexStart + 3) == 'a' || source.charAt(hexStart + 3) == 'd')
+        && source.charAt(hexStart + 2) != source.charAt(hexStart + 3);
+  }
+
+  private static boolean isHex(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+        || (c >= 'A' && c <= 'F');
+  }
+
   private static int countInside(List<long[]> errors, Span span) {
+    // The recall-run neutralization: a NOPOS-start span (the
+    // synthesized-wrapper shape — headerWindow falls back to
+    // [-1, length)) must count NOTHING, never every unit error
+    // (the e[0] >= 0 conjunct alone did not close it: every VALID
+    // position still satisfied the -1 lower bound). The G5 receipt
+    // holds — TypeFacts carries the value and mapped() filters the
+    // wrappers today, but a future direct reader gets the guarded 0.
+    if (span.start() < 0) {
+      return 0;
+    }
     int count = 0;
     for (long[] e : errors) {
-      // The round-21 G5 fold: the e[0] >= 0 conjunct — a NOPOS start
-      // (-1, the synthesized-wrapper shape) makes span.start() -1 and
-      // every unit error's e[0] >= -1 passes, misattributing unrelated
-      // errors to the type's headerErrors. NOPOS positions never
-      // count (the defensive guard; mapped() filters the wrappers
-      // before factsByStart today, but TypeFacts carries the value —
-      // any future consumer reading it directly gets the guarded
-      // count).
       if (e[0] >= 0 && e[0] >= span.start() && e[0] <= span.end()) {
         count++;
       }

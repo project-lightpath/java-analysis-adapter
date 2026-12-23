@@ -94,10 +94,16 @@ import javax.tools.ToolProvider;
 final class UnicodeEscapeStructureConsult {
 
   /**
-   * The per-file verdict memo (the recall-run memoization): identity-
-   * keyed and weak — bounded by the live SourceFile set, never a
-   * stale cross-scan verdict (each scanner walk allocates its own
-   * file objects).
+   * The per-file verdict memo (the recall-run memoization): weakly
+   * reachable and VALUE-keyed (SourceFile is a record — WeakHashMap
+   * keys it by field equality, not identity). That is SOUND here:
+   * the verdict is a pure function of the record's fields (the
+   * source text + the file path), so a field-equal key yields the
+   * identical verdict whether it is the same walk's object or a
+   * rescan's — a hit is always a re-derivation-equivalent. Bounded
+   * by the live/reachable file set; never a stale verdict in the
+   * only sense that matters (a changed source produces a
+   * field-UNEQUAL key and re-derives).
    */
   private static final
   Map<SourceMetadataScannerState.SourceFile, Boolean> CONSULT_MEMO =

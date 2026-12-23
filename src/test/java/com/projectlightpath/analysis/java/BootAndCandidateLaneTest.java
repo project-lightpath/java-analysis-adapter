@@ -49,19 +49,12 @@ class BootAndCandidateLaneTest {
    *  behavior-neutral for this lane's fixtures (no S2 fixture is
    *  factory-shaped; verified zero-verdict-change by the PLAN-375
    *  blast-radius pass). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
-  /** The legacy-only Boot surface (an old Boot without the instance
-   *  API): only the static run exists, so the harness's modern LOOKUP
-   *  fails and the legacy entry point boots — the positive leg of the
-   *  fallback-ordering contract (h10d). Lane-owned on purpose: S1's stub
-   *  tree keeps its modern surface. */
+  // The recall-run dedup: the shared list (the five
+  // private copies could drift when a seventh harness
+  // file lands — AGENTS: every HARNESS-listing lane
+  // carries ALL SIX; one constant, one edit).
+  private static final List<Path> HARNESS =
+      CaptureLaneSupport.HARNESS_SOURCES;
   private static final String LEGACY_BOOT_SURFACE = """
       package org.springframework.boot;
 

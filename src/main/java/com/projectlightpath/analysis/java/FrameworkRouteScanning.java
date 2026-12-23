@@ -463,7 +463,6 @@ final class FrameworkRouteScanning {
           abstention));
     }
 
-
     private static boolean methodPathsAllowed(
         RouteAnnotationRequest request, List<String> methodPaths,
         boolean quarkusExplicitPath) {

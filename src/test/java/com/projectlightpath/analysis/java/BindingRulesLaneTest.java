@@ -52,18 +52,12 @@ class BindingRulesLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
-  /** S5 (issue #375): the SIXth harness file — CandidateScanner
-   *  references FactoryProductRules, and the empty-classpath compile
-   *  fails without it. Behavior-neutral for this lane's fixtures (no S3
-   *  fixture is factory-shaped; PLAN-375 blast-radius pass). */
+  // The recall-run dedup: the shared list (the five
+  // private copies could drift when a seventh harness
+  // file lands — AGENTS: every HARNESS-listing lane
+  // carries ALL SIX; one constant, one edit).
+  private static final List<Path> HARNESS =
+      CaptureLaneSupport.HARNESS_SOURCES;
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()

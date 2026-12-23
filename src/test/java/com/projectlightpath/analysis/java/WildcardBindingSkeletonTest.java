@@ -1414,24 +1414,24 @@ final class WildcardBindingSkeletonTest {
   }
 
    /**
-    * The recall-run multi-line-text-block pin (the OCR recall's
-    * MEDIUM, the walk-back fix): a legal escape folding to a newline
-    * on the SECOND line of a multi-line text block inside the row's
-    * method. The masker PRESERVES line terminators inside literal
-    * interiors, so the former walk-back (nearest non-blank char)
-    * stopped at the preserved newline, misread the opener as a
-    * STRING, and treated the folded newline as a string terminator
-    * — the over-decline class the B2 fold claims to have revised.
-    * The walk-back now skips preserved terminators and finds the
-    * text-block opener. THE REACHABILITY RECEIPT (the revert trace):
-    * this shape mints under BOTH sides of the walk-back fix — the
-    * consult re-adjudicates the gate's misclassification (both
-    * parses are clean; the folded newline is legal text-block
-    * content), so the fix is defense-in-depth for the gate's own
-    * classification and any non-consulted consumer of the sentinel.
-    * The cell pins the MINT so a future consult or gate change
-    * cannot silently re-decline a legal shape.
-    */
+   * The recall-run multi-line-text-block pin (the OCR recall's
+   * MEDIUM, the walk-back fix): a legal escape folding to a newline
+   * on a LATER line of a multi-line text block inside the row's
+   * method. The masker PRESERVES line terminators inside literal
+   * interiors, so the former walk-back (nearest non-blank char)
+   * stopped at the preserved newline, misread the opener as a
+   * STRING, and treated the folded newline as a string terminator
+   * — the over-decline class the B2 fold claims to have revised.
+   * The walk-back now skips preserved terminators and finds the
+   * text-block opener. THE REACHABILITY RECEIPT (the revert trace):
+   * this shape mints under BOTH sides of the walk-back fix — the
+   * consult re-adjudicates the gate's misclassification (both
+   * parses are clean; the folded newline is legal text-block
+   * content), so the fix is defense-in-depth for the gate's own
+   * classification and any non-consulted consumer of the sentinel.
+   * The cell pins the MINT so a future consult or gate change
+   * cannot silently re-decline a legal shape.
+   */
   @Test
   void multilineTextBlockEscapeOnSecondLineMints() throws IOException {
     Path root = root("walkback-multiline-textblock");
@@ -1441,7 +1441,7 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.GET;\n"
             + "@Path(\"/api\") public class Usage {\n"
             + "  @Path(\"/x\") @GET public String h(String r) {\n"
-            + "    String s = \"\"\"line1\n"
+            + "    String s = \"\"\"\nline1\n"
             + "\\u000aline2\"\"\";\n"
             + "    return s;\n"
             + "  }\n"
@@ -1536,7 +1536,7 @@ final class WildcardBindingSkeletonTest {
         + "  private String s1 = \"user\\u0027s orders\";\n"
         + "  private char c1 = '\\u0022';\n"
         + "  private String s2 = \"a\\u0022b\";\n"
-        + "  private String s3 = \"\"\"x\\u000ay\"\"\";\n"
+        + "  private String s3 = \"\"\"\nx\\u000ay\"\"\";\n"
         + "}\n");
     SemanticCallFacts kindFacts = quarkusRoutes(temp, kindRoot);
     assertRoutePaths(kindFacts, "demo.Usage#stringApos",

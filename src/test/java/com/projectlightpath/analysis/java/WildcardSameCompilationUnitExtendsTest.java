@@ -3448,7 +3448,17 @@ final class WildcardSameCompilationUnitExtendsTest {
    * Outer must NOT apply to them. The pre-fix consult passed the
    * occurrence's level and the Outer head matched A's type
    * parameter — the lookup abstained and the valid inherited
-   * member degraded UNPROVABLE. Must keep its SHADOWED.
+   * member degraded UNPROVABLE. Must keep its SHADOWED. The
+   * recall-run legality probe (registered residual): making the
+   * clause LEGAL (a same-file `class Other` holding an interface
+   * Face, B extends Other.Face) flips the verdict UNPROVABLE —
+   * the canonical dotted consult abstains on the resolvable
+   * same-file qualified shape, an over-decline residual of the
+   * tri-state back-edge family that predates this PR. REGISTERED
+   * for follow-up; the cell keeps its receipted subject over the
+   * thread-5023540997 shape (the error-typed fixture's fragility
+   * noted — its parse-error gates could independently alter the
+   * verdict).
    */
   @Test
   void backEdgeResolvesAtSuperclassLevelNotOccurrenceLevel()

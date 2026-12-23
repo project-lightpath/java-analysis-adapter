@@ -3388,9 +3388,16 @@ final class WildcardBindingUniverse {
           if (!superFacts.permits().isEmpty()) {
             return false;
           }
-        } else if (malformedPermitsIndex(preparedHeaderOf(resolved), 0) >= 0
-            || positionalPermitsIndex(preparedHeaderOf(resolved), 0) >= 0) {
-          return false;
+        } else {
+          // The recall-run once-and-thread fold: the header is read
+          // ONCE into a local (the former double preparedHeaderOf
+          // call ran the full slice+strip+mask twice on the fallback
+          // arm — the consult's own hot-path discipline).
+          String fallbackHeader = preparedHeaderOf(resolved);
+          if (malformedPermitsIndex(fallbackHeader, 0) >= 0
+              || positionalPermitsIndex(fallbackHeader, 0) >= 0) {
+            return false;
+          }
         }
         List<String> implementsNames = implementsNames(prefixType);
         if (!implementsNames.isEmpty()) {
@@ -6266,9 +6273,13 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
       String walkedPackage = walked.packageName();
+      // The recall-run dead-disjunct removal: the third test
+      // (firstSegment.startsWith(walkedPackage + ".")) was
+      // unreachable — firstSegment contains no dot, the required
+      // prefix always ends in one; the first two disjuncts carry
+      // the full semantics.
       if (walkedPackage.equals(firstSegment)
-          || walkedPackage.startsWith(firstSegment + ".")
-          || firstSegment.startsWith(walkedPackage + ".")) {
+          || walkedPackage.startsWith(firstSegment + ".")) {
         return true;
       }
     }

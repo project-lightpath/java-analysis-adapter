@@ -203,6 +203,11 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // match's position directly.
     java.util.regex.Matcher blockLevel =
         UNICODE_ESCAPE.matcher(masked);
+    // The recall-run hoist: the comment-stripped view is O(n) per
+    // call — computed ONCE before the loop (the former shape
+    // re-stripped on every parity-disqualified match).
+    String commentStripped = SourceMetadataScanner.stripComments(
+        block == null ? "" : block);
     while (blockLevel.find()) {
       if (isEscapedBackslashRun(block, blockLevel.start())) {
         // The round-21 lookalike arm (the B3 preflight's probe-b
@@ -216,9 +221,6 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         // — DECLINE, the fail-closed lookalike class (the 6z
         // receipt: the R15-1 over-decline re-receipted for the
         // ILLEGAL lookalike only).
-        String commentStripped =
-            SourceMetadataScanner.stripComments(
-                block == null ? "" : block);
         if (commentStripped.length() > blockLevel.start()
             && commentStripped.charAt(blockLevel.start()) != ' ') {
           return true;
@@ -227,21 +229,20 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       }
       return true;
     }
-    return false
-        // The fresh-eyes round-1 terminator fold (JLS 3.3.2): an
-        // escape for a QUOTE, APOSTROPHE, or LINE TERMINATOR inside
-        // a literal is a COMPILE-TIME ERROR per the LITERAL KIND (the
-        // round-21 B2 fold: a folded apostrophe in a STRING and a
-        // folded quote in a CHAR are LEGAL — only the kinds' own
-        // terminators break them) — the masker hides it, so the
-        // block-level view alone minted PROVEN over the rejected
-        // source (the RED receipt: the not-wildcard-bound qualified
-        // value minted; the in-literal second view is scoped to
-        // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
-        // a raw escape whose backslash the masker blanked was
-        // inside a literal; the kind-aware terminator decode then
-        // declines the row.
-        || containsLiteralTerminatorUnicodeEscape(block, masked);
+    // The fresh-eyes round-1 terminator fold (JLS 3.3.2): an
+    // escape for a QUOTE, APOSTROPHE, or LINE TERMINATOR inside
+    // a literal is a COMPILE-TIME ERROR per the LITERAL KIND (the
+    // round-21 B2 fold: a folded apostrophe in a STRING and a
+    // folded quote in a CHAR are LEGAL — only the kinds' own
+    // terminators break them) — the masker hides it, so the
+    // block-level view alone minted PROVEN over the rejected
+    // source (the RED receipt: the not-wildcard-bound qualified
+    // value minted; the in-literal second view is scoped to
+    // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
+    // a raw escape whose backslash the masker blanked was
+    // inside a literal; the kind-aware terminator decode then
+    // declines the row.
+    return containsLiteralTerminatorUnicodeEscape(block, masked);
   }
 
   /**
