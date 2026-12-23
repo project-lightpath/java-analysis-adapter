@@ -96,28 +96,6 @@ edge findings before the bot does.
 > (85% floor met) — AND every probe the plan promised. No probe may be
 > dispositioned by inspection alone; run it.
 >
-> THE OCR PRE-PUSH GATE IS NECESSARY BUT NOT SUFFICIENT (the round-20
-> lesson on PR #367, 2026-12-22): an /ocr-review loop that converges to
-> 0 findings still missed SEVEN defects CodeRabbit then found on the
-> pushed head — all inside the reviewed diff. The asymmetry: OCR
-> SAMPLES representative regions and cannot RUN multi-file/binary
-> fixtures; the bot audits its own accumulated probe map with
-> constructed fixtures (same-file shapes, planted classfiles,
-> import-shadow spellings). Three layers, in order, before every push:
-> (1) THE PREEMPTION CHARTER — transcribe the bot's previously-supplied
-> fixture shapes (its comments carry step-by-step triggers) into RED
-> cells and run them; five of the seven round-20 misses had exact
-> fixtures in prior comment text.
-> (2) AREA-CHARTERED FIXTURE-BUILDING SUBAGENT PASSES over the bot's
-> favorite surfaces (the cyclic/back-edge family, the clause parsers,
-> the trust ladder) — chartered to BUILD AND RUN fixtures, not read;
-> the round-19 area-review subagent caught the F1 defect class the OCR
-> loop passed over.
-> (3) THE OCR LOOP as the final PROSE-layer gate (stale prose, sibling
-> patterns, javadoc claims) — 0 findings there closes the prose layer,
-> never the fixture layer. Re-run the loop after every fix batch: the
-> fixes themselves generate follow-ups the loop exists to catch.
->
 > Then commit and push, and reply inline to coderabbit comments with
 > our actions, quoting only pushed hashes, >=65s apart. DO NOT resolve
 > the comments without authorization. Loop until coderabbit has
