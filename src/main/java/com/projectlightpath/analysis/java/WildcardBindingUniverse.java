@@ -5830,6 +5830,130 @@ final class WildcardBindingUniverse {
     * (provably not the occurrence, the classpath shape), hit
     * cyclic iff same-file and declarationStart-identical.
    */
+  /**
+   * The qualified back-edge consult for ONE name (the REFACTOR-pass
+   * extraction of the round-16/18/20 folds' inline block — behavior
+   * identical): the canonical tri-state, the SUPERCLASS-level scoped
+   * consult (5023540997), the binary-FOUND carve-out (5025386917),
+   * the kind pairing, the retry-on-original-miss gate (5023541010),
+   * and the scoped identity (5025386929). True = cyclic/retain;
+   * false = this name is provably not a cycle (continue).
+   */
+  private static boolean qualifiedBackEdgeCyclic(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      String name,
+      Set<String> inProgress) {
+    if (name.indexOf('.') < 0) {
+      return false;
+    }
+    TypeResolution backEdge = resolveDottedResolution(scanner, name);
+    if (backEdge.abstain()) {
+      return true;
+    }
+    // The round-20 fold (thread 5023540997): the SUPERCLASS's
+    // scope — the back-edge names come from resolved's own
+    // clause, resolved in ITS scope; the occurrence's type
+    // parameters must not apply to them (`A<Outer> extends B`,
+    // `B extends Outer.Face` — the Outer head must not match
+    // A's type parameter).
+    TypeResolution scopedBackEdge = fullUniverseTypeFile(scanner,
+        file, resolved.declaredName(), name, inProgress);
+    if (scopedBackEdge.abstain()) {
+      // The round-20 fold (thread 5025386917): a FOUND binary
+      // after a source miss in a healthy universe is provably
+      // NOT the occurrence (a walked source) — not a cycle;
+      // continue with no scoped target. UNREADABLE and the other
+      // unestablishable states keep the abstention
+      // (fail-closed). A MISSING classfile is noneOf (the
+      // sibling control cell) and never reaches here.
+      if (!binaryBackEdgeReadableFound(scanner, name)) {
+        return true;
+      }
+    }
+    ResolvedType scopedTarget = scopedBackEdge.resolved();
+    ResolvedType kindTarget = scopedTarget != null
+        ? scopedTarget
+        : backEdge.resolved();
+    if (kindTarget != null
+        && !compatibleSuperclassKind(typeKind(resolved),
+            typeKind(kindTarget))) {
+      return true;
+    }
+    if (scopedTarget == null
+        && backEdge.resolved() == null
+        && !file.packageName().isBlank()) {
+      // The round-20 fold (thread 5023541010): the retry runs ONLY
+      // on an original scoped MISS — a single-type import
+      // resolving the original keeps its target, and neither the
+      // canonical nor the scoped package-relative consult can
+      // abstain a resolved original.
+      String packageSpelling =
+          file.packageName() + "." + name;
+      TypeResolution packageRelative =
+          resolveDottedResolution(scanner, packageSpelling);
+      if (packageRelative.abstain()
+          && !binaryBackEdgeReadableFound(scanner, packageSpelling)) {
+        return true;
+      }
+      TypeResolution scopedRelative = fullUniverseTypeFile(scanner,
+          file, resolved.declaredName(), packageSpelling,
+          inProgress);
+      if (scopedRelative.abstain()
+          && !binaryBackEdgeReadableFound(scanner,
+              packageSpelling)) {
+        return true;
+      }
+      ResolvedType retryKindTarget = scopedRelative.resolved() != null
+          ? scopedRelative.resolved()
+          : packageRelative.resolved();
+      if (retryKindTarget != null
+          && !compatibleSuperclassKind(typeKind(resolved),
+              typeKind(retryKindTarget))) {
+        return true;
+      }
+      ResolvedType retryIdentity = scopedRelative.resolved() != null
+          ? scopedRelative.resolved()
+          : packageRelative.resolved();
+      if (retryIdentity != null
+          && samePhysicalFile(retryIdentity.file(), file)) {
+        List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+            declarationChain(scanner, file, level);
+        if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+          return true;
+        }
+        if (retryIdentity.declarationStart()
+            == occurrenceChain.get(0).start()) {
+          return true;
+        }
+      }
+      // The retry noneOf: the classpath-qualified back edge —
+      // provably not the occurrence (a walked source); the
+      // verdict is unchanged (the mass-over-decline trap
+      // avoided).
+      return false;
+    }
+    // The round-20 fold (thread 5025386929, the main identity):
+    // the scoped target when it resolves; the canonical only on
+    // a genuine scope miss.
+    ResolvedType identityTarget = scopedTarget != null
+        ? scopedTarget
+        : backEdge.resolved();
+    if (identityTarget == null
+        || !samePhysicalFile(identityTarget.file(), file)) {
+      return false;
+    }
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+      return true;
+    }
+    return identityTarget.declarationStart()
+        == occurrenceChain.get(0).start();
+  }
+
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -5875,116 +5999,8 @@ final class WildcardBindingUniverse {
     // (return true). The R15-2 package-relative retry carries the
     // same discipline.
     for (String name : names) {
-      if (name.indexOf('.') < 0) {
-        continue;
-      }
-      TypeResolution backEdge = resolveDottedResolution(scanner, name);
-      if (backEdge.abstain()) {
-        return true;
-      }
-      // The round-20 fold (thread 5023540997): the SUPERCLASS's
-      // scope — the back-edge names come from resolved's own
-      // clause, resolved in ITS scope; the occurrence's type
-      // parameters must not apply to them (`A<Outer> extends B`,
-      // `B extends Outer.Face` — the Outer head must not match
-      // A's type parameter). The sibling lookups in this method
-      // already use resolved.declaredName().
-      TypeResolution scopedBackEdge = fullUniverseTypeFile(scanner,
-          file, resolved.declaredName(), name, inProgress);
-      if (scopedBackEdge.abstain()) {
-        // The round-20 fold (thread 5025386917): a FOUND binary
-        // after a source miss in a healthy universe is provably
-        // NOT the occurrence (a walked source) — not a cycle;
-        // continue with no scoped target. UNREADABLE and the other
-        // unestablishable states keep the abstention
-        // (fail-closed). A MISSING classfile is noneOf (the
-        // sibling control cell) and never reaches here.
-        if (!binaryBackEdgeReadableFound(scanner, name)) {
-          return true;
-        }
-      }
-      ResolvedType scopedTarget = scopedBackEdge.resolved();
-      ResolvedType kindTarget = scopedTarget != null
-          ? scopedTarget
-          : backEdge.resolved();
-      if (kindTarget != null
-          && !compatibleSuperclassKind(typeKind(resolved),
-              typeKind(kindTarget))) {
-        return true;
-      }
-      if (scopedTarget == null
-          && backEdge.resolved() == null
-          && !file.packageName().isBlank()) {
-        // The round-20 fold (thread 5023541010): the retry runs ONLY
-        // on an original scoped MISS — a single-type import
-        // resolving the original keeps its target (the kind check
-        // above already consumed it; the identity below uses the
-        // scoped target), and neither the canonical nor the scoped
-        // package-relative consult can abstain a resolved original
-        // (a same-file class `p` without member Outer made the
-        // retry abstain a valid edge).
-        String packageSpelling =
-            file.packageName() + "." + name;
-        TypeResolution packageRelative =
-            resolveDottedResolution(scanner, packageSpelling);
-        if (packageRelative.abstain()
-            && !binaryBackEdgeReadableFound(scanner, packageSpelling)) {
-          return true;
-        }
-        TypeResolution scopedRelative = fullUniverseTypeFile(scanner,
-            file, resolved.declaredName(), packageSpelling,
-            inProgress);
-        if (scopedRelative.abstain()
-            && !binaryBackEdgeReadableFound(scanner,
-                packageSpelling)) {
-          return true;
-        }
-        ResolvedType retryKindTarget = scopedRelative.resolved() != null
-            ? scopedRelative.resolved()
-            : packageRelative.resolved();
-        if (retryKindTarget != null
-            && !compatibleSuperclassKind(typeKind(resolved),
-                typeKind(retryKindTarget))) {
-          return true;
-        }
-        ResolvedType retryIdentity = scopedRelative.resolved() != null
-            ? scopedRelative.resolved()
-            : packageRelative.resolved();
-        if (retryIdentity != null
-            && samePhysicalFile(retryIdentity.file(), file)) {
-          List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-              declarationChain(scanner, file, level);
-          if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-            return true;
-          }
-          if (retryIdentity.declarationStart()
-              == occurrenceChain.get(0).start()) {
-            return true;
-          }
-        }
-        // The retry noneOf: the classpath-qualified back edge —
-        // provably not the occurrence (a walked source); the
-        // verdict is unchanged (the mass-over-decline trap
-        // avoided).
-        continue;
-      }
-      // The round-20 fold (thread 5025386929, the main identity):
-      // the scoped target when it resolves; the canonical only on
-      // a genuine scope miss.
-      ResolvedType identityTarget = scopedTarget != null
-          ? scopedTarget
-          : backEdge.resolved();
-      if (identityTarget == null
-          || !samePhysicalFile(identityTarget.file(), file)) {
-        continue;
-      }
-      List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-          declarationChain(scanner, file, level);
-      if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-        return true;
-      }
-      if (identityTarget.declarationStart()
-          == occurrenceChain.get(0).start()) {
+      if (qualifiedBackEdgeCyclic(scanner, file, level, resolved,
+          name, inProgress)) {
         return true;
       }
     }

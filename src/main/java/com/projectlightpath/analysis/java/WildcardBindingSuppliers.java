@@ -2032,18 +2032,7 @@ final class WildcardBindingSuppliers {
     // sealed-SUPERCLASS flag threads into the implements half.
     ExtendsClauseParse clause =
         parseExtendsClause(prefixType, preparedHeader);
-    // The round-20 fold (thread 5025386883): a PRESENT-but-EMPTY
-    // implements clause is javac-rejected (the clause requires at
-    // least one interface) — implementsNames drops clause presence,
-    // so the textual fallback path read `implements { }` as an
-    // absent clause and cleared. The parse-error gate closes the
-    // facts path; this presence check closes the FALLBACK path.
-    // Runs before every kind branch (the reject is unconditional).
-    if (WildcardBindingUniverse.topLevelKeywordIndex(
-            preparedHeader, "implements", 0) >= 0
-        && WildcardBindingUniverse
-               .implementsNames(prefixType, preparedHeader)
-               .isEmpty()) {
+    if (presentButEmptyImplements(preparedHeader, prefixType)) {
       return false;
     }
     if (annotationPrefix) {
@@ -2058,15 +2047,7 @@ final class WildcardBindingSuppliers {
       // A record/enum takes NO extends clause.
       return false;
     }
-    // The OCR round-2 MEDIUM fold (JLS 9.1.4): a plain INTERFACE
-    // takes NO implements clause — implementsNames reads the
-    // EXTENDS clause for interface prefixes, so the illegal entries
-    // would be silently dropped and the edge could clear over the
-    // error-typed hierarchy. Runs BEFORE the no-extends branch (the
-    // illegal shape HAS no extends clause).
-    if ("interface".equals(WildcardBindingUniverse.typeKind(prefixType))
-        && WildcardBindingUniverse.topLevelKeywordIndex(
-               preparedHeader, "implements", 0) >= 0) {
+    if (plainInterfaceWithImplements(prefixType, preparedHeader)) {
       return false;
     }
     if (!clause.hasExtends()) {
@@ -2083,24 +2064,9 @@ final class WildcardBindingSuppliers {
       // implements work — the OCR round-2 lazy fold.
       return false;
     }
-    boolean sealedSuperclassPresent = false;
-    if (clause.singleName()) {
-      // The F1 flag: a resolved sealed direct SUPERCLASS (the
-      // single-name class extends target; a multi-name clause is
-      // interface-only and never carries a superclass). The scope
-      // discipline matches directMemberEdgeNameValid's own
-      // resolution (the same consult, one extra read).
-      WildcardBindingUniverse.TypeResolution superResolution =
-          WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-              prefixType.file(), prefixType.declaredName(),
-              clause.names().get(0), inProgress);
-      if (!superResolution.abstain()
-          && superResolution.resolved() != null) {
-        sealedSuperclassPresent = WildcardBindingUniverse
-            .superclassIsSealed(superResolution.resolved().file(),
-                superResolution.resolved().declarationStart());
-      }
-    }
+    boolean sealedSuperclassPresent =
+        sealedSuperclassPresent(scanner, prefixType, clause,
+            inProgress);
     if (!clause.singleName()) {
       // Multi-name extends: legal ONLY for an interface prefix, and
       // NEVER over an empty slice — the OCR round-2 HIGH fold
@@ -2142,6 +2108,67 @@ final class WildcardBindingSuppliers {
                WildcardBindingUniverse.implementsNames(prefixType,
                    preparedHeader),
                inProgress, sealedSuperclassPresent);
+  }
+
+  /**
+   * The round-20 fold (thread 5025386883), extracted at the REFACTOR
+   * pass: a PRESENT-but-EMPTY implements clause is javac-rejected —
+   * implementsNames drops clause presence, so the textual fallback
+   * path read {@code implements { }} as an absent clause and
+   * cleared. The parse-error gate closes the facts path; this
+   * presence check closes the FALLBACK path.
+   */
+  private static boolean presentButEmptyImplements(
+      String preparedHeader,
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    return WildcardBindingUniverse.topLevelKeywordIndex(
+               preparedHeader, "implements", 0) >= 0
+        && WildcardBindingUniverse
+               .implementsNames(prefixType, preparedHeader)
+               .isEmpty();
+  }
+
+  /**
+   * The OCR round-2 MEDIUM fold (JLS 9.1.4), extracted at the
+   * REFACTOR pass: a plain INTERFACE takes NO implements clause —
+   * implementsNames reads the EXTENDS clause for interface prefixes,
+   * so the illegal entries would be silently dropped and the edge
+   * could clear over the error-typed hierarchy.
+   */
+  private static boolean plainInterfaceWithImplements(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
+    return "interface".equals(WildcardBindingUniverse.typeKind(prefixType))
+        && WildcardBindingUniverse.topLevelKeywordIndex(
+               preparedHeader, "implements", 0) >= 0;
+  }
+
+  /**
+   * The F1 flag, extracted at the REFACTOR pass: a resolved sealed
+   * direct SUPERCLASS (the single-name class extends target; a
+   * multi-name clause is interface-only and never carries a
+   * superclass — the flag stays false there). The scope discipline
+   * matches directMemberEdgeNameValid's own resolution (the same
+   * consult, one extra read).
+   */
+  private static boolean sealedSuperclassPresent(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      ExtendsClauseParse clause,
+      Set<String> inProgress) {
+    if (!clause.singleName()) {
+      return false;
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      return false;
+    }
+    return WildcardBindingUniverse.superclassIsSealed(
+        superResolution.resolved().file(),
+        superResolution.resolved().declarationStart());
   }
 
   /**

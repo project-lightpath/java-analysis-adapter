@@ -18,11 +18,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "044f1fbdf03d280dfa6ce2706d8947d0d8b6bb6a3aeda38d2dd7a0757547f87c",
-        "rationale": "Round 20 back-edge folds: cyclicPairWithOccurrence cyclomatic \u2014 the superclass-level scoping, the retry gate, the scoped identity, the binary-FOUND carve-out; every fold cell-pinned (30-r20b/c/d, r20-a)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "07c0dbfcffd54d3eb2d3c248a154ac41d1ec142d2af9c50017ab8798e0d98271",
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
@@ -58,11 +53,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "243b9ba7a5f3dd6ed525735768258cf361241f63eca2fb6a06a31644f6c257ae",
-        "rationale": "Round 20 folds: hierarchyEdgesValid cyclomatic \u2014 the present-empty implements reject; cell-pinned (Q17bt)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -70,11 +60,6 @@
         "classification": "config-noise",
         "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
         "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "31e24f51345136975abf6cc34024f2d8b9cad1534358bf2a0437ccc920298fc6",
-        "rationale": "Round 20 folds: WildcardBindingSuppliers class cyclomatic \u2014 the presence check; receipted at the fold."
       },
       {
         "classification": "maintainability",
@@ -93,8 +78,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4ab9b258b94d8caeb25d8b2952e911aa240c10e7ceaeb57bad797dcd7d887149",
-        "rationale": "Round 20 folds: WildcardBindingUniverse class cyclomatic \u2014 the binaryBackEdgeReadableFound helper; receipted."
+        "fingerprint": "48e8e10c0c60cb52b31a6316f2277425680f4d8eb5a8f1a184c109f2f71d3b82",
+        "rationale": "Round 20 REFACTOR: WildcardBindingUniverse class cyclomatic \u2014 the qualifiedBackEdgeCyclic extraction; the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -128,6 +113,16 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "5ab3a1ae9e5c1624174c97f5cb12fe447580c228aec7736444826f54a0a7968b",
+        "rationale": "Round 20 REFACTOR: WildcardBindingSuppliers class cyclomatic \u2014 the named arms extracted; the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "5f0baf6672c294170a5ca1d1ecf0398e06c3e5b9c9c30ca706bd0fadaeef0edf",
+        "rationale": "Round 20 REFACTOR: hierarchyEdgesValid cognitive \u2014 the named arms; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic \u2014 same shape as the cognitive entry."
       },
@@ -140,11 +135,6 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "6547bd3b371590567f6948c7d9759219a313e39eacb56d42e6295ad1a2749fa3",
-        "rationale": "Round 20 folds: cyclicPairWithOccurrence cognitive \u2014 the four back-edge folds; every fold cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -173,11 +163,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "83bc0b7bf43d02aaabc7e58c117681d2e5e59f08b0924343972698102cd5ffdd",
-        "rationale": "Round 20 folds: WildcardBindingUniverse GodClass \u2014 the class totals follow the folds; the same receipt class the prior entry carried."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -188,18 +173,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "94a019cf9f4fa63c5dd694bcf160f1b6cee5d59b56b59ed7d017bb6d57160a51",
-        "rationale": "Round 20 folds: cyclicPairWithOccurrence NPath \u2014 the branch matrix; every fold cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "9b4400835dde0260b3ee1609cb66a519a1ce74fd2a2558f0358da4f8daae867e",
-        "rationale": "Round 20 folds: WildcardBindingUniverse GodClass variant \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -208,8 +183,23 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "9d617a68caefe11421a8134cf7e18adef5418a6cfc156a015b1b893955bde295",
+        "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic cognitive \u2014 the extracted fold family; every fold cell-pinned (30-r20b/c/d, r20-a)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a3a6f167bb5eddb4324c9bfba230e3592ac7f311eebc844ca7df75c8785fd778",
+        "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic cyclomatic \u2014 the extracted fold family; every fold cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b38570ae42b9fada6c944341a9c5aa41561e8bd53bb932ead013aaed93a784f9",
+        "rationale": "Round 20 REFACTOR: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -220,11 +210,6 @@
         "classification": "maintainability",
         "fingerprint": "b6054afafadb0b574806da44f47431c2a1e2cd6ae01255ccada7b90d8b96f96f",
         "rationale": "Round 19 cr19_03 (5023297635): qualifiedSpellingResolution NPath \u2014 the direct-head arm's edge validation fold; the interaction-matrix shape."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "b9204ac5d6ab8e283f09fdb2570abf4755c553b9756c0239f9e6495e1b4f2b0f",
-        "rationale": "Round 20 folds: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -243,8 +228,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d2073934ef5f5667456c1ef81bbd93141e11c01328734e2551a0a9e65764c4a1",
-        "rationale": "Round 20 folds: hierarchyEdgesValid cognitive \u2014 the presence check; cell-pinned."
+        "fingerprint": "cc74ffa73d6e3c78f46ee9e5e0c77ae063f84c75f816c9475f32834cbca7bfd2",
+        "rationale": "Round 20 REFACTOR: hierarchyEdgesValid cyclomatic \u2014 the named arms; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -283,8 +268,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "f4d8ebb87535c388aa8b5af72d91769c248ce123fea9417c74bce2c555075ece",
+        "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic NPath \u2014 the extracted branch matrix; every fold cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "fe023a371d8571048cc9629a01fd347e30b9bbefc5b538aa9ad6708c67eb0b91",
+        "rationale": "Round 20 REFACTOR: WildcardBindingUniverse GodClass \u2014 the same receipt class the prior entry carried."
       }
     ],
     "includeTests": false,
