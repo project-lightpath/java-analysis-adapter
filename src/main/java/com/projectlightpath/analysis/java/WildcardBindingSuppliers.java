@@ -2032,6 +2032,20 @@ final class WildcardBindingSuppliers {
     // sealed-SUPERCLASS flag threads into the implements half.
     ExtendsClauseParse clause =
         parseExtendsClause(prefixType, preparedHeader);
+    // The round-20 fold (thread 5025386883): a PRESENT-but-EMPTY
+    // implements clause is javac-rejected (the clause requires at
+    // least one interface) — implementsNames drops clause presence,
+    // so the textual fallback path read `implements { }` as an
+    // absent clause and cleared. The parse-error gate closes the
+    // facts path; this presence check closes the FALLBACK path.
+    // Runs before every kind branch (the reject is unconditional).
+    if (WildcardBindingUniverse.topLevelKeywordIndex(
+            preparedHeader, "implements", 0) >= 0
+        && WildcardBindingUniverse
+               .implementsNames(prefixType, preparedHeader)
+               .isEmpty()) {
+      return false;
+    }
     if (annotationPrefix) {
       // An @interface takes NEITHER clause (javac: "'extends' not
       // allowed", JLS 9.6.1 has no implements).

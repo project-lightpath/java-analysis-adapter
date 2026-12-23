@@ -18,8 +18,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "05302c0dc9d46b03c865d5a0611d89a57a06e4f8a3bef21b49451ba24b411f4a",
-        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingSuppliers class cyclomatic \u2014 the prepared-header threading; receipted at the fold."
+        "fingerprint": "044f1fbdf03d280dfa6ce2706d8947d0d8b6bb6a3aeda38d2dd7a0757547f87c",
+        "rationale": "Round 20 back-edge folds: cyclicPairWithOccurrence cyclomatic \u2014 the superclass-level scoping, the retry gate, the scoped identity, the binary-FOUND carve-out; every fold cell-pinned (30-r20b/c/d, r20-a)."
       },
       {
         "classification": "maintainability",
@@ -43,11 +43,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "125dc68e319237737ced939556fd580bdc81d1425e6c6817ed2fda44f83f2f4b",
-        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingUniverse GodClass \u2014 the implementsNames overload grows the class totals; the same receipt class the prior entry carried."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
       },
@@ -58,13 +53,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "206f10e615c3fc2cd3d2f68afa290cae872062d477a89350c6d320e88546b08b",
-        "rationale": "Round 19 fold-5 + the #381 merge: cyclicPairWithOccurrence NPath \u2014 the scoped consult branches over the parse-based backEdgeNames list; receipted at the merge."
+        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+        "fingerprint": "243b9ba7a5f3dd6ed525735768258cf361241f63eca2fb6a06a31644f6c257ae",
+        "rationale": "Round 20 folds: hierarchyEdgesValid cyclomatic \u2014 the present-empty implements reject; cell-pinned (Q17bt)."
       },
       {
         "classification": "maintainability",
@@ -75,6 +70,11 @@
         "classification": "config-noise",
         "fingerprint": "2b8adda2b30763933c8834354d491f2365a1fe99a10857f440bc479c77434432",
         "rationale": "#244 MavenProjectPoms: the GodClass metric fires on this all-static POM policy helper solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%). REVIEW_244_3 replaced the raw dependency extractor with model-based extraction, leaving records + the hardened reader + the D13 pre-scan + repository policy - one policy surface over one input document, not separable state machines as it was under the FLPATH-5124 reader."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "31e24f51345136975abf6cc34024f2d8b9cad1534358bf2a0437ccc920298fc6",
+        "rationale": "Round 20 folds: WildcardBindingSuppliers class cyclomatic \u2014 the presence check; receipted at the fold."
       },
       {
         "classification": "maintainability",
@@ -93,13 +93,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "fingerprint": "4ab9b258b94d8caeb25d8b2952e911aa240c10e7ceaeb57bad797dcd7d887149",
+        "rationale": "Round 20 folds: WildcardBindingUniverse class cyclomatic \u2014 the binaryBackEdgeReadableFound helper; receipted."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4eb3a6f8b139614173f6dd16168642baba0d21c9bdd661450f37368398bfea2b",
-        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingUniverse class cyclomatic \u2014 the overload; receipted."
+        "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
@@ -128,11 +128,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5c2ee2361d6ed86f50c5d3cc6e042b68e4c889ad19efb3a260bd0df1973b562e",
-        "rationale": "Round 19 fold-5 + the #381 merge: cyclicPairWithOccurrence cyclomatic \u2014 the scoped consult branches over the parse-based backEdgeNames list; receipted at the merge."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic \u2014 same shape as the cognitive entry."
       },
@@ -148,18 +143,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "69a64184b848fa82daf57ba90c32ac8256e7707de825cbdaeb5fe8ed358373fe",
-        "rationale": "Round 19 OCR round-3 folds: hierarchyEdgesValid cognitive \u2014 the parse-error gate, the lazy implements correction, the @interface facts arm; every branch cell-pinned (Q17bo-Q17bs)."
+        "fingerprint": "6547bd3b371590567f6948c7d9759219a313e39eacb56d42e6295ad1a2749fa3",
+        "rationale": "Round 20 folds: cyclicPairWithOccurrence cognitive \u2014 the four back-edge folds; every fold cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "71568529cb1b1bb0207ce8453fc28f08375ea4fc400008e8ddeba3304ed35628",
         "rationale": "Round 19 OCR round-2 folds: PermitsAstIndex GodClass \u2014 the NOPOS bodyOpening guard; the class crossed the threshold at the defensive fold; receipted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "752a2b30efee96da2c06eae70f1ce757de261a608d4882ed6a7865c802f8cd13",
-        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -183,6 +173,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "83bc0b7bf43d02aaabc7e58c117681d2e5e59f08b0924343972698102cd5ffdd",
+        "rationale": "Round 20 folds: WildcardBindingUniverse GodClass \u2014 the class totals follow the folds; the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -193,18 +188,23 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "94a019cf9f4fa63c5dd694bcf160f1b6cee5d59b56b59ed7d017bb6d57160a51",
+        "rationale": "Round 20 folds: cyclicPairWithOccurrence NPath \u2014 the branch matrix; every fold cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9d44220341319b3a45f2b74a8e2f50a063998cd0c6865f2ae349c5e256510d9a",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "fingerprint": "9b4400835dde0260b3ee1609cb66a519a1ce74fd2a2558f0358da4f8daae867e",
+        "rationale": "Round 20 folds: WildcardBindingUniverse GodClass variant \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a149a6f66185a53ad06facb21f6955b8228c0104ece336d7deee9c610cfbcfef",
-        "rationale": "Round 19 OCR round-3 folds: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
+        "fingerprint": "9d44220341319b3a45f2b74a8e2f50a063998cd0c6865f2ae349c5e256510d9a",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
@@ -223,6 +223,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "b9204ac5d6ab8e283f09fdb2570abf4755c553b9756c0239f9e6495e1b4f2b0f",
+        "rationale": "Round 20 folds: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "c41bb6c429f9edc692ad6f3a8937aa7c2951d731d0b6abeda3c6d1935edc33c7",
         "rationale": "#321 refresh: adjudicateRaw's NPath (64993, was the T-5-era 18337) \u2014 the ladder's composition matrix with the rung-8 gate's five conditions and the two consults; the interaction-matrix shape (the T-5 receipt: the interleaved cells pin every branch)."
       },
@@ -232,14 +237,14 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "c625f8a93c4989d2d7768e46885f6c7728917b2d97ae89cfbba3540a84364163",
-        "rationale": "Round 19 fold-5 + the #381 merge: cyclicPairWithOccurrence cognitive \u2014 the scoped consult branches over the parse-based backEdgeNames list; receipted at the merge."
-      },
-      {
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 \u00a72.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d2073934ef5f5667456c1ef81bbd93141e11c01328734e2551a0a9e65764c4a1",
+        "rationale": "Round 20 folds: hierarchyEdgesValid cognitive \u2014 the presence check; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -275,11 +280,6 @@
         "classification": "maintainability",
         "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "f653b250da2aefbc24e9e66be0f9c459c93184146d312ee0aa382f1209a674e0",
-        "rationale": "Round 19 OCR round-3 folds: hierarchyEdgesValid cyclomatic \u2014 the parse-error gate and the lazy correction; every branch cell-pinned."
       },
       {
         "classification": "maintainability",

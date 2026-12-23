@@ -181,9 +181,16 @@ final class WildcardBindingSkeletonTest {
         : file.source();
     List<String> trusted = AnnotationSurfaceWildcard.ladderTrustedArguments(
         row, scanner, file, "demo.Usage", rawBlock, null);
-    assertTrue(trusted == null || trusted.isEmpty(),
-        "the trust result is declined (null or empty) — the sentinel"
-            + " suppresses the row");
+    // The round-20 strengthening (thread 5023740794): only the EMPTY
+    // LIST suppresses the canonical fallback in trustedOrDefault —
+    // a NULL enables it, so the null-tolerant form let an incorrect
+    // null pass while the evidence check still held. The production
+    // return is the empty list; the strict assertion pins it.
+    assertEquals(List.of(), trusted,
+        "the trust result is the EMPTY LIST (never null — null"
+            + " enables the canonical fallback in"
+            + " trustedOrDefault); the sentinel suppresses the"
+            + " row");
     assertTrue(
         AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
             row, scanner, file, "demo.Usage", rawBlock,
@@ -204,6 +211,23 @@ final class WildcardBindingSkeletonTest {
         .filter(evidence -> evidence.attributes().containsKey("javacRouteAbstentionDiagnostics"))
         .map(evidence -> evidence.attributes().get("javacRouteAbstentionDiagnostics"))
         .findFirst().orElse("");
+  }
+
+  /**
+   * The round-20 row+marker discipline (thread 5023740787): a
+   * sentinel-declined method row EXISTS with its abstention — the
+   * empty-path placeholder carries the marker, never the silent
+   * List.of() drop the early return once made (the
+   * incomplete-scan-visibility defect class). The decline itself is
+   * unchanged: no trusted value mints; the marker records WHY.
+   */
+  private static void declinedRowKeepsMarker(SemanticCallFacts facts) {
+    assertFalse(AnnotationSurfaceMatrixSupport.routes(facts, CALLEE)
+            .isEmpty(),
+        "the declined row EXISTS — the placeholder path carries the"
+            + " abstention, never a silent drop");
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the declined row carries its abstention marker");
   }
 
   /**
@@ -1109,10 +1133,7 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the escaped wrapper head never mints a route — the row"
-            + " declines (the nested value is the wrapper's, never"
-            + " the class path)");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1343,6 +1364,40 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * Cell 6q-n (RED, thread 5023740787 — the explicit-lane comment
+   * escape): a unicode escape in a COMMENT inside the method's
+   * annotation block, under an EXPLICIT single-type import — the
+   * sentinel declines the trusted arguments, methodPathsAllowed
+   * rejects the empty method paths, and the early return DROPPED
+   * the methodSlot abstention: the route vanished with NO marker
+   * (the silent-skip defect class). The declined branch now keeps
+   * the row with the empty-path placeholder and the unicode
+   * abstention rides.
+   */
+  @Test
+  void explicitImportCommentEscapeKeepsAbstention() throws IOException {
+    Path root = root("explicit-comment-escape-marker");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+        + "import jakarta.ws.rs.Path;\n"
+        + "import jakarta.ws.rs.GET;\n"
+        + "@Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/x\") // caf\\u00e9\n"
+        + "  @GET public String h(String r) { return r; }\n"
+        + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertFalse(routes(facts, CALLEE).isEmpty(),
+        "the declined method route EXISTS — the empty-path"
+            + " placeholder row carries the abstention, never a"
+            + " silent disappearance");
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("unicode_escaped_annotation_head:Path"),
+        "the comment-escape decline rides the unicode reason to"
+            + " the row (the marker the early return used to"
+            + " drop)");
+  }
+
+  /**
    * Cell 6q-m (RED, the fresh-eyes round-1 terminator fold — JLS
    * 3.3.2): a LITERAL-TERMINATING escape ({@code \u0022}) inside a
    * NOT-WILDCARD-BOUND qualified annotation value — javac
@@ -1366,11 +1421,7 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "a literal-terminating escape in the row's block makes the"
-            + " CU error-typed — the canonical scan is untrustworthy,"
-            + " the row declines, never a PROVEN over the rejected"
-            + " source");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root, false);
   }
 
@@ -1499,9 +1550,7 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the escaped parenthesis never mints a route — any Unicode"
-            + " escape in the masked view declines the row");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1526,9 +1575,7 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the escaped space never mints a route — the widened"
-            + " sentinel declines the row");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1553,9 +1600,7 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the escaped name character never mints a route — the"
-            + " widened sentinel declines the row");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1590,10 +1635,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "an escape that javac translates to a newline ENDS the"
-            + " comment — the wrapper it activates is real syntax,"
-            + " the row declines, never a /leak class route");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1661,9 +1703,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "a quote inside a comment never masks the real"
-            + " out-of-literal escape — the row still declines");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1692,9 +1732,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "an apostrophe inside a comment never masks the real"
-            + " out-of-literal escape — the row still declines");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1724,9 +1762,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "a triple-quote sequence inside a comment never corrupts"
-            + " the real literal masking — the row still declines");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1752,9 +1788,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the multiple-u escape form still declines the row (JLS"
-            + " 3.3 — the u++ pattern)");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 
@@ -1788,10 +1822,7 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertTrue(routes(facts, CALLEE).isEmpty(),
-        "the double-backslash non-escape over-declines by receipt"
-            + " (R15-1's grammar-neutral class) — never trusted as"
-            + " a wrapper");
+    declinedRowKeepsMarker(facts);
     escapedTrustDeclinesAtSeam(root);
   }
 

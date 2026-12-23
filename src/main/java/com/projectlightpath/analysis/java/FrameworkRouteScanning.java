@@ -350,7 +350,30 @@ final class FrameworkRouteScanning {
             FrameworkRouteValues.routeAbstention(methodIdentity, outcome.mirrorUnattributed()));
       }
       if (!methodPathsAllowed(request, methodPaths)) {
-        return List.of();
+        // The round-20 fold (thread 5023740787): the declined branch
+        // KEEPS the row — the empty-path placeholder (the line-355
+        // pattern) carries the merged abstention, so the unicode
+        // reason (and every other marker in methodSlot) reaches the
+        // output; the early List.of() return silently dropped the
+        // evidence (the incomplete-scan-visibility defect class).
+        // The placeholder path never mints a trusted value — the
+        // abstention marks the row declined.
+        return routeVariants(new RouteVariantsRequest(
+            request.scanner(),
+            request.framework(),
+            request.file(),
+            classBlock,
+            method,
+            annotationName,
+            httpMethods,
+            classPaths,
+            List.of(""),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            FrameworkRouteValues.firstPresentMerged(
+                classSlot, methodSlot)));
       }
       if (methodPaths.isEmpty()) {
         methodPaths = List.of("");

@@ -3410,6 +3410,39 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bt (RED, thread 5025386883 — the present-but-EMPTY implements
+   * clause): `public class Child implements { }` — javac-rejected
+   * (an implements clause requires at least one interface);
+   * implementsNames dropped clause presence and returned the empty
+   * list, the predicate read it as an absent clause, and the plain
+   * prefix cleared — a PROVEN over the error-typed hierarchy. Must
+   * retain.
+   */
+  @Test
+  void presentEmptyImplementsClauseRetains() throws IOException {
+    Path root = root("q17bt-empty-implements");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder implements {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bt-empty-implements", root).verdict(),
+        "a present-but-empty implements clause is javac-rejected —"
+            + " the hierarchy retains, never a member bind over the"
+            + " error-typed declaration");
+  }
+
+  /**
    * Q17bs (RED, the OCR round-3 MEDIUM — the escaped keyword): an
    * interface-implements clause spelled with a UNICODE-ESCAPED
    * keyword ({@code \u0069mplements}) — javac-rejected identically
