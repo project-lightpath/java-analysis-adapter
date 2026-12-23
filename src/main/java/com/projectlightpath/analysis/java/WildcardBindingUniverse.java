@@ -5111,12 +5111,15 @@ final class WildcardBindingUniverse {
       if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
         return null;
       }
+      // The OCR pass-9 fold: the matched token is computed ONCE —
+      // entriesNameSpellings's validation is itself defined as
+      // matchedEntrySpelling(...) != null over the same deterministic
+      // inputs, so the second call could only return null the first
+      // already rejected (the former null-fallback was dead code and,
+      // were it reachable, would silently mask a spelling mismatch).
       String matchedToken = matchedEntrySpelling(entries,
           superSimpleName, superDotted, superPackageRelative,
           declaredName);
-      if (matchedToken == null) {
-        matchedToken = superSimpleName;
-      }
       if (!permitsEntryExtendsSealedDeclaration(scanner, candidate,
           resolved, type, superSimpleName, matchedToken, inProgress)) {
         return null;
