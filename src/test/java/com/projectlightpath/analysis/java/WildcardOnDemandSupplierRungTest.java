@@ -2419,6 +2419,12 @@ final class WildcardOnDemandSupplierRungTest {
    * in the SUPERCLASS's CU context), so the tightened cross-file
    * match retains — never a PROVEN over the unpermitted edge (the
    * fabrication direction the pre-tightening match admitted).
+   * The round-21 A3 audit (5028899068): KEEP — the fixture is
+   * DELIBERATELY non-compiling and asserts non-definite behavior:
+   * the CROSS-PACKAGE shape IS the point (the simple permits entry
+   * resolves in the superclass's CU context and can never denote
+   * the p.Child namesake), so moving the hierarchy into one
+   * package would delete the cell's subject.
    */
   @Test
   void crossPackageNamesakePermitsEntryRetains() throws IOException {
@@ -2519,6 +2525,14 @@ final class WildcardOnDemandSupplierRungTest {
    * modifiers expected"); the !sealedSuperclass branch answers
    * true today and the direct-member path mints a DEFINITE over
    * the error-typed hierarchy. The supplier must RETAIN.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package (an unnamed module requires permitted
+   * subtypes in the sealed type's package — the cross-package
+   * original was javac-INVALID beside the intended modifier
+   * defect); the permits spelling becomes the simple name Child.
+   * The verdict re-derived: the plain modifier is still
+   * javac-rejected — UNPROVABLE holds over the single-defect
+   * shape.
    */
   @Test
   void plainPrefixImplementingSealedInterfaceRetains()
@@ -2528,13 +2542,12 @@ final class WildcardOnDemandSupplierRungTest {
         "package other;\n"
             + "public class Ordinary {\n"
             + "}\n");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.Child {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.I;\n"
             + "import other.Ordinary;\n"
             + "public class Child extends Ordinary implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2559,6 +2572,13 @@ final class WildcardOnDemandSupplierRungTest {
    * superinterface); the !sealedSuperclass branch rejects it
    * today (the R17-4 rule saw only the superclass edge). The
    * supplier must CLEAR.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package (the cross-package original was
+   * javac-INVALID, the bot's finding); the permits spelling
+   * becomes the simple name Child. The verdict re-derived: the
+   * non-sealed prefix with its admitting sealed superinterface is
+   * now LEGAL Java in full — PROVEN_CANONICAL holds over the
+   * legal shape.
    */
   @Test
   void nonSealedPrefixImplementingSealedInterfaceClears()
@@ -2568,13 +2588,12 @@ final class WildcardOnDemandSupplierRungTest {
         "package other;\n"
             + "public class Ordinary {\n"
             + "}\n");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.Child {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.I;\n"
             + "import other.Ordinary;\n"
             + "public non-sealed class Child extends Ordinary"
             + " implements I {\n"
@@ -2892,6 +2911,14 @@ final class WildcardOnDemandSupplierRungTest {
    * interface's extends list, so the supertype was INVISIBLE and
    * the kind consult answered UNKNOWN instead of TYPE. The
    * single-static import of the member Path binds (SHADOWED).
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package — Sealed joins Holder's package p (the
+   * cross-package original was javac-INVALID, the bot's finding)
+   * and the permits spelling becomes the simple name Holder; the
+   * ordinary Ordinary stays cross-package (an ordinary supertype
+   * carries no package constraint, and the edge keeps its import).
+   * The verdict re-derived: the same-package admission matches the
+   * simple spelling — SHADOWED holds, now over legal Java.
    */
   @Test
   void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
@@ -2901,14 +2928,13 @@ final class WildcardOnDemandSupplierRungTest {
         "package other;\n"
             + "public interface Ordinary {\n"
             + "}\n");
-    write(root, "other/Sealed.java",
-        "package other;\n"
-            + "public sealed interface Sealed permits p.Holder {\n"
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
             + "}\n");
     write(root, "p/Holder.java",
         "package p;\n"
             + "import other.Ordinary;\n"
-            + "import other.Sealed;\n"
             + "public non-sealed interface Holder extends Ordinary,"
             + " Sealed {\n"
             + "  @interface Path { String value() default \"\"; }\n"
@@ -2934,13 +2960,22 @@ final class WildcardOnDemandSupplierRungTest {
    * Q17bb (RED, 5023133820): a resolved CLASS target in the
    * implements list — javac rejects; the consult skips it today
    * and the sealed-admitting I beside it clears. Must retain.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package — I joins Child's package p (the
+   * cross-package original was javac-INVALID beside the intended
+   * class-target defect); the permits spelling becomes the simple
+   * name Child. Bad stays cross-package (an ordinary class target
+   * carries no package constraint — the class-in-implements reject
+   * is the point). The verdict re-derived: the class target is
+   * still javac-rejected — UNPROVABLE holds over the
+   * single-defect shape.
    */
   @Test
   void classTargetInImplementsListRetains() throws IOException {
     Path root = root("q17bb-class-in-implements");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.Child {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
             + "}\n");
     write(root, "other/Bad.java",
         "package other;\n"
@@ -2949,7 +2984,6 @@ final class WildcardOnDemandSupplierRungTest {
     write(root, "p/Child.java",
         "package p;\n"
             + "import other.Bad;\n"
-            + "import other.I;\n"
             + "public non-sealed class Child implements I, Bad {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -2966,17 +3000,22 @@ final class WildcardOnDemandSupplierRungTest {
    * Q17bc (RED, 5023133803): a RECORD with a line break after
    * the keyword — implicitly final, legal; the startsWith kind
    * read misses the newline today. Must clear.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package (the cross-package original was
+   * javac-INVALID, the bot's finding); the permits spelling
+   * becomes the simple name R. The verdict re-derived: the
+   * newline-separated record is now LEGAL Java in full —
+   * PROVEN_CANONICAL holds over the legal shape.
    */
   @Test
   void newlineRecordImplementingSealedClears() throws IOException {
     Path root = root("q17bc-newline-record");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.R {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits R {\n"
             + "}\n");
     write(root, "p/R.java",
         "package p;\n"
-            + "import other.I;\n"
             + "public record\n"
             + "R() implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -3081,17 +3120,22 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Q17bf (pin): an ENUM implementing an admitting sealed
    * interface — implicitly final, legal; clears.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package (the cross-package original was
+   * javac-INVALID, the bot's finding); the permits spelling
+   * becomes the simple name E. The verdict re-derived: the
+   * implicitly-final enum is a legal permitted subtype in full —
+   * PROVEN_CANONICAL holds over the legal shape.
    */
   @Test
   void enumImplementingAdmittingSealedClears() throws IOException {
     Path root = root("q17bf-enum-implements-sealed");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.E {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits E {\n"
             + "}\n");
     write(root, "p/E.java",
         "package p;\n"
-            + "import other.I;\n"
             + "public enum E implements I {\n"
             + "  ONE;\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -3107,6 +3151,12 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Q17bg (pin): a record implementing a NON-admitting sealed
    * interface — javac rejects; retains.
+   * The round-21 A3 audit (5028899068): KEEP — the sealed
+   * hierarchy (I permits Dummy) is already in ONE package (other);
+   * R living in p is deliberate (a permitted subtype is the only
+   * package-constrained role, and R is NOT permitted — the
+   * non-admission is the point; the CU's only invalidity is the
+   * intended reject at R's declaration).
    */
   @Test
   void recordImplementingNonAdmittingSealedRetains()
@@ -3137,8 +3187,10 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Q17bh (pin, §35.5 1(d) — the slice probes): generic strips
-   * and resolves; annotation-qualified reads unresolvable →
-   * retain (the over-decline receipt).
+   * and resolves; the annotation-qualified arm carries the A5
+   * TYPE_USE fixture annotation (5028899084) — the facts path
+   * strips it and resolves (the over-decline receipt retired on
+   * the facts path, kept on the textual fallback).
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -3162,20 +3214,32 @@ final class WildcardOnDemandSupplierRungTest {
         "a generic implements name strips and resolves");
 
     Path annotRoot = root("q17bh-annot-qualified-implements");
+    write(annotRoot, "p/TypeUseMarker.java",
+        "package p;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "import java.lang.annotation.Target;\n"
+            + "@Target(ElementType.TYPE_USE)\n"
+            + "public @interface TypeUseMarker {\n"
+            + "}\n");
     write(annotRoot, "p/I.java",
         "package p;\n"
             + "public interface I {\n"
             + "}\n");
     write(annotRoot, "p/Child.java",
         "package p;\n"
-            + "public class Child implements @Deprecated I {\n"
+            + "public class Child implements @TypeUseMarker I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(annotRoot, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
     // The OCR post-refactor fold: the over-decline receipt RETIRES
-    // on the facts path — `implements @Deprecated I` is LEGAL Java
-    // (a type-use annotation), and the parse-only index's
+    // on the facts path — `implements @TypeUseMarker I` is LEGAL
+    // Java (the round-21 A5 restructure, 5028899084: the fixture
+    // annotation carries @Target(ElementType.TYPE_USE) — the former
+    // @Deprecated has no TYPE_USE target, so the type-use placement
+    // was javac-INVALID beside the shape under test; the probe
+    // receipt: the family compiles clean under the pinned JDK),
+    // and the parse-only index's
     // implementsEntries strip the annotation by TREE DESCENT, so
     // the entry resolves and the legal shape clears. The TEXTUAL
     // fallback path keeps the over-decline (its slice cannot strip
@@ -3196,14 +3260,23 @@ final class WildcardOnDemandSupplierRungTest {
    * SUPERCLASS admitting beside a sealed SUPERINTERFACE NOT
    * admitting — javac rejects; the sealed-superclass branches
    * skip the implements check today and clear. Must retain.
+   * The round-21 A3 restructure (5028899068): the sealed Base
+   * joins Child's package p (the cross-package original was
+   * javac-INVALID beside the intended non-admitting defect); the
+   * permits spelling becomes the simple name Child. I and its
+   * permitted Dummy stay in other (that hierarchy is already
+   * single-package; Child's non-admission by I is the point).
+   * The verdict re-derived: the non-admitting superinterface is
+   * still javac-rejected — UNPROVABLE holds over the
+   * single-defect shape.
    */
   @Test
   void sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains()
       throws IOException {
     Path root = root("q17bi-composition-non-admitting");
-    write(root, "other/Base.java",
-        "package other;\n"
-            + "public sealed class Base permits p.Child {\n"
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {\n"
             + "}\n");
     write(root, "other/I.java",
         "package other;\n"
@@ -3215,7 +3288,6 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.Base;\n"
             + "import other.I;\n"
             + "public non-sealed class Child extends Base implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -3233,23 +3305,28 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Q17bj (control, the both-admitting twin): both admit —
    * legal; the composition clears.
+   * The round-21 A3 restructure (5028899068): the sealed
+   * hierarchy moves into ONE package — Base and I join Child's
+   * package p (the cross-package original was javac-INVALID, the
+   * bot's finding); the permits spellings become the simple name
+   * Child. The verdict re-derived: the both-admitting composition
+   * is now LEGAL Java in full — PROVEN_CANONICAL holds over the
+   * legal shape.
    */
   @Test
   void sealedSuperclassAndSuperinterfaceBothAdmittingClear()
       throws IOException {
     Path root = root("q17bj-composition-both-admitting");
-    write(root, "other/Base.java",
-        "package other;\n"
-            + "public sealed class Base permits p.Child {\n"
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {\n"
             + "}\n");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.Child {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.Base;\n"
-            + "import other.I;\n"
             + "public non-sealed class Child extends Base implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -3266,6 +3343,13 @@ final class WildcardOnDemandSupplierRungTest {
    * Q17bk (RED, 5023297625): a BINARY superclass with a source
    * sealed superinterface and NO modifier — the A6 exemption
    * clears without consulting the implements today. Must retain.
+   * The round-21 A3 audit (5028899068): KEEP — the sealed
+   * hierarchy is already in ONE package (p); the QUALIFIED
+   * permits spelling (`permits p.Child`) is deliberate and stays:
+   * it is the same-package qualified-entry spelling-coverage arm
+   * (JLS 8.1.6 admits qualified names; the H3 both-spellings
+   * probe), the counterpart to the simple spellings the
+   * restructured families carry.
    */
   @Test
   void binarySuperclassWithSealedSuperinterfaceRetains()
@@ -3506,13 +3590,14 @@ final class WildcardOnDemandSupplierRungTest {
             + " javac-rejected — the facts arm retains");
 
     Path positiveRoot = root("q17by-escaped-nonsealed-positive");
-    write(positiveRoot, "other/Sealed.java",
-        "package other;\n"
-            + "public sealed interface Sealed permits p.Holder {\n"
+    // The A3 residual fix (the sweep's flag): the sealed hierarchy in
+    // ONE package — the cross-package original was javac-invalid.
+    write(positiveRoot, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
             + "}\n");
     write(positiveRoot, "p/Holder.java",
         "package p;\n"
-            + "import other.Sealed;\n"
             + "public \\u006Eon-sealed class Holder implements Sealed {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -3549,13 +3634,15 @@ final class WildcardOnDemandSupplierRungTest {
   void interfaceCompositionArmsDoNotReadjudicateExtends()
       throws IOException {
     Path root = root("q17bv2-composition-vacuous");
-    write(root, "other/Sealed.java",
-        "package other;\n"
-            + "public sealed interface Sealed permits p.Holder {\n"
+    // The A3 residual fix (the sweep's flag): the sealed hierarchy in
+    // ONE package; Ordinary stays the dangling binary-only name (the
+    // A6 shape under test — the cell's point).
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
             + "}\n");
     write(root, "p/Holder.java",
         "package p;\n"
-            + "import other.Sealed;\n"
             + "public non-sealed interface Holder extends"
             + " some.binary.Ordinary, Sealed {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
@@ -3637,18 +3724,24 @@ final class WildcardOnDemandSupplierRungTest {
    * kind reads are textual on the fallback-adjacent paths; the
    * probe observes whether the escaped keyword reaches the
    * modifier requirement. Expected: retain.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package — Sealed joins Holder's package p (the
+   * cross-package original was javac-INVALID beside the intended
+   * missing-modifier defect); the permits spelling becomes the
+   * simple name Holder. The verdict re-derived: the missing
+   * modifier is still javac-rejected — UNPROVABLE holds over the
+   * single-defect shape.
    */
   @Test
   void escapedInterfaceKeywordWithSealedParentRetains()
       throws IOException {
     Path root = root("q17bx-escaped-interface-sealed");
-    write(root, "other/Sealed.java",
-        "package other;\n"
-            + "public sealed interface Sealed permits p.Holder {\n"
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
             + "}\n");
     write(root, "p/Holder.java",
         "package p;\n"
-            + "import other.Sealed;\n"
             + "public \\u0069nterface Holder extends Sealed {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -3839,14 +3932,23 @@ final class WildcardOnDemandSupplierRungTest {
    * a permitted subtype of EVERY sealed direct supertype); the
    * any-match early clear was a false DEFINITE. The all-match
    * consult retains.
+   * The round-21 A3 restructure (5028899068): the sealed Good
+   * joins Child's package p (the cross-package original was
+   * javac-INVALID beside the intended non-admission defect); the
+   * permits spelling becomes the simple name Child. Bad and its
+   * permitted Dummy stay in other (that hierarchy is already
+   * single-package; Child's non-admission by Bad is the point).
+   * The verdict re-derived: the non-admitting second sealed
+   * superinterface is still javac-rejected — UNPROVABLE holds
+   * over the single-defect shape.
    */
   @Test
   void nonAdmittingSecondSealedSuperinterfaceRetains()
       throws IOException {
     Path root = root("q17ac-all-must-admit");
-    write(root, "other/Good.java",
-        "package other;\n"
-            + "public sealed interface Good permits p.Child {\n"
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public sealed interface Good permits Child {\n"
             + "}\n");
     write(root, "other/Bad.java",
         "package other;\n"
@@ -3859,7 +3961,6 @@ final class WildcardOnDemandSupplierRungTest {
     write(root, "p/Child.java",
         "package p;\n"
             + "import other.Bad;\n"
-            + "import other.Good;\n"
             + "public non-sealed class Child implements Good, Bad {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -3880,17 +3981,22 @@ final class WildcardOnDemandSupplierRungTest {
    * implementing a sealed interface that permits it — implicitly
    * final, LEGAL Java; the modifier requirement reads records as
    * modifier-present and the consult clears.
+   * The round-21 A3 restructure (5028899068): the sealed hierarchy
+   * moves into ONE package (the cross-package original was
+   * javac-INVALID, the bot's finding); the permits spelling
+   * becomes the simple name R. The verdict re-derived: the
+   * implicitly-final record is a legal permitted subtype in
+   * full — PROVEN_CANONICAL holds over the legal shape.
    */
   @Test
   void recordImplementingSealedInterfaceClears() throws IOException {
     Path root = root("q17ad-record-implements-sealed");
-    write(root, "other/I.java",
-        "package other;\n"
-            + "public sealed interface I permits p.R {\n"
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits R {\n"
             + "}\n");
     write(root, "p/R.java",
         "package p;\n"
-            + "import other.I;\n"
             + "public record R() implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -3910,18 +4016,24 @@ final class WildcardOnDemandSupplierRungTest {
    * beside an UNRESOLVABLE one — javac rejects the CU (cannot find
    * symbol); the sawUndecidable check retains even after an
    * admission. (Verified fixed by the any/all fold's ordering.)
+   * The round-21 A3 restructure (5028899068): the sealed Good
+   * joins Child's package p (the cross-package original was
+   * javac-INVALID beside the intended unresolvable-symbol defect);
+   * the permits spelling becomes the simple name Child. The
+   * verdict re-derived: the unresolvable Missing beside the
+   * admitting Good is still javac-rejected — UNPROVABLE holds
+   * over the single-defect shape.
    */
   @Test
   void undecidableSuperinterfaceBesideAdmittingRetains()
       throws IOException {
     Path root = root("q17ae-undecidable-beside-admitting");
-    write(root, "other/Good.java",
-        "package other;\n"
-            + "public sealed interface Good permits p.Child {\n"
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public sealed interface Good permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.Good;\n"
             + "public non-sealed class Child implements Good, Missing {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -4125,17 +4237,25 @@ final class WildcardOnDemandSupplierRungTest {
    * clause — the member-free legal non-sealed+sealed-superinterface
    * shape that the direct arm clears stays UNKNOWN here (the
    * receipted asymmetry, PLAN-321 §34.9).
+   * The round-21 A3 restructure (5028899068): the sealed Good
+   * joins Child's package p — the cross-package original was
+   * javac-INVALID, which MASKED the cell's own claim that the
+   * shape is legal ("the member-free legal non-sealed+
+   * sealed-superinterface shape"); the permits spelling becomes
+   * the simple name Child. The verdict re-derived: the fixture is
+   * now LEGAL Java in full, and the inherited arm's unconditional
+   * retention still holds — UNPROVABLE stands on the asymmetry
+   * alone, never on an error-typed crutch.
    */
   @Test
   void inheritedArmImplementsAsymmetryRetains() throws IOException {
     Path root = root("q17aj-inherited-asymmetry");
-    write(root, "other/Good.java",
-        "package other;\n"
-            + "public sealed interface Good permits p.Child {\n"
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public sealed interface Good permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
-            + "import other.Good;\n"
             + "public non-sealed class Child implements Good {\n"
             + "}\n");
     write(root, "demo/Usage.java",

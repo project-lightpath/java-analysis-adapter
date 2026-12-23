@@ -2151,6 +2151,10 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (5) the QUALIFIED permits entry (CodeRabbit round 9: the
     // clause permits qualified type names, JLS 8.1.6) —
     // `permits demo.Usage` must not double-prefix.
+    // (The round-21 A3 audit, 5028899068: KEEP — Base and Usage
+    // are already in ONE package (demo); the qualified spelling is
+    // deliberate JLS 8.1.6 spelling coverage, not a cross-package
+    // sealed violation.)
     Path eRoot = root("permits-qualified");
     write(eRoot, "demo/Usage.java",
         "package demo;\n"
@@ -3228,6 +3232,14 @@ final class WildcardSameCompilationUnitExtendsTest {
    * the entry equals the candidate's DOTTED FORM (nesting joins
    * become dots, literal {@code $} preserved) or that form minus its
    * package prefix (the package-relative spelling).
+   * The round-21 A3 audit (5028899068): KEEP — every hierarchy in
+   * this family is already in ONE package (demo: the sealed Base
+   * and the member Top.Usage); the QUALIFIED `demo.Top.Usage` /
+   * `Top.Usage` / `demo.Top$Usage` spellings are the cell's
+   * deliberate subject (dotted-form identity matching), not
+   * cross-package sealed violations. Arms (3)-(5) remain
+   * deliberately non-compiling with non-definite assertions
+   * (the R351-A7a/A7b and probes19-i3 receipts).
    */
   @Test
   void qualifiedMemberPermitsEntriesResolveByIdentity() throws IOException {
@@ -4520,6 +4532,12 @@ final class WildcardSameCompilationUnitExtendsTest {
    * "Top.Usage has private access"), and an entry whose supertype
    * resolves to a DIFFERENT same-CU Base (the nested Top.Base)
    * rejects (the probes21-t4 receipt: "invalid permits clause").
+   * The round-21 A3 audit (5028899068): KEEP — every hierarchy in
+   * this family is already in ONE package (demo); the QUALIFIED
+   * `demo.Top.Usage` spellings are deliberate dotted-form
+   * coverage, not cross-package sealed violations. Arm (1) is
+   * deliberately non-compiling with a non-definite assertion (the
+   * probes19-i2 receipt).
    */
   @Test
   void entryAccessibilityAndSupertypeIdentity() throws IOException {
