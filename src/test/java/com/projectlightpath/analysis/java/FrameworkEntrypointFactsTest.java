@@ -22585,6 +22585,154 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K421 (CodeRabbit thread 5026561209): a BARE marker import
+   * ({@code import Inject} — no qualifier, no terminator) is a
+   * dropped relevant line the suffix check missed: the body has no
+   * dot, endsWith(".Inject") is false, and the wildcard admitted a
+   * field whose import block provably mentions the marker — the
+   * #353 fail-closed requirement (a dropped relevant line is never
+   * proof the marker is unshadowed). The exact-equals arm catches
+   * the bare body. Control: an XInject-shaped bare body stays
+   * irrelevant; the legal cross-line terminator still returns null
+   * (no veto).
+   */
+  @Test
+  void k421BareMarkerImportVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k421/src/main/java");
+    write(root, "p/Widget421.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget421 { }
+        """);
+    write(root, "p/Host421.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import Inject
+        @ApplicationScoped
+        public class Host421 {
+          @Inject Widget421 widget;
+        }
+        """);
+    write(root, "p/Host421b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import XInject
+        @ApplicationScoped
+        public class Host421b {
+          @Inject Widget421 control;
+        }
+        """);
+    write(root, "p/Host421c.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Other
+        ;
+        @ApplicationScoped
+        public class Host421c {
+          @Inject Widget421 legal;
+        }
+        """);
+    write(root, "p/Other.java", """
+        package p;
+        public class Other { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host421#widget"))
+            .count(),
+        "the bare unterminated marker import is a dropped relevant "
+            + "line — the exact-equals arm vetoes — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host421b#control"))
+            .count(),
+        "control: an XInject-shaped bare body stays irrelevant — the "
+            + "unshadowed wildcard admit stands; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host421c#legal"))
+            .count(),
+        "control: the legal cross-line terminator returns null — no "
+            + "veto, the unshadowed admit stands; facts: " + injections);
+  }
+
+  /**
+   * K422 (CodeRabbit thread 5027411556): a dotted same-unit
+   * spelling's FIRST QUALIFIER resolves in the holder's LEXICAL
+   * SCOPE (JLS 6.3/6.4.1; javac-probed: the holder's own member
+   * types span the implements clause, and an enclosing level's
+   * member type shadows the top-level namesake). Within
+   * {@code Container$Host}, {@code implements Outer.Markers}
+   * denotes {@code Container.Outer.Markers} — its member
+   * {@code @interface Inject} shadows the wildcard — but the
+   * top-level-suffix match found the EMPTY top-level
+   * {@code Outer.Markers} and the wildcard ADMITTED a compiling
+   * field whose binding is the foreign annotation (the false
+   * DEFINITE class). Post-fix the lexical-scope walk (holder's own
+   * level, then positionally-enclosing levels) resolves the
+   * in-scope rendering. Control: the top-level-only shape (k412)
+   * unchanged.
+   */
+  @Test
+  void k422EnclosingScopeQualifierShadowsTopLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k422/src/main/java");
+    write(root, "demo/Widget422.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget422 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        class Container {
+          static class Outer {
+            interface Markers {
+              @interface Inject { }
+            }
+          }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget422 widget;
+          }
+        }
+        @ApplicationScoped
+        class Host422b implements Outer.Markers {
+          @Inject Widget422 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Container"))
+            .count(),
+        "the in-scope Container.Outer.Markers shadows the top-level "
+            + "namesake — its member annotation type vetoes the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host422b#control"))
+            .count(),
+        "control: a top-level holder with only the top-level "
+            + "Outer.Markers (member-free) keeps the unshadowed "
+            + "admit (the k412 shape); facts: " + injections);
+  }
+
+  /**
    * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
    * superinterface — {@code foreign.Markers$V} declaring the member
    * {@code @interface Inject} ({@code $} legal in identifiers;

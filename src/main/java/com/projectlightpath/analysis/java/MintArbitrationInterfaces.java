@@ -231,7 +231,7 @@ final class MintArbitrationInterfaces {
     // skipped (a false DEFINITE). Same precedence point as the
     // top-level helper (JLS 6.4.1: same-CU beats imports).
     java.util.Optional<String> sameUnitNested =
-        sameCompilationUnitNestedName(scanner, holderFile, spelling);
+        sameCompilationUnitNestedName(scanner, holderFile, holder, spelling);
     if (sameUnitNested.isPresent()) {
       String nestedRendering = sameUnitNested.orElseThrow();
       return MintArbitrationHolders.inheritedMemberDeclarationBinds(
@@ -387,27 +387,80 @@ final class MintArbitrationInterfaces {
    * IMMEDIATE ownership — deeper member chains are the house
    * residual). Consulted at the same precedence point as the
    * top-level helper (JLS 6.4.1: same-CU types beat imports).
-   * Residuals, receipted: an IN-SCOPE qualifier (a dotted spelling
-   * whose FIRST segment is a member of an enclosing type, JLS 6.3)
-   * binds in Java but misses here — the PLAN-302 multi-level
-   * residual class, false-admit direction; a CROSS-FILE
-   * uppercase-initial dotted spelling stays unresolved (owner-side
-   * skip, holder-side fail-closed veto). LOWERCASE same-CU dotted
-   * spellings ({@code implements outer.Markers}) also newly resolve
-   * here — pre-fix they fell to the raw-return arm and the holder
-   * side fail-closed; the direction is the correct JLS 6.5.2 binding
-   * (the same flip class as the uppercase shape, k386/k385). A
-   * literal-{@code $} top-level type beside a nested namesake renders
-   * the SAME string (binary-name-conflicting, illegal Java); the
-   * join-aware match disambiguates the resolution but the downstream
-   * member check cannot — over-decline on such input, the
+   * CodeRabbit (thread 5027411556, k422): a dotted spelling's FIRST
+   * QUALIFIER resolves in the holder's LEXICAL SCOPE (JLS 6.3/6.4.1
+   * — javac-probed: the holder's OWN member types span the
+   * implements clause; an enclosing level's member type shadows the
+   * top-level namesake): the holder's own level, then every
+   * positionally-enclosing {@code $}-level innermost-out, is
+   * consulted FIRST — when a level declares a member type of the
+   * first qualifier, only {@code level$<spelling ($-joined)>} can
+   * match (the top-level namesake never consults past it).
+   * RESIDUAL, receipted (javac-probed): when the in-scope qualifier
+   * exists but the full rendering does not (a compile error), the
+   * top-level fallback does NOT run — the downstream
+   * unknown-interface policy governs (owner-side skip, holder-side
+   * fail-closed veto, PLAN-302 :513-521). A CROSS-FILE
+   * uppercase-initial dotted spelling stays unresolved (the same
+   * policy). LOWERCASE same-CU dotted spellings
+   * ({@code implements outer.Markers}) also resolve — pre-fix they
+   * fell to the raw-return arm and the holder side fail-closed; the
+   * direction is the correct JLS 6.5.2 binding (k386/k385). A
+   * literal-{@code $} top-level type beside a nested namesake
+   * renders the SAME string (illegal Java); the join-aware match
+   * disambiguates the resolution but the downstream member check
+   * cannot — over-decline on such input, the
    * selectedTypeFile duplicate-policy receipt class.
    */
   static java.util.Optional<String> sameCompilationUnitNestedName(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile holderFile, String spelling) {
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String spelling) {
     if (spelling.indexOf('.') < 0) {
       return java.util.Optional.empty();
+    }
+    // k422: the lexical-scope walk — the holder's own level (member
+    // types span the implements clause, javac-probed), then every
+    // positionally-enclosing $-level innermost-out (the K147
+    // discipline; a literal-$ top-level holder yields no phantom
+    // levels).
+    String firstQualifier = spelling.substring(0, spelling.indexOf('.'));
+    java.util.List<String> levels = new java.util.ArrayList<>();
+    levels.add(holder);
+    int dollar = holder.lastIndexOf('$');
+    while (dollar >= 0) {
+      String level = holder.substring(0, dollar);
+      if (InheritedMemberNames.positionallyEncloses(
+          scanner, holderFile, holder, level)) {
+        levels.add(level);
+      }
+      dollar = holder.lastIndexOf('$', dollar - 1);
+    }
+    for (String level : levels) {
+      String qualifierRendering = level + "$" + firstQualifier;
+      String expected = level + "$" + spelling.replace('.', '$');
+      boolean qualifierDeclared = false;
+      boolean expectedDeclared = false;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(holderFile)) {
+        String rendering = scanner.typeContaining(holderFile, type.start());
+        if (qualifierRendering.equals(rendering)) {
+          qualifierDeclared = true;
+        }
+        if (expected.equals(rendering)) {
+          expectedDeclared = true;
+        }
+      }
+      if (expectedDeclared) {
+        return java.util.Optional.of(expected);
+      }
+      if (qualifierDeclared) {
+        // The k422 P3 receipt: the in-scope qualifier shadows the
+        // top-level name but the full spelling is unresolvable (a
+        // compile error) — the top-level fallback does NOT run; the
+        // unknown-interface policy governs.
+        return java.util.Optional.empty();
+      }
     }
     String prefix = holderFile.packageName().isBlank()
         ? "" : holderFile.packageName() + ".";

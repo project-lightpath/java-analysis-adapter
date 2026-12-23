@@ -162,9 +162,16 @@ final class MintArbitrationImportGuards {
       if (body == null) {
         continue;
       }
-      if (MintArbitration.stripTrailingDots(
-              SourceMetadataScannerState.normalizeAnnotationText(body))
-          .endsWith("." + simpleName)) {
+      // CodeRabbit (thread 5026561209, k421): a BARE marker import
+      // (import Inject — no qualifier, no terminator) is a dropped
+      // relevant line the endsWith suffix check misses (the body has
+      // no dot); the exact-equals arm catches it. XInject stays
+      // irrelevant (exact equality); the legal cross-line terminator
+      // returned null above and never reaches this check.
+      String normalized = MintArbitration.stripTrailingDots(
+          SourceMetadataScannerState.normalizeAnnotationText(body));
+      if (normalized.endsWith("." + simpleName)
+          || normalized.equals(simpleName)) {
         return true;
       }
     }

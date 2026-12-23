@@ -313,6 +313,52 @@ re-run the neutral-charter pass — the exit criterion is now TWO
 consecutive neutral passes at zero, given the leading-background pass
 under-reported.
 
+## Revision 9 (2026-12-23) — the post-convergence CodeRabbit triage (4 unresolved threads)
+
+- **T-esc (5001512340):** the cross-file unicode-escape receipt —
+  ESCALATION to the owner (the bot's own framing: "the granularity
+  of the decline is a policy choice for the owner"); no code change;
+  the probe-anchored receipt (comment 5004977686) stands.
+- **T-dup (5027153494):** duplicate declaring files first-match —
+  ALREADY FIXED at HEAD by GREEN_k415 (463c3983): the level walk
+  UNIONS all matches and the superinterface arm VETOES on
+  size()>1 — both directions decline. The bot reviewed the pre-fix
+  tree at 946e8691. Reply with the hashes; no code change.
+- **T-bare (5026561209, Guards:167 — FIX as k421):** an
+  unterminated BARE marker import ({@code import Inject} — no
+  qualifier, no semicolon) escapes the relevance check:
+  endsWith(".Inject") is false for the unqualified body, the
+  terminated pass's combined body ends in {@code .*}, and the
+  dropped relevant import fails to veto — a false ADMIT on
+  non-compiling input (the #353 fail-closed requirement). Fix:
+  accept body.equals(simpleName) after normalization and
+  trailing-dot strip in unterminatedRelevantImportPresent
+  (XInject stays irrelevant — the equals check is exact); the
+  legal-continuation null return is untouched. Cell k421: the
+  bot's exact shape → DECLINE; control: XInject-shaped body
+  stays irrelevant.
+- **T-scope (5027411556, Interfaces:423 — FIX as k422):** within a
+  nested holder, a dotted same-unit spelling's FIRST QUALIFIER
+  resolves in the holder's LEXICAL SCOPE (JLS 6.4.1/6.3): for
+  Host inside Container, {@code Outer.Markers} denotes
+  Container.Outer.Markers, not the top-level Outer.Markers. The
+  sameCompilationUnitNestedName helper matched the top-level
+  rendering (empty member set) — the enclosing namesake's Inject
+  never vetoed — a false ADMIT on COMPILING input (the heavier
+  class). Fix: walk the holder's enclosing $-levels innermost-out
+  FIRST; when an enclosing level declares a member type of the
+  spelling's first qualifier, the expected rendering is
+  level$<spelling with dots as $-joins>; only when no enclosing
+  level shadows the qualifier does the top-level suffix match run
+  (the existing control preserved). Cell k422: the bot's exact
+  shape → DECLINE; control: the top-level-only shape (k412)
+  unchanged. Sibling sweep: sameCompilationUnitTopLevelName —
+  simple spellings already route through enclosingMemberTypeName
+  (round 10, k402) before the top-level arm; resolveReferenceType
+  — out of scope (the drift rule); the enclosingMemberTypeName
+  walk itself compares type.name() to the SIMPLE spelling only —
+  dotted spellings never match there (receipt).
+
 ## Revision 7 (2026-12-23) — neutral-charter pass 2e56ab9d at cc160eb8 (3 findings, all low)
 
 - **R7-1 (documentation/perf — FIX by making the claim true):** the
