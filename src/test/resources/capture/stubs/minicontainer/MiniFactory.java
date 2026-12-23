@@ -147,9 +147,16 @@ public final class MiniFactory {
   public void addLazyStaticProducerBean(String name, Class<?> predictedType,
       String factoryMethodName, Class<?> configClass) {
     types.put(name, predictedType);
+    // supplierPresent is EXPLICITLY false: this fixture models a
+    // factory-METHOD producer (Spring 5.3.31's lazy static @Bean
+    // definition carries a factory method, never an instance
+    // supplier — the addStaticProducerBean sibling's shape). The
+    // 8-arg constructor is spelled out so the boolean arity is
+    // unambiguous (the OCR round-1/round-6 reviews misread the
+    // 7-arg lazyInit-only form as carrying supplierPresent).
     definitions.put(name, new MiniBeanDefinition(
         configClass.getName(), null, factoryMethodName, true, false, true,
-        true));
+        true, false));
     dependencies.put(name, new String[0]);
   }
 

@@ -254,22 +254,22 @@
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "maintainability",
