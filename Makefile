@@ -33,15 +33,16 @@ e2e-test:
 # sources under the digest-pinned Temurin 25, asserting the
 # framework_entrypoint roots emit. The reports directory is cleaned first so
 # no stale run can influence anything. The visibility guard is Surefire-native
-# (#190 native-gates): a -Dtest= filter matching nothing fails natively
-# via failIfNoSpecifiedTests, but surefire's failIfNoTests (pinned in the
-# pom's java25-test execution) does NOT fail a group-filtered zero-test
-# run (probed in #230 E1; the pom comment carries the receipt) — the
-# zero-test guard lives in make adapter-coverage, which requires
-# repopulated TEST-*.xml with executed tests; THIS standalone lane has
-# no such check and can pass with zero tests. The NUMBER of tests is not
-# a quality measure (owner direction 2026-12-08); coverage is the
-# adequacy gate. Since #230 this lane IS inside the coverage
+# (#190 native-gates): failIfNoTests is pinned in the pom's java25-test
+# execution and failIfNoSpecifiedTests (native default) fails a -Dtest=
+# filter matching nothing. RESIDUAL, closed in-recipe (gap documented on
+# PR #393, thread 5026458994): those Surefire-native pins guard the
+# java25-test execution itself, but a green zero-test standalone run was
+# still reachable, so the recipe carries the SAME executed-tests check as
+# adapter-coverage's java25 phase (republished TEST-*.xml required; a
+# zero-test or all-skipped run fails the lane). The NUMBER of
+# tests is not a quality measure (owner direction 2026-12-08); coverage is
+# the adequacy gate. Since #230 this lane IS inside the coverage
 # denominator when armed by make adapter-coverage (second JDK-25
 # invocation, agent appending to the shared jacoco.exec); standalone
 # java25-e2e runs remain behavior checks (the pom-declared
@@ -53,7 +54,22 @@ java25-e2e:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Djava25.skip=false \
 	  -Dtest=Java25EndToEndTest,Java25ResolverAccuracyTest,PermitsIndexCompactUnitTest \
-	  -DskipTests=false -Dmaven.test.skip=false
+	  -DskipTests=false -Dmaven.test.skip=false; \
+	TEST_STATUS=$$?; \
+	if [ "$$TEST_STATUS" -ne 0 ]; then \
+	  echo "java25-e2e: test run failed (exit $$TEST_STATUS)" >&2; \
+	  exit 1; \
+	fi; \
+	if ! ls target/surefire-reports-java25/TEST-*.xml >/dev/null 2>&1; then \
+	  echo "java25-e2e: no surefire reports were produced (execution skipped or never ran) — a zero-test run must not pass the lane" >&2; \
+	  exit 1; \
+	fi; \
+	JAVA25_TESTS="$$(sed -n 's/^.* tests="\([0-9][0-9]*\)".*$$/\1/p' target/surefire-reports-java25/TEST-*.xml | awk '{s+=$$1} END {print s+0}')" && \
+	JAVA25_SKIPPED="$$(sed -n 's/^.* skipped="\([0-9][0-9]*\)".*$$/\1/p' target/surefire-reports-java25/TEST-*.xml | awk '{s+=$$1} END {print s+0}')" && \
+	if [ "$$JAVA25_TESTS" -eq 0 ] || [ "$$JAVA25_TESTS" -le "$$JAVA25_SKIPPED" ]; then \
+	  echo "java25-e2e: ran $$JAVA25_TESTS tests ($$JAVA25_SKIPPED skipped) — a zero-test or all-skipped run must not pass the lane" >&2; \
+	  exit 1; \
+	fi
 
 manual-analysis:
 	@test -n "$(CONTEXT)" || (echo 'CONTEXT is required' >&2; exit 2)
