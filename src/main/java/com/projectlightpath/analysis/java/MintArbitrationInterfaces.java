@@ -1,6 +1,6 @@
 package com.projectlightpath.analysis.java;
 
-  /**
+/**
  * The mint arbiter's DIRECT-SUPERINTERFACE arm with its clause
  * parsing, extracted from {@link MintArbitrationHolders} as a
  * PMD-forced placement change (PR #370 round-7 gates: the GodClass
@@ -21,7 +21,7 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationInterfaces {
 
-  private MintArbitrationInterfaces() {}
+private MintArbitrationInterfaces() {}
 
   /**
    * CodeRabbit round 5 (thread 5005062225): whether a DIRECT

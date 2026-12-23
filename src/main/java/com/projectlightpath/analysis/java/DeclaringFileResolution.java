@@ -8,9 +8,14 @@ import java.util.Optional;
  * selectedTypeFile, declaringFilesOfType, the join normalization, and
  * the match record. EXTRACTED from
  * {@link InheritedSuperclassResolution} as a PMD-forced placement
- * change (PR #370 CR13 gates: the GodClass metric's WMC threshold;
- * behavior identical, receipted in the commit message per the AGENTS
- * placement rule — the MintArbitrationClauseParsing/Holders/
+ * change (PR #370 CR13 gates: the GodClass metric's WMC threshold —
+ * the PLACEMENT move is behavior identical, receipted in the commit
+ * message per the AGENTS placement rule; the PREDICATE was EXTENDED
+ * in the same PR — the join-normalized arm, thread 5021480179, so a
+ * nested type's dotted spelling resolves where the raw-only
+ * selectedTypeFile could not: a stated precision change in
+ * declaringFilesOfType's javadoc below, every flip gated by the
+ * suite — the MintArbitrationClauseParsing/Holders/
  * ImportGuards/Interfaces/Suppliers precedents).
  */
 final class DeclaringFileResolution {
@@ -55,13 +60,32 @@ final class DeclaringFileResolution {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        String containing = scanner.typeContaining(candidate, type.start());
-        if (typeName.equals(containing)
-            || typeName.equals(joinNormalized(containing,
-                scanner.typeContainingJoins(candidate, type.start())))) {
-          return Optional.of(new DeclaringFileMatch(candidate, containing));
+        Optional<DeclaringFileMatch> match =
+            matchInFile(scanner, candidate, type, typeName);
+        if (match.isPresent()) {
+          return match;
         }
       }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * OCR neutral-charter pass (7aec4baa): the ONE match predicate both
+   * declaring-file loops share — the raw rendering OR the
+   * join-normalized rendering — so the short-circuit form and the full
+   * scan cannot drift apart (the class's own contract, now enforced).
+   */
+  private static Optional<DeclaringFileMatch> matchInFile(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile candidate,
+      SourceMetadataScannerState.TypeInfo type,
+      String typeName) {
+    String containing = scanner.typeContaining(candidate, type.start());
+    if (typeName.equals(containing)
+        || typeName.equals(joinNormalized(containing,
+            scanner.typeContainingJoins(candidate, type.start())))) {
+      return Optional.of(new DeclaringFileMatch(candidate, containing));
     }
     return Optional.empty();
   }
@@ -115,11 +139,10 @@ final class DeclaringFileResolution {
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(candidate)) {
-        String containing = scanner.typeContaining(candidate, type.start());
-        if (typeName.equals(containing)
-            || typeName.equals(joinNormalized(containing,
-                scanner.typeContainingJoins(candidate, type.start())))) {
-          matches.add(new DeclaringFileMatch(candidate, containing));
+        Optional<DeclaringFileMatch> match =
+            matchInFile(scanner, candidate, type, typeName);
+        if (match.isPresent()) {
+          matches.add(match.orElseThrow());
         }
       }
     }

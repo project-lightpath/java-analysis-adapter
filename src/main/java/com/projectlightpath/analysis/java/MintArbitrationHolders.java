@@ -1,6 +1,6 @@
 package com.projectlightpath.analysis.java;
 
-  /**
+/**
  * The mint arbiter's HOLDER-RESOLUTION arms, extracted from
  * {@link MintArbitration} as a PMD-forced placement change (PR #370
  * round-7 gates: MintArbitration crossed the GodClass metric —
@@ -17,7 +17,7 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationHolders {
 
-  private MintArbitrationHolders() {}
+private MintArbitrationHolders() {}
 
   /**
    * True when the holder's file declares — or INHERITS — a member TYPE
@@ -175,6 +175,7 @@ final class MintArbitrationHolders {
       SourceMetadataScannerState.SourceFile requestingFile,
       SourceMetadataScannerState.SourceFile candidate,
       String holder, String simpleName, boolean requireStatic) {
+    boolean seenOwnNamesake = false;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(candidate)) {
       if (!simpleName.equals(type.name())
@@ -182,6 +183,15 @@ final class MintArbitrationHolders {
               .equals(scanner.typeContaining(candidate, type.start()))) {
         continue;
       }
+      // OCR neutral-charter pass (7aec4baa, revision 5 fold): a
+      // DUPLICATE own-member namesake (illegal input) returns BINDS —
+      // the family fail-closed standard; the former first-match take
+      // let a non-bindable first suppress a bindable second and
+      // false-ADMIT (veto context: BINDS vetoes, the safe direction).
+      if (seenOwnNamesake) {
+        return OwnMemberOutcome.BINDS;
+      }
+      seenOwnNamesake = true;
       return MintArbitrationSuppliers.memberTypeSuppliableToImport(
           requestingFile, candidate, type, requireStatic)
               ? OwnMemberOutcome.BINDS
