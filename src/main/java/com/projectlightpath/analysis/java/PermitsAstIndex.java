@@ -405,13 +405,46 @@ final class PermitsAstIndex {
     long start = spans.start(t);
     long end = spans.end(t);
     String spelling = render(source, spans, t);
+    // The round-21 F1 fold (the recall run's MEDIUM): the spelling is
+    // the JLS 3.3-FOLDED name — derived from the TREE like the sibling
+    // SupertypeEntry ("a unicode-escaped name is the folded
+    // IdentifierTree name"), never the raw source slice. The raw
+    // slice carried the backslash spelling (`permits Us\\u0061se`
+    // never matched a candidate's name in the entry-matchers) — the
+    // exact divergence class this index was built to close. The
+    // dotted form rebuilds from the tree parts (the member-select
+    // qualifier + identifier, the identifier alone for a simple
+    // entry).
+    String folded = dottedQualifier(t);
+    if (folded == null) {
+      // Only the NON-NAME tree shapes fall back to the raw render
+      // (the malformed arm below flags them). An IdentifierTree or
+      // MemberSelectTree with an EMPTY folded name is the malformed
+      // signal itself — never rescued (the F2-class circular trap:
+      // rescuing it with the raw spelling validated the recovery
+      // garbage as a clean entry).
+      folded = spelling;
+    }
     boolean malformed = !(t instanceof IdentifierTree
         || t instanceof MemberSelectTree)
-        || spelling.isEmpty()
-        || (t instanceof IdentifierTree id && id.getName().isEmpty());
-    return new PermitsEntry(simple, spelling, spelling, start, end,
+        || folded.isEmpty()
+        // The spike-1 hazard (i), landed here as the F1 companion:
+        // javac recovery produces IDENTIFIER trees named "<error>"
+        // (the error sentinel) — never validated as a clean entry
+        // (the R3 fail-closed rule for error-carrying units).
+        || "<error>".contentEquals(folded)
+        || (t instanceof IdentifierTree id && id.getName().isEmpty())
+        // The recall run's LOW (the empty-identifier member-select):
+        // javac recovery can produce `permits p.` — a member-select
+        // whose identifier is EMPTY; the raw spelling "p." would
+        // validate as a clean qualified name (the over-ACCEPT
+        // direction the class fail-closes against).
+        || (t instanceof MemberSelectTree ms
+            && ms.getIdentifier().isEmpty());
+    return new PermitsEntry(simple, folded, folded, start, end,
         malformed);
   }
+
 
   /**
    * The header window (PLAN-368 §4): declaration start through the end
