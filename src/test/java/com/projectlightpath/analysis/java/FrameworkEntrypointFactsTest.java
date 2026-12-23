@@ -22749,7 +22749,7 @@ final class FrameworkEntrypointFactsTest {
    * unshadowed admit.
    */
   @Test
-  void k423EscapeSpelledSiblingVetoesViaMirror() throws IOException {
+  void k423EscapeSpelledSiblingCaughtByTextualExtraction() throws IOException {
     Path root = quarkusRoot("quarkus-k423/src/main/java");
     write(root, "demo/Sibling.java", """
         package demo;
@@ -23026,6 +23026,67 @@ final class FrameworkEntrypointFactsTest {
             + "top-level member-bearing namesake (the k422 lexical "
             + "rule at a $-bearing level) — no fall-through, the "
             + "unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K429 (fresh-eyes re-review finding 2 — the P3 arm at a
+   * {@code $}-bearing level): the k428 fix made the k422 P3
+   * early-return newly LIVE at {@code $}-bearing levels (the
+   * mixed-form qualifier check never fired there). The shape: a
+   * nested holder's in-scope qualifier ({@code Host.Outer})
+   * declares NO full spelling ({@code Host.Outer.Markers} does not
+   * exist — a compile error) while a MEMBER-BEARING top-level
+   * {@code Outer.Markers} namesake sits beside it. The walk must
+   * return EMPTY at the {@code $}-bearing level (qualifier
+   * declared, expected unresolvable — the k422 P3 receipt) and the
+   * top-level fallback must NOT run: the owner-side consult skips
+   * and the wildcard ADMIT stands (the receipted P3 policy,
+   * javac-probed). A fall-through bug resolves the top-level
+   * member-bearing namesake and its {@code Inject} vetoes — the
+   * discriminator (0 under the mixed-form pre-k428 code, probed).
+   */
+  @Test
+  void k429P3AtDollarLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
+    Path root = quarkusRoot("quarkus-k429/src/main/java");
+    write(root, "demo/Widget429.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget429 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          static class Host {
+            static class Outer { }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget429 widget;
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("H#widget"))
+            .count(),
+        "the $-bearing level's declared qualifier with no full "
+            + "spelling returns EMPTY (the k422 P3 receipt, now live "
+            + "at $-bearing levels) — NO top-level fall-through to "
+            + "the member-bearing namesake; the owner-side consult "
+            + "skips and the wildcard admit stands; facts: "
             + injections);
   }
 

@@ -580,6 +580,9 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 | F4 in-scope member-free shadow at a $-bearing level | k428 control | ADMIT stands (no fall-through) | green |
 | k423 message/javadoc alignment (fresh-eyes finding 2) | assertion message | rewritten to the textual-extraction receipt | fixed |
 | k424 message precision (fresh-eyes finding 3) | assertion message | "never reaches the injection mint" | fixed |
+| k423 method name (re-review finding 1) | renamed to ...CaughtByTextualExtraction | plan-sanctioned rename (the old name asserted the refuted mirror-consult semantics) | fixed |
+| P3 arm at a $-bearing level (re-review finding 2) | the walk's EMPTY return | k429 | GREEN at HEAD (1: the owner-side-skip admit, the receipted P3 policy), RED against the mixed-form pre-k428 code (0: the fall-through decline) — discrimination proven both ways |
+| fail-closed comment holder-level clause (re-review finding 3) | MintArbitrationSameUnit comment | the positional-guard vs caller-provenance distinction | fixed |
 
 ## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
 
