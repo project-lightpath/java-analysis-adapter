@@ -380,7 +380,16 @@ final class MintArbitrationInterfaces {
    * binds in Java but misses here — the PLAN-302 multi-level
    * residual class, false-admit direction; a CROSS-FILE
    * uppercase-initial dotted spelling stays unresolved (owner-side
-   * skip, holder-side fail-closed veto).
+   * skip, holder-side fail-closed veto). LOWERCASE same-CU dotted
+   * spellings ({@code implements outer.Markers}) also newly resolve
+   * here — pre-fix they fell to the raw-return arm and the holder
+   * side fail-closed; the direction is the correct JLS 6.5.2 binding
+   * (the same flip class as the uppercase shape, k386/k385). A
+   * literal-{@code $} top-level type beside a nested namesake renders
+   * the SAME string (binary-name-conflicting, illegal Java); the
+   * join-aware match disambiguates the resolution but the downstream
+   * member check cannot — over-decline on such input, the
+   * selectedTypeFile duplicate-policy receipt class.
    */
   static java.util.Optional<String> sameCompilationUnitNestedName(
       SourceMetadataScanner scanner,
@@ -405,10 +414,4 @@ final class MintArbitrationInterfaces {
     }
     return java.util.Optional.empty();
   }
-
-  
-  
-  
-  
-  
 }
