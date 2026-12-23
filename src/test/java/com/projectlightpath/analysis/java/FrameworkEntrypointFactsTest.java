@@ -22860,7 +22860,7 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the $-name constructor never reaches the mint (the member "
             + "extraction drops $-containing method names — the "
-            + "refutation receipt); no fact of any type mints; "
+            + "refutation receipt); no injection fact mints; "
             + "facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("A$B#genuine"))
@@ -23049,7 +23049,7 @@ final class FrameworkEntrypointFactsTest {
         import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.*;
         import x.Inject.
-        import jakarta.enterprise.context.ApplicationScoped;
+        import java.util.List;
         @ApplicationScoped
         public class Host426 {
           @Inject Widget426 widget;

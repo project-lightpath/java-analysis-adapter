@@ -70,8 +70,12 @@ final class MintArbitrationSameUnit {
    * top-level namesake): the holder's own level, then every
    * positionally-enclosing {@code $}-level innermost-out, is
    * consulted FIRST — when a level declares a member type of the
-   * first qualifier, only {@code level$<spelling ($-joined)>} can
-   * match (the top-level namesake never consults past it).
+   * first qualifier, only that level's dotted-expected match can
+   * hit (the join-normalized candidate renderings — k427, thread
+   * 5033862046: the pre-fix raw {@code $}-string construction
+   * cross-wired literal-{@code $} member names; the walk now
+   * follows the join-normalized-vs-dotted shape of the top-level
+   * arm below) and the top-level namesake never consults past it.
    * RESIDUAL, receipted (javac-probed): when the in-scope qualifier
    * exists but the full rendering does not (a compile error), the
    * top-level fallback does NOT run — the downstream
@@ -113,22 +117,37 @@ final class MintArbitrationSameUnit {
       dollar = holder.lastIndexOf('$', dollar - 1);
     }
     for (String level : levels) {
-      String qualifierRendering = level + "$" + firstQualifier;
-      String expected = level + "$" + spelling.replace('.', '$');
+      // k427 (thread 5033862046, rev-11 rev-2): the walk compares
+      // the JOIN-NORMALIZED candidate rendering (only TRUE
+      // nesting-join $ positions convert, via
+      // typeContainingJoins) against the DOTTED expected — the
+      // pre-fix raw `$`-string construction
+      // (level + "$" + spelling.replace('.', '$')) WAS the
+      // cross-wire: it raw-equalled a literal-$ member rendering
+      // (Outer$Markers vs the dotted spelling Outer.Markers —
+      // both render level$Outer$Markers). No prefix-strip here
+      // (level already carries the package; the strip is the
+      // top-level arm's own step); a match returns the RAW
+      // rendering (the downstream member check compares
+      // $-rendered owners, the topLevelRelativeMatch shape).
+      String qualifierExpected = level + "." + firstQualifier;
+      String expected = level + "." + spelling;
       boolean qualifierDeclared = false;
-      boolean expectedDeclared = false;
+      String expectedRendering = null;
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(holderFile)) {
         String rendering = scanner.typeContaining(holderFile, type.start());
-        if (qualifierRendering.equals(rendering)) {
+        String dotted = DeclaringFileResolution.joinNormalized(rendering,
+            scanner.typeContainingJoins(holderFile, type.start()));
+        if (qualifierExpected.equals(dotted)) {
           qualifierDeclared = true;
         }
-        if (expected.equals(rendering)) {
-          expectedDeclared = true;
+        if (expected.equals(dotted)) {
+          expectedRendering = rendering;
         }
       }
-      if (expectedDeclared) {
-        return java.util.Optional.of(expected);
+      if (expectedRendering != null) {
+        return java.util.Optional.of(expectedRendering);
       }
       if (qualifierDeclared) {
         // The k422 P3 receipt: the in-scope qualifier shadows the

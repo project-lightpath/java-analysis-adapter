@@ -372,15 +372,27 @@ PR-granularity spiral AGENTS forbids.
   extraction (receipt above). The javadoc receipt at :42-44
   ("a `$`-in-name simple name mis-segments... tracker #302")
   stays TRUE and gains the reachability note.
-- `WildcardBindingUniverse.java:2729-2733` (`superSimpleName`),
+- `WildcardBindingUniverse.java:2729-2734` (`superSimpleName`),
   `:2891-2893`, `:3599-3603`, `:4477-4480` — the same raw-split
   class over `declaredName()`. UNLIKE the method path, TYPE
   extraction handles `$` (typeDeclarations captures `A$B`), so
   these sites are potentially REACHABLE (sealed-permits lane).
-  Receipted to S2b's mirror-primary work: the same fix (join-aware
-  declared simple name) applies, and the S2b consult layer already
-  touches this file. Explicitly NOT fixed in this PR: mid-review
-  scope, S2b is the DD-001 vehicle.
+  Error direction at each site (probed against
+  everyNamingSiblingAdmits:2744-2786, NOT dispositioned by
+  inspection): a mis-segmented simple name (`A$B` → `B`) makes a
+  LEGAL namer of the `$`-named sealed declaration miss
+  siblingNamingKind → `naming == NONE` → `continue` — the sibling
+  SILENTLY ESCAPES the sweep, and everyNamingSiblingAdmits can
+  return true past a non-admitting namer — the FAIL-OPEN (false
+  ADMIT) direction, NOT the safe one. Manifestations gated on the
+  exotic shape (a sealed declaration itself named with `$`), all
+  four sites PRE-EXISTING (not in this PR's diff), and the lane
+  carries the registered #264 receipts — but the direction means
+  S2b's mirror-primary fix MUST probe this class before landing,
+  not assume decline-safety. Receipted to S2b: the same fix
+  (join-aware declared simple name) applies, and the S2b consult
+  layer already touches this file. Explicitly NOT fixed in this
+  PR: mid-review scope, S2b is the DD-001 vehicle.
 - `WildcardBindingUniverse.java:2734, 2894, 3604` —
   `declaredName().replace('$', '.')` raw constructions (the F4
   pattern class in another file) — same S2b receipt.
@@ -481,16 +493,24 @@ review):** the raw `$`-string comparison drops out of the walk
 ENTIRELY. The walk compares the JOIN-NORMALIZED candidate
 rendering (`DeclaringFileResolution.joinNormalized(rendering,
 typeContainingJoins(...))` — only TRUE nesting-join positions
-convert) against the DOTTED expected (`level + "." + spelling`),
-prefix-stripped — the exact shape `topLevelRelativeMatch`
-(:152-171) and `DeclaringFileResolution.matchInFile` (:79-91)
-already follow. There is NO raw arm: `expected` was a raw
-`$`-string by construction, so raw equality IS the cross-wire.
-The `qualifierRendering` site (:116) gets the same treatment
-(dotted `level + "." + firstQualifier`, join-normalized compare);
+convert) against the DOTTED expected (`level + "." + spelling`) —
+the exact shape `topLevelRelativeMatch` (:152-171) and
+`DeclaringFileResolution.matchInFile` (:79-91) already follow.
+There is NO raw arm: `expected` was a raw `$`-string by
+construction, so raw equality IS the cross-wire. The
+`qualifierRendering` site (:116) gets the same treatment (dotted
+`level + "." + firstQualifier`, join-normalized compare);
 `firstQualifier` itself can contain `$` when the source says
 `implements Outer$Foo.Bar` — the dotted form carries it through
-unchanged.
+unchanged. Two implementation invariants: (i) NO prefix-strip in
+the WALK arm — `level` already carries the package, the walk-arm
+expected is the full dotted name as-is (prefix-stripping is the
+TOP-LEVEL arm's own step, on the CANDIDATE, per
+topLevelRelativeMatch:164-165); (ii) a join-normalized match
+RETURNS THE RAW RENDERING (the topLevelRelativeMatch:167 shape) —
+the downstream `inheritedMemberDeclarationBinds`
+(MintArbitrationInterfaces:237-238) compares `$`-rendered member
+owners; returning the dotted expected silently breaks k412/k422.
 
 **Stale prose:** MintArbitrationSameUnit :56-60 already claims
 "JOIN-NORMALIZED ... so a literal-`$` simple name never
