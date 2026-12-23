@@ -184,13 +184,16 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
         // a raw escape whose backslash the masker blanked was
         // inside a literal; the terminator-value decode then
         // declines the row. RECEIPTED over-decline (the OCR round-3
-        // correction): the masker blanks TEXT-BLOCK interiors with
-        // the same filler, so a folded quote inside a text block
-        // (LEGAL — a text block terminates on """, not the folded
-        // quote) also declines — the fail-closed direction; a
-        // per-kind mask would change the shared masker's contract,
-        // so the over-decline is deliberate. Outside a literal the
-        // block-level view already catches every escape.
+        // correction, tightened at the synthesis F7): the masker
+        // blanks TEXT-BLOCK interiors with the same filler, so a
+        // folded QUOTE or a folded LINE TERMINATOR (the 000a
+        // spelling — a text block terminates on """, not the
+        // folded character)
+        // inside a text block also declines — both legal, both the
+        // fail-closed direction; a per-kind mask would change the
+        // shared masker's contract, so the over-decline is
+        // deliberate. Outside a literal the block-level view
+        // already catches every escape.
         || containsLiteralTerminatorUnicodeEscape(block, masked);
   }
 

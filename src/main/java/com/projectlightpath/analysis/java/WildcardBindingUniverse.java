@@ -3285,6 +3285,20 @@ final class WildcardBindingUniverse {
       ResolvedType prefixType,
       ResolvedType resolved,
       Set<String> inProgress) {
+    // The synthesis F1 fold: the @interface guard at the consult's
+    // entry — implementsNames' own F4 receipt contract ("any new
+    // caller consuming this list for an unkinded prefix must apply
+    // its own isAnnotationType check BEFORE treating the entries as
+    // live supertypes"). An @interface prefix with a textual
+    // extends/implements clause is javac-rejected on the facts lane
+    // (hierarchyEdgesValid's annotationPrefix branch); reaching the
+    // R17-4 tail here would clear over the rejected source — the
+    // lane divergence the guard closes. A bare @interface has no
+    // resolved superclass and never reaches this consult.
+    if (isAnnotationType(prefixType.file(),
+            prefixType.declarationStart())) {
+      return false;
+    }
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
       // The OCR synthesis fold (round 17, the same-file R17-4 gap):
       // the delegation's non-sealed-superclass branch checks only
@@ -3530,12 +3544,19 @@ final class WildcardBindingUniverse {
     // implements) SILENTLY never fired on the kind-gate path —
     // every prior "@interface" pin was pins-nothing. Two reads,
     // either suffices: (1) the @ immediately preceding the
-    // keyword start (the token is contiguous — `@ interface` is
-    // javac-invalid annotation syntax, never an annotation type);
-    // (2) the bounded-token search in the window (a start pointing
-    // before the @), identifier boundaries both sides —
-    // `@interfaceX` never matches. The comment-stripped,
-    // literal-masked window — the family's own discipline.
+    // keyword start; (2) the UNBOUNDED backward scan over the
+    // comment-stripped prefix (the synthesis L3 fold: '@' and
+    // 'interface' are SEPARATE TOKENS per JLS 9.6.1 — arbitrarily
+    // long whitespace/comment separation is legal, so the former
+    // 32-char bound was a fail-open residual; the walk finds the
+    // nearest non-whitespace token before the keyword and it can
+    // only be the interface's own '@' — an annotation-with-arguments
+    // ends in ')' or an identifier char, a literal in its closing
+    // quote, never '@'). A prefix that itself starts inside an
+    // unterminated comment strips to whitespace and reads false
+    // (the remaining fail-open residual, receipted: the facts-first
+    // arm above owns the parse-owned files; this arm is the R3
+    // fallback's).
     if (declarationStart < 0) {
       return false;
     }
@@ -3544,22 +3565,29 @@ final class WildcardBindingUniverse {
         && source.charAt(declarationStart - 1) == '@') {
       return true;
     }
-    // The OCR post-refactor MEDIUM fold: '@' and 'interface' are
-    // SEPARATE TOKENS per JLS 9.6.1 — `public @ interface Foo` is
-    // LEGAL Java (the former comment's "javac-invalid" claim was
-    // wrong, the finding's receipt). The bounded backward scan
-    // over the comment-stripped window before the keyword start
-    // skips whitespace (and comment content, stripped to spaces)
-    // to the '@'; the bounded 32-char window keeps the read O(1)
-    // — a window that starts INSIDE an unterminated comment
-    // strips to whitespace and reads false (the fail-open
-    // residual, receipted: the facts-first arm above owns the
-    // parse-owned files; this arm is the R3 fallback's).
-    int windowStart = Math.max(0, declarationStart - 32);
-    String window = SourceMetadataScanner.stripComments(
-        source.substring(windowStart, declarationStart));
-    for (int index = window.length() - 1; index >= 0; index--) {
-      char current = window.charAt(index);
+    return nearestPreKeywordTokenIsAt(source, declarationStart);
+  }
+
+  /**
+   * The unbounded backward walk (the synthesis L3 fold, extracted
+   * for direct unit pinning): the nearest non-whitespace token of
+   * the comment-stripped prefix before the keyword start is the
+   * interface's own {@code @} — an annotation-with-arguments ends
+   * in ')' or an identifier char, a literal in its closing quote,
+   * never '@'. A prefix that itself starts inside an unterminated
+   * comment strips to whitespace and reads false (the receipted
+   * fail-open residual). Package-private: the cell family pins the
+   * walk in isolation (the facts-null fallback path is rare and
+   * the facts arm owns every parse-recoverable file — the probe
+   * receipt: even an unterminated-comment unit stays parse-owned).
+   */
+  static boolean nearestPreKeywordTokenIsAt(
+      String source, int declarationStart) {
+    String strippedPrefix = SourceMetadataScanner.stripComments(
+        source.substring(0, declarationStart));
+    for (int index = strippedPrefix.length() - 1; index >= 0;
+        index--) {
+      char current = strippedPrefix.charAt(index);
       if (Character.isWhitespace(current)) {
         continue;
       }

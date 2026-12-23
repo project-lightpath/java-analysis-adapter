@@ -507,7 +507,51 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell r20-a (RED, thread 5025386917 — the binary-FOUND back edge):
+   * Cell r20-c (PROBE, the synthesis item F4 — the carve-out's
+   * healthy-universe gate): a GENUINE same-file qualified cycle
+   * (occurrence p.Outer$A; B extends p.Outer.A) whose scoped
+   * consult ABSTAINS through a duplicate head (a second Outer in
+   * the same package) while the project's own compiled output
+   * (p/Outer$A.class, planted) sits readable on the application
+   * classes — the binary-FOUND carve-out treats the abstention as
+   * a genuine miss and can carve out a REAL cycle. Expected:
+   * UNPROVABLE (the cyclic reject); the probe observes whether the
+   * carve-out escapes it.
+   */
+  @Test
+  void duplicateHeadBinaryCarveOutKeepsGenuineCycle() throws IOException {
+    Path root = root("cyclic-duplicate-binary-carveout");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Outer {\n"
+            + "  static class A extends B {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class B extends p.Outer.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/Other.java",
+        "package p;\n"
+            + "class Outer {\n"
+            + "}\n");
+    Path classes = temp.resolve("cyclic-duplicate-binary-carveout/classes");
+    Files.createDirectories(classes.resolve("p"));
+    Files.writeString(classes.resolve("p/Outer$A.class"), "stub");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamBinary("cyclic-duplicate-binary-carveout", root, classes,
+            "p.Outer$A", false, "Path").verdict(),
+        "a duplicate-head abstain beside the project's own readable"
+            + " compiled output must not carve out a GENUINE"
+            + " same-file cycle — the primary bug class");
+  }
+
+  /**
+   * Cell r20-a (RED, thread 5025386917 - the binary-FOUND back edge):
    * a same-file `B extends some.lib.Real` with the classfile
    * PLANTED in the application classes — the scoped consult's
    * source miss followed by the binary probe's FOUND abstains, and

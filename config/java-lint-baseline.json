@@ -38,6 +38,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "15e54f53ffdfbf10f24c379d70370a6250ffbb8b552be00ee3a351af64df28a9",
+        "rationale": "Round 20 synthesis batch: WildcardBindingUniverse GodClass \u2014 the F1 guard and the unbounded walk; the same receipt class the prior entry carried."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
       },
@@ -143,6 +148,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "723cad4be5de5c4b2d19f0c27c496c5802c9d398230bc88de56e91ec4598c721",
+        "rationale": "Round 20 synthesis batch: WildcardBindingUniverse class cyclomatic \u2014 the same folds; receipted."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
         "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) \u2014 the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
       },
@@ -163,11 +173,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "8772bd762932cb1241090be4ec103e0d7bbd5b0da6b788b5cbdc329c96ca9386",
-        "rationale": "Round 20 OCR pass 2: WildcardBindingUniverse class cyclomatic \u2014 the backward-scan isAnnotationType arm; receipted."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "897e276388449a2df77f4467a0deded742674714e41d9dde2d3ff0dd671d4b1e",
         "rationale": "Round 20 OCR pass 3: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
@@ -185,11 +190,6 @@
         "classification": "maintainability",
         "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "96b3d929204a6bbd92ab5b20e40bfe71d243a8f11344b9bff4242cee9976c176",
-        "rationale": "Round 20 OCR pass 2: WildcardBindingUniverse GodClass \u2014 the class totals follow the fold; the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",

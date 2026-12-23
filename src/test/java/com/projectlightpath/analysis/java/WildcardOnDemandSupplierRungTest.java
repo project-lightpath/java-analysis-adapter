@@ -3457,6 +3457,97 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
+   * walk, unit-pinned): the wide-separated {@code @ interface}
+   * spelling reads as an annotation type through
+   * nearestPreKeywordTokenIsAt — 40 spaces (beyond the former
+   * 32-char bound), a comment between the @ and the keyword, and
+   * the contiguous fast path; the controls: an annotated PLAIN
+   * interface (@Deprecated — the nearest token is the annotation's
+   * argument), an empty prefix, and the receipted unterminated-
+   * comment residual. The fallback-path probe receipt: even an
+   * unterminated-comment unit stays parse-owned (javac recovery
+   * yields usable trees, the facts arm answers ANNOTATION_TYPE) —
+   * the walk serves only genuinely facts-null files, hence the
+   * direct unit pin.
+   */
+  @Test
+  void wideSeparatedAtInterfaceWalkPins() {
+    StringBuilder wide = new StringBuilder();
+    for (int index = 0; index < 40; index++) {
+      wide.append(' ');
+    }
+    Assertions.assertTrue(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "public @" + wide + "interface",
+            ("public @" + wide + "interface").indexOf("interface")),
+        "the 40-space @ interface spelling — beyond the former"
+            + " 32-char bound — reads true (the unbounded walk)");
+    Assertions.assertTrue(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "public @/* c */ interface",
+            "public @/* c */ interface".indexOf("interface")),
+        "a comment between the @ and the keyword strips to"
+            + " whitespace — reads true");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "@Deprecated\npublic interface",
+            "@Deprecated\npublic interface".indexOf("interface")),
+        "an annotated PLAIN interface — the nearest token is the"
+            + " annotation's argument, never '@'");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "interface", "interface".indexOf("interface")),
+        "an empty prefix reads false");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "/* unterminated @ interface",
+            "/* unterminated @ interface".indexOf("interface")),
+        "a prefix inside an unterminated comment strips to"
+            + " whitespace — the receipted fail-open residual");
+  }
+
+  /**
+   * Q17bx (PROBE, the synthesis F3 — the escaped interface keyword
+   * with a sealed supertype and NO modifier): a legal
+   * {@code \\u0069nterface Holder extends Sealed} where Sealed
+   * permits Holder — javac REJECTS the missing modifier (a
+   * permitted subtype must carry sealed/non-sealed/final). The
+   * kind reads are textual on the fallback-adjacent paths; the
+   * probe observes whether the escaped keyword reaches the
+   * modifier requirement. Expected: retain.
+   */
+  @Test
+  void escapedInterfaceKeywordWithSealedParentRetains()
+      throws IOException {
+    Path root = root("q17bx-escaped-interface-sealed");
+    write(root, "other/Sealed.java",
+        "package other;\n"
+            + "public sealed interface Sealed permits p.Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Sealed;\n"
+            + "public \\u0069nterface Holder extends Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("q17bx-escaped-interface-sealed", root).verdict(),
+        "an escaped interface keyword over a sealed supertype with"
+            + " no modifier is javac-rejected — the modifier"
+            + " requirement retains");
+  }
+
+  /**
    * Q17bu (RED, the OCR post-refactor HIGH — the LEGAL escaped
    * keyword): `Child \u0065xtends Base` — JLS 3.3 folds the escape
    * before lexing, so this is LEGAL Java with NO header parse

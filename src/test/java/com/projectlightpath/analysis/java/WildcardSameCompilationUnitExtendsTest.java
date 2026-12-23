@@ -3505,6 +3505,37 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Cell 30-r20f (PROBE, the synthesis F5 — the unnamed-package
+   * type-qualified back edge): a same-file cycle in the UNNAMED
+   * package where B extends the type-qualified spelling — the
+   * package-relative retry skips (blank package) and the main
+   * identity path must still catch the cycle. Expected: UNPROVABLE.
+   */
+  @Test
+  void unnamedPackageQualifiedBackEdgeStillCyclic() throws IOException {
+    Path root = root("cyclic-unnamed-qualified-back-edge");
+    write(root, "Cycle.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "class Outer {\n"
+            + "  static class A extends B {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "class B extends Outer.A {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-unnamed-qualified-back-edge", root, "Outer$A",
+            "Path").verdict(),
+        "the unnamed-package type-qualified back edge is a genuine"
+            + " same-file cycle — the main identity path retains"
+            + " (the retry's blank-package skip never bypasses it)");
+  }
+
+  /**
    * Cell 30-r20d (RED, thread 5025386929 — the scoped identity):
    * `import imp.p;` shadows the package qualifier — the name
    * `p.A` scoped-resolves to `imp.p`'s member A while the

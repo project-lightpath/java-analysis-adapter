@@ -1903,8 +1903,10 @@ final class WildcardBindingSuppliers {
   }
 
   /** The comment-stripped, literal-masked header — the shared read
-   *  every clause consult uses (the OCR round-5 perf fold: the
-   *  predicate builds it ONCE and threads it). */
+   *  every TEXTUAL clause consult uses (the OCR round-5 perf fold:
+   *  built ONCE and threaded; the pass-3 laziness fold scopes it
+   *  to the FALLBACK path — the facts path consumes the parse
+   *  index's entries instead). */
   private static String preparedHeader(
       WildcardBindingUniverse.ResolvedType prefixType) {
     // The F2 fold (the area-review round 1): the comment-strip
@@ -1947,10 +1949,12 @@ final class WildcardBindingSuppliers {
    * round-17/18 folds it accumulated are superseded): since the
    * round-19 §35 rewrite this is a one-line delegation to the ONE
    * admission predicate {@link #hierarchyEdgesValid} — the extends
-   * half AND the implements half compose there (the matrix's
-   * COMPOSITION rule, the @interface/record/enum rejects, the
-   * A6 exemption, the per-name interface validation, and the
-   * R17-4 fallback precondition). Both callers (the supplier
+   * half and the implements half compose there for CLASS prefixes
+    * (the matrix's COMPOSITION rule, the @interface/record/enum
+    * rejects, the A6 exemption, the per-name interface validation,
+    * and the R17-4 fallback precondition); for INTERFACE prefixes
+    * the extends half owns the whole admission and the implements
+    * half is vacuous (the OCR pass-3 fold). Both callers (the supplier
    * lanes and the T-5 kind gate) inherit. The round-17/18
    * decision-order prose this javadoc once carried lives in the
    * predicate's own javadoc (the F3 fold — stale claims removed).
@@ -1983,7 +1987,9 @@ final class WildcardBindingSuppliers {
    * permits clause (5023133790). An @interface prefix with an
    * implements clause rejects (JLS 9.6.1). The kind derivation
    * (record/enum/@interface) comes from the TYPE-DECLARATION
-   * match — any whitespace (5023133803).
+   * match — any whitespace (5023133803); the @interface check is
+   * FACTS-FIRST (Tree.Kind) with the textual reads as the R3
+   * fallback (the pass-2 fold).
    *
    * <p>MODIFIER (evaluated across the COMPLETE supertype list):
    * P with ANY resolved sealed direct supertype carries
@@ -1991,9 +1997,11 @@ final class WildcardBindingSuppliers {
    * final). No sealed supertype at all: plain clears, non-sealed
    * rejects.
    *
-   * <p>COMPOSITION: the superclass admission AND the
-   * superinterface admission must BOTH pass (5023297648) —
-   * never either-or.
+   * <p>COMPOSITION (CLASS prefixes): the superclass admission AND
+   * the superinterface admission must BOTH pass (5023297648) —
+   * never either-or. INTERFACE prefixes: the extends half owns the
+   * whole superinterface admission (the pass-3 vacuous fold) — the
+   * implements half never re-adjudicates.
    */
   static boolean hierarchyEdgesValid(
       SourceMetadataScanner scanner,
@@ -2201,7 +2209,12 @@ final class WildcardBindingSuppliers {
    * cleared. The parse-error gate closes the facts path; this
    * presence check closes the FALLBACK path. The OCR pass-3 fold:
    * consumes the already-computed implements list — never a second
-   * header slice.
+   * header slice. RECEIPTED fallback-path blindness (the synthesis
+   * L4): the textual keyword scan is escaped-keyword-blind — a
+   * legal {@code \u0069mplements \{\}} spelling reads absent here
+   * and clears, the same fail-open residual class as
+   * isAnnotationType's unterminated-comment receipt; the facts
+   * path's parse-error gate owns every parse-covered file.
    */
   private static boolean presentButEmptyImplements(
       String preparedHeader, List<String> implementsList) {
