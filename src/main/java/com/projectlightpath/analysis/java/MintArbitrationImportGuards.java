@@ -135,6 +135,16 @@ final class MintArbitrationImportGuards {
    * vetoed. The possessive lookahead alternatives cannot
    * backtrack across body positions (rejected-shape timing probed
    * linear, rev-11 rev-2).
+   *
+   * <p>S2b DEFERRAL (DD-001, issue #354 — deliberate won't-do in
+   * this PR): the whole malformed-import guard family (this
+   * matcher, the join, the terminated-pass guards) is scheduled
+   * for replacement by the MIRROR COMPILE-ERROR check — a file the
+   * javac mirror reports as failing compilation declines its
+   * wildcard admits wholesale (the import set is unreliable), one
+   * consult replacing the family. These textual guards then remain
+   * as the DEGRADATION layer (flag-off, mirror-unavailable). Do
+   * not extend the family further here.
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(

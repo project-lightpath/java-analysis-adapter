@@ -548,6 +548,34 @@ member-free namesake shadows the top-level member-bearing one —
 ADMIT (the k422 lexical rule at a `$`-bearing level, no
 fall-through).
 
+## Revision 11 deferral flags (2026-12-23, owner direction — pre-empt the bot)
+
+The owner ruled: whatever S2b (#354, the DD-001 vehicle) will
+replace with javac is flagged INLINE in this PR as a deliberate
+won't-do, so review rounds stop re-raising the textual path's
+residuals:
+
+1. **The malformed-import guard family** (UNTERMINATED_IMPORT_LINE,
+   the join, the terminated-pass guards — MintArbitrationImportGuards):
+   the S2b mirror compile-error check replaces the family (a file
+   javac reports as failing compilation declines its wildcard
+   admits wholesale); the guards remain as the degradation layer.
+   Flagged in the matcher javadoc.
+2. **The textual lexical-scope walk**
+   (sameCompilationUnitNestedName — MintArbitrationSameUnit): the
+   S2b mirror-primary scope consult (javac's own JLS 6.4.1/6.3
+   resolution) replaces the walk; the walk remains as the
+   degradation layer. Flagged in the class javadoc.
+3. **The `$`-name extraction blindness + the shape guard's raw
+   split** (InjectionMemberScanning; the F1 refutation residual):
+   the S2b mirror-primary member extraction (javac's parsed method
+   table — `$`-names native, join-free simple names) replaces both;
+   flagged in the k424 cell javadoc and carried in the thread reply
+   (the site is outside this diff — the reply is the carrier).
+4. **The WildcardBindingUniverse raw-split siblings**: receipted in
+   the F1 sweep; the same S2b mirror consult closes them (fail-open
+   direction documented — S2b must probe before landing).
+
 ## Revision 11 order of implementation (rev 2)
 
 F4 → F2 → F3 (each RED-first, minimal GREEN; the k424 pin needs

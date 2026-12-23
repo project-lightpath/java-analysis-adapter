@@ -63,6 +63,15 @@ final class MintArbitrationSameUnit {
    * IMMEDIATE ownership — deeper member chains are the house
    * residual). Consulted at the same precedence point as the
    * top-level helper (JLS 6.4.1: same-CU types beat imports).
+   * S2b DEFERRAL (DD-001, issue #354 — deliberate won't-do in
+   * this PR): this textual lexical-scope walk is scheduled for
+   * replacement by the MIRROR-PRIMARY scope consult — javac's own
+   * resolution (JavacTask.analyze() + Scope) answers "what does
+   * Outer.Markers resolve to at this holder" in one consult,
+   * handling every JLS 6.4.1/6.3 precedence case by construction.
+   * The walk then remains as the DEGRADATION layer (flag-off,
+   * mirror-unavailable). Do not extend the walk's conjuncts
+   * further here.
    * CodeRabbit (thread 5027411556, k422): a dotted spelling's FIRST
    * QUALIFIER resolves in the holder's LEXICAL SCOPE (JLS 6.3/6.4.1
    * — javac-probed: the holder's OWN member types span the
