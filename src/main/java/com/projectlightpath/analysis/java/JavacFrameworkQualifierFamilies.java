@@ -222,9 +222,9 @@ final class JavacFrameworkQualifierFamilies {
         }
       }
       boolean hasResource = block != null
-          && (wildcardResourceAdmit.getAsBoolean()
-              || SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
-                  file, block));
+          && (SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
+                  file, block)
+              || wildcardResourceAdmit.getAsBoolean());
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
         result.add("ResourceDefault:" + setterDefaultName(defaultName, setterMethod));

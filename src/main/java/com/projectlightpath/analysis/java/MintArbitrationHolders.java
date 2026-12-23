@@ -275,11 +275,9 @@ final class MintArbitrationHolders {
       return true;
     }
     return matches.stream()
-        .filter(match -> inheritedMemberDeclarationBinds(
+        .anyMatch(match -> inheritedMemberDeclarationBinds(
             scanner, requestingFile, match.file(),
-            match.rendering(), simpleName, requireStatic))
-        .findFirst()
-        .isPresent();
+            match.rendering(), simpleName, requireStatic));
   }
 
   /**

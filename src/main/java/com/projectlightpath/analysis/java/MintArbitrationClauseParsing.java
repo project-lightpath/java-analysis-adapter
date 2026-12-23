@@ -87,14 +87,14 @@ final class MintArbitrationClauseParsing {
       char c = text.charAt(i);
       if (c == '.') {
         while (collapsed.length() > 0
-            && Character.isWhitespace(collapsed.charAt(collapsed.length() - 1))) {
+            && isAsciiWhitespace(collapsed.charAt(collapsed.length() - 1))) {
           collapsed.deleteCharAt(collapsed.length() - 1);
         }
         collapsed.append('.');
         do {
           i++;
         } while (i < text.length()
-            && Character.isWhitespace(text.charAt(i)));
+            && isAsciiWhitespace(text.charAt(i)));
         i--;
         continue;
       }

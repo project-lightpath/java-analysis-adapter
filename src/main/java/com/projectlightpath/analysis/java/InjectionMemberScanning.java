@@ -196,16 +196,15 @@ final class InjectionMemberScanning {
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
-              // OCR neutral-charter pass (ba73f9bb, R6-2) + revision
-              // 4: the LAZY guard — the consult (and its canonical
-              // pre-check) fires only inside the enrichment when the
-              // qualifier table is non-empty; the empty-families
-              // shape pays nothing, and a canonical @Resource
-              // short-circuits the OR without the consult. The CR3
-              // per-marker contract unchanged.
-              () -> !SourceMetadataScannerTextLayer16
-                  .hasCanonicalResourceAnnotation(file, annotations)
-              && MintArbitration.wildcardResourceAdmitted(
+              // OCR neutral-charter passes (ba73f9bb R6-2,
+              // 2e56ab9d R7-1): the LAZY consult — fires only inside
+              // the enrichment when the qualifier table is non-empty
+              // AND the canonical check cannot satisfy the Resource
+              // conjunct (the OR evaluates hasCanonical FIRST, so a
+              // canonical @Resource never reaches this supplier —
+              // the comment's former "short-circuits the OR" claim
+              // is now true). The CR3 per-marker contract unchanged.
+              () -> MintArbitration.wildcardResourceAdmitted(
                   scanner, file, owner, annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
@@ -291,13 +290,10 @@ final class InjectionMemberScanning {
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
                     .orElse(List.of()),
                 method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
-                // OCR neutral-charter pass (ba73f9bb, R6-2) + revision
-                // 4: the LAZY guard — the field site's twin (see its
-                // comment).
-                () -> !SourceMetadataScannerTextLayer16
-                    .hasCanonicalResourceAnnotation(
-                        file, method.annotationBlock())
-                && MintArbitration.wildcardResourceAdmitted(
+                // OCR neutral-charter passes (ba73f9bb R6-2,
+                // 2e56ab9d R7-1): the LAZY consult — the field
+                // site's twin (see its comment).
+                () -> MintArbitration.wildcardResourceAdmitted(
                     scanner, file, owner, method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(

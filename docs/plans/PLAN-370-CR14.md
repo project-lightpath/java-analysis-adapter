@@ -313,6 +313,31 @@ re-run the neutral-charter pass — the exit criterion is now TWO
 consecutive neutral passes at zero, given the leading-background pass
 under-reported.
 
+## Revision 7 (2026-12-23) — neutral-charter pass 2e56ab9d at cc160eb8 (3 findings, all low)
+
+- **R7-1 (documentation/perf — FIX by making the claim true):** the
+  mint-site comment claimed "a canonical @Resource short-circuits the
+  OR without the consult" — but injectionQualifiers evaluates the
+  supplier FIRST, so the supplier's canonical pre-check always runs
+  and hasCanonicalResourceAnnotation computes twice on
+  canonical-present shapes. Fix: swap the OR operands in
+  injectionQualifiers (hasCanonical FIRST) — the supplier then runs
+  only when canonical is absent, its internal !canonical pre-check
+  becomes always-true dead weight, and the lambdas simplify to the
+  bare consult. Behavior identical (both operands pure).
+- **R7-2 (maintainability — FIX):** collapseDotAdjacentWhitespace
+  uses Character.isWhitespace while the family documents the
+  thread-4995031244 ASCII-only class — non-ASCII whitespace
+  (non-compiling input) would join tokens the ASCII consumers treat
+  as terminators. Fix: isAsciiWhitespace (behavior-identical on
+  legal input).
+- **R7-3 (maintainability — FIX):** the filter/findFirst/isPresent
+  chain in inheritedMemberTypeBindsFromHolder → anyMatch.
+
+All three behavior-identical or comment-only; the k418-k420 and
+k411-k417 cells are the regression guards; full gates re-run at the
+new HEAD before push.
+
 ## Revision 6 (2026-12-23) — neutral-charter pass ba73f9bb at 48750a69 (5 findings)
 
 - **R6-1 (low, bug, FALSE-ADMIT — FIX as k418):** whitespace between
