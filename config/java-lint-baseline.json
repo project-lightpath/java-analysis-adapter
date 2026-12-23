@@ -18,8 +18,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "06968e40746931ab4cafbca2a0cb591fe00ec3060dcaa987af3ef8cffff32faa",
-        "rationale": "Round 19 OCR round-3 folds: WildcardBindingSuppliers class cyclomatic \u2014 the parse-error gate and the lazy implements correction; receipted at the fold."
+        "fingerprint": "05302c0dc9d46b03c865d5a0611d89a57a06e4f8a3bef21b49451ba24b411f4a",
+        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingSuppliers class cyclomatic \u2014 the prepared-header threading; receipted at the fold."
       },
       {
         "classification": "maintainability",
@@ -43,8 +43,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "131fee01ec00952946720a6c78835a075a9e81f3abe827522bf9c69330729612",
-        "rationale": "Round 19 OCR round-3 folds: WildcardBindingUniverse GodClass \u2014 the facts-first isAnnotationType arm grows the class totals; the same receipt class the prior entry carried."
+        "fingerprint": "125dc68e319237737ced939556fd580bdc81d1425e6c6817ed2fda44f83f2f4b",
+        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingUniverse GodClass \u2014 the implementsNames overload grows the class totals; the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -98,6 +98,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "4eb3a6f8b139614173f6dd16168642baba0d21c9bdd661450f37368398bfea2b",
+        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingUniverse class cyclomatic \u2014 the overload; receipted."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
       },
@@ -143,11 +148,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "695d88851d2d11d67d00a4aec2e633a3ac567211d3a00f31755f2e2eb37656c9",
-        "rationale": "Round 19 OCR round-3 folds: WildcardBindingUniverse class cyclomatic \u2014 the facts-first arm; receipted."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "69a64184b848fa82daf57ba90c32ac8256e7707de825cbdaeb5fe8ed358373fe",
         "rationale": "Round 19 OCR round-3 folds: hierarchyEdgesValid cognitive \u2014 the parse-error gate, the lazy implements correction, the @interface facts arm; every branch cell-pinned (Q17bo-Q17bs)."
       },
@@ -155,6 +155,11 @@
         "classification": "maintainability",
         "fingerprint": "71568529cb1b1bb0207ce8453fc28f08375ea4fc400008e8ddeba3304ed35628",
         "rationale": "Round 19 OCR round-2 folds: PermitsAstIndex GodClass \u2014 the NOPOS bodyOpening guard; the class crossed the threshold at the defensive fold; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "752a2b30efee96da2c06eae70f1ce757de261a608d4882ed6a7865c802f8cd13",
+        "rationale": "Round 19 OCR round-5 perf fold: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",
@@ -175,11 +180,6 @@
         "classification": "maintainability",
         "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "85a83cc84757e20ed280c6035737cd66c35cf1f14f49d1d69832eb6e907b5cbe",
-        "rationale": "Round 19 OCR round-3 folds: WildcardBindingSuppliers GodClass \u2014 the same receipt class the prior entry carried."
       },
       {
         "classification": "maintainability",

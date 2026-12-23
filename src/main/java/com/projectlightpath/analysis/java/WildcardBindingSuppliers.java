@@ -1899,16 +1899,30 @@ final class WildcardBindingSuppliers {
 
   private static ExtendsClauseParse parseExtendsClause(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    return parseExtendsClause(prefixType, preparedHeader(prefixType));
+  }
+
+  /** The comment-stripped, literal-masked header — the shared read
+   *  every clause consult uses (the OCR round-5 perf fold: the
+   *  predicate builds it ONCE and threads it). */
+  private static String preparedHeader(
+      WildcardBindingUniverse.ResolvedType prefixType) {
     // The F2 fold (the area-review round 1): the comment-strip
     // discipline every sibling clause read carries (the B.3/D3-T8
     // receipt — implementsNames, the permits/sealed reads): a
     // commented name must never feed typeNames and flip a verdict
     // in either direction (`extends /* Base */ Base` reads the
     // garbage token and abstains into the A6 exemption otherwise).
-    String header = SourceMetadataScanner.maskStringLiterals(
+    return SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             WildcardBindingUniverse.headerAtDeclaration(
                 prefixType.file(), prefixType.declarationStart())));
+  }
+
+  private static ExtendsClauseParse parseExtendsClause(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
+    String header = preparedHeader;
     int extendsIndex =
         WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
     boolean implementsClause =
@@ -2009,13 +2023,20 @@ final class WildcardBindingSuppliers {
     boolean recordOrEnumPrefix = !annotationPrefix
         && WildcardBindingUniverse.declaresRecordOrEnum(
             prefixType.file(), prefixType.declarationStart());
+    // The OCR round-5 perf fold: the prepared header is built ONCE
+    // per predicate call and threaded into every clause consult
+    // (parseExtendsClause, the interface-implements reject,
+    // implementsNames) — three full-header scans collapse to one.
+    String preparedHeader = preparedHeader(prefixType);
     // The extends clause parses FIRST (the F1 fold): the
     // sealed-SUPERCLASS flag threads into the implements half.
-    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    ExtendsClauseParse clause =
+        parseExtendsClause(prefixType, preparedHeader);
     if (annotationPrefix) {
       // An @interface takes NEITHER clause (javac: "'extends' not
       // allowed", JLS 9.6.1 has no implements).
-      return WildcardBindingUniverse.implementsNames(prefixType)
+      return WildcardBindingUniverse
+                 .implementsNames(prefixType, preparedHeader)
                  .isEmpty()
           && !clause.hasExtends();
     }
@@ -2031,12 +2052,7 @@ final class WildcardBindingSuppliers {
     // illegal shape HAS no extends clause).
     if ("interface".equals(WildcardBindingUniverse.typeKind(prefixType))
         && WildcardBindingUniverse.topLevelKeywordIndex(
-               SourceMetadataScanner.maskStringLiterals(
-                   SourceMetadataScanner.stripComments(
-                       WildcardBindingUniverse.headerAtDeclaration(
-                           prefixType.file(),
-                           prefixType.declarationStart()))),
-               "implements", 0) >= 0) {
+               preparedHeader, "implements", 0) >= 0) {
       return false;
     }
     if (!clause.hasExtends()) {
@@ -2044,7 +2060,8 @@ final class WildcardBindingSuppliers {
       // direct supertype can exist — the flag is false).
       return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
           scanner, prefixType,
-          WildcardBindingUniverse.implementsNames(prefixType),
+          WildcardBindingUniverse.implementsNames(prefixType,
+              preparedHeader),
           inProgress, false);
     }
     if (!clause.parseable()) {
@@ -2097,7 +2114,8 @@ final class WildcardBindingSuppliers {
       // superclass can exist — the flag is false).
       return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
           scanner, prefixType,
-          WildcardBindingUniverse.implementsNames(prefixType),
+          WildcardBindingUniverse.implementsNames(prefixType,
+              preparedHeader),
           inProgress, false);
     }
     // The implements half — computed on the two consuming paths only
@@ -2107,7 +2125,8 @@ final class WildcardBindingSuppliers {
                clause.names().get(0), inProgress)
         && WildcardBindingUniverse.sealedSuperinterfaceAdmits(
                scanner, prefixType,
-               WildcardBindingUniverse.implementsNames(prefixType),
+               WildcardBindingUniverse.implementsNames(prefixType,
+                   preparedHeader),
                inProgress, sealedSuperclassPresent);
   }
 

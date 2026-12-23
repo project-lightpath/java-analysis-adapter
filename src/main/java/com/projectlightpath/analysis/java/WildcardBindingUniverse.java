@@ -3368,6 +3368,22 @@ final class WildcardBindingUniverse {
    */
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType) {
+    return implementsNames(prefixType, preparedHeaderOf(prefixType));
+  }
+
+  /** The comment-stripped, literal-masked header — the shared read
+   *  (the OCR round-5 perf fold: the predicate builds it once and
+   *  threads it; the discipline matches the Suppliers side). */
+  static String preparedHeaderOf(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    return SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart())));
+  }
+
+  static List<String> implementsNames(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
     // The F4 receipt (the area-review round 1): this read reports
     // the RAW clause list — an @interface prefix's implements
     // clause is javac-rejected, and the REJECT lives in
@@ -3382,9 +3398,7 @@ final class WildcardBindingUniverse {
     // masking (the D3-T8 discipline every sibling permits/sealed
     // read carries — a commented name must never feed typeNames
     // and flip a verdict in either direction).
-    String header = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart())));
+    String header = preparedHeader;
     // The round-19 §35 fold (5023133708): an INTERFACE prefix's
     // supertypes ride the EXTENDS clause — the same slice logic
     // reads both clauses; a class with both reads both lists.
