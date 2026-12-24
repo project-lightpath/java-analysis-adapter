@@ -478,6 +478,53 @@ javaRelease=25 → DECLINE via the mirror; (d2) flag-off → the walk's
 current answer (degradation preserved); (d3-d5) the k427/k428/k412/k422
 regression battery green under the mirror-primary path.
 
+### 5.1.1 Rev 7 (2026-12-23) — Phase-B probe receipts, RED_03, and the GREEN fixture-surgery pre-sanction
+
+**Probe receipts (scratch, deleted):** P0 CONFIRMED — the mirror runs in
+the FrameworkEntrypointFactsTest harness (lane JDK feature 27);
+`errorCodesFor` returns per-file codes (`compiler.err.cant.resolve.location
+.args` undefined symbol / `compiler.err.expected` missing semicolon / `[]`
+clean); `typesIn` still indexes error files (analyze() recovers). P1 —
+releaseClamped (release 32 > 27) yields a `release_clamped` diagnostic,
+buildFailed=false, per-file codes EMPTY for legal files (clamp ≠ per-file
+error). P3 — package-info conflates (R3 confirmed); a parse-collapsed unit
+carries 4 codes but the TEXTUAL pipeline refuses it wholesale
+(TextLayer07:93 IllegalStateException) — such files never reach a consult
+today (new receipt; the b9 collapsed arm is mirror-level only). P4 — the
+unterminated/exotic-whitespace shapes are ALREADY admitted by the
+terminated pass; the discriminating legal+guard-vetoed shape for b3 is the
+BENIGN UNICODE ESCAPE (`int \u0061ux = 1;` — JLS 3.3-decoded, javac-clean,
+`unicodeEscapePresent=true`). P5 — the veto site is interim-dead pre-#356;
+b8 pins R2 at the PREDICATE level (veto stays armed on a COMPILED_ERRORS
+file); #356's plan inherits the e2e arm.
+
+**Harness consequence (P0b/R9):** the harness's EMPTY classpath makes
+every jakarta-importing fixture COMPILED_ERRORS (the dependency-gap
+shape) — the b-cells use FIXTURE-LOCAL JAKARTA STUBS
+(`jakarta/inject/Inject.java` + an ApplicationScoped stub in the fixture
+root) to obtain COMPILED_CLEAN states. Real scans carry real classpaths;
+the harness shape is artificial.
+
+**RED_03 (commit 1e9c15ba):** 13 cells — b1/b3/b5/b11 RED (verbatim
+receipts in the commit); b2/b4/b5-off/b6-off/b6/b7/b8/b9/b10 receipted
+keep-behavior pins. Deviations receipted: the flag-off cells live in a new
+`@Isolated @Execution(SAME_THREAD)` class
+(`MirrorCompileErrorDegradationFlagOffTest`, the
+`Jep512LaunchProtocolFlagOffTest` sanctioned pattern — in-class property
+flips would race the concurrent JUnit methods); b3's fixture is the escape
+shape; b9's collapsed arm is mirror-level.
+
+**GREEN fixture-surgery PRE-SANCTION (the blast radius):** post-Phase-B,
+the R9 dependency-gap decline flips existing wildcard-admit cells that
+assert admits on unresolvable-jakarta roots — known: k204, k353c (and the
+k202/k202b pair, to be enumerated exhaustively at GREEN). The GREEN step
+MUST: (i) enumerate EVERY flipping cell by running the full suite;
+(ii) apply the fixture-local jakarta-stub discipline minimally to each
+(the P0b pattern), receipting each edit in the commit message; (iii) NOT
+weaken the b-cell assertions. This is the rev-5/6 adaptation precedent
+applied proactively; without it the harness cannot express COMPILED_CLEAN
+wildcard admits at all).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
