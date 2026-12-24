@@ -95,6 +95,12 @@ final class FactoryProductRules {
     // whose runtime product is a lambda KEEPS its row (the S2 h33d
     // receipt); the generated-name and package checks stay conditional
     // on the classes differing.
+    // The recall-7 receipt (mirroring ContainerSurface.isGeneratedName's
+    // $ProxyN twin): the bare $$Lambda substring ABSTAINS a legitimate
+    // class whose binary name merely contains it (a user-written
+    // Outer$$LambdaHolder) — the SAFE-direction over-match, receipted
+    // residual; HotSpot's actual shape is $$Lambda$N (digits after the
+    // final $).
     if (rowIdentity.getName().contains("$$Lambda")
         || (rowIdentity != productType
             && (ContainerSurface.isGeneratedName(rowIdentity.getName())

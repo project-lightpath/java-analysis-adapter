@@ -136,13 +136,12 @@ final class UnicodeEscapeStructureConsult {
     // identical verdict (the verdict is a pure function of the
     // record fields); a changed source yields a field-unequal key
     // and re-parses, never a stale cross-scan verdict.
-    Boolean cached = CONSULT_MEMO.get(file);
-    if (cached != null) {
-      return cached;
-    }
-    boolean decline = consultDeclines(file);
-    CONSULT_MEMO.put(file, decline);
-    return decline;
+    // The recall-7 atomicity fix: computeIfAbsent — the former
+    // get-then-put pair let two racing threads each run the parses
+    // (benign; the verdict is a pure function of the record fields),
+    // contradicting the "at most once" javadoc claim.
+    return CONSULT_MEMO.computeIfAbsent(
+        file, UnicodeEscapeStructureConsult::consultDeclines);
   }
 
   private static boolean consultDeclines(
