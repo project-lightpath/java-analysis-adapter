@@ -525,6 +525,40 @@ weaken the b-cell assertions. This is the rev-5/6 adaptation precedent
 applied proactively; without it the harness cannot express COMPILED_CLEAN
 wildcard admits at all).
 
+### 5.1.2 Rev 8 (2026-12-24) — the GREEN_02 STOP adjudication (k421/k429/k430)
+
+GREEN_02 landed all Phase-B production hunks and flipped all 13 b-cells
+green; the exhaustive flip enumeration found 42 flipping cells, 39
+stub-b surgery green, and 3 STOPs — cells pinning flag-on ADMITS on
+deliberately non-compiling fixtures (k421's Host421b control: the bare
+unterminated `import XInject` parse error IS the shape; k429/k430: the
+unresolvable `implements Outer.Markers` P3 shape). Post-Phase-B these
+decline flag-on — exactly DD-001's "never keep a wildcard-dependent fact
+on an un-compilable file."
+
+**Ruling (option b + the strengthening):** the three cells pin
+DEGRADATION-layer arms (k421: the exact-equals guard's no-over-veto
+precision; k429/k430: the P3 owner-side-skip policy, the CR14 receipts) —
+under DD-001 that layer is tested FLAG-OFF. (a) flipping their
+expectations to decline would silently delete the degradation-layer
+precision pins; (b) RELOCATING them to the
+`MirrorCompileErrorDegradationFlagOffTest` lane keeps every arm live
+where that machinery still runs. ADDED: three small flag-on DECLINE pins
+(b12: the unterminated-import shape; b13/b14: the two unresolvable-
+implements shapes) so both lanes pin the shapes — the relocation is
+coverage-preserving, not coverage-shifting.
+
+**Other GREEN_02 receipts folded:** b3's fixture repair (the RED fixture
+escaped BOTH the occurrence and the guard — occurrence now a real @Inject,
+assertion unchanged, still RED pre-fix); k415's pre-existing fixture
+defect surfaced by the mirror (p/Inert was a class the host implements —
+now an interface, control semantics unchanged); the five field-import
+holder surgeries (the k350-receipted accessible-field shape);
+writeSpringJakartaStubs (Resource with name() for k344); the two
+PMD-forced WMC extractions (JavaAnalysisAdapter, JavacSourceSymbolIndex,
+behavior-identical, receipted in commit messages); java-lint PASS
+(pinned 17.0.21.1).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
