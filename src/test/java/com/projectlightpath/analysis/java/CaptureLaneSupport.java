@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -53,10 +54,10 @@ final class CaptureLaneSupport {
    *  matches inline while FactoryProductLaneTest built a list).
    *  BootAndCandidateLaneTest's own copy is ROUTED through here too
    *  (the recall-4 sweep), so every lane shares one spelling. */
-  static List<com.fasterxml.jackson.databind.JsonNode> candidateRows(
-      com.fasterxml.jackson.databind.JsonNode envelope, String id) {
-    List<com.fasterxml.jackson.databind.JsonNode> rows = new ArrayList<>();
-    for (com.fasterxml.jackson.databind.JsonNode row
+  static List<JsonNode> candidateRows(
+      JsonNode envelope, String id) {
+    List<JsonNode> rows = new ArrayList<>();
+    for (JsonNode row
         : envelope.path("candidates")) {
       if (id.equals(row.path("id").asText())) {
         rows.add(row);
@@ -65,9 +66,9 @@ final class CaptureLaneSupport {
     return rows;
   }
 
-  static com.fasterxml.jackson.databind.JsonNode candidateRow(
-      com.fasterxml.jackson.databind.JsonNode envelope, String id) {
-    List<com.fasterxml.jackson.databind.JsonNode> rows =
+  static JsonNode candidateRow(
+      JsonNode envelope, String id) {
+    List<JsonNode> rows =
         candidateRows(envelope, id);
     if (rows.size() != 1) {
       throw new AssertionError(
@@ -77,8 +78,8 @@ final class CaptureLaneSupport {
     return rows.get(0);
   }
 
-  static com.fasterxml.jackson.databind.JsonNode onlyBinding(
-      com.fasterxml.jackson.databind.JsonNode envelope) {
+  static JsonNode onlyBinding(
+      JsonNode envelope) {
     if (envelope.path("resolvedBindings").size() != 1) {
       throw new AssertionError(
           "exactly one binding row expected but found "

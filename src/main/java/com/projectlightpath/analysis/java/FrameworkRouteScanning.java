@@ -408,9 +408,16 @@ final class FrameworkRouteScanning {
             || !quarkusExplicitPath
             || !methodPaths.isEmpty()
             || !request.quarkusClassPath()
-            || !SourceMetadataScannerTextLayer09
-                .containsUnicodeEscapedAnnotationHead(
-                    method.annotationBlock())) {
+            // The recall-8 correction (the recall-6 conjunct's flaw):
+            // the discriminator must be the CONSULT, not the raw
+            // block sentinel — a grammar-neutral escape fires the
+            // sentinel while the consult UN-DECLINES (6q-g/j/n), and
+            // the empty trusted list in that state comes from the
+            // shadow skip, the very producer this conjunct excludes.
+            // Only the consult's decline guarantees the decline-shaped
+            // empty list.
+            || !UnicodeEscapeStructureConsult.declinesAtSeam(
+                request.file(), method.annotationBlock())) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(

@@ -43,6 +43,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "173e91d2c3b9c57b2680446523cbfb47988dc07b7135e81df5ad1843f5a7ece3",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|-|CyclomaticComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
       },
@@ -83,6 +88,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "2c4ab8a7b4cf3c2ea4d8ecfad8061485986bfded228745f6a8601b025992424c",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|NPathComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "37817b52a40673130e5400060edaafa63bc5f77a7de925b57e54de4ce150cb15",
         "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
       },
@@ -100,6 +110,11 @@
         "classification": "maintainability",
         "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
         "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cognitive \u2014 the blank-package retention; receipted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "42f368bf63fafc55b101b2399d0c125a079e80082df4a0f8d60bacfc537b1c60",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|CyclomaticComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -153,6 +168,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "5edcbf3ec9ba5d32aec86cd5eda46eeefa9eff023aa9ca46804fd481abb83bda",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|CognitiveComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic \u2014 same shape as the cognitive entry."
       },
@@ -160,6 +180,11 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "770bebc04f89865959e2a835209bf82d1e88f89a19710ee3807a86b5b06b0b95",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|NcssCount \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -210,6 +235,11 @@
         "classification": "maintainability",
         "fingerprint": "9d617a68caefe11421a8134cf7e18adef5418a6cfc156a015b1b893955bde295",
         "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic cognitive \u2014 the extracted fold family; every fold cell-pinned (30-r20b/c/d, r20-a)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a057fc0fb263239b0a58836e71dee53eacc7934fd8bcf0602e0d40f595771c9b",
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|-|GodClass \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
       },
       {
         "classification": "maintainability",

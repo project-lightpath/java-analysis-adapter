@@ -1,3 +1,4 @@
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -350,6 +351,16 @@ final class FactoryProductRules {
    * follow-up (it would need a second factory-return resolver surface,
    * which the ownership contract forbids).
    *
+   * <p>Receipted residual #2 (safe direction, the recall-8 receipt): an
+   * INSTANTIATED singleton whose product type is generated or
+   * out-of-package is absent from activeBeans (the row-side identity
+   * gates drop it) yet present in definedTypeCounts (only the
+   * singleton/abstract pre-filters apply here) — a key collision with
+   * an active owner then abstains the whole owner class even though
+   * the definition was fully observed. Aligning the two filters would
+   * couple the row-side identity gates into the guard's denominator;
+   * receipted instead, same class as the factory-shaped case below.
+   *
    * <p>Receipted residual (safe direction): a factory-shaped definition
    * counts under the bindingOwnerType key of its factory class when
    * that class is app-package, its PRODUCT type when the factory class
@@ -401,7 +412,19 @@ final class FactoryProductRules {
       }
       Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
           definition, "isAbstract");
-      if (definitionAbstract != null && definitionAbstract.booleanValue()) {
+      // The recall-8 sibling sweep (the CandidateScanner twin): an
+      // UNREADABLE isAbstract surface falls back to the Java-modifier
+      // check — the same fallback scanDetailed's main loop applies,
+      // so the defined-count pass and the active pass agree on
+      // abstract template-ness.
+      if (definitionAbstract == null) {
+        Class<?> fallbackType = (Class<?>) ContainerSurface.invoke(
+            factory, "getType", definedName, Boolean.FALSE);
+        definitionAbstract = fallbackType != null
+            && !fallbackType.isInterface()
+            && Modifier.isAbstract(fallbackType.getModifiers());
+      }
+      if (definitionAbstract.booleanValue()) {
         continue;
       }
       Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",

@@ -131,21 +131,17 @@ final class BindingScanner {
               + observation.activeOwnerTypes().size()
               + " owners for " + activeBeans.size() + " active beans");
     }
-    // The recall-run strengthening: the SIZE check alone misses a
-    // same-size reorder or one-for-one substitution inside
-    // ownerObservation; the parallel bean-name list (built in the
-    // same loop) pairs positionally — any misalignment fails fast,
-    // not just a count change.
-    for (int i = 0; i < activeBeans.size(); i++) {
-      String walkName = observation.activeOwnerBeanNames().get(i);
-      String beanName = (String) activeBeans.get(i)[0];
-      if (!walkName.equals(beanName)) {
-        throw new IllegalStateException(
-            "activeOwnerTypes parallel-list invariant broken at index "
-                + i + ": owner walked for '" + walkName
-                + "' but the active bean is '" + beanName + "'");
-      }
-    }
+    // The recall-8 receipt (the recall-run strengthening withdrawn):
+    // the bean-name pairing was VACUOUS — activeOwnerBeanNames is
+    // built by iterating the SAME activeBeans list the caller passes,
+    // so the comparison could never fire for any skip/filter/reorder
+    // inside ownerObservation (the walk IS the caller's list). The
+    // positional coupling that matters — activeOwnerTypes[i] against
+    // activeBeans[i] — holds by the same shared iteration; the size
+    // check above is the observable half of the invariant. A stronger
+    // guard would need an owner-bean pairing ownerObservation does
+    // not carry (a re-derivation per bean); receipted as harness
+    // scope creep instead.
     for (int beanIndex = 0; beanIndex < activeBeans.size(); beanIndex++) {
       Object[] active = activeBeans.get(beanIndex);
       String name = (String) active[0];

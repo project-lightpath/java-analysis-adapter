@@ -113,7 +113,20 @@ final class CandidateScanner {
       Boolean edgeAbstract = edgeDefinition == null ? null
           : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
               "isAbstract");
-      if (edgeAbstract != null && edgeAbstract.booleanValue()) {
+      // The recall-8 consistency fix (scanDetailed's main-loop twin at
+      // :259-265): an UNREADABLE isAbstract surface falls back to the
+      // Java-modifier check — an abstract template whose definition
+      // surface lacks the accessor must not record edges here either
+      // (the round-4 fold's rationale: an abstract template never
+      // instantiates, so no dereference edges exist).
+      if (edgeAbstract == null) {
+        Class<?> edgeBeanClass = (Class<?>) ContainerSurface.invoke(
+            factory, "getType", edgeSource, Boolean.FALSE);
+        edgeAbstract = edgeBeanClass != null
+            && !edgeBeanClass.isInterface()
+            && Modifier.isAbstract(edgeBeanClass.getModifiers());
+      }
+      if (edgeAbstract.booleanValue()) {
         continue;
       }
       for (String dep : (String[]) ContainerSurface.invoke(factory,

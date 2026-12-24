@@ -1439,8 +1439,23 @@ final class WildcardBindingUniverse {
       // the superclass-qualified spelling and skips the abstention
       // (the head IS resolvable through the inherited path; the
       // (b) stage's candidate join resolves).
+      // The recall-8 edge-validation fold (the direct-head arm's
+      // discipline): the inherited candidate must not mint a HIT over
+      // an illegal hierarchy — the prefix's own edge validates BEFORE
+      // the spelling is collected (a FINAL Base, a kind-incompatible
+      // target, a cyclic edge — the false-DEFINITE the round-19 fold
+      // closed for the direct arm, thread 5023297635).
+      if (!WildcardBindingSuppliers.hierarchyEdgesValid(
+              scanner, prefixResolution.resolved(), inProgress)) {
+        return TypeResolution.abstainOf();
+      }
       String inheritedHead = inheritedHeadSpelling(scanner,
           prefixResolution.resolved(), head, inProgress);
+      if (inheritedHead == INCONCLUSIVE) {
+        // The unresolvable-superclass / duplicate-member shapes — the
+        // CU is javac-error-typed; the bot's inconclusive rule.
+        return TypeResolution.abstainOf();
+      }
       if (inheritedHead != null) {
         inheritedHeadCandidates.add(inheritedHead);
         continue;
@@ -3562,8 +3577,37 @@ final class WildcardBindingUniverse {
     // The round-19 §35 fold (5023133708): an INTERFACE prefix's
     // supertypes ride the EXTENDS clause — the same slice logic
     // reads both clauses; a class with both reads both lists.
+    // The recall-8 fail-closed companion (the OCR's MEDIUM): an
+    // interface's (javac-illegal) IMPLEMENTS entries must not
+    // silently vanish for the Universe-internal consumers of this
+    // list — hierarchyEdgesValid's plainInterfaceWithImplements
+    // guard exists only on the Suppliers fallback arm. The
+    // interface-with-implements shape now reads BOTH slices: the
+    // extends slice for the admission loop AND the (illegal)
+    // implements entries appended, so the Universe-side consults
+    // (sealedSuperinterfaceAdmits' non-sealed branch, the F1
+    // composition arms) retain the reject their inputs carried —
+    // the class-kind reject downstream handles the illegal entries
+    // (an interface implementing a class is javac-rejected; the
+    // admission loop's kind gate sees them).
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    boolean interfacePrefix = "interface".equals(typeKind(prefixType));
+    // The recall-8 both-slices fix (the OCR's MEDIUM): an interface
+    // with BOTH clauses is javac-ILLEGAL — the §35 override read only
+    // the extends slice and the illegal implements entries silently
+    // vanished for the Universe-internal consumers (fail-open over a
+    // rejected CU). Both slices now read: the extends names for the
+    // admission loop, the implements names APPENDED so the kind gate
+    // downstream rejects (an interface implementing a class is
+    // javac-rejected — the entries ARE the reject signal).
+    if (interfacePrefix && extendsIndex >= 0 && implementsIndex >= 0) {
+      List<String> both = new ArrayList<>(
+          clauseNames(header, extendsIndex, "extends".length()));
+      both.addAll(
+          clauseNames(header, implementsIndex, "implements".length()));
+      return both;
+    }
     int clauseIndex = -1;
     int clauseLength = 0;
     if (implementsIndex >= 0) {
@@ -3571,16 +3615,22 @@ final class WildcardBindingUniverse {
       clauseLength = "implements".length();
     }
     if (extendsIndex >= 0
-        && "interface".equals(typeKind(prefixType))) {
+        && interfacePrefix) {
       clauseIndex = extendsIndex;
       clauseLength = "extends".length();
     }
     if (clauseIndex < 0) {
       return List.of();
     }
-    // The round-19 §35 slice grammar (5023133790): the slice ends
-    // at the first top-level '{' OR a permits clause — never
-    // swallowing the clause.
+    return clauseNames(header, clauseIndex, clauseLength);
+  }
+
+  /**
+   * The §35 slice grammar (5023133790): the slice ends at the first
+   * top-level '{' OR a permits clause — never swallowing the clause.
+   */
+  private static List<String> clauseNames(
+      String header, int clauseIndex, int clauseLength) {
     HeaderDepths depths = new HeaderDepths();
     int end = header.length();
     int permitsIndex = positionalPermitsIndex(header, clauseIndex);
@@ -6346,6 +6396,12 @@ final class WildcardBindingUniverse {
    * treats it per the supplier discipline), or the head is not
    * declared there.
    */
+  /** The inherited-head consult's INCONCLUSIVE sentinel (the
+   * unresolvable-superclass and duplicate-member shapes — javac
+   * error-types the CU; distinct from null, the clean miss). */
+  private static final String INCONCLUSIVE =
+      "inherited-head-inconclusive";
+
   private static String inheritedHeadSpelling(
       SourceMetadataScanner scanner,
       ResolvedType prefixType,
@@ -6359,8 +6415,12 @@ final class WildcardBindingUniverse {
     TypeResolution superResolution = fullUniverseTypeFile(scanner,
         prefixType.file(), prefixType.declaredName(),
         superName, inProgress);
+    // The recall-8 inconclusive rule (the bot's E2 arm-2 twin): an
+    // UNRESOLVABLE or abstaining superclass makes the CU
+    // javac-error-typed ("cannot find symbol") — never a clean miss
+    // that falls through to the package reading; the caller ABSTAINS.
     if (superResolution.abstain() || superResolution.resolved() == null) {
-      return null;
+      return INCONCLUSIVE;
     }
     ResolvedType superclass = superResolution.resolved();
     // The direct-member consult (the Suppliers helper — the same
@@ -6371,6 +6431,12 @@ final class WildcardBindingUniverse {
             superclass.declarationStart(), head);
     if (members.size() == 1) {
       return superclass.declaredName() + "." + head;
+    }
+    // The recall-8 duplicate-member rule: javac REJECTS a superclass
+    // declaring two members of the same name — the inconclusive shape,
+    // never a clean miss.
+    if (members.size() > 1) {
+      return INCONCLUSIVE;
     }
     return null;
   }

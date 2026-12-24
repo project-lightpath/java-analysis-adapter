@@ -136,12 +136,21 @@ final class UnicodeEscapeStructureConsult {
     // identical verdict (the verdict is a pure function of the
     // record fields); a changed source yields a field-unequal key
     // and re-parses, never a stale cross-scan verdict.
-    // The recall-7 atomicity fix: computeIfAbsent — the former
-    // get-then-put pair let two racing threads each run the parses
-    // (benign; the verdict is a pure function of the record fields),
-    // contradicting the "at most once" javadoc claim.
-    return CONSULT_MEMO.computeIfAbsent(
-        file, UnicodeEscapeStructureConsult::consultDeclines);
+    // The recall-8 mutex fix (the recall-7 computeIfAbsent's flaw):
+    // computeIfAbsent on a synchronizedMap runs the mapping function
+    // UNDER THE GLOBAL MUTEX — two full JavacTask parses serializing
+    // every consult call across all files. Back to check-compute-put
+    // with the claim corrected: at most one parse per key in the
+    // absence of contention; under contention a benign duplicate
+    // parse may run (the verdict is a pure function of the record
+    // fields — identical either way).
+    Boolean cached = CONSULT_MEMO.get(file);
+    if (cached != null) {
+      return cached;
+    }
+    boolean decline = consultDeclines(file);
+    CONSULT_MEMO.put(file, decline);
+    return decline;
   }
 
   private static boolean consultDeclines(
@@ -273,8 +282,21 @@ final class UnicodeEscapeStructureConsult {
       if ("<error>".equals(type)) {
         continue;
       }
-      out.append('@').append(type)
-          .append('(').append(a.getArguments().size()).append(')');
+      out.append('@').append(type).append('(');
+      // The recall-8 nested-head fix (the OCR's MEDIUM): a nested
+      // annotation's TYPE is structure, not value — a raw-vs-folded
+      // disagreement confined to a NESTED head (@Wrap(@Path(...)) vs
+      // @Wrap(@Other(...)), same arity) produced identical signatures
+      // and un-declined a genuine structural disagreement (the 6r/6s
+      // wrapper family the class javadoc claims to catch). Values
+      // stay excluded (cell 6q-i); only nested annotation TREES
+      // recurse.
+      for (com.sun.source.tree.ExpressionTree arg : a.getArguments()) {
+        if (arg instanceof AnnotationTree nested) {
+          render(List.of(nested), out);
+        }
+      }
+      out.append(a.getArguments().size()).append(')');
     }
   }
 
