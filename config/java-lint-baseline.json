@@ -33,21 +33,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "10097de0071a153d5afd9cf7aeb6a7430d7b760d8aa09935835d652252f70943",
-        "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cyclomatic \u2014 the blank-package retention; receipted at the fold."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
-        "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1f4049a7c4d20f9451aba8cf106af854725d81c749d6768ef31e7f34e829c57b",
-        "rationale": "Round 18: onDemandSupplierPresent cognitive \u2014 the blank-package retention fold; receipted."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
@@ -95,11 +80,6 @@
         "classification": "maintainability",
         "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
         "rationale": "#321 refresh: adjudicateRaw's cyclomatic complexity (27, was the T-5-era 26) \u2014 the rung-8 PROVEN baseline gate and the two remaining supplier consults joined the ladder seam; same shape as the cognitive entry."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "3b3e6432f63dd0de7d0c739f142f145f8cddfde2d32ba6585edd7778636ed8be",
-        "rationale": "Round 18 area-review folds: prefixHierarchyKindResolving cognitive \u2014 the blank-package retention; receipted."
       },
       {
         "classification": "maintainability",
@@ -218,18 +198,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a3532374cd4d68030d08238bd8a444e43f966efd401e3aa3dfdb57b7cb1550c4",
-        "rationale": "Recall-3 fixes: Suppliers class cyclomatic \u2014 the singleExtendsName facts arm; cell-pinned (the escaped-extends cell)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "a3a6f167bb5eddb4324c9bfba230e3592ac7f311eebc844ca7df75c8785fd778",
         "rationale": "Round 20 REFACTOR: qualifiedBackEdgeCyclic cyclomatic \u2014 the extracted fold family; every fold cell-pinned."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "a78f0d4fe1a01e99eb5e48cf19595f36abc466573a77380ed9a1928a605f1db4",
-        "rationale": "Recall-3 fixes: Suppliers GodClass \u2014 the same fold; the family receipt class."
       },
       {
         "classification": "maintainability",
@@ -335,6 +305,36 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "2407e8a7b53db3e0bf910ef1fa2a71a1eae2bfc5be47f03e8958715a7dafcea7",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - prefixHierarchyKindResolving cognitive (28) - the clauseOfFactsOrTextual arm beside the textual read and the ancestor presence facts arm; the parse-error retention routes UNKNOWN before any implements read; cell-pinned (r23t3-escaped-inherited / r23t3-header-error-retains)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "84fc89ac561be79ea13750a99f16177eed196bcd761f0f2475f6b3cd08a2ceca",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - prefixHierarchyKindResolving cyclomatic (26) - the same two arms; the metrics re-measure the round-18 receipted method at the new fold count."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "918374ddb53c6216f7e960dbf15c40e785d5815a640622de9319b67c9e8adc5f",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - onDemandSupplierPresent cognitive (25) - the inherited arm's clauseOfFactsOrTextual read and the ancestor presence facts arm beside the textual fallbacks; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f480bf23b7d2c35113007606ca241316ded11516103e932e01b9fe12068180f9",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - onDemandSupplierPresent cyclomatic (17) - the same two arms; the metrics re-measure the round-18 receipted method."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "79927f924ecbffe570fb073bbf67c407ec7d7580573a6e720ec148f3bb6e9a65",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - Suppliers class cyclomatic (345) - the class-level total over the two migrated methods; the recall-3 family receipt class re-measured."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "065e27101821df752378c0d51b294677fc3ff8049e22ab29c7cf684321f940e6",
+        "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - Suppliers GodClass (WMC=345, ATFD=17, TCC=0.000%) - the same fold's class metric; the family receipt class."
       }
     ],
     "includeTests": false,
