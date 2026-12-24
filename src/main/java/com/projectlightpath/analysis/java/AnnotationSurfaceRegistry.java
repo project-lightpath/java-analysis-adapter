@@ -275,6 +275,26 @@ final class AnnotationSurfaceRegistry {
   }
 
   /**
+   * Round 17 (CodeRabbit thread 5039303628): the MARKER-SPECIFIC
+   * owner-aware Resource consult — the enrichment's canonical
+   * decision. NOT {@link #injectionAnnotationDeclared} (marker-
+   * agnostic: it ORs Inject/Autowired/Resource and would admit an
+   * unshadowed {@code @Inject} in a mixed block, re-fabricating the
+   * default through the back door). Carries the owner-scoped shadow
+   * rejection {@code surfaceDeclared} applies: a member-declared
+   * {@code @interface Resource} shadows the canonical single-type
+   * import (JLS 6.4.1) and adds NO default name — while qualified
+   * canonical spellings still admit (the K222 whole-window lesson)
+   * and unshadowed simples admit (the canonicalImport arm).
+   */
+  static boolean resourceAnnotationDeclared(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return surfaceDeclared(scanner,
+        row(Kind.INJECTION_MARKER, "Resource"), file, owner, rawBlock);
+  }
+
+  /**
    * The #301 D5 site scope of one row: CLASS_HEADER rows keep the
    * ENCLOSING-CHAIN-ONLY inherited arm (JDK-4901280); every other scope
    * is a BODY site (the owner's own inherited members are in scope,

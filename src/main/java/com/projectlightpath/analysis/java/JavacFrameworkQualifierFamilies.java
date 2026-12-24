@@ -173,14 +173,56 @@ final class JavacFrameworkQualifierFamilies {
     }
   }
 
-  /** Qualifier table plus the injection enrichment derivations. */
+  /**
+   * The enrichment's site context (round 17, the PMD-forced
+   * extraction): the scanner/owner/file triple the owner-aware
+   * canonical Resource consult needs. Behavior-identical
+   * parameter bundling — receipted per the AGENTS placement rule.
+   */
+  record InjectionSiteContext(
+      SourceMetadataScanner scanner,
+      String owner,
+      SourceMetadataScannerState.SourceFile file) {}
+
+  /**
+   * Qualifier table plus the injection enrichment derivations. The
+   * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563;
+   * recomputed independently #340 CR3, thread 4981861813; lands with
+   * the S2a slice, #353) carries the mint site's per-marker Resource
+   * binding decision: the WILDCARD binding is canonically bound even
+   * though the canonical consult alone cannot see a
+   * wildcard-bound spelling — the flag ORs into the default-name
+   * enrichment's Resource conjunct. Round 17 (CodeRabbit thread
+   * 5039303628): the conjunct's CANONICAL side is the OWNER-AWARE,
+   * MARKER-SPECIFIC {@code AnnotationSurfaceRegistry
+   * .resourceAnnotationDeclared} — the former shadow-blind
+   * {@code hasCanonicalResourceAnnotation} (import + occurrence)
+   * fabricated {@code ResourceDefault:} for a member-declared
+   * {@code @interface Resource} shadowing the canonical import on
+   * a wildcard-admitted point; qualified canonical spellings and
+   * unshadowed simples admit as before (k222/k230). It is computed FOR the Resource
+   * marker itself ({@link MintArbitration#wildcardResourceAdmitted}),
+   * at BOTH mint sites, independent of which marker admitted the
+   * point (a mixed {@code @Inject @Resource} declaration keeps the
+   * default name). OCR neutral-charter pass (ba73f9bb, R6-2): the
+   * flag is now a LAZY {@code BooleanSupplier} — the consult (and its
+   * canonical pre-check) fires only inside the enrichment when the
+   * qualifier table is non-empty; the empty-families shape pays
+   * nothing. The CR3 contract (computed for the Resource marker,
+   * never the admitting row) is unchanged — it holds whenever the
+   * enrichment runs. The two production callers are
+   * the mint sites (InjectionMemberScanning); both pass the lazy
+   * supplier.
+   */
   static Optional<List<String>> injectionQualifiers(
-      SourceMetadataScannerState.SourceFile file,
+      InjectionSiteContext site,
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String defaultName,
       boolean cdi,
-      boolean setterMethod) {
+      boolean setterMethod,
+      java.util.function.BooleanSupplier wildcardResourceAdmit) {
+    SourceMetadataScannerState.SourceFile file = site.file();
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -194,9 +236,20 @@ final class JavacFrameworkQualifierFamilies {
           }
         }
       }
+      // Round 17 (CodeRabbit thread 5039303628): the canonical
+      // decision is the OWNER-AWARE registry consult — the former
+      // hasCanonicalResourceAnnotation (import + occurrence,
+      // shadow-blind) fabricated ResourceDefault: for a
+      // member-declared @interface Resource shadowing the canonical
+      // import on a wildcard-admitted point. The consult is
+      // MARKER-SPECIFIC (the Resource row) and carries the same
+      // owner-scoped shadow rejection the mint disjunction uses;
+      // qualified canonical spellings and unshadowed simples admit
+      // as before (k222/k230).
       boolean hasResource = block != null
-          && SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
-              file, block);
+          && (AnnotationSurfaceRegistry.resourceAnnotationDeclared(
+                  site.scanner(), file, site.owner(), block)
+              || wildcardResourceAdmit.getAsBoolean());
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
         result.add("ResourceDefault:" + setterDefaultName(defaultName, setterMethod));

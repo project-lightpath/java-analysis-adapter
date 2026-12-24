@@ -18300,8 +18300,9 @@ final class FrameworkEntrypointFactsTest {
   // K205/K205b/K206 (#302 D1 registry-path gap cells): the spaced and
   // ignorable-tailed canonical single-type Inject imports admit through
   // the REGISTRY path, and the JLS 6.4.1 import-beats-same-package
-  // boundary holds. (S1 slice #352: the D1 wildcard-path ARBITER
-  // section — the K222 head cell onward — rides the S2b slice.)
+  // boundary holds. (S2a slice #353: the D1 wildcard-path ARBITER
+  // section — the K222 head cell onward — lands HERE; the S1-era
+  // "rides the S2b slice" banner is superseded by the re-split.)
   // ------------------------------------------------------------------
 
   /**
@@ -18310,9 +18311,9 @@ final class FrameworkEntrypointFactsTest {
    * spelling (JLS 6.5.2 / the #300 ws-qualified resolution) and admits
    * through the REGISTRY path (no arbiter, no marker). The no-marker
    * assertion pins the registry path's UNMARKED admit; the
-   * {@code javacInjectionWildcard} marker mint itself rides the S2b
-   * slice of the #352 split (no production site mints the attribute
-   * in this tree).
+   * {@code javacInjectionWildcard} marker mint lives in this tree as
+   * of the S2a slice (#353 — BoundedFrameworkModel publishes it for
+   * the ARBITER path only; the registry path stays unmarked).
    */
   @Test
   void k205SpacedCanonicalSingleTypeInjectAdmits() throws IOException {
@@ -18558,5 +18559,4975 @@ final class FrameworkEntrypointFactsTest {
         "and the Blast366 bean still forms; candidates: " + blastIds);
   }
 
+  // ------------------------------------------------------------------
+  // #302 D1 — the WILDCARD-PATH SIMPLE-ADMIT ARBITER at the field/method
+  // mint (registry consult ∨ arbiter). JLS 6.4.1 precedence: on-demand
+  // import < same-package type in another CU < single-type import <
+  // same-CU type and inherited member types. A wildcard-bound simple
+  // @Inject admits ONLY when no conjunct of the six shadows it; the
+  // constructor mint stays REGISTRY-ONLY (the K119 ruling). (Lands with
+  // the S2a slice, #353 — S1's "rides the S2b slice" banner is
+  // superseded by the re-split: the arbiter core + marker wiring are
+  // THIS slice; the producer-arm consults ride S2b, #354.)
+  // ------------------------------------------------------------------
 
+  /**
+   * K222 (#302 D1, RED on main — the arbiter's head cell): a
+   * wildcard-bound simple marker occurrence ADMITS at the field/method
+   * mint — `import jakarta.inject.*;` + a simple `@Inject` field on an
+   * Arc bean candidate. On main the registry consult admits ONLY through
+   * a canonical SINGLE-TYPE import — the wildcard-bound shape never
+   * mints (the decline-direction lost fact this PR recovers). The
+   * per-marker gate: Inject, Resource, and Autowired each admit through
+   * their row's canonical on-demand package, and the wildcard-admit mint
+   * carries the DEDICATED visibility marker under the
+   * javacInjectionWildcard attribute family (never the fail-closed
+   * qualifierAbstention slot — the #202 caps fire exactly as before).
+   */
+  @Test
+  void k222WildcardBoundSimpleMarkerAdmitsPerMarker() throws IOException {
+    Path root = quarkusRoot("quarkus-k222/src/main/java");
+    write(root, "demo/Widget222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget222 { }
+        """);
+    write(root, "demo/InjectHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class InjectHost222 {
+          \u0040Inject Widget222 widget;
+          \u0040Inject void take(Widget222 w) { }
+        }
+        """);
+    write(root, "demo/ResourceHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.annotation.*;
+        \u0040ApplicationScoped
+        public class ResourceHost222 {
+          \u0040Resource Widget222 widget;
+        }
+        """);
+    write(root, "demo/AutowiredHost222.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import org.springframework.beans.factory.annotation.*;
+        \u0040ApplicationScoped
+        public class AutowiredHost222 {
+          \u0040Autowired Widget222 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#"))
+            .count(),
+        "the wildcard-bound simple @Inject admits at BOTH the field and "
+            + "the method mint (jakarta.inject.* is the row's canonical "
+            + "on-demand package); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("ResourceHost222#widget"))
+            .count(),
+        "the wildcard-bound simple @Resource admits (jakarta.annotation.*);"
+            + " facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("AutowiredHost222#widget"))
+            .count(),
+        "the wildcard-bound simple @Autowired admits (its row's canonical "
+            + "on-demand package); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "injection_wildcard_ambiguous"
+                .equals(evidence.attributes().get("javacInjectionWildcard"))),
+        "the wildcard-admit mint carries the DEDICATED visibility marker "
+            + "under the javacInjectionWildcard family (never the "
+            + "fail-closed qualifierAbstention slot); facts: " + injections);
+    // #302 REVIEW_302_6 F2-2: the METHOD-site marker arm (arity =
+    // parameters.size()) — the mint wiring is symmetric; this asserts
+    // the method-site fact carries the marker end-to-end too.
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#take"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "injection_wildcard_ambiguous"
+                .equals(evidence.attributes().get("javacInjectionWildcard"))),
+        "the METHOD-site wildcard-admit mint carries the marker too "
+            + "(the symmetric wiring); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectHost222#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacQualifierAbstention")),
+        "the marker never masquerades as a qualifier decline (the "
+            + "coexistence rule: the qualifierAbstention slot stays "
+            + "absent when no qualifier declined); facts: " + injections);
+  }
+
+  /**
+   * K202 (#302 D1, RED on main — the member-static arm): `import static x.Inject.REGION;` imports the
+   * NAME REGION, never the type Inject (JLS 7.5.3) — it neither shadows
+   * nor conflicts on the simple name, and the wildcard-bound `@Inject`
+   * ADMITS VACUOUSLY (invisible to every import matcher today — the
+   * cell pins that vacuity so a future extractImportedNames widening
+   * cannot silently flip it).
+   */
+  @Test
+  void k202MemberStaticImportAdmitsVacuously() throws IOException {
+    Path root = quarkusRoot("quarkus-k202/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202 { }
+        """);
+    write(root, "demo/Host202.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.REGION;
+        \u0040ApplicationScoped
+        public class Host202 {
+          \u0040Inject Widget202 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202#widget"))
+            .count(),
+        "the member-static import (import static x.Inject.REGION;) "
+            + "imports the NAME REGION, never the type — the wildcard-"
+            + "bound @Inject admits vacuously; facts: " + injections);
+  }
+
+  /**
+   * K202b (#302 D1, RED on main — the on-demand-static arm): `import static x.Inject.*;` NEVER shadows
+   * (JLS 6.4.1: an on-demand static import is below every declared
+   * type) — the wildcard-bound `@Inject` ADMITS VACUOUSLY.
+   */
+  @Test
+  void k202bStaticOnDemandImportAdmitsVacuously() throws IOException {
+    Path root = quarkusRoot("quarkus-k202b/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget202b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202b { }
+        """);
+    write(root, "demo/Host202b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.*;
+        \u0040ApplicationScoped
+        public class Host202b {
+          \u0040Inject Widget202b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202b#widget"))
+            .count(),
+        "the static-on-demand import NEVER shadows (JLS 6.4.1) — the "
+            + "wildcard-bound @Inject admits vacuously; facts: "
+            + injections);
+  }
+
+  /**
+   * K203b (#302 D1 — conjunct (f)): a FOREIGN single-type import of the
+   * simple name (`import other.Inject;`) provably wins the binding over
+   * the on-demand import (JLS 6.4.1) — the wildcard-bound simple
+   * `@Inject` DECLINES, no admit, no marker.
+   */
+  @Test
+  void k203bForeignSingleTypeImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k203b/src/main/java");
+    write(root, "other/Inject.java", """
+        package other;
+        public class Inject { }
+        """);
+    write(root, "demo/Widget203b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget203b { }
+        """);
+    write(root, "demo/Host203b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import other.Inject;
+        \u0040ApplicationScoped
+        public class Host203b {
+          \u0040Inject Widget203b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host203b#widget"))
+            .count(),
+        "the foreign single-type import provably wins the binding (JLS "
+            + "6.4.1: single-type beats on-demand) — the wildcard-bound "
+            + "simple @Inject declines; facts: " + injections);
+  }
+
+  /**
+   * K207 (#302 D1, gap cell — conjunct (c)'s accessibility read): a
+   * PRIVATE member type named Inject in the superclass is NOT inherited
+   * (JLS 8.2) — it cannot shadow the on-demand import, and the
+   * wildcard-bound simple `@Inject` ADMITS. The holder-kind read
+   * (thread 4950954419 producer half): accessibility reads the HOLDER's
+   * kind and the member's modifiers, never the member's own kind.
+   */
+  @Test
+  void k207InaccessibleMemberTypeDoesNotShadow() throws IOException {
+    Path root = quarkusRoot("quarkus-k207/src/main/java");
+    write(root, "base/Base207.java", """
+        package base;
+        public class Base207 {
+          private \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget207 { }
+        """);
+    write(root, "demo/Host207.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host207 extends base.Base207 {
+          \u0040Inject Widget207 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host207#widget"))
+            .count(),
+        "a PRIVATE member type is not inherited (JLS 8.2) — it cannot "
+            + "shadow the on-demand import; the wildcard-bound @Inject "
+            + "admits; facts: " + injections);
+  }
+
+  /**
+   * K209 (#302 D1 — the implicitly-public interface-member arm): a
+   * member type named Inject declared in an enclosing INTERFACE is
+   * implicitly public (JLS 9.5) — it is a REAL namesake in the owner's
+   * enclosing chain and SHADOWS the on-demand import: the
+   * wildcard-bound simple `@Inject` DECLINES (the holder's kind makes
+   * the member bindable — the holder-vs-member read the 4950954419
+   * producer half carries).
+   */
+  @Test
+  void k209ImplicitInterfaceMemberTypeShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k209/src/main/java");
+    write(root, "demo/Widget209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget209 { }
+        """);
+    write(root, "demo/Holder209.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public interface Holder209 {
+          \u0040interface Inject { }
+          \u0040ApplicationScoped
+          class Host209 {
+            \u0040Inject Widget209 widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host209#widget"))
+            .count(),
+        "the interface-held member type (implicitly public, JLS 9.5) is "
+            + "a REAL namesake in the enclosing chain — it shadows the "
+            + "on-demand import; facts: " + injections);
+  }
+
+  /**
+   * K209u (#302 D1 — the unit half of the implicitly-public read): a
+   * PUBLIC member type named Inject in a CROSS-PACKAGE superclass IS
+   * inherited (JLS 8.2 — public members inherit across packages) and
+   * SHADOWS the on-demand import: the wildcard-bound simple `@Inject`
+   * DECLINES. The private twin (k207) admits — the accessibility
+   * conjunct reads the member's modifiers through the inherited walk,
+   * the holder-vs-member discipline.
+   */
+  @Test
+  void k209UnitPinsImplicitPublicInterfaceMembers() throws IOException {
+    Path root = quarkusRoot("quarkus-k209u/src/main/java");
+    write(root, "base/Base209u.java", """
+        package base;
+        public class Base209u {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget209u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget209u { }
+        """);
+    write(root, "demo/Host209u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host209u extends base.Base209u {
+          \u0040Inject Widget209u widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host209u#widget"))
+            .count(),
+        "the PUBLIC cross-package member type IS inherited (JLS 8.2) and "
+            + "shadows the on-demand import — the wildcard admit must "
+            + "NOT fire; facts: " + injections);
+  }
+
+  /**
+   * K210 (#302 D1, gap cell — conjunct (e)'s member-kind resolution):
+   * `import static demo.Fields210.Inject;` where Fields210 is IN THE
+   * SCAN and its Inject is a static FIELD — the single-static import
+   * names a FIELD, never a type (JLS 6.5.2: a field import does not
+   * bind in the type context of `@Inject`) — the veto does NOT fire and
+   * the wildcard-bound `@Inject` ADMITS.
+   */
+  @Test
+  void k210FieldOnlySelfImportDoesNotVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k210/src/main/java");
+    write(root, "demo/Fields210.java", """
+        package demo;
+        public class Fields210 {
+          public static final String Inject = "x";
+        }
+        """);
+    write(root, "demo/Widget210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget210 { }
+        """);
+    write(root, "demo/Host210.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Fields210.Inject;
+        \u0040ApplicationScoped
+        public class Host210 {
+          \u0040Inject Widget210 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host210#widget"))
+            .count(),
+        "the in-scan FIELD-form single-static import does not veto — a "
+            + "field import never binds the type context (JLS 6.5.2); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K210u (#302 D1 — the unit half of the member-kind resolution
+   * order): the in-scan TYPE-form single-static import
+   * (`import static demo.Types210u.Inject;` where the holder declares a
+   * member TYPE named Inject) VETOES — the kind resolution finds the
+   * type member and the wildcard admit declines; the UNRESOLVED holder
+   * (`import static notscanned.Outer.Inject;`) is textually
+   * indistinguishable from the type form and declines too — the
+   * RECEIPTED decline-direction residual (a lost fact, never a
+   * fabrication).
+   */
+  @Test
+  void k210UnitPinsSameFileOrder() throws IOException {
+    Path root = quarkusRoot("quarkus-k210u/src/main/java");
+    write(root, "demo/Types210u.java", """
+        package demo;
+        public class Types210u {
+          public static class Inject { }
+        }
+        """);
+    write(root, "demo/Widget210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget210u { }
+        """);
+    write(root, "demo/TypeHost210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static demo.Types210u.Inject;
+        \u0040ApplicationScoped
+        public class TypeHost210u {
+          \u0040Inject Widget210u widget;
+        }
+        """);
+    write(root, "demo/ForeignHost210u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static notscanned.Outer.Inject;
+        \u0040ApplicationScoped
+        public class ForeignHost210u {
+          \u0040Inject Widget210u widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("TypeHost210u#widget"))
+            .count(),
+        "the in-scan TYPE-form single-static import vetoes the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("ForeignHost210u#widget"))
+            .count(),
+        "the UNRESOLVED holder declines too — textually "
+            + "indistinguishable from the type form, the RECEIPTED "
+            + "decline-direction residual; facts: " + injections);
+  }
+
+  /**
+   * K230 (#302 D1 — the occurrence short-circuit probe): the arbiter's
+   * FIRST conjunct is the simple-occurrence probe over the masked
+   * block — a block with NO marker occurrence (qualified-only, or none
+   * at all) short-circuits before any import machinery runs: no admit,
+   * no marker, no crash. The QUALIFIED spelling is the registry's
+   * business (canonical qualified admits unmarked).
+   */
+  @Test
+  void k230OccurrenceShortCircuitProbe() throws IOException {
+    Path root = quarkusRoot("quarkus-k230/src/main/java");
+    write(root, "demo/Widget230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget230 { }
+        """);
+    write(root, "demo/QualifiedHost230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class QualifiedHost230 {
+          \u0040jakarta.inject.Inject Widget230 widget;
+        }
+        """);
+    write(root, "demo/BareHost230.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class BareHost230 {
+          Widget230 plain;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("QualifiedHost230#widget"))
+            .count(),
+        "the QUALIFIED spelling admits through the registry path (the "
+            + "arbiter's simple-occurrence probe short-circuits — no "
+            + "conjunct work); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("QualifiedHost230#widget"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes()
+                .containsKey("javacInjectionWildcard")),
+        "the qualified admit carries NO wildcard marker; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("BareHost230#"))
+            .count(),
+        "no marker occurrence, no mint; facts: " + injections);
+  }
+
+  /**
+   * K204 (#302 D1 — the WILDCARD-IMPORT ADMIT-CONTROL arm the issue
+   * routes here; the reject arm's IGNORABLE_TOLERANT_TAIL production
+   * is #300's — the k226 pattern, RECEIPTED not pinned): the
+   * ignorable-INTERIOR on-demand import {@code import
+   * jakarta.inject\u200C.*;} (the #340 CR1 spelling per thread
+   * 4980952702 — U+200C INSIDE the identifier, stripped by JLS 3.3
+   * before lexing) normalizes to the row's canonical package (the
+   * #302 D5-widened classes) and the arbiter's on-demand arm fires —
+   * the wildcard-bound simple {@code @Inject} ADMITS (this PR's
+   * admit-control production end-to-end). The
+   * truncated-ANNOTATION-IDENTIFIER shape ({@code @Inject\u200C} at
+   * the occurrence) is #300's IGNORABLE_TOLERANT_TAIL production —
+   * the field scanner's lead (STRIP_ANNOTATION_NAME_DISCOVERY) is the
+   * #300 seam and such a fixture is invisible to the pipeline today
+   * (the documented decline-direction residual with the #300 link,
+   * never silently pinned here); the truncated NAME control
+   * ({@code @Injec}) — a DIFFERENT identifier — declines at the
+   * arbiter's occurrence short-circuit (a fabricated truncated name
+   * never mints).
+   */
+  @Test
+  void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
+    Path root = quarkusRoot("quarkus-k204/src/main/java");
+    write(root, "demo/Widget204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget204 { }
+        """);
+    write(root, "demo/Host204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject\u200C.*;
+        \u0040ApplicationScoped
+        public class Host204 {
+          \u0040Inject Widget204 widget;
+        }
+        """);
+    write(root, "demo/Lookalike204.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Lookalike204 {
+          \u0040Injec Widget204 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host204#widget"))
+            .count(),
+        "the ignorable-tailed wildcard import normalizes to the row's "
+            + "canonical package (the D5-widened tail) and the arbiter's "
+            + "on-demand arm fires — the mint admits; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Lookalike204#widget"))
+            .count(),
+        "a TRUNCATED annotation identifier (@Injec) is a DIFFERENT name "
+            + "— the arbiter's occurrence short-circuit declines it (a "
+            + "fabricated truncated name never mints; the "
+            + "\\u200C-in-identifier production is #300's, receipted); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K225 (#302 D1 — the compact-sibling probe of conjunct (d), JEP
+   * 512): a compact sibling unit named Inject.java in the unnamed
+   * package satisfies all three isCompactUnit gates (implicit-class
+   * name from the file base name, release 25, unenclosed member
+   * content) — its implicitly declared class is NEVER a package-level
+   * type for a sibling compilation unit (the javac-probed compact
+   * mirror precedent, #266 CR2-4): the wildcard-bound `@Inject` ADMITS.
+   * Run-probed; a compact unit CANNOT leak into the same-package walk:
+   * the walk is vacuous-safe by CONSTRUCTION (the implicit class name is
+   * not textually declared, so it never enters typeDeclarations, and any
+   * TEXTUAL member type of a compact file renders `Outer$Name` —
+   * filtered by the walk's top-level-only `$` exclusion, #191) — there
+   * is NO isCompactUnit filter in the (d) path, by design (the plan's
+   * conditional directive: gate only if it leaks; the k225 probe pins
+   * that it does not).
+   */
+  @Test
+  void k225CompactSiblingUnitDoesNotBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k225/src/main/java");
+    // Compact (implicit-class) files carry NO package declaration —
+    // the whole k225 fixture rides the DEFAULT package (the k154
+    // precedent), and the analysis runs at release 25 (the second
+    // isCompactUnit gate).
+    write(root, "Widget225.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget225 { }
+        """);
+    write(root, "Inject.java", """
+        void main() { }
+        """);
+    write(root, "Host225.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host225 {
+          \u0040Inject Widget225 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host225#widget"))
+            .count(),
+        "the compact sibling unit's implicit class is NEVER a "
+            + "package-level type for a sibling CU (the javac-probed "
+            + "mirror precedent) — the wildcard-bound @Inject admits; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K344 (#340 CR1, thread 4980952563): a wildcard-admitted
+   * {@code @Resource} point KEEPS its default resource name —
+   * `import jakarta.annotation.*;` + `@Resource Store inventory` and
+   * the setter `@Resource void setInventory(Store v)` both carry
+   * {@code ResourceDefault:inventory}. Controls: the single-type import
+   * path is unchanged; a wildcard {@code @Inject} admit gains NO
+   * resource name; an explicit {@code @Resource(name="x")} keeps
+   * {@code Resource:x} and suppresses the default.
+   */
+  @Test
+  void k344WildcardResourceKeepsDefaultName() throws IOException {
+    Path root = temp.resolve("spring-k344/src/main/java");
+    write(root, "demo/Store344.java", """
+        package demo;
+        public class Store344 { }
+        """);
+    write(root, "demo/Component344.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Component344 { }
+        """);
+    write(root, "demo/Inventory344.java", """
+        package demo;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Inventory344 {
+          \u0040Resource Store344 inventory;
+          \u0040Resource
+          void setInventory(Store344 value) { }
+        }
+        """);
+    write(root, "demo/SingleImport344.java", """
+        package demo;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class SingleImport344 {
+          \u0040Resource Store344 inventory;
+        }
+        """);
+    write(root, "demo/ExplicitName344.java", """
+        package demo;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class ExplicitName344 {
+          \u0040Resource(name = "explicit") Store344 inventory;
+        }
+        """);
+    write(root, "demo/InjectOnly344.java", """
+        package demo;
+        import jakarta.inject.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class InjectOnly344 {
+          \u0040Inject Store344 inventory;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        SPRING_LISTENER);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    // displayQualifiers maps ResourceDefault:X to the displayed
+    // Resource:X family (BoundedFrameworkModelQualifierSupport) — the
+    // display marker for the implicit name.
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inventory344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the wildcard-admitted @Resource FIELD keeps its default "
+            + "resource name (displayed Resource:inventory, the "
+            + "ResourceDefault family); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inventory344#setInventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the wildcard-admitted @Resource SETTER keeps the decapitalized "
+            + "default name; facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("SingleImport344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the single-type-import control is unchanged; facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("ExplicitName344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:explicit"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "an explicit name keeps Resource:explicit; facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly344#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes().get("qualifiers") != null
+                && evidence.attributes().get("qualifiers")
+                    .startsWith("Resource:")),
+        "a wildcard @Inject admit gains NO resource name (the decision "
+            + "is per-marker); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly344#inventory")).count(),
+        "positive control: the wildcard @Inject point itself mints "
+            + "(the no-ResourceDefault assertion above is not vacuous); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K348 (#340 CR1, thread 4980952582): the same-package veto consults
+   * an EXACT package match and derives nesting from the declaration —
+   * a top-level `Inject` in package {@code p$tools} vetoes a
+   * {@code p$tools} bean's wildcard admit; a SUBPACKAGE type
+   * ({@code p.tools.Inject}) and a NESTED namesake
+   * ({@code p.Outer348$Inject}) do not.
+   */
+  @Test
+  void k348SamePackageVetoPackageExactnessAndNesting() throws IOException {
+    Path root = quarkusRoot("quarkus-k348/src/main/java");
+    write(root, "p$tools/Inject.java", """
+        package p$tools;
+        public \u0040interface Inject { }
+        """);
+    write(root, "p$tools/Widget348.java", """
+        package p$tools;
+        public class Widget348 { }
+        """);
+    write(root, "p$tools/Bean348.java", """
+        package p$tools;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348 {
+          \u0040Inject Widget348 widget;
+        }
+        """);
+    write(root, "p/tools/Inject.java", """
+        package p.tools;
+        public \u0040interface Inject { }
+        """);
+    write(root, "p/Widget348b.java", """
+        package p;
+        public class Widget348b { }
+        """);
+    write(root, "p/Bean348b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348b {
+          \u0040Inject Widget348b widget;
+        }
+        """);
+    write(root, "p/Outer348.java", """
+        package p;
+        public class Outer348 {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "p/Widget348c.java", """
+        package p;
+        public class Widget348c { }
+        """);
+    write(root, "p/Bean348c.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Bean348c {
+          \u0040Inject Widget348c widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Bean348#widget")).count(),
+        "a top-level namesake in the SAME package ($ in the package "
+            + "name included) vetoes the wildcard admit; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean348b#widget")).count(),
+        "a SUBPACKAGE type (p.tools.Inject) is not in scope through the "
+            + "on-demand import — the admit stands; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Bean348c#widget")).count(),
+        "a NESTED namesake (p.Outer348$Inject) is not in scope for the "
+            + "bean — the admit stands; facts: " + injections);
+  }
+
+  /**
+   * K349 (#340 CR1, thread 4980952594): a single-static import of an
+   * INHERITED member type resolves — {@code Holder349 extends
+   * Parent349} declaring `Inject` in the parent vetoes the wildcard
+   * admit (the resolved holder is NOT treated as field-form). Control:
+   * an accessible field-only holder stays non-shadowing.
+   */
+  @Test
+  void k349InheritedMemberTypeInSingleStaticImportShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k349/src/main/java");
+    write(root, "demo/Widget349.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget349 { }
+        """);
+    write(root, "x/Parent349.java", """
+        package x;
+        public class Parent349 {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder349.java", """
+        package x;
+        public class Holder349 extends Parent349 { }
+        """);
+    write(root, "x/Holder349f.java", """
+        package x;
+        public class Holder349f {
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "demo/Host349.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder349.Inject;
+        \u0040ApplicationScoped
+        public class Host349 {
+          \u0040Inject Widget349 widget;
+        }
+        """);
+    write(root, "demo/Host349f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder349f.Inject;
+        \u0040ApplicationScoped
+        public class Host349f {
+          \u0040Inject Widget349 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host349#widget")).count(),
+        "the single-static import of the INHERITED member type "
+            + "(Holder349 extends Parent349) shadows the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host349f#widget")).count(),
+        "an accessible FIELD-only import stays non-shadowing (the "
+            + "field form never binds the type context); facts: "
+            + injections);
+  }
+
+  /**
+   * K350 (#340 CR1, thread 4980952609): the matching member type must
+   * be ACCESSIBLE and STATIC from the importing compilation unit — a
+   * holder declaring BOTH an accessible static field {@code Inject} and
+   * a private {@code @interface Inject} does NOT veto the field import
+   * (the private type is inaccessible); a public static member
+   * annotation still vetoes; a package-private member annotation is
+   * inaccessible from another package and does not veto.
+   */
+  @Test
+  void k350MemberTypeAccessibilityGatesTheStaticVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k350/src/main/java");
+    write(root, "demo/Widget350.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget350 { }
+        """);
+    write(root, "x/Holder350.java", """
+        package x;
+        public class Holder350 {
+          public static int Inject = 1;
+          private \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder350p.java", """
+        package x;
+        public class Holder350p {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder350n.java", """
+        package x;
+        public class Holder350n {
+          \u0040interface Inject { }
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "demo/Host350.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350.Inject;
+        \u0040ApplicationScoped
+        public class Host350 {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    write(root, "demo/Host350p.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350p.Inject;
+        \u0040ApplicationScoped
+        public class Host350p {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    write(root, "demo/Host350n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder350n.Inject;
+        \u0040ApplicationScoped
+        public class Host350n {
+          \u0040Inject Widget350 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host350#widget")).count(),
+        "the field import binds the accessible FIELD — the PRIVATE "
+            + "member annotation is inaccessible from the importing "
+            + "unit and does not veto; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host350p#widget")).count(),
+        "an accessible (public static) member annotation still vetoes; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host350n#widget")).count(),
+        "a package-private member annotation is INACCESSIBLE from "
+            + "another package — the field-form reading stands and the "
+            + "admit survives; facts: " + injections);
+  }
+
+  /**
+   * K355 (#340 CR3, thread 4981861813): the per-marker Resource
+   * binding decision is computed FOR the Resource marker itself — a
+   * mixed {@code @Inject @Resource} (or {@code @Autowired @Resource})
+   * declaration under wildcard imports admits through the earlier
+   * marker but KEEPS {@code ResourceDefault:<name>} (displayed
+   * {@code Resource:<name>}); the decision also rides the REGISTRY
+   * admit (explicit @Inject + wildcard @Resource). Controls: a
+   * same-package {@code Resource} namesake shadows the wildcard
+   * binding and drops the default name (own root — the namesake binds
+   * every same-package CU); an InjectOnly admit gains no resource
+   * name.
+   */
+  @Test
+  void k355MixedMarkerResourceKeepsDefaultName() throws IOException {
+    Path root = temp.resolve("spring-k355/src/main/java");
+    write(root, "demo/Store355.java", """
+        package demo;
+        public class Store355 { }
+        """);
+    write(root, "demo/Component355.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Component355 { }
+        """);
+    write(root, "demo/Mixed355.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.*;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Mixed355 {
+          \u0040Inject \u0040Resource Store355 inventory;
+          \u0040Autowired \u0040Resource
+          void setInventory(Store355 value) { }
+        }
+        """);
+    write(root, "demo/ExplicitInject355.java", """
+        package demo;
+        import jakarta.inject.Inject;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class ExplicitInject355 {
+          \u0040Inject \u0040Resource Store355 inventory;
+        }
+        """);
+    write(root, "demo/InjectOnly355.java", """
+        package demo;
+        import jakarta.inject.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class InjectOnly355 {
+          \u0040Inject Store355 inventory;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        SPRING_LISTENER);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Mixed355#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the mixed @Inject @Resource FIELD keeps its default resource "
+            + "name (computed for the Resource marker itself, never "
+            + "derived from the admitting Inject row); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Mixed355#setInventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the mixed @Autowired @Resource SETTER keeps the decapitalized "
+            + "default name; facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("ExplicitInject355#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "Resource:inventory"
+                .equals(evidence.attributes().get("qualifiers"))),
+        "the REGISTRY-admitted mixed point (explicit @Inject import + "
+            + "wildcard @Resource) keeps the default name too; facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly355#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes().get("qualifiers") != null
+                && evidence.attributes().get("qualifiers")
+                    .startsWith("Resource:")),
+        "a wildcard @Inject admit gains NO resource name (per-marker "
+            + "decision); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InjectOnly355#inventory")).count(),
+        "positive control: the wildcard @Inject point itself mints; "
+            + "facts: " + injections);
+    // Shadow control on its OWN root: a same-package top-level
+    // `Resource` namesake binds every same-package CU's wildcard
+    // (JLS 6.4.1), so the Resource marker is NOT wildcard-bound and
+    // the default name drops while the point still mints through
+    // @Inject.
+    Path shadowRoot = temp.resolve("spring-k355s/src/main/java");
+    write(shadowRoot, "demo/Store355s.java", """
+        package demo;
+        public class Store355s { }
+        """);
+    write(shadowRoot, "demo/Resource.java", """
+        package demo;
+        public \u0040interface Resource { }
+        """);
+    write(shadowRoot, "demo/Mixed355s.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Mixed355s {
+          \u0040Inject \u0040Resource Store355s inventory;
+        }
+        """);
+    SemanticCallFacts shadowFacts = analyze(
+        AnalysisContext.Framework.SPRING_BOOT, shadowRoot, SPRING_LISTENER);
+    List<SemanticCallFacts.Fact> shadowInjections = shadowFacts.frameworkFacts()
+        .stream().filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, shadowInjections.stream()
+            .filter(item -> item.caller().contains("Mixed355s#inventory")).count(),
+        "the shadowed-@Resource control still mints through @Inject; "
+            + "facts: " + shadowInjections);
+    assertTrue(shadowInjections.stream()
+            .filter(item -> item.caller().contains("Mixed355s#inventory"))
+            .flatMap(item -> item.evidence().stream())
+            .noneMatch(evidence -> evidence.attributes().get("qualifiers") != null
+                && evidence.attributes().get("qualifiers")
+                    .startsWith("Resource:")),
+        "a SHADOWED wildcard @Resource adds NO default name; facts: "
+            + shadowInjections);
+  }
+
+  /**
+   * K366 boundary scan (CodeRabbit round-5 thread 4983804708, verbatim
+   * subject: "Do not use file start when the boundary search exceeds
+   * 500 characters."; RED against the buggy transplant): the member
+   * type's modifier header is the backward slice to the ACTUAL
+   * {}; boundary in the masked view. Here a PRIVATE member
+   * annotation type sits behind a 600-char {@code
+   * &#64;SuppressWarnings} argument — the true boundary (the
+   * enclosing class's opening brace) lies beyond the buggy 500-char
+   * floor, so the buggy scan falls back to FILE START, sees the
+   * enclosing {@code public class} text, and false-vetoes the
+   * import (a false DECLINE); the fixed scan finds the real
+   * boundary, sees {@code private}, and the wildcard admit fires
+   * (the import cannot bind an inaccessible type — JLS 6.6.1 — so
+   * it never shadows). Control: the sub-500-char shape is pinned by
+   * the k349/k350 pair; this cell owns only the past-floor shape.
+   */
+  @Test
+  void k366BoundaryScanFindsTheBoundaryPastLargeArguments() throws IOException {
+    Path root = quarkusRoot("quarkus-k366b/src/main/java");
+    write(root, "holder/Outer.java", """
+        package holder;
+        public class Outer {
+          \u0040SuppressWarnings({"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})
+          private \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget366b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget366b { }
+        """);
+    write(root, "demo/Host366b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static holder.Outer.Inject;
+        \u0040ApplicationScoped
+        public class Host366b {
+          \u0040Inject Widget366b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host366b#widget"))
+            .count(),
+        "the private member annotation type behind a 600-char argument "
+            + "does NOT pass the access check — the import cannot bind "
+            + "it, so the wildcard-bound @Inject admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K367 (#302 D1, the #357 round-4 named decline case, thread
+   * 4993529245): a COMMENT between tokens — the static import body
+   * spelled with an interleaved line comment — legally binds
+   * x.Outer.Inject above the jakarta wildcard. The capture reads the
+   * comment-stripped view (literalMaskedSource), so the line IS
+   * captured and the unresolved holder vetoes: DECLINE, never a
+   * false {@code @Inject} DEFINITE.
+   */
+  @Test
+  void k367CommentInterleavedStaticImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k367/src/main/java");
+    write(root, "demo/Widget367.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget367 { }
+        """);
+    write(root, "demo/Host367.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer./*c*/Inject;
+        \u0040ApplicationScoped
+        public class Host367 {
+          \u0040Inject Widget367 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host367#widget"))
+            .count(),
+        "the comment-interleaved static import is captured on the "
+            + "comment-stripped view and the unresolved holder vetoes "
+            + "the wildcard admit — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K368 (#302 D1, the #357 round-5 named decline case, thread
+   * 4993905309): a Unicode-escaped BODY — the static import body
+   * spelled with an escaped capital I — decodes (JLS 3.3 translation
+   * precedes tokenization) to a legal shadow the raw-text matchers
+   * cannot see. The fail-closed escape-drop declines the file's
+   * wildcard admits outright: DECLINE, never a false
+   * {@code @Inject} DEFINITE.
+   */
+  @Test
+  void k368UnicodeEscapedBodyDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k368/src/main/java");
+    write(root, "demo/Widget368.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget368 { }
+        """);
+    write(root, "demo/Host368.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u0049nject;
+        \u0040ApplicationScoped
+        public class Host368 {
+          \u0040Inject Widget368 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host368#widget"))
+            .count(),
+        "the escaped body makes the file's import lines unmatchable-raw "
+            + "— the fail-closed escape-drop declines the wildcard "
+            + "admit; facts: " + injections);
+  }
+
+  /**
+   * K369 (#302 D1, the #357 round-7 detection-rule cell, thread
+   * 4993985597): an escaped KEYWORD — the import KEYWORD itself
+   * spelled with an escaped lowercase i — decodes to a legal import
+   * that never starts with the literal {@code import} and is
+   * invisible to every matcher; the FILE-WIDE escape check catches
+   * it: DECLINE.
+   */
+  @Test
+  void k369UnicodeEscapedKeywordDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k369/src/main/java");
+    write(root, "demo/Widget369.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget369 { }
+        """);
+    write(root, "demo/Host369.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \\u0069mport static x.Outer.Inject;
+        \u0040ApplicationScoped
+        public class Host369 {
+          \u0040Inject Widget369 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host369#widget"))
+            .count(),
+        "the escaped keyword is invisible to line matching — only the "
+            + "file-wide escape check catches it: DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K370 (#302 D1, the #357 round-6 ordering cell, thread 4993956518):
+   * an ESCAPE-FORMED COMMENT —
+   * — the static import body spelled with escaped slash/star
+   * sequences — decodes (JLS 3.3 translation PRECEDES comment recognition,
+   * javac's own order) to the comment-interleaved body; decoding after
+   * the strip pass would reintroduce the comment post-strip. The
+   * fail-closed escape-drop covers the shape without decoding:
+   * DECLINE.
+   */
+  @Test
+  void k370UnicodeEscapeFormedCommentDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k370/src/main/java");
+    write(root, "demo/Widget370.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget370 { }
+        """);
+    write(root, "demo/Host370.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u002f\\u002ac\\u002a\\u002fInject;
+        \u0040ApplicationScoped
+        public class Host370 {
+          \u0040Inject Widget370 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host370#widget"))
+            .count(),
+        "the escape-formed comment reintroduces a comment after any "
+            + "strip-first order — the escape-drop declines without "
+            + "decoding; facts: " + injections);
+  }
+
+  /**
+   * K371 (#353 pre-push area-3 finding 1 — the guard's OWN pin, mutation-
+   * verified): the unparsedImportMentions fail-closed guard declines a
+   * MALFORMED STATIC relevant import line ({@code import static x..Inject;}
+   * — an empty segment dropped by BOTH bounded parsers: the forward
+   * token scan's segment classes reject it, and extractImportedNames
+   * never sees static lines) on the wildcard path: the line is
+   * loose-matched, not in either captured set, and ends in
+   * {@code .Inject} — a genuinely dropped relevant line vetoes the
+   * admit. An ORDINARY malformed line ({@code import foreign..Inject;})
+   * declines via the explicit-import arm instead (S1 restored malformed-
+   * entry visibility to extractImportedNames — the fixture pins the line
+   * ONLY the guard can see). A non-compiling file's bindings are
+   * unprovable — DECLINE, never a false {@code @Inject} DEFINITE.
+   */
+  @Test
+  void k371MalformedRelevantImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k371/src/main/java");
+    write(root, "demo/Widget371.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget371 { }
+        """);
+    write(root, "demo/Host371.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x..Inject;
+        \u0040ApplicationScoped
+        public class Host371 {
+          \u0040Inject Widget371 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host371#widget"))
+            .count(),
+        "the malformed STATIC import line (dropped by both bounded "
+            + "parsers, seen only by the guard) vetoes the wildcard "
+            + "admit (fail-closed: a dropped line is never proof the "
+            + "marker is unshadowed); facts: " + injections);
+  }
+
+  /**
+   * K372 (CodeRabbit round-1, thread 5001512315): a LOCAL class's
+   * owner renders with the javac ordinal (`Host372$1Local`) — the
+   * wildcard constructor-shape guard's simple-name cut sees
+   * `1Local`, the comparison misses, and a wildcard-bound
+   * constructor-shaped member of a local class mints as a METHOD
+   * injection under Spring (no later filter removes it — a false
+   * fact; Spring cannot inject a local-class constructor). Strip
+   * the ordinal digits: identifiers cannot start with a digit.
+   */
+  @Test
+  void k372LocalClassConstructorOrdinalDoesNotBypassTheShapeGuard() throws IOException {
+    Path root = temp.resolve("spring-k372/src/main/java");
+    write(root, "demo/Store372.java", """
+        package demo;
+        public class Store372 { }
+        """);
+    write(root, "demo/Host372.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Host372 {
+          void work() {
+            class Local {
+              \u0040Autowired
+              Local(Store372 store) { }
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Local"))
+            .count(),
+        "the wildcard-bound constructor-shaped member of a LOCAL class "
+            + "declines on the wildcard path (the ordinal is stripped "
+            + "from the owner's simple-name segment); facts: "
+            + injections);
+  }
+
+  /**
+   * K373 (CodeRabbit round-1, thread 5001512333 — MAJOR): a COMPETING
+   * WILDCARD supplier makes the binding ambiguous — `jakarta.inject.*`
+   * plus `foreignmarkers.*` where a scanned, PUBLIC, top-level
+   * `foreignmarkers.Inject` exists: JLS 6.5.5.1 makes the simple-name
+   * use a compile error (two type-on-demand suppliers of one name),
+   * the file does not compile, and the wildcard path must DECLINE
+   * (conjunct (g); PLAN-302 :513-521). Control arm: an INERT foreign
+   * wildcard (no same-named type) still admits.
+   */
+  @Test
+  void k373CompetingWildcardSupplierDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k373/src/main/java");
+    write(root, "demo/Widget373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget373 { }
+        """);
+    write(root, "foreignmarkers/Inject.java", """
+        package foreignmarkers;
+        public \u0040interface Inject { }
+        """);
+    write(root, "foreignmarkers/Other.java", """
+        package foreignmarkers;
+        public class Other { }
+        """);
+    write(root, "demo/Host373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreignmarkers.*;
+        \u0040ApplicationScoped
+        public class Host373 {
+          \u0040Inject Widget373 widget;
+        }
+        """);
+    write(root, "inertmarkers/Other.java", """
+        package inertmarkers;
+        public class Other { }
+        """);
+    write(root, "demo/InertHost373.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import inertmarkers.*;
+        \u0040ApplicationScoped
+        public class InertHost373 {
+          \u0040Inject Widget373 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host373#widget"))
+            .count(),
+        "the competing wildcard supplier (an in-scan PUBLIC top-level "
+            + "foreignmarkers.Inject) makes the binding ambiguous — "
+            + "DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost373#inert"))
+            .count(),
+        "control: the INERT foreign wildcard (no same-named supplier) "
+            + "still admits; facts: " + injections);
+  }
+
+  /**
+   * K374 (CodeRabbit round-1, thread 5001512352): an UNTERMINATED
+   * relevant import — the bot's exact repro
+   * ({@code import static x.Outer.Inject} with no semicolon before the
+   * next import) — is invisible to both bounded parsers AND the
+   * guard's cross-newline loose match swallows it into the following
+   * body. The new line-bounded unterminated pass declines it: a
+   * dropped relevant line is never proof the marker is unshadowed
+   * (#353's fail-closed requirement).
+   */
+  @Test
+  void k374UnterminatedRelevantImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k374/src/main/java");
+    write(root, "demo/Widget374.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget374 { }
+        """);
+    write(root, "demo/Host374.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject
+        \u0040ApplicationScoped
+        public class Host374 {
+          \u0040Inject Widget374 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host374#widget"))
+            .count(),
+        "the unterminated relevant static import declines the wildcard "
+            + "admit (fail-closed — a non-compiling file's bindings are "
+            + "unprovable); facts: " + injections);
+  }
+
+  /**
+   * K375 (CodeRabbit round-1, thread 500151624704): a member ENUM is
+   * implicitly STATIC (JLS 8.9) — `import static x.Holder.Inject;`
+   * with a PUBLIC member `enum Inject` binds the namesake TYPE and
+   * shadows the wildcard. The implicit-static fallback recognized
+   * only interfaces; the holder mis-resolved as field-only and the
+   * wildcard admit fabricated an @Inject. Records are the same
+   * (implicit static; the cell pins the enum arm — the record kind
+   * rides the same check).
+   */
+  @Test
+  void k375ImplicitlyStaticMemberEnumShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k375/src/main/java");
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder {
+          public enum Inject { A }
+        }
+        """);
+    write(root, "demo/Widget375.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget375 { }
+        """);
+    write(root, "demo/Host375.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        \u0040ApplicationScoped
+        public class Host375 {
+          \u0040Inject Widget375 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host375#widget"))
+            .count(),
+        "the implicitly-static member enum binds the static import and "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K376 (CodeRabbit round 2, thread 5003581321): a LEGAL static
+   * import split around a dot — {@code import static x.} newline
+   * {@code Inject.REGION;} (whitespace between tokens, JLS 3) —
+   * imports the FIELD REGION, never shadows the type, and the
+   * wildcard-bound {@code @Inject} must still ADMIT. The round-1
+   * dangling-dot join stopped at the mid-name body {@code x.Inject}
+   * and falsely vetoed; the join now consumes the COMPLETE continued
+   * qualified name (dots always continue — a dot never starts a
+   * statement) and reaches the terminator.
+   */
+  @Test
+  void k376DotSplitTerminatedMemberStaticImportStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k376/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget376.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget376 { }
+        """);
+    write(root, "demo/Host376.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.
+        Inject.REGION;
+        \u0040ApplicationScoped
+        public class Host376 {
+          \u0040Inject Widget376 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host376#widget"))
+            .count(),
+        "the dot-split TERMINATED member-static import (REGION) does "
+            + "not veto — the wildcard-bound @Inject admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K377 (CodeRabbit round 3, thread 5003797677): a TRAILING DOT in an
+   * unparsable import body — {@code import x.Inject} newline
+   * {@code .5;} — escaped both suffix checks (the terminated body ends
+   * {@code .5}, the joined unterminated body ends {@code .}); the
+   * relevance check now strips trailing dots in BOTH passes (the
+   * captured-set exclusions stay on the RAW body — a stripped body
+   * never masquerades as a captured line).
+   */
+  @Test
+  void k377TrailingDotMalformedImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k377/src/main/java");
+    write(root, "demo/Widget377.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget377 { }
+        """);
+    write(root, "demo/Host377.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject
+        .5;
+        \u0040ApplicationScoped
+        public class Host377 {
+          \u0040Inject Widget377 widget;
+        }
+        """);
+    write(root, "demo/Host377b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject
+        .;
+        \u0040ApplicationScoped
+        public class Host377b {
+          \u0040Inject Widget377 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host377#widget"))
+            .count(),
+        "the trailing-dot malformed import (.5;) vetoes the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host377b#widget"))
+            .count(),
+        "the bare trailing dot (.;) vetoes too; facts: " + injections);
+  }
+
+  /**
+   * K378 (CodeRabbit round 1, thread 500151624689): a NON-STATIC
+   * inherited member class binds nothing through a single-static
+   * import — {@code import static x.Holder378.Inject;} with
+   * {@code public class Inject {}} inherited from x.Parent378 (a
+   * member CLASS, not static) fails to import from demo (javac binds
+   * no member type), so the wildcard-bound {@code @Inject} ADMITS.
+   * The round-1 name-set consult vetoed it (a false decline on a
+   * compiling-or-not file); the declaration-level recheck
+   * (staticImportableMemberType) restores the admit. The inherited
+   * ANNOTATION-type veto (implicitly static) stays pinned by k349.
+   */
+  @Test
+  void k378NonStaticInheritedMemberTypeDoesNotBindTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k378/src/main/java");
+    write(root, "demo/Widget378.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget378 { }
+        """);
+    write(root, "x/Parent378.java", """
+        package x;
+        public class Parent378 {
+          public class Inject { }
+        }
+        """);
+    write(root, "x/Holder378.java", """
+        package x;
+        public class Holder378 extends Parent378 { }
+        """);
+    write(root, "demo/Host378.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder378.Inject;
+        \u0040ApplicationScoped
+        public class Host378 {
+          \u0040Inject Widget378 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host378#widget"))
+            .count(),
+        "the non-static inherited member class binds nothing through "
+            + "the single-static import — the wildcard admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K379 (CodeRabbit round 1, thread 500151624689): a PROTECTED
+   * inherited member type inaccessible across packages binds nothing
+   * through a single-static import — {@code protected @interface
+   * Inject} inside x.Parent379 is inherited into x.Holder379 but NOT
+   * accessible from demo.Host379's unit, so the import fails and the
+   * wildcard-bound {@code @Inject} ADMITS. Public inherited
+   * annotation types keep vetoing (k349).
+   */
+  @Test
+  void k379ProtectedInheritedMemberTypeInaccessibleCrossPackageDoesNotBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k379/src/main/java");
+    write(root, "demo/Widget379.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget379 { }
+        """);
+    write(root, "x/Parent379.java", """
+        package x;
+        public class Parent379 {
+          protected \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder379.java", """
+        package x;
+        public class Holder379 extends Parent379 { }
+        """);
+    write(root, "demo/Host379.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder379.Inject;
+        \u0040ApplicationScoped
+        public class Host379 {
+          \u0040Inject Widget379 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host379#widget"))
+            .count(),
+        "the protected inherited member type is inaccessible from the "
+            + "requesting unit — the single-static import binds "
+            + "nothing, the wildcard admit stands; facts: " + injections);
+  }
+
+  /**
+   * K380 (CodeRabbit round 5, thread 5005062208): CR-only line
+   * endings — CR is a Java line terminator (JLS 3.4) — let the
+   * unterminated matcher's body class join the relevant import with
+   * the next line's semicolon, so the veto misses and a non-compiling
+   * file admits. The body class excludes CR like LF.
+   */
+  @Test
+  void k380CrOnlyLineEndingsStillVetoTheUnterminatedRelevantImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k380/src/main/java");
+    write(root, "demo/Widget380.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget380 { }
+        """);
+    // CR-only line endings, written as raw bytes.
+    Path host = root.resolve("demo/Host380.java");
+    Files.createDirectories(host.getParent());
+    Files.write(host, (
+        "package demo;\r"
+            + "import jakarta.enterprise.context.ApplicationScoped;\r"
+            + "import jakarta.inject.*;\r"
+            + "import static x.Outer.Inject\r"
+            + "\u0040ApplicationScoped\r"
+            + "public class Host380 {\r"
+            + "  \u0040Inject Widget380 widget;\r"
+            + "}\r").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host380#widget"))
+            .count(),
+        "the CR-only unterminated relevant import still vetoes the "
+            + "wildcard admit; facts: " + injections);
+  }
+
+  /**
+   * K381 (CodeRabbit round 5, thread 5004921034): the holder's OWN
+   * member type of the simple name HIDES the inherited one (JLS 8.1)
+   * — a non-static own {@code class Inject} inside
+   * {@code x.Holder381} hides {@code Parent381}'s public
+   * {@code @interface Inject}, so {@code import static
+   * x.Holder381.Inject;} binds the holder's own (non-static,
+   * unimportable) member and shadows nothing. The inherited arm must
+   * not be consulted past an own declaration.
+   */
+  @Test
+  void k381OwnMemberTypeHidesTheInheritedNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k381/src/main/java");
+    write(root, "demo/Widget381.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget381 { }
+        """);
+    write(root, "x/Parent381.java", """
+        package x;
+        public class Parent381 {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder381.java", """
+        package x;
+        public class Holder381 extends Parent381 {
+          public class Inject { }
+        }
+        """);
+    write(root, "demo/Host381.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder381.Inject;
+        \u0040ApplicationScoped
+        public class Host381 {
+          \u0040Inject Widget381 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host381#widget"))
+            .count(),
+        "the holder's own non-static member type HIDES the inherited "
+            + "annotation — the import binds nothing, the wildcard "
+            + "admit stands; facts: " + injections);
+  }
+
+  /**
+   * K382 (CodeRabbit round 5, thread 5005062225): DIRECT
+   * SUPERINTERFACES — {@code x.Holder382 implements Markers382} and
+   * {@code Markers382} declares a member {@code @interface Inject}
+   * (implicitly public static, JLS §9): the single-static import
+   * binds the inherited interface member type and shadows the
+   * wildcard. The extends-only inherited lookup missed it (the
+   * documented implements-blindness class), admitting a foreign
+   * annotation as an injection marker — a false DEFINITE.
+   */
+  @Test
+  void k382DirectSuperinterfaceMemberTypeBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k382/src/main/java");
+    write(root, "demo/Widget382.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget382 { }
+        """);
+    write(root, "x/Markers382.java", """
+        package x;
+        public interface Markers382 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder382.java", """
+        package x;
+        public class Holder382 implements Markers382 { }
+        """);
+    write(root, "demo/Host382.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder382.Inject;
+        \u0040ApplicationScoped
+        public class Host382 {
+          \u0040Inject Widget382 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host382#widget"))
+            .count(),
+        "the direct superinterface's member annotation type binds the "
+            + "static import and shadows the wildcard — DECLINE; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K383 (CodeRabbit round 6, thread 5005511704): a TYPE_USE
+   * annotation on the superinterface — {@code implements @Tag
+   * Markers383} — stayed in the clause spelling and
+   * resolveReferenceType found no match, so the inherited member
+   * type did not veto. Leading type annotations are stripped before
+   * resolution; the unannotated form (k382) is unchanged.
+   */
+  @Test
+  void k383AnnotatedSuperinterfaceStillBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k383/src/main/java");
+    write(root, "demo/Widget383.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget383 { }
+        """);
+    write(root, "x/Tag.java", """
+        package x;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag { }
+        """);
+    write(root, "x/Markers383.java", """
+        package x;
+        public interface Markers383 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder383.java", """
+        package x;
+        public class Holder383 implements @Tag Markers383 { }
+        """);
+    write(root, "demo/Host383.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder383.Inject;
+        \u0040ApplicationScoped
+        public class Host383 {
+          \u0040Inject Widget383 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host383#widget"))
+            .count(),
+        "the TYPE_USE-annotated superinterface still resolves — the "
+            + "inherited member annotation type binds the static "
+            + "import and shadows the wildcard; facts: " + injections);
+  }
+
+  /**
+   * K384 (CodeRabbit round 6, thread 5005645123): a supplementary-plane
+   * identifier (U+10400, a surrogate pair in UTF-16) in a LEGAL
+   * dot-split member-static import — {@code import static x.Inject.}
+   * newline {@code \uD801\uDC00;} — stopped the join at the high
+   * surrogate (char-level identifier checks return false for
+   * surrogates), leaving {@code x.Inject.} → stripped to
+   * {@code x.Inject} → a false veto on a compiling file. The join
+   * reads CODE POINTS and advances by charCount.
+   */
+  @Test
+  void k384SupplementaryIdentifierContinuationDoesNotFalseVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k384/src/main/java");
+    write(root, "demo/Widget384.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget384 { }
+        """);
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String \uD801\uDC00 = "r";
+        }
+        """);
+    write(root, "demo/Host384.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        \uD801\uDC00;
+        \u0040ApplicationScoped
+        public class Host384 {
+          \u0040Inject Widget384 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host384#widget"))
+            .count(),
+        "the supplementary identifier completes the member-static "
+            + "import (terminated, imports the FIELD) — no veto, the "
+            + "wildcard admit stands; facts: " + injections);
+  }
+
+  /**
+   * K385 (CodeRabbit round 7, thread 5009133079): a SECONDARY
+   * top-level interface in the holder's own compilation unit —
+   * Holder385.java also declares {@code interface Markers385} after
+   * the class — does not resolve through the primary-name lookup, so
+   * the member annotation type never vetoed. Same-CU resolution runs
+   * before the delegated resolver (JLS 6.4.1 precedence).
+   */
+  @Test
+  void k385SecondarySameUnitSuperinterfaceBindsTheStaticImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k385/src/main/java");
+    write(root, "demo/Widget385.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget385 { }
+        """);
+    write(root, "x/Holder385.java", """
+        package x;
+        public class Holder385 implements Markers385 { }
+        interface Markers385 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Host385.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder385.Inject;
+        \u0040ApplicationScoped
+        public class Host385 {
+          \u0040Inject Widget385 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host385#widget"))
+            .count(),
+        "the SECONDARY same-unit superinterface resolves — the member "
+            + "annotation type binds the static import; facts: "
+            + injections);
+  }
+
+  /**
+   * K386 (CodeRabbit round 7, thread 5009133079): an UNRESOLVABLE
+   * direct superinterface (out-of-scan, e.g. a classpath type) makes
+   * the holder's inherited member types UNKNOWN — the wildcard admit
+   * DECLINES (fail-closed, the unresolved-holder veto precedent;
+   * receipted over-decline: the common {@code implements Serializable}
+   * shape declines too — decline-direction, same class).
+   */
+  @Test
+  void k386UnresolvableSuperinterfaceDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k386/src/main/java");
+    write(root, "demo/Widget386.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget386 { }
+        """);
+    write(root, "x/Holder386.java", """
+        package x;
+        public class Holder386 implements java.io.Serializable {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host386.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder386.Inject;
+        \u0040ApplicationScoped
+        public class Host386 {
+          \u0040Inject Widget386 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host386#widget"))
+            .count(),
+        "the unresolvable superinterface makes the holder's inherited "
+            + "members unknown — the wildcard admit declines (the "
+            + "receipted fail-closed over-decline); facts: "
+            + injections);
+  }
+
+  /**
+   * K387 (CodeRabbit round 7, thread 5009133096): a SECONDARY
+   * top-level type in a foreign on-demand-imported package —
+   * p/Holder/SomeFile.java's second top-level type {@code Inject} —
+   * was missed by the competing-supplier guard's primary-name
+   * pre-filter; the two on-demand suppliers make the name ambiguous
+   * (a compile error at the use site), so the wildcard declines. The
+   * INERT control (a package with no same-named type) still admits.
+   */
+  @Test
+  void k387SecondaryTopLevelCompetingSupplierDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k387/src/main/java");
+    write(root, "demo/Widget387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget387 { }
+        """);
+    write(root, "p/Holder/SomeFile.java", """
+        package p.Holder;
+        public class SomeFile { }
+        public \u0040interface Inject { }
+        """);
+    write(root, "q/Inert/Other.java", """
+        package q.Inert;
+        public class Other { }
+        """);
+    write(root, "demo/Host387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Holder.*;
+        \u0040ApplicationScoped
+        public class Host387 {
+          \u0040Inject Widget387 widget;
+        }
+        """);
+    write(root, "demo/InertHost387.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.Inert.*;
+        \u0040ApplicationScoped
+        public class InertHost387 {
+          \u0040Inject Widget387 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host387#widget"))
+            .count(),
+        "the SECONDARY top-level competing supplier makes the binding "
+            + "ambiguous — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost387#inert"))
+            .count(),
+        "control: the inert on-demand import still admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K388 (CodeRabbit round 7, thread 5009133107): a CONTINUED
+   * WILDCARD tail — {@code import static x.Inject.} newline
+   * {@code *;} — is the legal dot-split spelling of the k202b
+   * static-on-demand form and must ADMIT; the join's continuation
+   * recognizes the star and consumes the terminating semicolon.
+   */
+  @Test
+  void k388ContinuedWildcardTailStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k388/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget388.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget388 { }
+        """);
+    write(root, "demo/Host388.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        *;
+        \u0040ApplicationScoped
+        public class Host388 {
+          \u0040Inject Widget388 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host388#widget"))
+            .count(),
+        "the continued wildcard tail is the legal static-on-demand "
+            + "spelling — no veto, the wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K389 (OpenCodeReview round 2, findings 7+8): a COMPACT
+   * (implicit-class) Holder.java satisfies the holder walks by its
+   * file-derived implicit name — typeResolvesInScan matched it, so
+   * the fail-closed unresolved-holder veto never fired and the
+   * wildcard admit stood for an import that can bind nothing (the
+   * implicit name is not source-referenceable — P16). The walks now
+   * skip compact units like every sibling resolution arm
+   * (selectedTypeFile, the CR2-4/#266 receipt); the holder is
+   * UNRESOLVED, the veto fires: DECLINE. (The requesting file's
+   * default-package import is itself illegal Java — the fail-closed
+   * policy applies to non-compiling files, PLAN-302 :513-521.)
+   */
+  @Test
+  void k389CompactHolderUnitDoesNotResolveTheHolder() throws IOException {
+    Path root = quarkusRoot("quarkus-k389/src/main/java");
+    write(root, "Widget389.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget389 { }
+        """);
+    write(root, "Holder.java", """
+        void main() { }
+        """);
+    write(root, "Host389.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static Holder.Inject;
+        \u0040ApplicationScoped
+        public class Host389 {
+          \u0040Inject Widget389 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 25);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host389#widget"))
+            .count(),
+        "the compact unit's implicit name is never a resolvable "
+            + "holder — the fail-closed unresolved-holder veto fires; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K392 (OCR round 3, finding 1): a member type inherited from an
+   * IMPLEMENTED INTERFACE of the REQUESTING owner provably wins the
+   * binding over the on-demand import (JLS 8.1.5/6.4.1) — the
+   * superclass-chain walk cannot see it, so conjunct (c) now also
+   * runs the direct-superinterface machinery for the owner. Pre-fix
+   * the wildcard admit stood — a false DEFINITE.
+   */
+  @Test
+  void k392OwnerImplementedInterfaceMemberShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k392/src/main/java");
+    write(root, "demo/Marker.java", """
+        package demo;
+        public interface Marker {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget392.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget392 { }
+        """);
+    write(root, "demo/Host392.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host392 implements Marker {
+          \u0040Inject Widget392 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host392#widget"))
+            .count(),
+        "the interface-inherited member annotation type shadows the "
+            + "wildcard for the implementing owner — DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K393 (OCR round 3, finding 2): an INTERFACE holder declares its
+   * superinterfaces via the EXTENDS clause — the implements-only read
+   * missed them entirely. {@code interface Holder393 extends B393}
+   * with B393 declaring the member {@code @interface Inject}: the
+   * single-static import binds the inherited type and shadows the
+   * wildcard. Pre-fix the admit stood — a false DEFINITE.
+   */
+  @Test
+  void k393InterfaceHolderExtendsClauseSuperinterfacesBind() throws IOException {
+    Path root = quarkusRoot("quarkus-k393/src/main/java");
+    write(root, "demo/Widget393.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget393 { }
+        """);
+    write(root, "x/B393.java", """
+        package x;
+        public interface B393 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder393.java", """
+        package x;
+        public interface Holder393 extends B393 { }
+        """);
+    write(root, "demo/Host393.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder393.Inject;
+        \u0040ApplicationScoped
+        public class Host393 {
+          \u0040Inject Widget393 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host393#widget"))
+            .count(),
+        "the INTERFACE holder's extends-clause superinterface binds "
+            + "the static import — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K394 (OCR round 4, finding 1): a holder whose SUPERCLASS is
+   * unresolvable in-scan (the classpath shape) leaves the inherited
+   * members UNKNOWN — the extends arm now vetoes fail-closed, the
+   * same treatment the direct-superinterface arm applies. Pre-fix
+   * the holder was treated as field-form and the wildcard admit
+   * stood for an import that may bind an inherited member type — a
+   * false DEFINITE. The receipted over-decline covers the common
+   * classpath-superclass shape (decline-direction).
+   */
+  @Test
+  void k394UnresolvableSuperclassDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k394/src/main/java");
+    write(root, "demo/Widget394.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget394 { }
+        """);
+    write(root, "x/Holder394.java", """
+        package x;
+        public class Holder394 extends java.util.Observable {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host394.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder394.Inject;
+        \u0040ApplicationScoped
+        public class Host394 {
+          \u0040Inject Widget394 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host394#widget"))
+            .count(),
+        "the unresolvable superclass leaves the inherited members "
+            + "unknown — the fail-closed veto fires (the receipted "
+            + "over-decline); facts: " + injections);
+  }
+
+  /**
+   * K395 (CodeRabbit round 9, thread 5012615001): a NESTED
+   * static-on-demand holder — {@code import static p.Outer.Holder.*;}
+   * where Holder is a nested public static type declaring the member
+   * {@code @interface Inject} — supplies the simple name through the
+   * on-demand arm, making the binding ambiguous. The declaring-file
+   * match now resolves by the typeContaining rendering (any
+   * nesting); pre-fix the primary-typeName-only match missed it and
+   * the wildcard admitted a false DEFINITE.
+   */
+  @Test
+  void k395NestedStaticOnDemandHolderSuppliesCompetingMarker() throws IOException {
+    Path root = quarkusRoot("quarkus-k395/src/main/java");
+    write(root, "demo/Widget395.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget395 { }
+        """);
+    write(root, "p/Outer.java", """
+        package p;
+        public class Outer {
+          public static class Holder {
+            public \u0040interface Inject { }
+          }
+        }
+        """);
+    write(root, "demo/Host395.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Outer.Holder.*;
+        \u0040ApplicationScoped
+        public class Host395 {
+          \u0040Inject Widget395 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host395#widget"))
+            .count(),
+        "the nested static-on-demand holder supplies the competing "
+            + "marker — the binding is ambiguous, DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K396 (CodeRabbit round 9, thread 5012615008): an EARLY
+   * non-binding interface must not end the superinterface scan —
+   * {@code Holder implements Empty, Markers} with Markers (listed
+   * SECOND) declaring the member {@code @interface Inject}: the
+   * former loop exited on the first present verdict (Empty's false)
+   * and skipped Markers. Only a veto ends the scan.
+   */
+  @Test
+  void k396EarlyNonBindingInterfaceDoesNotEndTheSuperinterfaceScan() throws IOException {
+    Path root = quarkusRoot("quarkus-k396/src/main/java");
+    write(root, "demo/Widget396.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget396 { }
+        """);
+    write(root, "x/Empty.java", """
+        package x;
+        public interface Empty { }
+        """);
+    write(root, "x/Markers.java", """
+        package x;
+        public interface Markers {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "x/Holder396.java", """
+        package x;
+        public class Holder396 implements Empty, Markers { }
+        """);
+    write(root, "demo/Host396.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder396.Inject;
+        \u0040ApplicationScoped
+        public class Host396 {
+          \u0040Inject Widget396 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host396#widget"))
+            .count(),
+        "the SECOND-listed superinterface's member type still binds "
+            + "the static import — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K397 (CodeRabbit round 9, thread 5010699476): the malformed
+   * star-without-dot form — {@code import static x.Holder.Inject}
+   * newline {@code *;} — is NOT the legal on-demand grammar (the dot
+   * before the star is required); the star branch no longer consumes
+   * it as terminated, the body falls to the relevance check, and the
+   * dropped relevant import vetoes: DECLINE.
+   */
+  @Test
+  void k397StarWithoutDotDoesNotConsumeTheTermination() throws IOException {
+    Path root = quarkusRoot("quarkus-k397/src/main/java");
+    write(root, "demo/Widget397.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget397 { }
+        """);
+    write(root, "x/Holder397.java", """
+        package x;
+        public class Holder397 {
+          public static final String Inject = "r";
+        }
+        """);
+    write(root, "demo/Host397.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder397.Inject
+        *;
+        \u0040ApplicationScoped
+        public class Host397 {
+          \u0040Inject Widget397 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host397#widget"))
+            .count(),
+        "the malformed star-without-dot import is a dropped relevant "
+            + "line — the fail-closed veto fires; facts: "
+            + injections);
+  }
+
+  /**
+   * K398 (CodeRabbit round 10, thread 5010699464): a CROSS-PACKAGE
+   * interface implemented by the REQUESTING owner — {@code class
+   * Host398 implements foreign.Marker398} with the in-scan
+   * foreign.Marker398 declaring the member {@code @interface Inject}
+   * — binds the annotation to the inherited member type (JLS 8.1.5),
+   * not the wildcard: DECLINE. This is k392's cross-package twin
+   * (k392's Marker was same-package); the (c) consult resolves the
+   * owner's implements clause through the requesting file's imports.
+   */
+  @Test
+  void k398CrossPackageOwnerInterfaceMemberShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k398/src/main/java");
+    write(root, "demo/Widget398.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget398 { }
+        """);
+    write(root, "foreign/Marker398.java", """
+        package foreign;
+        public interface Marker398 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Host398.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker398;
+        \u0040ApplicationScoped
+        public class Host398 implements Marker398 {
+          \u0040Inject Widget398 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host398#widget"))
+            .count(),
+        "the cross-package implemented interface's member annotation "
+            + "type shadows the wildcard for the requesting owner — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K399 (CodeRabbit thread 5009133096 follow-up): a member type of a
+   * CLASS named by a type-on-demand import — {@code import p.Holder.*;}
+   * where p.Holder is a CLASS — is LEGAL (JLS 7.5.2's PackageOrTypeName
+   * names a type as well as a package; javac-probed: the import
+   * compiles). The named type's ACCESSIBLE member types are imported,
+   * so a class carrying one of the simple name is a competing supplier
+   * and the ambiguous use does not compile — the fail-closed policy
+   * declines (the ambiguity class). Inert control: a class with no
+   * same-named member still admits (the open-world residual stays
+   * receipted). Reply 5018904416 widened the member predicate beyond
+   * the implicitly-static annotation member (k399's original shape) to
+   * NON-STATIC member classes — pinned by k407.
+   */
+  @Test
+  void k399MemberOfClassViaTypeOnDemandDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k399/src/main/java");
+    write(root, "demo/Widget399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget399 { }
+        """);
+    write(root, "p/Holder.java", """
+        package p;
+        public class Holder {
+          public \u0040interface Inject { }
+        }
+        """);
+    write(root, "q/InertHolder.java", """
+        package q;
+        public class InertHolder { }
+        """);
+    write(root, "demo/Host399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Holder.*;
+        \u0040ApplicationScoped
+        public class Host399 {
+          \u0040Inject Widget399 widget;
+        }
+        """);
+    write(root, "demo/InertHost399.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.InertHolder.*;
+        \u0040ApplicationScoped
+        public class InertHost399 {
+          \u0040Inject Widget399 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host399#widget"))
+            .count(),
+        "the member of a CLASS named by the type-on-demand import "
+            + "that NAMES A CLASS (legal, JLS 7.5.2 — the decline class "
+            + "is the AMBIGUITY with jakarta.*, not malformation) is a "
+            + "competing supplier — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost399#inert"))
+            .count(),
+        "control: the INERT class import still admits; facts: "
+            + injections);
+  }
+
+  /**
+   * K407 (CodeRabbit reply 5018904416 on thread 5009133096): a
+   * NON-STATIC member class supplied by a type-on-demand import that
+   * NAMES A TYPE — {@code p.Holder { public class Inject {} }} with
+   * {@code import p.Holder.*;} (LEGAL, JLS 7.5.2 PackageOrTypeName;
+   * javac-probed) — is imported regardless of staticness and
+   * AMBIGUATES the canonical wildcard ({@code import
+   * jakarta.inject.*;}) — the use does not compile, DECLINE. The
+   * k399 cell pinned only the implicitly-static annotation member.
+   * Control: a package-private member class is NOT supplied
+   * cross-package (javac-probed: "cannot find symbol") — the
+   * unshadowed wildcard admit stands.
+   */
+  @Test
+  void k407NonStaticMemberClassViaTypeOnDemandDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k407/src/main/java");
+    write(root, "demo/Widget407.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget407 { }
+        """);
+    write(root, "p/Holder.java", """
+        package p;
+        public class Holder {
+          public class Inject { }
+        }
+        """);
+    write(root, "q/Holder2.java", """
+        package q;
+        public class Holder2 {
+          class Inject { }
+        }
+        """);
+    write(root, "demo/Host407.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Holder.*;
+        @ApplicationScoped
+        public class Host407 {
+          @Inject Widget407 widget;
+        }
+        """);
+    write(root, "demo/InertHost407.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.Holder2.*;
+        @ApplicationScoped
+        public class InertHost407 {
+          @Inject Widget407 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host407#widget"))
+            .count(),
+        "the NON-STATIC accessible member class is supplied by the "
+            + "type-on-demand import naming a type — the use is "
+            + "ambiguous, DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost407#inert"))
+            .count(),
+        "control: the package-private member class is NOT supplied "
+            + "cross-package — the unshadowed wildcard admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K400 (CodeRabbit thread 5005645123 follow-up, reply 5018927789): a
+   * supplementary character INSIDE a continued segment — the identifier
+   * {@code Inject\uD801\uDC00} (Inject + U+10400) — the low-surrogate
+   * join mid-identifier completes like any other code point. The
+   * MARKER-PREFIXED member name is the discriminator (the former
+   * {@code A\uD801\uDC00} pinned nothing): a char-based identifier-part
+   * loop would truncate the continued body at the high surrogate,
+   * yielding the segment {@code .Inject}, which the import-relevance
+   * veto matches — a false veto the code-point implementation never
+   * produces.
+   */
+  @Test
+  void k400SupplementaryInsideSegmentContinues() throws IOException {
+    Path root = quarkusRoot("quarkus-k400/src/main/java");
+    write(root, "demo/Widget400.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget400 { }
+        """);
+    write(root, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String Inject\uD801\uDC00 = "r";
+        }
+        """);
+    write(root, "demo/Host400.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Inject.
+        Inject\uD801\uDC00;
+        @ApplicationScoped
+        public class Host400 {
+          @Inject Widget400 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host400#widget"))
+            .count(),
+        "the supplementary char inside the continued segment completes "
+            + "the member-static import — no veto, the wildcard admit "
+            + "stands; facts: " + injections);
+  }
+
+  /**
+   * K401 (CodeRabbit round 10, thread 5019093841): an EMBEDDED
+   * type annotation in the qualified superinterface spelling —
+   * {@code implements foreign.@Tag Markers401} — was not stripped
+   * (only leading annotations were); the spelling resolved to
+   * nothing and the owner-side consult missed the in-scan
+   * foreign.Marker401 declaring the member {@code @interface
+   * Inject}. The strip now removes annotations after qualifier dots.
+   */
+  @Test
+  void k401EmbeddedAnnotationInQualifiedSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k401/src/main/java");
+    write(root, "demo/Widget401.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget401 { }
+        """);
+    write(root, "foreign/Marker401.java", """
+        package foreign;
+        public interface Marker401 {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Tag401.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag401 { }
+        """);
+    write(root, "demo/Host401.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker401;
+        import demo.Tag401;
+        \u0040ApplicationScoped
+        public class Host401 implements foreign.@Tag401 Marker401 {
+          \u0040Inject Widget401 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host401#widget"))
+            .count(),
+        "the embedded annotation strips — foreign.Marker401 resolves "
+            + "and its member annotation type shadows the wildcard — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K401b (CodeRabbit round 10 follow-up, thread 5019093841): the
+   * WHITESPACE form of the embedded annotation —
+   * {@code implements foreign. @Tag401 Marker401} (whitespace
+   * between the qualifier dot and the annotation, JLS 3) — is the
+   * same TYPE_USE position; the strip handles it like the compact
+   * form. k401 pins the compact spelling; this cell pins the spaced
+   * one.
+   */
+  @Test
+  void k401bSpacedEmbeddedAnnotationInSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k401b/src/main/java");
+    write(root, "demo/Widget401b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget401b { }
+        """);
+    write(root, "foreign/Marker401b.java", """
+        package foreign;
+        public interface Marker401b {
+          \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/Tag401b.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        \u0040Target(ElementType.TYPE_USE)
+        public \u0040interface Tag401b { }
+        """);
+    write(root, "demo/Host401b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker401b;
+        import demo.Tag401b;
+        \u0040ApplicationScoped
+        public class Host401b implements foreign. @Tag401b Marker401b {
+          \u0040Inject Widget401b widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host401b#widget"))
+            .count(),
+        "the SPACED embedded annotation strips — foreign.Marker401b "
+            + "resolves and its member annotation type shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K403 (CodeRabbit round 11, thread 5020529415): a CLASS holder's
+   * extends clause names its SUPERCLASS — the fallback that reads
+   * extends as a superinterface list is restricted to INTERFACE
+   * holders (a package-private member type of a cross-package
+   * superclass is NOT inherited, JLS 8.2; the inherited arm's
+   * restriction applies). The bot's exact repro: p.Parent declares a
+   * package-private @interface Inject and a public static field
+   * Inject; q.Holder extends p.Parent; the field-only import from
+   * p.Host does not veto — the wildcard admits.
+   */
+  @Test
+  void k403ClassHolderExtendsIsNotASuperinterfaceList() throws IOException {
+    Path root = quarkusRoot("quarkus-k403/src/main/java");
+    write(root, "demo/Widget403.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget403 { }
+        """);
+    write(root, "p/Parent403.java", """
+        package p;
+        public class Parent403 {
+          \u0040interface Inject { }
+          public static final int Inject = 1;
+        }
+        """);
+    write(root, "q/Holder403.java", """
+        package q;
+        public class Holder403 extends p.Parent403 { }
+        """);
+    write(root, "p/Host403.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static q.Holder403.Inject;
+        \u0040ApplicationScoped
+        public class Host403 {
+          \u0040Inject demo.Widget403 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host403#widget"))
+            .count(),
+        "the CLASS holder's extends-clause superclass is not a "
+            + "superinterface list — the package-private member type "
+            + "is not inherited cross-package; the field-only import "
+            + "does not veto, the wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K404 (CodeRabbit round 11, thread 5020529438): a NESTED
+   * superinterface — {@code foreign.Outer404.Markers404} (dotted
+   * spelling) implementing by the owner — resolves to its DECLARING
+   * FILE via the $-rendering scan; the member annotation type
+   * inherited from it shadows the wildcard: DECLINE.
+   */
+  @Test
+  void k404NestedSuperinterfaceResolvesAndShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k404/src/main/java");
+    write(root, "demo/Widget404.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget404 { }
+        """);
+    write(root, "foreign/Outer404.java", """
+        package foreign;
+        public class Outer404 {
+          public interface Markers404 {
+            \u0040interface Inject { }
+          }
+        }
+        """);
+    write(root, "demo/Host404.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host404 implements foreign.Outer404.Markers404 {
+          \u0040Inject Widget404 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host404#widget"))
+            .count(),
+        "the NESTED superinterface resolves via the declaring-file "
+            + "scan — its member annotation type shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K402 (CodeRabbit round 10, thread 5019093853): an ENCLOSING
+   * member interface shadows the top-level namesake (JLS 6.3/6.4.1)
+   * — {@code interface Markers402} top-level AND
+   * {@code Outer402.Markers402} (declaring the member
+   * {@code @interface Inject}); Host402 (a nested class of Outer402)
+   * implements the INNER one. The enclosing-scope resolution runs
+   * BEFORE the top-level lookup: the inner Markers402's member
+   * vetoes; the unrelated top-level interface supplies nothing.
+   */
+  @Test
+  void k402EnclosingMemberInterfaceShadowsTopLevelNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k402/src/main/java");
+    write(root, "demo/Widget402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget402 { }
+        """);
+    write(root, "demo/Top402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        // The UNRELATED top-level namesake — supplies nothing.
+        interface Markers402 { }
+        \u0040ApplicationScoped
+        public class Top402 { }
+        """);
+    // CodeRabbit round 11 (thread 5020529447): the wildcard import and
+    // the bean annotation live on the NESTED DECLARING CLASS's own
+    // file (the former fixture put them on an unrelated Host402.java
+    // — the nested field was never arbitration-eligible, so the
+    // zero-count assertion passed vacuously).
+    write(root, "demo/Outer402.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Outer402 {
+          interface Markers402 {
+            @interface Inject { }
+          }
+          @ApplicationScoped
+          static class Host402 implements Markers402 {
+            @Inject Widget402 widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host402"))
+            .count(),
+        "the ENCLOSING member interface (Outer402.Markers402) wins "
+            + "over the top-level namesake — its member annotation "
+            + "type shadows the wildcard — DECLINE; facts: "
+            + injections);
+  }
+
+  /**
+   * K405 (CodeRabbit reply 5018916905 on thread 5010699464): an
+   * ENCLOSING owner's implemented interface — {@code class Host405
+   * implements foreign.Marker405} with the in-scan foreign.Marker405
+   * declaring the member {@code @interface Inject}, the wildcard-bound
+   * field on the NESTED declaring class — puts the inherited member
+   * type in scope in the inner class (JLS 6.3/8.1.5): the (c)
+   * consult chain-walks the positionally-enclosing {@code $}-levels'
+   * implements clauses, DECLINE. Inert control: an enclosing owner
+   * implementing an in-scan interface with NO namesake member keeps
+   * the unshadowed admit.
+   */
+  @Test
+  void k405EnclosingOwnerInterfaceShadowsTheWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k405/src/main/java");
+    write(root, "demo/Widget405.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget405 { }
+        """);
+    write(root, "foreign/Marker405.java", """
+        package foreign;
+        public interface Marker405 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "foreign/Inert405.java", """
+        package foreign;
+        public interface Inert405 { }
+        """);
+    write(root, "demo/Host405.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Marker405;
+        @ApplicationScoped
+        public class Host405 implements Marker405 {
+          @ApplicationScoped
+          static class Inner405 {
+            @Inject Widget405 widget;
+          }
+        }
+        """);
+    write(root, "demo/Host405b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import foreign.Inert405;
+        @ApplicationScoped
+        public class Host405b implements Inert405 {
+          @ApplicationScoped
+          static class Inner405b {
+            @Inject Widget405 inert;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner405#widget"))
+            .count(),
+        "the enclosing owner's implemented interface member annotation "
+            + "type is in scope in the nested declaring class — it "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner405b#inert"))
+            .count(),
+        "control: the enclosing owner's INERT interface supplies no "
+            + "namesake — the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K406 (CodeRabbit thread 5021480202): the enclosing member lookup
+   * must walk INNERMOST-first (JLS 6.4.1 shadowing selects the
+   * innermost namesake) — {@code Outer406.Middle406.Host406}
+   * implements {@code Markers} where BOTH {@code Outer406.Markers}
+   * (no member) and {@code Outer406.Middle406.Markers} (declaring
+   * {@code @interface Inject}) exist: the INNER one wins, its member
+   * vetoes the wildcard — DECLINE. The former outermost-first walk
+   * selected the outer namesake and false-admitted. Control: a
+   * single-level host implementing a member-free {@code Markers}
+   * keeps the unshadowed admit.
+   */
+  @Test
+  void k406EnclosingMemberInterfaceInnermostLevelWins() throws IOException {
+    Path root = quarkusRoot("quarkus-k406/src/main/java");
+    write(root, "demo/Widget406.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget406 { }
+        """);
+    write(root, "demo/Outer406.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Outer406 {
+          interface Markers { }
+          static class Middle406 {
+            interface Markers {
+              @interface Inject { }
+            }
+            @ApplicationScoped
+            static class Host406 implements Markers {
+              @Inject Widget406 widget;
+            }
+          }
+        }
+        """);
+    write(root, "demo/Outer406b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Outer406b {
+          interface Markers { }
+          @ApplicationScoped
+          static class Host406b implements Markers {
+            @Inject Widget406 inert;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host406#widget"))
+            .count(),
+        "the INNERMOST enclosing member interface (Middle406.Markers) "
+            + "wins over the outer namesake — its member annotation "
+            + "type shadows the wildcard — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host406b#inert"))
+            .count(),
+        "control: a single-level host implementing a member-free "
+            + "Markers keeps the unshadowed wildcard admit; facts: "
+            + injections);
+  }
+
+  /**
+   * K409 (CodeRabbit thread 5021480168): a same-package SECONDARY
+   * top-level interface — {@code Other409.java} declares {@code class
+   * Other409} AND secondary {@code interface Marker409} with member
+   * {@code @interface Inject} — is in scope for the requesting file's
+   * implements clause exactly like a file-primary type (JLS 6.5.5.1;
+   * javac-probed: the shape compiles and the inherited member
+   * shadows the wildcard). The resolver's same-package arm is
+   * secondary-aware: the clause spelling resolves, the member check
+   * vetoes — DECLINE (the former first-type-only lookup returned
+   * empty and the owner-side consult skipped — a false admit).
+   * Control: a member-free secondary interface keeps the unshadowed
+   * admit.
+   */
+  @Test
+  void k409SamePackageSecondaryInterfaceResolvesAndShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k409/src/main/java");
+    write(root, "demo/Widget409.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget409 { }
+        """);
+    write(root, "demo/Other409.java", """
+        package demo;
+        class Other409 { }
+        interface Marker409 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "demo/Other409b.java", """
+        package demo;
+        class Other409b { }
+        interface Inert409 { }
+        """);
+    write(root, "demo/Host409.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host409 implements Marker409 {
+          @Inject Widget409 widget;
+        }
+        """);
+    write(root, "demo/Host409b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host409b implements Inert409 {
+          @Inject Widget409 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host409#widget"))
+            .count(),
+        "the same-package SECONDARY top-level interface resolves — "
+            + "its member annotation type shadows the wildcard — "
+            + "DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host409b#inert"))
+            .count(),
+        "control: the member-free secondary interface supplies no "
+            + "namesake — the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K410 (fresh-eyes round-13 pass, finding 1): a compact unit's
+   * member interface is NOT a same-package top-level type — it
+   * belongs to the implicitly declared class (JEP 512; the real name
+   * is {@code Holder$Markers410}, rendering
+   * {@code Holder$Markers410} in the typeContaining identity), and a
+   * sibling compilation unit cannot reference it by simple name (the
+   * CR2-4/#266 receipt: every same-package top-level scan skips
+   * compact units). The R6-widened same-package arm of the SHARED
+   * resolver must skip compact files too — pinned at the resolver
+   * seam (the arbiter's owner-side consult happens to skip the false
+   * resolution downstream because the declaring-file identity
+   * renders {@code Holder$Markers410} and never matches, but every
+   * OTHER resolveReferenceType consumer — SPI supertypes, bean
+   * scanning, quartz registration, overload bijection — is fed the
+   * fabricated {@code Markers410} resolution directly, the false
+   * DEFINITE class). PRE-FIX PROBE (receipt): the widened arm
+   * returned {@code Optional[Markers410]} for the compact member —
+   * RED. Controls: the compact unit's IMPLICIT name never resolves
+   * (P16), and a NON-compact same-package sibling still resolves
+   * (the skip must not over-skip).
+   */
+  @Test
+  void k410CompactUnitMemberInterfaceIsNotSamePackageTopLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k410/src/main/java");
+    write(root, "Holder.java", """
+        interface Markers410 {
+          @interface Inject { }
+        }
+
+        void main() { }
+        """);
+    write(root, "Widget410.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget410 { }
+        """);
+    write(root, "Host410.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host410 implements Markers410 {
+          @Inject Widget410 widget;
+        }
+        """);
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId("quarkus-k410")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(root)
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .selectedProfile("production")
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile host =
+        scanner.sourceFile("Host410").orElseThrow();
+    assertEquals(java.util.Optional.empty(),
+        scanner.resolveReferenceType("Markers410", host),
+        "the compact unit's member interface is not a same-package "
+            + "top-level type — the CR2-4/#266 skip: the arm must not "
+            + "resolve the implicit class's member by simple name");
+    assertEquals(java.util.Optional.empty(),
+        scanner.resolveReferenceType("Holder", host),
+        "control: the compact unit's implicit name is never "
+            + "source-referenceable (P16)");
+    assertEquals(java.util.Optional.of("Widget410"),
+        scanner.resolveReferenceType("Widget410", host),
+        "control: a NON-compact same-package sibling still resolves — "
+            + "the skip must not over-skip");
+  }
+
+  /**
+   * K411 (CodeRabbit thread 5026446848): a NESTED superclass's dotted
+   * resolved spelling ({@code p.Outer.Parent}) must carry the matched
+   * declaration RENDERING into the inherited-member arithmetic — the
+   * scanner renders member identities {@code $}-joined
+   * ({@code p.Outer$Parent$Inject}), so the dotted comparison never
+   * matched and the inherited annotation type never vetoed (a false
+   * DEFINITE; javac-probed P1b: the shape compiles with the
+   * inherited type winning the binding, no ambiguity error). The
+   * holder resolves, has no own {@code Inject} member, and INHERITS
+   * the interface-owned member type (implicitly public static,
+   * JLS §9) — DECLINE. Control: a member-free nested superclass
+   * keeps the unshadowed admit.
+   */
+  @Test
+  void k411NestedSuperclassRenderingPreservedInTheInheritedLookup() throws IOException {
+    Path root = quarkusRoot("quarkus-k411/src/main/java");
+    write(root, "p/Outer.java", """
+        package p;
+        public class Outer {
+          public static class Parent {
+            public @interface Inject { }
+          }
+        }
+        """);
+    write(root, "p/OuterInert.java", """
+        package p;
+        public class OuterInert {
+          public static class ParentInert { }
+        }
+        """);
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder extends p.Outer.Parent { }
+        """);
+    write(root, "x/HolderInert.java", """
+        package x;
+        public class HolderInert extends p.OuterInert.ParentInert { }
+        """);
+    write(root, "p/Widget411.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget411 { }
+        """);
+    write(root, "p/Host411.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        @ApplicationScoped
+        public class Host411 {
+          @Inject Widget411 widget;
+        }
+        """);
+    write(root, "p/Host411b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.HolderInert.Inject;
+        @ApplicationScoped
+        public class Host411b {
+          @Inject Widget411 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host411#widget"))
+            .count(),
+        "the nested superclass's dotted spelling carries the matched "
+            + "RENDERING into the member arithmetic — the inherited "
+            + "member annotation type shadows the wildcard — DECLINE; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host411b#inert"))
+            .count(),
+        "control: a member-free nested superclass supplies no namesake "
+            + "— the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K412 (CodeRabbit thread 5026446853): a SAME-COMPILATION-UNIT
+   * dotted superinterface spelling ({@code implements Outer.Markers},
+   * uppercase-initial) resolves to its nested declaration identity —
+   * the top-level same-CU helper rejects dotted spellings and the
+   * delegated resolver raw-returns lowercase-initial dotted spellings
+   * only, so the spelling fell through every arm and the owner-side
+   * consult SKIPPED, admitting a binding Java cannot make (a false
+   * DEFINITE; javac-probed P2b: the plain-interface twin compiles
+   * with the inherited member type winning). The nested helper
+   * resolves the rendering — the member annotation type shadows the
+   * wildcard — DECLINE. Control: a member-free same-unit nested
+   * interface keeps the unshadowed admit.
+   */
+  @Test
+  void k412SameUnitDottedSuperinterfaceResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k412/src/main/java");
+    write(root, "demo/Widget412.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget412 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class OuterInert {
+          interface MarkersInert { }
+        }
+        @ApplicationScoped
+        class Host412 implements Outer.Markers {
+          @Inject Widget412 widget;
+        }
+        @ApplicationScoped
+        class Host412b implements OuterInert.MarkersInert {
+          @Inject Widget412 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host412#widget"))
+            .count(),
+        "the same-unit dotted spelling resolves to the nested "
+            + "declaration identity — its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host412b#inert"))
+            .count(),
+        "control: a member-free same-unit nested interface keeps the "
+            + "unshadowed admit; facts: " + injections);
+  }
+
+  /**
+   * K413 (CodeRabbit thread 5026446857): a literal {@code $} in a
+   * top-level class name must not produce a PHANTOM enclosing level —
+   * the walk now requires positional enclosure (the same guard the
+   * inherited-names and owner-chain walks carry) before consulting a
+   * candidate level. For the top-level {@code Outer$Host}, the
+   * sibling {@code Outer}'s EMPTY {@code Markers} was selected and
+   * short-circuited the consult, never reaching the top-level
+   * {@code Markers} declaring {@code @interface Inject} (a false
+   * DEFINITE; javac-probed P3: the shape compiles with the inherited
+   * annotation winning). Post-fix the phantom level is skipped and
+   * the top-level {@code Markers} shadows the wildcard — DECLINE.
+   */
+  @Test
+  void k413LiteralDollarTopLevelDoesNotPhantomEnclose() throws IOException {
+    Path root = quarkusRoot("quarkus-k413/src/main/java");
+    write(root, "demo/Widget413.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget413 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        interface Markers {
+          @interface Inject { }
+        }
+        class Outer {
+          interface Markers { }
+        }
+        @ApplicationScoped
+        class Outer$Host implements Markers {
+          @Inject Widget413 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Outer$Host"))
+            .count(),
+        "the literal-$ top-level owner produces no phantom enclosing "
+            + "level — the top-level Markers shadows the wildcard — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K415 (OCR regression pass + the retro sibling sweep): a DUPLICATE
+   * declaring file (two files declaring the same top-level type name
+   * in one package — illegal Java; the raw-or-join rule can also
+   * yield two matches on LEGAL literal-$ coexistence input, decline
+   * both ways) must veto fail-closed at EVERY declaringFilesOfType
+   * consumer, not only the holder arm. Wired through SINGLE-TYPE
+   * imports (the same-package arms abstain on duplicates upstream,
+   * TextLayer14:114 / samePackageTypeName:145 — the no-import path
+   * never reaches the helper). Host415 pins the superinterface arm
+   * (first-match take on the member-free first file missed the
+   * namesake in the second — false ADMIT); Host415b pins the
+   * level-walk UNION (the name-set missed the inherited member).
+   * Control: a member-free non-duplicate type keeps the admit.
+   */
+  @Test
+  void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
+    Path root = quarkusRoot("quarkus-k415/src/main/java");
+    write(root, "p/Aaa.java", """
+        package p;
+        class Markers415 { }
+        """);
+    write(root, "p/Bbb.java", """
+        package p;
+        class Markers415 {
+          public @interface Inject { }
+        }
+        """);
+    write(root, "p/Inert.java", """
+        package p;
+        public class Inert { }
+        """);
+    write(root, "demo/Widget415.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget415 { }
+        """);
+    write(root, "demo/Host415.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Markers415;
+        @ApplicationScoped
+        public class Host415 implements Markers415 {
+          @Inject Widget415 widget;
+        }
+        """);
+    write(root, "demo/Host415b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Markers415;
+        @ApplicationScoped
+        public class Host415b extends Markers415 {
+          @Inject Widget415 inherited;
+        }
+        """);
+    write(root, "demo/Host415c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Inert;
+        @ApplicationScoped
+        public class Host415c implements Inert {
+          @Inject Widget415 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host415#widget"))
+            .count(),
+        "the duplicate declaring file vetoes fail-closed at the "
+            + "superinterface arm — no first-match take past a "
+            + "duplicate — DECLINE; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host415b#inherited"))
+            .count(),
+        "the duplicate declaring file unions ALL matches' members at "
+            + "the level walk — the inherited namesake shadows the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host415c#control"))
+            .count(),
+        "control: a member-free NON-duplicate type keeps the "
+            + "unshadowed wildcard admit; facts: " + injections);
+  }
+
+  /**
+   * K416 (OCR neutral-charter pass, run 7aec4baa): a DUPLICATE
+   * per-file top-level namesake (two same-named top-level types in
+   * ONE file — javac-illegal, textually parseable, the k415
+   * fail-closed family) must veto at the type-on-demand supplier
+   * arm: publicTopLevelNamesakePresent returned on the FIRST
+   * namesake, so a non-public first suppressed a public second →
+   * false "no supplier" → a false ADMIT at the wildcard mint. Wiring
+   * (plan-review pinned): requesting package ≠ the supplier package
+   * (else conjunct (d) fires first); the supplier package is
+   * non-canonical and in-scan; both declarations top-level; no
+   * single-static import, inherited namesake, or unparsable import
+   * (each vetoes earlier and masks the cell). Control: a single
+   * NON-public namesake keeps the admit (the legal-input behavior —
+   * a package-private type is not supplied cross-package).
+   */
+  @Test
+  void k416DuplicatePerFileNamesakeVetoesTheSupplierArm() throws IOException {
+    Path root = quarkusRoot("quarkus-k416/src/main/java");
+    write(root, "p/Dup.java", """
+        package p;
+        class Inject { }
+        public class Inject { }
+        """);
+    write(root, "q/Single.java", """
+        package q;
+        class Inject { }
+        """);
+    write(root, "demo/Widget416.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget416 { }
+        """);
+    write(root, "demo/Host416.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.*;
+        @ApplicationScoped
+        public class Host416 {
+          @Inject Widget416 widget;
+        }
+        """);
+    write(root, "demo/Host416b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import q.*;
+        @ApplicationScoped
+        public class Host416b {
+          @Inject Widget416 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host416#widget"))
+            .count(),
+        "the duplicate per-file namesake vetoes fail-closed at the "
+            + "supplier arm — no first-match take past a duplicate — "
+            + "DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host416b#control"))
+            .count(),
+        "control: a single package-private namesake supplies nothing "
+            + "cross-package — the unshadowed wildcard admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K417 (rev-5 pre-push review, finding F1): a DUPLICATE own-member
+   * namesake in the holder (two same-named member types — illegal
+   * input, the k416 fail-closed family) must veto at the holder arm:
+   * the first-match take let a non-bindable first (a package-private
+   * member class) suppress a bindable second (a public member
+   * interface) — SEEN_NOT_BINDABLE is FINAL, the inherited arm is
+   * skipped, the wildcard ADMITS a provable shadow (the false
+   * DEFINITE class). Post-fix the duplicate returns BINDS (the
+   * family fail-closed standard).
+   */
+  @Test
+  void k417DuplicateOwnMemberNamesakeVetoesTheHolderArm() throws IOException {
+    Path root = quarkusRoot("quarkus-k417/src/main/java");
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder {
+          class Inject { }
+          public interface Inject { }
+        }
+        """);
+    write(root, "p/Widget417.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget417 { }
+        """);
+    write(root, "p/Host417.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder.Inject;
+        @ApplicationScoped
+        public class Host417 {
+          @Inject Widget417 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host417#widget"))
+            .count(),
+        "the duplicate own-member namesake vetoes fail-closed at the "
+            + "holder arm — no first-match take past a duplicate — "
+            + "DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K418 (OCR neutral-charter pass ba73f9bb, R6-1): whitespace between
+   * {@code @} and the annotation name is legal Java (JLS 3.11;
+   * javac-probed: {@code implements @ Tag418 Outer.Markers} compiles).
+   * consumeOneTypeAnnotation consumed the qualified name at index 1
+   * without skipping whitespace, so the strip left the annotation
+   * NAME glued to the spelling ("Tag418 Outer.Markers") — every
+   * resolution arm fails, the owner-side consult SKIPS, and the
+   * wildcard ADMITS a binding Java cannot make (the false DEFINITE
+   * class). Post-fix the whitespace is consumed and the spelling
+   * resolves through the CR14 same-unit nested helper — the member
+   * annotation type shadows the wildcard — DECLINE.
+   */
+  @Test
+  void k418SpaceAfterAnnotationAtIsStripped() throws IOException {
+    Path root = quarkusRoot("quarkus-k418/src/main/java");
+    write(root, "demo/Widget418.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget418 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import java.lang.annotation.*;
+        @Target(ElementType.TYPE_USE)
+        @interface Tag418 { }
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host418 implements @ Tag418 Outer.Markers {
+          @Inject Widget418 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host418#widget"))
+            .count(),
+        "the spaced @-and-name spelling strips whole — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K419 (rev-6 plan review, the dotted-space sibling): whitespace
+   * around a qualifier dot is legal Java (javac-probed:
+   * {@code implements Outer. Markers} compiles). The clause spelling
+   * preserved the internal space, every resolution arm
+   * exact-compared, and the owner-side consult SKIPPED — the same
+   * false ADMIT. Post-fix the dot-adjacent whitespace collapses and
+   * the spelling resolves — DECLINE.
+   */
+  @Test
+  void k419SpaceAroundQualifierDotResolves() throws IOException {
+    Path root = quarkusRoot("quarkus-k419/src/main/java");
+    write(root, "demo/Widget419.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget419 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host419 implements Outer. Markers {
+          @Inject Widget419 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host419#widget"))
+            .count(),
+        "the dot-adjacent whitespace collapses — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K420 (rev-6 fresh-eyes pass, finding 1 — the unswept sibling of
+   * the round's own sweep question): whitespace around the dot
+   * INSIDE the annotation's qualified name is legal Java
+   * (javac-probed: {@code implements @ Tag420 . Sub Outer.Markers}
+   * compiles). consumeQualifiedName's dot branch required an
+   * identifier immediately after the dot, so the spaced-dotted
+   * annotation name stopped the consume mid-name — the residue
+   * corrupted irrecoverably by the collapse, every resolution arm
+   * failed, the owner-side consult SKIPPED — the false ADMIT again.
+   * Post-fix the qualified-name consume skips dot-adjacent
+   * whitespace and the strip is whole — DECLINE.
+   */
+  @Test
+  void k420SpacedDottedAnnotationNameStrips() throws IOException {
+    Path root = quarkusRoot("quarkus-k420/src/main/java");
+    write(root, "demo/Widget420.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget420 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import java.lang.annotation.*;
+        class Tag420 {
+          @Target(ElementType.TYPE_USE)
+          @interface Sub { }
+        }
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        @ApplicationScoped
+        class Host420 implements @ Tag420 . Sub Outer.Markers {
+          @Inject Widget420 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host420#widget"))
+            .count(),
+        "the spaced-dotted annotation name strips whole — the nested "
+            + "interface resolves and its member annotation type "
+            + "shadows the wildcard — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K421 (CodeRabbit thread 5026561209): a BARE marker import
+   * ({@code import Inject} — no qualifier, no terminator) is a
+   * dropped relevant line the suffix check missed: the body has no
+   * dot, endsWith(".Inject") is false, and the wildcard admitted a
+   * field whose import block provably mentions the marker — the
+   * #353 fail-closed requirement (a dropped relevant line is never
+   * proof the marker is unshadowed). The exact-equals arm catches
+   * the bare body. Control: an XInject-shaped bare body stays
+   * irrelevant; the legal cross-line terminator still returns null
+   * (no veto).
+   */
+  @Test
+  void k421BareMarkerImportVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k421/src/main/java");
+    write(root, "p/Widget421.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget421 { }
+        """);
+    write(root, "p/Host421.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import Inject
+        @ApplicationScoped
+        public class Host421 {
+          @Inject Widget421 widget;
+        }
+        """);
+    write(root, "p/Host421b.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import XInject
+        @ApplicationScoped
+        public class Host421b {
+          @Inject Widget421 control;
+        }
+        """);
+    write(root, "p/Host421c.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import p.Other
+        ;
+        @ApplicationScoped
+        public class Host421c {
+          @Inject Widget421 legal;
+        }
+        """);
+    write(root, "p/Other.java", """
+        package p;
+        public class Other { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host421#widget"))
+            .count(),
+        "the bare unterminated marker import is a dropped relevant "
+            + "line — the exact-equals arm vetoes — DECLINE; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host421b#control"))
+            .count(),
+        "control: an XInject-shaped bare body stays irrelevant — the "
+            + "unshadowed wildcard admit stands; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host421c#legal"))
+            .count(),
+        "control: the legal cross-line terminator returns null — no "
+            + "veto, the unshadowed admit stands; facts: " + injections);
+  }
+
+  /**
+   * K422 (CodeRabbit thread 5027411556): a dotted same-unit
+   * spelling's FIRST QUALIFIER resolves in the holder's LEXICAL
+   * SCOPE (JLS 6.3/6.4.1; javac-probed: the holder's own member
+   * types span the implements clause, and an enclosing level's
+   * member type shadows the top-level namesake). Within
+   * {@code Container$Host}, {@code implements Outer.Markers}
+   * denotes {@code Container.Outer.Markers} — its member
+   * {@code @interface Inject} shadows the wildcard — but the
+   * top-level-suffix match found the EMPTY top-level
+   * {@code Outer.Markers} and the wildcard ADMITTED a compiling
+   * field whose binding is the foreign annotation (the false
+   * DEFINITE class). Post-fix the lexical-scope walk (holder's own
+   * level, then positionally-enclosing levels) resolves the
+   * in-scope rendering. Control: the top-level-only shape (k412)
+   * unchanged.
+   */
+  @Test
+  void k422EnclosingScopeQualifierShadowsTopLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k422/src/main/java");
+    write(root, "demo/Widget422.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget422 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        class Container {
+          static class Outer {
+            interface Markers {
+              @interface Inject { }
+            }
+          }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget422 widget;
+          }
+        }
+        @ApplicationScoped
+        class Host422b implements Outer.Markers {
+          @Inject Widget422 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Container"))
+            .count(),
+        "the in-scope Container.Outer.Markers shadows the top-level "
+            + "namesake — its member annotation type vetoes the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host422b#control"))
+            .count(),
+        "control: a top-level holder with only the top-level "
+            + "Outer.Markers (member-free) keeps the unshadowed "
+            + "admit (the k412 shape); facts: " + injections);
+  }
+
+  /**
+   * K423 (CodeRabbit thread 5001512340, the owner-ruled mirror
+   * consult — REFUTED BY PROBE, pinned as a regression cell): the
+   * finding claimed a same-package sibling declaring
+   * {@code @interface \\u0049nject} (escape-spelled) goes unseen by
+   * the textual extraction. The probe (scratch, deleted) showed the
+   * TEXTUAL {@code typeDeclarations} DOES capture the name as
+   * {@code Inject} — the TYPE extraction pipeline handles the
+   * escape for this shape — and conjunct (d)'s same-package walk
+   * finds it and vetoes. The arbiter declines WITHOUT any mirror
+   * consult. The cell pins this correct behavior (the regression
+   * guard); the mirror-primary generalization rides S2b (#354) per
+   * the owner's 2026-12-23 ruling (issue #302 comment 7996173073).
+   * Control: a host in a DIFFERENT package (no namesake) keeps the
+   * unshadowed admit.
+   */
+  @Test
+  void k423EscapeSpelledSiblingCaughtByTextualExtraction() throws IOException {
+    Path root = quarkusRoot("quarkus-k423/src/main/java");
+    write(root, "demo/Sibling.java", """
+        package demo;
+        class Sibling { }
+        public @interface \\u0049nject { }
+        """);
+    write(root, "demo/Widget423.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget423 { }
+        """);
+    write(root, "demo/Host423.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host423 {
+          @Inject Widget423 widget;
+        }
+        """);
+    write(root, "other/Widget423c.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget423c { }
+        """);
+    write(root, "other/Host423c.java", """
+        package other;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host423c {
+          @Inject Widget423c control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host423#widget"))
+            .count(),
+        "the escape-spelled sibling is caught by the TEXTUAL "
+            + "typeDeclarations extraction (JLS 3.3 decodes before "
+            + "the TYPE pattern runs) — conjunct (d)'s same-package "
+            + "walk finds it and vetoes — DECLINE, no mirror consult "
+            + "needed; facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host423c#control"))
+            .count(),
+        "control: a clean same-package tree with no namesake keeps "
+            + "the unshadowed wildcard admit; facts: " + injections);
+  }
+
+  /**
+   * K424 (CodeRabbit round 16, thread 5033862008 — REFUTED BY
+   * PROBE, pinned as a regression cell): the finding claimed a
+   * nested class named {@code A$B} with a wildcard-bound
+   * constructor {@code A$B(Store)} bypasses the constructor-shape
+   * guard (the raw {@code $}-split yields segment {@code B}) and
+   * mints a METHOD point. Probed (scratch, deleted): the member
+   * extraction {@code SourceMetadataScanner.methods} never emits
+   * ANY method whose name contains {@code $} — the constructor
+   * never reaches the shape guard or the arbiter, and no fact of
+   * any type mints (wildcard AND declared variants both probed).
+   * The guard's raw split does mis-segment textually, but the
+   * mis-segmentation is UNREACHABLE through the method-scan path —
+   * the bot's harm does not reproduce. The cell pins the no-mint.
+   * EXPOSED RESIDUAL (receipted to S2b/#302 per DD-001): the
+   * extraction blindness itself — a LEGAL method named
+   * {@code A$B} in an unrelated class is equally invisible (a
+   * false-NEGATIVE, the safe direction per AGENTS, but the
+   * "incomplete scans must be visible" class). The fix is the
+   * mirror-primary member extraction (javac's parser handles
+   * {@code $} natively), riding S2b. Control: a genuine
+   * wildcard-bound METHOD (no {@code $} in name) in the same
+   * class keeps its admit — the class's members ARE scanned.
+   */
+  @Test
+  void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
+    Path root = temp.resolve("spring-k424/src/main/java");
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/Host424.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Host424 {
+          class A$B {
+            \u0040Autowired
+            A$B(Store424 store) { }
+            \u0040Autowired
+            void genuine(Store424 store) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT, root,
+        List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("A$B#A$B"))
+            .count(),
+        "the $-name constructor never reaches the injection mint "
+            + "(the member extraction drops $-containing method "
+            + "names — the refutation receipt); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("A$B#genuine"))
+            .count(),
+        "control: a genuine wildcard-bound METHOD in the same "
+            + "$-named class keeps its admit; facts: " + injections);
+  }
+
+  /**
+   * K427 (CodeRabbit round 16, thread 5033862046): a literal-`$`
+   * member name is legal Java (JLS 3.8) — {@code interface
+   * Outer$Markers} inside {@code Container} renders as
+   * {@code demo.Container$Outer$Markers}, the SAME raw string the
+   * k422 lexical walk constructs for the dotted spelling
+   * {@code Outer.Markers} at level {@code demo.Container}. The raw
+   * equality cross-wires: the walk returns the empty literal-`$`
+   * decoy, the top-level {@code Outer.Markers} (whose member
+   * {@code @interface Inject} vetoes) is never consulted, and the
+   * wildcard ADMITS a binding Java cannot make (the false DEFINITE
+   * class). Fix (DD-001 javac-first): compare the JOIN-NORMALIZED
+   * candidate rendering (typeContainingJoins — only true nesting
+   * joins convert) against the DOTTED expected; the raw `$`-string
+   * comparison drops out of the walk entirely (the
+   * topLevelRelativeMatch/matchInFile shape). Control: a top-level
+   * holder implementing the same dotted spelling still resolves
+   * the true top-level Outer.Markers and declines via its member.
+   */
+  @Test
+  void k427LiteralDollarNameDoesNotCrossWireTheLexicalWalk() throws IOException {
+    Path root = quarkusRoot("quarkus-k427/src/main/java");
+    write(root, "demo/Widget427.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget427 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          interface Outer$Markers { }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget427 widget;
+          }
+        }
+        @ApplicationScoped
+        class Host427b implements Outer.Markers {
+          @Inject Widget427 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")
+                && item.caller().contains("Container"))
+            .count(),
+        "the literal-$ decoy does not cross-wire the lexical walk — "
+            + "the top-level Outer.Markers resolves and its member "
+            + "annotation type vetoes the wildcard — DECLINE; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host427b#control"))
+            .count(),
+        "control: a top-level holder implementing the dotted spelling "
+            + "resolves the true top-level Outer.Markers — the member "
+            + "Inject vetoes — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K428 (fresh-eyes pre-push review, finding 1 — the missing probe
+   * cell for the k427 fix): a NESTED holder implementing its OWN
+   * member dotted spelling — the walk's FIRST level, which bears a
+   * {@code $} rendering ({@code demo.Container$Host}). The k427
+   * GREEN built the expected as RAW level + "." + spelling (a
+   * MIXED form: {@code demo.Container$Host.Outer.Markers}) while
+   * the candidate is FULLY dotted — the match never fires at any
+   * {@code $}-bearing level, the top-level fallback runs instead,
+   * and the in-scope member {@code @interface Inject} never vetoes
+   * — an ADMIT of a binding Java cannot make on COMPILING input
+   * (the false DEFINITE class). Fix: the level itself is
+   * join-normalized (the level's own rendering + joins), the
+   * expected is DOTTED level + "." + spelling. Controls: (a) the
+   * same shape with a member-FREE own-level {@code Outer.Markers}
+   * and the member-bearing one at TOP level admits via the k422
+   * lexical-scope rule (the in-scope qualifier shadows — the
+   * walk's empty-return must NOT fall through).
+   */
+  @Test
+  void k428NestedHolderOwnMemberResolvesAtDollarLevel() throws IOException {
+    Path root = quarkusRoot("quarkus-k428/src/main/java");
+    write(root, "demo/Widget428.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget428 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Host {
+            static class Outer {
+              interface Markers {
+                @interface Inject { }
+              }
+            }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget428 widget;
+            }
+          }
+        }
+        """);
+    write(root, "demo/All2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container2 {
+          static class Host2 {
+            static class Outer {
+              interface Markers { }
+            }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget428 control;
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("H#widget"))
+            .count(),
+        "the nested holder's OWN member Outer.Markers resolves at the "
+            + "$-bearing first level — its member annotation type "
+            + "vetoes the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("H#control"))
+            .count(),
+        "control: the in-scope member-free Outer.Markers shadows the "
+            + "top-level member-bearing namesake (the k422 lexical "
+            + "rule at a $-bearing level) — no fall-through, the "
+            + "unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K429 (fresh-eyes re-review finding 2 — the P3 arm at a
+   * {@code $}-bearing level): the k428 fix made the k422 P3
+   * early-return newly LIVE at {@code $}-bearing levels (the
+   * mixed-form qualifier check never fired there). The shape: a
+   * nested holder's in-scope qualifier ({@code Host.Outer})
+   * declares NO full spelling ({@code Host.Outer.Markers} does not
+   * exist — a compile error) while a MEMBER-BEARING top-level
+   * {@code Outer.Markers} namesake sits beside it. The walk must
+   * return EMPTY at the {@code $}-bearing level (qualifier
+   * declared, expected unresolvable — the k422 P3 receipt) and the
+   * top-level fallback must NOT run: the owner-side consult skips
+   * and the wildcard ADMIT stands (the receipted P3 policy,
+   * javac-probed). A fall-through bug resolves the top-level
+   * member-bearing namesake and its {@code Inject} vetoes — the
+   * discriminator (0 under the mixed-form pre-k428 code, probed).
+   */
+  @Test
+  void k429P3AtDollarLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
+    Path root = quarkusRoot("quarkus-k429/src/main/java");
+    write(root, "demo/Widget429.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget429 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          static class Host {
+            static class Outer { }
+            @ApplicationScoped
+            static class H implements Outer.Markers {
+              @Inject Widget429 widget;
+            }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("H#widget"))
+            .count(),
+        "the $-bearing level's declared qualifier with no full "
+            + "spelling returns EMPTY (the k422 P3 receipt, now live "
+            + "at $-bearing levels) — NO top-level fall-through to "
+            + "the member-bearing namesake; the owner-side consult "
+            + "skips and the wildcard admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * K430 (delta-review finding 2 — the \$-free P3 sibling): the
+   * same owner-side-skip ADMIT as k429, but the declared
+   * qualifier lives at a \$-FREE level ({@code demo.Container} —
+   * the original k422 residual shape). The holder's own level
+   * (dotted {@code demo.Container.Host}) declares no member
+   * {@code Outer}; the enclosing {@code Container} does (with no
+   * {@code Markers} member — a compile error), while a
+   * MEMBER-BEARING top-level {@code Outer.Markers} namesake sits
+   * beside it. The walk returns EMPTY at the Container level —
+   * no top-level fall-through — and the admit stands. A
+   * fall-through bug resolves the member-bearing namesake and
+   * vetoes (the discriminator).
+   */
+  @Test
+  void k430P3AtDollarFreeLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
+    Path root = quarkusRoot("quarkus-k430/src/main/java");
+    write(root, "demo/Widget430.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget430 { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          static class Outer { }
+          @ApplicationScoped
+          static class Host implements Outer.Markers {
+            @Inject Widget430 widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget"))
+            .count(),
+        "the $-free level's declared qualifier with no full spelling "
+            + "returns EMPTY (the original k422 P3 shape) — NO "
+            + "top-level fall-through to the member-bearing namesake; "
+            + "the owner-side consult skips and the admit stands; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * K433 (round 17, thread 5039303692): a COMPACT unit's member
+   * interface implemented by the unit's own member class (same-CU
+   * scope, JLS 6.4.1 — the k410 mechanism on the CONSUMING side):
+   * the member {@code Markers} passes the top-level test (the
+   * implicit class has no TypeInfo), and the helper's spelling
+   * arithmetic fabricated {@code Markers} while the member check
+   * compares the RENDERED owner {@code Compact$Markers$Inject} —
+   * never equal, the foreign member annotation never vetoed. Fix:
+   * the helper returns the {@code typeContaining} RENDERING. The
+   * pin is at the RESOLUTION seam (the k410 precedent): the e2e
+   * mint does not process compact-unit member-class fields today
+   * (the #165 gap — probed: the member-free namesake control mints
+   * 0 facts), so the bot's end-to-end mint claim does not
+   * reproduce; the fabricated identity is still the defect the
+   * consult consumes. RECEIPT: the DOTTED compact shape
+   * ({@code implements Outer.Markers} with Outer an implicit-class
+   * member) is legal but unresolved — the P16 empty-joins contract
+   * keeps the root {@code $} unconverted; rides the S2b mirror-
+   * primary scope consult (#354).
+   */
+  @Test
+  void k433CompactUnitMemberInterfaceResolvesByRendering() throws IOException {
+    Path root = quarkusRoot("quarkus-k433/src/main/java");
+    write(root, "Compact.java", """
+        import jakarta.inject.*;
+
+        void main() { }
+
+        interface Markers433 {
+          @interface Inject { }
+        }
+        class Host433 implements Markers433 {
+          \u0040Inject
+          Widget433 injected;
+        }
+        """);
+    write(root, "Widget433.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget433 { }
+        """);
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId("quarkus-k433")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile compact =
+        scanner.sourceFile("Compact").orElseThrow();
+    assertEquals(java.util.Optional.of("Compact$Markers433"),
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, compact, "Markers433"),
+        "the compact unit's member interface resolves by its RENDERED "
+            + "identity (the implicit class owns it: <File>$<Member>), "
+            + "not the fabricated package-qualified spelling");
+    assertTrue(MintArbitrationHolders.inheritedMemberDeclarationBinds(
+            scanner, compact, compact, "Compact$Markers433", "Inject"),
+        "the rendered identity feeds the member check — the member "
+            + "annotation type binds and vetoes the wildcard");
+    assertEquals(java.util.Optional.empty(),
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, compact, "Widget433"),
+        "control: a type NOT in the unit resolves empty (no "
+            + "fabrication beyond the unit)");
+  }
+
+  /**
+   * K432 (round 17, thread 5039303628): a member-declared
+   * {@code @interface Resource} shadows the canonical single-type
+   * import (JLS 6.4.1) — the enrichment's canonical decision was
+   * the SHADOW-BLIND {@code hasCanonicalResourceAnnotation}
+   * (import + occurrence), so a wildcard-admitted
+   * {@code @Inject @Resource} point fabricated
+   * {@code ResourceDefault:} for the foreign member annotation.
+   * Fix: the canonical decision is the OWNER-AWARE,
+   * MARKER-SPECIFIC registry consult
+   * ({@code AnnotationSurfaceRegistry.resourceAnnotationDeclared})
+   * — the same owner-scoped shadow rejection the mint disjunction
+   * uses. Controls: (a) an UNSHADOWED wildcard Resource keeps the
+   * default (k230's lane); (b) a QUALIFIED canonical spelling
+   * beside a member namesake keeps the default (k222's lane).
+   */
+  @Test
+  void k432ShadowedMemberResourceAddsNoDefaultName() throws IOException {
+    Path root = springRoot("spring-k432/src/main/java");
+    write(root, "demo/Store432.java", """
+        package demo;
+        public class Store432 { }
+        """);
+    write(root, "demo/Bean432.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432 {
+          @interface Resource { }
+          \u0040Inject \u0040Resource Store432 store;
+        }
+        """);
+    write(root, "demo/Bean432b.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432b {
+          \u0040Inject \u0040Resource Store432 control;
+        }
+        """);
+    write(root, "demo/Bean432c.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432c {
+          @interface Resource { }
+          \u0040Inject \u0040jakarta.annotation.Resource Store432 qualified;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertFalse(injections.stream()
+            .filter(item -> item.caller().contains("Bean432#store"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource"),
+        "the member-declared @interface Resource shadows the canonical "
+            + "import — the owner-aware consult declines and NO default "
+            + "name is fabricated (the displayed qualifiers carry no "
+            + "Resource family at all; the display renders "
+            + "ResourceDefault:X as Resource:X); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Bean432b#control"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource:control"),
+        "control (a): an UNSHADOWED wildcard Resource keeps the default "
+            + "name (k230's lane; displayed Resource:control); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Bean432c#qualified"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource:qualified"),
+        "control (b): the QUALIFIED canonical spelling keeps the default "
+            + "beside the member namesake (k222's lane; displayed "
+            + "Resource:qualified); facts: "
+            + injections);
+  }
+
+  /**
+   * K425 (CodeRabbit round 16, thread 5033862028): a missing
+   * semicolon between two imports on one line —
+   * {@code import static x.Outer.Inject import java.util.List;} —
+   * lets the UNTERMINATED_IMPORT_LINE body greedily swallow the
+   * second import; the trailing {@code ;} makes the join read
+   * "terminated", the terminated pass's body ends in
+   * {@code .List}, and the relevant {@code x.Outer.Inject} never
+   * vetoes — the wildcard ADMITS a shadowed binding on
+   * non-compiling input (fail-open, the false DEFINITE class).
+   * Fix: the captured body ends before a following
+   * {@code import} keyword (a keyword is never a segment of a
+   * qualified name) — the relevance check fires, the veto runs.
+   * Control: the well-formed twin (both imports terminated) keeps
+   * the unshadowed admit — the relevant static import is captured
+   * and vetoes.
+   */
+  @Test
+  void k425SecondImportKeywordDoesNotJoinTheBody() throws IOException {
+    Path root = quarkusRoot("quarkus-k425/src/main/java");
+    write(root, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static @interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget425.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget425 { }
+        """);
+    write(root, "demo/Host425.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject import java.util.List;
+        @ApplicationScoped
+        public class Host425 {
+          @Inject Widget425 widget;
+        }
+        """);
+    write(root, "demo/Host425b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.Inject;
+        import java.util.List;
+        @ApplicationScoped
+        public class Host425b {
+          @Inject Widget425 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host425#widget"))
+            .count(),
+        "the body ends before the following import keyword — the "
+            + "relevant static import is captured and vetoes the "
+            + "wildcard — DECLINE; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host425b#control"))
+            .count(),
+        "control: the well-formed twin's relevant static import is "
+            + "captured and vetoes — DECLINE; facts: " + injections);
+  }
+
+  /**
+   * K426 (CodeRabbit round 16, thread 5033862040): a dangling-dot
+   * relevant import — {@code import x.Inject.} newline
+   * {@code import jakarta.inject.*;} — lets the dot-continuation
+   * join append the {@code import} keyword (identifier-start
+   * {@code i}), producing body {@code x.Inject.import} which
+   * matches nothing; the veto never fires and the wildcard ADMITS
+   * a shadowed binding on non-compiling input (the false DEFINITE
+   * class). Fix: the join stops before the {@code import} keyword
+   * (a keyword is never a valid segment); trailing-dot removal
+   * yields {@code x.Inject}, the relevance check fires. Control:
+   * the legal continuation ({@code import x.Inject.} newline
+   * {@code REGION;} — a static constant, k376's shape) stays
+   * terminated and admits.
+   */
+  @Test
+  void k426KeywordDoesNotJoinTheDanglingDotBody() throws IOException {
+    Path root = quarkusRoot("quarkus-k426/src/main/java");
+    write(root, "x/Inject.java", """
+        package x;
+        public @interface Inject { }
+        """);
+    write(root, "x/Region.java", """
+        package x;
+        public class Region {
+          public static final String REGION = "r";
+        }
+        """);
+    write(root, "demo/Widget426.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget426 { }
+        """);
+    write(root, "demo/Host426.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import x.Inject.
+        import java.util.List;
+        @ApplicationScoped
+        public class Host426 {
+          @Inject Widget426 widget;
+        }
+        """);
+    write(root, "demo/Host426b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Region.REGION;
+        @ApplicationScoped
+        public class Host426b {
+          @Inject Widget426 control;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host426#widget"))
+            .count(),
+        "the join stops before the import keyword — trailing-dot "
+            + "removal yields x.Inject and the veto fires — DECLINE; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host426b#control"))
+            .count(),
+        "control: the legal static-constant continuation stays "
+            + "terminated (k376) and the unshadowed wildcard admit "
+            + "stands; facts: " + injections);
+  }
+
+  /**
+   * K408 (CodeRabbit thread 5021480179): a {@code $}-named TOP-LEVEL
+   * superinterface — {@code foreign.Markers$V} declaring the member
+   * {@code @interface Inject} ({@code $} legal in identifiers;
+   * javac-probed: the shape compiles, and the qualified implements
+   * spelling resolves) — matches the declaring-file scan's RAW arm:
+   * its member annotation type shadows the wildcard — DECLINE (the
+   * former blanket {@code replace('$','.')} normalization destroyed
+   * the type's own {@code $}s and could never match — a false
+   * admit). Control: a member-free {@code $}-named interface keeps
+   * the unshadowed admit. COEXISTENCE RECEIPT (javac-probed): a
+   * top-level {@code Outer$Markers} beside a nested
+   * {@code Outer.Markers} in ONE package is ILLEGAL input ("duplicate
+   * class: p2.Outer.Markers") — the raw-match ambiguity between the
+   * two renderings is unreachable in compilable input, and on
+   * non-compiling input every caller policy is decline-direction
+   * (first / fail-closed veto / any).
+   */
+  @Test
+  void k408DollarNamedTopLevelSuperinterfaceResolvesAndShadows() throws IOException {
+    Path root = quarkusRoot("quarkus-k408/src/main/java");
+    write(root, "demo/Widget408.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget408 { }
+        """);
+    write(root, "foreign/Markers$V.java", """
+        package foreign;
+        public interface Markers$V {
+          @interface Inject { }
+        }
+        """);
+    write(root, "foreign/Inert$V.java", """
+        package foreign;
+        public interface Inert$V { }
+        """);
+    write(root, "demo/Host408.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class Host408 implements foreign.Markers$V {
+          @Inject Widget408 widget;
+        }
+        """);
+    write(root, "demo/InertHost408.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        @ApplicationScoped
+        public class InertHost408 implements foreign.Inert$V {
+          @Inject Widget408 inert;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host408#widget"))
+            .count(),
+        "the $-NAMED top-level interface matches the declaring-file "
+            + "scan's RAW arm — its member annotation type shadows "
+            + "the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost408#inert"))
+            .count(),
+        "control: the member-free $-named interface supplies no "
+            + "namesake — the unshadowed wildcard admit stands; facts: "
+            + injections);
+  }
 }

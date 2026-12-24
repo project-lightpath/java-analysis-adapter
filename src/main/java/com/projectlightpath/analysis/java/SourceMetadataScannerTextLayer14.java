@@ -43,6 +43,29 @@ static List<String> values(List<String> arguments, String attribute) {
     return List.copyOf(result);
   }
 
+  /**
+   * (R6, 5021480168): whether the declaration is TOP-LEVEL in
+   * its file — no other declared type's [start, end) contains its
+   * start (the typeContaining arithmetic, inlined for this layer:
+   * typeContaining is defined in a LATER layer). A secondary
+   * top-level type is in scope for same-package resolution exactly
+   * like a file-primary one (JLS 6.5.5.1; javac-probed; the #186 /
+   * RESOLUTION-186 precedent for the simpleTypeName first-type
+   * filter's insufficiency).
+   */
+  private static boolean isTopLevelIn(SourceFile file,
+      SourceMetadataScannerState.TypeInfo decl) {
+    for (SourceMetadataScannerState.TypeInfo other
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (other != decl
+          && other.start() < decl.start()
+          && decl.start() < other.end()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** Resolves a source type using explicit imports, the declaring package, or java.lang. */
   Optional<String> resolveReferenceType(String type, SourceFile sourceFile) {
     String normalized = stripBalancedGenericArguments(type == null ? "" : type).trim();
@@ -69,8 +92,34 @@ static List<String> values(List<String> arguments, String attribute) {
     }
     List<String> samePackage = files().stream()
         .filter(file -> file.packageName().equals(sourceFile.packageName()))
-        .filter(file -> file.simpleTypeName().equals(referenceName))
-        .map(SourceFile::typeName)
+        .flatMap(file -> SourceMetadataScanner.typeDeclarations(file).stream()
+            // K410 (fresh-eyes round-13 pass, finding 1): the CR2-4/#266
+            // skip — a compact unit's members belong to the implicitly
+            // declared class and are never same-package top-level types
+            // (the real name is <File>$<Member>; javac-probed: a sibling
+            // CU cannot reference the member by simple name). Without
+            // the skip the R6-widened walk resolved the member as a
+            // top-level type (the implicit class has no TypeInfo, so
+            // nothing contains it) — a fabricated resolution fed to every
+            // resolveReferenceType consumer. OCR loop continuation
+            // (revision 4, N2): the skip moved INSIDE the flatMap after
+            // the name filter — isCompactUnit is an UNCACHED regex scan
+            // over the file's masked source, so filtering per matching
+            // DECL skips it entirely for the (common) no-match files;
+            // behavior-identical (a per-file conjunct becomes a
+            // per-decl conjunct over the same stream; a compact file's
+            // matching decls are excluded exactly as before). RESIDUAL,
+            // receipted: the uncached predicate now runs once per
+            // MATCHING decl — a file with a top-level type plus a
+            // nested namesake pays it twice; net win, memoization is
+            // the optional follow-up.
+            .filter(decl -> decl.name().equals(referenceName))
+            .filter(decl -> !CompactSourceFileDetection.isCompactUnit(
+                context, file))
+            .filter(decl -> isTopLevelIn(file, decl))
+            .map(decl -> file.packageName().isBlank()
+                ? decl.name()
+                : file.packageName() + "." + decl.name()))
         .distinct()
         .toList();
     if (samePackage.size() > 1) {

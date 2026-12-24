@@ -339,14 +339,14 @@ static List<String> annotationQualifiers(
    * the base never minted. With no file in hand the binding is unprovable:
    * the simple spelling declines (fail-closed, the finding's direction).
    * #340 CR1 (thread 4980952563): a WILDCARD-bound simple spelling
-   * ({@code import jakarta.annotation.*;}) still declines HERE — in
-   * this tree every Resource conjunct consults the same declining
-   * textual predicate, so the decline direction is fail-closed (a
-   * wildcard-bound spelling never fabricates a default name). The
-   * per-marker Resource binding decision that ORs the wildcard admit
-   * into {@code JavacFrameworkQualifierFamilies.injectionQualifiers}
-   * rides the S2b slice of the #352 split; when it lands, the
-   * arm-2-parity residual retires with it.
+   * ({@code import jakarta.annotation.*;}) still declines HERE — the
+   * default-name enrichment's Resource conjunct is OR'd with the
+   * per-marker wildcard binding decision
+   * ({@code MintArbitration.wildcardResourceAdmitted}, in-tree as of
+   * the S2a slice #353) at {@code
+   * JavacFrameworkQualifierFamilies.injectionQualifiers}'s callers,
+   * so the wildcard admit fabricates nothing through THIS predicate
+   * — the former arm-2-parity residual is retired by that flag.
    */
   static boolean hasCanonicalResourceAnnotation(SourceFile file, String block) {
     return SourceMetadataScannerTextLayer09.annotationOccurrences(block, "Resource").stream()

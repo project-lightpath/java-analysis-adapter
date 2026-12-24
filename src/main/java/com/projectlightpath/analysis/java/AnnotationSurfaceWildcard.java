@@ -291,10 +291,10 @@ final class AnnotationSurfaceWildcard {
    * {@code @VetoedProducer} veto (no row exists) and the gate's
    * jakarta-only {@code @Inject} eligibility consult (the row carries
    * javax too) share ONE implementation with every row consumer (the
-   * drift rule). The row form delegates byte-identically. In THIS
-   * tree the row delegate is the only caller — the two bare-pair
-   * consumers above (the veto's and the arbiter's consult) ride the
-   * S2b slice of the #352 split.
+   * drift rule). The row form delegates byte-identically. Since the
+   * S2a slice (#353) the ARBITER's bare-pair consult is in-tree
+   * (MintArbitration.wildcardSimpleNameAdmitted); the @VetoedProducer
+   * veto's consult rides the S2b slice (#354).
    */
   static boolean canonicalAmbiguity(
       SourceMetadataScanner scanner, String simpleName,
