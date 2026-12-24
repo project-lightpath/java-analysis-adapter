@@ -252,11 +252,8 @@ final class WildcardQualifiedNameResolutionTest {
             + "import demo.extra.*;\n"
             + "public class Usage extends Head.Tail {\n"
             + "}\n");
-    // The planted media: demo/extra/ exists (a real classpath package
-    // directory); nothing in it needs to resolve — its PRESENCE makes
-    // the split-package import legal at javac.
     Path media = temp.resolve("q17bz-split-media");
-    java.nio.file.Files.createDirectories(media.resolve("demo/extra"));
+    plantMediaClass(media, "demo.extra", "Marker");
     SourceMetadataScanner scanner =
         binaryScanner("q17bz-split-package", root, media, null);
     assertEquals("p.Head$Tail",
@@ -284,7 +281,7 @@ final class WildcardQualifiedNameResolutionTest {
   @Test
   void splitPackageMediaHoldsJavacRealPackage() throws IOException {
     Path media = temp.resolve("q17bz-split-media");
-    java.nio.file.Files.createDirectories(media.resolve("demo/extra"));
+    plantMediaClass(media, "demo.extra", "Marker");
     Path probe = temp.resolve("q17bz-split-premise");
     java.nio.file.Files.createDirectories(probe.resolve("demo"));
     java.nio.file.Files.writeString(probe.resolve("demo/Premise.java"),
@@ -304,11 +301,43 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * The round-24 control premise pin (thread 5048582060): the media
+   * control's justification ("the media cannot hold the full
+   * spelling — the javac-error premise holds") is pinned against the
+   * UNAMBIGUOUS planted form — p/Real.class compiled into the media,
+   * so p/ is a javac-real package, and javac STILL errors
+   * "package p.Missing does not exist" over `import p.Missing.*`
+   * (probe r24-1d: exit 1 in both the empty and planted forms; the
+   * planted form removes the empty-dir ambiguity entirely).
+   */
+  @Test
+  void mediaControlPlantedPackageStillJavacErrors() throws IOException {
+    Path media = temp.resolve("q17bz-media-control-media");
+    plantMediaClass(media, "p", "Real");
+    Path probe = temp.resolve("q17bz-media-control-premise");
+    java.nio.file.Files.createDirectories(probe.resolve("demo"));
+    java.nio.file.Files.writeString(probe.resolve("demo/Premise.java"),
+        "package demo;\n"
+            + "import p.Missing.*;\n"
+            + "class Premise {}\n");
+    java.nio.file.Files.createDirectories(probe.resolve("out"));
+    int exit = javax.tools.ToolProvider.getSystemJavaCompiler()
+        .run(null, null, null,
+            "-cp", media.toString(),
+            "-d", probe.resolve("out").toString(),
+            probe.resolve("demo/Premise.java").toString());
+    org.junit.jupiter.api.Assertions.assertNotEquals(0, exit,
+        "the planted p/Real.class media still cannot supply"
+            + " p.Missing — javac errors the CU");
+  }
+
+  /**
    * The Q17bz-c control with the media: the p.Missing shape where p
-   * exists in source AND p/ exists on the media — but p/Missing/
-   * does NOT. The media cannot hold the full spelling, so the
-   * javac-error justification holds and the arm-2 abstain STILL
-   * fires.
+   * exists in source AND p/ exists on the media (a JAVAC-REAL
+   * package since round 24 — p/Real.class planted per thread
+   * 5048582060) — but p/Missing/ does NOT. The media cannot hold the
+   * full spelling, so the javac-error justification holds and the
+   * arm-2 abstain STILL fires.
    */
   @Test
   void unresolvablePrefixWithMediaStillAbstains() throws IOException {
@@ -327,7 +356,7 @@ final class WildcardQualifiedNameResolutionTest {
             + "public class Usage extends Head.Tail {\n"
             + "}\n");
     Path media = temp.resolve("q17bz-media-control-media");
-    java.nio.file.Files.createDirectories(media.resolve("p"));
+    plantMediaClass(media, "p", "Real");
     SourceMetadataScanner scanner =
         binaryScanner("q17bz-media-control", root, media, null);
     abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
@@ -400,6 +429,30 @@ final class WildcardQualifiedNameResolutionTest {
 
   private Path root(String name) {
     return temp.resolve(name + "/src/main/java");
+  }
+
+  /**
+   * Plants a JAVAC-REAL classfile into {@code media}: javac compiles
+   * a one-line class with {@code -d} pointing into the media, so the
+   * package directory holds a compiled class and an on-demand import
+   * of it is legal Java (probe r24-1 — javac marks a package as
+   * existing only when its directory holds a class or source file; an
+   * empty directory does not establish the import's legality).
+   */
+  private void plantMediaClass(Path media, String packageName,
+      String className) throws IOException {
+    Path src = temp.resolve(
+        "plant-" + packageName.replace('.', '-') + "-" + className);
+    Path dir = src.resolve(packageName.replace('.', '/'));
+    Files.createDirectories(dir);
+    Files.writeString(dir.resolve(className + ".java"),
+        "package " + packageName + ";\n"
+            + "class " + className + " {}\n");
+    int exit = javax.tools.ToolProvider.getSystemJavaCompiler()
+        .run(null, null, null,
+            "-d", media.toString(),
+            dir.resolve(className + ".java").toString());
+    assertEquals(0, exit, "the planted media class must compile");
   }
 
   /** The HIT assertion: the resolution's declared identity. */
