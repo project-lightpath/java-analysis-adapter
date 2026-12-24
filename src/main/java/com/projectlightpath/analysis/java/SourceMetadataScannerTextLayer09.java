@@ -191,74 +191,22 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
 
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
-    String masked = maskLiteralsKeepComments(block == null ? "" : block);
-    // The round-21 B1 fold (5028899039): the block-level scan gains the
-    // backslash-eligibility parity check the terminator helper already
-    // carries — an ODD run of preceding backslashes means the match's
-    // own backslash is escaped (`\\u0041` in a comment is an escaped
-    // backslash plus the characters u0041, legal Java, NO escape) —
-    // the block-level and terminator sites share the helper so the
-    // check cannot drift; the in-literal matcher (:417) gained the
-    // same parity check at round-23 — the former "two sites" claim
-    // silently excluded it and the drift the claim forbade was live.
-    // The mask is LENGTH-PRESERVING and comments stay VISIBLE in both
-    // views, so the parity check reads the raw block at the masked
-    // match's position directly.
-    java.util.regex.Matcher blockLevel =
-        UNICODE_ESCAPE.matcher(masked);
-    // The recall-6 laziness fix: the comment-stripped view is O(n)
-    // (the fold scan + the comment-masker state machine) and the
-    // overwhelmingly common call has NO parity-disqualified match at
-    // all — compute it lazily, on the first disqualified match only
-    // (the recall-run hoist moved it out of the loop; this moves it
-    // out of the common path entirely).
-    // The escape-awareness fix it carries: javac translates the
-    // line-terminator escapes BEFORE comment recognition, so a
-    // parity-disqualified match AFTER a folded in-comment newline is
-    // CODE to javac but comment to the raw-view stripper — the same
-    // length-preserving fold the PermitsAstIndex chain uses aligns
-    // the classification.
-    String commentStripped = null;
-    while (blockLevel.find()) {
-      if (isEscapedBackslashRun(block, blockLevel.start())) {
-        if (commentStripped == null) {
-          commentStripped = SourceMetadataScanner.stripComments(
-              PermitsAstIndex.foldLineTerminatorEscapes(
-                  block == null ? "" : block));
-        }
-        // The round-21 lookalike arm (the B3 preflight's probe-b
-        // receipt): a PARITY-DISQUALIFIED match means an escaped
-        // backslash — legal only inside a LITERAL or a COMMENT. The
-        // B1 loop only sees comment/code positions (literal interiors
-        // are mask-blanked), so the comment-stripped view (length-
-        // preserving) decides: blanked at the position = comment =
-        // LEGAL, skip; still visible = CODE position, where a bare
-        // backslash is javac-ILLEGAL ("illegal character '\\'")
-        // — DECLINE, the fail-closed lookalike class (the 6z
-        // receipt: the R15-1 over-decline re-receipted for the
-        // ILLEGAL lookalike only).
-        if (commentStripped.length() > blockLevel.start()
-            && commentStripped.charAt(blockLevel.start()) != ' ') {
-          return true;
-        }
-        continue;
-      }
-      return true;
-    }
-    // The fresh-eyes round-1 terminator fold (JLS 3.3.2): an
-    // escape for a QUOTE, APOSTROPHE, or LINE TERMINATOR inside
-    // a literal is a COMPILE-TIME ERROR per the LITERAL KIND (the
-    // round-21 B2 fold: a folded apostrophe in a STRING and a
-    // folded quote in a CHAR are LEGAL — only the kinds' own
-    // terminators break them) — the masker hides it, so the
-    // block-level view alone minted PROVEN over the rejected
-    // source (the RED receipt: the not-wildcard-bound qualified
-    // value minted; the in-literal second view is scoped to
-    // wildcard-bound rows only). The mask is LENGTH-PRESERVING:
-    // a raw escape whose backslash the masker blanked was
-    // inside a literal; the kind-aware terminator decode then
-    // declines the row.
-    return containsLiteralTerminatorUnicodeEscape(block, masked);
+    // The round-25 refactor (the owner's RCA ruling): PRESENCE only —
+    // any unicode-escape-shaped regex match in the RAW block fires
+    // the gate; the consult (javac's own parse in both views, R3
+    // fail-closed) owns every decline decision. The hand-rolled
+    // translation arms — the lookalike comment/code classification,
+    // the kind-aware terminator walk-back, the masked-view scan —
+    // are DELETED: three consecutive review rounds found defects in
+    // them (the walk-back misclassification, the \u002a gap, the
+    // string-literal 0x5c bypass, the O(n^2) rescan), and each class
+    // the consult catches natively: the illegal code-position
+    // lookalike errors the folded parse (R3 declines, 6z); the
+    // literal-terminator shapes error it (6q-m); the legal and
+    // grammar-neutral shapes parse clean and structurally symmetric
+    // (un-decline, 6q-g/j/n and the parity cells). Block-scoped: the
+    // row's block only — escapes outside it never fire the gate.
+    return UNICODE_ESCAPE.matcher(block == null ? "" : block).find();
   }
 
   /**
@@ -281,127 +229,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     return (backslashes & 1) == 1;
   }
 
-  /** True when a terminator escape (0022/0027/000a/000d) sits
-   *  inside a literal in the RAW block (JLS 3.3.2's error class).
-   *  Takes the caller's length-preserving mask — the OCR round-3
-   *  fold: no second state-machine pass. The round-21 B2 fold
-   *  (5028899026): the check is LITERAL-KIND-AWARE — a folded
-   *  apostrophe in a STRING and a folded quote in a CHAR are LEGAL
-   *  (javac reads them as ordinary characters); only the kind's own
-   *  terminators break the literal. The kind is read by walking the
-   *  MASK back from the escape to the literal's opening delimiter:
-   *  interiors are blanked, so the nearest non-blank char before
-   *  the escape is the opener (a '"' — and the two-char check
-   *  masked[open-1]=='"' && masked[open-2]=='"' distinguishes a
-   *  TEXT BLOCK, whose terminators are NONE of the four values —
-   *  true per-kind semantics; the former F7 receipt's deliberate
-   *  text-block over-decline is REVISED by this fold). */
-  private static boolean containsLiteralTerminatorUnicodeEscape(
-      String block, String masked) {
-    if (block == null) {
-      return false;
-    }
-    java.util.regex.Matcher raw = UNICODE_ESCAPE.matcher(block);
-    while (raw.find()) {
-      // The OCR pass-7 fold: the masker is LENGTH-PRESERVING with the
-      // ' ' filler, so a position the masker blanked reads ' ' in the
-      // masked view while the raw view holds the escape's own
-      // backslash (the regex matched there — raw can never hold ' '
-      // at the match start; the former `!= ' '` conjunct was dead).
-      if (masked.charAt(raw.start()) == ' ') {
-        // The round-21 B1 fold: the shared parity helper.
-        if (isEscapedBackslashRun(block, raw.start())) {
-          continue;
-        }
-        String escape = raw.group();
-        String hex = escape.substring(escape.lastIndexOf('u') + 1);
-        int value = Integer.parseInt(hex, 16);
-        if (terminatorBreaksLiteralKind(masked, raw.start(), value)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
 
-  /**
-   * True when the folded {@code value} terminates the enclosing
-   * literal KIND (the B2 walk-back): STRING literals break on the
-   * double quote (0x22) and line terminators; CHAR literals on the
-   * apostrophe (0x27) and line terminators; TEXT BLOCKS on none of
-   * the four (they terminate on the """ sequence — a real newline
-   * inside one is ordinary content). The walk-back finds the opener
-   * in the MASK (interiors blanked, length-preserving): the nearest
-   * non-blank char before the escape.
-   */
-  private static boolean terminatorBreaksLiteralKind(
-      String masked, int escapeStart, int value) {
-    int open = -1;
-    for (int before = escapeStart - 1; before >= 0; before--) {
-      char c = masked.charAt(before);
-      // The recall-run fix: the masker PRESERVES line terminators
-      // inside literal interiors (multi-line text blocks) \u2014 they
-      // are content, not the opener. Skipping them cannot cross a
-      // literal boundary: the interiors are otherwise fully blanked
-      // and the opener quote is non-blank.
-      if (c != ' ' && c != '\n' && c != '\r') {
-        open = before;
-        break;
-      }
-    }
-    if (open < 0) {
-      // No opener found (an escape before any literal — the caller
-      // only reaches here for masker-blanked positions, so this is
-      // defensive; fail-closed).
-      return value == 0x22 || value == 0x27
-          || value == 0x0a || value == 0x0d;
-    }
-    // The recall pass's opener/closer fix: the former three-quote
-    // check misread a text-block CLOSER followed by a string opener
-    // (the closing quotes stay unmasked) as a text-block opener, so
-    // a terminator escape inside that STRING broke nothing and the
-    // row minted over javac-rejected source — with the gate blocking
-    // the B3 consult, R3 could not catch it. The JLS 3.10.6 rule
-    // discriminates structurally: an OPENING quote run is followed
-    // by only whitespace to the line terminator; a closer run is
-    // followed by code (the next literal or statement).
-    boolean textBlock = false;
-    if (masked.charAt(open) == '"') {
-      int runStart = open;
-      while (runStart - 1 >= 0 && masked.charAt(runStart - 1) == '"') {
-        runStart--;
-      }
-      int runEnd = open;
-      while (runEnd + 1 < masked.length()
-          && masked.charAt(runEnd + 1) == '"') {
-        runEnd++;
-      }
-      if (runEnd - runStart + 1 >= 3) {
-        boolean openerFollows = true;
-        for (int after = runEnd + 1; after < masked.length(); after++) {
-          char c = masked.charAt(after);
-          if (c == '\n' || c == '\r') {
-            break;
-          }
-          if (c != ' ' && c != '\t') {
-            openerFollows = false;
-            break;
-          }
-        }
-        textBlock = openerFollows;
-      }
-    }
-    if (textBlock) {
-      return false;
-    }
-    if (masked.charAt(open) == '\'') {
-      // CHAR literal: the apostrophe and line terminators break it.
-      return value == 0x27 || value == 0x0a || value == 0x0d;
-    }
-    // STRING literal (the default opener '"'): the double quote and
-    // line terminators break it.
-    return value == 0x22 || value == 0x0a || value == 0x0d;
-  }
 
   /**
    * The round-17 R17-6 second view (thread 5011238109, PLAN-321

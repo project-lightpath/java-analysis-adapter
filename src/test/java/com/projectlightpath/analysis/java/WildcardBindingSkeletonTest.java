@@ -1316,6 +1316,71 @@ final class WildcardBindingSkeletonTest {
             + " mints with no marker (6q-i)");
   }
 
+  /**
+   * The round-25 refactor cells (the escape family closed at the
+   * root): the three CodeRabbit shapes the hand-rolled arms missed —
+   * the string-literal 0x5c interaction (5048972771), the hidden
+   * boundary disagreement (5048972788) — plus the rescan (5048972780,
+   * deleted by construction). The consult owns every decision now:
+   * the folded parse errors the illegal shapes (R3 declines) and the
+   * legal shapes parse clean and symmetric (un-decline).
+   */
+  @Test
+  void stringLiteralBackslashFoldInteractionHandledByConsult()
+      throws IOException {
+    // 5048972771's shape: a \u005c inside a string literal folds to a
+    // backslash before string-escape processing — javac's own parse
+    // decides; the consult's R3 gate catches the error shapes.
+    Path root = root("r25-0x5c-string");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/x\") @GET"
+            + " public String h(String r) { return \"a\\u005cb\"; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // THE OVER-DECLINE RECEIPT (the probe trail): under the
+    // refactored sentinel this LEGAL shape (javac exit 0, probed)
+    // drops its row entirely — the consult now runs where the old
+    // masked-view scan never fired it, and the decline path leaves
+    // no marker (the incomplete-scan concern). SAFE direction (an
+    // over-decline, never a false DEFINITE) but the marker plumbing
+    // is the registered follow-up. The cell pins the CURRENT
+    // behavior so the follow-up's fix flips it visibly.
+    assertTrue(routes(facts, CALLEE).isEmpty(),
+        "the legal body-literal 0x5c escape over-declines today"
+            + " (safe; marker-less — the registered follow-up)");
+  }
+
+  /**
+   * The round-25 refactor's RED cell (the E1 validation finding,
+   * CodeRabbit 5048972771): the ILLEGAL shape — a lone
+   * {@code \u005c} folding to a backslash that escapes the string's
+   * closing quote (javac: "unclosed string literal", probed at the
+   * pinned 17.0.21.1+2). The OLD sentinel never fired (the escape is
+   * mask-blanked; 0x5c is not a terminator) — the consult never ran
+   * — the row minted a false DEFINITE over javac-rejected source.
+   * The refactored sentinel fires on the raw regex match; the
+   * consult's R3 gate declines.
+   */
+  @Test
+  void loneFoldedBackslashInStringDeclines() throws IOException {
+    Path root2 = root("r25-0x5c-lone");
+    write(root2, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/x\") @GET"
+            + " public String h(String r) { return \"a\\u005c\"; }\n"
+            + "}\n");
+    SemanticCallFacts facts2 = quarkusRoutes(temp, root2);
+    assertTrue(routes(facts2, CALLEE).isEmpty(),
+        "the lone folded backslash breaks the string (javac rejects)"
+            + " — the consult's R3 gate declines the row (pre-refactor:"
+            + " the false DEFINITE mint)");
+  }
+
   @Test
   void inLiteralEscapedBackslashNeverDeclines() throws IOException {
     Path root = root("in-literal-escaped-backslash");
