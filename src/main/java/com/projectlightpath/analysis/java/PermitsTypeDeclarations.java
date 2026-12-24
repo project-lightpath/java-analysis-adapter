@@ -64,6 +64,11 @@ final class PermitsTypeDeclarations {
   private PermitsTypeDeclarations() {}
 
   /** The authority view for one file (parse + rule in one pass). */
+  // RECEIPTED TEST-SEAM HAZARD (the recall-11 twin of the parse(String)
+  // warning): this overload's fixed in-memory unit name must NEVER
+  // ride the scanner path — javac synthesizes a class from the unit
+  // name and the phantom leaks (the item-6 lesson); the production
+  // path threads the source-file name. Test-seam only.
   static Authority authority(
       String rawSource, String maskedSource, boolean implicitClass) {
     return authority(rawSource, maskedSource, implicitClass,

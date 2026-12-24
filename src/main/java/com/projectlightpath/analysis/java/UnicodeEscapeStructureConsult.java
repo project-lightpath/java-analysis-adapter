@@ -232,7 +232,16 @@ final class UnicodeEscapeStructureConsult {
             struct.append("class ").append(node.getSimpleName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
             struct.append(']');
-            return super.visitClass(node, unused);
+            Void result = super.visitClass(node, unused);
+            // The recall-11 injectivity fix: the closing sentinel
+            // encodes NESTING — without it, a nested chain (A's
+            // children after A's ']') and a sequential top-level
+            // chain rendered identically, so an escape-driven
+            // disagreement that only changed nesting depth
+            // un-declined ("nesting changes" is a decline class per
+            // the class javadoc).
+            struct.append('}');
+            return result;
           }
 
           @Override
@@ -240,7 +249,9 @@ final class UnicodeEscapeStructureConsult {
             struct.append("method ").append(node.getName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
             struct.append(']');
-            return super.visitMethod(node, unused);
+            Void result = super.visitMethod(node, unused);
+            struct.append('}');
+            return result;
           }
         }.scan(cut, null);
       }

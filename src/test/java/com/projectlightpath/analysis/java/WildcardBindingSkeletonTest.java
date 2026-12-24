@@ -1482,6 +1482,14 @@ final class WildcardBindingSkeletonTest {
     // complete path pin (the canonical fallback's composed
     // class+raw-method value) closes the gap; the empty-marker
     // assertion stays.
+    // The recall-11 receipt (the raw-value residual): javac folds the
+    // escape before lexing, so the DEPLOYED route is /api/a@b — the
+    // canonical fallback mints the RAW spelling because the textual
+    // channel does not fold escapes (the javac mirror folds when
+    // attributed; this row rides the fallback). The value-folding
+    // gap is the registered textual-channel residual (the #383
+    // sweep's value-fold question); the pin keeps the fallback's
+    // actual behavior visible rather than codifying it as correct.
     assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the not-wildcard-bound qualified row keeps its route");
@@ -1518,6 +1526,12 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(parityFacts, CALLEE, List.of("/api/items"));
 
     // (b) B2: the kind matrix.
+    // The recall-11 legality fix: the s2 field formerly carried the
+    // string-breaking escape, error-typing the WHOLE CU under the
+    // three mint cells' feet (the stringQuote row's own annotation
+    // literal is the decline shape — moved there at recall-2); s2 is
+    // now legal so the kind matrix tests each literal kind over a CU
+    // that is legal except for the one shape under decline.
     Path kindRoot = root("b2-kind-matrix");
     write(kindRoot, "demo/Usage.java",
         "package demo;\n"
@@ -1535,7 +1549,7 @@ final class WildcardBindingSkeletonTest {
         + " public String textBlockNewline(String r) { return r; }\n"
         + "  private String s1 = \"user\\u0027s orders\";\n"
         + "  private char c1 = '\\u0022';\n"
-        + "  private String s2 = \"a\\u0022b\";\n"
+        + "  private String s2 = \"ab\";\n"
         + "  private String s3 = \"\"\"\nx\\u000ay\"\"\";\n"
         + "}\n");
     SemanticCallFacts kindFacts = quarkusRoutes(temp, kindRoot);

@@ -3454,6 +3454,13 @@ final class WildcardOnDemandSupplierRungTest {
    * this LEGAL edge; removed at the round-21 fold. The member binds.
    */
   @Test
+    // The recall-11 legality fix: a CONCRETE class implementing an
+    // annotation interface fails javac's abstract-method completeness
+    // check (annotationType() unimplemented), error-typing the CU
+    // under the SHADOWED assertion; ABSTRACT Holder silences the
+    // completeness check while keeping the supertype under test —
+    // the bind now rests on compilable source (the family's
+    // fail-closed discipline, Q17be verbatim).
   void classImplementingAnnotationTypeClears() throws IOException {
     Path root = root("q17bq-implements-annotation");
     write(root, "p/Anno.java",
@@ -3462,7 +3469,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "p/Holder.java",
         "package p;\n"
-            + "public class Holder implements Anno {\n"
+            + "public abstract class Holder implements Anno {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(root, "demo/Usage.java",
