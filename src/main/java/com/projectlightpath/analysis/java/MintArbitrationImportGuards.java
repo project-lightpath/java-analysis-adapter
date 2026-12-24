@@ -145,21 +145,21 @@ final class MintArbitrationImportGuards {
    * rev-11 rev-2).
    *
    * <p>DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
-    * LANDED; FIX batch M2 corrects the scope): the family is consulted
-     * ONLY where a compiled-state verdict is consulted — BOTH mint
-     * paths now: the injection arbiter ({@code
-     * wildcardSimpleNameAdmitted} consults the mirror's per-file
-     * verdict BEFORE this family) AND the producer admit's
-     * unparsed-import conjunct ({@code cdiProducerAnnotation} — the
-     * same R1 skip-set). A file the javac mirror reports
-     * COMPILED_ERRORS declines its wildcard admits wholesale (the
-     * import set is unreliable), and a COMPILED_CLEAN file SKIPS this
-     * family (javac parsed the file, so the parser-limit fail-closes
-     * are moot). Where the verdict is unavailable (flag-off,
-     * mirror-unavailable, buildFailed, releaseClamped, NOT_COMPILED)
-     * this family is the DEGRADATION layer preserving today's
-     * behavior for flag-off deployments (the DD-001 accepted
-     * consequence). Do not extend the family further here.
+   * LANDED; FIX batch M2 corrects the scope): the family is consulted
+   * ONLY where a compiled-state verdict is consulted — BOTH mint
+   * paths now: the injection arbiter ({@code
+   * wildcardSimpleNameAdmitted} consults the mirror's per-file
+   * verdict BEFORE this family) AND the producer admit's
+   * unparsed-import conjunct ({@code cdiProducerAnnotation} — the
+   * same R1 skip-set). A file the javac mirror reports
+   * COMPILED_ERRORS declines its wildcard admits wholesale (the
+   * import set is unreliable), and a COMPILED_CLEAN file SKIPS this
+   * family (javac parsed the file, so the parser-limit fail-closes
+   * are moot). Where the verdict is unavailable (flag-off,
+   * mirror-unavailable, buildFailed, releaseClamped, NOT_COMPILED)
+   * this family is the DEGRADATION layer preserving today's
+   * behavior for flag-off deployments (the DD-001 accepted
+   * consequence). Do not extend the family further here.
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(

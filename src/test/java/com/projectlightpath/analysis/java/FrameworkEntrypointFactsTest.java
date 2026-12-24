@@ -19810,6 +19810,17 @@ final class FrameworkEntrypointFactsTest {
    * (the import cannot bind an inaccessible type — JLS 6.6.1 — so
    * it never shadows). Control: the sub-500-char shape is pinned by
    * the k349/k350 pair; this cell owns only the past-floor shape.
+   * SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02 field
+   * surgery): {@code Outer} also declares {@code public static
+   * final int Inject = 1}, so {@code import static
+   * holder.Outer.Inject;} now RESOLVES to that FIELD — a field-form
+   * import binds no member type and never shadows the on-demand
+   * annotation binding (JLS 6.5.2 — the injection mint's own
+   * field-vs-type lane, pinned by k350, the k378 disclosure
+   * precedent). The asserted ADMIT is unchanged: the private member
+   * annotation type is inaccessible either way (the cell's own
+   * boundary-scan shape), and the field form is not a shadow, so
+   * the past-floor access check still governs this cell's outcome.
    */
   @Test
   void k366BoundaryScanFindsTheBoundaryPastLargeArguments() throws IOException {

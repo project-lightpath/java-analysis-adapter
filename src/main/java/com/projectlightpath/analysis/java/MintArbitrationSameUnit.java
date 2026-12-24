@@ -89,23 +89,23 @@ final class MintArbitrationSameUnit {
    * residual). Consulted at the same precedence point as the
    * top-level helper (JLS 6.4.1: same-CU types beat imports).
    * DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
-    * LANDED): the arbiter consults the mirror's per-file compiled-state
-    * verdict before its import conjuncts; this walk is one of the
-    * ALWAYS-RUN shadowing conjuncts (never skipped on a clean file),
-    * so its degradation role is the mirror-unavailable path —
-    * consulted only when the mirror's compiled-state verdict is
-    * unavailable (flag-off, mirror-unavailable, buildFailed,
-    * releaseClamped, NOT_COMPILED). Phase D LANDED (GREEN_04, #354):
-    * the MIRROR-PRIMARY scope consult ({@link JavacScopeConsult} —
-    * JavacTask.analyze() over the requesting unit) now answers "what
-    * does Outer.Markers resolve to at this holder" ahead of this
-    * walk, handling every JLS 6.4.1/6.3 precedence case by
-    * construction (the compact-unit P16 residual included); this walk
-    * remains as the DEGRADATION layer — the consult site falls
-    * through to it whenever the consult's answer is empty (flag-off,
-    * mirror-unavailable, COMPILED_ERRORS, unmatched position,
-    * out-of-unit binding). Do not extend the walk's conjuncts
-    * further here.
+   * LANDED): the arbiter consults the mirror's per-file compiled-state
+   * verdict before its import conjuncts; the SAME-CU ARMS at the
+   * consult site ({@code sameCompilationUnitTopLevelName} above, the
+   * enclosing-scope lookup) are ALWAYS-RUN shadowing conjuncts
+   * (never skipped on a clean file). THIS WALK IS NOT: Phase D LANDED
+   * (GREEN_04, #354), the MIRROR-PRIMARY scope consult
+   * ({@link JavacScopeConsult} — JavacTask.analyze() over the
+   * requesting unit) answers "what does Outer.Markers resolve to at
+   * this holder" ahead of this walk (third at the consult site, after
+   * the two exact-by-receipt textual arms javac agrees with), handling
+   * every JLS 6.4.1/6.3 precedence case by construction (the
+   * compact-unit P16 residual included); this walk remains as the
+   * DEGRADATION layer — the consult site falls through to it whenever
+   * the consult's answer is empty (flag-off, mirror-unavailable,
+   * COMPILED_ERRORS, unmatched position, out-of-unit binding),
+   * degradation-only, today's behavior byte-identical. Do not extend
+   * the walk's conjuncts further here.
    * CodeRabbit (thread 5027411556, k422): a dotted spelling's FIRST
    * QUALIFIER resolves in the holder's LEXICAL SCOPE (JLS 6.3/6.4.1
    * — javac-probed: the holder's OWN member types span the

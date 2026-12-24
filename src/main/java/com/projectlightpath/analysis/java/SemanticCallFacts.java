@@ -639,36 +639,39 @@ public final class SemanticCallFacts {
     this.links = List.copyOf(links == null ? List.of() : links);
     mergePolicy = MergePolicy.contract();
     runMetadata = RunMetadata.from(context, graph);
-    this.diagnostics = (diagnostics == null ? List.<Diagnostic>of() : diagnostics).stream()
-        .sorted(java.util.Comparator.comparing(Diagnostic::code)
-            .thenComparing(Diagnostic::path)
-            .thenComparing(Diagnostic::detail))
-        .distinct()
-        .toList();
+    this.diagnostics = deterministicRows(diagnostics);
     // #246 §CR1 P10 (round-2 fold 5b): sort+distinct — the two gates
     // run once per scan each, but generatedMethods() is invoked twice
     // (BoundedFrameworkModelGeneratedFacts + generatedFactId under its
     // short-circuit), so identical records must collapse and the
     // section must be deterministic for the JSON writer.
-    this.declinedDeclarations =
-        (declinedDeclarations == null ? List.<Diagnostic>of() : declinedDeclarations).stream()
-            .sorted(java.util.Comparator.comparing(Diagnostic::code)
-                .thenComparing(Diagnostic::path)
-                .thenComparing(Diagnostic::detail))
-            .distinct()
-            .toList();
+    this.declinedDeclarations = deterministicRows(declinedDeclarations);
     // PLAN-354 §5.1 R8: the same sort+distinct discipline — the
     // section must be deterministic for the JSON writer and identical
     // rows must collapse.
     this.javacCompileErrorDegradedFiles =
-        (javacCompileErrorDegradedFiles == null
-            ? List.<Diagnostic>of() : javacCompileErrorDegradedFiles).stream()
-            .sorted(java.util.Comparator.comparing(Diagnostic::code)
-                .thenComparing(Diagnostic::path)
-                .thenComparing(Diagnostic::detail))
-            .distinct()
-            .toList();
+        deterministicRows(javacCompileErrorDegradedFiles);
     validateLinks();
+  }
+
+  /**
+   * The deterministic-rows discipline shared by the three
+   * {@code Diagnostic} sections ({@code diagnostics},
+   * {@code declinedDeclarations} — #246 §CR1 P10 — and
+   * {@code javacCompileErrorDegradedFiles} — PLAN-354 §5.1 R8):
+   * null-tolerant, sorted by (code, path, detail), distinct — each
+   * section must be deterministic for the JSON writer and identical
+   * rows must collapse. Behavior-identical extraction of the three
+   * copy-pasted blocks (the OCR round-2 finding; the repo's N-C
+   * receipted pattern).
+   */
+  private static List<Diagnostic> deterministicRows(List<Diagnostic> rows) {
+    return (rows == null ? List.<Diagnostic>of() : rows).stream()
+        .sorted(java.util.Comparator.comparing(Diagnostic::code)
+            .thenComparing(Diagnostic::path)
+            .thenComparing(Diagnostic::detail))
+        .distinct()
+        .toList();
   }
 
   public String contextId() {

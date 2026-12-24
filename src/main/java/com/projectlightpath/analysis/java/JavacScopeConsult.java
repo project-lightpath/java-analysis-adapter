@@ -182,8 +182,12 @@ final class JavacScopeConsult {
   // JavacSourceSymbolIndex.build contract: any pass failure (input,
   // supplier, task, or scan) degrades this consult to empty — the walk
   // governs — with NO diagnostic (the scan-global blast radius stays
-  // nil; degradation visibility rides the consult's empty answer).
-  // Other Errors (OutOfMemoryError and kin) escape by design.
+  // nil; degradation visibility rides the consult's empty answer). The
+  // StackOverflowError arm is likewise deliberate (the JSSI.build
+  // precedent): javac can exhaust its parser stack on deeply nested
+  // units, and that failure degrades this consult to empty exactly
+  // like a RuntimeException. Other Errors (OutOfMemoryError and kin)
+  // escape by design.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private static Optional<UnitBindings> analyzeUnit(
       SourceMetadataScanner scanner,

@@ -6436,16 +6436,22 @@ final class WildcardSameCompilationUnitExtendsTest {
    * candidate-spelling match ({@code entryMatchesCandidate}, the
    * R351-A7a/b/c receipts) and the validated-identity spelling set
    * ({@code entriesNameSpellings}) both also receive the RAW
-   * {@code declaredName "A$B"} — and the site is UNREACHABLE
-   * end-to-end today anyway: the occurrence's {@code extends A$B}
-   * spelling abstains at the full-universe resolution boundary
-   * before the permits gate fires (probe W1-a/c/e receipts: the
-   * non-permitted-Rogue, permitted-only, and decoy shapes are ALL
-   * UNPROVABLE — the plain lane's twin shapes discriminate SHADOWED
-   * vs UNPROVABLE there). The cell pins the end-to-end ABSTENTION
-   * (the safe direction, both pre- and post-fix — the Phase-C GREEN
-   * normalizes the site's spellings but touches no resolution
-   * boundary) with the unreachability + defended-carry receipts.
+   * {@code declaredName "A$B"}. SITE-3 KEPT-RAW RECEIPT (the
+   * :3599-3619 site comment; superseding the W1-e
+   * unreachability-and-decoy receipt, which the push-time probe
+   * REFUTED): the permits gate IS reachable for the $-sealed
+   * permitted-only shape, and the MIS-SEGMENTED spellings are
+   * themselves the fail-closed mechanism behind the pinned
+   * abstention (the raw {@code superSimpleName "B"} resolves
+   * nothing, the entry rejects fail-closed — UNPROVABLE; either
+   * join-aware arm would flip arm (b) to SHADOWED, the plain twin's
+   * cell-20(3) answer, exactly the silent UNPROVABLE→SHADOWED flip
+   * this pin forbids — probed both arms independently). The cell
+   * pins the end-to-end ABSTENTION on exactly the two arms the body
+   * exercises — (a) the non-permitted-Rogue error-typed CU and (b)
+   * the compiling permitted-only twin — with the kept-raw
+   * disposition receipted at the site; the owner follow-up (the
+   * join-aware fix plus this pin's re-ratification) rides together.
    */
   @Test
   void c6DollarSealedPermitsShapesAbstain() throws IOException {
