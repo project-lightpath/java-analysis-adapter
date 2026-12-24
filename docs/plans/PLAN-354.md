@@ -182,19 +182,25 @@ drafted against the #340 monolith and drifted:
   private harness breaks `make java-lint`), k346, k347, k352, k356 — S2a
   already wired `arbitratedSimpleInjectAdmit`, the CR3 forward token scan,
   and `wildcardAdmitsConstructorShape`. Transplanting pins-nothing.
-- **ADAPTED (RED_02):** k351, k351d, k353, k353c, k357 — on main their
-  positive-control arms fail for an out-of-scope reason (the nested owners
-  mint nothing: the `memberGatewayAllows` producer-evidence arm is S3a
-  #356's, PLAN-354 §4.1 hunk exclusion). PROBED (k351d, then reverted):
-  adding `@ApplicationScoped` to the nested owners makes the controls mint
-  and the cells fail on their INTENDED RED arms (the QCR shadow consults).
-  The adaptation is fixture-level only — the QCR consults under test are
-  annotation-resolution questions, independent of the bean-defining mode
-  the reference fixtures deliberately omitted (the ArC non-strict-mode
-  channel). WITHOUT the adaptation these cells' QCR hunks would have NO
-  discriminating cells in this PR (pins-nothing production code) — the
-  worse defect. Deferring them to #356 was rejected: the QCR transplant is
-  THIS slice's scope of record.
+- **ADAPTED (RED_02, commit 9bed448e; rev 6 correction):** k351, k351d,
+  k353, k353c, k357. Rev 5's `@ApplicationScoped`-everywhere adaptation
+  over-corrected: k351/k353/k357's e2e zero-asserts ("the shadowed producer
+  grants no bean evidence → the @Inject member does not mint") ride the
+  S3a #356 member-gate producer-evidence arm, and a bean-defining
+  annotation on the SHADOWED owner makes the zero un-satisfiable forever
+  (the bean route mints the member regardless of producer evidence).
+  Rev 6: the annotation is applied to the CLEAN CONTROL owners only —
+  their positive controls mint via the bean-defining route (green now and
+  after #356); the shadowed owners keep reference fidelity (no
+  bean-defining annotation), so their e2e zeros pass VACUOUSLY pre-#356
+  and become DISCRIMINATING when #356 lands its arm — the receipted
+  interim-deadness pattern (the witnessPointDefensesDecline precedent)
+  applied to asserts, with the receipt in each cell's javadoc and named
+  for #356's plan to inherit. The cells' DISCRIMINATING arms for THIS
+  slice are the candidate/predicate asserts (probe-verified green at
+  GREEN with the e2e zeros neutralized — Probe B, reverted byte-exact).
+  k351d needs no correction: its e2e rides annotation resolution and
+  flips correctly.
 
 Each RED-confirmed (git stash push src/main for the pre-fix run; never
 commit a cell that passed at RED). GREEN: minimal hunks in
