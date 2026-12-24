@@ -3314,6 +3314,11 @@ final class WildcardBindingUniverse {
           inProgress);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    // Round-23 T3 sibling-sweep receipt (thread 5043574304): this
+    // textual read is the R3 FALLBACK arm — the facts-first
+    // indexOwnedPermitsOccurrence above owns every parse-indexed
+    // file; the escaped-keyword blindness here only touches files
+    // the index does not own (the sealedPermitsOccurrence split).
     int end = extendsIndex < 0
         ? superHeader.length()
         : clauseEnd(superHeader, extendsIndex);

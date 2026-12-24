@@ -209,7 +209,15 @@ final class WildcardBindingSuppliers {
     // declarationStart is in hand — never re-resolve the header by
     // name render (a literal-$ collision picks the wrong
     // declaration).
-    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    // The round-23 T3 fold (thread 5043574304): the clause read is
+    // FACTS-FIRST (clauseOfFactsOrTextual) — a legal escaped
+    // {@code \u0065xtends} spelling (JLS 3.3 folds before lexing,
+    // parseErrorsInHeader == 0) is real to javac but invisible to
+    // the textual keyword scan, and the clause-less textual read
+    // fell through to the NON_TYPE clear (a fail-open over a legal
+    // shape; the RED cell r23t3-escaped-inherited). The textual
+    // read stays as the facts == null fallback.
+    ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
     if (!clause.hasExtends()) {
       // The review-B A.4 fold: the blank-package retention rides
       // the KIND lane too — a single-static import of an
@@ -316,6 +324,24 @@ final class WildcardBindingSuppliers {
     }
     // The #351 item-20 / B9 identity read (the resolved superclass's
     // own header, at its declarationStart).
+    // The round-23 T3 fold (thread 5043574304), the bot's named
+    // site: the ancestor's clause PRESENCE consult is FACTS-FIRST —
+    // any extends OR implements entry retains (an interface
+    // ancestor's extends ride implementsEntries, the kind-paired
+    // representation fact), and a header PARSE error retains too (a
+    // facts arm clearing NON_TYPE over parseErrorsInHeader > 0
+    // would be a NEW fail-open). The textual keyword scan —
+    // escaped-keyword-blind — stays as the facts == null fallback.
+    PermitsAstIndex.TypeFacts superFacts =
+        WildcardBindingUniverse.parsedFactsAt(
+            resolved.file(), resolved.declarationStart());
+    if (superFacts != null) {
+      return superFacts.parseErrorsInHeader() > 0
+          || superFacts.extendsClause() != null
+          || !superFacts.implementsEntries().isEmpty()
+          ? KindDecision.of(StaticImportKind.UNKNOWN)
+          : KindDecision.of(StaticImportKind.NON_TYPE);
+    }
     String superHeader = SourceMetadataScanner.maskStringLiterals(
         WildcardBindingUniverse.headerAtDeclaration(
             resolved.file(), resolved.declarationStart()));
@@ -1790,7 +1816,13 @@ final class WildcardBindingSuppliers {
     // declarationStart is in hand — never re-resolve the header by
     // name render (a literal-$ collision picks the wrong
     // declaration).
-    ExtendsClauseParse clause = parseExtendsClause(prefixType);
+    // The round-23 T3 fold (thread 5043574304), the supplier arm's
+    // copy of prefixHierarchyKindResolving's facts-first clause
+    // read — a legal escaped {@code \u0065xtends} spelling reads
+    // clause-lessly to the textual scan and fell to the
+    // member-free flat clear; the textual read stays as the
+    // facts == null fallback.
+    ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
     if (!clause.hasExtends()) {
       // The round-17 A3(ii)/R17-4 fold (thread 5011238098), as
       // amended by the round-18 R18-2 reviews: a non-sealed
@@ -1835,6 +1867,21 @@ final class WildcardBindingSuppliers {
     if (inheritedTypes.isEmpty()) {
       // The #351 item-20 / B9 identity read (the resolved
       // superclass's own header, at its declarationStart).
+      // The round-23 T3 fold (thread 5043574304): the sibling
+      // ancestor-header presence check the plan review caught —
+      // FACTS-FIRST presence semantics (any extends OR implements
+      // entry, either kind's representation, retains; a header
+      // parse error retains), the textual keyword scan stays as
+      // the facts == null fallback (the escaped-keyword blindness
+      // receipted at the kind-lane site above).
+      PermitsAstIndex.TypeFacts superFacts =
+          WildcardBindingUniverse.parsedFactsAt(
+              resolved.file(), resolved.declarationStart());
+      if (superFacts != null) {
+        return superFacts.parseErrorsInHeader() > 0
+            || superFacts.extendsClause() != null
+            || !superFacts.implementsEntries().isEmpty();
+      }
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           WildcardBindingUniverse.headerAtDeclaration(
               resolved.file(), resolved.declarationStart()));
@@ -1900,6 +1947,41 @@ final class WildcardBindingSuppliers {
   static ExtendsClauseParse parseExtendsClause(
       WildcardBindingUniverse.ResolvedType prefixType) {
     return parseExtendsClause(prefixType, preparedHeader(prefixType));
+  }
+
+  /**
+   * The round-23 T3 fold (thread 5043574304): the FACTS-FIRST clause
+   * read the inherited-member consults consume —
+   * {@code parsedFactsAt} + the header-error retention + the
+   * kind-paired entries ({@link #factsExtendsClause}, the
+   * singleExtendsName / hierarchyEdgesValid discipline). A legal
+   * escaped {@code \u0065xtends} spelling (JLS 3.3 folds before
+   * lexing, {@code parseErrorsInHeader == 0}) reaches the clause
+   * here where the textual keyword scan read it clause-less.
+   * {@code parseErrorsInHeader > 0} maps to the UNPARSEABLE clause
+   * ({@code hasExtends} + {@code !parseable}): both callers
+   * ({@code prefixHierarchyKindResolving},
+   * {@code onDemandSupplierPresent}'s inherited arm) route it to
+   * UNKNOWN/retain BEFORE any implements read — never a NON_TYPE
+   * clear or a member-free flat clear over the error-typed header
+   * (the r23t3-header-error-retains cell; a facts arm clearing over
+   * a parse-error header would be a NEW fail-open, the thread's own
+   * warning). The textual read stays as the facts == null fallback
+   * (the R3 discipline — unparseable units already retain through
+   * their own gates).
+   */
+  static ExtendsClauseParse clauseOfFactsOrTextual(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    PermitsAstIndex.TypeFacts prefixFacts =
+        WildcardBindingUniverse.parsedFactsAt(
+            prefixType.file(), prefixType.declarationStart());
+    if (prefixFacts == null) {
+      return parseExtendsClause(prefixType);
+    }
+    if (prefixFacts.parseErrorsInHeader() > 0) {
+      return new ExtendsClauseParse(true, false, false, List.of());
+    }
+    return factsExtendsClause(prefixFacts);
   }
 
   /**
