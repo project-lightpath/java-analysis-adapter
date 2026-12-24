@@ -2230,11 +2230,7 @@ final class WildcardBindingSuppliers {
               WildcardBindingUniverse.typeKind(prefixType))) {
         return false;
       }
-      // Sibling residual (round-24, thread 5048582039): a duplicate
-      // extends name resolving to one declaration is javac-rejected
-      // too — receipted in RESOLUTION-367-round23; the follow-up
-      // owns the flag (this loop's resolutions hide inside
-      // directMemberEdgeNameValid).
+      // Round-24 receipt (5048582039): duplicate extends names resolving to one declaration are javac-rejected too ('repeated interface') — follow-up owns the flag (RESOLUTION-367-round23).
       for (String name : clause.names()) {
         if (!directMemberEdgeNameValid(scanner, prefixType, name,
             inProgress)) {
