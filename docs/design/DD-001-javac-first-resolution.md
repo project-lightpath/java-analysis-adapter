@@ -102,10 +102,10 @@ guards when neither can resolve.
 
 | Phase | Scope | Vehicle |
 |---|---|---|
-| Arbiter-level mirror check | Wildcard admits from compilation-error files are declined | S2b (#354) — re-vehicled at the deferral ruling (the round-16 batch kept the textual guards as the degradation layer; see PLAN-370-CR14's deferral flags) |
-| Mirror-primary generalization | Each textual conjunct gains its mirror-primary counterpart | S2b (#354) |
-| Degraded-results model | Fact-level limitations, scan-level flags, per-file error reporting | S2b (#354) |
-| Guard-family retirement | Malformed-import textual guards become degradation-only | S2b (#354) |
+| Arbiter-level mirror check | Wildcard admits from compilation-error files are declined | S2b (#354) — LANDED (the compiled-state consult, the R1 skip-set, and the R2 veto-site design; receipts in PLAN-354 §5.1/§5.6) |
+| Mirror-primary generalization | Each textual conjunct gains its mirror-primary counterpart | S2b (#354) — PARTIALLY LANDED: the injection mint, the Resource binding, the @VetoedProducer veto site, the producer admit (FIX batch M2), the member table (W4's three mint-path consumers), and the Phase-D scope consult carry the consult; the remaining textual conjuncts keep the textual layer as their DEGRADATION-and-primary layer with receipted residuals (PLAN-354 §5.2.1's W4 census; the site-3 and bandMethodParamsShadow owner follow-ups) |
+| Degraded-results model | Fact-level limitations, scan-level flags, per-file error reporting | S2b (#354) — LANDED (the javacCompileErrorDegradedFiles non-blocking channel, R8; the R9 dependency-gap receipt) |
+| Guard-family retirement | Malformed-import textual guards become degradation-only | S2b (#354) — LANDED (skipped on COMPILED_CLEAN at BOTH consult sites — the injection arbiter and the producer admit; guards consulted only where the compiled-state verdict is unavailable) |
 
 ## Consequences
 

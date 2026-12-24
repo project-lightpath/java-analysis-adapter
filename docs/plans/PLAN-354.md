@@ -166,6 +166,28 @@ re-reads the whole diff against the arbiter's 15-round receipt history).
    @Inject consult rides the shared arbiter predicate (drift rule: one
    implementation with every row consumer, ASW:291-301).
 
+**Rev 12 (2026-12-24, FIX batch M3) — item-5/6 divergence receipts.**
+§4.1 items 5 and 6 DIVERGED during execution and are receipted here
+rather than silently dropped:
+- **Item 5 (BoundedFrameworkModel hunks)**: the remaining #340 hunks
+  excluding hunk 1 — the exclusion was correct, because those hunks
+  ARE hunk 1: `producerEvidenceOwners` and its BFM plumbing are the
+  S3a #356 producer-evidence arm itself (the W4 census and the
+  ArcVetoScanning interim-deadness receipts name #356 as the sole
+  consumer). NOTHING landed under item 5 in this slice; the
+  obligation transfers to #356's plan (verified during GREEN prep
+  against main's BFM shapes).
+- **Item 6 (the eligibility gate's jakarta-only @Inject consult)**:
+  the consult does NOT land in S2b — it rides S3b (#355), landing
+  WITH `arcConstructorEligible` (the gate it arms), and it must carry
+  the R2 compiled-state semantics (COMPILED_ERRORS at a gate site
+  means the jakarta binding is unprovable — decline the eligibility,
+  never keep a wildcard-dependent gate fact on an un-compilable
+  file). The three prose hunks now agree (MintArbitration class
+  javadoc, `wildcardMarkerAdmitted` javadoc,
+  `wildcardSimpleNameAdmitted` javadoc — all "S3b (#355)"); #355's
+  plan inherits this obligation.
+
 ### 4.2 TDD order
 
 **Rev 5 (2026-12-23, RED_01 receipts folded, commit 12861efc):** the
@@ -593,6 +615,53 @@ correction is a NAMED FOLLOW-UP for the owner (it requires re-ratifying
 the c6(b) pin — an owner-authorized behavior change on an exotic
 `$`-named-sealed shape, not a mid-loop decision).
 
+**Rev 12 (2026-12-24, FIX batch M6) — the W4 per-consumer census table.**
+Every `methods(file)` consumer in src/main, classified mirror-table vs
+textual keeper (the W4 binding, restated with exact line sites at the
+FIX_01 tree):
+
+| Consumer | Site | Table |
+|---|---|---|
+| `InjectionMemberScanning.methodInjectionPoints` | :282 | MIRROR (`MirrorMemberExtraction.methods`) |
+| `FrameworkBeanScanning.addProducerCandidates` | :156 | MIRROR |
+| `FrameworkRouteScanning` | :110 | MIRROR |
+| `InheritedObserverScanning` | :255, :350 | textual (javac-correlation ternaries) |
+| `SpiSuperTypeScanning` | :181 | textual (ternary) |
+| `AutoAddScopeTypesScanning` | :41, :79 | textual (ternaries) |
+| `FrameworkMainMethodScanning` | :34 | textual (ternary) |
+| `JavacStrictMemberCorrelation` | :175 | textual (ternary) |
+| `JavacMemberCorrelation` | :144, :403 | textual (:144 direct; :403 ternary) |
+| `RegistrationCallSiteTextualScanning` | :99 | textual (ternary) |
+| `BoundedFrameworkModelCandidateMetadata` | :117 | textual |
+| `JavacTypeParameterBinding` | :84 | textual (ternary) |
+| `BoundedFrameworkModelIdentity` | :158, :216, :291 | textual |
+| `QuartzJobRegistrationScanning` | :138 | textual (ternary) |
+| `FrameworkEntrypointScanning` | :243 | textual (ternary) |
+| `WildcardBindingUniverse.bandMethodParamsShadow` | :1449 | textual |
+| `SourceMetadataScannerFileExtracts` | :257 | the TEXTUAL table's own cache fill (`extractMethods` — the table every keeper above reads) |
+
+The "javac-correlation ternaries" are the javac-lane-or-textual
+disjunctions (`javac rows present ? javac : SourceMetadataScanner
+.methods(file)`) — each keeps the textual table as the degradation
+side by design; each divergence was receipted untouched in
+PLAN-340-CR1 and re-verified by the W4 sweep.
+
+**Rev 12 (FIX batch M6) — `bandMethodParamsShadow` PRE-EXISTING
+residual (owner follow-up).** `WildcardBindingUniverse
+.bandMethodParamsShadow` (:1440-1474) builds its band scope table
+from the TEXTUAL `methods(file)` — the `$`-name blindness the Phase-C
+extraction closed for the three mint-path consumers still applies
+here: a type parameter declared on a `$`-named method in a transition
+band is invisible to the guard, so a genuine band-local
+type-parameter shadow is MISSED and the resolution HITs instead of
+abstaining — the FAIL-OPEN (missed-shadow) direction. PRE-EXISTING
+(it never consulted the mirror table; the Phase-C swap did not touch
+it, per the W4 binding above). Added to the owner follow-up list
+BESIDE the site-3 residual: both are textual-blindness residuals in
+shadow guards whose closure requires re-ratifying pinned cells (site
+3: c6(b); here: the band-battery expectations), owner-authorized
+behavior changes on exotic `$`-name shapes, not mid-loop decisions.
+
 ### 5.3.1 Rev 10 (2026-12-24) — Phase-D receipts (RED_05 7152b53e, GREEN_04 a7d9aea9)
 
 **Probes:** D1 — the consult is buildable (analyze + attributed
@@ -666,6 +735,136 @@ JoinAwareSegmentation suffix-overlap probe, the veto no-occurrence
 #356 inheritance note. Zero scan-global diagnostics (verified by two
 areas); the degradation channel, memos, accessor keying, relocation
 fidelity, and pins-nothing audit are CLEAN.
+
+### 5.6 Rev 12 (2026-12-24) — the FIX-batch execution receipts (M1-M8)
+
+Executed as one pre-push batch (RED-first per cell; production stashed
+for the RED runs; probe receipts below, scratch files deleted).
+
+**M1 receipts.** Probe P1 (slicer shapes, release 17): the unbalanced
+`void broken(int x {` member is recovered by javac with a full span;
+the PRE-fix merged table carried the garbage mirror row
+(`parameters=[int x { …body… ]`, `end` = the mirror endOffset — the
+body sliced into the parameter window). Cells `m1a`/`m1b`
+(`MirrorMemberExtractionSlicerTest`) RED at the parameters assert
+pre-fix, GREEN post-fix; `m1b` is the anchor-overlap discriminator
+(probe-verified shape: a `foo(a, b);` call inside the degraded body
+gives the textual regex a closing paren so its row exists without
+swallowing the successor — with only the closeParen fix staged the
+degraded member's row vanished entirely; with both fixes the textual
+row survives). Sibling sweep (every skipXxx/char-consumer in the
+class and its siblings): the -1 sentinel reaching `charAt` existed
+ONLY in `declarationNameStart`/`skipAnnotation` (fixed); the
+TextLayer07/11/13 `-1`-returning helpers are `position < 0`-guarded
+at every consumer; `WildcardBindingSuppliers`' skippers return
+bounded positions. The crash shapes themselves are UNREACHABLE
+through javac-provided positions (probed: both EOF-truncation
+variants assign the recovered member a null position, caught by the
+existing null guard) — the one-char guards land as defensive
+hardening with that receipt. The "byte-identical rows" javadoc is
+corrected on the class (divergence in `end`/`parameters`; the three
+consumers' pinned fields — start/annotationBlock/parameters/
+returnType — unchanged).
+
+**M2 receipts.** Probe P3: the wildcard `@Produces` admit stood on a
+COMPILED_ERRORS file pre-fix. Cell `m2a` RED pre-fix (admit=true),
+GREEN post-fix; `m2b` (explicit-import control, ungated) PASS both
+states; `m2Off` (flag-off twin) PASS both states. Sibling sweep
+(every wildcard-admit consumer of the guard family): the direct
+guard-family consumers are `wildcardSimpleNameAdmitted` (gated since
+Phase B) and the `cdiProducerAnnotation` unparsed conjunct (the M2
+fix site) — no other ungated consumer exists; the veto site consults
+the compiled state itself (R2). The ImportGuards retirement javadoc
+now states the family is degradation-only WHERE the verdict is
+consulted — both mint paths.
+
+**M3 receipts.** All three MintArbitration prose hunks agree on
+"S3b (#355)"; the §4.1 item-5/6 divergence receipts are in §4.1's
+rev-12 block; the veto no-occurrence note for #356 rides the
+`ArcVetoScanning.isArcVetoedProducerMethod` comment (the
+compiled-state arm fires before any occurrence check — #356's
+consumer must keep its no-occurrence short-circuit ahead of the
+consult or every producer on an error file loses bean evidence
+wholesale).
+
+**M4 receipts.** Probe P2: WITH the ZWNJ stub, Host204 compiles clean
+(codes=[]) and the STUB file carries `[compiler.err.duplicate.class]`
+(javac strips U+200C; the tailed import resolves against the plain
+stub); WITHOUT the stub the admit is byte-identical. Stub removed,
+comment fixed, cell re-run green.
+
+**M5 receipts.** k378/k379/k381/k411 javadocs rewritten with the
+shape-shift disclosure (the static imports now resolve to the added
+`public static final int Inject` FIELDS — field-form imports never
+shadow; the field-vs-type discrimination is k350's lane; the asserted
+verdicts unchanged). Cells re-run green.
+
+**M6 receipts.** The W4 census table and the `bandMethodParamsShadow`
+pre-existing residual are receipted in §5.2.1's rev-12 blocks.
+
+**M7 receipts.** Diagnosis: the coverage lane's phase-1 suite runs
+under the pinned Temurin 17.0.21.1 while `make adapter-test` runs the
+ambient JDK (27) — a fixture above release 17 CLAMPS the mirror
+(JSSI's `release_clamped`, compile at the runtime feature) and
+degrades the very arms under test. The 11 failing cells were the
+mirror-dependent ones at release 21/25 whose verdicts FLIP under
+degradation (b1/b3/b5/b11/b12/b13/b14: flag-on declines/admits and
+degradation rows; d1: compact-source syntax; d3/d4/d5: consult
+answers). Wiring: (i) the b-cells' and d3-d5's fixtures are plain
+Java — probed behavior-neutral at 17 (probe P5: identical errorCodes
+and facts at 17 vs 21) — dropped to 17 via release-parameterized
+`mirrorFor`/`analyze`/`scannerFor` overloads so the mirror drives in
+EVERY lane; (ii) `d1` (genuinely release-25: compact source files)
+joins the `java25` group — RELOCATED to its OWN class
+`PhaseDScopeConsultJava25Test` (fixture/assertions/javadoc verbatim),
+because the java25 lanes' `-Dtest` lists enumerate CLASSES (probed: a
+method-level tag inside FrameworkEntrypointFactsTest ran in NO lane —
+the first coverage run's java25 reports held only the three
+enumerated classes); the class joins both recipes' lists
+(adapter-coverage's JDK-25 phase and `make java25-e2e`) and d1 is
+EXCLUDED from the JDK-17 default execution. Untouched: k410/k433 and the
+other >17 cells (their assertions are textual or degrade-invariant —
+that is HOW they survive the coverage lane; verified by the failing
+set being exactly the 11). VERIFIED by the full `make
+adapter-coverage` run (the gate receipt in this section's gate line).
+
+**M8 receipts.** JavacScopeConsult precedence prose corrected (THIRD
+at the consult site; supersedes only the dotted walk; the two earlier
+textual arms exact-by-receipt) at the class javadoc, the gate-order
+paragraph, the method javadoc, and the MintArbitrationInterfaces
+consult-site comment. The flag-off class: REAL save/restore of the
+incoming property value (C7vvk), b12/b13/b14 added to the flag-on
+enumeration, the relocation banner softened (stub additions + the
+@-escape disclosure; assertions unchanged). DD-001 roadmap row 2
+gains the landed-status note. JavaAnalysisAdapter double blank line
+removed; `JavacCompileErrorDegradation.scanRelativePath` catch branch
+falls through to repositoryRelative (the host-path-leak class);
+`JavacScopeConsult.deleteRecursively`'s ignored result receipted in
+the finally block. JoinAwareSegmentation suffix-overlap boundary
+probe (mid-segment cut): run, NO DEFECT — a suffix shifts every
+character uniformly, so canonical joins map onto the rendering's own
+`$` positions exactly (`"uter$X$Y"` of canonical `"pkg.Outer$X$Y"`
+normalizes to `"uter.X.Y"`), cut-off joins drop, and
+`joinNormalized` only converts positions holding a `$` (receipt in
+the `dotted` javadoc; boundary cells: canonical-equal, package-less
+suffix, single-segment suffix, mid-segment cut, empty, literal-`$`
+name).
+
+**Gates (rev 12, all run serially, all EXIT 0):** `make adapter-test`
+zero failures (BUILD SUCCESS, re-run after the d1 relocation); `make
+java-lint` PASS under the pinned Temurin 17.0.21.1 ("no findings
+outside the reviewed baseline" — two in-batch PMD findings from the
+M8 edits, EmptyCatchBlock on the scanRelativePath catch and
+EmptyControlStatement on the deleteRecursively receipt, were fixed by
+restructuring: the rendersRelative helper and the
+JavacSourceSymbolIndex.build finally precedent); `make
+adapter-coverage` EXIT 0, "All coverage checks have been met" (the
+lane this batch existed to fix — the 11 cells green under the pinned
+JDK 17 phase, d1 green in the JDK-25 phase); `make java25-e2e` PASS
+(18 tests, PhaseDScopeConsultJava25Test included); `make
+supply-chain-scan` EXIT 0; `make license-inventory` EXIT 0
+("THIRD-PARTY-NOTICES.md is current"). Zero scan-global diagnostics
+added anywhere (blast radius nil).
 
 ### 5.4 Phase ordering and cross-phase invariants
 
