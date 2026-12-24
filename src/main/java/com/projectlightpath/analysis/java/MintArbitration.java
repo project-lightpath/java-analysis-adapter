@@ -18,10 +18,12 @@ import java.util.Map;
  * (mint-site arbiter core + marker wiring). Two of its consumers are
  * NOT yet in this tree: the member gate's producer-evidence arm
  * ({@code memberGatewayAllows} D2/D3 — rides S3a, #356) and the
- * cross-file wildcard-shadow consults (QualifiedCanonicalResolution
- * and the eligibility gate's jakarta consult — ride S2b, #354). The
- * interim deadness of the D3 supplier is receipted in its javadoc
- * below (the {@code explicitCdiProducerImport} precedent).
+ * eligibility gate's jakarta consult (rides a later phase of S2b,
+ * #354). QualifiedCanonicalResolution and the {@code @VetoedProducer}
+ * veto consult (ArcVetoScanning) landed with S2b Phase A (#354) — the
+ * veto's consumer is itself S3a-interim-dead (receipted in its
+ * javadoc). The interim deadness of the D3 supplier is receipted in
+ * its javadoc below (the {@code explicitCdiProducerImport} precedent).
  */
 final class MintArbitration {
 
@@ -226,9 +228,11 @@ final class MintArbitration {
    * {@code @VetoedProducer} veto and the gate's jakarta-only
    * {@code @Inject} eligibility consult ride the same arms) —
    * byte-identical for both existing callers. IN THIS TREE the
-   * injection arbiter (row form) and the Resource binding decision
-   * below are the live consumers; the veto's and the gate's consults
-   * ride the S2b/S3b slices (#354/#355).
+   * injection arbiter (row form), the Resource binding decision
+   * below, and the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning — landed with S2b Phase A, #354; the veto's own
+   * consumer rides S3a, #356) are the live consults; the gate's
+   * consult rides S3b (#355).
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
@@ -262,9 +266,10 @@ final class MintArbitration {
    * fail-closed, and the unicode-escape fail-closed. Consumers: the
    * injection arbiter (row form), the per-marker Resource binding
    * decision ({@link #wildcardResourceAdmitted} — both in this tree
-   * via the S2a slice), and — riding S2b/S3b (#354/#355) — the
-   * {@code @VetoedProducer} producer veto and the eligibility gate's
-   * jakarta {@code @Inject} consult.
+   * via the S2a slice), the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning — landed with S2b Phase A, #354, its consumer
+   * riding S3a, #356), and — riding S3b (#355) — the eligibility
+   * gate's jakarta {@code @Inject} consult.
    *
    * <p>CONJUNCT (c) SUBSUMPTION NOTE (S2a, #353): main's
    * {@code canonicalAmbiguity} gained the #283-freeze INHERITED arm

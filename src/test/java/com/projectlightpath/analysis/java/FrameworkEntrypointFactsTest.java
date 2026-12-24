@@ -23716,10 +23716,10 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.MethodInfo make =
         SourceMetadataScanner.methods(host).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
-    // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
-    // argument rides the GREEN signature change.
+    // The scanner rides the GREEN signature change (PLAN-354 §4.1
+    // hunk (i)).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-            host, scanner.ownerTypeFor(host, make), make.annotationBlock()),
+            scanner, host, scanner.ownerTypeFor(host, make), make.annotationBlock()),
         "the cross-file same-package namesake shadows the tolerantly "
             + "parsed wildcard — no producer evidence");
   }
@@ -23747,6 +23747,18 @@ final class FrameworkEntrypointFactsTest {
    * depends on the S3a (#356) member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
+   *
+   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
+   * lives on the clean controls only — a bean-defining annotation on
+   * the shadowed owners would satisfy the e2e zero-asserts through
+   * the bean-defining route forever. The shadowed owners
+   * (Factory351/351e/351f/351g/351h) keep reference fidelity (no
+   * bean-defining annotation): these e2e zero-asserts pass VACUOUSLY
+   * until #356 (S3a) lands the member-gate producer-evidence arm,
+   * whereupon they become discriminating — the receipted
+   * interim-deadness pattern; #356's plan inherits these asserts.
+   * This slice's discriminating arms are the helper-level predicate
+   * pins below (probe-verified green, PLAN-354 §4.2 rev 6).
    */
   @Test
   void k351MemberTypeNamedJakartaShadowsQualifiedProduces() throws IOException {
@@ -23765,7 +23777,6 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer351.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         public class Outer351 {
           public static class jakarta {
@@ -23775,7 +23786,6 @@ final class FrameworkEntrypointFactsTest {
               }
             }
           }
-          \u0040ApplicationScoped
           public static class Factory351 {
             \u0040jakarta.enterprise.inject.Produces
             Widget351 make() { return null; }
@@ -23836,7 +23846,6 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(topLevelRoot, "demo/Outer351e.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         class jakarta {
           public static class enterprise {
@@ -23845,7 +23854,6 @@ final class FrameworkEntrypointFactsTest {
             }
           }
         }
-        \u0040ApplicationScoped
         class Factory351e {
           \u0040jakarta.enterprise.inject.Produces
           Widget351e make() { return null; }
@@ -23866,10 +23874,8 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer351g.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         public class Outer351g {
-          \u0040ApplicationScoped
           public static class Factory351g extends Parent351g {
             \u0040jakarta.enterprise.inject.Produces
             Widget351 make() { return null; }
@@ -23907,10 +23913,8 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(crossFileRoot, "demo/Outer351f.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         public class Outer351f {
-          \u0040ApplicationScoped
           public static class Factory351f {
             \u0040jakarta.enterprise.inject.Produces
             Widget351f make() { return null; }
@@ -23920,7 +23924,6 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer351h.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         public class Outer351h {
           public static class javax {
@@ -23930,7 +23933,6 @@ final class FrameworkEntrypointFactsTest {
               }
             }
           }
-          \u0040ApplicationScoped
           public static class Factory351h {
             \u0040javax.enterprise.inject.Produces
             Widget351 make() { return null; }
@@ -24023,10 +24025,10 @@ final class FrameworkEntrypointFactsTest {
       SourceMetadataScannerState.MethodInfo make = SourceMetadataScanner.methods(file)
           .stream().filter(m -> m.name().equals("make")).findFirst().orElseThrow();
       String owner = active.ownerTypeFor(file, make);
-      // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
-      // argument rides the GREEN signature change.
+      // The scanner rides the GREEN signature change (PLAN-354 §4.1
+      // hunk (i)).
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-          file, owner, make.annotationBlock());
+          active, file, owner, make.annotationBlock());
       if (fileName.equals("Outer351b.java")) {
         assertTrue(producer,
             "the net-named chain control keeps the qualified producer "
@@ -24137,6 +24139,18 @@ final class FrameworkEntrypointFactsTest {
    * depends on the S3a (#356) member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
+   *
+   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
+   * lives on the clean controls only — a bean-defining annotation on
+   * the shadowed owner would satisfy the e2e zero-assert through the
+   * bean-defining route forever. The shadowed owner (Host353b) keeps
+   * reference fidelity (no bean-defining annotation): this e2e
+   * zero-assert passes VACUOUSLY until #356 (S3a) lands the
+   * member-gate producer-evidence arm, whereupon it becomes
+   * discriminating — the receipted interim-deadness pattern; #356's
+   * plan inherits this assert. This slice's discriminating arms are
+   * the wildcard-vs-namesake arms (k353u pins the same predicate at
+   * the helper level, probe-verified green, PLAN-354 §4.2 rev 6).
    */
   @Test
   void k353SamePackageNamesakeShadowsTheCdiWildcard() throws IOException {
@@ -24159,11 +24173,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer353b.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.enterprise.inject.*;
         import jakarta.inject.Inject;
         public class Outer353b {
-          \u0040ApplicationScoped
           public static class Host353b {
             \u0040Produces Widget353 make() { return null; }
             \u0040Inject Gadget353 dep;
@@ -24269,6 +24281,18 @@ final class FrameworkEntrypointFactsTest {
    * depends on the S3a (#356) member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
+   *
+   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
+   * lives on the clean controls only — a bean-defining annotation on
+   * the shadowed owners would satisfy the e2e zero-asserts through
+   * the bean-defining route forever. The shadowed owners
+   * (Factory357/357c) keep reference fidelity (no bean-defining
+   * annotation): these e2e zero-asserts pass VACUOUSLY until #356
+   * (S3a) lands the member-gate producer-evidence arm, whereupon they
+   * become discriminating — the receipted interim-deadness pattern;
+   * #356's plan inherits these asserts. This slice's discriminating
+   * arms are the helper-level predicate pins below (probe-verified
+   * green, PLAN-354 §4.2 rev 6).
    */
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
@@ -24297,11 +24321,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer357.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         import other.jakarta;
         public class Outer357 {
-          \u0040ApplicationScoped
           public static class Factory357 {
             \u0040jakarta.enterprise.inject.Produces
             Widget357 make() { return null; }
@@ -24343,11 +24365,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "demo/Outer357c.java", """
         package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
         import jakarta.inject.Inject;
         import static x.Holder357c.jakarta;
         public class Outer357c {
-          \u0040ApplicationScoped
           public static class Factory357c {
             \u0040jakarta.enterprise.inject.Produces
             Widget357 make() { return null; }
@@ -24404,10 +24424,10 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.MethodInfo make357c =
         SourceMetadataScanner.methods(outer357c).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
-    // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
-    // argument rides the GREEN signature change.
+    // The scanner rides the GREEN signature change (PLAN-354 §4.1
+    // hunk (i)).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-            outer357c,
+            scanner357, outer357c,
             scanner357.ownerTypeFor(outer357c, make357c),
             make357c.annotationBlock()),
         "the producer PREDICATE declines the qualified "

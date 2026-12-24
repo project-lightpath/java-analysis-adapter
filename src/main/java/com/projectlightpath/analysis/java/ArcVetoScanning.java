@@ -112,5 +112,56 @@ final class ArcVetoScanning {
     return VETOED_CANONICAL_NAMES.contains(capture);
   }
 
+  /**
+   * CodeRabbit round 1 on #340 (thread 4980952557): whether one
+   * METHOD's annotation block declares a canonical
+   * {@code @io.quarkus.arc.VetoedProducer} — the METHOD-level
+   * producer veto. ArC excludes a vetoed producer method before the
+   * findBeans add, so such a method grants its declaring class NO
+   * bean evidence (#302's producerEvidenceOwners consult). The
+   * canonical set is the single FQN (no javax spelling exists);
+   * simple spellings bind only through a canonical single-type
+   * import not shadowed in the declaring scope (the
+   * canonicalAnnotationOccurrences guards, BODY-scoped at the method
+   * block — the owner is the method's declaring type).
+   *
+   * <p>S2B INTERIM-DEADNESS RECEIPT (#354): its caller — the
+   * producer-evidence arm of the member gate
+   * (FrameworkBeanScanning.producerEvidenceOwners) — rides the S3a
+   * slice (#356); in THIS tree the method is dead code by
+   * construction, carried for compile-dependency closure with the
+   * veto consult's landing (the S2a witnessPointDefensesDecline
+   * precedent, MintArbitration; PLAN-353 §2.1's javadoc re-audits).
+   */
+  private static final java.util.Set<String> VETOED_PRODUCER_CANONICAL =
+      java.util.Set.of("io.quarkus.arc.VetoedProducer");
+
+  static boolean isArcVetoedProducerMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    // #340 CR4 (thread 4983002729): the ON-DEMAND arm — a simple
+    // @VetoedProducer bound through `import io.quarkus.arc.*;` vetoes
+    // with the SAME shadow rules as the explicit import (the shared
+    // wildcardSimpleNameAdmitted arms: explicit-import precedence,
+    // same-CU top-level namesake, member namesake scope-aware,
+    // inherited namesake, same-package cross-file candidates,
+    // single-static shadow, unparsed-import fail-closed). The
+    // dual-wildcard design decision (the thread's author question)
+    // is DECLINE-DIRECTION: an on-demand name another wildcard
+    // package could also supply is ambiguous (JLS 6.4.1 — the simple
+    // use would not compile), and HONORING the veto fabricates no
+    // bean evidence; the k358 dual-wildcard arm pins it.
+    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, block, "VetoedProducer",
+            VETOED_PRODUCER_CANONICAL, false)
+            .isEmpty()
+        || MintArbitration.wildcardSimpleNameAdmitted(
+            scanner, file, owner, block,
+            "VetoedProducer", VETOED_PRODUCER_CANONICAL);
+  }
+
   private ArcVetoScanning() {}
 }

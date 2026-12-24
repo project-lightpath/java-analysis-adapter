@@ -145,9 +145,9 @@ static boolean importsCdiProducer(SourceFile file) {
    * wildcard shadow's cross-file arm gates on it: JLS 6.4.1 keeps a
    * single-type import AUTHORITATIVE over a same-package namesake, so
    * the shadow fires only on the wildcard-only path. That cross-file
-   * consumer (QualifiedCanonicalResolution) rides the S2b slice of
-   * the #352 split — carried here with TL05's full #340 hunks, it is
-   * not yet consulted in this tree (interim deadness receipted).
+   * consumer (QualifiedCanonicalResolution
+   * .crossFileSamePackageNamesakeShadowsWildcard) landed with the S2b
+   * slice (#354) — the interim deadness of the S2a tree is closed.
    */
   static boolean explicitCdiProducerImport(SourceFile file) {
     return cdiProducerImports(file).explicitCdi();
