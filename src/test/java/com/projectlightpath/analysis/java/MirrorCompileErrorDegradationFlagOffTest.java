@@ -248,6 +248,15 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * ABSENT — no mirror, no degradation rows (the section fires only
    * when the mirror reported errors; the #108 byte-identity class:
    * no output may gain a key). Expected PASS pre- and post-fix.
+   *
+   * <p>FIX_05 (OCR rounds 2-3, the R10/S4 disposition — house-style
+   * receipt): the {@code Files.createTempFile} temp JSON is
+   * deliberate, matching the k156b precedent
+   * (FrameworkEntrypointFactsTest:12356/12389 uses
+   * Files.createTempFile identically); @TempDir-scoped cells own
+   * their trees, createTempFile rows ride the JUnit temp-root
+   * cleanup. Re-derivations of the leak shape are receipts, not
+   * findings.
    */
   @Test
   void b5OffNoDegradationRowsWithoutTheMirror() throws IOException {

@@ -25151,6 +25151,84 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * B8b (FIX_05, OCR round 3 finding S1 — predicate-level PIN, the
+   * b8 interim-deadness precedent): the veto site's compiled-state
+   * pre-check is NULL-SCANNER-TOLERANT. The method's FIRST consult
+   * ({@code canonicalAnnotationOccurrences}) is documented
+   * null-tolerant, and the producer-path sibling
+   * ({@code cdiProducerAnnotation}) guards its mirror consult with
+   * {@code null -> NOT_COMPILED} — "the degradation call shape" —
+   * but the pre-fix pre-check dereferenced the scanner
+   * unconditionally, so a null-scanner call THREW at the consult for
+   * the very shapes main completed without ever touching the scanner
+   * (the no-occurrence short-circuit and the canonical-qualified
+   * hit). RED receipt (pre-fix, probed):
+   * {@code NullPointerException} at
+   * {@code MintArbitration.mirrorCompiledStateOf} reading
+   * {@code scanner.context} through the
+   * {@code ArcVetoScanning.isArcVetoedProducerMethod} pre-check, on
+   * the no-occurrence shape. Post-fix the null degrades to
+   * NOT_COMPILED (the sibling contract) and the predicate keeps
+   * today's textual answers. RESIDUAL (the WILDCARD-occurrence shape
+   * with a null scanner): it falls through to the shared predicate,
+   * whose own strict mirror consult and scanner-armed conjuncts
+   * carry a NON-null contract — the shape stays out of contract
+   * (an NPE, as on main, which threw in the same call for the same
+   * out-of-contract input), never a silent wrong answer; #356's
+   * consumer wiring owns any wrapper shape it needs. The guard
+   * restores exactly main's per-shape tolerance, never widens it
+   * (the shared seam {@code mirrorCompiledStateOf} itself stays
+   * STRICT so the non-null-contract callers — the injection mint,
+   * MirrorMemberExtraction, JavacScopeConsult — keep failing FAST
+   * at the consult instead of mid-arms).
+   */
+  @Test
+  void b8bVetoPreCheckToleratesANullScanner() throws IOException {
+    Path root = quarkusRoot("quarkus-b8bnull-scanner/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(root, "demo/WidgetB8b.java", """
+        package demo;
+        public class WidgetB8b { }
+        """);
+    write(root, "demo/ProducerB8b.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        public class ProducerB8b {
+          WidgetB8b make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("ProducerB8b.java"))
+        .findFirst().orElseThrow();
+    // (a) the no-occurrence shape: main returned false without
+    // touching the scanner (the occurrence short-circuit); the
+    // pre-fix tree THREW at the pre-check.
+    assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, file, "demo.ProducerB8b",
+            "WidgetB8b make() { return null; }"),
+        "a null scanner degrades to NOT_COMPILED and the predicate "
+            + "keeps the textual no-occurrence answer (pre-fix RED "
+            + "receipt: NullPointerException at the pre-check's "
+            + "mirror consult)");
+    // (b) the canonical-qualified hit stays ARMED with a null scanner
+    // — the first consult's own tolerance, a keep-behavior control
+    // (probed: veto=true pre- and post-fix).
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, file, "demo.ProducerB8b",
+            "@io.quarkus.arc.VetoedProducer"
+                + " WidgetB8b make() { return null; }"),
+        "the canonical-qualified occurrence completes before any "
+            + "scanner consult — the tolerance main always had");
+  }
+
+  /**
    * B9 (PLAN-354 §5.1 b9 / R3, keep-behavior PINs — expected PASS
    * pre- and post-fix): the conflation cells. (a) A clean but
    * TYPE-LESS unit — {@code package-info.java} — returns EMPTY from

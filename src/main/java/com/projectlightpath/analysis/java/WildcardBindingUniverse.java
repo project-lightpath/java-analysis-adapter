@@ -4496,20 +4496,21 @@ final class WildcardBindingUniverse {
     // PLAN-354 §5.2 Phase C (probe W1-f, site 4 — the END-TO-END
     // FAIL-OPEN): the occurrence simple name is JOIN-AWARE — read
     // from the occurrence's own declaration (the chain lookup below,
-    // hoisted here so the name and the identity share one read)
+    // consulted lazily so the name and the identity share one read)
     // instead of the raw level split, which mis-segmented
     // "demo.A$B" to "B" and let the direct cyclic pair flow to the
     // member hit over the javac error-typed CU (a false SHADOWED).
     // Degradation: an unlocatable occurrence declaration keeps
     // today's raw split segment (and the null/empty chain still
     // fails closed below, the pre-fix answer).
-    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
-    String occurrenceSimpleName =
-        occurrenceChain != null && !occurrenceChain.isEmpty()
-            ? occurrenceChain.get(0).name()
-            : level.substring(
-                Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
+    // FIX_05 (OCR round 3, S3 — behavior-identical reorder): the
+    // chain consult is O(typeDeclarations) per call and was hoisted
+    // ABOVE the samePhysicalFile early-return, so every CROSS-FILE
+    // back-edge paid the scan for a chain the return threw away; it
+    // now runs after the cheap gates, still before its first read
+    // (occurrenceSimpleName). declarationChain is a pure read
+    // (no memo, no diagnostics — verified), so the order swap has no
+    // observable output (the c4-c7 battery pins the behavior).
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
@@ -4523,6 +4524,13 @@ final class WildcardBindingUniverse {
     if (names == null) {
       return true;
     }
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    String occurrenceSimpleName =
+        occurrenceChain != null && !occurrenceChain.isEmpty()
+            ? occurrenceChain.get(0).name()
+            : level.substring(
+                Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
     // CodeRabbit round 11: the back edge is checked across EVERY
     // direct name — `interface Base extends Extra, Usage` is cyclic
     // for `interface Usage extends Base` (the r11-8 javac receipt:

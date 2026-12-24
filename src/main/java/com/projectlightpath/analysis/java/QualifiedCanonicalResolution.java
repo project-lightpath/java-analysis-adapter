@@ -121,7 +121,9 @@ final class QualifiedCanonicalResolution {
    * on-demand import (JLS 6.4.1/6.5: a same-package type beats the
    * wildcard) on the WILDCARD-ONLY path: an explicit canonical import
    * stays AUTHORITATIVE over the namesake (single-type import wins,
-   * JLS 6.4.1), hence the caller-passed {@code !explicit} gate.
+   * JLS 6.4.1), hence the internal {@code !explicitCdiProducerImport}
+   * gate (FIX_05, OCR round 3 S2: computed HERE — the caller passes
+   * only the wildcard flag, never the explicit gate).
    * Scanner-gated (a null scanner keeps the pre-round answer, the
    * wrapper-residual precedent); the consult is the GREEN_340_4
    * exact-package / declaration-nesting predicate (the

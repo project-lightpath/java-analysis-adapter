@@ -28,6 +28,26 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code skipAnnotation} are defensive hardening, not a
  * reachable-crash fix.
  *
+ * <p>FIX_05 (OCR round 3, S5 — the residual-sentinel-conflation
+ * claim, REFUTED by the extended probe): eight unbalanced shapes
+ * probed (the m1a body-recovery shape; an unbalanced annotation
+ * argument inside the parameter list; a generics header with a stray
+ * paren; a stray {@code )} at the recovery resync point; a nested
+ * call at the span end; an annotation-argument paren spilling onto
+ * the method header; a header-only malformed member; an interface
+ * malformed member). In EVERY shape javac's recovered member span
+ * ends at a {@code '}' (full-body recovery) or at the stray
+ * {@code '(' (truncation-at-error) — never at an unbalanced
+ * {@code ')'} — so the sentinel {@code close = endOffset - 1} fails
+ * {@code charAt(close) == ')'} and the guard DROPS the row; the
+ * EOF variants carry null/-1 positions caught upstream. The garbage
+ * {@code parameters} windows that DO appear in merged tables on
+ * these fixtures are the TEXTUAL rows' own pre-existing regex
+ * truncation — out of scope per the m1a receipt, unchanged by this
+ * PR. The merge path cannot mint the conflation either: covering a
+ * textual row requires a garbage MIRROR row first, and no probed
+ * shape produces one.
+ *
  * <p>Lane wiring (M7): the fixtures are plain Java and run at
  * javaRelease 17 so the mirror drives in EVERY lane (the pinned JDK
  * 17 coverage lane included — no release clamp).

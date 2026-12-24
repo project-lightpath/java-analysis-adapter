@@ -173,8 +173,33 @@ final class ArcVetoScanning {
     // DEFINITE. NOT_COMPILED / an unusable mirror falls through to
     // the shared predicate (degradation: today's behavior). Cell b8
     // pins the predicate-level arm; the e2e arm rides S3a (#356).
-    if (MintArbitration.mirrorCompiledStateOf(scanner, file)
-        == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+    //
+    // FIX_05 (OCR round 3, S1 — the null-scanner contract): a NULL
+    // scanner is the degradation call shape TOO — the first consult
+    // above is documented null-tolerant and the producer-path
+    // sibling (cdiProducerAnnotation) guards its mirror consult with
+    // null -> NOT_COMPILED, but this pre-check dereferenced the
+    // scanner unconditionally and THREW for the shapes main
+    // completed without touching the scanner (RED receipt: the
+    // no-occurrence short-circuit, cell b8b). The call-site guard
+    // mirrors the sibling's verbatim (null -> NOT_COMPILED -> the
+    // textual fall-through). The SEAM stays strict: the other
+    // mirrorCompiledStateOf callers (the injection mint,
+    // MirrorMemberExtraction, JavacScopeConsult) carry NON-null
+    // contracts and keep failing fast at the consult, never
+    // mid-arms. Residual (probed pre-fix at this consult; the
+    // predicate's own mirror consult is the same strict seam): the
+    // WILDCARD-occurrence shape with a null scanner falls through to
+    // the shared predicate, whose own consult and scanner-armed
+    // conjuncts carry a NON-null contract — the shape stays out of
+    // contract (as on main, which NPE'd in the same call), never a
+    // silent wrong answer; #356's consumer wiring owns any wrapper
+    // shape it needs.
+    JavacSourceSymbolIndex.CompiledState mirrorState =
+        scanner == null
+            ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
+            : MintArbitration.mirrorCompiledStateOf(scanner, file);
+    if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
       // FIX batch M8 (the no-occurrence note, for #356's plan to
       // inherit): this arm sits BEFORE any occurrence check, so a
       // COMPILED_ERRORS file with NO @VetoedProducer occurrence AT

@@ -260,6 +260,15 @@ green in isolation do not prove their composition.
   from the copied tree but name their fixtures directly (no discovery),
   so the phantom arm cannot fire there — re-check at the next
   java25-fixture rename.
+- NEVER edit source files while a gate is running (FIX_05 receipt,
+  2026-12-24): a mid-`adapter-coverage` edit (even comment-only —
+  LineNumberTable shifts) woke the workspace language server, which
+  rewrote 29 target/classes files DURING the phase-1 default-lane fork;
+  the rewritten bytes orphaned the 17-pinned session for the wildcard
+  family (0.83 vs the 0.85 floor, WildcardBindingUniverse at 0 covered).
+  The recipe's digest guard covers only the java25 phase — phase-1
+  mid-fork rewrites sail past it. Freeze the tree before the first
+  gate; comments and javadocs count as edits.
 - Zero edits to existing tests unless the plan sanctions one explicitly.
 - Pre-push adversarial reviews are FULL-tree sweeps, not round-
   verifications. When a review finding is fixed, the pre-push
