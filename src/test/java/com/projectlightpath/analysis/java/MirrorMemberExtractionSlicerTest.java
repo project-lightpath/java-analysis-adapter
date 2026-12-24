@@ -499,6 +499,54 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * M1-G (FIX_15, the OCR pass's escaped-@ finding — family A1's own
+   * premise completed): JLS 3.3 also permits escaping the @ SIGN
+   * itself ({@code \u0040make({1, 2})} decodes to a legal annotation
+   * on a CLEAN file). The pre-fix '@' branches in
+   * declarationNameStart/headerEnd recognized only the LITERAL sign,
+   * so the annotation's argument tokens were exposed to the name
+   * scan — the member named {@code make} matched the ANNOTATION's own
+   * {@code make(} and the array initializer {1, 2} was sliced into
+   * the parameters window (the A1 fabrication class; RED receipt:
+   * parameters="{1, 2}").
+   */
+  @Test
+  void m1gEscapedAtSignAnnotationIsConsumedWhole() throws IOException {
+    Path root = temp.resolve("m1g/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { int[] value() default {}; }
+        """);
+    write(root, "demo/HostM1g.java", """
+        package demo;
+        public class HostM1g {
+          \\u0040make({1, 2})
+          public int make(int x) { return x; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1g");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1g").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped @ sign DECODES (JLS 3.3) — the "
+            + "annotation is legal and the mis-slice was reachable on "
+            + "a CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(1, merged.size(), "exactly the member's row; merged: " + merged);
+    assertEquals("int x", merged.get(0).parameters(),
+        "the annotation's array initializer is consumed whole by the "
+            + "escaped-@ annotation skip, never sliced into the "
+            + "parameters window (pre-fix RED receipt: "
+            + "parameters=\"{1, 2}\")");
+    assertTrue(merged.get(0).annotationBlock().contains("1, 2"),
+        "the annotation's array argument lives in the annotation block");
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */

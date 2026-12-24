@@ -703,7 +703,9 @@ final class WildcardBindingResolution {
   /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
    * (T-5, #320: the kind gate's consult surface), read from the
-   * COMMENT-STRIPPED, LITERAL-MASKED source: every
+   * IMPORT-MATCHING view ({@code importMatchingSource} — the raw
+   * masked source on escape-free files, the JLS 3.3 DECODED pipeline
+   * when an eligible escape is present; FIX batch M9): every
    * {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (the identifier
    * classes keep {@code other.$Holder.Query} legal — P5), the
@@ -757,9 +759,11 @@ final class WildcardBindingResolution {
    * {@code import static.other.X;} (static is a keyword, never a
    * package — ALWAYS malformed, before the final name is
    * considered, the reason detail carrying the captured dot-joined
-   * remainder). The two invisibility shapes stay REGISTERED on the
-   * parent #264 residual register (the PLAN-250 §10.3 whitespace
-   * family): non-ASCII whitespace and the UNICODE-ESCAPE dot.
+   * remainder). FIX batch M9 (family B): the UNICODE-ESCAPE dot is
+   * now VISIBLE — this scan reads the DECODED import view, closing
+   * the PLAN-250 §10.3 escape arm of the former invisibility
+   * family; NON-ASCII WHITESPACE alone stays REGISTERED on the
+   * parent #264 residual register.
    */
   static List<String> malformedStaticImportReasons(
       SourceMetadataScannerState.SourceFile file) {
@@ -835,7 +839,9 @@ final class WildcardBindingResolution {
 
   /**
    * The ladder's single-type-import view of one simple name, read from
-   * the COMMENT-STRIPPED, LITERAL-MASKED source: every
+   * the IMPORT-MATCHING view ({@code importMatchingSource} — the raw
+   * masked source on escape-free files, the JLS 3.3 DECODED pipeline
+   * when an eligible escape is present; FIX batch M9): every
    * {@code import P.N;} with N == simpleName, whitespace-tolerant
    * around every dot (the shared legacy extractor cannot span those
    * spaces — a distinct duplicate escaped the abstention through the
@@ -846,8 +852,9 @@ final class WildcardBindingResolution {
    * is excluded ({@code static} is a keyword, never a package — the
    * static scan classifies the shape); a ONE-SEGMENT name (an illegal
    * type import) is excluded and the site falls to the abstention
-   * guard. The unicode-escape dot is invisible here (the registered
-   * PLAN-250 §10.3 residual family).
+   * guard. FIX batch M9 (family B): the unicode-escape dot is VISIBLE
+   * here — the former PLAN-250 §10.3 escape residual is CLOSED by the
+   * decoded view.
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {

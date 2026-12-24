@@ -4484,8 +4484,14 @@ final class WildcardBindingUniverse {
    * (R351-A8b); an unresolvable occurrence level likewise fails
    * closed. The back edge is checked across EVERY direct name
    * (round 11, the r11-8 receipt); qualified back-edge spellings
-   * never equal the simple name and keep the pre-fix not-cyclic
-   * answer.
+   * never equal the simple name and keep the not-cyclic answer at
+   * the NAME gate. FIX batch M9 (family E2): the back-edge KIND
+   * gate now runs BEFORE the name gate — a back-edge name that
+   * RESOLVES kind-incompatibly (the javac-invalid
+   * interface-extends-class shape) rejects the edge fail-closed even
+   * when it never equals the occurrence's simple name (the
+   * literal-$ B$X-vs-B shape; the c8 receipts); see the in-method
+   * comment for the order receipt.
    */
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,

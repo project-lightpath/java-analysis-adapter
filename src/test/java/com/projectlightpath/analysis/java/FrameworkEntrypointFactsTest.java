@@ -25094,7 +25094,14 @@ final class FrameworkEntrypointFactsTest {
    * ({@code importMatchingSource}), so the explicit-import arm of
    * canonicalAmbiguity sees {@code other.Inject} and declines. RED
    * pre-fix (probe receipt: the mint stood on a COMPILED_CLEAN
-   * verdict); GREEN post-fix.
+   * verdict); GREEN post-fix. NOTE (the b3 harness convention): the
+   * text block's {@code \u0040} sequences decode in the TEST's own
+   * source (JLS 3.3 applies before the text block is materialized),
+   * so the fixture carries REAL @ApplicationScoped/@Inject
+   * occurrences — deliberate: the occurrence short-circuit must SEE
+   * the occurrence (an escaped occurrence spelling would make the
+   * cell dead for the wrong reason, the b3 GREEN-surgery receipt);
+   * only the IMPORT line is escape-spelled (doubled backslash).
    */
   @Test
   void b15EscapedExplicitImportShadowsTheWildcardAdmit() throws IOException {
@@ -25137,7 +25144,6 @@ final class FrameworkEntrypointFactsTest {
             + "facts: " + injections);
   }
 
-  /**
   /**
    * B3 (PLAN-354 §5.1 b3, RED): a javac-CLEAN file carrying a
    * benign unicode escape (an escaped identifier spelling that JLS

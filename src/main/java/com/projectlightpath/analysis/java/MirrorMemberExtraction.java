@@ -269,7 +269,15 @@ final class MirrorMemberExtraction {
     int index = start;
     while (index < end) {
       char current = masked.charAt(index);
-      if (current == '@') {
+      if (current == '@' || escapedAtSignAt(masked, index, end)) {
+        // FIX_15 (OCR finding 8): an escape group decoding to '@'
+        // (backslash-u-run-0040) is a REAL annotation start on a
+        // CLEAN file (JLS 3.3 decodes before tokens) — the '@' branch
+        // must fire for it or the annotation's argument tokens are
+        // exposed to the name scan below (the A1 fabrication class;
+        // the m1g RED receipt). skipAnnotation tolerates the
+        // backslash position as its start (its name loop consumes
+        // escape groups as name characters — the m1e fix).
         index = skipAnnotation(masked, index, end);
       } else if (Character.isJavaIdentifierStart(current)) {
         int tokenEnd = index + 1;
@@ -431,6 +439,25 @@ final class MirrorMemberExtraction {
   }
 
   /**
+   * FIX_15 (OCR finding 8): whether an eligible escape group at
+   * {@code index} DECODES to the {@code @} sign (hex 0040) — a real
+   * annotation start on a CLEAN file (JLS 3.3 translation precedes
+   * tokens, so backslash-u-run-0040 IS an {@code @} to javac).
+   */
+  private static boolean escapedAtSignAt(String masked, int index, int end) {
+    if (!isEscapeGroupAt(masked, index, end)) {
+      return false;
+    }
+    int hex = index + 1;
+    while (hex < end && masked.charAt(hex) == 'u') {
+      hex++;
+    }
+    return hex + 3 < end
+        && masked.charAt(hex) == '0' && masked.charAt(hex + 1) == '0'
+        && masked.charAt(hex + 2) == '4' && masked.charAt(hex + 3) == '0';
+  }
+
+  /**
    * FIX batch M9 (family A1): the member HEADER's end — the offset of
    * the first body {@code {} at or after the member's own start
    * offset (NEVER the textual anchor: the anchor is the predecessor's
@@ -449,7 +476,10 @@ final class MirrorMemberExtraction {
     int index = start;
     while (index < end) {
       char current = masked.charAt(index);
-      if (current == '@') {
+      if (current == '@' || escapedAtSignAt(masked, index, end)) {
+        // FIX_15 (OCR finding 8): escaped-@ annotations are real on
+        // CLEAN files — the skip must fire or the annotation's array
+        // initializer braces end the header early.
         index = skipAnnotation(masked, index, end);
       } else if (current == '{') {
         return index;

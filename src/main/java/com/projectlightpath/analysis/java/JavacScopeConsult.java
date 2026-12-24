@@ -148,9 +148,14 @@ final class JavacScopeConsult {
     // degraded every interior-whitespace spelling to empty (empty →
     // walk → fail-closed veto — the decline direction), leaving the
     // consult's coverage narrower than the walk's own grammar.
-    // Whitespace is collapsed BEFORE the lookup (a whitespace INSIDE
-    // a segment is not legal Java and the collapsed key simply misses
-    // — degradation, never a fabrication).
+    // Whitespace is collapsed BEFORE the lookup (FIX_15, the OCR
+    // pass's correction of the safety note): interior-segment
+    // whitespace is not legal Java, and the guard against a collapsed
+    // key coincidentally FABRICATING a match is the COMPILED_CLEAN
+    // gate above — a file whose implements clause carries such a
+    // malformed spelling does not compile, so the consult never
+    // trusts the analysis pass over it (D1b); the collapse itself
+    // merely normalizes the legal JLS 3.5 shapes.
     spelling = spelling.replaceAll("\\s+", "");
     // D1b, gate order: the compiled-state verdict gates whether the
     // pass's answer is TRUSTED — anything but COMPILED_CLEAN degrades

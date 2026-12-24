@@ -28,7 +28,9 @@ final class Jls33UnicodeEscapesTest {
     assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\u0041"));
     assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\uuuuu0041"));
     assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("x\\u"));
-    assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\u0041"));
+    assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\u"),
+        "a bare backslash-u at EOF is eligible (the non-compiling "
+            + "boundary — the detector's own receipt)");
     assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\\\" + "\\u0041"),
         "the last backslash of an odd run is eligible");
     assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("a\\u0062c\\u"));
