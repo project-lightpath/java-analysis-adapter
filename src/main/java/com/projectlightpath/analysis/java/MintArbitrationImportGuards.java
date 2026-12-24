@@ -132,9 +132,17 @@ final class MintArbitrationImportGuards {
    * import on the same line ({@code import static x.Outer.Inject
    * import java.util.List;}), and the trailing {@code ;} made the
    * join read "terminated" — the relevant dropped import never
-   * vetoed. The possessive lookahead alternatives cannot
-   * backtrack across body positions (rejected-shape timing probed
-   * linear, rev-11 rev-2).
+   * vetoed. Round 17 (thread 5039303637): the KEYWORD separators
+   * are possessive too ({@code \s++}) — a keyword-to-terminator
+   * space run with no body chars made the greedy {@code \s+}
+   * backtrack one char at a time, retrying the lazy body scan per
+   * position (quadratic: 100k spaces cost ~29s pre-fix, probed);
+   * possessive consumption is behavior-identical on every
+   * successful match (the body never starts with whitespace —
+   * {@code importInject;} cannot match) and linear on rejected
+   * shapes. The lookahead alternatives cannot backtrack across
+   * body positions (rejected-shape timing probed linear,
+   * rev-11 rev-2).
    *
    * <p>S2b DEFERRAL (DD-001, issue #354 — deliberate won't-do in
    * this PR): the whole malformed-import guard family (this
@@ -148,7 +156,7 @@ final class MintArbitrationImportGuards {
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(
-          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?"
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s++(?:static\\s++)?"
               + "([^\\r\\n;]*?[^\\s;])"
               + "(?=[\\t\\f ]*+(?:[;\\r\\n]|\\z)|\\s++import\\s)");
 

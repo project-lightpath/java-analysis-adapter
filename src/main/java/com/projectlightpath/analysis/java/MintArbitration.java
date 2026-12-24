@@ -88,7 +88,7 @@ final class MintArbitration {
    */
   private static final java.util.regex.Pattern LOOSE_TERMINATED_IMPORT =
       java.util.regex.Pattern.compile(
-          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s+(?:static\\s+)?([^;]*);");
+          "(?m)(?<![\\p{javaJavaIdentifierPart}])import\\s++(?:static\\s++)?([^;]*);");
 
   /**
    * The SINGLE-STATIC import probe (#302 D1 conjunct (e),
