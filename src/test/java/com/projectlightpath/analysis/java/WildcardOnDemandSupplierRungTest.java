@@ -3714,6 +3714,41 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Round-24 (RED, thread 5048582052): the A6 carve-out accepted a
+   * TYPE-VARIABLE superclass — `class Child&lt;T&gt; extends T` —
+   * but javac rejects it ("unexpected type", probe r24-3a; the
+   * qualified form "cannot select from a type variable", r24-3c —
+   * the T4 receipts). The exemption is for the BINARY-ONLY miss
+   * (extends Thread); a type parameter is an error-typed edge the
+   * tp guard already abstains on — the abstention must be
+   * PRESERVED, not exempted. The gate reuses T4's
+   * scopedAbstentionTracesTypeParameter predicate. Expected:
+   * UNPROVABLE, never the A6 clear.
+   */
+  @Test
+  void typeVariableSuperclassIsNotBinaryOnlyMiss() throws IOException {
+    Path root = root("r24-tp-superclass");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child<T> extends T {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("r24-tp-superclass", root).verdict(),
+        "a type-variable superclass is javac-rejected — the A6"
+            + " exemption must not clear the edge");
+  }
+
+  /**
    * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
    * walk, unit-pinned): the wide-separated {@code @ interface}
    * spelling reads as an annotation type through
