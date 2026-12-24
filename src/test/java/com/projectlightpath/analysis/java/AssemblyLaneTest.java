@@ -272,10 +272,13 @@ class AssemblyLaneTest {
         "the @CLS@-named path must round-trip — its value contains the"
             + " @CLS@ token literal, which a sequential SRC-then-CLS"
             + " chain would have rewritten");
-    assertEquals("accountRepository",
+    // The recall-5 fix (the h12b pattern's sibling): the former
+    // assertEquals re-checked the filter predicate after orElseThrow —
+    // tautological; assert the row's TYPE instead.
+    assertEquals("demo.AccountRepository",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> "accountRepository".equals(candidate.candidateId()))
-            .findFirst().orElseThrow().candidateId(),
+            .findFirst().orElseThrow().candidateType(),
         "the embedded capture envelope round-trips alongside the"
             + " token-bearing paths");
   }
