@@ -268,6 +268,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "bc0572d71ef7d3f35a5df0a7fa336ddbdbcceaf705bfc418d27098807898125c",
+        "rationale": "Recall-10 fix: WildcardBindingUniverse|-|GodClass \u2014 the E2 dotted-spelling fold and the #383 receipts; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "c41bb6c429f9edc692ad6f3a8937aa7c2951d731d0b6abeda3c6d1935edc33c7",
         "rationale": "#321 refresh: adjudicateRaw's NPath (64993, was the T-5-era 18337) \u2014 the ladder's composition matrix with the rung-8 gate's five conditions and the two consults; the interaction-matrix shape (the T-5 receipt: the interleaved cells pin every branch)."
       },
@@ -300,6 +305,11 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "eb1f365ac6110197e5f4b160d67c5ea4f10bcb7b34509397b5188d1cdafa6de3",
+        "rationale": "Recall-10 fix: WildcardBindingUniverse|-|CyclomaticComplexity \u2014 the E2 dotted-spelling fold and the #383 receipts; cell-pinned."
       },
       {
         "classification": "intentional",
