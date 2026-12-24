@@ -212,7 +212,16 @@ final class PermitsTypeDeclarations {
 
   /**
    * Folds one unicode escape at {@code position}: backslash, one or
-   * more LOWERCASE {@code u}s, then exactly four hex digits (JLS 3.3
+   * more LOWERCASE {@code u}s, then exactly four hex digits. RECEIPTED
+   * DEVIATION (the recall-9 LOW): this position-based fold does not
+   * apply the odd-backslash-run eligibility rule the shared scan
+   * (JavaSourceText.transformEligibleUnicodeEscapes) enforces — an
+   * escaped-backslash prefix ({@code \\u0063}) folds here where JLS 3.3
+   * leaves it literal. Not observable as a false declaration today
+   * (a mis-spelled keyword yields no ClassTree, so {@code mapped}
+   * never sees it; the wrapper's computed start lands past the run);
+   * migrating to the shared scan is registered with the #383
+   * sibling sweep. (JLS 3.3
    * — the {@code u} run is UNBOUNDED and lowercase-only; the round-19
    * OCR pass removed the former {@code us < 8} cap, and the round-7
    * pass removed the {@code U} acceptance, which deviated from the

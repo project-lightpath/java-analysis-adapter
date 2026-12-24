@@ -286,6 +286,11 @@ final class FrameworkRouteScanning {
         return List.of();
       }
       List<String> methodPaths;
+      // The null sentinel's contract (the recall-9 doc): null means
+      // the non-Quarkus arm never computed the trusted list — the
+      // mint-guard's first conjunct encodes "non-Quarkus drops"; a
+      // future framework joining this ladder must scope the variable
+      // to its branch or the guard's meaning silently changes.
       List<String> trustedMethodPathArguments = null;
       if (framework == AnalysisContext.Framework.QUARKUS) {
         // #262 registry pilot: the Path method-value row (body form,
@@ -419,6 +424,17 @@ final class FrameworkRouteScanning {
             || !UnicodeEscapeStructureConsult.declinesAtSeam(
                 request.file(), method.annotationBlock())) {
           return List.of();
+        }
+        // The recall-9 no-op guard (the OCR's MEDIUM): routeVariants
+        // builds classPaths x methodPaths — an empty classPaths (the
+        // class-level @Path VALUE declined while the occurrence is
+        // present, the quarkusClassPath conjunct's exact shape) mints
+        // ZERO routes and the decline's marker never reaches the
+        // output, silently reverting to the incomplete-scan drop the
+        // 5023740787 fold closed. Pin the class slot the same way the
+        // method slot is pinned.
+        if (classPaths.isEmpty()) {
+          classPaths = List.of("");
         }
         return routeVariants(new RouteVariantsRequest(
             request.scanner(),

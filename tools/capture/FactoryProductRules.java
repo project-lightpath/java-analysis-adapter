@@ -284,23 +284,11 @@ final class FactoryProductRules {
   static final class ActiveOwnerObservation {
     private final Set<String> partialOwnerKeys;
     private final List<Class<?>> activeOwnerTypes;
-    // The recall-run invariant strengthening: the bean names of the
-    // owner walk, exactly parallel to activeOwnerTypes (same loop,
-    // same order) — the consumer's fail-fast check pairs them
-    // positionally so a same-size reorder or substitution inside
-    // this walk is DETECTED, not just a size change.
-    private final List<String> activeOwnerBeanNames;
 
     ActiveOwnerObservation(Set<String> partialOwnerKeys,
-        List<Class<?>> activeOwnerTypes,
-        List<String> activeOwnerBeanNames) {
+        List<Class<?>> activeOwnerTypes) {
       this.partialOwnerKeys = partialOwnerKeys;
       this.activeOwnerTypes = activeOwnerTypes;
-      this.activeOwnerBeanNames = activeOwnerBeanNames;
-    }
-
-    List<String> activeOwnerBeanNames() {
-      return activeOwnerBeanNames;
     }
 
     Set<String> partialOwnerKeys() {
@@ -377,12 +365,10 @@ final class FactoryProductRules {
     List<String> activeOwnerKeys = new ArrayList<>();
     List<Class<?>> activeOwnerClasses = new ArrayList<>();
     List<Class<?>> activeOwnerTypes = new ArrayList<>();
-    List<String> activeOwnerBeanNames = new ArrayList<>();
     Set<String> activeNames = new LinkedHashSet<>();
     Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
     for (Object[] active : activeBeans) {
       activeNames.add((String) active[0]);
-      activeOwnerBeanNames.add((String) active[0]);
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           (String) active[0], (Class<?>) active[1], active[3], packages);
       activeOwnerTypes.add(ownerType);
@@ -477,8 +463,12 @@ final class FactoryProductRules {
         }
       }
     }
-    return new ActiveOwnerObservation(partial, activeOwnerTypes,
-        activeOwnerBeanNames);
+    // The recall-9 carrier removal: the bean-name list was the
+    // withdrawn recall-run strengthening's carrier — BindingScanner's
+    // guard is the size check only (the recall-8 receipt); the dead
+    // field, its overstated invariant javadoc, and the parallel
+    // population all go.
+    return new ActiveOwnerObservation(partial, activeOwnerTypes);
   }
 
   private static void increment(Map<String, Integer> counts, String key) {

@@ -131,10 +131,10 @@ final class BindingScanner {
               + observation.activeOwnerTypes().size()
               + " owners for " + activeBeans.size() + " active beans");
     }
-    // The recall-8 receipt (the recall-run strengthening withdrawn):
-    // the bean-name pairing was VACUOUS — activeOwnerBeanNames is
-    // built by iterating the SAME activeBeans list the caller passes,
-    // so the comparison could never fire for any skip/filter/reorder
+    // The recall-8/9 receipts (the recall-run strengthening withdrawn
+    // and its carrier removed): the bean-name pairing was VACUOUS —
+    // the names list was built by iterating the SAME activeBeans list
+    // the caller passes, so the comparison could never fire for any skip/filter/reorder
     // inside ownerObservation (the walk IS the caller's list). The
     // positional coupling that matters — activeOwnerTypes[i] against
     // activeBeans[i] — holds by the same shared iteration; the size

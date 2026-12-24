@@ -38,11 +38,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "173e91d2c3b9c57b2680446523cbfb47988dc07b7135e81df5ad1843f5a7ece3",
-        "rationale": "Recall-8 fixes: WildcardBindingUniverse|-|CyclomaticComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "1f1a068fbdf186657769feb32b159b6569fc75cf2fae5ade2c53edf478490809",
         "rationale": "Round 18: onDemandSupplierPresent cyclomatic \u2014 the blank-package retention fold; receipted at the fold."
       },
@@ -55,6 +50,11 @@
         "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "23baf3b818329b61486e679bd2c0817f56baccdc7c39e2dfabc8922e0cb3c687",
+        "rationale": "Recall-9 fixes: WildcardBindingUniverse|supplierSealedEdgeAdmits|CognitiveComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -118,6 +118,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "524fcd099951948b5224419ccdba0ecb18547504cc5e3e625c0fd2acb72434d6",
+        "rationale": "Recall-9 fixes: WildcardBindingUniverse|supplierSealedEdgeAdmits|CyclomaticComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
       },
@@ -130,11 +135,6 @@
         "classification": "maintainability",
         "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
         "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) \u2014 the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "582995b7b7286b53b6eef0dae5bfded643af9dcf578c748cad352d38a2cb22b9",
-        "rationale": "Recall-run fixes: supplierSealedEdgeAdmits cyclomatic \u2014 the laziness fold; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -178,13 +178,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "fingerprint": "7c32954030637347f424888a8ebad40bb7ee8380e93797d4de3d2b4d984b91dc",
+        "rationale": "Recall-9 fixes: FrameworkRouteScanning|routesForAnnotation|CyclomaticComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "8786c357a069b9d34ba65ff7125547df593b7b74788ac67b273a1be3a5838aea",
-        "rationale": "Recall-6 fixes: FrameworkRouteScanning GodClass \u2014 the mint-guard discrimination conjunct; the family receipt class."
+        "fingerprint": "7c9aa96b8048c0cf02805d3e0035bb8ec07f956815ac4148b69a2768acc04cab",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
@@ -218,11 +218,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a057fc0fb263239b0a58836e71dee53eacc7934fd8bcf0602e0d40f595771c9b",
-        "rationale": "Recall-8 fixes: WildcardBindingUniverse|-|GodClass \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "a3532374cd4d68030d08238bd8a444e43f966efd401e3aa3dfdb57b7cb1550c4",
         "rationale": "Recall-3 fixes: Suppliers class cyclomatic \u2014 the singleExtendsName facts arm; cell-pinned (the escaped-extends cell)."
       },
@@ -245,6 +240,11 @@
         "classification": "maintainability",
         "fingerprint": "ae5a1289efaf2662fcb75571143b0c0329e15de402b6f90e6efcfa2b85f2aac2",
         "rationale": "Recall-3 fixes: terminatorBreaksLiteralKind cognitive \u2014 the opener/closer rule; cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "b1e04bb208e42808fada2c4a924bf00e827e62dc3f8e2f20d5f35d1e742029d3",
+        "rationale": "Recall-9 fixes: FrameworkRouteScanning|-|GodClass \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -283,6 +283,16 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "ceffcd9816f6bdc986dce8349428e85e0e90f702ed9b16f8c47c0f9fa39ce968",
+        "rationale": "Recall-9 fixes: WildcardBindingUniverse|-|GodClass \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "dd48516e33472280e6bbef9b69f85a606ecda5ad98a3ea3b2a8bb9feb7b87a65",
+        "rationale": "Recall-9 fixes: WildcardBindingUniverse|-|CyclomaticComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
         "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) \u2014 the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
       },
@@ -290,11 +300,6 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "e938684ace67a127a3a7d875ad7a78f52811257d86b2689fb7f7343ea98d8dee",
-        "rationale": "Recall-2 fixes: supplierSealedEdgeAdmits cognitive \u2014 the once-and-thread fallback header fold; cell-pinned."
       },
       {
         "classification": "intentional",

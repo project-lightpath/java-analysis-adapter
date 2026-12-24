@@ -3427,8 +3427,14 @@ final class WildcardBindingUniverse {
         // The recall-run laziness fold: the textual header is read
         // ONLY on the fallback path (the OCR pass-3 LOW discipline —
         // this consult sits on the supplier-lane hot path).
+        // The recall-9 uniform gate (the plan-§4 rule every sibling
+        // facts arm applies): a parse error inside the header window
+        // RETAINS — the permits list can parse back empty over an
+        // error-typed header (the F5 empty-slice rule), reading
+        // permits-absent where the textual arm would have declined.
         if (superFacts != null) {
-          if (!superFacts.permits().isEmpty()) {
+          if (superFacts.parseErrorsInHeader() > 0
+              || !superFacts.permits().isEmpty()) {
             return false;
           }
         } else {
