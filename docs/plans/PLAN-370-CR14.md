@@ -797,6 +797,19 @@ controls: the ordinary-unit k412/k422 shapes unchanged; the
 cross-file compact exclusion (k225) unchanged. A scratch javac-25
 probe confirms the dotted shape's legality before the cell lands.
 
+## Revision 12 coverage map
+
+| Req | Location | Probe | Result |
+|---|---|---|---|
+| T1 roadmap vehicle corrected | DD-001 table | doc diff | done (23119cef) |
+| T2 owner-aware canonical decision | JFF.injectionQualifiers + AnnotationSurfaceRegistry.resourceAnnotationDeclared | k432 RED→GREEN | RED pre-fix (Resource:store minted), GREEN (no Resource family); 3/3 with k222/k230 |
+| T2 mirror-args sibling | JavacFrameworkQualifierTable.mirrorFamilies | probed | TEXTUAL PARITY (the fallback and TextLayer11 mint the same family) — receipted to #302/S2b, not fixed one-sided |
+| T2 TextLayer19 legacy seam | TextLayer19.injectionQualifiers | javadoc | receipt stands (production-dead, unit-lane) |
+| T3 possessive separators | UNTERMINATED_IMPORT_LINE + LOOSE_TERMINATED_IMPORT (both separators each) | timing probe | QUADRATIC pre-fix (29.2s @ 100k; static arm 47.4s) → 3-13ms post-fix; importInject; no match; multiline legal |
+| T3 sibling receipts | SINGLE_STATIC/STATIC_ON_DEMAND/MalformedImportScanning | trace | linear / linear / already possessive |
+| T4 rendered identity (simple) | sameCompilationUnitTopLevelName | k433 | GREEN 4/4 with k410/k412/k422; e2e non-reachability receipted (#165 gap) |
+| T4 dotted compact shape | sameCompilationUnitNestedName | javac analysis | RECEIPTED to S2b (#354) — the P16 empty-joins contract; named in the reply |
+
 ## Revision 12 order of implementation
 
 T3 (regex + probe) → T4 (rendered identity) → T2 (owner-aware
