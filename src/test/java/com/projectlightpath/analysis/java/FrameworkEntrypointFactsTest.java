@@ -23529,5 +23529,227 @@ final class FrameworkEntrypointFactsTest {
         "control: the member-free $-named interface supplies no "
             + "namesake — the unshadowed wildcard admit stands; facts: "
             + injections);
+  }  // ------------------------------------------------------------------
+  // S2b slice #354 (PLAN-354 §4.2 RED): producer-arm consult / QCR
+  // reference cells transplanted from the #340 reference tree
+  // (1cfc22a3): k182b, k190, k353u (the qualified-canonical
+  // cross-file-namesake producer decline), plus the scannerFor helper
+  // they consult. The k351/k353/k357 family and the injection-lane
+  // cells (k203, k203u, k346, k347, k352, k356) were held out of
+  // RED_01 — see the RED receipts in the PR record.
+  // ------------------------------------------------------------------
+
+
+  /**
+   * K182b (#302 D4, RED on main): an INHERITED member
+   * {@code @interface Produces} shadows the canonical single-type
+   * import at the producer admit (JLS 6.4.1 — inherited member types
+   * sit ABOVE a single-type import; the #301 D5 discipline applied to
+   * the producer walk). Pre-fix the producer arm consults only the
+   * same-file member shadow — {@code Base182b.Produces} is inherited
+   * and the simple spelling false-admits a non-CDI producer (a false
+   * DEFINITE feeding producerEvidenceOwners under C7vvC). The
+   * CLEAN control (same package, no inheritance) keeps its candidate —
+   * the canonical single-type import beats same-package types, so the
+   * shadow is inheritance-scoped, not package-scoped (the K191
+   * pollution lesson probed the boundary).
+   */
+  @Test
+  void k182bInheritedProducesNamesakeShadowsImport() throws IOException {
+    Path root = quarkusRoot("quarkus-k182b/src/main/java");
+    write(root, "demo/Widget182b.java", """
+        package demo;
+        public class Widget182b { }
+        """);
+    write(root, "demo/Base182b.java", """
+        package demo;
+        public class Base182b {
+          public \u0040interface Produces { }
+        }
+        """);
+    write(root, "demo/Host182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host182b extends Base182b {
+          \u0040Produces
+          Widget182b lookalike() { return null; }
+        }
+        """);
+    write(root, "demo/Clean182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Clean182b {
+          \u0040Produces
+          Widget182b real() { return null; }
+        }
+        """);
+    write(root, "demo/Consumer182b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        \u0040ApplicationScoped
+        public class Consumer182b {
+          \u0040Inject Widget182b widget;
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host182b#lookalike")).count(),
+        "the INHERITED member namesake shadows the canonical import — "
+            + "the lookalike candidate never forms (JLS 6.4.1: inherited "
+            + "member types sit above a single-type import; the producer "
+            + "walk consults only same-file shadows today); candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Clean182b#real")).count(),
+        "the CLEAN control keeps its candidate — the canonical "
+            + "single-type import beats same-package types (the shadow is "
+            + "inheritance-scoped); candidates: " + candidateIds);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Consumer182b#widget"))
+            .filter(item -> item.callee().startsWith("demo.Clean182b#real"))
+            .count(),
+        "the real producer resolves — the lookalike never competes for "
+            + "the injection; facts: " + injections);
+  }
+
+  /**
+   * K190 (#302 D4, de-mis-routed from #301): the QUALIFIED spelling
+   * {@code @jakarta.enterprise.inject.Produces} always names the real
+   * annotation — a member-scope or INHERITED namesake shadows only the
+   * SIMPLE spelling (per-occurrence, the K196 both-spellings lesson;
+   * a single-type + single-static pair would be the compile conflict,
+   * never shadowing). Host190 extends ShadowBase190 so the
+   * inherited-Produces shadow is probed on the simple spelling only:
+   * the simple method declines, the qualified method emits. RED on
+   * main for the simple arm (the inherited conjunct is k182b's fix).
+   */
+  @Test
+  void k190QualifiedProducesBypassesInheritedShadow() throws IOException {
+    Path root = quarkusRoot("quarkus-k190/src/main/java");
+    write(root, "demo/Widget190.java", """
+        package demo;
+        public class Widget190 { }
+        """);
+    write(root, "demo/ShadowBase190.java", """
+        package demo;
+        public class ShadowBase190 {
+          public \u0040interface Produces { }
+        }
+        """);
+    write(root, "demo/Host190.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class Host190 extends ShadowBase190 {
+          \u0040Produces
+          Widget190 simple() { return null; }
+          \u0040jakarta.enterprise.inject.Produces
+          Widget190 qualified() { return null; }
+        }
+        """);
+    List<String> candidateIds = candidateIds(root);
+    assertEquals(0, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host190#simple")).count(),
+        "the INHERITED namesake shadows the SIMPLE spelling only — the "
+            + "lookalike candidate never forms; candidates: "
+            + candidateIds);
+    assertEquals(1, candidateIds.stream()
+            .filter(id -> id.startsWith("demo.Host190#qualified")).count(),
+        "the QUALIFIED spelling names the real annotation and emits "
+            + "(per-occurrence; the K196 lesson); candidates: "
+            + candidateIds);
+  }
+
+  /**
+   * K353u (#340 CR2, thread 4981606956 — the bot's own spelling, at
+   * the helper level): the tolerantly-parsed
+   * {@code import jakart\\u200Ca.enterprise.inject.*;} IS the CDI
+   * wildcard (wildcardCdiImporter, the parser-recognition PIN), and
+   * the producer predicate declines its simple {@code @Produces}
+   * under a cross-file same-package namesake (helper-level
+   * discrimination; the illegal-character source suppresses
+   * end-to-end emission for the whole root, so the pipeline-level
+   * arm lives in k353's plain spelling).
+   */
+  @Test
+  void k353uTolerantWildcardSpellingDeclinesUnderNamesake() throws IOException {
+    Path root = quarkusRoot("quarkus-k353u/src/main/java");
+    write(root, "demo/Widget353u.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget353u { }
+        """);
+    write(root, "demo/Produces.java", """
+        package demo;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/Host353u.java", """
+        package demo;
+        import jakart\u200Ca.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Host353u {
+          \u0040Produces Widget353u make() { return null; }
+          \u0040Inject Gadget353u dep;
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile host = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Host353u.java"))
+        .findFirst().orElseThrow();
+    assertTrue(SourceMetadataScannerTextLayer05.wildcardCdiImporter(host),
+        "the tolerantly-parsed jakart\\u200Ca wildcard IS the CDI "
+            + "wildcard (the parser-recognition PIN)");
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(host).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
+    // argument rides the GREEN signature change.
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            host, scanner.ownerTypeFor(host, make), make.annotationBlock()),
+        "the cross-file same-package namesake shadows the tolerantly "
+            + "parsed wildcard — no producer evidence");
+  }
+
+  /**
+   * A raw scanner over an analyze()-shaped context — the k158
+   * owner-set seam (CodeRabbit round 1 on #340, thread 4980952678:
+   * assert {@code FrameworkBeanScanning.producerEvidenceOwners}
+   * directly; both are package-private in this package).
+   */
+  private SourceMetadataScanner scannerFor(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
+        .javaRelease(framework == AnalysisContext.Framework.QUARKUS ? 21 : 17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    for (AnalysisContext.FrameworkMetadata item : metadata) {
+      builder.frameworkMetadata(item);
+    }
+    return new SourceMetadataScanner(builder.build());
   }
 }
