@@ -1403,7 +1403,14 @@ final class WildcardBindingUniverse {
         // missing).
         if (!namesSourcePackage(scanner, importedPackage)
             && firstSegmentNamesSourcePackage(scanner,
-                importedPackage)) {
+                importedPackage)
+            // The round-23 arm-2 gate (the validation-run-3 finding):
+            // the abstain's javac-error justification requires the
+            // package absent from the BINARY inputs too — a split
+            // package (the first segment a walked source package,
+            // the rest a real classpath package) is legal Java; the
+            // genuine-miss continue owns it.
+            && !binaryMediaMightHoldPackage(scanner, importedPackage)) {
           return TypeResolution.abstainOf();
         }
         // A genuine miss: the (b) stage and the package consult own
@@ -1915,6 +1922,51 @@ final class WildcardBindingUniverse {
    * round-1 R1-2 sweep (the type-prefix `$`-join readings join the
    * package readings).
    */
+  /**
+   * True when the binary media MIGHT hold the imported package (the
+   * round-23 arm-2 gate): a directory medium with the package
+   * directory present, any unreadable medium, or ANY archive medium
+   * (an archive's contents cannot be cheaply proven absent of a
+   * package). The arm-2 abstain's javac-error justification ("the
+   * full spelling resolves NOWHERE") only holds when the package is
+   * absent from the binary inputs too — a SPLIT PACKAGE (demo a
+   * walked source package, demo.extra a real classpath package) is
+   * legal Java the on-demand import legitimately supplies from, and
+   * abstaining over it is the false-UNPROVABLE the Q17bv receipts
+   * fight. Absence is provable ONLY when every medium is a readable
+   * directory provably lacking the package dir (or the media list is
+   * empty).
+   */
+  private static boolean binaryMediaMightHoldPackage(
+      SourceMetadataScanner scanner, String importedPackage) {
+    AnalysisContext context = scanner.context;
+    List<java.nio.file.Path> media = new ArrayList<>();
+    media.add(context.applicationClasses());
+    media.addAll(context.dependencyClasspath());
+    String dir = importedPackage.replace('.', '/');
+    for (java.nio.file.Path entry : media) {
+      if (!java.nio.file.Files.exists(entry)) {
+        if (!java.nio.file.Files.notExists(entry)) {
+          return true;
+        }
+        continue;
+      }
+      if (java.nio.file.Files.isDirectory(entry)) {
+        java.nio.file.Path pkgDir = entry.resolve(dir);
+        if (java.nio.file.Files.isDirectory(pkgDir)) {
+          return true;
+        }
+        if (!java.nio.file.Files.notExists(pkgDir)) {
+          return true;
+        }
+        continue;
+      }
+      // An archive medium: package absence cannot be cheaply proven.
+      return true;
+    }
+    return false;
+  }
+
   private static boolean binaryLookupHit(
       SourceMetadataScanner scanner, List<String> relatives) {
     AnalysisContext context = scanner.context;

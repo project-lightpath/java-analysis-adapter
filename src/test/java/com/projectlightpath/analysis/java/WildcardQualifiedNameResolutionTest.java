@@ -232,6 +232,106 @@ final class WildcardQualifiedNameResolutionTest {
    * "package Missing does not exist" when the first segment names a
    * real package — the bot's inconclusive rule).
    */
+  /**
+   * The round-23 arm-2 gate cell (the validation-run-3 finding): a
+   * SPLIT PACKAGE — {@code demo} a walked source package,
+   * {@code demo.extra} a real package on the binary media — is legal
+   * Java; the arm-2 abstain's javac-error justification ("the
+   * spelling resolves nowhere") required the package absent from the
+   * BINARY inputs too. The prefix is a GENUINE MISS (continue), so
+   * the OTHER import's head still resolves — the old arm-2 abstain
+   * terminated the WHOLE resolution (the M2 propagation rule) over a
+   * CU javac compiles cleanly. Must HIT via p.Parent.Head.
+   */
+  @Test
+  void splitPackageOnBinaryMediaIsGenuineMiss() throws IOException {
+    Path root = root("q17bz-split-package");
+    write(root, "p/Head.java",
+        "package p;\n"
+            + "public class Head {\n"
+            + "  public static class Tail {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.*;\n"
+            + "import demo.extra.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    // The planted media: demo/extra/ exists (a real classpath package
+    // directory); nothing in it needs to resolve — its PRESENCE makes
+    // the split-package import legal at javac.
+    Path media = temp.resolve("q17bz-split-media");
+    java.nio.file.Files.createDirectories(media.resolve("demo/extra"));
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("q17bz-split-package")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-319")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(media)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(builder.build());
+    Assertions.assertEquals("p.Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the split-package import is a GENUINE MISS — the p.* head"
+            + " still resolves; the old arm-2 abstain terminated the"
+            + " whole resolution over legal Java");
+  }
+
+  /**
+   * The Q17bz-c control with the media: the p.Missing shape where p
+   * exists in source AND p/ exists on the media — but p/Missing/
+   * does NOT. The media cannot hold the full spelling, so the
+   * javac-error justification holds and the arm-2 abstain STILL
+   * fires.
+   */
+  @Test
+  void unresolvablePrefixWithMediaStillAbstains() throws IOException {
+    Path root = root("q17bz-media-control");
+    write(root, "p/Real.java",
+        "package p;\n"
+            + "public class Real {\n"
+            + "}\n");
+    write(root, "Head/Tail.java",
+        "package Head;\n"
+            + "public class Tail {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Missing.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    Path media = temp.resolve("q17bz-media-control-media");
+    java.nio.file.Files.createDirectories(media.resolve("p"));
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id("q17bz-media-control")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-319")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(media)
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(builder.build());
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
   @Test
   void unresolvableOnDemandPrefixAbstains() throws IOException {
     Path root = root("q17bz-inconclusive-control");
