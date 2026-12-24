@@ -2718,12 +2718,15 @@ final class WildcardBindingUniverse {
               SourceMetadataScannerState.TypeInfo>
           admit) {
     String superKind = typeKind(resolved);
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // PLAN-354 §5.2 Phase C (probe W1, site 1): the JOIN-AWARE
+    // segmentations — the raw split mis-segments a literal-$ sealed
+    // declaration (A$B → "B") and let a true namer silently escape
+    // the sweep (the FAIL-OPEN); the dotted spelling no longer
+    // fabricates "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (type.start() == resolved.declarationStart()
@@ -2880,10 +2883,15 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    String superSimpleName = resolved.declaredName().substring(
-        Math.max(resolved.declaredName().lastIndexOf('$'),
-            resolved.declaredName().lastIndexOf('.')) + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // PLAN-354 §5.2 Phase C (probe W1, site 2): the join-aware twin of
+    // site 1's segmentation — fail-closed under BOTH segmentations
+    // (the null-token arm and the resolved sealed-declaration hit
+    // answer the same TRUE); the dotted spelling no longer fabricates
+    // "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     String matchedToken = matchedClauseToken(file, sibling,
         superSimpleName, superDotted);
     if (matchedToken == null) {
@@ -3588,11 +3596,30 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
+    // PLAN-354 §5.2 Phase C (probe W1, site 3 — KEPT RAW, the
+    // c6-pin deviation receipt): the join-aware normalization was
+    // probed here and REJECTED — it is NOT behavior-identical. The
+    // W1-e receipt ("defended by the D5-3 declared-literal-$ carry;
+    // end-to-end unreachable for $-spelled extends clauses") is
+    // REFUTED by the empirical probe: the permits gate IS reachable
+    // for the $-sealed permitted-only shape, and the MIS-SEGMENTED
+    // spellings are themselves the fail-closed mechanism behind the
+    // pinned abstention (with superSimpleName "B" the matched-token
+    // carry degrades to the raw segment, resolves nothing, and the
+    // entry rejects fail-closed → UNPROVABLE; with the join-aware
+    // "A$B" the two-form resolution SUCCEEDS, the entry validates,
+    // and the walk answers SHADOWED — the plain twin's cell-20(3)
+    // answer, javac-correct under JLS 6.4.1 inherited-member
+    // shadowing, but exactly the "silent flip to a definite" the
+    // committed c6 pin forbids). Both join-aware arms (simple name
+    // alone, dotted alone) flip the pin — probed independently.
+    // The raw split and the raw replace stay; the precision gain is
+    // DEFERRED with this receipt (the site-3 join-aware fix and the
+    // c6(b) expectation re-ratification ride together, owner
+    // decision). The D5-3 declaredName carry below is unchanged.
+    String superSimpleName = resolved.declaredName().substring(
+        Math.max(resolved.declaredName().lastIndexOf('$'),
+            resolved.declaredName().lastIndexOf('.')) + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
     // The D5-2 candidate discipline (CodeRabbit round 7,
     // #4994754622): a MATCHED candidate that fails validation
@@ -4466,10 +4493,23 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(level.lastIndexOf('$'),
-        level.lastIndexOf('.'));
+    // PLAN-354 §5.2 Phase C (probe W1-f, site 4 — the END-TO-END
+    // FAIL-OPEN): the occurrence simple name is JOIN-AWARE — read
+    // from the occurrence's own declaration (the chain lookup below,
+    // hoisted here so the name and the identity share one read)
+    // instead of the raw level split, which mis-segmented
+    // "demo.A$B" to "B" and let the direct cyclic pair flow to the
+    // member hit over the javac error-typed CU (a false SHADOWED).
+    // Degradation: an unlocatable occurrence declaration keeps
+    // today's raw split segment (and the null/empty chain still
+    // fails closed below, the pre-fix answer).
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
     String occurrenceSimpleName =
-        level.substring(lastDelimiter + 1);
+        occurrenceChain != null && !occurrenceChain.isEmpty()
+            ? occurrenceChain.get(0).name()
+            : level.substring(
+                Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
@@ -4493,8 +4533,6 @@ final class WildcardBindingUniverse {
       // occurrence's simple name ⇒ no resolution, not-cyclic.
       return false;
     }
-    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
     if (occurrenceChain == null || occurrenceChain.isEmpty()) {
       // The occurrence declaration cannot be located — the identity
       // is unestablishable; fail closed (the pre-fix answer).

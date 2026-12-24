@@ -22781,27 +22781,29 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K424 (CodeRabbit round 16, thread 5033862008 — REFUTED BY
-   * PROBE, pinned as a regression cell): the finding claimed a
-   * nested class named {@code A$B} with a wildcard-bound
-   * constructor {@code A$B(Store)} bypasses the constructor-shape
-   * guard (the raw {@code $}-split yields segment {@code B}) and
-   * mints a METHOD point. Probed (scratch, deleted): the member
-   * extraction {@code SourceMetadataScanner.methods} never emits
-   * ANY method whose name contains {@code $} — the constructor
-   * never reaches the shape guard or the arbiter, and no fact of
-   * any type mints (wildcard AND declared variants both probed).
-   * The guard's raw split does mis-segment textually, but the
-   * mis-segmentation is UNREACHABLE through the method-scan path —
-   * the bot's harm does not reproduce. The cell pins the no-mint.
-   * EXPOSED RESIDUAL (receipted to S2b/#302 per DD-001): the
-   * extraction blindness itself — a LEGAL method named
-   * {@code A$B} in an unrelated class is equally invisible (a
-   * false-NEGATIVE, the safe direction per AGENTS, but the
-   * "incomplete scans must be visible" class). The fix is the
-   * mirror-primary member extraction (javac's parser handles
-   * {@code $} natively), riding S2b. Control: a genuine
-   * wildcard-bound METHOD (no {@code $} in name) in the same
-   * class keeps its admit — the class's members ARE scanned.
+   * PROBE pre-S2b, REPLACED by the mirror-table mechanism in S2b
+   * Phase C, PLAN-354 §5.2): the finding claimed a nested class
+   * named {@code A$B} with a wildcard-bound constructor
+   * {@code A$B(Store)} bypasses the constructor-shape guard (the raw
+   * {@code $}-split yields segment {@code B}) and mints a METHOD
+   * point. Pre-Phase-C probe (scratch, deleted): the TEXTUAL member
+   * extraction never emitted ANY method whose name contains
+   * {@code $} — the constructor never reached the shape guard or the
+   * arbiter, and no fact of any type minted; the bot's harm did not
+   * reproduce THROUGH THE TEXTUAL LANE. Post-Phase-C (the
+   * mirror-primary {@code methods} table, the k424 coupling receipt):
+   * the constructor DOES surface (javac parses {@code $}-names
+   * natively; the member name is the owner's simple name
+   * {@code A$B}), and the guard — now join-aware in its receipted
+   * over-approximation direction — CUTS the constructor shape
+   * ({@code demo.Host424$A$B} admits {@code A$B} as a possible
+   * simple-name segment), so the WILDCARD arm declines and no fact
+   * mints under the NEW mechanism either: the constructor mint stays
+   * REGISTRY-ONLY (the K119 ruling) in both worlds. The cell keeps
+   * pinning the no-mint; c2 (the predicate arm) pins the guard's
+   * flip. Control: a genuine wildcard-bound METHOD (no
+   * {@code $} in name) in the same class keeps its admit — the
+   * class's members ARE scanned.
    */
   @Test
   void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {

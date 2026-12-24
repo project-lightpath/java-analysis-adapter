@@ -107,7 +107,7 @@ final class FrameworkRouteScanning {
       List<String> classHttpMethods = classValues.httpMethods();
       List<Route> result = new ArrayList<>();
       TypeInfo topLevelType = scanner.innermostType(file, file.typeDeclarationStart());
-      for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+      for (MethodInfo method : MirrorMemberExtraction.methods(scanner, file)) {
         // #159 item 3 (FV11): a method declared inside an anonymous
         // class (or an enum constant body — the anonymous range list
         // covers both) renders its callee through the position-blind

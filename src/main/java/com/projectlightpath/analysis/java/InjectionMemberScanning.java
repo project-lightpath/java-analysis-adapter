@@ -39,9 +39,34 @@ final class InjectionMemberScanning {
    * cannot start with a digit, so the strip removes only the
    * ordinal; nested-local double ordinals
    * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
-   * strip the same way). Residual, receipted: a {@code $}-in-name
-   * simple name mis-segments for both the old and new expression
-   * (JLS-legal, the pre-existing K119 cut class, tracker #302).
+   * strip the same way).
+   *
+   * <p>PLAN-354 §5.2 Phase C (probe W3, the k424 coupling): the raw
+   * single-segment split ({@code Math.max(lastIndexOf('$'),
+   * lastIndexOf('.'))}) mis-segments a {@code $}-in-name owner — the
+   * nested class {@code A$B} in {@code Dollar} renders
+   * {@code demo.Dollar$A$B} and the raw split yields {@code "B"}, so
+   * once the mirror-primary member table surfaces the
+   * {@code $}-name constructor the guard would NOT cut it. The fix is
+   * JOIN-AWARE in the guard's receipted OVER-APPROXIMATION direction:
+   * a rendering's true nesting joins are not recoverable from the
+   * string alone (a top-level class literally named
+   * {@code Dollar$A$B} renders the same string as Dollar's nested
+   * {@code A$B}), so EVERY {@code $}-boundary suffix of the
+   * post-package tail is admitted as a possible simple name — the
+   * plain nested cut ({@code Inner352c} of
+   * {@code demo.Outer352c$Inner352c}) and today's raw last-segment
+   * answer ({@code "B"}) stay inside the set, the literal-{@code $}
+   * constructor shapes ({@code Dollar$A$B} and its nested
+   * {@code A$B}) are now cut too, and a genuine method named like any
+   * possible simple-name segment declines the WILDCARD arm only —
+   * the same K119 over-approximation receipted above (the registry
+   * path is unaffected; the decline direction is the safe direction:
+   * a false DEFINITE is the primary bug class). The string-only shape
+   * is pinned by the c2 predicate arm: the owner rendering arrives
+   * without its declaring file, so the
+   * {@link DeclaringFileResolution#joinNormalized} position-indexed
+   * form (the WBU sites' fix) cannot apply here.
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration
@@ -52,11 +77,28 @@ final class InjectionMemberScanning {
    */
   private static boolean wildcardAdmitsConstructorShape(
       boolean declared, String methodName, String owner) {
-    return !declared
-        && methodName.equals(
-            owner.substring(
-                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)
-                .replaceFirst("^\\d+", ""));
+    if (declared || methodName.isEmpty()) {
+      // An empty member name is never constructor-shaped (the boundary
+      // probe: a trailing-$ tail renders an empty final segment that
+      // must not match).
+      return false;
+    }
+    // PLAN-354 §5.2 Phase C (W3): the JOIN-AWARE candidate set — the
+    // post-package tail and every $-boundary suffix of it (the K119
+    // local-ordinal strip preserved per segment). See the javadoc for
+    // the over-approximation receipt.
+    String tail = owner.substring(owner.lastIndexOf('.') + 1);
+    int cut = -1;
+    while (cut < tail.length()) {
+      if (methodName.equals(tail.substring(cut + 1).replaceFirst("^\\d+", ""))) {
+        return true;
+      }
+      cut = tail.indexOf('$', cut + 1);
+      if (cut < 0) {
+        return false;
+      }
+    }
+    return false;
   }
 
   static List<InjectionPoint> fieldInjectionPoints(
@@ -237,7 +279,7 @@ final class InjectionMemberScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework, SourceFile file,
       JavacFrameworkAnnotations javac) {
     List<InjectionPoint> result = new ArrayList<>();
-    for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+    for (MethodInfo method : MirrorMemberExtraction.methods(scanner, file)) {
       // #262 registry pilot: the owner is hoisted (behavior-neutral —
       // the #77/#90 declarationStart normalization is a pure function)
       // for the canonical marker consult.

@@ -153,7 +153,7 @@ final class FrameworkBeanScanning {
         SourceFile file,
         JavacFrameworkAnnotations javac) {
       String block = file.classAnnotationBlock();
-      for (MethodInfo method : SourceMetadataScanner.methods(file)) {
+      for (MethodInfo method : MirrorMemberExtraction.methods(scanner, file)) {
         // #238 item 4: a producer declared inside an anonymous class
         // (or an enum constant body — the anonymous range list covers
         // both) has an unnameable binary owner (Outer$1 / E$1); the
