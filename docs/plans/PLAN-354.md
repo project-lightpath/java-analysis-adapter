@@ -621,6 +621,52 @@ the pre-push topology (guarantee line-trace → parallel area reviews →
 chained synthesis), the OCR loop to 0, the preemption charter +
 area-chartered fixture passes, then push → PR → paced replies.
 
+### 5.5 Rev 11 (2026-12-24) — the pre-push synthesis register (5 area reviews + coverage lane)
+
+Deduped across the five areas (two findings independently confirmed by
+multiple reviewers): **M1** MirrorMemberExtraction slicer — charAt(-1)
+crash on the skipWhitespace/skipAnnotation sentinel, the closeParen
+sentinel conflation slicing the member BODY into `parameters` (a
+fabricated-parameter mint window on COMPILED_ERRORS files — the primary
+bug class; one-char guard: require `charAt(close) == ')'`), the merge
+overlap test dropping an uncovered textual row (anchor semantics), the
+"byte-identical rows" prose false in `end`/`parameters`; CELLS required.
+**M2** the producer admit path (cdiProducerAnnotation wildcard arm) has
+NO compiled-state consult — a wildcard @Produces keeps evidence on a
+COMPILED_ERRORS file (the DD-001 class Phase B closes for the injection
+mint); fix: route the wildcard arm through the mirror consult + the
+ImportGuards retirement javadoc correction + a cell; the unparsed-import
+conjunct firing on CLEAN files there is over-decline (safe) but
+inconsistent with the degradation contract. **M3** the gate-consult
+prose contradicts itself (MintArbitration class javadoc "later phase of
+S2b" vs two sibling hunks "S3b #355") — reconcile to S3b #355; §4.1
+items 5/6 (BFM hunks, gate consult) slipped and need divergence
+receipts (the gate consult rides WITH arcConstructorEligible in #355;
+the BFM hunks ARE hunk 1, #356's). **M4** k204's ZWNJ stub is
+probe-redundant (javac strips U+200C; the plain stub resolves the
+tailed import) and introduces an un-receipted duplicate-class error —
+remove the stub, fix the false comment. **M5** the four field-holder
+surgery cells (k378/k379/k381/k411) carry now-false javadocs (the
+imports now resolve to the added FIELDS) — rewrite with the
+shape-shift disclosure. **M6** the W4 census needs its per-consumer
+table HERE; `WildcardBindingUniverse.bandMethodParamsShadow` keeps the
+textual `$`-name blindness in a FAIL-OPEN (missed-shadow) direction —
+PRE-EXISTING (not introduced), receipted to the residual ledger as an
+owner follow-up. **M7** the coverage lane (pinned JDK 17) fails 11
+b/d cells written at javaRelease 21/25 — lane wiring per the
+established java25-cell pattern (b-cells to a JDK-17-safe release if
+behavior-neutral, d1 to the java25 group), verified by a full
+adapter-coverage run. **M8** prose/nit batch: JavacScopeConsult
+"mirror-primary" precedence prose (third in order, not primary),
+flag-off class javadoc enumeration + a REAL save/restore per the C7vvk
+discipline, the relocation banner's "byte-identical" overstatement,
+DD-001 roadmap row-2 partial-delivery note, the double blank line,
+scanRelativePath catch branch, deleteRecursively result ignored,
+JoinAwareSegmentation suffix-overlap probe, the veto no-occurrence
+#356 inheritance note. Zero scan-global diagnostics (verified by two
+areas); the degradation channel, memos, accessor keying, relocation
+fidelity, and pins-nothing audit are CLEAN.
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
