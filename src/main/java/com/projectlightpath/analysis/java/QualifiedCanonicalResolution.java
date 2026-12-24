@@ -8,7 +8,12 @@ package com.projectlightpath.analysis.java;
  * commit message, the ArcVetoScanning/InjectionMemberScanning
  * placement precedent). Consumers: cdiProducerAnnotation's contains
  * arm, canonicalAnnotationOccurrences' canonical arm (the registry
- * lane), and the AnnotationSurfaceWildcard value collectors.
+ * lane), and the AnnotationSurfaceWildcard value collectors. FIX
+ * batch M9 (family C, composed-package D-1): the FIFTH consumer —
+ * TextLayer16.canonicalQualifiedAnnotationName (the tier-2
+ * qualifier-capture site) — consults the FILE-LOCAL arms only (null
+ * scanner/owner, the recorded wrapper residual; a null file keeps the
+ * pre-fix answer there).
  */
 final class QualifiedCanonicalResolution {
 

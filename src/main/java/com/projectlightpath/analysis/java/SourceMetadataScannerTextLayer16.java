@@ -293,7 +293,7 @@ static List<String> annotationQualifiers(
       return List.of();
     }
     if (qualified
-        && !canonicalQualifiedAnnotationName(capture, annotation.name())) {
+        && !canonicalQualifiedAnnotationName(file, capture, annotation.name())) {
       // #300 (PLAN-300 §4.1) — a FOREIGN/unknown qualified capture takes
       // the identity-preserving abstention: tier 1, a NON_QUALIFIER simple
       // suffix mints nothing (scope/route/verb parity with today's
@@ -386,14 +386,47 @@ static List<String> annotationQualifiers(
    * qualified annotations keep their qualifier family under tier 3's
    * full-name identity.
    */
-  private static boolean canonicalQualifiedAnnotationName(String capture, String simpleKey) {
-    if (ArcVetoScanning.isCanonicalVetoedName(capture)) {
-      return true;
-    }
-    if (CDI_PRODUCER_ANNOTATIONS.contains(capture)) {
-      return true;
-    }
+  /**
+   * FIX batch M9 (the consolidated round, family C — composed-package
+   * D-1, MEDIUM): the FIFTH sibling of the qualified-canonical
+   * ROOT-shadow guard. The four #340 CR2 siblings
+   * (canonicalAnnotationOccurrences' canonical arm, the producer
+   * contains arm, and both AnnotationSurfaceWildcard value
+   * collectors) decline a qualified canonical spelling whose ROOT
+   * names an in-scope type (JLS 6.5.2/6.5.5.1: the qualified name
+   * binds THROUGH the type, never the package — javac does not bind
+   * the annotation); this tier-2 site lacked the guard, so a
+   * same-CU type named {@code jakarta} made
+   * {@code @jakarta.enterprise.inject.Vetoed} take the SIMPLE-KEY
+   * arms — minting the compact spelling's family for an annotation
+   * javac never bound. SEAM DECISION (receipted): the NARROW
+   * file-local arms of
+   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}
+   * — the single-type-imported root and the same-CU top-level root
+   * — run with a NULL scanner and owner (threading the scanner
+   * through {@code qualifierNames}'s static call chain would cascade
+   * a signature change through every caller for the scanner-armed
+   * arms the helper already documents as the null-wrapper residual:
+   * static-import root, enclosing-chain member, inherited,
+   * same-package cross-file stay inert HERE exactly as they do for
+   * the helper's other null callers); a NULL file (the
+   * {@code JavacFrameworkQualifierFamilies} unguarded arm's own
+   * null-file contract) keeps the pre-fix answer. Every flip of
+   * this guard is a tier-3 fall-through — the identity-preserving
+   * full-name family or the NON_QUALIFIER abstention — never a
+   * fabricated simple-key mint.
+   */
+  private static boolean canonicalQualifiedAnnotationName(
+      SourceMetadataScannerState.SourceFile file, String capture, String simpleKey) {
+    boolean tableListed = ArcVetoScanning.isCanonicalVetoedName(capture)
+        || CDI_PRODUCER_ANNOTATIONS.contains(capture);
     List<String> canonical = SPRING_BEAN_ANNOTATION_TYPES.get(simpleKey);
-    return canonical != null && canonical.contains(capture);
+    boolean springListed = canonical != null && canonical.contains(capture);
+    if (!tableListed && !springListed) {
+      return false;
+    }
+    return !(file != null
+        && QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            null, file, null, false, capture));
   }
 }
