@@ -382,6 +382,9 @@ final class PermitsAstIndex {
 
   /** Strips type-use annotations and generic arguments from a type. */
   private static Tree cleanNameTree(Tree t) {
+    // Round-24 receipt (thread 5048582042): wildcard arguments in
+    // direct supertypes are javac-illegal; this reduction loses the
+    // illegality — the follow-up issue owns the flag (RESOLUTION-367-round23).
     while (true) {
       if (t instanceof AnnotatedTypeTree annotated) {
         t = annotated.getUnderlyingType();
