@@ -78,11 +78,18 @@ the bot does.
 > RESOLVES ITS OWN THREADS: when its verification confirms a fix
 > addresses the finding, it marks the thread resolved directly — never
 > hands resolution back to the author on a clean verification (that is
-> noise). Threads needing an owner decision (policy granularity,
-> waiver authorization, contract changes) are escalated with the
-> question stated in the thread. Loop until coderabbit has resolved
-> all comments (old and new) or there is no actionable resolution and
-> escalate.
+> noise). This is a standing AUTHORIZATION, not a courtesy: CodeRabbit
+> SHOULD resolve any thread whose fix it verifies as addressed,
+> including when its sandbox cannot run the repository gates — the
+> owner's posted gate receipts (adapter-test/java-lint/adapter-
+> coverage at the pushed hash) are the accepted run evidence, and
+> inspection-confirmed fixes are not to be held open awaiting a
+> maintainer. Only threads that genuinely need an owner decision
+> (policy granularity, waiver authorization, contract changes) are
+> escalated with the question stated in the thread — "I could not run
+> the tests" is NOT an owner-decision reason. Loop until coderabbit
+> has resolved all comments (old and new) or there is no actionable
+> resolution and escalate.
 
 ## Parser selection: never hand-roll regex for Java syntax (owner ruling, 2026-12-18)
 When any analysis needs to understand Java SYNTAX (declarations, signatures,
