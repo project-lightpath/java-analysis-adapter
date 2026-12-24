@@ -63,8 +63,9 @@ final class InheritedSuperclassResolution {
       // on-demand import arm (JLS 6.4.1: on-demand is the weakest form),
       // but NOT the single-type import — so this runs only when the file
       // has no single-type import of the spelling (CodeRabbit round on
-      // #214, K38; the delegated resolver's samePackage arm sees only
-      // each file's FIRST top-level type).
+      // #214, K38; the delegated resolver checks importedTypes FIRST,
+      // TextLayer14:83-89, so it cannot encode the same-CU /
+      // same-package precedence this walk enforces).
       if (SourceMetadataScanner.importedTypes(spelling, file).isEmpty()) {
         Optional<String> samePackage =
             samePackageTypeName(scanner, file, spelling, typeName);
@@ -147,27 +148,48 @@ final class InheritedSuperclassResolution {
   /**
    * One level's inherited member-type names, fail-open on unresolvable
    * (#301: package-private for {@link InheritedMemberNames} — the PMD
-   * GodClass placement extraction, behavior-identical widening; the
-   * body is the former private addLevelMemberNames, moved verbatim).
+   * GodClass placement extraction, behavior-identical widening).
+   * CodeRabbit round 14 (thread 5026446848): the superclass's DOTTED
+   * resolved spelling carries the matched declaration RENDERING into
+   * the member-owner comparison (the \$-joined identity the scan
+   * renders), not the dotted name.
    */
   static void levelInheritedMemberNames(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String level,
       java.util.Set<String> names) {
-    extendedSuperclass(scanner, file, level).ifPresent(superTypeName ->
-        selectedTypeFile(scanner, superTypeName).ifPresent(superFile -> {
-          for (SourceMetadataScannerState.TypeInfo member
-              : SourceMetadataScanner.typeDeclarations(superFile)) {
-            String memberOwner =
-                scanner.typeContaining(superFile, member.start());
-            if (memberOwner.equals(superTypeName + "$" + member.name())
-                && isInheritedIntoPackage(
-                    scanner, superFile, member, file.packageName())) {
-              names.add(member.name());
-            }
+    extendedSuperclass(scanner, file, level).ifPresent(superTypeName -> {
+      // CodeRabbit round 14 (thread 5026446848): the resolved spelling
+      // is DOTTED for a nested superclass (p.Outer.Parent) while the
+      // member-owner arithmetic renders $-joined — carry the matched
+      // DECLARING FILE's raw rendering (the same pattern the holder
+      // arm and the superinterface arm follow), not the dotted name.
+      // OCR loop continuation (k415, revision 4): on a DUPLICATE
+      // declaring file (illegal input, or LEGAL literal-$ coexistence
+      // input) the member names of ALL matches UNION into the set —
+      // fail-closed over-shadow, decline-direction; a first-match take
+      // could miss a bindable member in the second file and
+      // false-ADMIT. Identical on legal input (matches <= 1), so the
+      // memoized shared #301 name-set — and the value lanes it feeds —
+      // cannot regress on legal shapes.
+      java.util.List<DeclaringFileResolution.DeclaringFileMatch> superMatches =
+          DeclaringFileResolution.declaringFilesOfType(scanner, superTypeName);
+      for (DeclaringFileResolution.DeclaringFileMatch superMatch : superMatches) {
+        String superRendering = superMatch.rendering();
+        SourceMetadataScannerState.SourceFile superFile = superMatch.file();
+        for (SourceMetadataScannerState.TypeInfo member
+            : SourceMetadataScanner.typeDeclarations(superFile)) {
+          String memberOwner =
+              scanner.typeContaining(superFile, member.start());
+          if (memberOwner.equals(superRendering + "$" + member.name())
+              && isInheritedIntoPackage(
+                  scanner, superFile, member, file.packageName())) {
+            names.add(member.name());
           }
-        }));
+        }
+      }
+    });
   }
 
   /**
@@ -221,38 +243,6 @@ final class InheritedSuperclassResolution {
     return InheritedMemberNames.inheritedMemberTypeNames(
             scanner, file, typeName, true)
         .contains(simpleName);
-  }
-
-  /**
-   * The selected file declaring the named type, at ANY declaration
-   * position: {@code SourceFile.typeName()} carries only the file's
-   * FIRST top-level type, so a superclass at a secondary position (or a
-   * nested type) is invisible to a file-level lookup — the same
-   * first-position bias the same-CU and same-package arms close for
-   * direct resolution (plan-review round on the coderabbit dispositions;
-   * K41). Duplicated type names across selected files (illegal Java)
-   * resolve to the first declaring file; both over- and under-shadow
-   * remain possible on that illegal input (the sibling arms abstain on
-   * ambiguity; this lookup cannot, and the shapes are outside the
-   * compilable-input contract).
-   */
-  private static Optional<SourceMetadataScannerState.SourceFile> selectedTypeFile(
-      SourceMetadataScanner scanner, String typeName) {
-    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
-      // CR2-4 (#266): a compact unit's implicit class is not a textual
-      // declaration and its members are never the named type's file
-      // (release-25-gated; the javac-probed compact mirror precedent).
-      if (CompactSourceFileDetection.isCompactUnit(scanner.context, candidate)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(candidate)) {
-        if (scanner.typeContaining(candidate, type.start()).equals(typeName)) {
-          return Optional.of(candidate);
-        }
-      }
-    }
-    return Optional.empty();
   }
 
   /**

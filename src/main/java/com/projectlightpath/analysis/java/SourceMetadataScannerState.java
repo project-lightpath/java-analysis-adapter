@@ -804,10 +804,11 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       String member,
       String kind,
       List<String> qualifiers,
-      JavacAbstentionEvidence qualifierAbstention) {
+      JavacAbstentionEvidence qualifierAbstention,
+      JavacAbstentionEvidence wildcardMint) {
     InjectionPoint(SourceFile file, List<Parameter> parameters, int line) {
       this(file, parameters, line, 0, file.typeName(), "<init>", "constructor",
-          List.of(), JavacAbstentionEvidence.NONE);
+          List.of(), JavacAbstentionEvidence.NONE, JavacAbstentionEvidence.NONE);
     }
 
     InjectionPoint {
@@ -815,6 +816,12 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       qualifiers = List.copyOf(qualifiers == null ? List.of() : qualifiers);
       qualifierAbstention = qualifierAbstention == null
           ? JavacAbstentionEvidence.NONE : qualifierAbstention;
+      // #302 D1 marker: the DEDICATED visibility-only wildcard channel,
+      // mirroring qualifierAbstention's null-default (the
+      // BeanCandidate.profileWildcard dedicated-field precedent) —
+      // NEVER the fail-closed qualifierAbstention slot.
+      wildcardMint = wildcardMint == null
+          ? JavacAbstentionEvidence.NONE : wildcardMint;
     }
   }
 

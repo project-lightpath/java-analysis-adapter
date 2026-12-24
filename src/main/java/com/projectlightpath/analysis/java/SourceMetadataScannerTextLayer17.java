@@ -245,8 +245,8 @@ static boolean isInterfaceType(SourceFile file, String owner) {
    * name; a nested namesake ({@code p.Outer$Inject}) is not in scope
    * for the bean and is excluded. The requesting CU's own top-level
    * type stays in the walk (already declined by conjunct (b) upstream;
-   * compact units are missed vacuously — the k225 pin cell rides
-   * the S2b slice of the #352 split).
+   * compact units are missed vacuously — pinned in-tree by the S2a
+   * slice's k225 cell, #353).
    * SIBLING CONSUMER (REVIEW_340_CR1_1 finding 1):
    * {@code declaredOwnerCandidates} → {@code resolveOwnerType} rides
    * this predicate for simple spellings — the exact-package,

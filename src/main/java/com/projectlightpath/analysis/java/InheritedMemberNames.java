@@ -98,9 +98,14 @@ final class InheritedMemberNames {
    * The positional-enclosure test: {@code enclosing} names a type
    * DECLARED in {@code file} whose [start, end) contains the owner
    * type's start — the {@code isImmediatelyEnclosedByInterface}
-   * strict-containment arithmetic.
+   * strict-containment arithmetic. Package-private (the
+   * {@code levelInheritedMemberNames} widening precedent): the mint
+   * arbiter's owner-chain superinterface walk (PLAN-370-CR12) reuses
+   * the same guard so a top-level type merely NAMED with a
+   * {@code $}-spelling is never treated as nested (the K147
+   * discipline, one guard for every walk).
    */
-  private static boolean positionallyEncloses(
+  static boolean positionallyEncloses(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String typeName,

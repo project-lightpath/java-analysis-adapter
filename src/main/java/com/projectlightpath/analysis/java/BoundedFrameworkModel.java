@@ -824,6 +824,12 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       siteAttributes.put("injectionKind", injection.kind());
       siteAttributes.put("qualifiers", displayedQualifiers);
       siteAttributes.putAll(injection.qualifierAbstention().qualifierAttributes());
+      // #302 D1 marker: the wildcard-admit mint's DEDICATED
+      // visibility-only family — beside the qualifier family, never in
+      // its slot (the #202 caps read qualifierAbstention only; the
+      // marked fact keeps its certainty, status, limitation, and ID —
+      // the #209 channel contract).
+      siteAttributes.putAll(injection.wildcardMint().injectionWildcardAttributes());
       if (competitorQualifierDeclined) {
         siteAttributes.put("javacCompetitorQualifierDeclined", "true");
       }

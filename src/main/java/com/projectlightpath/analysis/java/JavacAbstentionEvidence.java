@@ -255,6 +255,19 @@ record JavacAbstentionEvidence(
     return keyedAttributes("javacConditionWildcard");
   }
 
+  /**
+   * The evidence attributes contributed under the INJECTION-WILDCARD keys
+   * ({@code javacInjectionWildcard} family, #302 D1; lands with the S2a
+   * slice, #353): the trust-and-mark fold's visibility marker for a
+   * wildcard-admit mint. A SEPARATE family from
+   * {@code javacQualifierAbstention} on purpose: the fail-closed fields
+   * feed the #202 certainty caps, the wildcard marker never does (the
+   * #268 contract; the BeanCandidate profileWildcard precedent).
+   */
+  Map<String, String> injectionWildcardAttributes() {
+    return keyedAttributes("javacInjectionWildcard");
+  }
+
   /** The fail-closed values-family attributes under one key prefix. */
   private Map<String, String> keyedAttributes(String key) {
     if (!present()) {

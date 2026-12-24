@@ -1,0 +1,346 @@
+package com.projectlightpath.analysis.java;
+
+/**
+ * The mint arbiter's DIRECT-SUPERINTERFACE arm with its clause
+ * parsing, extracted from {@link MintArbitrationHolders} as a
+ * PMD-forced placement change (PR #370 round-7 gates: the GodClass
+ * metric's WMC threshold; behavior identical, receipted in the commit
+ * message per the AGENTS placement rule).
+ *
+ * <p>The family answers whether a DIRECT superinterface of a holder
+ * (JLS 8.1.5) declares an accessible static member type the import
+ * binds: the implements-clause parse (TYPE_USE annotation stripping,
+ * the permits-aware clause end), the same-CU top-level resolution
+ * (the secondary-interface shape), the fail-closed unknowns
+ * (unresolvable or classpath-resolved-but-out-of-scan interfaces
+ * veto), and the member check shared with the inherited arms. The
+ * owner-chain wrapper (CodeRabbit reply 5018916905) consults every
+ * positionally-enclosing level for the REQUESTING owner — the
+ * holder-side single-static-import consults stay single-level (JLS
+ * 7.5.4 imports members of the NAMED type only).
+ */
+final class MintArbitrationInterfaces {
+
+  private MintArbitrationInterfaces() {}
+
+  /**
+   * CodeRabbit round 5 (thread 5005062225): whether a DIRECT
+   * SUPERINTERFACE of the holder declares an ACCESSIBLE STATIC member
+   * type of the simple name that a single-static import binds (JLS
+   * 8.1.5 — member types are inherited from implemented interfaces;
+   * interface members are implicitly public static, JLS §9). DIRECT
+   * clauses only, one level — the AGENTS-documented house residual
+   * (multi-level chains, the clause tail after the first name)
+   * stands. An UNRESOLVABLE interface, and a RESOLVED but
+   * OUT-OF-SCAN one (the classpath), both leave the inherited
+   * members UNKNOWN: fail-closed VETO — the same treatment the
+   * extends arm applies (OCR round 4, finding 1; the receipted
+   * over-decline covers the implements-Serializable shape).
+   */
+  static boolean directSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName) {
+    return directSuperinterfaceMemberTypeBinds(
+        scanner, requestingFile, holderFile, holder, simpleName, true);
+  }
+
+  /**
+   * CodeRabbit reply 5018916905 (thread 5010699464): the OWNER-side
+   * consult walks the {@code $}-chain — the zeroth level (the owner
+   * itself, today's exact call) plus every positionally-enclosing
+   * level's implements clause, the SAME guard and loop shape
+   * {@link InheritedMemberNames#inheritedMemberTypeNames} uses for the
+   * extends arm. Member types a class inherits from its DIRECT
+   * superinterfaces (JLS 8.1.5) are in scope throughout its body
+   * INCLUDING nested class bodies (JLS 6.3), so a
+   * {@code class Host implements foreign.Markers} puts
+   * {@code foreign.Markers.Inject} in scope in {@code Host.Inner}.
+   * Per level: DIRECT clauses only, one level (the AGENTS-documented
+   * house residual stands); {@code failClosedOnUnknown = false} at
+   * EVERY level (the round-8 owner-side policy extends to enclosing
+   * levels — a classpath-implements ENCLOSING owner keeps its admits,
+   * the Serializable-everywhere shape; only RESOLVED in-scan
+   * interfaces contribute a veto). Any level's veto short-circuits;
+   * the OR over levels is order-independent (no memo, no cross-level
+   * state).
+   */
+  static boolean ownerChainSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String simpleName) {
+    if (directSuperinterfaceMemberTypeBinds(
+        scanner, file, file, owner, simpleName, false)) {
+      return true;
+    }
+    int cursor = owner.length();
+    while (true) {
+      int dollar = owner.lastIndexOf('$', cursor - 1);
+      if (dollar < 0) {
+        return false;
+      }
+      String enclosing = owner.substring(0, dollar);
+      if (InheritedMemberNames.positionallyEncloses(
+          scanner, file, owner, enclosing)
+          && directSuperinterfaceMemberTypeBinds(
+              scanner, file, file, enclosing, simpleName, false)) {
+        return true;
+      }
+      cursor = dollar;
+    }
+  }
+
+  /**
+   * OCR round 8 (finding 2): the owner-side conjunct (c) consult
+   * passes {@code failClosedOnUnknown = false} — a requesting owner
+   * that implements a CLASSPATH interface (Serializable — everywhere
+   * in real code) must not be blanket-declined from the wildcard
+   * path; only RESOLVED in-scan interfaces contribute (their members
+   * provably win per JLS 8.1.5). The HOLDER-side arms keep the
+   * fail-closed veto (an unknown holder-side interface makes the
+   * IMPORT's binding unprovable — a different question).
+   */
+  static boolean directSuperinterfaceMemberTypeBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String simpleName,
+      boolean failClosedOnUnknown) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.typeHeader(holderFile, holder));
+    // OCR round 3 (finding 2): an INTERFACE holder declares its
+    // superinterfaces via the EXTENDS clause — an implements-only
+    // read misses interface Holder extends A, B entirely (a
+    // fail-open hole). OCR round 11 (thread 5020529415): the
+    // extends-clause fallback is restricted to INTERFACE holders —
+    // a CLASS holder's extends clause names its SUPERCLASS, whose
+    // member types are walked by the inherited arm with the
+    // HOLDER's inheritance restrictions (a package-private member
+    // type is NOT inherited cross-package, JLS 8.2); treating it as
+    // a superinterface candidate here bypassed that restriction and
+    // false-vetoed a field-only import (the bot's exact repro).
+    // OCR round 6 (finding 2): the implements index is captured
+    // once (the double lookup re-scanned the whole header).
+    int implementsIndex =
+        SourceMetadataScanner.topLevelKeywordIndex(header, "implements");
+    int clauseIndex = implementsIndex;
+    if (clauseIndex < 0
+        && holderIsInterfaceKind(scanner, holderFile, holder)) {
+      clauseIndex = SourceMetadataScanner.topLevelKeywordIndex(header, "extends");
+    }
+    if (clauseIndex < 0) {
+      return false;
+    }
+    int from = clauseIndex
+        + (implementsIndex >= 0 ? "implements".length() : "extends".length());
+    int permitsIndex =
+        SourceMetadataScanner.keywordIndexAfter(header, "permits", from);
+    int end = permitsIndex >= 0 ? permitsIndex : header.length();
+    // CodeRabbit round 9 (thread 5012615008): ONLY a veto (true) ends
+    // the scan — a resolved interface that did not bind, and an
+    // unknown under the non-fail-closed owner consult, both CONTINUE
+    // to the later spellings (the former early-exit skipped them).
+    for (String rawSpelling : SourceMetadataScanner.typeNames(
+        header.substring(from, end))) {
+      if (oneSuperinterfaceSpellingBinds(
+          scanner, requestingFile, holderFile, holder, rawSpelling, simpleName,
+          failClosedOnUnknown)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the holder's own declaration renders interface kind (the
+   * round-11 fallback gate — a CLASS's extends clause names its
+   * superclass, not a superinterface).
+   */
+  private static boolean holderIsInterfaceKind(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(holderFile)) {
+      if (holder.equals(scanner.typeContaining(holderFile, type.start()))
+          && "interface".equals(type.kind())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * One implements/extends-clause spelling's verdict: TRUE (the
+   * interface — or its unknown-ness, under the fail-closed flag —
+   * vetoes), FALSE (a RESOLVED in-scan interface whose member check
+   * declined — full knowledge, no veto), or EMPTY (skip: a blank
+   * spelling, or an unknown interface under the non-fail-closed
+   * owner-side consult). The per-spelling receipts live inline.
+   */
+  private static boolean oneSuperinterfaceSpellingBinds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile requestingFile,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String rawSpelling, String simpleName,
+      boolean failClosedOnUnknown) {
+    // CodeRabbit round 6 (thread 5005511704): a TYPE_USE annotation
+    // on the interface (implements @Tag Markers) stays in the clause
+    // spelling and resolves to nothing — strip leading annotations
+    // (qualified names, balanced argument parentheses) first.
+    String spelling = MintArbitrationClauseParsing.stripLeadingTypeAnnotations(rawSpelling);
+    if (spelling.isEmpty()) {
+      return false;
+    }
+    // CodeRabbit round 7 (thread 5009133079): the holder's OWN
+    // compilation unit resolves FIRST (JLS 6.4.1 precedence:
+    // same-CU types beat same-package ones, so a namesake in both
+    // scopes selects the same-CU declaration — the delegated
+    // resolver's same-package arm, secondary-aware since the R6
+    // widening, cannot encode that precedence by itself).
+    // SINGLE-LEVEL scope: the
+    // member check sees only types IMMEDIATELY owned by the
+    // same-unit interface — its own superinterface-inherited
+    // members are the receipted house residual (the multi-level
+    // chain residual, PLAN-302).
+    // CodeRabbit round 10 (thread 5019093853): the owner's ENCLOSING
+    // member interface shadows the top-level namesake (JLS 6.3/6.4.1)
+    // — resolve the enclosing scope FIRST: for holder demo.Outer$Host,
+    // a member type Markers of demo.Outer wins over the top-level
+    // demo.Markers. Only when no enclosing member matches does the
+    // top-level lookup run (the same-compilation-unit precedence).
+    java.util.Optional<String> enclosing =
+        enclosingMemberTypeName(scanner, holderFile, holder, spelling);
+    if (enclosing.isPresent()) {
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, enclosing.orElseThrow(), simpleName);
+    }
+    java.util.Optional<String> sameUnit =
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, holderFile, spelling);
+    if (sameUnit.isPresent()) {
+      String unitTypeName = sameUnit.orElseThrow();
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, unitTypeName, simpleName);
+    }
+    // CodeRabbit round 14 (thread 5026446853): a DOTTED same-unit
+    // spelling (implements Outer.Markers, uppercase-initial) resolves
+    // to its nested declaration identity — the delegated resolver
+    // raw-returns lowercase-initial dotted spellings only, so this
+    // shape fell through every arm and the owner-side consult
+    // skipped (a false DEFINITE). Same precedence point as the
+    // top-level helper (JLS 6.4.1: same-CU beats imports).
+    java.util.Optional<String> sameUnitNested =
+        MintArbitrationSameUnit.sameCompilationUnitNestedName(scanner, holderFile, holder, spelling);
+    if (sameUnitNested.isPresent()) {
+      String nestedRendering = sameUnitNested.orElseThrow();
+      return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+          scanner, requestingFile, holderFile, nestedRendering, simpleName);
+    }
+    java.util.Optional<String> interfaceTypeName =
+        scanner.resolveReferenceType(spelling, holderFile);
+    if (interfaceTypeName.isEmpty()) {
+      // CodeRabbit round 7 (thread 5009133079): an UNRESOLVABLE
+      // direct superinterface leaves the holder's inherited member
+      // types UNKNOWN — fail-closed: the wildcard admit declines
+      // (the unresolved-holder veto precedent). Receipted
+      // over-decline: the common implements-Serializable shape
+      // declines too — decline-direction, same class. The
+      // OWNER-side consult (round 8, finding 2) skips instead.
+      return failClosedOnUnknown;
+    }
+    String typeName = interfaceTypeName.orElseThrow();
+    // Round 7 follow-through: the delegated resolver can succeed
+    // against the CLASSPATH (java.io.Serializable) while the
+    // selectedTypeFile walk sees only scanned files — a resolved
+    // but OUT-OF-SCAN interface still leaves the inherited members
+    // unknown: fail-closed veto (the same receipted over-decline).
+    // CodeRabbit round 11 (thread 5020529438): a NESTED interface's
+    // resolved spelling is DOT-qualified (foreign.Outer.Markers)
+    // while the declaring-file identity renders $-joined
+    // (foreign.Outer$Markers) — selectedTypeFile (typeName equality)
+    // missed it. CodeRabbit thread 5021480179: the SHARED
+    // declaring-file rule (raw-or-join-normalized,
+    // DeclaringFileResolution.declaringFilesOfType — the same
+    // single "$ rule" the holder arm and selectedTypeFile consult),
+    // so a $-named top-level interface matches VERBATIM too; the
+    // FIRST match in files() order (the former break-outer order).
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, typeName);
+    if (matches.isEmpty()) {
+      return failClosedOnUnknown;
+    }
+    // OCR loop continuation (k415, revision 4): a DUPLICATE declaring
+    // file (two files rendering the same identity — illegal input, or
+    // LEGAL literal-$ coexistence input via the raw-or-join rule)
+    // vetoes fail-closed — the family standard (holderMemberTypeCanBind
+    // and inheritedMemberTypeBindsFromHolder carry the same guard). A
+    // first-match take could miss a namesake in the second file and
+    // false-ADMIT. The owner-side failClosedOnUnknown=false policy
+    // skips UNKNOWN interfaces; a duplicate is resolved-in-scan twice,
+    // so the veto is consistent there.
+    if (matches.size() > 1) {
+      return true;
+    }
+    return MintArbitrationHolders.inheritedMemberDeclarationBinds(
+        scanner, requestingFile, matches.get(0).file(),
+        matches.get(0).rendering(), simpleName);
+  }
+
+  /**
+   * The ENCLOSING member type of the given simple spelling (CodeRabbit
+   * round 10, thread 5019093853; reply 5021480202): walks the holder's
+   * {@code $}-chain from the INNERMOST enclosing level outward
+   * (JLS 6.4.1 shadowing selects the innermost namesake; the former
+   * outermost-first walk could select an outer interface over an inner
+   * one that declares the namesake), checking each enclosing
+   * level's DIRECTLY DECLARED member types for the spelling (JLS
+   * 6.3/6.4.1 — an enclosing member interface shadows the top-level
+   * namesake within the owner's scope). RESIDUAL, receipted (the
+   * fresh-eyes round-13 pass, finding 4): a member type an enclosing
+   * level INHERITS (rather than declares) stays in scope at the inner
+   * level by JLS 6.3 and is NOT seen here — the consult then falls
+   * through to the top-level lookup, the false-ADMIT direction; a
+   * follow-up candidate (PLAN-302's multi-level inheritance chain
+   * residual class). CodeRabbit round 14 (thread 5026446857): a
+   * literal {@code $} in a TOP-LEVEL class name produces no phantom
+   * enclosing level — every candidate level requires
+   * {@link InheritedMemberNames#positionallyEncloses} (the K147
+   * discipline, one guard for every walk). Returns the {@code $}-rendered qualified name
+   * ({@code demo.Outer$Markers}) or empty when no enclosing level
+   * declares it.
+   */
+  private static java.util.Optional<String> enclosingMemberTypeName(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile holderFile,
+      String holder, String spelling) {
+    int dollar = holder.lastIndexOf('$');
+    while (dollar >= 0) {
+      String level = holder.substring(0, dollar);
+      // CodeRabbit round 14 (thread 5026446857): a literal $ in a
+      // TOP-LEVEL class name (class Outer$Host) must not produce a
+      // phantom enclosing level — require positional enclosure (the
+      // same guard the inherited-names and owner-chain walks carry,
+      // the K147 discipline, one guard for every walk) before the
+      // level is consulted; non-enclosing levels continue the
+      // innermost-first walk.
+      if (!InheritedMemberNames.positionallyEncloses(
+          scanner, holderFile, holder, level)) {
+        dollar = holder.lastIndexOf('$', dollar - 1);
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(holderFile)) {
+        if (spelling.equals(type.name())
+            && (level + "$" + spelling)
+                .equals(scanner.typeContaining(holderFile, type.start()))) {
+          return java.util.Optional.of(level + "$" + spelling);
+        }
+      }
+      dollar = holder.lastIndexOf('$', dollar - 1);
+    }
+    return java.util.Optional.empty();
+  }
+
+}

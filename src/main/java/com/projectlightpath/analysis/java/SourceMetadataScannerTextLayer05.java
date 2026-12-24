@@ -94,7 +94,10 @@ static boolean importsCdiProducer(SourceFile file) {
     // explicitCdi, never cdiWildcard: a non-compiling file's bindings
     // are unprovable, PLAN-302 :513-521). Main saw these lines
     // (dot-in-class capture); the arbiter's unparsedImportMentions
-    // guard that formalizes this file-wide rides the S2b slice.
+    // guard that formalizes this file-wide is in-tree as of the S2a
+    // slice (#353, MintArbitration — it guards the injection mint's
+    // wildcard admits; the producer admit keeps THIS refusal-only
+    // arm).
     boolean malformedPresent =
         SourceMetadataScannerMalformedImportScanning
             .malformedImportPresent(masked, CDI_PRODUCER_IMPORT);

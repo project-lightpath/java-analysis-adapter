@@ -2287,14 +2287,6 @@ final class WildcardBindingUniverse {
    * name — a local type's {@code $}-ordinal render can collide with
    * a literal-{@code $} top-level name and yield the LOCAL's
    * (clause-less) header, fabricating a clear over a superclass that
-   * has its own extends clause.
-   */
-  /** The resolved declaration's header text, read at its POSITIONAL
-   * identity (CodeRabbit round 4 on #349): the name-resolved
-   * {@code typeHeader} picks the FIRST declaration rendering to the
-   * name — a local type's {@code $}-ordinal render can collide with
-   * a literal-{@code $} top-level name and yield the LOCAL's
-   * (clause-less) header, fabricating a clear over a superclass that
    * has its own extends clause. Package-private for the kind gate's
    * hierarchy consult (the T-5 clauseEnd visibility precedent, #320;
    * visibility-only, placement documented per AGENTS). RAW text —
