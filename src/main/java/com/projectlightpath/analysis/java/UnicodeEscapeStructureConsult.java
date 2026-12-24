@@ -175,31 +175,50 @@ final class UnicodeEscapeStructureConsult {
   // ------------------------------------------------------------------
 
   /**
-   * whole escape with ONE benign character — the manual ODD-RUN
+   * whole escape with a benign replacement — the manual ODD-RUN
    * scan, never a regex (a naive escape-matching regex fires on even
    * runs too and silently inverts 6z). Lookalikes (even-length runs)
-   * are untouched, so raw == folded there. THE ONE-CHAR REPLACEMENT
-   * (the recall-run fix): the consult compares annotation STRUCTURE
-   * only — values are excluded from the signature — so a benign
-   * value-substitute is always safe, and it keeps EVERY literal kind
-   * well-formed: a CHAR literal holds exactly one character, so the
-   * former backslash-doubling (a doubled final backslash plus the
-   * four hex chars = a five-character literal) made javac reject the
-   * raw view of any source with a legal char-literal escape, and R3
-   * then spuriously declined the grammar-neutral class. One char
-   * keeps the char literal closed, the string balanced, and
-   * comments/text blocks intact.
+   * are untouched, so raw == folded there. THE WELL-FORMEDNESS
+   * REPLACEMENT (the recall-run fix, revised round 24): the consult
+   * compares annotation STRUCTURE only — values are excluded from
+   * the signature — so a benign value-substitute is always safe, and
+   * it keeps EVERY literal kind well-formed. The default is ONE
+   * benign character ('x'); an escape folding to a BACKSLASH (hex
+   * 005c) replaces with ONE backslash — the round-24 fix (thread
+   * 5048582032): javac folds {@code \u005c} BEFORE escape
+   * processing, so a literal {@code '\u005cn'} is the legal
+   * {@code '\n'} in the folded view while the one-char replacement
+   * read {@code 'xn'} (a two-character literal javac rejects), and
+   * R3 then spuriously declined the grammar-neutral class; the
+   * single backslash pairs with the source's own next character,
+   * making the neutralized view locally identical to the folded
+   * view. The replacement keeps the char literal closed, the string
+   * balanced, and comments/text blocks intact.
    */
   static String neutralize(String source) {
-    // The CPD dedup: the shared odd-run scan (JavaSourceText) with
-    // the one-char transform — every eligible escape becomes ONE
-    // benign character so every literal KIND stays well-formed (a
-    // char literal holds exactly one char — backslash-doubling
-    // broke it, the recall-run fix); the consult compares annotation
-    // STRUCTURE only, so the changed value never reaches the
-    // signature.
+    // The CPD dedup: the shared odd-run scan (JavaSourceText) with the
+    // well-formedness-preserving transform — every eligible escape
+    // becomes a benign replacement so every literal KIND stays
+    // well-formed (a char literal holds exactly one char —
+    // backslash-doubling broke it, the recall-run fix); the consult
+    // compares annotation STRUCTURE only, so the changed value never
+    // reaches the signature.
+    // The round-24 backslash-fold fix (thread 5048582032): an escape
+    // folding to a BACKSLASH (hex 005c, case-insensitive) replaces
+    // with ONE backslash — javac folds \u005c BEFORE escape
+    // processing, so '\u005cn' is the legal '\n' in the folded view;
+    // a single backslash lets the SOURCE'S OWN next character pair
+    // with it (the neutralized view is locally IDENTICAL to the
+    // folded view at that site — never a two-char literal, which
+    // both the one-char 'x' ('xn') and a backslash+n pair ('\nn')
+    // produced). The illegal folded-backslash shapes ('\u005c'
+    // alone, "\u005cu0041") stay declined through the FOLDED view's
+    // own parse errors — R3 requires BOTH parses clean (probe
+    // r24-5c/d/e).
     return JavaSourceText.transformEligibleUnicodeEscapes(
-        source, (text, hexStart) -> "x");
+        source, (text, hexStart) -> text
+            .substring(hexStart, hexStart + 4)
+            .equalsIgnoreCase("005c") ? "\\" : "x");
   }
 
   // ------------------------------------------------------------------

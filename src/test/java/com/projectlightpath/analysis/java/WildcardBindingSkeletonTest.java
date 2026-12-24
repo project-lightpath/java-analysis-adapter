@@ -1530,9 +1530,9 @@ final class WildcardBindingSkeletonTest {
    * {@code 'xn'}, a two-character literal javac rejects, and R3
    * spuriously declined the symmetric row (the same false-decline
    * class the recall-run one-char fix closed for {@code '\u0062'}).
-   * The backslash-fold replacement is the two-char escape sequence
-   * {@code \n} — valid in every literal kind (char, string, text
-   * block) and in comments; javac receipts r24-5.
+   * The backslash-fold replacement is ONE backslash — the source's
+   * own next character pairs with it, making the neutralized view
+   * locally identical to the folded view; javac receipts r24-5.
    */
   @Test
   void foldedBackslashCharLiteralNeverDeclines() throws IOException {
