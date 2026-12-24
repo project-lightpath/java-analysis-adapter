@@ -593,6 +593,34 @@ correction is a NAMED FOLLOW-UP for the owner (it requires re-ratifying
 the c6(b) pin — an owner-authorized behavior change on an exotic
 `$`-named-sealed shape, not a mid-loop decision).
 
+### 5.3.1 Rev 10 (2026-12-24) — Phase-D receipts (RED_05 7152b53e, GREEN_04 a7d9aea9)
+
+**Probes:** D1 — the consult is buildable (analyze + attributed
+implements-clause lookup; span-containment keyed off the textual
+TypeInfo.start(); Trees.getPath does not exist — probed); P16's compact
+unit dotted shape resolves natively (`Compact$Outer$Markers`). **D1b
+(load-bearing):** unresolvable shapes return an ERROR ELEMENT with a
+FABRICATED binary name (kind CLASS, TypeMirror kind ERROR — the JSSI
+:1120 discipline; the guard is the TYPE kind, not the element kind) —
+the consult gates on the Phase-B compiled-state verdict first
+(COMPILED_CLEAN only) and treats ERROR-kind types as unresolved, never
+consuming the fabrication. D3: ~8-50ms/unit warm, per-(scanner,file)
+memoized, failed passes memoize empty.
+
+**GREEN_04 (a7d9aea9, 3 files +391/−39):** `JavacScopeConsult` (own
+parse+analyze pass, scan roots on sourcepath, same-CU restriction),
+wired at MintArbitrationInterfaces ahead of the walk; walk code
+unchanged (degradation layer, javadocs flipped: P16 residual → CLOSED).
+Gates: adapter-test 2987+1+335 zero failures ZERO FLIPS; java-lint PASS
+(one sanctioned suppression: JavacScopeConsult.java:181). Zero
+diagnostics added.
+
+**All four phases (A-D) are GREEN. Remaining pipeline:** the EVIDENCE
+gates (adapter-coverage 85% floor, supply-chain-scan, license-inventory),
+the pre-push topology (guarantee line-trace → parallel area reviews →
+chained synthesis), the OCR loop to 0, the preemption charter +
+area-chartered fixture passes, then push → PR → paced replies.
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
