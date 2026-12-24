@@ -93,18 +93,9 @@ class BootAndCandidateLaneTest {
     }
   }
 
-  private static List<JsonNode> candidateRows(JsonNode envelope, String id) {
-    List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        rows.add(row);
-      }
-    }
-    return rows;
-  }
 
   private static JsonNode candidateRow(JsonNode envelope, String id) {
-    List<JsonNode> rows = candidateRows(envelope, id);
+    List<JsonNode> rows = CaptureLaneSupport.candidateRows(envelope, id);
     assertEquals(1, rows.size(), "exactly one candidates row for '" + id + "'");
     return rows.get(0);
   }
@@ -389,10 +380,10 @@ class BootAndCandidateLaneTest {
                 + "  public FrameworkConsumer(org.other.Widget widget) {}\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "widget").isEmpty(),
         "an out-of-app-package bean must have no candidates row (inert"
             + " by construction)");
-    assertEquals(1, candidateRows(envelope, "consumer").size(),
+    assertEquals(1, CaptureLaneSupport.candidateRows(envelope, "consumer").size(),
         "the app-package consumer keeps its candidates row");
   }
 
@@ -595,7 +586,7 @@ class BootAndCandidateLaneTest {
                 + "  public vendor.Gateway gateway() { return new StripeGateway(); }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a declared identity outside the app packages must emit no row");
   }
 
@@ -626,7 +617,7 @@ class BootAndCandidateLaneTest {
                 + "}\n",
             "package demo;\npublic class Config extends BaseConfig {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "an inherited producer declared OUTSIDE the app packages abstains:"
             + " the runtime product class must never become the identity");
     JsonNode widgetRow = candidateRow(envelope, "widget");
@@ -700,7 +691,7 @@ class BootAndCandidateLaneTest {
             + " definition's enhanced name walks to demo.Config — never"
             + " java.lang.reflect.Proxy");
     assertEquals("demo.Widget", widgetRow.path("candidateType").asText());
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "the declared vendor.Gateway return (found through the source"
             + " class) gates the row out — the runtime product class"
             + " must not become the identity");
@@ -728,7 +719,7 @@ class BootAndCandidateLaneTest {
                 + "}\n",
             "package demo;\npublic class OuterConfig {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a proxy-typed factory bean with an empty-class-name definition"
             + " abstains the producer row — the declaration is unreadable,"
             + " not absent; the runtime product class must not become the"
@@ -757,7 +748,7 @@ class BootAndCandidateLaneTest {
                 + "}\n",
             "package demo;\npublic class OuterHolder {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a proxy-typed factory bean whose recovered HOLDER declares no"
             + " producer method abstains the row — never fabricate the"
             + " runtime product class as the identity and never write the"
@@ -785,7 +776,7 @@ class BootAndCandidateLaneTest {
                 + "  public Maker maker() { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "runner").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "runner").isEmpty(),
         "a lambda class identity abstains — never emit a runtime-address"
             + " spelling as a candidate identity");
     JsonNode makerRow = candidateRow(envelope, "maker");
@@ -815,7 +806,7 @@ class BootAndCandidateLaneTest {
                 + "  public <T extends vendor.Gateway> T gateway() { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a type-variable factory return resolves to no declared class —"
             + " abstain rather than let the runtime product class become"
             + " the identity");
@@ -872,7 +863,7 @@ class BootAndCandidateLaneTest {
                 + "  public Widget gateway(int overload) { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a class overload and a disagreeing interface DEFAULT both feed"
             + " the disagreement check — the producer abstains rather than"
             + " name the wrong type");
@@ -904,7 +895,7 @@ class BootAndCandidateLaneTest {
                 + "  public static Widget gateway() { return null; }\n"
                 + "}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "gateway").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "gateway").isEmpty(),
         "a factory-produced proxy never accepts its HOLDER's"
             + " matching-name method as the producer declaration — the row"
             + " abstains instead of fabricating the holder's return type");
@@ -952,10 +943,10 @@ class BootAndCandidateLaneTest {
                 + "}\n",
             "package demo;\npublic class Sibling {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "widget").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "widget").isEmpty(),
         "a generated runtime product abstains even behind a resolvable"
             + " declared return type");
-    assertEquals(1, candidateRows(envelope, "sibling").size());
+    assertEquals(1, CaptureLaneSupport.candidateRows(envelope, "sibling").size());
   }
 
   @Test
@@ -984,7 +975,7 @@ class BootAndCandidateLaneTest {
         .abstractTemplate("template", "demo.ConcreteService", new String[0])
         .sources("package demo;\npublic class ConcreteService {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "template").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "template").isEmpty(),
         "an abstract definition abstains its candidates row even when the"
             + " predicted type is concrete");
   }
@@ -1045,7 +1036,7 @@ class BootAndCandidateLaneTest {
             "package demo;\npublic interface AccountRepository {}\n",
             "package demo;\npublic class AccountService {}\n")
         .appPackages("demo"));
-    assertTrue(candidateRows(envelope, "prototypeRepository").isEmpty(),
+    assertTrue(CaptureLaneSupport.candidateRows(envelope, "prototypeRepository").isEmpty(),
         "a non-singleton-scoped bean emits no candidates row (declared"
             + " abstention — the instantiation probes are singleton-only)");
     assertEquals(0, envelope.path("resolvedBindings").size(),

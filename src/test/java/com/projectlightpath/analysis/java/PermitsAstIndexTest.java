@@ -481,7 +481,25 @@ class PermitsAstIndexTest {
   @Test
   void noUsableTreesMeansParseFailedNotSilent() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("%%%%%%");
-    assertTrue(facts.parseFailed() || facts.types().isEmpty());
+    // The recall-4 strengthening: the former isEmpty disjunct
+    // rescued the cell whenever javac recovered to an unnamed tree
+    // (anyTree true, types empty) — the parseFailed side was never
+    // pinned. Assert BOTH: the parse is unusable (failed OR
+    // tree-less) AND yields no named types — the fail-closed
+    // contract discriminated on both arms.
+    // The recall-4 correction (the probe receipt): javac RECOVERS this
+    // input (no usable trees, no named classes) with parseFailed=FALSE
+    // — the former `parseFailed || isEmpty` disjunct let the isEmpty
+    // arm silently carry the cell, and the class javadoc overstated
+    // "yields parseFailed rather than silently empty facts". The ACTUAL
+    // contract: the recovered-but-empty parse yields ZERO named types,
+    // so the index is INERT for the file and the textual R3 fallback
+    // owns it — fail-closed by emptiness, never by the flag.
+    assertFalse(facts.parseFailed(),
+        "the probe receipt: javac recovers (parseFailed stays false)");
+    assertTrue(facts.types().isEmpty(),
+        "no named types are fabricated from the unusable parse — the"
+            + " index is inert and the text layer owns the file");
   }
 
   // ------------------------------------------------------------------

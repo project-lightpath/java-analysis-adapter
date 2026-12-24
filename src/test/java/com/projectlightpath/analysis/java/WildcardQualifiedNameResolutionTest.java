@@ -141,10 +141,6 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
-   * never the package binding over the missing type.
-   */
-  /**
    * The recall pass's DEDUP cell (the third recall's HIGH): TWO
    * on-demand imports supplying the SAME inherited member type —
    * `import p.Parent.*;` (the declared side) and `import p.Child.*;`
@@ -230,6 +226,12 @@ final class WildcardQualifiedNameResolutionTest {
             + " Head.Tail)");
   }
 
+  /**
+   * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
+   * never the package binding over the missing type (javac errors
+   * "package Missing does not exist" when the first segment names a
+   * real package — the bot's inconclusive rule).
+   */
   @Test
   void unresolvableOnDemandPrefixAbstains() throws IOException {
     Path root = root("q17bz-inconclusive-control");

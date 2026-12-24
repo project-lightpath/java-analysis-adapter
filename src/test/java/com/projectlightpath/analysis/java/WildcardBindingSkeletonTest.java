@@ -1413,7 +1413,7 @@ final class WildcardBindingSkeletonTest {
     escapedTrustUnDeclinesAtSeam(root, true);
   }
 
-   /**
+  /**
    * The recall-run multi-line-text-block pin (the OCR recall's
    * MEDIUM, the walk-back fix): a legal escape folding to a newline
    * on a LATER line of a multi-line text block inside the row's
@@ -1559,7 +1559,6 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(kindFacts, "demo.Usage#textBlockNewline",
         List.of("/api/d"));
   }
-
 
   /**
    * Cell 6q-n (REWRITTEN by the round-21 B3 fold, thread 5023740787

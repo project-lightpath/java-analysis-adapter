@@ -231,13 +231,19 @@ class AssemblyLaneTest {
         "the control-character-bearing applicationClasses must round-trip");
     assertEquals(quoteSource, context.sourceRoots().get(0).path(),
         "the quote-bearing source root path must round-trip");
-    assertEquals(weirdName,
+    // The recall-4 fix: the former assertEquals(weirdName, ...candidateId())
+    // re-checked the filter predicate after orElseThrow — tautological.
+    // The round-trip's actual content is the ROW'S PRESENCE plus its
+    // shape; assert a different property of the found row.
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "demo.Bean",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> weirdName.equals(candidate.candidateId()))
-            .findFirst().orElseThrow().candidateId(),
-        "a quote/control-bearing bean name round-trips through the"
+            .findFirst().orElseThrow().candidateType(),
+        "the quote/control-bearing bean name round-trips through the"
             + " envelope's raw bytes into the loader — the writer's"
-            + " named escapes and the \\u0007 unicode arm both re-parse");
+            + " named escapes and the \\u0007 unicode arm both re-parse"
+            + " (the row's TYPE carried alongside the id)");
   }
 
   /** H12c: token-bearing paths substitute in a SINGLE pass and

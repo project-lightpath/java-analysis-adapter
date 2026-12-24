@@ -20,19 +20,6 @@ final class JavaSourceText {
   }
 
   /**
-   * The manual ODD-RUN eligible-escape scan (the CPD dedup: the B3
-   * consult's neutralize and PermitsAstIndex's line-terminator fold
-   * carried identical private copies). JLS 3.3 eligibility: an
-   * ODD-length backslash run, then one or more {@code u}s, then four
-   * hex digits. The MANUAL scan, never a regex — a naive pattern
-   * matches even-length runs too and silently inverts the lookalike
-   * class (the 6z receipt). The transform's replacement, when
-   * non-null, REPLACES the whole escape (the six-or-more source
-   * characters); the caller owns length preservation if it needs
-   * offsets to stay valid. A null replacement leaves the run
-   * verbatim.
-   */
-  /**
    * The parse unit name of one raw file name (the recall pass's
    * shared sanitization — PermitsAstIndex's extracts and the B3
    * consult carried divergent rules for the SAME file, so the two
@@ -75,6 +62,19 @@ final class JavaSourceText {
     return true;
   }
 
+  /**
+   * The manual ODD-RUN eligible-escape scan (the CPD dedup: the B3
+   * consult's neutralize and PermitsAstIndex's line-terminator fold
+   * carried identical private copies). JLS 3.3 eligibility: an
+   * ODD-length backslash run, then one or more {@code u}s, then four
+   * hex digits. The MANUAL scan, never a regex — a naive pattern
+   * matches even-length runs too and silently inverts the lookalike
+   * class (the 6z receipt). The transform's replacement, when
+   * non-null, REPLACES the whole escape (the 1 backslash + uCount
+   * u's + 4 hex source characters); the caller owns length
+   * preservation if it needs offsets to stay valid. A null
+   * replacement leaves the run verbatim.
+   */
   static String transformEligibleUnicodeEscapes(
       String source, EligibleEscapeTransform transform) {
     if (source == null) {

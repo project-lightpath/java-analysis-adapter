@@ -133,9 +133,15 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string (a whole compilation unit). Never returns
-   * null; a source javac cannot make usable trees of yields
-   * {@code parseFailed} rather than silently empty facts (the
-   * incomplete-scan-visibility rule).
+   * null. THE RECALL-4 PROBE RECEIPT corrects the former claim
+   * ("yields {@code parseFailed} rather than silently empty facts"):
+   * javac RECOVERS unusable sources to tree-less units with
+   * {@code parseFailed == false}, so the actual fail-closed contract
+   * is EMPTINESS — a recovered-but-empty parse yields zero named
+   * types, the index is INERT for the file, and the textual R3
+   * fallback owns it. {@code parseFailed} marks only the throwing /
+   * failed-parse arm (the incomplete-scan-visibility rule holds
+   * either way: the file is never silently trusted).
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
@@ -507,6 +513,14 @@ final class PermitsAstIndex {
       end = body;
     }
     if (end < 0) {
+      // The recall-4 RECEIPT: this fallback fires only for a
+      // truncated/unterminated declaration (no body brace, no tree
+      // end) — a source javac reports as unterminated, where the
+      // header genuinely cannot terminate. The unbounded end
+      // attributes trailing unit errors to this header, the
+      // fail-closed direction (clause reads turn malformed, never
+      // fabricated); the wrapper shapes never reach here (NOPOS
+      // starts return earlier, and countInside guards start < 0).
       end = maskedSource.length();
     }
     return new Span(start, end);

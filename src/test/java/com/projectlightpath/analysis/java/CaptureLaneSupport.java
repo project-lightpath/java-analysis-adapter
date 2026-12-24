@@ -48,19 +48,11 @@ final class CaptureLaneSupport {
    *  target/test-classes tree (AGENTS #231 stale-fixture lesson). */
   private static final Path STUB_ROOT = Path.of("src/test/resources/capture/stubs");
 
-  /**
-   * The SIX capture-harness sources (AGENTS: every HARNESS-listing
-   * lane must carry ALL SIX — an empty-classpath compile fails any
-   * missing file; the mechanical enforcement). THE SHARED CONSTANT
-   * (the recall-run dedup): five lanes carried this list as private
-   * copies in lockstep — a seventh harness file would have needed
-   * five synchronized edits. One constant, one edit. Read from the
-   * SOURCE tree (the #231 stale-fixture lesson).
-   */
-  // The recall pass's helper dedup (the HARNESS_SOURCES precedent:
-  // one spelling, one edit — the two lanes' private copies had
-  // diverged: AssemblyLaneTest counted matches inline while
-  // FactoryProductLaneTest built a list). Shared envelope navigation.
+  /** The recall pass's helper dedup (one spelling, one edit — the two
+   *  lanes' private copies had diverged: AssemblyLaneTest counted
+   *  matches inline while FactoryProductLaneTest built a list).
+   *  BootAndCandidateLaneTest's own copy is ROUTED through here too
+   *  (the recall-4 sweep), so every lane shares one spelling. */
   static List<com.fasterxml.jackson.databind.JsonNode> candidateRows(
       com.fasterxml.jackson.databind.JsonNode envelope, String id) {
     List<com.fasterxml.jackson.databind.JsonNode> rows = new ArrayList<>();
@@ -95,6 +87,15 @@ final class CaptureLaneSupport {
     return envelope.path("resolvedBindings").get(0);
   }
 
+  /**
+   * The SIX capture-harness sources (AGENTS: every HARNESS-listing
+   * lane must carry ALL SIX — an empty-classpath compile fails any
+   * missing file; the mechanical enforcement). THE SHARED CONSTANT
+   * (the recall-run dedup): five lanes carried this list as private
+   * copies in lockstep — a seventh harness file would have needed
+   * five synchronized edits. One constant, one edit. Read from the
+   * SOURCE tree (the #231 stale-fixture lesson).
+   */
   static final List<Path> HARNESS_SOURCES = List.of(
       Path.of("tools/capture/CaptureMain.java"),
       Path.of("tools/capture/ContainerSurface.java"),
