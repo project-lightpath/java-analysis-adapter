@@ -380,9 +380,23 @@ final class JavacScopeConsult {
     /**
      * The expression's dotted structural form (an identifier or a
      * member-select chain), or null for any other shape (generics,
-     * arrays — degradation to the walk).
+     * arrays — degradation to the walk). FIX_07 (PLAN-354 pre-push
+     * area-chartered fixture pass): TYPE_USE annotations may wrap ANY
+     * subtree of the qualified name — javac models
+     * {@code implements @Tag Outer.Markers} as MEMBER_SELECT whose
+     * QUALIFIER is the AnnotatedTypeTree ({@code (@Tag Outer).Markers}),
+     * not as a top-level AnnotatedTypeTree clause — so the unwrap is
+     * QUALIFIER-RECURSIVE here (the clause-level loop in
+     * {@link #recordClauseBinding} covers the whole-clause-annotated
+     * shape and stays; this one covers the qualifier-annotated shape
+     * the d6 RED receipt showed answering a wrong UNPROVABLE). The
+     * annotation itself is dropped — only the underlying type's
+     * dotted form is the walk's spelling.
      */
     private static String dottedNameOf(Tree tree) {
+      while (tree instanceof AnnotatedTypeTree annotated) {
+        tree = annotated.getUnderlyingType();
+      }
       if (tree instanceof IdentifierTree identifier) {
         return identifier.getName().toString();
       }

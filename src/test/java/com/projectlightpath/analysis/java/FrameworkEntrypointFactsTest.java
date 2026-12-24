@@ -23371,6 +23371,76 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * D6 (PLAN-354 pre-push area-chartered fixture pass, FIX_07): a
+   * TYPE_USE-ANNOTATED qualified superinterface —
+   * {@code implements @Tag Outer.Markers} — is UNWRAPPED STRUCTURALLY
+   * per the consult's own javadoc contract (the k420 receipt: the
+   * match is on the tree structure, never on source text). javac
+   * models the annotated clause as a MEMBER_SELECT whose QUALIFIER is
+   * the AnnotatedTypeTree — {@code (@Tag Outer).Markers} — so the
+   * pre-fix unwrap loop (which fires only when the CLAUSE ITSELF is
+   * an AnnotatedTypeTree) never ran, {@code dottedNameOf} hit the
+   * annotated qualifier and answered null, and the consult returned
+   * EMPTY on a clean compiling unit: a wrong UNPROVABLE where javac
+   * proves the binding (probe receipts, scratch: compact
+   * {@code @Tag Outer.Markers}, spaced {@code @ Tag Outer.Markers},
+   * and a same-file tag spelling ALL answered empty pre-fix, while a
+   * replica pass showed {@code getElement} on the clause resolves
+   * {@code demo.Outer$Markers} with a same-CU elementPath — the fix
+   * is the qualifier-recursive unwrap in {@code dottedNameOf}).
+   * RED pre-fix: Optional.empty.
+   */
+  @Test
+  void d6AnnotatedQualifiedClauseBindsThroughTheConsult() throws IOException {
+    Path root = quarkusRoot("quarkus-k434battery-annotated/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434e { }
+        """);
+    write(root, "demo/Tag434e.java", """
+        package demo;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.TYPE_USE)
+        public @interface Tag434e { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        @ApplicationScoped
+        class Host434e implements @Tag434e Outer.Markers {
+          @Inject Widget434e widget;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        scannerFor(root, "quarkus-k434battery-annotated", 17);
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            all.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the annotated clause COMPILES CLEAN — the consult "
+            + "gate passes, so the empty answer was the UNWRAP defect, "
+            + "never a compiled-state degradation");
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Host434e"),
+            "Outer.Markers"),
+        "the TYPE_USE-annotated qualified clause unwraps structurally "
+            + "— javac proves the binding; the consult must answer it, "
+            + "byte-identical to the walk's answer for the unannotated "
+            + "twin");
+  }
+
+  /**
    * K432 (round 17, thread 5039303628): a member-declared
    * {@code @interface Resource} shadows the canonical single-type
    * import (JLS 6.4.1) — the enrichment's canonical decision was
