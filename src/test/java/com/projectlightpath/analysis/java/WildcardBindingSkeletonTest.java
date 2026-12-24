@@ -1231,6 +1231,114 @@ final class WildcardBindingSkeletonTest {
    * Cell 6q-b (RED, the R17-6 first-char boundary): the escape at
    * the VALUE's first character — same decline.
    */
+  /**
+   * The round-23 parity cell (the bot's 5028899039 follow-up): a
+   * LITERAL backslash followed by the text u0041 ("\\u0041" — an
+   * escaped backslash, legal Java, NO Unicode escape) must MINT on
+   * the wildcard-bound ladder — the in-literal matcher formerly
+   * matched it unfiltered and declined the row.
+   */
+  /**
+   * The round-23 named-argument cell (the bot's 5043574301): a nested
+   * annotation head through a NAMED argument —
+   * {@code @Wrap(value = @N\u0065sted("/y"))} — folds to Nested while
+   * the neutralized view reads Nxsted; the recall-8 render handled
+   * only the positional case (it mirrored the review's suggestion;
+   * the round-23 probe derives the full grammar: AssignmentTree wraps
+   * named values, NewArrayTree wraps arrays). Same arity, different
+   * nested head — a STRUCTURAL disagreement that must DECLINE with
+   * the marker.
+   */
+  @Test
+  void namedArgumentNestedHeadDisagreementDeclines() throws IOException {
+    Path root = root("named-arg-nested-head");
+    write(root, "demo/Nested.java",
+        "package demo;\n"
+            + "public @interface Nested {\n"
+            + "  String value();\n"
+            + "}\n");
+    write(root, "demo/Wrap.java",
+        "package demo;\n"
+            + "public @interface Wrap {\n"
+            + "  Nested value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/x\") @GET"
+            + " @Wrap(value = @N\\u0065sted(\"/y\"))"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertNotEquals("", routeAbstentionCode(facts, CALLEE),
+        "the named-argument nested head flips between the views — the"
+            + " structural disagreement declines the row (pre-fix: the"
+            + " render skipped AssignmentTree and both signatures were"
+            + " identical)");
+  }
+
+  /**
+   * The round-23 6q-i control: an escape in the nested annotation's
+   * VALUE only — the folded and raw heads both read Nested, the
+   * values differ — the row MINTS (values stay excluded from the
+   * structural signature; the explicit-import row keeps the in-literal
+   * second view out of scope per the A7 guard — the wildcard-bound
+   * variant declines there instead, 6q-f).
+   */
+  @Test
+  void namedArgumentNestedValueEscapeMints() throws IOException {
+    Path root = root("named-arg-nested-value");
+    write(root, "demo/Nested.java",
+        "package demo;\n"
+            + "public @interface Nested {\n"
+            + "  String value();\n"
+            + "}\n");
+    write(root, "demo/Wrap.java",
+        "package demo;\n"
+            + "public @interface Wrap {\n"
+            + "  Nested value();\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/x\") @GET"
+            + " @Wrap(value = @Nested(\"/y\\u0040z\"))"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/x"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the nested VALUE escape is value-not-structure — the row"
+            + " mints with no marker (6q-i)");
+  }
+
+  @Test
+  void inLiteralEscapedBackslashNeverDeclines() throws IOException {
+    Path root = root("in-literal-escaped-backslash");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/a\\\\u0041b\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The raw-value residual (the recall-11 /api/a\\u0040b twin): the
+    // adapter mints the RAW argument text (both backslashes); javac
+    // folds the escaped backslash and deploys /api/a\\u0041b with one
+    // — the value-folding gap is the registered textual-channel
+    // residual. The cell pins the MINT (the decline is gone), not the
+    // folded value.
+    assertRoutePaths(facts, CALLEE, List.of("/api/a\\\\u0041b"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an escaped backslash is not an escape — the row mints with"
+            + " no marker (pre-fix: the unfiltered matcher declined it)");
+  }
+
   @Test
   void inLiteralEscapeAtValueFirstCharDeclines() throws IOException {
     Path root = root("escaped-value-first-char");
@@ -1557,7 +1665,43 @@ final class WildcardBindingSkeletonTest {
         List.of("/api/a"));
     assertRoutePaths(kindFacts, "demo.Usage#charQuote",
         List.of("/api/b"));
-    // The recall-run fix, both halves: (i) the former `!= null`
+    // The round-23 in-row kind cells (the bot's 5028899026 coverage
+    // claim verified CORRECT — the legal escapes lived only in fields,
+    // so no row exercised the per-kind terminator legality in its own
+    // block): the string+apostrophe and text-block+newline shapes now
+    // ride their OWN rows' annotation values. The CHAR kind is
+    // receipted unreachable through the row channel (a char literal
+    // cannot be an annotation value) — the c1 field covers it under
+    // the block-scoped sentinel's exclusion, and the terminator's
+    // char-arm legality is pinned by the charQuote control's mint.
+        // The round-23 in-row kind cell (the bot's 5028899026 coverage
+    // claim verified CORRECT — the legal escapes lived only in fields,
+    // so no row exercised the per-kind terminator legality in its own
+    // block): the STRING+apostrophe shape now rides its OWN row's
+    // annotation value. TWO STRUCTURAL RECEIPTS (the round-23 probes):
+    // the CHAR kind cannot be an annotation value (unreachable through
+    // the row channel; the c1 field covers it under the sentinel
+    // exclusion, the charQuote control pins the mint), and the
+    // TEXT-BLOCK kind is channel-unreachable too — a plain text-block
+    // route value (no escape at all) mints NO route, probed — so the
+    // s3 field's coverage under the sentinel exclusion is the kind's
+    // only surface, receipted.
+    write(kindRoot, "demo/Usage2.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage2 {\n"
+            + "  @Path(\"/a\\u0027b\") @GET"
+            + " public String stringAposInRow(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts kindFacts2 = quarkusRoutes(temp, kindRoot);
+    assertRoutePaths(kindFacts2, "demo.Usage2#stringAposInRow",
+        List.of("/api/a\\u0027b"));
+    assertEquals("", routeAbstentionCode(kindFacts2, "demo.Usage2#stringAposInRow"),
+        "a folded apostrophe in a STRING annotation value is legal — the"
+            + " row mints with no marker (the per-kind terminator)");
+
+// The recall-run fix, both halves: (i) the former `!= null`
     // disjunct was tautological (routeAbstentionCode returns "" —
     // never null), so the cell pinned nothing; (ii) the probe showed
     // the FIELD-escape fixture never gated this row (the block-scoped

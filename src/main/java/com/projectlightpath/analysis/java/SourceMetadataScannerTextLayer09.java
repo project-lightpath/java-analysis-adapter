@@ -197,7 +197,10 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // carries — an ODD run of preceding backslashes means the match's
     // own backslash is escaped (`\\u0041` in a comment is an escaped
     // backslash plus the characters u0041, legal Java, NO escape) —
-    // the two sites share the helper so the check cannot drift.
+    // the block-level and terminator sites share the helper so the
+    // check cannot drift; the in-literal matcher (:417) gained the
+    // same parity check at round-23 — the former "two sites" claim
+    // silently excluded it and the drift the claim forbade was live.
     // The mask is LENGTH-PRESERVING and comments stay VISIBLE in both
     // views, so the parity check reads the raw block at the masked
     // match's position directly.
@@ -415,8 +418,20 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * over legal shapes, owner-overridable to DECODE.
    */
   static boolean containsUnicodeEscapeInLiteral(String arguments) {
-    return UNICODE_ESCAPE.matcher(arguments == null ? "" : arguments)
-        .find();
+    // The round-23 parity fix: the bare find() matched PARITY-
+    // DISQUALIFIED spellings too — a literal backslash followed by
+    // the text u0041 ("\\u0041") is legal Java with NO escape, yet
+    // matched and declined the row. The same isEscapedBackslashRun
+    // eligibility check the block-level (:220) and terminator (:310)
+    // matchers apply.
+    String text = arguments == null ? "" : arguments;
+    java.util.regex.Matcher inLiteral = UNICODE_ESCAPE.matcher(text);
+    while (inLiteral.find()) {
+      if (!isEscapedBackslashRun(text, inLiteral.start())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Returns the outermost generic argument text from one declared type. */

@@ -300,6 +300,27 @@ final class UnicodeEscapeStructureConsult {
    * error-carrying parse produces error-sentinel annotation trees —
    * never promoted into the signature.
    */
+  /**
+   * The nested-annotation collector (the round-23 tree-grammar
+   * receipt): descends AssignmentTree values and NewArrayTree
+   * initializers, rendering every AnnotationTree found through the
+   * same structural signature — but never the assignment NAME or any
+   * non-annotation expression (the 6q-i value-exclusion holds).
+   */
+  private static void renderNested(
+      com.sun.source.tree.ExpressionTree expression, StringBuilder out) {
+    if (expression instanceof AnnotationTree nested) {
+      render(List.of(nested), out);
+    } else if (expression instanceof com.sun.source.tree.AssignmentTree named) {
+      renderNested(named.getExpression(), out);
+    } else if (expression instanceof com.sun.source.tree.NewArrayTree array) {
+      for (com.sun.source.tree.ExpressionTree initializer
+          : array.getInitializers()) {
+        renderNested(initializer, out);
+      }
+    }
+  }
+
   private static void render(
       Iterable<? extends AnnotationTree> annotations, StringBuilder out) {
     for (AnnotationTree a : annotations) {
@@ -308,18 +329,20 @@ final class UnicodeEscapeStructureConsult {
         continue;
       }
       out.append('@').append(type).append('(');
-      // The recall-8 nested-head fix (the OCR's MEDIUM): a nested
-      // annotation's TYPE is structure, not value — a raw-vs-folded
-      // disagreement confined to a NESTED head (@Wrap(@Path(...)) vs
-      // @Wrap(@Other(...)), same arity) produced identical signatures
-      // and un-declined a genuine structural disagreement (the 6r/6s
-      // wrapper family the class javadoc claims to catch). Values
-      // stay excluded (cell 6q-i); only nested annotation TREES
-      // recurse.
+      // The recall-8/23 nested-head fix: a nested annotation's TYPE
+      // is structure, not value — a raw-vs-folded disagreement
+      // confined to a NESTED head produced identical signatures and
+      // un-declined a genuine structural disagreement. The round-23
+      // probe (the tree-shape receipt) derives the FULL grammar: a
+      // nested annotation arrives as AnnotationTree (positional),
+      // AssignmentTree.getExpression() (named), or inside
+      // NewArrayTree.getInitializers() (bare or named arrays) — the
+      // recall-8 form handled only the positional case (it mirrored
+      // the review's own suggestion; a suggestion is one case, never
+      // the matrix). Values stay excluded (6q-i): only annotation
+      // TREES recurse, and the argument NAME never renders.
       for (com.sun.source.tree.ExpressionTree arg : a.getArguments()) {
-        if (arg instanceof AnnotationTree nested) {
-          render(List.of(nested), out);
-        }
+        renderNested(arg, out);
       }
       out.append(a.getArguments().size()).append(')');
     }
