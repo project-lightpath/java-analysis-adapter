@@ -288,16 +288,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ceffcd9816f6bdc986dce8349428e85e0e90f702ed9b16f8c47c0f9fa39ce968",
-        "rationale": "Recall-9 fixes: WildcardBindingUniverse|-|GodClass \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "dd48516e33472280e6bbef9b69f85a606ecda5ad98a3ea3b2a8bb9feb7b87a65",
-        "rationale": "Recall-9 fixes: WildcardBindingUniverse|-|CyclomaticComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
         "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) \u2014 the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
       },
