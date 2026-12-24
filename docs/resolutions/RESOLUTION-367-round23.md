@@ -62,3 +62,34 @@ suites, lint 0/0 at every hop)
 4. The census per-section budgets (the S2b scorecard's bounding RCA —
    the tuple census needs caller-site tuples and §3 a
    caller-set-proportional budget).
+
+## Round 24 (c6349b7a..51250ffe) — the five bot findings + the A/B cycle
+
+All five dispositioned under the in-loop scope rule (RCA first,
+surgical, new logic last): four FIXED-minimal (the fixture plant, the
+inline duplicate-supertype dedup, the one-line type-variable gate
+reusing T4's predicate, the contained neutralize fix), one
+RECEIPTED-and-registered (the wildcard-present flag — the new-
+machinery shape, issue filed). Eight new cells, all RED-verified where
+the discipline applies. The neutralize deviation receipt: the
+suggested two-char replacement double-counts the source's trailing n;
+the empirically correct form is ONE backslash (probed across the
+full interaction matrix r24-5a-f; fail-closed holds via the folded
+view's own errors).
+
+The two NPE HIGHs from the A/B validation run: NOT REPRODUCED — the
+probes (harness sources compiled --release 8, driven reflectively)
+show the recall-8 fallback's != null short-circuit already guarantees
+a non-null Boolean at the fallback's own point. The A/B findings were
+stale against the actual code; the incidental NoSuchMethodException
+observation (a stub factory lacking getType entirely) is noted in the
+batch report — a crash outside the container contract, not the
+finding class.
+
+The A/B receipt itself: 0/5 read-based on the round-24 findings (the
+ceiling quadruple-receipted; the amendments' home is the execution
+pass — recorded in the rules repo's README at d78d393).
+
+Registered follow-ups: the wildcard-present flag on SupertypeEntry
+(issue filed), the declaration-identity duplicate-supertype family
+(issue filed).
