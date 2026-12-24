@@ -908,6 +908,48 @@ no-occurrence-on-error-file pin); DD-001 roadmap row 2 PARTIALLY LANDED
 (the always-run shadowing conjuncts' mirror-primary counterparts remain
 textual by receipt).
 
+### 5.7 Rev 14 (2026-12-24) — the CodeRabbit round-1 fix round + the remote verification
+
+**The round:** all 14 registered findings (8 CodeRabbit threads + 3
+first-validation escape-class + 3 composed-package) verified against the
+tree, none refuted wholesale, fixed RED-first across FIX_09-FIX_14
+(8f79c9bf..141e75c9) + FIX_15 (the OCR pass over the round diff: 8 more,
+incl. one real escaped-`@` gap in the A1 fix itself — m1g). Design
+decisions receipted in-commit: the JLS 3.3 decoder at 12 import-matching
+sites (the bot's translate option; the escape fail-close kept as the
+degradation backstop); the header-bounded name search (a body call can
+never be selected); the file-local seam for the tier-2 root-shadow
+sibling; the nested-type-body containment test. Pushed at **b8e0d6b9**
+(2f4d0789..b8e0d6b9, 8 commits). All 8 bot threads answered with
+disposition + probe receipt + hashes, paced 70s; zero threads resolved.
+
+**Gates, twice-verified:** local serial sequence EXIT 0 across all six
+lanes at the pushed HEAD; REMOTE verification on helios08 (40-core
+Fedora, pinned JDKs 17.0.21.1/25.0.5.1 + Maven 3.9.11 bootstrapped,
+Trivy 0.72.0 installed) — six for six, identical verdicts (adapter-test
+3,346/0 in 6:04; lint, coverage floor, java25-e2e, supply-chain,
+license all EXIT 0). Two independent environments, no lane-portability
+divergence.
+
+**The standing-layer conclusion (jointly receipted with the T-6
+session):** the 90% preemption bar is unreachable by any tested
+read-based configuration (triple-receipted: 0/8 twice controlled, the
+pointer-ignored run, the bounded-out census misses); the composed
+package (census + recipes, execution harness) catches sibling-gap and
+escape-class defects the converged loop misses, with residual gaps in
+tool bounding (the per-section census budgets — T-6's backlog) and
+consequence-reading. The execution pass joins the loop as a STANDING
+LAYER, recorded in the rules-repo README and the methodology skill.
+The rules consolidation: nine rules on origin/main (594532f), this
+session's canonical-form delta as rules[8], EXTEND references
+re-anchored; the enumeration script (enumerate-context.py, the
+computed-cap fix 8e7748a) in the rules repo lineage.
+
+**Round status:** bot re-review armed on the pushed HEAD; the loop
+continues per the standing discipline (round-count watch armed). The
+owner-facing follow-ups stand as documented (WBU site-3, the
+bandMethodParamsShadow residual, the #355/#356 inheritance notes).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
