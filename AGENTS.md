@@ -146,17 +146,6 @@ JLS and test every cell plus pairwise interactions:
   declaration-to-block-end, fields span the type body, catch parameters span
   the catch block only, resources span the try block, for-each variables span
   the for statement, lambda parameters span the lambda body ONLY.
-- UPSTREAM INPUT AUDITS (PR #370 rounds 1-16, the k424 lesson): a sweep
-  over a changed predicate/guard covers BOTH directions — every sibling
-  CONSUMER and every PRODUCER of its inputs (extraction layers,
-  resolvers, renderers). The producer side is probed END-TO-END: can
-  the input shapes the predicate assumes actually occur? A guard whose
-  safety rests on an upstream blindness (the constructor-shape guard
-  was receipted as reachable for `$`-names for 16 rounds because no
-  sweep probed the `\w+` method extraction upstream) is NOT verified —
-  the blindness itself is a finding (the "incomplete scans must be
-  visible" class), and the coupling must be receipted AT THE GUARD SITE
-  so it survives the blindness's eventual fix.
 
 ## Boundary conditions
 Any substring/indexOf/length arithmetic on names or paths must be probed
