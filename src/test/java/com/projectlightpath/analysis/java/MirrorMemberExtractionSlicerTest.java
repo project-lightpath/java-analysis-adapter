@@ -1,0 +1,207 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * FIX batch M1 (PLAN-354 §5.5, the MirrorMemberExtraction slicer
+ * defects): the {@code closeParen} unbalanced-sentinel conflation and
+ * the merge anchor-overlap drop, pinned at the
+ * {@code MirrorMemberExtraction.methods} seam (the W4 mint-path table;
+ * package-private — the c-cell harness precedent). Cells are RED-first
+ * per the standing loop (pre-fix receipts in the FIX_01 commit
+ * message).
+ *
+ * <p>Boundary probes receipted alongside (scratch, deleted): the
+ * {@code charAt(-1)} sentinel shapes — a member whose name token ends
+ * its span — are UNREACHABLE through javac-provided positions (both
+ * EOF-truncation variants probed: javac assigns the recovered member
+ * a {@code null} position, caught by the existing null guard); the
+ * one-char boundary guards in {@code declarationNameStart} /
+ * {@code skipAnnotation} are defensive hardening, not a
+ * reachable-crash fix.
+ *
+ * <p>Lane wiring (M7): the fixtures are plain Java and run at
+ * javaRelease 17 so the mirror drives in EVERY lane (the pinned JDK
+ * 17 coverage lane included — no release clamp).
+ */
+final class MirrorMemberExtractionSlicerTest {
+  @TempDir
+  Path temp;
+
+  private static void write(Path root, String relative, String source)
+      throws IOException {
+    Path path = root.resolve(relative);
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, source);
+  }
+
+  private SourceMetadataScanner scannerFor(Path root, String fixtureId) {
+    return new SourceMetadataScanner(AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId(fixtureId)
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build());
+  }
+
+  /**
+   * M1-A (the closeParen sentinel): a COMPILED_ERRORS member with an
+   * UNBALANCED parameter list must produce NO mirror-sliced row —
+   * never a {@code parameters} string sliced out of the member BODY.
+   * Pre-fix (RED receipt): the unbalanced sentinel ({@code end})
+   * minus one landed INSIDE the body, the one-char guard was absent,
+   * and the merged table carried the garbage mirror row
+   * ({@code parameters=[int x { foo(a, b]}, {@code end} =
+   * the mirror endOffset). Post-fix the mirror row is DROPPED
+   * (decline direction) and the textual degradation row for the
+   * member survives the merge — the merged row IS the textual row
+   * (parameters included, whatever the textual regex itself
+   * produces: the pre-existing textual truncation is out of scope
+   * here, only the mirror's own slicing is). The member is the FIRST
+   * in its class so its textual anchor is the class-body brace — the
+   * merge is NOT load-bearing and the cell isolates the sentinel
+   * guard (probe-verified shape: the body's {@code foo(a, b);} call
+   * gives the textual regex a closing paren so its row exists
+   * without swallowing the successor).
+   */
+  @Test
+  void m1aUnbalancedParameterListProducesNoMirrorSlicedRow()
+      throws IOException {
+    Path root = temp.resolve("m1a/src/main/java");
+    write(root, "demo/HostM1a.java", """
+        package demo;
+        public class HostM1a {
+          public void broken(int x {
+            foo(a, b);
+          }
+          public void genuine(int ok) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1a");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1a").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the unbalanced parameter list is a compile error "
+            + "(the member is recovered with a position — the P0 "
+            + "analyze()-recovers receipt)");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    List<SourceMetadataScannerState.MethodInfo> textual =
+        SourceMetadataScannerTextLayer13.methods(file);
+    // broken is the FIRST member: its textual anchor is the class
+    // body's opening brace (never inside a mirror member span), so
+    // this cell isolates the closeParen sentinel — the merge is not
+    // load-bearing here.
+    SourceMetadataScannerState.MethodInfo expected =
+        textual.stream().filter(row -> row.name().equals("broken"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo actual =
+        merged.stream().filter(row -> row.name().equals("broken"))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "the degraded member's TEXTUAL row must survive; "
+                    + "merged: " + merged));
+    assertEquals(expected.parameters(), actual.parameters(),
+        "the surviving row is the TEXTUAL degradation row, never a "
+            + "mirror body-sliced parameters string (pre-fix RED "
+            + "receipt: parameters=[int x { foo(a, b] at the mirror "
+            + "endOffset — the member body sliced into the parameter "
+            + "window)");
+    assertEquals(expected.start(), actual.start(),
+        "the surviving row keeps the textual anchor semantics");
+    assertEquals(expected.end(), actual.end(),
+        "the surviving row ends at the textual regex's header end "
+            + "(the mirror endOffset divergence is receipted on the "
+            + "class javadoc)");
+  }
+
+  /**
+   * M1-B (the merge anchor overlap): a member that mirror-degrades
+   * (slicing failure — no mirror row) while a SIBLING has a mirror
+   * row must keep its TEXTUAL row. The degraded member's textual
+   * anchor is its PREDECESSOR's closing brace — a char INSIDE the
+   * predecessor's mirror span; the pre-fix overlap test compared the
+   * row's ANCHOR and dropped the row (the degradation table lost a
+   * row the textual layer had — RED receipt: with only the closeParen
+   * fix staged the merged table held NO row for {@code broken} at
+   * all, the cell failing at the survival assert). The fix compares
+   * the row's OWN span ({@code start + 1}), never the anchor.
+   * Controls: both siblings keep their MIRROR rows (their textual
+   * rows are the ones the merge correctly covers). Probe-verified
+   * shape: the body's {@code foo(a, b);} call gives the textual
+   * regex a closing paren INSIDE the degraded member's own body, so
+   * the textual row neither swallows the successor nor overlaps any
+   * mirror span — the anchor overlap with {@code named} is the ONLY
+   * coverage (the pre-fix drop, the post-fix survival, both probed).
+   */
+  @Test
+  void m1bDegradedMembersTextualRowSurvivesTheAnchorOverlap()
+      throws IOException {
+    Path root = temp.resolve("m1b/src/main/java");
+    write(root, "demo/HostM1b.java", """
+        package demo;
+        public class HostM1b {
+          public void named(int ok) { }
+          public void broken(int x {
+            foo(a, b);
+          }
+          public void genuine(int ok) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1b");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1b").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the unbalanced parameter list is a compile error");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    List<SourceMetadataScannerState.MethodInfo> textual =
+        SourceMetadataScannerTextLayer13.methods(file);
+    // broken sits AFTER a mirror-rowed sibling: its textual anchor is
+    // named's closing brace — a char INSIDE named's mirror span. This
+    // is the load-bearing anchor-overlap shape (the pre-fix test
+    // compared the row's anchor and dropped the row once the
+    // closeParen fix removes broken's own mirror row).
+    SourceMetadataScannerState.MethodInfo expectedBroken =
+        textual.stream().filter(row -> row.name().equals("broken"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo actualBroken =
+        merged.stream().filter(row -> row.name().equals("broken"))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "the degraded member's TEXTUAL row must SURVIVE the "
+                    + "merge (the anchor is the predecessor's closing "
+                    + "brace, inside the predecessor's mirror span — "
+                    + "the row's own span is not); merged: " + merged));
+    assertEquals(expectedBroken.parameters(), actualBroken.parameters(),
+        "the surviving degraded row is the textual degradation row");
+    assertEquals(3, merged.size(),
+        "named (mirror) + broken (textual degradation) + genuine "
+            + "(mirror, its own textual row correctly covered); "
+            + "merged: " + merged);
+  }
+}

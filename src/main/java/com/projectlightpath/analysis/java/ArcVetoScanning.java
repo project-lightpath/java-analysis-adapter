@@ -175,6 +175,15 @@ final class ArcVetoScanning {
     // pins the predicate-level arm; the e2e arm rides S3a (#356).
     if (MintArbitration.mirrorCompiledStateOf(scanner, file)
         == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      // FIX batch M8 (the no-occurrence note, for #356's plan to
+      // inherit): this arm sits BEFORE any occurrence check, so a
+      // COMPILED_ERRORS file with NO @VetoedProducer occurrence AT
+      // ALSO vetoes (over-veto — the safe direction: an armed veto
+      // abstains evidence, never fabricates a DEFINITE). #356 wires
+      // this predicate's consumer (producerEvidenceOwners); if that
+      // consumer short-circuits on no-occurrence FIRST, the veto must
+      // keep the short-circuit AHEAD of this consult or every
+      // producer on an error file loses its bean evidence wholesale.
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(

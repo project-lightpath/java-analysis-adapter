@@ -251,8 +251,6 @@ public final class JavaAnalysisAdapter {
         JavacCompileErrorDegradation.files(context));
   }
 
-
-
   /** Abstains open-world dynamic evidence and attaches identities for eligible targets. */
   private static List<SemanticCallFacts.Fact> attachExactProviderIdentities(
       List<SemanticCallFacts.Fact> frameworkFacts,

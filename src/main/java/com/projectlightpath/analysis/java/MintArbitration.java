@@ -18,9 +18,11 @@ import java.util.Map;
  * (mint-site arbiter core + marker wiring). Two of its consumers are
  * NOT yet in this tree: the member gate's producer-evidence arm
  * ({@code memberGatewayAllows} D2/D3 — rides S3a, #356) and the
- * eligibility gate's jakarta consult (rides a later phase of S2b,
- * #354). QualifiedCanonicalResolution and the {@code @VetoedProducer}
- * veto consult (ArcVetoScanning) landed with S2b Phase A (#354) — the
+ * eligibility gate's jakarta consult (rides S3b, #355 — with
+ * {@code arcConstructorEligible}; FIX batch M3 reconciles this hunk
+ * with the two sibling hunks below). QualifiedCanonicalResolution and
+ * the {@code @VetoedProducer} veto consult (ArcVetoScanning) landed
+ * with S2b Phase A (#354) — the
  * veto's consumer is itself S3a-interim-dead (receipted in its
  * javadoc). The interim deadness of the D3 supplier is receipted in
  * its javadoc below (the {@code explicitCdiProducerImport} precedent).

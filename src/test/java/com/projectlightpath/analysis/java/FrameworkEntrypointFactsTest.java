@@ -11253,6 +11253,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k143WildcardImportProducerEmitsTopLevelNamesakeDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k143/src/main/java");
+    writeCdiProducerStubs(root);
     write(root, "demo/WildProd143.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -11891,6 +11892,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k143bSpacedWildcardImportArmsTheNamesakeGuard() throws IOException {
     Path root = quarkusRoot("quarkus-k143b/src/main/java");
+    writeCdiProducerStubs(root);
     // #246 §CR2 Q4 (CR 4898901362): the namesake fixture moves to its
     // own package, mirroring the P6 fix for k143 — a package-private
     // top-level @interface Produces in the SAME package also shadowed
@@ -12670,16 +12672,27 @@ final class FrameworkEntrypointFactsTest {
     // NOT count CU-wide, the wildcard binds jakarta's Produces, and
     // the real producer resolves.
     Path wildcardRoot = quarkusRoot("quarkus-k162-wildcard/src/main/java");
+    writeCdiProducerStubs(wildcardRoot);
     write(wildcardRoot, "Widget163.java", """
         public class Widget163 { }
         """);
+    // FIX batch M2 (the GREEN_02 pre-sanction discipline, producer-side;
+    // probe-receipted): the stubs turn the dependency gap CLEAN, and the
+    // anon-contained namesake becomes the CLASS spelling its
+    // explicit-import twin (Namespace162) already uses — an @interface
+    // declaration inside an anonymous body is ILLEGAL Java
+    // ([compiler.err.annotation.decl.not.allowed.here], probed), so the
+    // pre-M2 cell only passed as a TEXTUAL admit on a non-compiling
+    // file; the class spelling exercises the IDENTICAL anon-exclusion
+    // boundary in legal Java, keeping the cell flag-on with mirror
+    // authority (the assertion is unchanged).
     write(wildcardRoot, "NamespaceWildcard163.java", """
         import jakarta.enterprise.inject.*;
-        @Produces
+        \u0040Produces
         Widget163 wildcardMake() { return null; }
         void main() { }
         Object holder = new Object() {
-          @interface Produces { }
+          class Produces { }
         };
         """);
     write(wildcardRoot, "WildcardConsumer163.java", """
@@ -13226,12 +13239,17 @@ final class FrameworkEntrypointFactsTest {
    * k433 precedent), and the GREEN consult builds its own javac pass.
    */
   private SourceMetadataScanner scannerFor(Path root, String fixtureId) {
+    return scannerFor(root, fixtureId, 21);
+  }
+
+  /** FIX batch M7: the release-parameterized form (see the 4-arg overload). */
+  private SourceMetadataScanner scannerFor(Path root, String fixtureId, int release) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
         .id("quarkus-production")
         .fixtureId(fixtureId)
-        .javaRelease(21)
+        .javaRelease(release)
         .repositoryRoot(temp)
         .applicationClasses(temp.resolve("classes"))
         .selectedProfile("production")
@@ -18210,6 +18228,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
     Path root = quarkusRoot("quarkus-k198/src/main/java");
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget198.java", """
         package demo;
         public class Widget198 { }
@@ -18286,6 +18305,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k201SpacedWildcardProducerAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k201/src/main/java");
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget201.java", """
         package demo;
         public class Widget201 { }
@@ -19160,16 +19180,20 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
     Path root = quarkusRoot("quarkus-k204/src/main/java");
-    // GREEN_02 (the R9 pre-sanction): the jakarta stubs turn the
-    // dependency gap clean; Host204's ignorable-tailed import names
-    // package jakarta.inject\u200C (a legal JLS 3.8 spelling — U+200C
-    // is an ignorable control character), so THAT package gets its
-    // own stub or the wildcard import is a compile error.
+    // FIX batch M4 (probe-receipted, scratch run 2026-12-24): the
+    // former jakarta/inject\u200C stub is REMOVED — javac strips
+    // U+200C (JLS 3.3) before lexing, so Host204's
+    // `import jakarta.inject\u200C.*;` resolves against the PLAIN
+    // jakarta/inject stub writeJakartaStubs already provides (probed:
+    // Host204 compiles CLEAN with codes=[] either way, the admit
+    // stands). The extra stub was redundant AND harmful: after the
+    // strip its package declaration `package jakarta.inject\u200C;`
+    // denoted the SAME package as the plain stub, and its file
+    // carried [compiler.err.duplicate.class] (probed) — an un-receipted
+    // COMPILED_ERRORS row in every scan using this fixture, and a
+    // degradation-row source (the Phase-B channel) with no bearing on
+    // the cell's arm.
     writeJakartaStubs(root);
-    write(root, "jakarta/inject\u200C/Inject.java", """
-        package jakarta.inject\u200C;
-        public \u0040interface Inject { }
-        """);
     write(root, "demo/Widget204.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20357,15 +20381,22 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K378 (CodeRabbit round 1, thread 500151624689): a NON-STATIC
-   * inherited member class binds nothing through a single-static
-   * import — {@code import static x.Holder378.Inject;} with
-   * {@code public class Inject {}} inherited from x.Parent378 (a
-   * member CLASS, not static) fails to import from demo (javac binds
-   * no member type), so the wildcard-bound {@code @Inject} ADMITS.
-   * The round-1 name-set consult vetoed it (a false decline on a
-   * compiling-or-not file); the declaration-level recheck
-   * (staticImportableMemberType) restores the admit. The inherited
-   * ANNOTATION-type veto (implicitly static) stays pinned by k349.
+   * inherited member class is not importable through a single-static
+   * import — the round-1 name-set consult vetoed the wildcard admit
+   * (a false decline on a compiling-or-not file) and the
+   * declaration-level recheck (staticImportableMemberType) restored
+   * it. SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02 field
+   * surgery): {@code Holder378} also declares {@code public static
+   * final int Inject = 1}, so {@code import static
+   * x.Holder378.Inject;} now RESOLVES to that FIELD — the pre-surgery
+   * prose said the import "fails to import from demo"; with the field
+   * present the import succeeds as a FIELD-form import, which binds
+   * no member type and never shadows the on-demand annotation binding
+   * (JLS 6.5.2 — the injection mint's own field-vs-type lane, pinned
+   * by k350). The asserted ADMIT is unchanged: the non-static
+   * inherited member class still binds nothing, and the field form is
+   * not a shadow. The inherited ANNOTATION-type veto (implicitly
+   * static) stays pinned by k349.
    */
   @Test
   void k378NonStaticInheritedMemberTypeDoesNotBindTheStaticImport() throws IOException {
@@ -20415,11 +20446,18 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K379 (CodeRabbit round 1, thread 500151624689): a PROTECTED
    * inherited member type inaccessible across packages binds nothing
-   * through a single-static import — {@code protected @interface
+   * through a single-static import — the protected {@code @interface
    * Inject} inside x.Parent379 is inherited into x.Holder379 but NOT
-   * accessible from demo.Host379's unit, so the import fails and the
-   * wildcard-bound {@code @Inject} ADMITS. Public inherited
-   * annotation types keep vetoing (k349).
+   * accessible from demo.Host379's unit. SHAPE-SHIFT DISCLOSURE (FIX
+   * batch M5, the GREEN_02 field surgery): {@code Holder379} also
+   * declares {@code public static final int Inject = 1}, so the
+   * static import now RESOLVES to that FIELD — the pre-surgery prose
+   * said "the import fails"; with the field present it succeeds as a
+   * FIELD-form import (JLS 6.5.2), which is not a shadow, so the
+   * asserted ADMIT is unchanged. The inaccessibility of the protected
+   * inherited member type is still the cell's own arm (no type form
+   * ever binds through the import). Public inherited annotation types
+   * keep vetoing (k349).
    */
   @Test
   void k379ProtectedInheritedMemberTypeInaccessibleCrossPackageDoesNotBind() throws IOException {
@@ -20511,10 +20549,17 @@ final class FrameworkEntrypointFactsTest {
    * member type of the simple name HIDES the inherited one (JLS 8.1)
    * — a non-static own {@code class Inject} inside
    * {@code x.Holder381} hides {@code Parent381}'s public
-   * {@code @interface Inject}, so {@code import static
-   * x.Holder381.Inject;} binds the holder's own (non-static,
-   * unimportable) member and shadows nothing. The inherited arm must
-   * not be consulted past an own declaration.
+   * {@code @interface Inject}, and the single-static import can never
+   * bind the hidden type form. SHAPE-SHIFT DISCLOSURE (FIX batch M5,
+   * the GREEN_02 field surgery): {@code Holder381} also declares
+   * {@code public static final int Inject = 1}, so {@code import
+   * static x.Holder381.Inject;} now RESOLVES to that FIELD — the
+   * pre-surgery prose said the import "binds the holder's own
+   * (non-static, unimportable) member and shadows nothing"; with the
+   * field present the import binds the FIELD (a non-shadowing form,
+   * JLS 6.5.2 — the k350 field-vs-type lane), so the asserted ADMIT
+   * is unchanged. The inherited arm must not be consulted past an
+   * own declaration.
    */
   @Test
   void k381OwnMemberTypeHidesTheInheritedNamesake() throws IOException {
@@ -22100,9 +22145,16 @@ final class FrameworkEntrypointFactsTest {
    * DEFINITE; javac-probed P1b: the shape compiles with the
    * inherited type winning the binding, no ambiguity error). The
    * holder resolves, has no own {@code Inject} member, and INHERITS
-   * the interface-owned member type (implicitly public static,
-   * JLS §9) — DECLINE. Control: a member-free nested superclass
-   * keeps the unshadowed admit.
+   * the interface-owned member type (implicitly public static, JLS
+   * §9) — DECLINE. SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02
+   * field surgery): the control holder {@code HolderInert} ALSO
+   * declares {@code public static final int Inject = 1}, so
+   * Host411b's static import now RESOLVES to that FIELD — the
+   * pre-surgery prose called the control a "member-free nested
+   * superclass"; with the field present the import binds the
+   * FIELD (a non-shadowing form, JLS 6.5.2 — the k350 field-vs-type
+   * lane), so the asserted ADMIT is unchanged. Control: a
+   * field-bearing inert superclass keeps the unshadowed admit.
    */
   @Test
   void k411NestedSuperclassRenderingPreservedInTheInheritedLookup() throws IOException {
@@ -23130,90 +23182,13 @@ final class FrameworkEntrypointFactsTest {
     throw new IllegalStateException("no declaration renders " + rendering);
   }
 
-  /**
-   * D1 (PLAN-354 §5.3 Phase D, cell d1; provenance: the PLAN-370-CR14
-   * T4 receipt — planned as k434 in CR14:841 but never landed in any
-   * tree (round-2 finding 8), built FRESH here; k433 is the landed
-   * SIMPLE twin): the COMPACT-UNIT DOTTED shape —
-   * {@code implements Outer.Markers} where {@code Outer} is an
-   * implicit-class member (javaRelease=25). Legal Java (javac-probed
-   * D1: the implicit class owns its members; the binding's binary
-   * rendering is {@code Compact$Outer$Markers}) but the textual walk
-   * falls through every arm (P16 empty-joins: the implicit name is
-   * not source-referenceable, so the root {@code $} never converts —
-   * the k433-javadoc residual), and the owner-side consult SKIPS on
-   * the unresolved spelling — a false ADMIT (the T4/k429 receipt
-   * class). The mirror-primary scope consult resolves it natively →
-   * the rendering feeds the member check and the member
-   * {@code @interface Inject} vetoes the wildcard — DECLINE.
-   * RED today: the consult stub answers empty (the walk's world).
-   * Controls: a spelling the holder does not implement answers empty;
-   * the rendering feeds {@code inheritedMemberDeclarationBinds} (the
-   * member annotation binds — the veto chain, the k433 precedent).
-   */
-  @Test
-  void d1CompactUnitDottedNestedNameResolvesViaTheMirrorScopeConsult()
-      throws IOException {
-    Path root = quarkusRoot("quarkus-k434compact-dotted/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "Widget434.java", """
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget434 { }
-        """);
-    write(root, "Compact.java", """
-        import jakarta.inject.*;
-
-        void main() { }
-
-        class Outer {
-          interface Markers {
-            @interface Inject { }
-          }
-        }
-        class Host implements Outer.Markers {
-          \u0040Inject
-          Widget434 injected;
-        }
-        """);
-    AnalysisContext.Builder builder = AnalysisContext.builder()
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .id("quarkus-production")
-        .fixtureId("quarkus-k434compact-dotted")
-        .javaRelease(25)
-        .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", root,
-            AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
-            "quarkus-cdi-annotations", "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
-        .provenance(AnalysisContext.Provenance.forTesting());
-    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
-    SourceMetadataScannerState.SourceFile compact =
-        scanner.sourceFile("Compact").orElseThrow();
-    long hostStart = holderStart(scanner, compact, "Compact$Host");
-    assertEquals(java.util.Optional.of("Compact$Outer$Markers"),
-        JavacScopeConsult.mirrorNestedNameBindingAt(
-            scanner, compact, hostStart, "Outer.Markers"),
-        "the compact unit's dotted spelling resolves natively to the "
-            + "implicit class's member rendering — the P16 residual "
-            + "closes via the mirror-primary scope consult");
-    assertEquals(java.util.Optional.empty(),
-        JavacScopeConsult.mirrorNestedNameBindingAt(
-            scanner, compact, hostStart, "Nope.Absent"),
-        "control: a spelling the holder does not implement binds "
-            + "nothing at the position");
-    assertTrue(MintArbitrationHolders.inheritedMemberDeclarationBinds(
-            scanner, compact, compact, "Compact$Outer$Markers", "Inject"),
-        "the rendered identity feeds the member check — the member "
-            + "annotation type binds and vetoes the wildcard (the "
-            + "veto chain, the k433 precedent)");
-  }
+  // D1 RELOCATED (FIX batch M7, lane wiring) to its OWN java25-tagged
+  // class, PhaseDScopeConsultJava25Test — the java25 lanes' -Dtest
+  // lists enumerate CLASSES, so a method tag inside this class would
+  // never run in the lane (probed: the java25 phase's reports held
+  // only the three enumerated classes). Fixture, assertions, and
+  // javadoc are verbatim there; the flag-off twin d2 stays in
+  // MirrorCompileErrorDegradationFlagOffTest.
 
   /**
    * D3 (PLAN-354 §5.3, cell d3 — the k412/k427 top-level arms of the
@@ -23260,7 +23235,7 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget434b widget412;
         }
         """);
-    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-toplevel");
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-toplevel", 17);
     SourceMetadataScannerState.SourceFile all =
         scanner.sourceFile("demo.Outer").orElseThrow();
     assertEquals(java.util.Optional.of("demo.Outer$Markers"),
@@ -23321,7 +23296,7 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget434c control;
         }
         """);
-    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-enclosing");
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-enclosing", 17);
     SourceMetadataScannerState.SourceFile all =
         scanner.sourceFile("demo.Outer").orElseThrow();
     assertEquals(java.util.Optional.of("demo.Container$Outer$Markers"),
@@ -23376,7 +23351,7 @@ final class FrameworkEntrypointFactsTest {
           }
         }
         """);
-    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-ownmember");
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-ownmember", 17);
     SourceMetadataScannerState.SourceFile all =
         scanner.sourceFile("demo.Outer").orElseThrow();
     assertEquals(java.util.Optional.of("demo.Container$Outer$Markers"),
@@ -24703,6 +24678,23 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * FIX batch M2 (the GREEN_02 pre-sanction discipline, producer-side):
+   * the jakarta stubs PLUS the {@code Produces} stub the producer-admit
+   * cells' wildcard imports resolve — the M2 compiled-state consult
+   * declines wildcard admits on COMPILED_ERRORS files, so the
+   * admit-precision cells' fixtures must be COMPILED_CLEAN to keep
+   * pinning the ADMIT with mirror authority (assertions unchanged; the
+   * degrade arms of the same shapes live flag-off).
+   */
+  private static void writeCdiProducerStubs(Path root) throws IOException {
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+  }
+
+  /**
    * GREEN_02 (PLAN-354 §5.1.1 pre-sanction, the R9 dependency-gap
    * surgery): the SPRING-side extension of the P0b stub discipline —
    * the annotations the flipped spring cells' fixtures import
@@ -24806,14 +24798,14 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetB1 widget;
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "HostB1.java")).isEmpty(),
         "mirror pin: the error file carries per-file compile errors; "
             + "codes: " + mirror.errorCodesFor(demoFile(root, "HostB1.java")));
     assertTrue(mirror.errorCodesFor(demoFile(root, "HostB1Clean.java")).isEmpty(),
         "mirror pin: the clean control carries no errors");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -24873,13 +24865,13 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetB3 widget;
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertTrue(mirror.errorCodesFor(demoFile(root, "HostB3.java")).isEmpty(),
         "mirror pin: the escaped identifier DECODES (JLS 3.3) — the file "
             + "compiles CLEAN; codes: "
             + mirror.errorCodesFor(demoFile(root, "HostB3.java")));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -24939,7 +24931,7 @@ final class FrameworkEntrypointFactsTest {
         java.nio.file.Files.createTempFile("b5-error", ".json");
     SemanticCallFactsJsonWriter.write(
         analyze(AnalysisContext.Framework.QUARKUS, root,
-            List.of(metadata("quarkus-cdi-annotations"))),
+            List.of(metadata("quarkus-cdi-annotations")), 17),
         null, errorOut);
     String errorJson = java.nio.file.Files.readString(errorOut);
     assertTrue(errorJson.contains("javacCompileErrorDegradedFiles")
@@ -24952,7 +24944,7 @@ final class FrameworkEntrypointFactsTest {
         java.nio.file.Files.createTempFile("b5-clean", ".json");
     SemanticCallFactsJsonWriter.write(
         analyze(AnalysisContext.Framework.QUARKUS, cleanRoot,
-            List.of(metadata("quarkus-cdi-annotations"))),
+            List.of(metadata("quarkus-cdi-annotations")), 17),
         null, cleanOut);
     String cleanJson = java.nio.file.Files.readString(cleanOut);
     assertFalse(cleanJson.contains("javacCompileErrorDegradedFiles"),
@@ -25311,13 +25303,13 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetB11 widget;
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "HostB11.java")).isEmpty(),
         "mirror pin: the dependency gap attributes to the REQUESTING "
             + "file (the mirror's behavior, probe P0b); codes: "
             + mirror.errorCodesFor(demoFile(root, "HostB11.java")));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -25373,13 +25365,13 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetB12 widget;
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "HostB12.java")).isEmpty(),
         "mirror pin: the bare unterminated import is a parse error on "
             + "the REQUESTING file; codes: "
             + mirror.errorCodesFor(demoFile(root, "HostB12.java")));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -25428,13 +25420,13 @@ final class FrameworkEntrypointFactsTest {
           }
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "AllB13.java")).isEmpty(),
         "mirror pin: the unresolvable implements clause is a compile "
             + "error on the REQUESTING file; codes: "
             + mirror.errorCodesFor(demoFile(root, "AllB13.java")));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -25478,13 +25470,13 @@ final class FrameworkEntrypointFactsTest {
           }
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "AllB14.java")).isEmpty(),
         "mirror pin: the unresolvable implements clause is a compile "
             + "error on the REQUESTING file; codes: "
             + mirror.errorCodesFor(demoFile(root, "AllB14.java")));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 17);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -25493,6 +25485,117 @@ final class FrameworkEntrypointFactsTest {
         "a non-compiling file's wildcard admit declines wholesale — "
             + "the $-free P3 shape is the same DD-001 class; facts: "
             + injections);
+  }
+
+  /**
+   * M2-a (FIX batch, PLAN-354 §5.5 — the producer-path sibling of the
+   * Phase-B consult): a simple {@code @Produces} bound through the
+   * WILDCARD import on a COMPILED_ERRORS file must DECLINE the
+   * producer admit — wildcard-dependent evidence on a non-compiling
+   * file (the same DD-001 wholesale decline the injection mint
+   * applies; RED pre-fix: the admit stood, the unparsed-import
+   * conjunct was the arm's only degradation guard). Pinned at the
+   * {@code cdiProducerAnnotation} seam (the b8 predicate-level
+   * precedent); the e2e consumer (producerEvidenceOwners) rides S3a
+   * (#356).
+   */
+  @Test
+  void m2aWildcardProducesOnCompileErrorFileDeclinesTheAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2a-producer-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2.java", """
+        package demo;
+        public class WidgetM2 { }
+        """);
+    write(root, "demo/ProducerM2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2 {
+          \u0040Produces
+          WidgetM2 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_ERRORS; codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2", block),
+        "a COMPILED_ERRORS file's WILDCARD-bound producer admit "
+            + "declines — the import set is unprovable (DD-001; the "
+            + "injection mint's own decline class)");
+  }
+
+  /**
+   * M2-b (FIX batch, the ungated control): a simple {@code @Produces}
+   * bound through an EXPLICIT canonical single-type import on the
+   * same COMPILED_ERRORS shape KEEPS its admit — an explicit import
+   * is provable textually and stays UNGATED by the mirror consult
+   * (as does the QUALIFIED spelling's contains arm). Keep-behavior
+   * PIN: expected PASS pre- and post-fix.
+   */
+  @Test
+  void m2bExplicitImportProducerAdmitStaysUngatedOnCompileErrorFile()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2b-explicit-ungated/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2.java", """
+        package demo;
+        public class WidgetM2 { }
+        """);
+    write(root, "demo/ProducerM2b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class ProducerM2b {
+          \u0040Produces
+          WidgetM2 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2b").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_ERRORS (the same "
+            + "shape as m2a); codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2b", block),
+        "the EXPLICIT-import admit is provable and stays UNGATED on a "
+            + "COMPILED_ERRORS file (only the wildcard-dependent admit "
+            + "declines)");
   }
 
   /**
@@ -25732,12 +25835,28 @@ final class FrameworkEntrypointFactsTest {
       AnalysisContext.Framework framework,
       Path sourceRoot,
       List<AnalysisContext.FrameworkMetadata> metadata) {
+    return scannerFor(framework, sourceRoot, metadata,
+        framework == AnalysisContext.Framework.QUARKUS ? 21 : 17);
+  }
+
+  /**
+   * FIX batch M7: the release-parameterized form — the mirror-
+   * dependent cells whose fixtures are behavior-neutral below 21 run
+   * at 17 so the mirror drives in EVERY lane (the pinned JDK 17
+   * coverage lane included; a release above the lane JVM clamps the
+   * mirror and degrades the very arm under test).
+   */
+  private SourceMetadataScanner scannerFor(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata,
+      int release) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
         .framework(framework)
         .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
         .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
-        .javaRelease(framework == AnalysisContext.Framework.QUARKUS ? 21 : 17)
+        .javaRelease(release)
         .repositoryRoot(temp)
         .applicationClasses(temp.resolve("classes"))
         .selectedProfile("production")

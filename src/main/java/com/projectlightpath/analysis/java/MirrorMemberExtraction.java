@@ -26,10 +26,20 @@ import java.util.Optional;
  * ().getStartPosition} — so the block slice is recoverable, and the
  * parameter text is the balanced-paren interior after the name
  * token). Row anchors keep the TEXTUAL convention — the preceding
- * {@code [;{}\\n]} delimiter, never the annotation — so the rows are
- * byte-identical to the textual layer's for every member both layers
- * see (the {@code FallBackToTextual} pins compare full records).
- * Downstream block-parsing is untouched: the rows are
+ * {@code [;{}\\n]} delimiter, never the annotation. DIVERGENCE
+ * RECEIPT (FIX batch M1, superseding the earlier "byte-identical
+ * rows" claim): the rows are byte-identical in {@code name},
+ * {@code annotationBlock}, {@code start}, and {@code line} — every
+ * field the three consumers read for identity and slicing — but
+ * DIVERGE in {@code end} (the mirror's member endOffset: the body
+ * end, vs the textual regex's header end) and {@code parameters}
+ * (the balanced-paren interior, vs the textual regex's own
+ * truncation on malformed shapes — a correctness improvement: the
+ * pre-fix sentinel conflation could slice the member BODY into
+ * {@code parameters}; the {@code FallBackToTextual} pins compare
+ * start/annotationBlock/parameters/returnType, and every comparison
+ * cell pins the exact expected fields). Downstream block-parsing is
+ * untouched: the rows are
  * {@link SourceMetadataScannerState.MethodInfo}-shaped.
  *
  * <p>Gates (compiled-state, the Phase-B accessor): the mirror table
@@ -53,16 +63,19 @@ import java.util.Optional;
  * nameless owner; the position-based anonymous gates at the consumers
  * decline their textual rows anyway). A member whose slicing fails
  * (unlocatable name token, unbalanced parameter list) is dropped —
- * the decline direction; any TEXTUAL row covering the same span
- * survives through the merge below, so the degradation table never
- * loses a row the textual layer had.
+ * the decline direction; any TEXTUAL row covering the same member
+ * survives through the merge below (the overlap test compares the
+ * row's OWN span, never its anchor — see mergeWithTextual), so the
+ * degradation table never loses a row the textual layer had.
  *
  * <p>THE MERGE: the returned table is the mirror rows PLUS every
- * textual row that overlaps no mirror member span — a textual row
- * always covers the member it matched (its match starts at or before
- * the mirror's startOffset and its header end lies inside the span),
- * so surviving textual rows are exactly the degradation shapes above
- * (error-tree members with NOPOSITION ends, initializer-block
+ * textual row whose OWN span overlaps no mirror member span — a
+ * textual row for a member the mirror also rows always covers the
+ * member it matched (its match starts at or before the mirror's
+ * startOffset and its header end lies inside the span), so
+ * surviving textual rows are exactly the degradation shapes above
+ * (slicing-failed members, error-tree members with NOPOSITION ends,
+ * initializer-block
  * false positives the consumers already decline positionally). No
  * scan-global diagnostic is added anywhere in this class (the plan's
  * acceptance: degradation visibility rides the Phase-B non-blocking
@@ -139,7 +152,9 @@ final class MirrorMemberExtraction {
    * AT the opening brace), never at the annotation — so mirror rows
    * keep the textual {@code start} (and the block slice that hangs
    * off it) byte-identical for every member the textual layer also
-   * matched (the migration pins compare full records). The rewind
+   * matched (the pins compare start/annotationBlock/parameters/
+   * returnType — the {@code end} divergence is receipted on the class
+   * javadoc). The rewind
    * runs on the masked source (blanked comments count as whitespace,
    * exactly as the textual regex saw it) and takes the LEFTMOST
    * anchor: the non-whitespace char before the member's whitespace
@@ -171,6 +186,13 @@ final class MirrorMemberExtraction {
    * Slices the annotation block and parameter text for one mirror
    * member, or returns null when the slicing fails (the decline
    * direction; the merge restores any textual row covering the span).
+   * FIX batch M1 (PLAN-354 §5.5): the {@code closeParen} unbalanced
+   * sentinel ({@code end}) is NOT a matched position — the pre-fix
+   * {@code close = closeParen(...) - 1} conflated it with a genuine
+   * {@code )} at the last span position and sliced the member BODY
+   * into {@code parameters} (a fabricated-parameter mint window on
+   * COMPILED_ERRORS files — the primary bug class), so the guard now
+   * ALSO requires {@code masked.charAt(close) == ')'}.
    */
   private static MethodInfo sliceRow(
       SourceFile file,
@@ -189,7 +211,7 @@ final class MirrorMemberExtraction {
       return null;
     }
     int close = closeParen(masked, open, endOffset) - 1;
-    if (close < open || close >= endOffset) {
+    if (close < open || close >= endOffset || masked.charAt(close) != ')') {
       return null;
     }
     String annotationBlock = raw.substring(start, nameStart);
@@ -228,7 +250,11 @@ final class MirrorMemberExtraction {
         if (tokenEnd - index == name.length()
             && masked.regionMatches(index, name, 0, name.length())) {
           int probe = skipWhitespace(masked, tokenEnd, end);
-          if (probe < end && masked.charAt(probe) == '(') {
+          // FIX batch M1: skipWhitespace's -1 boundary sentinel is NOT
+          // a position — the pre-fix `probe < end` fed -1 to charAt (a
+          // StringIndexOutOfBoundsException on a member whose name
+          // token ends its span, javac error-recovery shapes).
+          if (probe >= 0 && probe < end && masked.charAt(probe) == '(') {
             return index;
           }
         }
@@ -240,7 +266,13 @@ final class MirrorMemberExtraction {
     return -1;
   }
 
-  /** Consumes one annotation occurrence: the name, then the balanced argument group. */
+  /**
+   * Consumes one annotation occurrence: the name, then the balanced
+   * argument group. FIX batch M1: the boundary sentinel is {@code end}
+   * — a skipped-whitespace run reaching the span boundary returns
+   * {@code end} (never -1), so the caller's scan loop can never feed a
+   * sentinel to {@code charAt}.
+   */
   private static int skipAnnotation(String masked, int atSign, int end) {
     int index = atSign + 1;
     while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
@@ -248,7 +280,10 @@ final class MirrorMemberExtraction {
       index++;
     }
     index = skipWhitespace(masked, index, end);
-    if (index >= 0 && index < end && masked.charAt(index) == '(') {
+    if (index < 0) {
+      return end;
+    }
+    if (index < end && masked.charAt(index) == '(') {
       return closeParen(masked, index, end);
     }
     return index;
@@ -282,7 +317,18 @@ final class MirrorMemberExtraction {
   /**
    * The mirror rows plus every textual row overlapping no mirror
    * member span (the per-member degradation carrier), in source
-   * order.
+   * order. FIX batch M1 (PLAN-354 §5.5): the overlap test compares
+   * the textual row's OWN span — {@code (start, end)}, the member
+   * content — never the ANCHOR delimiter at {@code start}. The
+   * anchor of a row for a member with NO mirror row (a slicing
+   * degradation) is regularly its PREDECESSOR's closing brace, a
+   * char INSIDE the predecessor's mirror span; the pre-fix test
+   * covered such rows through the anchor and DROPPED them, losing
+   * the degradation row the textual layer had (the class's own
+   * contract). The anchor is never part of the member it matched:
+   * {@code start + 1} is the first possible content position, and a
+   * genuine same-member overlap still fires ({@code start + 1 <=}
+   * the mirror's startOffset {@code <} its end).
    */
   private static List<MethodInfo> mergeWithTextual(
       List<MethodInfo> mirrorRows, List<MethodInfo> textualRows) {
@@ -292,7 +338,7 @@ final class MirrorMemberExtraction {
     List<MethodInfo> result = new ArrayList<>(mirrorRows);
     for (MethodInfo row : textualRows) {
       boolean covered = mirrorRows.stream()
-          .anyMatch(mirror -> row.start() < mirror.end()
+          .anyMatch(mirror -> row.start() + 1 < mirror.end()
               && row.end() > mirror.start());
       if (!covered) {
         result.add(row);

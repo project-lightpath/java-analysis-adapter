@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,12 +24,19 @@ import org.junit.jupiter.api.parallel.Isolated;
  * {@code @Isolated} + {@code SAME_THREAD} class — the
  * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells and
  * their receipts live in FrameworkEntrypointFactsTest (b1/b3/b5/b6/
- * b7/b8/b9/b10/b11).
+ * b7/b8/b9/b10/b11/b12/b13/b14 — FIX batch M8: the rev-8
+ * coverage-preserving decline pins b12/b13/b14 complete the
+ * enumeration).
  *
  * <p>Every cell follows the plan's R7 flag hygiene: a FRESH root and
  * context per cell, the property saved and restored around the run
  * ({@code JSSI.of} reads the property per call; the arbiter memos are
  * keyed per scanner instance, so each cell's scanner is fresh too).
+ * FIX batch M8 (the C7vvk discipline): the save/restore is REAL —
+ * the incoming property value is captured in {@code optOut()} and
+ * restored in {@code restoreFlag()}, never cleared blindly (a
+ * {@code clearProperty} would destroy an externally-set value the
+ * suite borrowed the flag from).
  *
  * <p>All four cells are keep-behavior PINS (the k353c/WsQ precedent):
  * they pin TODAY's textual-path verdicts, which the Phase-B GREEN must
@@ -43,14 +51,21 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   @TempDir
   Path temp;
 
+  private String incomingFlag;
+
   @BeforeEach
   void optOut() {
+    incomingFlag = System.getProperty(FLAG);
     System.setProperty(FLAG, "false");
   }
 
   @AfterEach
   void restoreFlag() {
-    System.clearProperty(FLAG);
+    if (incomingFlag == null) {
+      System.clearProperty(FLAG);
+    } else {
+      System.setProperty(FLAG, incomingFlag);
+    }
   }
 
   private static void write(Path root, String relative, String source)
@@ -271,7 +286,11 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   // runs ONLY in this flag-off lane; the flag-on decline side is
   // pinned by b12/b13/b14 in FrameworkEntrypointFactsTest (the
   // coverage-preserving strengthening). Fixtures and assertions are
-  // byte-identical to the originals.
+  // byte-identical to the originals EXCEPT the relocation additions
+  // every cell in this class carries (the fixture-local jakarta
+  // stubs the GREEN_02 pre-sanction added, and the \u0040 escape
+  // spellings the shared text blocks required) — receipted in the
+  // rev-8 record; the ASSERTIONS are unchanged.
   // ------------------------------------------------------------------
 
   /**
@@ -649,5 +668,68 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         "control: the ORDINARY dotted shape still resolves via the "
             + "walk flag-off (the k412 answer — degradation "
             + "preserved)");
+  }
+
+  /**
+   * M2-off (FIX batch M2 — the flag-off twin of FrameworkEntrypointFactsTest
+   * m2a, keep-behavior PIN): with the mirror opted out, the wildcard
+   * {@code @Produces} on a COMPILED_ERRORS-shaped file ADMITS through
+   * the TEXTUAL degradation path — flag-off deployments keep TODAY's
+   * behavior byte-identically (the DD-001 accepted consequence; the
+   * b2 precedent). Expected PASS pre- and post-fix.
+   */
+  @Test
+  void m2OffWildcardProducesErrorFileKeepsTheDegradationAdmit()
+      throws IOException {
+    Path root = temp.resolve("quarkus-m2off-producer-degradation/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2.java", """
+        package demo;
+        public class WidgetM2 { }
+        """);
+    write(root, "demo/ProducerM2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2 {
+          \u0040Produces
+          WidgetM2 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        AnalysisContext.builder()
+            .framework(AnalysisContext.Framework.QUARKUS)
+            .frameworkVersion("3.40.1")
+            .id("quarkus-production")
+            .fixtureId("quarkus-m2off-producer-degradation")
+            .javaRelease(17)
+            .repositoryRoot(temp)
+            .applicationClasses(temp.resolve("classes"))
+            .selectedProfile("production")
+            .analysisScope(AnalysisContext.Scope.PRODUCTION)
+            .sourceRoot("src/main/java", root,
+                AnalysisContext.Scope.PRODUCTION, true)
+            .dependencyClasspathRequired(false)
+            .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+                "quarkus-cdi-annotations", "source_annotations",
+                AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+            .provenance(AnalysisContext.Provenance.forTesting())
+            .build());
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2").orElseThrow();
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2", block),
+        "flag-off: the mirror is absent — the wildcard producer "
+            + "admit stands through the TEXTUAL degradation path "
+            + "(byte-identical flag-off behavior)");
   }
 }

@@ -65,6 +65,22 @@ final class JoinAwareSegmentation {
    * inherits the canonical's joins shifted into its own coordinates;
    * any other constructed rendering keeps today's raw replace
    * (behavior-identical degradation).
+   *
+   * <p>SUFFIX-OVERLAP BOUNDARY PROBE (FIX batch M8, probed 2026-12-24,
+   * scratch, deleted): the suffix path is cut-position-invariant,
+   * including the MID-SEGMENT cut — a suffix shifts EVERY character
+   * uniformly, so a canonical join at index {@code i} maps onto the
+   * rendering's own {@code '$'} exactly ({@code "uter$X$Y"} of
+   * canonical {@code "pkg.Outer$X$Y"} normalizes to
+   * {@code "uter.X.Y"}, both joins converted); a join cut off by the
+   * suffix start is dropped ({@code "Y"} keeps its literal self);
+   * {@code joinNormalized} only converts positions holding a
+   * {@code '$'}, so a mis-shifted join landing on a non-join
+   * character is inert. Boundary cells probed: canonical-equal,
+   * package-less suffix, single-segment suffix, mid-segment cut,
+   * empty rendering (guarded), and the literal-{@code $} name
+   * ({@code "A$B"} — the name's own {@code '$'} is NOT a join and
+   * stays raw).
    */
   static String dotted(
       SourceMetadataScannerState.SourceFile file,

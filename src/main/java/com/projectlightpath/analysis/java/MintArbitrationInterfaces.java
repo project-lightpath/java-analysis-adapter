@@ -225,15 +225,20 @@ final class MintArbitrationInterfaces {
           scanner, requestingFile, holderFile, unitTypeName, simpleName);
     }
     // GREEN_04 (PLAN-354 §5.3 Phase D — DD-001 row 2, the scope family):
-    // the MIRROR-PRIMARY scope consult ahead of the walk — javac
-    // answers "what does this dotted spelling bind to at the holder
-    // position" (JLS 6.3/6.4.1 by construction, the compact-unit P16
-    // residual included) where the walk answers textually. R2 veto-style
-    // pattern: the CONSULT SITE decides — mirror answer present → it is
-    // the primary answer (byte-identical renderings to the walk on the
+    // the mirror scope consult — THIRD at this consult site (FIX batch
+    // M8: not "primary" for the whole site — the two earlier textual
+    // arms above are exact-by-receipt, same-CU precedence arms javac
+    // agrees with; this consult supersedes only the DOTTED walk
+    // below). javac answers "what does this dotted spelling bind to
+    // at the holder position" (JLS 6.3/6.4.1 by construction, the
+    // compact-unit P16 residual included) where the walk answers
+    // textually. R2 veto-style pattern: the CONSULT SITE decides —
+    // mirror answer present → it is the primary answer
+    // (byte-identical renderings to the walk on the
     // k412/k422/k427/k428 battery, pinned d3-d5); EMPTY → the walk
-    // below (degradation: flag-off, mirror-unavailable, COMPILED_ERRORS
-    // — today's behavior byte-identical). The walk's CODE is unchanged.
+    // below (degradation: flag-off, mirror-unavailable,
+    // COMPILED_ERRORS — today's behavior byte-identical). The walk's
+    // CODE is unchanged.
     java.util.Optional<String> mirrorNested =
         JavacScopeConsult.mirrorNestedNameBindingAt(
             scanner, holderFile,

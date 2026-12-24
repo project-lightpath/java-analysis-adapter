@@ -38,11 +38,15 @@ import javax.tools.StandardJavaFileManager;
  * a HOLDER POSITION inside one requesting compilation unit, what a
  * DOTTED superinterface spelling binds to (JLS 6.3/6.4.1) — the query
  * {@link MintArbitrationSameUnit#sameCompilationUnitNestedName} answers
- * textually as the DEGRADATION layer (GREEN_04: the consult is wired
- * ahead of the walk at {@code MintArbitrationInterfaces}; an empty
- * consult answer falls through to the walk, preserving flag-off and
- * mirror-unavailable deployments byte-identically — the DD-001
- * accepted consequence).
+ * textually as the DEGRADATION layer. FIX batch M8 (precedence
+ * prose): the consult runs THIRD at its consult site
+ * ({@code MintArbitrationInterfaces}) — the two earlier textual arms
+ * (enclosing-member, same-CU top-level) are exact-by-receipt
+ * same-CU-precedence arms javac agrees with, and this consult
+ * supersedes ONLY the dotted walk; an empty consult answer falls
+ * through to the walk, preserving flag-off and mirror-unavailable
+ * deployments byte-identically (the DD-001 accepted consequence;
+ * GREEN_04: wired at {@code MintArbitrationInterfaces}).
  *
  * <p>GREEN receipts (D1 probes, scratch, deleted; RED_05 commit
  * 7152b53e): the consult builds its OWN javac pass — parse-then-analyze
@@ -65,7 +69,9 @@ import javax.tools.StandardJavaFileManager;
  * gate reused: flag-off, mirror-unavailable, buildFailed,
  * releaseClamped, and COMPILED_ERRORS all answer EMPTY, degrading to
  * the walk); only a COMPILED_CLEAN verdict lets the pass's answer be
- * trusted as PRIMARY. (2) D1b: on an unresolvable spelling javac
+ * trusted as the consult-site answer (M8: it supersedes only the
+ * dotted walk — the two earlier textual arms at the site never see
+ * it). (2) D1b: on an unresolvable spelling javac
  * attributes an ERROR ELEMENT carrying a FABRICATED binary name
  * ({@code demo.Container$Host$Outer$Markers} for the k429 shape) —
  * error-kind elements are treated as UNRESOLVED (empty), never
@@ -105,7 +111,7 @@ final class JavacScopeConsult {
           java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
   /**
-   * The mirror-primary nested-name binding at one holder position: the
+   * The mirror-backed nested-name binding at one holder position: the
    * RESOLVED rendering ({@code demo.Outer$Markers}-shaped identity,
    * {@code Elements.getBinaryName} form) the dotted spelling binds to
    * at the holder, or empty when the consult cannot answer — non-dotted
@@ -204,6 +210,11 @@ final class JavacScopeConsult {
       return Optional.empty();
     } finally {
       if (classesDir != null) {
+        // FIX batch M8 receipt: the ignored deleteRecursively result is
+        // DELIBERATE (the JavacSourceSymbolIndex.build finally
+        // precedent): an undeleted pass directory is a leaked scratch
+        // dir (the OS temp cleaner's class), never a degradation of
+        // the consult's answer and never a diagnostic.
         deleteRecursively(classesDir);
       }
     }

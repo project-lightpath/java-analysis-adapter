@@ -58,18 +58,31 @@ final class JavacCompileErrorDegradation {
    * discipline: {@code displayPath} when relative, the
    * repository-relative rendering when it degenerates to an absolute
    * spelling (never a host path; the AdvisoryDiagnosticScrubber
-   * class).
+   * class). FIX batch M8: an INVALID path spelling falls through to
+   * the repository-relative rendering too — the pre-fix catch
+   * returned the raw {@code display} (an absolute spelling, the
+   * host-path leak class the scrubber discipline forbids).
    */
   private static String scanRelativePath(AnalysisContext context, java.nio.file.Path file) {
     String display = context.displayPath(file);
-    try {
-      if (!java.nio.file.Path.of(display).isAbsolute()) {
-        return display;
-      }
-    } catch (java.nio.file.InvalidPathException error) {
+    if (rendersRelative(display)) {
       return display;
     }
     return JavacSourceSymbolIndex.IndexRenderer.repositoryRelative(
         context.repositoryRoot(), file);
+  }
+
+  /**
+   * Whether the display spelling is usable as a relative row path
+   * (never a host path). An invalid spelling answers FALSE — the
+   * repository-relative rendering governs (the FIX batch M8
+   * fall-through).
+   */
+  private static boolean rendersRelative(String display) {
+    try {
+      return !java.nio.file.Path.of(display).isAbsolute();
+    } catch (java.nio.file.InvalidPathException error) {
+      return false;
+    }
   }
 }

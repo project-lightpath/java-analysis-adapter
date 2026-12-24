@@ -385,6 +385,20 @@ static boolean hasModifier(String block, String modifier) {
    * type named jakarta/javax in scope binds the qualified name through
    * itself (JLS 6.5.2/6.5.5.1) and the method is not a CDI producer
    * ({@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}).
+   *
+   * <p>FIX batch M2 (PLAN-354 §5.5): the SIMPLE-name admit arm now
+   * consults the mirror's compiled-state verdict (the
+   * {@code wildcardSimpleNameAdmitted} seam's own gate) — a
+   * WILDCARD-only import makes the admit wildcard-dependent evidence,
+   * so a COMPILED_ERRORS file declines it wholesale (DD-001: the
+   * import set of a non-compiling file is unprovable — the same
+   * decline the injection mint applies); an EXPLICIT canonical import
+   * is provable textually and stays UNGATED, as does the QUALIFIED
+   * spelling's contains arm; COMPILED_CLEAN skips ONLY the
+   * malformed-import guard conjunct ({@code unparsedImportMentions} —
+   * the arbiter's R1 skip-set), and any unavailable verdict (flag-off,
+   * mirror-unavailable, buildFailed, releaseClamped) degrades to
+   * today's textual behavior.
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file, String ownerTypeName, String block) {
@@ -409,6 +423,28 @@ static boolean hasModifier(String block, String modifier) {
         SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = QualifiedCanonicalResolution
         .cuTopLevelTypeNamed(file, "Produces");
+    // FIX batch M2 (PLAN-354 §5.5): the wildcard arm's compiled-state
+    // consult — the SAME DD-001 wholesale decline the injection mint
+    // applies (wildcardSimpleNameAdmitted's first conjunct). A simple
+    // @Produces bound through the ON-DEMAND import is wildcard-
+    // dependent evidence; on a COMPILED_ERRORS file the import set is
+    // unprovable, so the admit declines. The EXPLICIT-import admit is
+    // provable textually and stays UNGATED (the QUALIFIED/canonical
+    // contains arm above is ungated for the same reason). NOT_COMPILED
+    // (flag-off, mirror-unavailable, buildFailed, releaseClamped — the
+    // R4 usable gate via mirrorCompiledStateOf) degrades to today's
+    // textual behavior. Per-FILE, never scan-global. A null scanner
+    // (the degradation call shape) skips the consult entirely.
+    boolean explicitCdiImport =
+        SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file);
+    JavacSourceSymbolIndex.CompiledState mirrorState =
+        scanner == null
+            ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
+            : MintArbitration.mirrorCompiledStateOf(scanner, file);
+    boolean wildcardDependentAdmit =
+        importsCdiProducer(file) && !explicitCdiImport;
+    boolean mirrorClean =
+        mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
     // #302 D4 (k182b): an INHERITED member type named Produces shadows
     // the import at the producer admit too (JLS 6.4.1: inherited member
     // types sit ABOVE a single-type import — the #301 D5 discipline
@@ -480,8 +516,21 @@ static boolean hasModifier(String block, String modifier) {
                 // adaptation, #353: the guard gained the scanner-first
                 // memo parameter — the reference's 2-arg call
                 // transplants as the 3-arg form; a null scanner keeps
-                // the memo path's own null handling.)
-                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
+                // the memo path's own null handling.) DEGRADATION
+                // LAYER (FIX batch M2, the arbiter's R1 skip-set
+                // contract): skipped on a COMPILED_CLEAN mirror
+                // verdict — javac parsed the file, so the parser-limit
+                // fail-close is moot; consulted only when that verdict
+                // is unavailable (flag-off, mirror-unavailable,
+                // NOT_COMPILED).
+                && (mirrorClean
+                    || !MintArbitration.unparsedImportMentions(scanner, file, "Produces"))
+                // FIX batch M2: the wildcard-dependent admit declines
+                // wholesale on a COMPILED_ERRORS file (the explicit-
+                // import admit is provable and stays ungated).
+                && !(wildcardDependentAdmit
+                    && mirrorState
+                        == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS));
   }
 
 static String selectedValue(String args, String attribute) {
