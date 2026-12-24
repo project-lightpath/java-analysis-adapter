@@ -227,12 +227,6 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
-   * never the package binding over the missing type (javac errors
-   * "package Missing does not exist" when the first segment names a
-   * real package — the bot's inconclusive rule).
-   */
-  /**
    * The round-23 arm-2 gate cell (the validation-run-3 finding): a
    * SPLIT PACKAGE — {@code demo} a walked source package,
    * {@code demo.extra} a real package on the binary media — is legal
@@ -241,7 +235,7 @@ final class WildcardQualifiedNameResolutionTest {
    * BINARY inputs too. The prefix is a GENUINE MISS (continue), so
    * the OTHER import's head still resolves — the old arm-2 abstain
    * terminated the WHOLE resolution (the M2 propagation rule) over a
-   * CU javac compiles cleanly. Must HIT via p.Parent.Head.
+   * CU javac compiles cleanly. Must HIT via p.Head.Tail.
    */
   @Test
   void splitPackageOnBinaryMediaIsGenuineMiss() throws IOException {
@@ -263,23 +257,9 @@ final class WildcardQualifiedNameResolutionTest {
     // the split-package import legal at javac.
     Path media = temp.resolve("q17bz-split-media");
     java.nio.file.Files.createDirectories(media.resolve("demo/extra"));
-    AnalysisContext.Builder builder = AnalysisContext.builder()
-        .id("q17bz-split-package")
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("wildcard-319")
-        .javaRelease(21)
-        .repositoryRoot(temp)
-        .applicationClasses(media)
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", root,
-            AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .provenance(AnalysisContext.Provenance.forTesting());
     SourceMetadataScanner scanner =
-        new SourceMetadataScanner(builder.build());
-    Assertions.assertEquals("p.Head$Tail",
+        binaryScanner("q17bz-split-package", root, media, null);
+    assertEquals("p.Head$Tail",
         hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
             "Head.Tail"),
         "the split-package import is a GENUINE MISS — the p.* head"
@@ -312,26 +292,18 @@ final class WildcardQualifiedNameResolutionTest {
             + "}\n");
     Path media = temp.resolve("q17bz-media-control-media");
     java.nio.file.Files.createDirectories(media.resolve("p"));
-    AnalysisContext.Builder builder = AnalysisContext.builder()
-        .id("q17bz-media-control")
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .fixtureId("wildcard-319")
-        .javaRelease(21)
-        .repositoryRoot(temp)
-        .applicationClasses(media)
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", root,
-            AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .provenance(AnalysisContext.Provenance.forTesting());
     SourceMetadataScanner scanner =
-        new SourceMetadataScanner(builder.build());
+        binaryScanner("q17bz-media-control", root, media, null);
     abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
         "Head.Tail");
   }
 
+  /**
+   * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
+   * never the package binding over the missing type (javac errors
+   * "package Missing does not exist" when the first segment names a
+   * real package — the bot's inconclusive rule).
+   */
   @Test
   void unresolvableOnDemandPrefixAbstains() throws IOException {
     Path root = root("q17bz-inconclusive-control");

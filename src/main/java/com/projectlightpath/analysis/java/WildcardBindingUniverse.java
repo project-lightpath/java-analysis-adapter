@@ -6583,10 +6583,14 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.TypeInfo member = members.get(0);
       String memberDotted = dottedFormOf(superclass.file(), member);
       int lastDot = memberDotted.lastIndexOf('.');
-      String superDotted = lastDot > 0
-          ? memberDotted.substring(0, lastDot)
-          : superclass.declaredName();
-      return superDotted + "." + head;
+      // The exit-run dead-code receipt: lastDot <= 0 is unreachable —
+      // dottedFormOf always renders the member's ENCLOSING chain, so
+      // a member of a superclass always carries at least the package
+      // delimiter; the ternary's false arm is removed.
+      if (lastDot <= 0) {
+        return superclass.declaredName() + "." + head;
+      }
+      return memberDotted.substring(0, lastDot) + "." + head;
     }
     // The recall-8 duplicate-member rule: javac REJECTS a superclass
     // declaring two members of the same name — the inconclusive shape,

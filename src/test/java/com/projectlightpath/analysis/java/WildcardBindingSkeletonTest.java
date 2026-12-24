@@ -1665,16 +1665,7 @@ final class WildcardBindingSkeletonTest {
         List.of("/api/a"));
     assertRoutePaths(kindFacts, "demo.Usage#charQuote",
         List.of("/api/b"));
-    // The round-23 in-row kind cells (the bot's 5028899026 coverage
-    // claim verified CORRECT — the legal escapes lived only in fields,
-    // so no row exercised the per-kind terminator legality in its own
-    // block): the string+apostrophe and text-block+newline shapes now
-    // ride their OWN rows' annotation values. The CHAR kind is
-    // receipted unreachable through the row channel (a char literal
-    // cannot be an annotation value) — the c1 field covers it under
-    // the block-scoped sentinel's exclusion, and the terminator's
-    // char-arm legality is pinned by the charQuote control's mint.
-        // The round-23 in-row kind cell (the bot's 5028899026 coverage
+    // The round-23 in-row kind cell (the bot's 5028899026 coverage
     // claim verified CORRECT — the legal escapes lived only in fields,
     // so no row exercised the per-kind terminator legality in its own
     // block): the STRING+apostrophe shape now rides its OWN row's

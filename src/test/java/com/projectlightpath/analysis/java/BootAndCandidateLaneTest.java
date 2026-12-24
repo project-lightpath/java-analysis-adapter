@@ -47,11 +47,10 @@ class BootAndCandidateLaneTest {
    *  any harness file not in this list — the additions are
    *  behavior-neutral for this lane's fixtures (no S2 fixture is
    *  factory-shaped; verified zero-verdict-change by the PLAN-375
-   *  blast-radius pass). */
-  // The recall-run dedup: the shared list (the five
-  // private copies could drift when a seventh harness
-  // file lands — AGENTS: every HARNESS-listing lane
-  // carries ALL SIX; one constant, one edit).
+   *  blast-radius pass). The recall-run dedup: the shared list —
+   *  the five private copies could drift when a seventh harness
+   *  file lands (AGENTS: every HARNESS-listing lane carries ALL
+   *  SIX; one constant, one edit). */
   private static final List<Path> HARNESS =
       CaptureLaneSupport.HARNESS_SOURCES;
   private static final String LEGACY_BOOT_SURFACE = """
