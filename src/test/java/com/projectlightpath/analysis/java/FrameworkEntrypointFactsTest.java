@@ -13238,9 +13238,6 @@ final class FrameworkEntrypointFactsTest {
    * scan run — the consult cells assert at the resolution seam (the
    * k433 precedent), and the GREEN consult builds its own javac pass.
    */
-  private SourceMetadataScanner scannerFor(Path root, String fixtureId) {
-    return scannerFor(root, fixtureId, 21);
-  }
 
   /** FIX batch M7: the release-parameterized form (see the 4-arg overload). */
   private SourceMetadataScanner scannerFor(Path root, String fixtureId, int release) {
