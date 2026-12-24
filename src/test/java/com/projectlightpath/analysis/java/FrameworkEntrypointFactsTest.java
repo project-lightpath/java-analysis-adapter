@@ -25191,6 +25191,233 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * C1 (PLAN-354 §5.2 Phase C — the k424 coupling's RED cell): a legal
+   * METHOD named {@code A$B} in a plain-named class is JLS 3.8-legal
+   * and wildcard-injectable. Today the TEXTUAL METHOD extraction drops
+   * every {@code $}-containing method name (the CR14 F1 refutation
+   * receipt; the k424 cell above pins the constructor twin) so the
+   * method mints NOTHING — a false NEGATIVE (the safe direction per
+   * AGENTS, but the "incomplete scans must be visible" class). Under
+   * the Phase-C GREEN (mirror-primary {@code methods(file)}), javac's
+   * parser surfaces the {@code $}-name member (probe W2-b receipt: the
+   * mirror yields {@code name=A$B kind=method} with a recoverable
+   * annotation block, while the textual layer's row is absent), the
+   * constructor-shape guard does NOT cut it (probe W3 receipt:
+   * {@code wildcardAdmitsConstructorShape(false, "A$B", "demo.Host")}
+   * is false — the owner's simple name differs), and the wildcard
+   * arbiter admits — the method MINTS. RED pre-fix (zero facts
+   * today); the GREEN flips it to one. Control: the plain-named
+   * genuine method in the same class mints today and keeps minting.
+   */
+  @Test
+  void c1DollarNameMethodMintsUnderTheMirrorTable() throws IOException {
+    Path root = temp.resolve("spring-c1/src/main/java");
+    writeSpringJakartaStubs(root);
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/HostC1.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class HostC1 {
+          \u0040Autowired
+          void A$B(Store424 store) { }
+          \u0040Autowired
+          void genuine(Store424 store) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostC1#A$B")).count(),
+        "the $-name method is visible under the mirror-primary member"
+            + " table and mints through the wildcard arbiter (the k424"
+            + " extraction-blindness flip); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostC1#genuine")).count(),
+        "control: the plain-named genuine method keeps its admit; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * C2 (PLAN-354 §5.2 Phase C — the k424 coupling's guard cell, one
+   * RED arm + one keep-behavior pin): a {@code $}-name CONSTRUCTOR in
+   * a nested class named {@code A$B} (the k424 shape) must stay
+   * REGISTRY-ONLY under the mirror table. The guard
+   * {@code wildcardAdmitsConstructorShape} (InjectionMemberScanning,
+   * the raw {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))}
+   * split) mis-segments the owner today: probe W3 receipt —
+   * {@code wildcardAdmitsConstructorShape(false, "A$B",
+   * "demo.Dollar$A$B")} is FALSE today (the split yields "B", not
+   * "A$B"), i.e. once the Phase-C extraction surfaces the member the
+   * guard would NOT cut it and the constructor would mint through the
+   * WILDCARD path — the k424 coupling the plan receipts. The
+   * PREDICATE arm is RED today (asserts TRUE — the join-aware
+   * segmentation the GREEN lands): post-fix the owner's join-aware
+   * simple name is "A$B", the constructor shape matches, the wildcard
+   * path cuts it. The e2e arm is a keep-behavior PIN: zero
+   * {@code A$B#A$B} wildcard facts TODAY (extraction blindness) and
+   * ZERO post-fix (the cut) — both directions no-mint, receipted.
+   */
+  @Test
+  void c2DollarNameConstructorStaysRegistryOnlyUnderMirror() throws Exception {
+    // The predicate arm (RED today: the raw split mis-segments).
+    java.lang.reflect.Method guard =
+        InjectionMemberScanning.class.getDeclaredMethod(
+            "wildcardAdmitsConstructorShape", boolean.class, String.class,
+            String.class);
+    guard.setAccessible(true);
+    assertTrue((Boolean) guard.invoke(null, false, "A$B", "demo.Dollar$A$B"),
+        "the join-aware owner simple name of demo.Dollar$A$B is A$B —"
+            + " the constructor shape MATCHES and the wildcard path"
+            + " cuts it (probe W3: today's raw split yields \"B\" and"
+            + " the guard returns false — the k424 coupling)");
+    assertTrue((Boolean) guard.invoke(null, false, "Inner352c",
+            "demo.Outer352c$Inner352c"),
+        "the plain-named nested-constructor keep-pin: the join-aware"
+            + " simple name Inner352c keeps matching (the k352c"
+            + " registry-only ruling's wildcard-side decline)");
+    // The e2e arm (keep-behavior pin, both directions no-mint).
+    Path root = temp.resolve("spring-c2/src/main/java");
+    writeSpringJakartaStubs(root);
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/HostC2.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class HostC2 {
+          class A$B {
+            \u0040Autowired
+            A$B(Store424 store) { }
+            \u0040Autowired
+            void genuine(Store424 store) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("A$B#A$B")).count(),
+        "the $-name constructor stays registry-only under the mirror"
+            + " table — the wildcard path cuts the constructor shape"
+            + " (no-mint today via extraction blindness, no-mint"
+            + " post-fix via the join-aware guard cut; the k424 cell"
+            + " above carries the pre-Phase-C receipt); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("A$B#genuine")).count(),
+        "control: a genuine wildcard-bound METHOD in the same"
+            + " $-named class keeps its admit; facts: " + injections);
+  }
+
+  /**
+   * C8 (PLAN-354 §5.2 Phase C — the k352c nested-constructor
+   * disposition cell, rebuilt FRESH on this branch — the reference
+   * k352/k352c cells live only on the abandoned javac-ctor-gate tree
+   * (W5 receipt: grep of this file finds no Outer352c/Inner352c on
+   * main; the shape's provenance is PLAN-340-CR1 R26e). Pins the
+   * mirror-table disposition of the nested constructor:
+   * <ul>
+   * <li>the REGISTRY path (explicit {@code @Inject} import) keeps the
+   * method-shaped double-mint {@code Inner352c#Inner352c} — the R16c
+   * receipt — which REQUIRES the mirror-primary {@code methods(file)}
+   * to keep constructor-shaped rows visible to the registry path when
+   * the Phase-C GREEN lands (dropping them would silently delete this
+   * mint);</li>
+   * <li>zero {@code #<init>} facts of either owner (the mint keys on
+   * file.simpleTypeName() and does not fire for nested owners — the
+   * R26e probe receipt, the receipted latent defect escalated to
+   * #344);</li>
+   * <li>the WILDCARD twin (Inner352, on-demand import) declines the
+   * constructor shape — the S2a-wired guard cut (W3 receipt:
+   * {@code wildcardAdmitsConstructorShape(false, "Inner352c",
+   * "demo.Outer352c$Inner352c")} is true) — while the genuine nested
+   * METHOD keeps its wildcard admit.</li>
+   * </ul>
+   * Keep-behavior PIN: expected PASS pre- and post-fix (the c8
+   * "fixed answer under the mirror table" the plan names — the pin
+   * guards the GREEN's design choice).
+   */
+  @Test
+  void c8NestedConstructorRegistryMintSurvivesTheMirrorTable()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-c8/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Gadget352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget352 { }
+        """);
+    write(root, "demo/Outer352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public class Outer352 {
+          \u0040ApplicationScoped
+          public static class Inner352 {
+            \u0040Inject public Inner352(Gadget352 value) { }
+            \u0040Inject void setValue(Gadget352 value) { }
+          }
+        }
+        """);
+    write(root, "demo/Outer352c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer352c {
+          \u0040ApplicationScoped
+          public static class Inner352c {
+            \u0040Inject public Inner352c(Gadget352 value) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#Inner352c"))
+            .count() >= 1,
+        "the REGISTRY path mints the nested constructor as a"
+            + " method-shaped point unchanged (the K119 registry-only"
+            + " ruling, the R16c/R26e receipts) — and keeps minting"
+            + " under the mirror-primary member table; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#<init>")
+                || item.caller().contains("Inner352#<init>")).count(),
+        "no nested-constructor <init> fact exists — the constructor"
+            + " mint keys on file.simpleTypeName() (the R26e probe"
+            + " receipt; the extension is #344's, never built"
+            + " mid-review); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#Inner352"))
+            .count(),
+        "the WILDCARD twin declines the constructor shape (the S2a"
+            + " guard cut); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#setValue"))
+            .count(),
+        "control: a genuine nested METHOD keeps its wildcard admit; "
+            + "facts: " + injections);
+  }
+
+  /**
    * A raw scanner over an analyze()-shaped context — the k158
    * owner-set seam (CodeRabbit round 1 on #340, thread 4980952678:
    * assert {@code FrameworkBeanScanning.producerEvidenceOwners}

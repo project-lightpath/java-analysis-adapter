@@ -465,4 +465,57 @@ final class MirrorCompileErrorDegradationFlagOffTest {
             + "the owner-side consult skips and the admit stands; "
             + "facts: " + injections);
   }
+
+  /**
+   * C3 (PLAN-354 §5.2 Phase C — the k424 no-mint preserved flag-off,
+   * the degradation twin of FrameworkEntrypointFactsTest.c1): with
+   * the mirror opted out, the TEXTUAL member extraction keeps
+   * dropping every {@code $}-containing method name (the CR14 F1
+   * refutation receipt) — a legal method named {@code A$B} with a
+   * wildcard-bound {@code @Inject} mints NOTHING. The Phase-C GREEN
+   * makes {@code methods(file)} mirror-primary (the {@code $}-name
+   * member surfaces, probe W2-b); flag-off deployments keep TODAY's
+   * textual behavior byte-identically (the DD-001 accepted
+   * consequence) — this pin guards that degradation branch.
+   * Keep-behavior PIN: expected PASS pre- and post-fix. Control: the
+   * plain-named genuine method in the same class keeps its textual
+   * wildcard admit.
+   */
+  @Test
+  void c3DollarNameMethodStaysTextuallyInvisibleFlagOff()
+      throws IOException {
+    Path root = temp.resolve("quarkus-c3/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetC3.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetC3 { }
+        """);
+    write(root, "demo/HostC3.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostC3 {
+          \u0040Inject
+          void A$B(WidgetC3 widget) { }
+          \u0040Inject
+          void genuine(WidgetC3 widget) { }
+        }
+        """);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    List<SemanticCallFacts.Fact> injections = injections(facts);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostC3#A$B")).count(),
+        "flag-off: the TEXTUAL extraction drops the $-name method —"
+            + " k424's no-mint is preserved byte-identically (the"
+            + " degradation layer; the false-NEGATIVE safe direction,"
+            + " receipted in the c1 cell flag-on); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostC3#genuine"))
+            .count(),
+        "control: the plain-named genuine method keeps its textual"
+            + " wildcard admit; facts: " + injections);
+  }
 }

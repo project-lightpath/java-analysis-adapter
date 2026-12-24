@@ -6288,4 +6288,269 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " with a definite SHADOWED (JLS 6.4.1: same-package"
             + " types rank below single-type imports)");
   }
+
+  /**
+   * C4 (PLAN-354 §5.2 Phase C — WBU raw-split site 1, :2721-2726 +
+   * the {@code replace('$','.')} construction at :2726; the
+   * charter's load-bearing FAIL-OPEN receipt, probe W1): a sibling
+   * that NAMES a {@code $}-named sealed declaration escapes the
+   * sibling sweep today. The site derives {@code superSimpleName}
+   * from {@code resolved.declaredName()} by the raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split —
+   * {@code "A$B"} mis-segments to {@code "B"} (probe W1-ref receipt:
+   * declaredName=A$B, superSimpleName=B, superDotted=A.B) — so
+   * {@code siblingNamingKind} returns NONE for a TRUE namer (probe:
+   * NONE with the mis-segmented inputs, LEGAL with the correct ones),
+   * the sibling silently escapes, and
+   * {@code everyNamingSiblingAdmits} returns TRUE past a
+   * NON-admitting namer (probe W1-ref: true with a false predicate
+   * while Rogue extends A$B is present). The end-to-end lane cannot
+   * discriminate this site today — the occurrence's own
+   * {@code extends A$B} spelling abstains at the full-universe
+   * resolution boundary before the sealed gate fires (probe W1-c
+   * receipt: the COMPILING permitted-only shape is UNPROVABLE, not
+   * the plain lane's SHADOWED) — so the cell pins the PREDICATE
+   * directly (the b8 predicate-precedent). RED today (the sweep
+   * admits past the namer); the Phase-C GREEN's join-aware
+   * normalization (the typeContainingJoins /
+   * DeclaringFileResolution.matchInFile pattern) makes the naming
+   * LEGAL and the sweep REJECT — false.
+   */
+  @Test
+  void c4DollarSealedSiblingSweepRejectsNonAdmittingNamer()
+      throws Exception {
+    Path sourceRoot = root("c4-dollar-sealed");
+    write(sourceRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api") public final class Usage extends A$B {
+          @Path("/items") @jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        sealed class A$B permits Usage {
+          public @interface Path { String value() default ""; }
+        }
+        final class Rogue extends A$B { }
+        """);
+    SourceMetadataScanner probeScanner = scanner("c4-dollar-sealed",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Usage"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo dollarSealed =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "A$B",
+            dollarSealed.start());
+    java.lang.reflect.Method every =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "everyNamingSiblingAdmits", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class, String.class,
+            WildcardBindingUniverse.ResolvedType.class, java.util.Set.class,
+            java.util.function.Predicate.class);
+    every.setAccessible(true);
+    Boolean admits = (Boolean) every.invoke(null, probeScanner, file,
+        "demo.Usage", resolved, new java.util.HashSet<>(),
+        (java.util.function.Predicate<SourceMetadataScannerState.TypeInfo>)
+            type -> false);
+    Assertions.assertFalse(admits,
+        "a sibling naming the $-named sealed declaration is a NAMER —"
+            + " the sweep must reject when it fails the admit"
+            + " predicate, never let it silently escape (probe W1-ref:"
+            + " today's raw split yields superSimpleName=\"B\" and the"
+            + " sweep returns true past Rogue extends A$B — the"
+            + " FAIL-OPEN the charter receipts)");
+  }
+
+  /**
+   * C5 (PLAN-354 §5.2 Phase C — WBU raw-split site 2, :2883-2886 +
+   * the {@code replace('$','.')} construction at :2886; probe W1
+   * receipts): the resolution gate's OWN mis-segmentation is
+   * fail-CLOSED. With the mis-segmented {@code superSimpleName "B"}
+   * the matched-clause-token extract finds no token for a true namer
+   * ({@code Rogue extends A$B}) and the site returns TRUE
+   * (keep-flipping, fail-closed) — the SAME answer the correct
+   * segmentation produces (the token resolves to the sealed
+   * declaration, a same-file same-start hit). The site is also
+   * unreachable in the sweep loop without site 1's naming gate (the
+   * escape at c4 gates first). Keep-behavior PIN, expected PASS pre-
+   * and post-fix; the direction receipt (fail-closed, never
+   * fail-open) is the reason no RED cell exists for this site.
+   */
+  @Test
+  void c5SiblingResolvesToKeepsFlippingOnDollarSealed() throws Exception {
+    Path sourceRoot = root("c5-dollar-sealed");
+    write(sourceRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api") public final class Usage extends A$B {
+          @Path("/items") @jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        sealed class A$B permits Usage {
+          public @interface Path { String value() default ""; }
+        }
+        final class Rogue extends A$B { }
+        """);
+    SourceMetadataScanner probeScanner = scanner("c5-dollar-sealed",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Usage"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo dollarSealed =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo rogue =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Rogue")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "A$B",
+            dollarSealed.start());
+    java.lang.reflect.Method resolves =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "siblingResolvesTo", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            SourceMetadataScannerState.TypeInfo.class,
+            WildcardBindingUniverse.ResolvedType.class, java.util.Set.class);
+    resolves.setAccessible(true);
+    Boolean keepsFlipping = (Boolean) resolves.invoke(null, probeScanner,
+        file, rogue, resolved, new java.util.HashSet<>());
+    Assertions.assertTrue(keepsFlipping,
+        "the true namer's resolution gate keeps flipping (fail-closed)"
+            + " under BOTH segmentations — today via the null-token"
+            + " arm (probe W1-ref: true with superSimpleName=\"B\"),"
+            + " post-fix via the resolved sealed-declaration hit");
+  }
+
+  /**
+   * C6 (PLAN-354 §5.2 Phase C — WBU raw-split site 3, :3591-3596 +
+   * the {@code replace('$','.') } construction at :3596; probe W1
+   * receipts): the permits-entry identity's mis-segmented
+   * {@code superSimpleName}/{@code superDotted} spellings are
+   * DEFENDED by the D5-3 declared-literal-{@code $} carry — the
+   * candidate-spelling match ({@code entryMatchesCandidate}, the
+   * R351-A7a/b/c receipts) and the validated-identity spelling set
+   * ({@code entriesNameSpellings}) both also receive the RAW
+   * {@code declaredName "A$B"} — and the site is UNREACHABLE
+   * end-to-end today anyway: the occurrence's {@code extends A$B}
+   * spelling abstains at the full-universe resolution boundary
+   * before the permits gate fires (probe W1-a/c/e receipts: the
+   * non-permitted-Rogue, permitted-only, and decoy shapes are ALL
+   * UNPROVABLE — the plain lane's twin shapes discriminate SHADOWED
+   * vs UNPROVABLE there). The cell pins the end-to-end ABSTENTION
+   * (the safe direction, both pre- and post-fix — the Phase-C GREEN
+   * normalizes the site's spellings but touches no resolution
+   * boundary) with the unreachability + defended-carry receipts.
+   */
+  @Test
+  void c6DollarSealedPermitsShapesAbstain() throws IOException {
+    // (a) the non-permitted namer: javac errors the CU; the walk
+    // abstains (UNPROVABLE) — the sealed gate is never reached
+    // through the $-spelling resolution boundary.
+    Path aRoot = root("c6-dollar-unpermitted");
+    write(aRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api") public final class Usage extends A$B {
+          @Path("/items") @jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        sealed class A$B permits Usage {
+          public @interface Path { String value() default ""; }
+        }
+        final class Rogue extends A$B { }
+        """);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c6-dollar-unpermitted", aRoot, "demo.Usage", "Path").verdict(),
+        "the $-spelled extends clause abstains at the resolution"
+            + " boundary — the walk never reaches the permits-entry"
+            + " identity site, and the error-typed CU abstains (the"
+            + " safe direction)");
+
+    // (b) the COMPILING permitted-only twin: the plain lane's cell-20
+    // (3) control answers SHADOWED; the $-named twin abstains — the
+    // unreachability receipt's discriminating arm.
+    Path bRoot = root("c6-dollar-permitted");
+    write(bRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api") public final class Usage extends A$B {
+          @Path("/items") @jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        sealed class A$B permits Usage {
+          public @interface Path { String value() default ""; }
+        }
+        """);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c6-dollar-permitted", bRoot, "demo.Usage", "Path").verdict(),
+        "the compiling $-sealed shape abstains where the plain twin"
+            + " resolves SHADOWED — the permits-entry site is"
+            + " unreachable for $-named sealed declarations today"
+            + " (over-abstention, the safe direction; the join-aware"
+            + " GREEN must not silently flip this to a definite)");
+  }
+
+  /**
+   * C7 (PLAN-354 §5.2 Phase C — WBU raw-split site 4, :4469-4472;
+   * the charter's FAIL-OPEN receipt, probe W1-f END-TO-END): the
+   * cyclic-pair guard splits the OCCURRENCE LEVEL rendering
+   * ({@code level}, not declaredName) by the raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} — for a
+   * top-level occurrence named {@code A$B} the level
+   * {@code demo.A$B} mis-segments to {@code "B"}, the back-edge
+   * name {@code A$B} never equals it, the guard answers NOT-CYCLIC
+   * (probe W1-ref: cyclicPairWithOccurrence(level=demo.A$B, resolved
+   * =Usage extends A$B) is FALSE), and the walk flows to the member
+   * hit over the javac error-typed cyclic CU — a FALSE SHADOWED
+   * definite (probe W1-f: verdict SHADOWED; the plain control W1-g:
+   * UNPROVABLE, the r6-1 lane precedent). RED today; the GREEN's
+   * join-aware level segmentation recovers the cycle — and the
+   * back-edge resolution of the {@code $}-spelling then fails
+   * CLOSED (the R351-A8b polarity) — UNPROVABLE.
+   */
+  @Test
+  void c7DollarNamedOccurrenceCyclicPairAbstains() throws IOException {
+    Path sourceRoot = root("c7-dollar-cyclic");
+    write(sourceRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @jakarta.ws.rs.Path("/api") public final class A$B extends Usage {
+          @Path("/items") @jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        class Usage extends A$B {
+          public @interface Path { String value() default ""; }
+        }
+        """);
+    SourceMetadataScanner cyclicScanner = scanner("c7-dollar-cyclic",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        cyclicScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(cyclicScanner, file,
+                "demo.A$B", file.source(), false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the direct cyclic pair over a $-named occurrence is javac"
+            + " \"cyclic inheritance\" — the CU is error-typed and the"
+            + " walk must abstain BEFORE the member hit (the 4-before-4b"
+            + " order), never mint a false SHADOWED over it (probe"
+            + " W1-f: today's raw level split yields \"B\", the cycle"
+            + " is missed, and the verdict is SHADOWED — the FAIL-OPEN"
+            + " the charter receipts)");
+  }
 }
