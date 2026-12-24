@@ -23,10 +23,13 @@ import javax.tools.ToolProvider;
  * The round-21 B3 consult (thread 5028898969, PR #367 round 21 — the
  * owner's OPTION-A ruling, 2026-12-23): a {@code JavacTask.parse()}
  * annotation-structure consult OWNED by the annotation-surface
- * family, consumed by the three escape seams ({@code
- * AnnotationSurfaceWildcard.ladderTrustedArguments}, {@code
- * ladderAmbiguityEvidence}, and the class-prefix caller at {@code
- * FrameworkRouteValues} whose raw block is the whole file prefix).
+ * family, consumed by the two DIRECT escape seams ({@code
+ * AnnotationSurfaceWildcard.ladderTrustedArguments} and {@code
+ * ladderAmbiguityEvidence}) — the class-prefix caller at {@code
+ * FrameworkRouteValues} has no call of its own; its rows flow
+ * through the two wildcard seams (FrameworkRouteValues:133/:218/
+ * :367/:376), whose whole-file blocks carry the consult's
+ * comparison.
  *
  * <p>THE PREDICATE (the spike-2 + preflight consensus):
  * STRUCTURAL-SYMMETRIC — the row declines only when the RAW parse
@@ -248,6 +251,17 @@ final class UnicodeEscapeStructureConsult {
           public Void visitMethod(MethodTree node, Void unused) {
             struct.append("method ").append(node.getName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
+            // The recall-12 parameter fix: parameter annotations are
+            // annotation structure too — an escape-driven
+            // disagreement confined to them must decline (the class
+            // javadoc's "ANY annotation structure" claim now holds).
+            for (com.sun.source.tree.VariableTree param
+                : node.getParameters()) {
+              struct.append("param ").append(param.getName())
+                  .append('[');
+              render(param.getModifiers().getAnnotations(), struct);
+              struct.append(']');
+            }
             struct.append(']');
             Void result = super.visitMethod(node, unused);
             struct.append('}');

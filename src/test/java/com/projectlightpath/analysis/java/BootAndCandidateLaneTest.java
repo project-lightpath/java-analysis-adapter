@@ -92,7 +92,6 @@ class BootAndCandidateLaneTest {
     }
   }
 
-
   private static JsonNode candidateRow(JsonNode envelope, String id) {
     // The recall-8 delegation: the wrapper's uniqueness discipline was
     // a second spelling of CaptureLaneSupport.candidateRow's own —
