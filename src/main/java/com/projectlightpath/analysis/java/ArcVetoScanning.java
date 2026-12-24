@@ -153,14 +153,33 @@ final class ArcVetoScanning {
     // package could also supply is ambiguous (JLS 6.4.1 — the simple
     // use would not compile), and HONORING the veto fabricates no
     // bean evidence; the k358 dual-wildcard arm pins it.
-    return !SourceMetadataScanner.canonicalAnnotationOccurrences(
+    boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, InheritedShadowScope.BODY,
             file, owner, block, "VetoedProducer",
             VETOED_PRODUCER_CANONICAL, false)
-            .isEmpty()
-        || MintArbitration.wildcardSimpleNameAdmitted(
-            scanner, file, owner, block,
-            "VetoedProducer", VETOED_PRODUCER_CANONICAL);
+            .isEmpty();
+    if (canonicalVeto) {
+      return true;
+    }
+    // R2 (PLAN-354 §5.1, S2b Phase B — round-2 finding 5's chosen
+    // design): the veto site consults the compiled state ITSELF,
+    // BEFORE the shared predicate — the shared boolean DECLINES on a
+    // COMPILED_ERRORS file (the mint direction), and consuming that
+    // decline here would DISARM the veto and keep a wildcard-dependent
+    // producer fact on an un-compilable file (the false-DEFINITE
+    // class). COMPILED_ERRORS at the veto site means the producer
+    // fact's wildcard dependence is UNPROVABLE — the veto stays
+    // ARMED; the underlying producer fact degrades, never keeps the
+    // DEFINITE. NOT_COMPILED / an unusable mirror falls through to
+    // the shared predicate (degradation: today's behavior). Cell b8
+    // pins the predicate-level arm; the e2e arm rides S3a (#356).
+    if (MintArbitration.mirrorCompiledStateOf(scanner, file)
+        == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return true;
+    }
+    return MintArbitration.wildcardSimpleNameAdmitted(
+        scanner, file, owner, block,
+        "VetoedProducer", VETOED_PRODUCER_CANONICAL);
   }
 
   private ArcVetoScanning() {}

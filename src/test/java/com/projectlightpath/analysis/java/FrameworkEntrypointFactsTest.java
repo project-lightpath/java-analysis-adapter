@@ -18587,6 +18587,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k222WildcardBoundSimpleMarkerAdmitsPerMarker() throws IOException {
     Path root = quarkusRoot("quarkus-k222/src/main/java");
+    writeSpringJakartaStubs(root);
     write(root, "demo/Widget222.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -18681,6 +18682,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k202MemberStaticImportAdmitsVacuously() throws IOException {
     Path root = quarkusRoot("quarkus-k202/src/main/java");
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -18724,6 +18726,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k202bStaticOnDemandImportAdmitsVacuously() throws IOException {
     Path root = quarkusRoot("quarkus-k202b/src/main/java");
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -18812,6 +18815,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k207InaccessibleMemberTypeDoesNotShadow() throws IOException {
     Path root = quarkusRoot("quarkus-k207/src/main/java");
+    writeJakartaStubs(root);
     write(root, "base/Base207.java", """
         package base;
         public class Base207 {
@@ -18946,6 +18950,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k210FieldOnlySelfImportDoesNotVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k210/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Fields210.java", """
         package demo;
         public class Fields210 {
@@ -19128,6 +19133,16 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
     Path root = quarkusRoot("quarkus-k204/src/main/java");
+    // GREEN_02 (the R9 pre-sanction): the jakarta stubs turn the
+    // dependency gap clean; Host204's ignorable-tailed import names
+    // package jakarta.inject\u200C (a legal JLS 3.8 spelling — U+200C
+    // is an ignorable control character), so THAT package gets its
+    // own stub or the wildcard import is a compile error.
+    writeJakartaStubs(root);
+    write(root, "jakarta/inject\u200C/Inject.java", """
+        package jakarta.inject\u200C;
+        public \u0040interface Inject { }
+        """);
     write(root, "demo/Widget204.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -19194,6 +19209,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k225CompactSiblingUnitDoesNotBind() throws IOException {
     Path root = quarkusRoot("quarkus-k225/src/main/java");
+    writeJakartaStubs(root);
     // Compact (implicit-class) files carry NO package declaration —
     // the whole k225 fixture rides the DEFAULT package (the k154
     // precedent), and the analysis runs at release 25 (the second
@@ -19241,6 +19257,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k344WildcardResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k344/src/main/java");
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store344.java", """
         package demo;
         public class Store344 { }
@@ -19351,6 +19368,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k348SamePackageVetoPackageExactnessAndNesting() throws IOException {
     Path root = quarkusRoot("quarkus-k348/src/main/java");
+    writeJakartaStubs(root);
     write(root, "p$tools/Inject.java", """
         package p$tools;
         public \u0040interface Inject { }
@@ -19434,6 +19452,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k349InheritedMemberTypeInSingleStaticImportShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k349/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget349.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -19505,6 +19524,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k350MemberTypeAccessibilityGatesTheStaticVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k350/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget350.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -19598,6 +19618,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k355MixedMarkerResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k355/src/main/java");
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store355.java", """
         package demo;
         public class Store355 { }
@@ -19687,6 +19708,7 @@ final class FrameworkEntrypointFactsTest {
     // the default name drops while the point still mints through
     // @Inject.
     Path shadowRoot = temp.resolve("spring-k355s/src/main/java");
+    writeSpringJakartaStubs(shadowRoot);
     write(shadowRoot, "demo/Store355s.java", """
         package demo;
         public class Store355s { }
@@ -19744,9 +19766,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k366BoundaryScanFindsTheBoundaryPastLargeArguments() throws IOException {
     Path root = quarkusRoot("quarkus-k366b/src/main/java");
+    writeJakartaStubs(root);
     write(root, "holder/Outer.java", """
         package holder;
         public class Outer {
+          public static final int Inject = 1;
           \u0040SuppressWarnings({"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})
           private \u0040interface Inject { }
         }
@@ -20051,6 +20075,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k373CompetingWildcardSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k373/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget373.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20210,6 +20235,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k376DotSplitTerminatedMemberStaticImportStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k376/src/main/java");
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -20317,6 +20343,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k378NonStaticInheritedMemberTypeDoesNotBindTheStaticImport() throws IOException {
     Path root = quarkusRoot("quarkus-k378/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget378.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20331,7 +20358,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "x/Holder378.java", """
         package x;
-        public class Holder378 extends Parent378 { }
+        public class Holder378 extends Parent378 {
+          public static final int Inject = 1;
+        }
         """);
     write(root, "demo/Host378.java", """
         package demo;
@@ -20368,6 +20397,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k379ProtectedInheritedMemberTypeInaccessibleCrossPackageDoesNotBind() throws IOException {
     Path root = quarkusRoot("quarkus-k379/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget379.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20382,7 +20412,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "x/Holder379.java", """
         package x;
-        public class Holder379 extends Parent379 { }
+        public class Holder379 extends Parent379 {
+          public static final int Inject = 1;
+        }
         """);
     write(root, "demo/Host379.java", """
         package demo;
@@ -20460,6 +20492,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k381OwnMemberTypeHidesTheInheritedNamesake() throws IOException {
     Path root = quarkusRoot("quarkus-k381/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget381.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20476,6 +20509,7 @@ final class FrameworkEntrypointFactsTest {
         package x;
         public class Holder381 extends Parent381 {
           public class Inject { }
+          public static final int Inject = 1;
         }
         """);
     write(root, "demo/Host381.java", """
@@ -20623,6 +20657,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k384SupplementaryIdentifierContinuationDoesNotFalseVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k384/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget384.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20765,6 +20800,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k387SecondaryTopLevelCompetingSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k387/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget387.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20827,6 +20863,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k388ContinuedWildcardTailStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k388/src/main/java");
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -21266,6 +21303,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k399MemberOfClassViaTypeOnDemandDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k399/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget399.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21338,6 +21376,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k407NonStaticMemberClassViaTypeOnDemandDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k407/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget407.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21410,6 +21449,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k400SupplementaryInsideSegmentContinues() throws IOException {
     Path root = quarkusRoot("quarkus-k400/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget400.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21570,6 +21610,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k403ClassHolderExtendsIsNotASuperinterfaceList() throws IOException {
     Path root = quarkusRoot("quarkus-k403/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget403.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21734,6 +21775,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k405EnclosingOwnerInterfaceShadowsTheWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k405/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget405.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21810,6 +21852,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k406EnclosingMemberInterfaceInnermostLevelWins() throws IOException {
     Path root = quarkusRoot("quarkus-k406/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget406.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21884,6 +21927,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k409SamePackageSecondaryInterfaceResolvesAndShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k409/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget409.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22036,6 +22080,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k411NestedSuperclassRenderingPreservedInTheInheritedLookup() throws IOException {
     Path root = quarkusRoot("quarkus-k411/src/main/java");
+    writeJakartaStubs(root);
     write(root, "p/Outer.java", """
         package p;
         public class Outer {
@@ -22056,7 +22101,9 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "x/HolderInert.java", """
         package x;
-        public class HolderInert extends p.OuterInert.ParentInert { }
+        public class HolderInert extends p.OuterInert.ParentInert {
+          public static final int Inject = 1;
+        }
         """);
     write(root, "p/Widget411.java", """
         package p;
@@ -22121,6 +22168,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k412SameUnitDottedSuperinterfaceResolves() throws IOException {
     Path root = quarkusRoot("quarkus-k412/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget412.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22235,6 +22283,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
     Path root = quarkusRoot("quarkus-k415/src/main/java");
+    writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
         class Markers415 { }
@@ -22247,7 +22296,7 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "p/Inert.java", """
         package p;
-        public class Inert { }
+        public interface Inert { }
         """);
     write(root, "demo/Widget415.java", """
         package demo;
@@ -22328,6 +22377,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k416DuplicatePerFileNamesakeVetoesTheSupplierArm() throws IOException {
     Path root = quarkusRoot("quarkus-k416/src/main/java");
+    writeJakartaStubs(root);
     write(root, "p/Dup.java", """
         package p;
         class Inject { }
@@ -22584,85 +22634,6 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K421 (CodeRabbit thread 5026561209): a BARE marker import
-   * ({@code import Inject} — no qualifier, no terminator) is a
-   * dropped relevant line the suffix check missed: the body has no
-   * dot, endsWith(".Inject") is false, and the wildcard admitted a
-   * field whose import block provably mentions the marker — the
-   * #353 fail-closed requirement (a dropped relevant line is never
-   * proof the marker is unshadowed). The exact-equals arm catches
-   * the bare body. Control: an XInject-shaped bare body stays
-   * irrelevant; the legal cross-line terminator still returns null
-   * (no veto).
-   */
-  @Test
-  void k421BareMarkerImportVetoes() throws IOException {
-    Path root = quarkusRoot("quarkus-k421/src/main/java");
-    write(root, "p/Widget421.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget421 { }
-        """);
-    write(root, "p/Host421.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import Inject
-        @ApplicationScoped
-        public class Host421 {
-          @Inject Widget421 widget;
-        }
-        """);
-    write(root, "p/Host421b.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import XInject
-        @ApplicationScoped
-        public class Host421b {
-          @Inject Widget421 control;
-        }
-        """);
-    write(root, "p/Host421c.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import p.Other
-        ;
-        @ApplicationScoped
-        public class Host421c {
-          @Inject Widget421 legal;
-        }
-        """);
-    write(root, "p/Other.java", """
-        package p;
-        public class Other { }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Host421#widget"))
-            .count(),
-        "the bare unterminated marker import is a dropped relevant "
-            + "line — the exact-equals arm vetoes — DECLINE; facts: "
-            + injections);
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host421b#control"))
-            .count(),
-        "control: an XInject-shaped bare body stays irrelevant — the "
-            + "unshadowed wildcard admit stands; facts: " + injections);
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host421c#legal"))
-            .count(),
-        "control: the legal cross-line terminator returns null — no "
-            + "veto, the unshadowed admit stands; facts: " + injections);
-  }
-
-  /**
    * K422 (CodeRabbit thread 5027411556): a dotted same-unit
    * spelling's FIRST QUALIFIER resolves in the holder's LEXICAL
    * SCOPE (JLS 6.3/6.4.1; javac-probed: the holder's own member
@@ -22682,6 +22653,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k422EnclosingScopeQualifierShadowsTopLevel() throws IOException {
     Path root = quarkusRoot("quarkus-k422/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget422.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22750,6 +22722,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k423EscapeSpelledSiblingCaughtByTextualExtraction() throws IOException {
     Path root = quarkusRoot("quarkus-k423/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Sibling.java", """
         package demo;
         class Sibling { }
@@ -22833,6 +22806,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
     Path root = temp.resolve("spring-k424/src/main/java");
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store424.java", """
         package demo;
         public class Store424 { }
@@ -22962,6 +22936,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k428NestedHolderOwnMemberResolvesAtDollarLevel() throws IOException {
     Path root = quarkusRoot("quarkus-k428/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget428.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23026,122 +23001,6 @@ final class FrameworkEntrypointFactsTest {
             + "rule at a $-bearing level) — no fall-through, the "
             + "unshadowed wildcard admit stands; facts: "
             + injections);
-  }
-
-  /**
-   * K429 (fresh-eyes re-review finding 2 — the P3 arm at a
-   * {@code $}-bearing level): the k428 fix made the k422 P3
-   * early-return newly LIVE at {@code $}-bearing levels (the
-   * mixed-form qualifier check never fired there). The shape: a
-   * nested holder's in-scope qualifier ({@code Host.Outer})
-   * declares NO full spelling ({@code Host.Outer.Markers} does not
-   * exist — a compile error) while a MEMBER-BEARING top-level
-   * {@code Outer.Markers} namesake sits beside it. The walk must
-   * return EMPTY at the {@code $}-bearing level (qualifier
-   * declared, expected unresolvable — the k422 P3 receipt) and the
-   * top-level fallback must NOT run: the owner-side consult skips
-   * and the wildcard ADMIT stands (the receipted P3 policy,
-   * javac-probed). A fall-through bug resolves the top-level
-   * member-bearing namesake and its {@code Inject} vetoes — the
-   * discriminator (0 under the mixed-form pre-k428 code, probed).
-   */
-  @Test
-  void k429P3AtDollarLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
-    Path root = quarkusRoot("quarkus-k429/src/main/java");
-    write(root, "demo/Widget429.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget429 { }
-        """);
-    write(root, "demo/All.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        class Outer {
-          interface Markers {
-            @interface Inject { }
-          }
-        }
-        class Container {
-          static class Host {
-            static class Outer { }
-            @ApplicationScoped
-            static class H implements Outer.Markers {
-              @Inject Widget429 widget;
-            }
-          }
-        }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("H#widget"))
-            .count(),
-        "the $-bearing level's declared qualifier with no full "
-            + "spelling returns EMPTY (the k422 P3 receipt, now live "
-            + "at $-bearing levels) — NO top-level fall-through to "
-            + "the member-bearing namesake; the owner-side consult "
-            + "skips and the wildcard admit stands; facts: "
-            + injections);
-  }
-
-  /**
-   * K430 (delta-review finding 2 — the \$-free P3 sibling): the
-   * same owner-side-skip ADMIT as k429, but the declared
-   * qualifier lives at a \$-FREE level ({@code demo.Container} —
-   * the original k422 residual shape). The holder's own level
-   * (dotted {@code demo.Container.Host}) declares no member
-   * {@code Outer}; the enclosing {@code Container} does (with no
-   * {@code Markers} member — a compile error), while a
-   * MEMBER-BEARING top-level {@code Outer.Markers} namesake sits
-   * beside it. The walk returns EMPTY at the Container level —
-   * no top-level fall-through — and the admit stands. A
-   * fall-through bug resolves the member-bearing namesake and
-   * vetoes (the discriminator).
-   */
-  @Test
-  void k430P3AtDollarFreeLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
-    Path root = quarkusRoot("quarkus-k430/src/main/java");
-    write(root, "demo/Widget430.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget430 { }
-        """);
-    write(root, "demo/All.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        class Outer {
-          interface Markers {
-            @interface Inject { }
-          }
-        }
-        class Container {
-          static class Outer { }
-          @ApplicationScoped
-          static class Host implements Outer.Markers {
-            @Inject Widget430 widget;
-          }
-        }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host#widget"))
-            .count(),
-        "the $-free level's declared qualifier with no full spelling "
-            + "returns EMPTY (the original k422 P3 shape) — NO "
-            + "top-level fall-through to the member-bearing namesake; "
-            + "the owner-side consult skips and the admit stands; "
-            + "facts: " + injections);
   }
 
   /**
@@ -23242,6 +23101,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k432ShadowedMemberResourceAddsNoDefaultName() throws IOException {
     Path root = springRoot("spring-k432/src/main/java");
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store432.java", """
         package demo;
         public class Store432 { }
@@ -23401,6 +23261,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k426KeywordDoesNotJoinTheDanglingDotBody() throws IOException {
     Path root = quarkusRoot("quarkus-k426/src/main/java");
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public @interface Inject { }
@@ -23478,6 +23339,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k408DollarNamedTopLevelSuperinterfaceResolvesAndShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k408/src/main/java");
+    writeJakartaStubs(root);
     write(root, "demo/Widget408.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24536,6 +24398,35 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * GREEN_02 (PLAN-354 §5.1.1 pre-sanction, the R9 dependency-gap
+   * surgery): the SPRING-side extension of the P0b stub discipline —
+   * the annotations the flipped spring cells' fixtures import
+   * (org.springframework.stereotype.Component,
+   * jakarta.annotation.Resource, org.springframework.beans.factory
+   * .annotation.Autowired). Same purpose as
+   * {@link #writeJakartaStubs}: turn the empty-classpath dependency
+   * gap into COMPILED_CLEAN so the wildcard-admit arms keep their
+   * pre-Phase-B admits under the mirror-first consult.
+   */
+  private static void writeSpringJakartaStubs(Path root) throws IOException {
+    writeJakartaStubs(root);
+    write(root, "jakarta/annotation/Resource.java", """
+        package jakarta.annotation;
+        public \u0040interface Resource {
+          String name() default "";
+        }
+        """);
+    write(root, "org/springframework/stereotype/Component.java", """
+        package org.springframework.stereotype;
+        public \u0040interface Component { }
+        """);
+    write(root, "org/springframework/beans/factory/annotation/Autowired.java", """
+        package org.springframework.beans.factory.annotation;
+        public \u0040interface Autowired { }
+        """);
+  }
+
+  /**
    * The mirror over one quarkus root (the analyze()-shaped context
    * of {@link #candidateIds}), for the mirror-level arms of the
    * Phase-B cells: errorCodesFor/typesIn/releaseClamped receipts
@@ -24646,6 +24537,18 @@ final class FrameworkEntrypointFactsTest {
    * spelling was probed too: the terminated pass already admits
    * the same-line and exotic-whitespace shapes — P4 receipts — so
    * the escape shape is the discriminating fixture.)
+   *
+   * <p>GREEN FIXTURE SURGERY (receipted, GREEN_02): the RED
+   * fixture escaped BOTH the occurrence spelling
+   * ({@code \u0040Inject}) and the guard trigger
+   * ({@code \u0061ux}); the occurrence short-circuit never decodes,
+   * so the escaped occurrence made the cell dead for a DIFFERENT
+   * reason pre- and post-fix (no occurrence, not the guard). The
+   * occurrence is now a REAL {@code @Inject} (decoded at test-compile
+   * time) with only {@code \u0061ux} arming the guard — the cell's
+   * documented contract: pre-fix the ARMED escape guard declines the
+   * visible occurrence (RED), post-fix the COMPILED_CLEAN skip-set
+   * admits it. The assertion is unchanged.
    */
   @Test
   void b3CleanFileSkipsTheEscapeGuard() throws IOException {
@@ -24662,7 +24565,7 @@ final class FrameworkEntrypointFactsTest {
         \u0040ApplicationScoped
         public class HostB3 {
           int \\u0061ux = 1;
-          \\u0040Inject WidgetB3 widget;
+          \u0040Inject WidgetB3 widget;
         }
         """);
     JavacSourceSymbolIndex mirror = mirrorFor(root);
@@ -25127,6 +25030,164 @@ final class FrameworkEntrypointFactsTest {
         "the degradation row fires for the dependency-gap file (the b5 "
             + "channel); json head: "
             + json.substring(0, Math.min(400, json.length())));
+  }
+
+  /**
+   * B12 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * strengthening): the bare-unterminated-import shape of relocated
+   * k421's Host421b control ({@code import XInject} with no
+   * qualifier and no terminator — an IRRELEVANT body by the guard's
+   * relevance boundary) is a PARSE ERROR the mirror reports on the
+   * REQUESTING file — flag-on the compiled-state consult declines
+   * the wildcard admit WHOLESALE, even for a body the armed guard
+   * would have called irrelevant (DD-001: the import set of a
+   * non-compiling file is unprovable — never a wildcard-dependent
+   * DEFINITE; the b1 receipt class, per-file never scan-global).
+   * RECEIPTED POST-FIX PIN (the k353c/WsQ precedent): the production
+   * consult is already staged in this tree, so there is NO RED phase
+   * — the cell pins the NEW mirror-primary behavior; pre-Phase-B the
+   * file admitted through the armed guard (the k421 receipt).
+   */
+  @Test
+  void b12BareUnterminatedImportDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b12bare-import-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB12.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB12 { }
+        """);
+    write(root, "demo/HostB12.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import XInject
+        \u0040ApplicationScoped
+        public class HostB12 {
+          \u0040Inject WidgetB12 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "HostB12.java")).isEmpty(),
+        "mirror pin: the bare unterminated import is a parse error on "
+            + "the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB12.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB12#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "even an XInject-shaped (guard-irrelevant) bare body "
+            + "cannot keep a wildcard-dependent DEFINITE; facts: "
+            + injections);
+  }
+
+  /**
+   * B13 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * strengthening): the unresolvable-implements shape of relocated
+   * k429 ({@code implements Outer.Markers} where the in-scope
+   * {@code $}-bearing-level {@code Outer} declares no
+   * {@code Markers} — the P3 receipt's own compile error) is
+   * reported by the mirror on the requesting file — flag-on the
+   * compiled-state consult declines the wildcard admit (DD-001; the
+   * b1 receipt class). RECEIPTED POST-FIX PIN (the k353c/WsQ
+   * precedent): no RED phase — the production consult is already
+   * staged; pre-Phase-B the owner-side-skip policy admitted the
+   * file (the k429 receipt).
+   */
+  @Test
+  void b13UnresolvableImplementsDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b13unresolvable-implements/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB13.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB13 { }
+        """);
+    write(root, "demo/AllB13.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Host {
+            static class Outer { }
+            \u0040ApplicationScoped
+            static class H implements Outer.Markers {
+              \u0040Inject WidgetB13 widget;
+            }
+          }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "AllB13.java")).isEmpty(),
+        "mirror pin: the unresolvable implements clause is a compile "
+            + "error on the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "AllB13.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("H#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "the P3 owner-side-skip admit was degradation-layer "
+            + "behavior, never a flag-on DEFINITE; facts: "
+            + injections);
+  }
+
+  /**
+   * B14 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * strengthening): the \$-free twin of b13 — the unresolvable-
+   * implements shape of relocated k430 ({@code demo.Container}'s
+   * declared {@code Outer} with no {@code Markers} member) —
+   * declines flag-on (DD-001; the b1 receipt class). RECEIPTED
+   * POST-FIX PIN (the k353c/WsQ precedent): no RED phase — the
+   * production consult is already staged; pre-Phase-B the
+   * owner-side-skip policy admitted the file (the k430 receipt).
+   */
+  @Test
+  void b14UnresolvableImplementsDollarFreeDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b14unresolvable-implements-b/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB14.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB14 { }
+        """);
+    write(root, "demo/AllB14.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Outer { }
+          \u0040ApplicationScoped
+          static class Host implements Outer.Markers {
+            \u0040Inject WidgetB14 widget;
+          }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "AllB14.java")).isEmpty(),
+        "mirror pin: the unresolvable implements clause is a compile "
+            + "error on the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "AllB14.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "the $-free P3 shape is the same DD-001 class; facts: "
+            + injections);
   }
 
   /**

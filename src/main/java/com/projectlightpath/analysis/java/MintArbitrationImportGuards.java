@@ -144,15 +144,17 @@ final class MintArbitrationImportGuards {
    * body positions (rejected-shape timing probed linear,
    * rev-11 rev-2).
    *
-   * <p>S2b DEFERRAL (DD-001, issue #354 — deliberate won't-do in
-   * this PR): the whole malformed-import guard family (this
-   * matcher, the join, the terminated-pass guards) is scheduled
-   * for replacement by the MIRROR COMPILE-ERROR check — a file the
-   * javac mirror reports as failing compilation declines its
-   * wildcard admits wholesale (the import set is unreliable), one
-   * consult replacing the family. These textual guards then remain
-   * as the DEGRADATION layer (flag-off, mirror-unavailable). Do
-   * not extend the family further here.
+   * <p>DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
+    * LANDED): the arbiter consults the mirror's per-file compiled-state
+    * verdict BEFORE this family — a file the javac mirror reports
+    * COMPILED_ERRORS declines its wildcard admits wholesale (the
+    * import set is unreliable), and a COMPILED_CLEAN file SKIPS this
+    * family (javac parsed the file, so the parser-limit fail-closes
+    * are moot). This family is now consulted ONLY when that verdict
+    * is unavailable (flag-off, mirror-unavailable, buildFailed,
+    * releaseClamped, NOT_COMPILED) — the DEGRADATION layer preserving
+    * today's behavior for flag-off deployments (the DD-001 accepted
+    * consequence). Do not extend the family further here.
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(

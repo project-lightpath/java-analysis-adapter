@@ -74,6 +74,16 @@ public final class SemanticCallFactsJsonWriter {
           .map(SemanticCallFactsJsonWriter::diagnostic)
           .toList());
     }
+    // PLAN-354 §5.1 R8 (S2b Phase B): the javac compile-error
+    // degradation section — rendered ONLY when non-empty, exactly the
+    // declinedDeclarations discipline (no existing output may gain a
+    // key; the neighboring sections render unconditionally).
+    if (!facts.javacCompileErrorDegradedFiles().isEmpty()) {
+      result.put("javacCompileErrorDegradedFiles",
+          facts.javacCompileErrorDegradedFiles().stream()
+              .map(SemanticCallFactsJsonWriter::diagnostic)
+              .toList());
+    }
     result.put("coverage", coverage(facts));
     result.put("limitations", facts.runMetadata().handoff().limitations());
     if (advisorySection != null) {

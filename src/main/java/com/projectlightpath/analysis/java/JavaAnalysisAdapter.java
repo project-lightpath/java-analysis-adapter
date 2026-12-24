@@ -69,7 +69,8 @@ public final class JavaAnalysisAdapter {
       SemanticCallFacts facts = enrich(derived, graph, () -> dependencies);
       // #246 §CR1 P10 (round-2 fold 5a): the re-wrap forwards the
       // declined-declaration records too — an archive run must not
-      // silently drop them.
+      // silently drop them. PLAN-354 §5.1 R8: the compile-error
+      // degradation rows forward the same way.
       return new SemanticCallFacts(
           context,
           graph,
@@ -77,7 +78,8 @@ public final class JavaAnalysisAdapter {
           facts.frameworkFacts(),
           facts.links(),
           facts.diagnostics(),
-          facts.declinedDeclarations());
+          facts.declinedDeclarations(),
+          facts.javacCompileErrorDegradedFiles());
     }
   }
 
@@ -233,6 +235,9 @@ public final class JavaAnalysisAdapter {
         providerFacts);
     // #246 §CR1 P10: the declined-declaration visibility records join
     // the facts (null-safe: the scanner-free shapes produce none).
+    // PLAN-354 §5.1 R8: the compile-error degradation rows — the
+    // scan-level sweep lives in JavacCompileErrorDegradation (the
+    // PMD-forced placement, behavior identical).
     return new SemanticCallFacts(
         context,
         graph,
@@ -242,8 +247,10 @@ public final class JavaAnalysisAdapter {
         diagnostics,
         sharedScanner == null
             ? List.of()
-            : sharedScanner.declinedDeclarations());
+            : sharedScanner.declinedDeclarations(),
+        JavacCompileErrorDegradation.files(context));
   }
+
 
 
   /** Abstains open-world dynamic evidence and attaches identities for eligible targets. */

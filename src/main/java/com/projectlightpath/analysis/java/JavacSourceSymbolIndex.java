@@ -81,8 +81,45 @@ final class JavacSourceSymbolIndex {
   private final List<IndexDiagnostic> diagnostics;
   private final Map<Path, List<String>> errorCodesByFile;
   private final Map<Path, List<ErrorCodeRow>> errorLinesByFile;
+  private final java.util.Set<Path> compiledUnits;
   private final long wallMillis;
   private final long peakHeapBytes;
+
+  /**
+   * The per-file compiled-state verdict (PLAN-354 §5.1 R3, S2b Phase
+   * B): the units handed to javac are kept as a membership set so a
+   * CLEAN-but-type-less unit (package-info.java — empty from BOTH
+   * {@code errorCodesFor} and {@code typesIn}, the P3 conflation
+   * receipt) stays distinguishable from a NEVER-COMPILED path.
+   */
+  enum CompiledState { NOT_COMPILED, COMPILED_ERRORS, COMPILED_CLEAN }
+
+  /**
+   * The compiled-state branch logic (R3), extracted as a PMD-forced
+   * placement change (the GodClass metric crossed its threshold with
+   * the accessor's landing; the {@code JavacMemberDiagnostics}
+   * precedent — behavior identical, receipted in the commit message
+   * per the AGENTS placement rule).
+   */
+  static final class CompiledStates {
+    private CompiledStates() {}
+
+    static CompiledState stateOf(
+        java.util.Set<Path> compiledUnits,
+        Map<Path, List<String>> errorCodesByFile,
+        Path sourceFile) {
+      if (sourceFile == null) {
+        return CompiledState.NOT_COMPILED;
+      }
+      Path key = sourceFile.toAbsolutePath().normalize();
+      if (!compiledUnits.contains(key)) {
+        return CompiledState.NOT_COMPILED;
+      }
+      return errorCodesByFile.getOrDefault(key, List.of()).isEmpty()
+          ? CompiledState.COMPILED_CLEAN
+          : CompiledState.COMPILED_ERRORS;
+    }
+  }
 
   private JavacSourceSymbolIndex(
       Map<Path, List<TypeInfo>> typesByFile,
@@ -92,6 +129,7 @@ final class JavacSourceSymbolIndex {
       List<IndexDiagnostic> diagnostics,
       Map<Path, List<String>> errorCodesByFile,
       Map<Path, List<ErrorCodeRow>> errorLinesByFile,
+      java.util.Set<Path> compiledUnits,
       long wallMillis,
       long peakHeapBytes) {
     this.typesByFile = typesByFile;
@@ -101,6 +139,7 @@ final class JavacSourceSymbolIndex {
     this.diagnostics = diagnostics;
     this.errorCodesByFile = errorCodesByFile;
     this.errorLinesByFile = errorLinesByFile;
+    this.compiledUnits = java.util.Set.copyOf(compiledUnits);
     this.wallMillis = wallMillis;
     this.peakHeapBytes = peakHeapBytes;
   }
@@ -235,6 +274,33 @@ final class JavacSourceSymbolIndex {
         errorLinesByFile, errorCodesByFile, sourceFile, member);
   }
 
+  /**
+   * The per-file compiled-state verdict (PLAN-354 §5.1 R3, S2b Phase
+   * B): NOT_COMPILED for a path never handed to javac (the
+   * {@code compiledUnits} membership set — a CLEAN-but-type-less unit
+   * such as package-info.java is EMPTY from both {@link #errorCodesFor}
+   * and {@link #typesIn}, so membership is the ONLY clean-vs-absent
+   * discriminator); COMPILED_ERRORS for a compiled unit with recorded
+   * error codes; COMPILED_CLEAN for a compiled unit with none. A
+   * buildFailed index serves this verdict from EMPTY maps (everything
+   * NOT_COMPILED) — consult callers gate on {@link #buildFailed()} and
+   * {@link #releaseClamped()} BEFORE consulting (the R4 usable gate);
+   * this accessor never encodes unusability itself.
+   */
+  CompiledState compiledStateOf(Path sourceFile) {
+    return CompiledStates.stateOf(compiledUnits, errorCodesByFile, sourceFile);
+  }
+
+  /**
+   * The per-file compiler ERROR codes keyed by normalized absolute
+   * path (PLAN-354 §5.1 R8, S2b Phase B): the scan-level degradation
+   * sweep's input. The map is the build-time immutable copy — no live
+   * aliases escape.
+   */
+  Map<Path, List<String>> errorCodesByFile() {
+    return errorCodesByFile;
+  }
+
   /** Wall time of the index build in milliseconds. */
   long wallMillis() {
     return wallMillis;
@@ -332,7 +398,8 @@ final class JavacSourceSymbolIndex {
         extractor.scan(unit, null);
       }
       JavacSourceSymbolIndex index =
-          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile, startNano,
+          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile,
+              java.util.Set.copyOf(unitFiles), startNano,
               Math.max(heapBefore, heapUsed()));
       COMPILATIONS.incrementAndGet();
       return index;
@@ -360,7 +427,7 @@ final class JavacSourceSymbolIndex {
       List<IndexDiagnostic> diagnostics, long startNano, long heapBefore) {
     return new JavacSourceSymbolIndex(
         Map.of(), Map.of(), Map.of(), Map.of(), List.copyOf(diagnostics), Map.of(),
-        Map.of(),
+        Map.of(), java.util.Set.of(),
         elapsedMillis(startNano), Math.max(heapBefore, heapUsed()));
   }
 
@@ -700,6 +767,7 @@ final class JavacSourceSymbolIndex {
     JavacSourceSymbolIndex finish(
         List<IndexDiagnostic> diagnostics, Map<Path, List<String>> errorCodesByFile,
         Map<Path, List<ErrorCodeRow>> errorLinesByFile,
+        java.util.Set<Path> compiledUnits,
         long startNano, long peakHeap) {
       List<TypeInfo> all = typesByFile.values().stream()
           .flatMap(List::stream)
@@ -714,6 +782,7 @@ final class JavacSourceSymbolIndex {
           copyOfLists(packageAnnotationsByFile), List.copyOf(diagnostics),
           copyOfCodeLists(errorCodesByFile),
           JavacMemberDiagnostics.copyOfRows(errorLinesByFile),
+          compiledUnits,
           elapsedMillis(startNano), peakHeap);
     }
 

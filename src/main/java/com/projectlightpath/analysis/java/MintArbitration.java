@@ -332,6 +332,26 @@ final class MintArbitration {
     if (!simplePresent) {
       return false;
     }
+    // The mirror compiled-state consult (PLAN-354 §5.1, S2b Phase B —
+    // DD-001 roadmap rows 1/3/4): placed AFTER the occurrence
+    // short-circuit (its k230 receipt keeps the first-conjunct slot)
+    // and BEFORE every import conjunct. COMPILED_ERRORS declines the
+    // admit WHOLESALE (the import set of a non-compiling file is
+    // unprovable); COMPILED_CLEAN skips ONLY the malformed-import
+    // guard family (R1's exact skip-set: unicodeEscapePresent and the
+    // terminated/unterminated passes behind unparsedImportMentions —
+    // javac parsed the file, so those parser-limit fail-closes are
+    // moot); NOT_COMPILED / an unusable mirror (buildFailed,
+    // releaseClamped — R4) DEGRADES to the textual guards, exactly
+    // today's behavior. Per-FILE, never scan-global (b1's clean
+    // sibling keeps its admit).
+    JavacSourceSymbolIndex.CompiledState state =
+        mirrorCompiledStateOf(scanner, file);
+    if (state == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return false;
+    }
+    boolean mirrorClean =
+        state == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
     // The base probe's arms: on-demand membership, (f) explicit
     // import, (b) same-CU top-level, (a) enclosing-chain member
     // shadow — consulted directly, never transcribed.
@@ -406,14 +426,45 @@ final class MintArbitration {
     // DROPPED is never proof the marker is unshadowed (an unparsable
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
-    // line vetoes).
-    if (unparsedImportMentions(scanner, file, simpleName)) {
+    // line vetoes). DEGRADATION LAYER (S2b Phase B, #354): skipped on
+    // a COMPILED_CLEAN mirror verdict (javac parsed the file — R1's
+    // skip-set); consulted only when that verdict is unavailable
+    // (flag-off, mirror-unavailable, NOT_COMPILED).
+    if (!mirrorClean && unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
     // The unicode-escape fail-closed (the class javadoc's drop): a
     // requesting file whose raw source carries an eligible escape has
     // unmatchable-raw import lines — decline the whole wildcard path.
-    return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+    // DEGRADATION LAYER (S2b Phase B, #354): skipped on COMPILED_CLEAN
+    // (the same R1 skip-set — a javac-clean escaped spelling is a
+    // benign escape, b3); consulted only when the mirror verdict is
+    // unavailable.
+    return mirrorClean
+        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+  }
+
+  /**
+   * The mirror compiled-state consult behind the shared seam
+   * (PLAN-354 §5.1, S2b Phase B): the USABLE gate (R4) plus the
+   * per-file verdict (R3) in one package-visible helper — buildFailed
+   * and releaseClamped make the WHOLE index unusable (every verdict
+   * from it degrades to the textual path, never to fact loss), and an
+   * absent/disabled mirror is the same degradation. Shared by the
+   * admit consult here and the {@code @VetoedProducer} veto site
+   * (ArcVetoScanning — R2's chosen design: ONE seam, no tri-state
+   * fork). Memo-safe: {@code JSSI.of} is the per-context memoized
+   * build; this adds no state to the WILDCARD_ADMIT_MEMO key (same
+   * scanner ⇒ same mirror state, PLAN-354 rev 4 finding 7's verified
+   * argument).
+   */
+  static JavacSourceSymbolIndex.CompiledState mirrorCompiledStateOf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return JavacSourceSymbolIndex.of(scanner.context)
+        .filter(mirror -> !mirror.buildFailed() && !mirror.releaseClamped())
+        .map(mirror -> mirror.compiledStateOf(file.path()))
+        .orElse(JavacSourceSymbolIndex.CompiledState.NOT_COMPILED);
   }
 
   /**

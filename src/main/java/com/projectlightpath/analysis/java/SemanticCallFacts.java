@@ -555,6 +555,7 @@ public final class SemanticCallFacts {
   private final RunMetadata runMetadata;
   private final List<Diagnostic> diagnostics;
   private final List<Diagnostic> declinedDeclarations;
+  private final List<Diagnostic> javacCompileErrorDegradedFiles;
 
   /** One scan-global diagnostic carried on the facts output. */
   public record Diagnostic(String code, String path, String detail) {}
@@ -610,6 +611,27 @@ public final class SemanticCallFacts {
       List<Link> links,
       List<Diagnostic> diagnostics,
       List<Diagnostic> declinedDeclarations) {
+    this(context, graph, providerFacts, frameworkFacts, links, diagnostics,
+        declinedDeclarations, List.of());
+  }
+
+  /**
+   * PLAN-354 §5.1 R8 (S2b Phase B): the full form plus the javac
+   * compile-error degradation rows — the non-blocking
+   * {@code javacCompileErrorDegradedFiles} section following the
+   * {@code declinedDeclarations} discipline exactly (never in
+   * {@link #diagnostics()}, never affecting certification, its own
+   * conditional JSON section).
+   */
+  public SemanticCallFacts(
+      AnalysisContext context,
+      AnalysisGraph graph,
+      List<Fact> providerFacts,
+      List<Fact> frameworkFacts,
+      List<Link> links,
+      List<Diagnostic> diagnostics,
+      List<Diagnostic> declinedDeclarations,
+      List<Diagnostic> javacCompileErrorDegradedFiles) {
     contextId = context.id();
     framework = context.framework();
     this.providerFacts = immutableFacts(providerFacts, FactSet.PROVIDER);
@@ -630,6 +652,17 @@ public final class SemanticCallFacts {
     // section must be deterministic for the JSON writer.
     this.declinedDeclarations =
         (declinedDeclarations == null ? List.<Diagnostic>of() : declinedDeclarations).stream()
+            .sorted(java.util.Comparator.comparing(Diagnostic::code)
+                .thenComparing(Diagnostic::path)
+                .thenComparing(Diagnostic::detail))
+            .distinct()
+            .toList();
+    // PLAN-354 §5.1 R8: the same sort+distinct discipline — the
+    // section must be deterministic for the JSON writer and identical
+    // rows must collapse.
+    this.javacCompileErrorDegradedFiles =
+        (javacCompileErrorDegradedFiles == null
+            ? List.<Diagnostic>of() : javacCompileErrorDegradedFiles).stream()
             .sorted(java.util.Comparator.comparing(Diagnostic::code)
                 .thenComparing(Diagnostic::path)
                 .thenComparing(Diagnostic::detail))
@@ -666,6 +699,18 @@ public final class SemanticCallFacts {
    */
   public List<Diagnostic> declinedDeclarations() {
     return declinedDeclarations;
+  }
+
+  /**
+   * PLAN-354 §5.1 R8 (S2b Phase B): the javac compile-error
+   * degradation rows — one per mirror error file (scan-relative path
+   * + sanitized error codes), following the declinedDeclarations
+   * discipline: NEVER in {@link #diagnostics()} (the isUnique gate
+   * consults that list scan-globally), never affecting certification,
+   * riding its own conditional JSON section.
+   */
+  public List<Diagnostic> javacCompileErrorDegradedFiles() {
+    return javacCompileErrorDegradedFiles;
   }
 
   public List<Link> links() {
