@@ -866,6 +866,48 @@ supply-chain-scan` EXIT 0; `make license-inventory` EXIT 0
 ("THIRD-PARTY-NOTICES.md is current"). Zero scan-global diagnostics
 added anywhere (blast radius nil).
 
+### 5.6 Rev 13 (2026-12-24) — the OCR loop and pre-push receipts
+
+**OCR loop (8 passes, full cumulative diff each):** pass 1: 1 finding
+(dead scannerFor helper → FIX_03 f78c30ab); passes 2-3: 12 findings →
+FIX_04 95823364 (7 fixed, 4 refuted-by-probe/measurement/precedent — R1's
+closeParen claim refuted with the span-truncation mechanism, R7 measured
+1.8µs/call, R9/R10 refuted against tree and house style); pass 4: 5 →
+FIX_05 da54d3ff (S1 the null-scanner NPE at the veto pre-check FIXED with
+RED cell b8b; S2/S3 fixed; S5 refuted by the 8-shape probe; the AGENTS
+mid-gate-freeze rule added after the coverage lane's class-id guard caught
+a mid-gate comment edit); pass 5: 3 → FIX_06 27795b04 (T1 VALID: k353u's
+pin was masked by the M2 decline — the mutation probe proved it
+pins-nothing; the cell now runs on the mirror-degraded shape where the
+namesake arm is the sole decline. T2 VALID: skipAnnotation's whitespace
+intolerance was reachable on CLEAN files — RED cell m1c + 14-shape matrix;
+sibling sweep: 4/5 claimed-discriminating cells flip under mutation, b7's
+javadoc corrected); pass 6: **0**; FIX_07 e822ef02 (the area-chartered
+fixture pass — 20 probes, 19 PASS including the duplicate-class per-file
+design and the symlinked-unit walk; 1 finding: JavacScopeConsult
+.dottedNameOf returned null on TYPE_USE-annotated qualified clauses —
+javac models `implements @Tag Outer.Markers` with the AnnotatedTypeTree as
+the MEMBER_SELECT qualifier — a wrong UNPROVABLE on clean files; fixed
+qualifier-recursively with RED cell d6, the 8-cell flip-risk battery
+green); pass 7: 1 doc error → FIX_08 43b2045a (the literalMaskedSource
+INTACT claim); pass 8: **0**.
+
+**Final gates at 43b2045a (frozen tree, serial, all EXIT 0):**
+adapter-test (zero failures across the three lanes), java-lint (pinned
+Temurin 17.0.21.1, no findings outside baseline), adapter-coverage (85%
+floor, java25 phase in the denominator), java25-e2e, supply-chain-scan,
+license-inventory.
+
+**Owner-facing follow-ups (named in the PR body):** WBU site 3 kept-raw
+(the javac-correct SHADOWED re-ratification of c6(b));
+WildcardBindingUniverse.bandMethodParamsShadow pre-existing fail-open
+residual; the #355 inheritance (the gate's jakarta consult carries the R2
+compiled-state semantics; arcConstructorEligible) and #356 inheritance
+(the veto e2e arm, the Phase-A vacuous e2e zeros, the veto
+no-occurrence-on-error-file pin); DD-001 roadmap row 2 PARTIALLY LANDED
+(the always-run shadowing conjuncts' mirror-primary counterparts remain
+textual by receipt).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
