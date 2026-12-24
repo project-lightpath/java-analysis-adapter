@@ -3672,6 +3672,48 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Round-24 (RED, thread 5048582039): javac rejects a REPEATED
+   * direct supertype — "repeated interface" (probe r24-2 against
+   * the pinned 17.0.21.1: `class C implements Iface, p.Iface` exit
+   * 1; the same-spelling and interface-extends forms both reject
+   * identically). The admission loop resolved BOTH spellings to the
+   * SAME declaration and admitted twice — the edge cleared over a
+   * hierarchy javac rejects (the fail-open direction). The fix
+   * rejects on a duplicate resolved identity — the (file,
+   * declarationStart) key, the E2 candidate join's dedup
+   * discipline. Expected: the edge RETAINS (UNPROVABLE), never the
+   * SHADOWED clear.
+   */
+  @Test
+  void implementsDuplicateSupertypeRetains() throws IOException {
+    Path root = root("r24-duplicate-supertype");
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public non-sealed class Holder implements"
+            + " Sealed, p.Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("r24-duplicate-supertype", root).verdict(),
+        "the duplicate resolved supertype (`implements Sealed,"
+            + " p.Sealed`) is javac-rejected — the edge retains,"
+            + " never the clear");
+  }
+
+  /**
    * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
    * walk, unit-pinned): the wide-separated {@code @ interface}
    * spelling reads as an annotation type through
