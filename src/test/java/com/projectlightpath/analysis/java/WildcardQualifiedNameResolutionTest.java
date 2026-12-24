@@ -268,6 +268,42 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * The round-24 premise cell (thread 5048582060): the split-package
+   * fixture's media package must be JAVAC-REAL — javac marks a
+   * package as existing only when its directory holds a class or
+   * source file (probe r24-1 against the pinned 17.0.21.1: an EMPTY
+   * demo/extra directory javac-errors "package demo.extra does not
+   * exist" at exit 1; a planted Marker.class compiles at exit 0; a
+   * STUB classfile also satisfies existence, which is why the
+   * q4-binary/q5-binary-found sibling fixtures — every one plants a
+   * file — never shared this defect). The split-package cell's
+   * premise ("a CU javac compiles cleanly") is FALSE against an
+   * empty directory; this cell re-establishes it by compiling the
+   * fixture's import shape against the fixture's own media.
+   */
+  @Test
+  void splitPackageMediaHoldsJavacRealPackage() throws IOException {
+    Path media = temp.resolve("q17bz-split-media");
+    java.nio.file.Files.createDirectories(media.resolve("demo/extra"));
+    Path probe = temp.resolve("q17bz-split-premise");
+    java.nio.file.Files.createDirectories(probe.resolve("demo"));
+    java.nio.file.Files.writeString(probe.resolve("demo/Premise.java"),
+        "package demo;\n"
+            + "import demo.extra.*;\n"
+            + "class Premise {}\n");
+    java.nio.file.Files.createDirectories(probe.resolve("out"));
+    int exit = javax.tools.ToolProvider.getSystemJavaCompiler()
+        .run(null, null, null,
+            "-cp", media.toString(),
+            "-d", probe.resolve("out").toString(),
+            probe.resolve("demo/Premise.java").toString());
+    assertEquals(0, exit,
+        "the split-package media must make `import demo.extra.*`"
+            + " javac-legal (probe r24-1: an EMPTY directory errors"
+            + " 'package demo.extra does not exist')");
+  }
+
+  /**
    * The Q17bz-c control with the media: the p.Missing shape where p
    * exists in source AND p/ exists on the media — but p/Missing/
    * does NOT. The media cannot hold the full spelling, so the
