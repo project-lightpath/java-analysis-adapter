@@ -1,0 +1,153 @@
+package com.projectlightpath.analysis.java;
+
+/**
+ * FIX batch M9 (the consolidated round, family B — bot 5045013096 +
+ * validation 2): the JLS 3.3 unicode-escape translation for the
+ * IMPORT-MATCHING arms. Java translates backslash-u-hex escapes
+ * BEFORE tokenization (JLS 3.3 — javac's own order), so an
+ * escape-spelled import line ({@code import other.\u0049nject;}, or a
+ * keyword spelled {@code \u0069mport}) decodes to a legal import that
+ * every raw-text matcher is blind to. On a file the javac mirror
+ * reports COMPILED_CLEAN, that blindness admitted a foreign wildcard
+ * binding as canonical — a false DEFINITE, the primary bug class
+ * (Phase B's clean-skip retired the S2a escape fail-close for clean
+ * files, and the skip was right that the file is PARSED — but parsed
+ * ≠ raw-matchable).
+ *
+ * <p>THE DESIGN (receipted): the arms do NOT get a tree-wide decoder —
+ * the scan pipeline's declared-type extraction, member slicing, and
+ * every position-coupled view keep the raw text (the S2a owner
+ * follow-up register stands). Only the IMPORT-line matchers — whose
+ * results are NAME SETS, never offsets — read a DECODED view:
+ * {@link SourceMetadataScannerFileExtracts#importMatchingSource()}
+ * builds it as {@code maskStringLiterals(stripComments(decode(raw)))}
+ * — decode FIRST, javac's own order, so an escape-formed comment
+ * ({@code \u002f\u002a}) is stripped as the comment it decodes to
+ * (the k370 ordering receipt). A file whose raw source carries NO
+ * eligible escape returns the EXISTING masked view byte-identically —
+ * every current result for non-escaped names is preserved by
+ * construction, and the only behavior changes are on escape-bearing
+ * files, where the pre-fix behavior was the fail-closed decline or
+ * the blindness this class closes.
+ *
+ * <p>The detector is the SAME eligibility the S2a
+ * {@link MintArbitrationImportGuards#unicodeEscapePresent} guard
+ * applied (moved here, single implementation — the drift rule): a
+ * backslash run of ODD length whose last {@code \} is followed by
+ * one-or-more {@code u} and ZERO-OR-MORE hex digits (an empty digit
+ * run COUNTS — a bare backslash-u with no digits is a non-compiling file
+ * whose bindings are unprovable; the guard declines it, and
+ * {@link #decode} passes it through untouched so the matchers see
+ * the junk and decline too). The DECODER additionally requires FOUR
+ * hex digits (JLS 3.3 consumes exactly four; a longer hex run leaves
+ * the tail as ordinary text), and a translated character is never
+ * re-examined ({@code \u005cu0041} decodes to a backslash followed by
+ * the ordinary text {@code u0041} — no second translation, the spec's
+ * own example).
+ */
+final class Jls33UnicodeEscapes {
+
+  private Jls33UnicodeEscapes() {}
+
+  /**
+   * TRUE when the source contains an eligible JLS 3.3 escape — a
+   * backslash run of ODD length whose last backslash is followed by
+   * one-or-more {@code u} and zero-or-more hex digits. A single
+   * left-to-right pass; each character is visited once (the
+   * probed-boundary receipt the S2a detector carries: position 0,
+   * lone backslash at EOF, odd/even backslash runs, multi-u,
+   * truncated and empty digit runs).
+   */
+  static boolean eligibleEscapePresent(String source) {
+    int index = 0;
+    while (index < source.length()) {
+      int run = 0;
+      while (index < source.length() && source.charAt(index) == '\\') {
+        run++;
+        index++;
+      }
+      if (run == 0) {
+        index++;
+        continue;
+      }
+      if (run % 2 == 1) {
+        int us = index;
+        while (us < source.length() && source.charAt(us) == 'u') {
+          us++;
+        }
+        if (us > index) {
+          return true;
+        }
+        // An odd run NOT followed by u is a plain escape (\n, \\,
+        // ...) — the char after a plain escape can never complete an
+        // eligible escape itself.
+        if (index < source.length()) {
+          index++;
+        }
+      }
+      // An even run is all escaped-backslash pairs; the char at
+      // index is fresh.
+    }
+    return false;
+  }
+
+  /**
+   * The JLS 3.3 translated stream: every eligible escape group
+   * (backslash + u-run + exactly four hex digits) is replaced by its
+   * code unit; everything else — plain escapes, even-backslash runs,
+   * malformed u-runs (fewer than four hex digits — a non-compiling
+   * spelling whose bindings the mirror declines anyway) — passes
+   * through unchanged. A source with NO eligible escape returns the
+   * input reference itself (the fast path anchoring the view switch:
+   * non-escape files never build a second view).
+   */
+  static String decode(String source) {
+    if (!eligibleEscapePresent(source)) {
+      return source;
+    }
+    StringBuilder decoded = new StringBuilder(source.length());
+    int index = 0;
+    while (index < source.length()) {
+      int run = 0;
+      while (index < source.length() && source.charAt(index) == '\\') {
+        run++;
+        index++;
+      }
+      if (run == 0) {
+        decoded.append(source.charAt(index));
+        index++;
+        continue;
+      }
+      if (run % 2 == 1) {
+        int us = index;
+        while (us < source.length() && source.charAt(us) == 'u') {
+          us++;
+        }
+        if (us > index
+            && us + 3 < source.length()
+            && isHex(source.charAt(us)) && isHex(source.charAt(us + 1))
+            && isHex(source.charAt(us + 2)) && isHex(source.charAt(us + 3))) {
+          // The run's first run-1 backslashes are ordinary text (the
+          // lexer's escaped backslashes); the LAST begins the escape.
+          decoded.append("\\".repeat(run - 1));
+          decoded.append(
+              (char) Integer.parseInt(source.substring(us, us + 4), 16));
+          index = us + 4;
+          continue;
+        }
+        // A malformed u-run (or a plain escape like \n): the run's
+        // backslashes are ordinary text; the char at index is fresh.
+        decoded.append("\\".repeat(run));
+        continue;
+      }
+      decoded.append("\\".repeat(run));
+    }
+    return decoded.toString();
+  }
+
+  private static boolean isHex(char value) {
+    return (value >= '0' && value <= '9')
+        || (value >= 'a' && value <= 'f')
+        || (value >= 'A' && value <= 'F');
+  }
+}

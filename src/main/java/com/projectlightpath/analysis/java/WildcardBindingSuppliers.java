@@ -1168,8 +1168,10 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
+    // FIX batch M9 (family B): the import-line scan reads the
+    // DECODED import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320 (the adversarial round): every quantifier

@@ -206,8 +206,10 @@ static boolean hasOnDemandImport(SourceFile sourceFile, String packageName) {
     }
     // A package name with '$' or non-ASCII identifiers is valid Java but
     // outside the capture pattern of the cached set, so keep the exact scan.
+    // FIX batch M9 (family B): the exact scan rides the DECODED import
+    // view like the cached set it backs up.
     return Pattern.compile("(?m)\\bimport\\s+" + Pattern.quote(packageName) + "\\.\\*\\s*;")
-        .matcher(SourceMetadataScannerFileExtracts.of(sourceFile).literalMaskedSource())
+        .matcher(SourceMetadataScannerFileExtracts.of(sourceFile).importMatchingSource())
         .find();
   }
 

@@ -165,7 +165,12 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (masked.contains("import " + packageName + ".*;")) {
+      // FIX batch M9 (family B): the wildcard-import presence check
+      // reads the DECODED import view (declaresQueryType above stays
+      // on the masked view — a DECLARED-TYPE extraction, the tree-wide
+      // escape-blindness residual, deliberately not switched).
+      if (SourceMetadataScannerFileExtracts.of(file).importMatchingSource()
+          .contains("import " + packageName + ".*;")) {
         return true;
       }
     }

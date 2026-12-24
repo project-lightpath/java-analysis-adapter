@@ -24929,6 +24929,65 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * B15 (FIX batch M9, family B1 — bot 5045013096 + validation 2, the
+   * CLEAN-file delegation blind spot at the skip-set): a CLEAN file
+   * with {@code import jakarta.inject.*;} AND an ESCAPE-SPELLED
+   * explicit import {@code import other.\u0049nject;} — the escaped
+   * import decodes (JLS 3.3) to a legal single-type import of the
+   * simple name that provably wins the binding over the wildcard
+   * (JLS 6.4.1), but every textual import arm was blind to it and the
+   * skipped guards (unicodeEscapePresent, the R1 clean-skip) would
+   * have caught it — the foreign {@code @Inject} was admitted as
+   * canonical (a false DEFINITE, the primary bug class). FIX batch
+   * M9: the import arms read the JLS 3.3 DECODED view
+   * ({@code importMatchingSource}), so the explicit-import arm of
+   * canonicalAmbiguity sees {@code other.Inject} and declines. RED
+   * pre-fix (probe receipt: the mint stood on a COMPILED_CLEAN
+   * verdict); GREEN post-fix.
+   */
+  @Test
+  void b15EscapedExplicitImportShadowsTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-b15escaped-explicit-import/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(root, "demo/WidgetB15.java", """
+        package demo;
+        public class WidgetB15 { }
+        """);
+    write(root, "demo/HostB15.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import other.\\u0049nject;
+        \u0040ApplicationScoped
+        public class HostB15 {
+          \u0040Inject WidgetB15 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB15.java")).isEmpty(),
+        "mirror pin: the escaped explicit import DECODES (JLS 3.3) and "
+            + "resolves against the other.Inject stub — the file compiles "
+            + "CLEAN, so the pre-fix admit stood on a clean verdict; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB15.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB15#widget")).count(),
+        "the DECODED explicit import other.Inject is matched by the "
+            + "explicit-import arm and provably wins the binding over the "
+            + "wildcard (JLS 6.4.1) — the foreign @Inject never admits; "
+            + "facts: " + injections);
+  }
+
+  /**
+  /**
    * B3 (PLAN-354 §5.1 b3, RED): a javac-CLEAN file carrying a
    * benign unicode escape (an escaped identifier spelling that JLS
    * 3.3 decodes before tokenization — the file compiles) is

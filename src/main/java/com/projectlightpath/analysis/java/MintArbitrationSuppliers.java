@@ -118,8 +118,10 @@ final class MintArbitrationSuppliers {
         return true;
       }
     }
+    // FIX batch M9 (family B): the static-on-demand supplier scan
+    // reads the DECODED import view.
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource());
     while (matcher.find()) {
       String holder = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));

@@ -67,53 +67,20 @@ final class MintArbitrationImportGuards {
    * probed). Probed boundaries
    * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
    * runs, multi-{@code u}, truncated and empty digit runs.
+   * FIX batch M9 (family B): the loop moved VERBATIM to
+   * {@link Jls33UnicodeEscapes#eligibleEscapePresent} (single
+   * implementation, the drift rule — the decoded IMPORT-matching
+   * view and this guard share one eligibility notion). The guard
+   * itself is UNCHANGED: it stays the degradation-state fail-close
+   * (over-decline receipted, the S2a residual (a)); the CLEAN-state
+   * blindness it used to cover is closed at the import arms by the
+   * DECODED view instead.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
     return fileScoped(scanner, file, "", "escape",
-        () -> unicodeEscapePresentUncached(file));
-  }
-
-  private static boolean unicodeEscapePresentUncached(
-      SourceMetadataScannerState.SourceFile file) {
-    String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
-    int index = 0;
-    while (index < source.length()) {
-      int run = 0;
-      while (index < source.length() && source.charAt(index) == '\\') {
-        run++;
-        index++;
-      }
-      if (run == 0) {
-        index++;
-        continue;
-      }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index) {
-          // One-or-more u consumed; ANY trailing hex run (including
-          // empty) keeps the escape eligible.
-          return true;
-        }
-        // An odd run NOT followed by u is a plain escape (\n, \\,
-        // ...) — step past the escaped char (the char after a plain
-        // escape can never complete an eligible escape itself).
-        if (index < source.length()) {
-          index++;
-        }
-      }
-      // An even run is all pairs; the char at index is fresh.
-    }
-    return false;
+        () -> Jls33UnicodeEscapes.eligibleEscapePresent(file.source()));
   }
 
   /**

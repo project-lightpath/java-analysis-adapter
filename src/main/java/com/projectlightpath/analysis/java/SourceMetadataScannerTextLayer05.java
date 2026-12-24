@@ -88,7 +88,10 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
-    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // FIX batch M9 (family B): the CDI-producer import parser reads
+    // the DECODED import view — an escape-spelled producer import is
+    // a legal shadow/explicit the raw matcher is blind to.
+    String masked = SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
     // explicitCdi, never cdiWildcard: a non-compiling file's bindings

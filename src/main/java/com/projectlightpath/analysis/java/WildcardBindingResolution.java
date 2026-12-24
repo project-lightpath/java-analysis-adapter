@@ -717,8 +717,12 @@ final class WildcardBindingResolution {
    */
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // FIX batch M9 (family B): the import-line scan reads the DECODED
+    // import view (an escape-spelled import is a legal line the raw
+    // matcher is blind to; the former "unicode-escape dot invisible"
+    // residual is CLOSED here).
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
@@ -759,8 +763,10 @@ final class WildcardBindingResolution {
    */
   static List<String> malformedStaticImportReasons(
       SourceMetadataScannerState.SourceFile file) {
+    // FIX batch M9 (family B): the import-line scan reads the DECODED
+    // import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     List<String> reasons = new ArrayList<>();
     Matcher oneSegment = Pattern
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
@@ -807,8 +813,10 @@ final class WildcardBindingResolution {
    */
   static List<String> malformedSingleTypeImportReasons(
       SourceMetadataScannerState.SourceFile file) {
+    // FIX batch M9 (family B): the import-line scan reads the DECODED
+    // import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
@@ -843,8 +851,12 @@ final class WildcardBindingResolution {
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // FIX batch M9 (family B): the import-line scan reads the DECODED
+    // import view (an escape-spelled import is a legal line the raw
+    // matcher is blind to; the former "unicode-escape dot invisible"
+    // residual is CLOSED here).
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     List<String> result = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
