@@ -1522,6 +1522,41 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The round-24 folded-backslash RED cell (thread 5048582032): the
+   * one-char neutralize breaks an escape that folds to a BACKSLASH.
+   * javac folds {@code \u005c} BEFORE escape processing, so
+   * {@code '\u005cn'} is the legal char literal {@code '\n'} in the
+   * folded view — but the neutralized 'x' replacement reads
+   * {@code 'xn'}, a two-character literal javac rejects, and R3
+   * spuriously declined the symmetric row (the same false-decline
+   * class the recall-run one-char fix closed for {@code '\u0062'}).
+   * The backslash-fold replacement is the two-char escape sequence
+   * {@code \n} — valid in every literal kind (char, string, text
+   * block) and in comments; javac receipts r24-5.
+   */
+  @Test
+  void foldedBackslashCharLiteralNeverDeclines() throws IOException {
+    Path root = root("folded-backslash-char-literal");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "// copyright \\u00a9 Lightpath\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  private char c = '\\u005cn';\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "an escape folding to a backslash keeps the neutralized"
+            + " literal well-formed ('\\n', never 'xn') — the row"
+            + " un-declines and mints (pre-fix: the one-char 'x'"
+            + " replacement broke the char literal)");
+    escapedTrustUnDeclinesAtSeam(root, true);
+  }
+
+  /**
    * The recall-run multi-line-text-block pin (the OCR recall's
    * MEDIUM, the walk-back fix): a legal escape folding to a newline
    * on a LATER line of a multi-line text block inside the row's
