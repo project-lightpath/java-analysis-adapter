@@ -108,41 +108,63 @@ final class Jls33UnicodeEscapes {
     StringBuilder decoded = new StringBuilder(source.length());
     int index = 0;
     while (index < source.length()) {
-      int run = 0;
-      while (index < source.length() && source.charAt(index) == '\\') {
-        run++;
-        index++;
-      }
+      int run = backslashRun(source, index);
       if (run == 0) {
         decoded.append(source.charAt(index));
         index++;
         continue;
       }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index
-            && us + 3 < source.length()
-            && isHex(source.charAt(us)) && isHex(source.charAt(us + 1))
-            && isHex(source.charAt(us + 2)) && isHex(source.charAt(us + 3))) {
-          // The run's first run-1 backslashes are ordinary text (the
-          // lexer's escaped backslashes); the LAST begins the escape.
-          decoded.append("\\".repeat(run - 1));
-          decoded.append(
-              (char) Integer.parseInt(source.substring(us, us + 4), 16));
-          index = us + 4;
-          continue;
-        }
-        // A malformed u-run (or a plain escape like \n): the run's
-        // backslashes are ordinary text; the char at index is fresh.
-        decoded.append("\\".repeat(run));
+      index += run;
+      int translated = run % 2 == 1 ? translatedEscapeLength(source, index) : 0;
+      if (translated > 0) {
+        // The run's first run-1 backslashes are ordinary text (the
+        // lexer's escaped backslashes); the LAST begins the escape.
+        decoded.append("\\".repeat(run - 1));
+        int hexStart = uRun(source, index);
+        decoded.append(
+            (char) Integer.parseInt(source.substring(hexStart, hexStart + 4), 16));
+        index += translated;
         continue;
       }
+      // A malformed u-run (or a plain escape like \n): the run's
+      // backslashes are ordinary text; the char at index is fresh.
       decoded.append("\\".repeat(run));
     }
     return decoded.toString();
+  }
+
+  /** The maximal backslash run starting at {@code index}. */
+  private static int backslashRun(String source, int index) {
+    int run = 0;
+    while (index + run < source.length() && source.charAt(index + run) == '\\') {
+      run++;
+    }
+    return run;
+  }
+
+  /**
+   * The length of the eligible escape group starting at the u-run at
+   * {@code index} (u-run + exactly four hex digits), or 0 when the
+   * group is not a full JLS 3.3 escape (no u-run, or fewer than four
+   * hex digits — the non-compiling spelling passed through).
+   */
+  private static int translatedEscapeLength(String source, int index) {
+    int after = uRun(source, index);
+    if (after == index || after + 3 >= source.length()
+        || !isHex(source.charAt(after)) || !isHex(source.charAt(after + 1))
+        || !isHex(source.charAt(after + 2)) || !isHex(source.charAt(after + 3))) {
+      return 0;
+    }
+    return after - index + 4;
+  }
+
+  /** The end of the u-run starting at {@code index}. */
+  private static int uRun(String source, int index) {
+    int after = index;
+    while (after < source.length() && source.charAt(after) == 'u') {
+      after++;
+    }
+    return after;
   }
 
   private static boolean isHex(char value) {
