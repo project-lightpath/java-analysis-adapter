@@ -139,7 +139,7 @@
       <dependency>
         <groupId>org.codehaus.plexus</groupId>
         <artifactId>plexus-utils</artifactId>
-        <version>3.6.1</version>
+        <version>4.3.0</version>
       </dependency>
       <!-- REVIEW_244_3 (supply-chain ratchet): sootup.java.bytecode.frontend
            4.0.0 is compiled against the ASM 9.11.x family (asm-util, -tree,
