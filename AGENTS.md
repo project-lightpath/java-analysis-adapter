@@ -74,10 +74,15 @@ the bot does.
 > dispositioned by inspection alone; run it.
 >
 > Then commit and push, and reply inline to coderabbit comments with
-> our actions, quoting only pushed hashes, >=65s apart. DO NOT resolve
-> the comments without authorization. Loop until coderabbit has
-> resolved all comments (old and new) or there is no actionable
-> resolution and escalate.
+> our actions, quoting only pushed hashes, >=65s apart. CodeRabbit
+> RESOLVES ITS OWN THREADS: when its verification confirms a fix
+> addresses the finding, it marks the thread resolved directly — never
+> hands resolution back to the author on a clean verification (that is
+> noise). Threads needing an owner decision (policy granularity,
+> waiver authorization, contract changes) are escalated with the
+> question stated in the thread. Loop until coderabbit has resolved
+> all comments (old and new) or there is no actionable resolution and
+> escalate.
 
 ## Parser selection: never hand-roll regex for Java syntax (owner ruling, 2026-12-18)
 When any analysis needs to understand Java SYNTAX (declarations, signatures,
