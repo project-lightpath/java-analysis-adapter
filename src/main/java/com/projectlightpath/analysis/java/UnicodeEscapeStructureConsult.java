@@ -303,6 +303,7 @@ final class UnicodeEscapeStructureConsult {
             struct.append('}');
             return result;
           }
+
         }.scan(cut, null);
       }
     } catch (IOException
