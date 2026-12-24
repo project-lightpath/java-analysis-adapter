@@ -12,6 +12,9 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * FIX batch M9 (the consolidated round, family D1 — bot 5045013073):
@@ -25,6 +28,17 @@ import org.junit.jupiter.api.io.TempDir;
  * source files despite no scanner ever being constructed. The fix is
  * the null-guard ternary beside the declinedDeclarations sibling.
  *
+ * <p>FIX_21 (round 2, bot 5048758205): the class is
+ * {@code @Isolated} + {@code SAME_THREAD} (the JavacSourceSymbolIndexTest
+ * / MirrorCompileErrorDegradationFlagOffTest precedent). The
+ * CACHE-assertion cell below is the only check that detects a rebuilt
+ * javac mirror for this context, and {@code JSSI.of} returns BEFORE
+ * inserting into CACHE when the process-wide
+ * {@code flpath.java.symbolindex} property reads "false" — other
+ * tests set and restore that same property, and this class's
+ * assertion would pass VACUOUSLY (pinning nothing) if one of those
+ * writes landed during the run. Isolation removes the race.
+ *
  * <p>Observable (probed): BINARY_ARCHIVE contexts are FORBIDDEN source
  * roots (AnalysisContextInputModeValidator), so no degradation ROW
  * can ever render on this shape — the discriminating observable is
@@ -36,6 +50,8 @@ import org.junit.jupiter.api.io.TempDir;
  * wasted javac pass); post-fix the cache holds NO entry. The JSON
  * assert rides along as the row-free pin.
  */
+@Isolated
+@Execution(ExecutionMode.SAME_THREAD)
 final class ScannerFreeDegradationGateTest {
   @TempDir Path temp;
 

@@ -23463,7 +23463,7 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.SourceFile all =
         scanner.sourceFile("demo.Outer").orElseThrow();
     JavacSourceSymbolIndex mirror =
-        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+        mirrorGuarded(scanner.context);
     assertTrue(mirror.errorCodesFor(
             all.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the annotated clause COMPILES CLEAN — the consult "
@@ -23521,7 +23521,7 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.SourceFile all =
         scanner.sourceFile("demo.Outer").orElseThrow();
     JavacSourceSymbolIndex mirror =
-        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+        mirrorGuarded(scanner.context);
     assertTrue(mirror.errorCodesFor(
             all.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the interior-whitespace clause COMPILES CLEAN — "
@@ -24643,7 +24643,7 @@ final class FrameworkEntrypointFactsTest {
         .filter(f -> f.path().getFileName().toString().equals("Outer353c.java"))
         .findFirst().orElseThrow();
     JavacSourceSymbolIndex mirror353c =
-        JavacSourceSymbolIndex.of(scanner353c.context).orElseThrow();
+        mirrorGuarded(scanner353c.context);
     assertTrue(mirror353c.errorCodesFor(
             outer353c.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the CDI producer stubs close the dependency gap — "
@@ -24995,6 +24995,12 @@ final class FrameworkEntrypointFactsTest {
 
   /** The release-parameterized form (b10's clamp arm). */
   private JavacSourceSymbolIndex mirrorFor(int release, Path sourceRoot) {
+    // FIX_21 (round 2, bot 5048758188): every mirror-dependent cell
+    // skips when the JVM has opted out of the index — the same guard
+    // K116 receipts (the opt-out arm is K122's partition; these cells
+    // pin the FLAG-ON behavior and orElseThrow would otherwise fail
+    // them instead of skipping under a process-wide "false").
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     AnalysisContext context = AnalysisContext.builder()
         .id("quarkus-production")
         .framework(AnalysisContext.Framework.QUARKUS)
@@ -25010,6 +25016,23 @@ final class FrameworkEntrypointFactsTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .frameworkMetadata(metadata("quarkus-cdi-annotations"))
         .build();
+    return JavacSourceSymbolIndex.of(context).orElseThrow();
+  }
+
+  /**
+   * FIX_21 (round 2, bot 5048758188): the direct-lookup guard — the
+   * mirror-dependent cells that call {@code JavacSourceSymbolIndex.of}
+   * directly (d6, d7, k353c, m2a, m2b, m3) skip when the JVM has
+   * opted out of the index, the same K116 guard
+   * {@link #mirrorFor(int, Path)} now receipts: the orElseThrow would
+   * otherwise FAIL the cell under a process-wide
+   * {@code flpath.java.symbolindex=false} instead of skipping it (the
+   * RED receipt: all six errored with NoSuchElementException on the
+   * flag-off run). The dedicated flag-off cells (K122's partition) do
+   * not route through this helper and stay active.
+   */
+  private static JavacSourceSymbolIndex mirrorGuarded(AnalysisContext context) {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     return JavacSourceSymbolIndex.of(context).orElseThrow();
   }
 
@@ -25941,8 +25964,7 @@ final class FrameworkEntrypointFactsTest {
         List.of(metadata("quarkus-cdi-annotations")), 17);
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.ProducerM2").orElseThrow();
-    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
-        .orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
     assertTrue(!mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the producer file is COMPILED_ERRORS; codes: "
@@ -25994,8 +26016,7 @@ final class FrameworkEntrypointFactsTest {
         List.of(metadata("quarkus-cdi-annotations")), 17);
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.ProducerM2b").orElseThrow();
-    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
-        .orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
     assertTrue(!mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the producer file is COMPILED_ERRORS (the same "
@@ -26059,8 +26080,7 @@ final class FrameworkEntrypointFactsTest {
         List.of(metadata("quarkus-rest-annotations")), 17);
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.UsageM3").orElseThrow();
-    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
-        .orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
     assertTrue(!mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: @GET on a constructor is an invalid target — the "
