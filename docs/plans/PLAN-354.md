@@ -1,3 +1,13 @@
+**Revision 3 (2026-12-23) — adversarial review round 1 folded (12 findings,
+6 Major; confidence 35% → target >90%).** The round's verified-positive
+Phase-A preflight is receipted (finding 12); the Phase B/C/D corrections:
+exact skip-scope (R1), per-consult-site decline semantics (R2), the NEW
+compiled-state accessor (R3), releaseClamped degradation (R4), the Phase-C
+representation gap (R5), the Phase-D new-consult honesty (R6), §2/§3 marked
+SUPERSEDED (R7), the per-file limitation carrier specified (R8), the
+dependency-gap probe (R9), the WBU cite corrections (R10), conjunct cites
+(R11).
+
 # PLAN-354 — S2b: producer-arm consult wiring + QualifiedCanonicalResolution + the DD-001 javac-first work (one PR)
 
 Parent #302, issue #354 (slice 3 of 5 of the PR #340 re-split), riding merged
@@ -61,18 +71,24 @@ FIRST; §5 is now in-scope implementation detail, not a proposal.
   ProducesShadow` modification + k182b/k190 land together.
 - `MintArbitration.wildcardSimpleNameAdmitted` exists on main with the S2a
   javadoc naming S2b as the consumer (verified).
-- DD-001 surfaces on main: `JavacSourceSymbolIndex` (1,323 lines) already
-  exposes `diagnostics()`, `buildFailed`, `errorCodesFor(file)`,
-  `errorCodesForMember` — the mirror compile-error consult has an existing
-  API to ride; `MintArbitrationImportGuards` (338), `MintArbitrationSameUnit`
-  (272, walk + S2b deferral javadoc :88-91), TextLayer13 METHOD extraction
-  (via FileExtracts; ~15 consumers, receipted untouched in PLAN-340-CR1),
-  `WildcardBindingUniverse` (4,998; the four raw-split sibling sites
-  :2729-2734/:2891-2893/:3599-3603/:4477-4480 + `replace('$','.')`
-  constructions at :2734/:2894/:3604 — FAIL-OPEN direction receipted, MUST
-  be probed before any landing, never assumed decline-safe).
+- DD-001 surfaces on main: `JavacSourceSymbolIndex` (1,323 lines) exposes
+  `diagnostics()`, `buildFailed`, `errorCodesFor(file)` — the per-file
+  error codes exist, but the compiled-state membership accessor is NEW
+  (rev 3 R3, §5.1); `MintArbitrationImportGuards` (338, deferral javadoc
+  :147-155), `MintArbitrationSameUnit` (272, walk + S2b deferral javadoc
+  :88-96), TextLayer13 METHOD extraction (via FileExtracts; ~15 consumers,
+  receipted untouched in PLAN-340-CR1), `WildcardBindingUniverse` (4,998;
+  the four raw-split sibling sites :2721-2726/:2883-2886/:3591-3596/:4469-
+  4472 + `replace('$','.')` constructions at :2726/:2886/:3596 — FAIL-OPEN
+  direction receipted, MUST be probed before any landing, never assumed
+  decline-safe; rev 3 R10 corrected the cites).
 
-## 2. Sizing arithmetic — the granularity STOP
+## 2. Sizing arithmetic — the granularity STOP (SUPERSEDED by rev 2, kept as history)
+
+**NOTE (rev 3, R7): this section and §3 are SUPERSEDED by the rev-2 owner
+ruling (§6.1): ONE PR carrying A-D. They remain as the split-proposal
+history. The loop-shape watch stays armed per AGENTS: STOP and escalate at
+~10 rounds or non-decaying findings.**
 
 | Slice | Measured / estimated | Basis |
 |---|---|---|
@@ -88,7 +104,7 @@ implementing. The alternative — one PR — is the #243/#280 loop-spiral shape
 the post-mortems forbid: B's diagnostics are scan-global (every finding
 re-reads the whole diff against the arbiter's 15-round receipt history).
 
-## 3. Proposed split (owner ratification required)
+## 3. Proposed split (SUPERSEDED by rev 2 — one PR; kept as history)
 
 - **PR-A — this branch, keeps #354 as issued**: the ORIGINAL scope —
   producer-arm consult wiring + QualifiedCanonicalResolution + the
@@ -176,10 +192,13 @@ never merge.
 
 ### 4.6 Acceptance
 
-Under ~2.2k (measured ≈1.65k); onto merged S2a; all gates EXIT 0 under
-pinned JDKs; no false DEFINITE; no scan-global certainty change; no
-diagnostics added (any diagnostic would be scan-global per
-ServiceLoaderDescriptorScanner.isUnique — none is needed for PR-A).
+Under the owner's one-PR ruling the measured ceiling is the combined A-D
+charter (≈3.7-4.9k); the loop-shape watch is the guard (AGENTS HARD
+WARNING stands armed). Onto merged S2a; all gates EXIT 0 under pinned JDKs;
+no false DEFINITE; **no scan-global diagnostic is added** (degradation
+visibility rides the non-blocking limitation channel, §5.1 R8 — so the
+ServiceLoaderDescriptorScanner.isUnique blast radius stays nil; stated per
+AGENTS).
 
 ## 5. DD-001 phases (IN SCOPE — one PR, owner ruling 2026-12-23)
 
@@ -189,116 +208,182 @@ charter and area-chartered fixture passes before the single push.
 
 ### 5.1 Phase B — arbiter mirror compile-error check + degraded-results model + guard-family retirement
 
+**R3 — the compiled-state accessor is NEW.** `JavacSourceSymbolIndex
+.errorCodesFor(Path)` (:216-222) keys on `toAbsolutePath().normalize()` and
+returns empty for BOTH "clean" and "absent"; `typesIn(Path)` (:140-146) is
+the only per-file membership but conflates "absent" with "clean but
+type-less" (package-info units, parse-collapsed units). A NEW package-level
+accessor on JSSI — `compiledUnitStates()` / a per-file CompiledState enum
+{NOT_COMPILED, COMPILED_ERRORS, COMPILED_CLEAN} built from the extractor's
+per-file diagnostic map ∪ per-file compiled-unit set — is added in this
+phase. The conflation cells are SAFE-direction (both degrade to the textual
+guards) but are PINNED: a clean-but-type-less unit (package-info.java) and
+a parse-collapsed unit each get a probe cell.
+
 **The consult (DD-001 roadmap rows 1/3/4).** A new FIRST conjunct in
 `MintArbitration.wildcardSimpleNameAdmitted` (the shared core both arbiter
-entries delegate to, so Inject and Resource get it by construction):
+entries delegate to):
 
 ```
-mirror = JavacSourceSymbolIndex.of(scanner.context)   // existing memoized accessor
-if mirror present AND the REQUESTING file has a recorded compiled state:
-    errors = mirror.errorCodesFor(file)               // per-file javac ERROR codes
-    if errors non-empty → DECLINE (wholesale, both arbiter entries)
-    else → the textual malformed-import guards are SKIPPED (javac compiled
-           the file clean; a malformed import cannot survive compilation)
-if mirror absent/unavailable/file-state-unknown → TEXTUAL GUARDS (degradation)
+mirror = JavacSourceSymbolIndex.of(scanner.context)   // memoized (:120-126)
+usable = mirror present
+          && !mirror.buildFailed()          // integrity codes → unusable
+          && !mirror.releaseClamped()       // R4: clamped → degradation (#211 discipline)
+state  = usable ? mirror.compiledStateOf(file) : UNKNOWN
+if state == COMPILED_ERRORS → DECLINE (wholesale; per-site semantics below)
+if state == COMPILED_CLEAN  → skip ONLY the malformed-import guards
+if state == UNKNOWN/NOT_COMPILED → TEXTUAL GUARDS (degradation)
 ```
 
-**Load-bearing invariant (probed, never assumed):** the consult MUST
-distinguish "compiled clean" from "not in the mirror" — `errorCodesFor`
-returns an empty list for BOTH. The index's per-file presence
-(`typesIn`/`sitesByFile`-keyed membership — the exact accessor established
-empirically at implementation) is the "recorded compiled state" gate; a file
-whose state cannot be established falls back to the textual guards
-(fail-closed toward the degradation layer, never silently clean). Probe
-matrix: clean file (skip guards), error file (decline), mirror-off
-(`-Dflpath.java.symbolindex=false` → guards), buildFailed (→ guards),
-shape-rejected file (→ guards).
+**R1 — the skip-scope is EXACTLY the malformed-import family, nothing
+else.** Skipped on COMPILED_CLEAN: `unparsedImportMentions` (:405),
+`unicodeEscapePresent` (:411), and the MintArbitrationImportGuards family.
+NOT skipped (they run in BOTH modes — a clean compile does not answer JLS
+6.4.1 shadowing): `canonicalAmbiguity` (:333), inherited-member namesakes
+(:350-353), same-package namesake (:359), `staticImportShadowsSimpleName`
+(:366-368), competing wildcard supplier (:393-397). Their mirror-primary
+counterparts are DD-001 row-2 generalization work NOT scheduled here;
+receipted as such. A file with a same-CU `Inject` + `jakarta.inject.*`
+compiles clean and still declines through the shadowing conjuncts — cell
+b7 pins this (the false-DEFINITE guard cell).
+
+**R2 — decline semantics are PER CONSULT SITE, not blanket.**
+- Inject mint, Resource mint, eligibility gate: mirror-errors DECLINE the
+  fact (safe — the consult gates a mint).
+- The `@VetoedProducer` veto (wired in Phase A at AnnotationSurfaceWildcard
+  :294-297): `wildcardSimpleNameAdmitted == false` DISARMS the veto, so on
+  a COMPILED_ERRORS file the veto consult must NOT run its decline arm —
+  mirror-errors at the veto site mean the producer fact's wildcard
+  dependence is UNPROVABLE, so the VETO stays armed (fail-closed; the
+  underlying producer fact degrades, never keeps a wildcard-dependent
+  DEFINITE on an un-compilable file). Implemented as a tri-state consult
+  (`admitted / declined / unprovable`) at the veto site, or an equivalent
+  explicit mirror-error check before the veto consult — decided at
+  implementation with the tri-state preferred; cell b8 pins both arms.
 
 **Guard-family retirement (degradation-only).** The inline S2b deferral
-javadocs at MintArbitrationImportGuards (:147+), MintArbitrationSameUnit
-(:88-91), and the unparsedImportMentions/unicodeEscapePresent conjuncts
-(MintArbitration :402-411) flip from "S2b will replace" to "degradation
-layer — consulted only when the mirror's compiled-state verdict for the
-requesting file is unavailable". The guards' CODE is unchanged (flag-off
-deployments keep today's behavior — DD-001 accepted consequence).
+javadocs at MintArbitrationImportGuards (:147-155), MintArbitrationSameUnit
+(:88-96), and the two conjunct sites (MintArbitration :399-411) flip from
+"S2b will replace" to "degradation layer — consulted only when the mirror's
+compiled-state verdict for the requesting file is unavailable". The guards'
+CODE is unchanged (flag-off deployments keep today's behavior — DD-001
+accepted consequence).
 
-**Degraded-results model (row 3).** A compile-error file's NON-wildcard
-facts (bean discovery, explicit imports, qualified annotations) stay
-confirmed; only the mirror-declined wildcard admits vanish. Visibility
-rides the NON-BLOCKING limitation channel (the
-`SourceArchiveDescriptorRouting.modeLimitations` precedent — the
-`injection_wildcard_ambiguous` dedicated-family shape, NIL scan-global
-certainty effect; scan-global `AdapterScanDiagnostics` would block DEFINITE
-promotion scan-wide and is NOT used): one `javac_compile_error_degraded`
-limitation row per error file, carrying the sanitized error codes (the
-`AdvisoryDiagnosticScrubber` discipline — never raw javac messages with
-paths). Probe: the limitation appears exactly when the mirror reported
-errors, disappears flag-off.
+**R8 — the degradation-visibility carrier.** One NON-BLOCKING scan-level
+limitation entry per error file — `javac_compile_error_degraded` rows
+published on the same descriptor/facts lane as
+`SourceArchiveDescriptorRouting.modeLimitations` (the non-blocking
+discipline, verified :70-86 and AdapterScanDiagnostics:197; NOT the
+scan-global diagnostic channel, which would block DEFINITE promotion
+scan-wide). Each row carries the file's scan-relative path + sanitized
+error codes (the `AdvisoryDiagnosticScrubber` discipline — never raw javac
+messages). NOT the `injection_wildcard_ambiguous` member-scoped marker
+(which is mint-site evidence); the plan's earlier conflation of the two
+precedents is corrected here.
 
-**Cells (RED-first):** (b1) a wildcard-import injection fixture whose file
-carries a compile error elsewhere in the file → DECLINE (RED: mints today);
-(b2) the same shape flag-off → ADMIT via the degradation path (the guards
-keep their verdict); (b3) clean file with a LEGAL exotic import spelling
-the guards would veto (a false-veto regression probe — the guards are now
-skipped; e.g. a k376-shaped legal multiline import) → ADMIT; (b4) clean
-file + guard-veto shape, flag-off → DECLINE (the degradation layer stays
-armed); (b5) the limitation-row visibility cell; (b6) the k368/k369/k370
-S2a escape cells regression (flag-on: declined by the mirror, not the
-detector — the detector fires only in degradation).
+**Probe/cell matrix (RED-first):**
+- (b1) wildcard-injection fixture with a compile error elsewhere in the
+  file → DECLINE (RED: mints today).
+- (b2) same shape flag-off → ADMIT via the degradation path.
+- (b3) clean file with a LEGAL exotic import spelling the malformed-import
+  guards would veto (k376-shaped) → ADMIT (guards skipped on clean).
+- (b4) clean file + guard-veto shape, flag-off → DECLINE (degradation
+  armed).
+- (b5) the `javac_compile_error_degraded` limitation row appears exactly
+  when the mirror reported errors; absent flag-off.
+- (b6) the k368/k369/k370 S2a escape-cell battery regresses green (the
+  escape shapes now decline via the mirror on flag-on, the detector in
+  degradation).
+- (b7) R1: same-CU type named `Inject` + `jakarta.inject.*` (compiles
+  clean, shadowing conjunct still fires) → DECLINE.
+- (b8) R2: @VetoedProducer veto on a COMPILED_ERRORS file → veto stays
+  armed; the producer fact degrades; both arms pinned.
+- (b9) R3: clean-but-type-less unit (package-info.java) and parse-collapsed
+  unit → degradation (guards consulted), pinned.
+- (b10) R4: releaseClamped index (a javaRelease>current fixture) →
+  degradation, never estate-wide decline.
+- (b11) R9: dependency-gap — a legal file that misses a dependency symbol
+  (incomplete classpath) → decline-safe direction PINNED + the limitation
+  row fires (attribution to the requesting file is the mirror's behavior;
+  over-decline is the accepted direction, receipted).
 
-### 5.2 Phase C — mirror-primary member extraction + constructor-shape guard + WBU raw-split siblings
+### 5.2 Phase C — member-extraction hybrid + constructor-shape guard + WBU raw-split siblings
 
 **PROBE FIRST (the charter's load-bearing receipt):** empirically probe
-`WildcardBindingUniverse` raw-split siblings (:2729-2734, :2891-2893,
-:3599-3603, :4477-4480 + `replace('$','.')` at :2734/:2894/:3604) with a
-sealed declaration named `A$B` — the receipt says FAIL-OPEN (a mis-segmented
-simple name lets a namer silently escape the sealed-permits sweep). Never
-assume decline-safety. Fix: join-aware declared simple name
-(`typeContainingJoins`-normalized, the DeclaringFileResolution.matchInFile
-pattern) at each site; cells per site.
+`WildcardBindingUniverse` raw-split siblings — R10 CORRECTED sites:
+:2721-2726, :2883-2886, :3591-3596, :4469-4472 (site 4 splits the `level`
+rendering, NOT `declaredName()` — its probe/cell uses the level input), and
+`replace('$','.')` at :2726/:2886/:3596 — with a sealed declaration named
+`A$B`. The receipt says FAIL-OPEN (a mis-segmented name lets a namer
+silently escape the sealed-permits sweep); never assume decline-safety.
+Fix at each site: join-aware normalization (the `typeContainingJoins` /
+DeclaringFileResolution.matchInFile pattern); one cell per site.
 
-**Mirror-primary member extraction (TextLayer13 METHOD replacement).**
-javac's parsed member table (`JavacSourceSymbolIndex.members` /
-`MemberTypes` — `$`-names native, join-free simple names) becomes the
-PRIMARY method table for the INJECTION MINT path; the `\w+` METHOD
-extraction stays for flag-off and shapes the mirror rejects
-(the same three-layer order as phase B). **COUPLING (k424 receipt,
-load-bearing):** surfacing `$`-name methods to the mint sites makes
-`wildcardAdmitsConstructorShape`'s raw-split mis-segmentation REACHABLE —
-the guard is REASSESSED in the SAME change (join-aware owner simple name,
-the same normalization), and the k424 cell's refutation prose flips from
-"never reaches the injection mint" to the mirror-table reality (the cell
-keeps pinning the no-mint under the new mechanism). The top-level-only
-constructor cut (`file.simpleTypeName()`) is reassessed against the k431
+**R5 — the extraction swap is a HYBRID, not a drop-in.** The mirror's
+`MemberInfo` (JSSI :1257-1295) carries structured `AnnotationInfo` and
+erased spellings but NO raw annotation-block or parameter text; the
+mint-path consumers (`cdiProducerAnnotation` regexes
+`method.annotationBlock()`, FrameworkBeanScanning:200-202; `hasModifier`,
+`hasInjectionAnnotation`, and ~15 receipted METHOD consumers) parse raw
+text. The design: the mirror supplies the member IDENTITY table (name,
+owner, start/end positions — `$`-names native, join-free simple names) and
+the textual layer keeps its block/parameter SLICING, keyed by the
+mirror-provided positions: `methods(file)` becomes mirror-primary
+(mirror-present → its member table drives; textual METHOD extraction
+remains for flag-off / mirror-unavailable / COMPILED_ERRORS files — a file
+declined wholesale still needs its degradation table). This is an
+implementation SPIKE with an explicit ESCALATION CLAUSE: if the position
+keying proves unstable against the mirror's recorded offsets (probed in
+the first RED cell), STOP and re-ratify Phase C's scope with the owner
+(the fallback scope: shape-guard + WBU only; extraction stays textual —
+the k424 coupling means the guard's mis-segmentation remains unreachable
+dead code in that fallback, receipted).
+
+**COUPLING (k424 receipt, load-bearing):** surfacing `$`-name methods to
+the mint sites makes `wildcardAdmitsConstructorShape`'s raw split
+(InjectionMemberScanning:53-60) REACHABLE — the guard is REASSESSED in the
+SAME change (join-aware owner simple name), and the k424 cell's refutation
+prose flips to the mirror-table reality (the cell keeps pinning no-mint
+under the new mechanism where no-mint is still correct: the
+registry-only constructor ruling). The top-level-only constructor cut
+(`file.simpleTypeName()`, TextLayer13:260) is reassessed against the k431
 probe (declared nested constructors mint as method points — pre-existing,
 ABSTAINED unless the mirror table makes the fix cheap and cell'd).
+
 **Upstream-input-audits lens:** enumerate EVERY METHOD consumer (~15,
-receipted untouched in PLAN-340-CR1) and classify: mint-path consumers get
-the mirror table, non-mint consumers keep the textual table (a blanket swap
-ripples into count-mint and proxy surfaces outside this charter — each
-divergence receipted).
+receipted untouched in PLAN-340-CR1) and classify mint-path vs other —
+each divergence receipted in the plan's coverage map.
 
 **Cells (RED-first):** (c1) `$`-name method visible via mirror → mints
-(k424 flips); (c2) `$`-name constructor stays registry-only (the guard now
-correctly segments); (c3) flag-off → k424's no-mint (degradation preserved);
-(c4-c7) one cell per WBU sibling site (the fail-open probe shapes, RED if
-the probe confirms); (c8) the k431 nested-constructor cell (pins the
-disposition).
+(k424 flips); (c2) `$`-name constructor stays registry-only (the guard
+correctly segments); (c3) flag-off → k424's no-mint (degradation
+preserved); (c4-c7) one cell per WBU sibling site (fail-open probe shapes,
+RED if confirmed); (c8) the k431 nested-constructor disposition cell.
 
-### 5.3 Phase D — mirror-primary scope consult
+### 5.3 Phase D — a NEW javac scope consult (R6 — honestly sized)
 
-`JavacTask.analyze()` + Scope resolution (via the mirror's existing
-`AdvisoryJavacNameAnswers`/`ElementReader` surfaces — established in-process
-javac, parse-then-analyze discipline per the AGENTS gate ruling) becomes the
-PRIMARY consult for same-unit nested-name resolution, replacing the
-`sameCompilationUnitNestedName` textual lexical walk (MintArbitrationSameUnit)
-at its consult point; the walk remains the degradation layer (flag-off,
-mirror-unavailable). Closes the compact-unit dotted residual (the P16
-empty-joins contract — `Compact$Outer$Markers` resolves natively through
-javac). **Cells (RED-first):** (d1) the T4 compact-unit dotted shape
-(`k434`-shaped, javaRelease=25) → DECLINE via the mirror; (d2) flag-off →
-the walk's current answer (degradation preserved); (d3-d5) the k427/k428/
-k412/k422 regression battery green under the mirror-primary path.
+R6 correction: `AdvisoryJavacNameAnswers`/`AdvisoryTypeLookup` answer
+whole-name type resolution ("where is `demo.A$B` declared"); the walk
+(`sameCompilationUnitNestedName`, MintArbitrationSameUnit:126, called from
+MintArbitrationInterfaces:235) answers HOLDER-POSITION lexical scope (JLS
+6.3/6.4.1) — a different query. Phase D builds a NEW consult:
+`JavacTask.analyze()` + `Trees`/`Scope` traversal at the holder position
+(parse-then-analyze per the AGENTS gate ruling), exposed beside the mirror
+as a package-level consult (`mirrorNestedNameBindingAt(file, position,
+spelling) → Optional<rendering>`). The walk remains the degradation layer
+(flag-off, mirror-unavailable, COMPILED_ERRORS). Closes the compact-unit
+dotted residual (P16 empty-joins — `Compact$Outer$Markers` resolves
+natively). **Sizing honestly raised: ≈0.9-1.4k** (the consult, the trees
+plumbing, the degradation gate, the cells). ESCALATION CLAUSE: if the
+Trees/Scope consult's first RED cell shows the holder-position binding
+cannot be extracted from the analyzed AST without per-position re-analysis
+cost unacceptable for the scan, STOP and re-ratify (fallback: the walk
+stays primary, the compact-unit dotted residual stays receipted to #302).
+
+**Cells (RED-first):** (d1) the T4 compact-unit dotted shape (k434-shaped,
+javaRelease=25) → DECLINE via the mirror; (d2) flag-off → the walk's
+current answer (degradation preserved); (d3-d5) the k427/k428/k412/k422
+regression battery green under the mirror-primary path.
 
 ### 5.4 Phase ordering and cross-phase invariants
 
