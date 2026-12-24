@@ -99,8 +99,11 @@ final class MintArbitrationSameUnit {
    * requesting unit) answers "what does Outer.Markers resolve to at
    * this holder" ahead of this walk (third at the consult site, after
    * the two exact-by-receipt textual arms javac agrees with), handling
-   * every JLS 6.4.1/6.3 precedence case by construction (the
-   * compact-unit P16 residual included); this walk remains as the
+   * the JLS 6.4.1/6.3 precedence cases by construction (the
+   * compact-unit P16 residual included; FIX batch M9, family G: the
+   * INTERIOR-WHITESPACE spellings are normalized at the consult entry
+   * — the former degradation of `implements Outer . Markers` shapes is
+   * closed there, NOT here); this walk remains as the
    * DEGRADATION layer — the consult site falls through to it whenever
    * the consult's answer is empty (flag-off, mirror-unavailable,
    * COMPILED_ERRORS, unmatched position, out-of-unit binding),

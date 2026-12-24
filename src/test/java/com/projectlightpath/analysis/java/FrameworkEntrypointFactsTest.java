@@ -23480,6 +23480,76 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * D7 (FIX batch M9, families G+F2 — composed-package D-2/D-3): the
+   * INTERIOR-WHITESPACE spelling — {@code implements Outer . Markers}
+   * (JLS 3.5 token separation, legal CLEAN-compiling Java) — arrives
+   * at the consult in SOURCE form while javac's clause trees key the
+   * CANONICAL dotted form; the pre-fix comparison silently degraded
+   * every such spelling to empty (empty → walk → fail-closed veto,
+   * the decline direction). FIX batch M9: the consult normalizes the
+   * spelling (whitespace collapsed) before the lookup. This is the
+   * DEFAULT-LANE site-level consult discriminator composed-package
+   * D-3 asked for: the shape is NOT java25-only, the WALK provably
+   * misses it (the control below), and mutating or disabling the
+   * consult fails the pin (the consult is the SOLE answering arm).
+   * RED pre-fix: Optional.empty.
+   */
+  @Test
+  void d7InteriorWhitespaceSpellingBindsThroughTheConsult() throws IOException {
+    Path root = quarkusRoot("quarkus-k434battery-whitespace/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434f { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        @ApplicationScoped
+        class Host434f implements Outer . Markers {
+          @Inject Widget434f widget;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        scannerFor(root, "quarkus-k434battery-whitespace", 17);
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            all.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the interior-whitespace clause COMPILES CLEAN — "
+            + "the empty pre-fix answer was the SPELLING-FORM defect, "
+            + "never a compiled-state degradation");
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Host434f"),
+            "Outer . Markers"),
+        "the SPACED spelling binds through the consult exactly like "
+            + "the compact one (whitespace collapsed before the "
+            + "clause-tree lookup) — the sole answering arm; RED "
+            + "pre-fix: Optional.empty");
+    assertEquals(java.util.Optional.empty(),
+        MintArbitrationSameUnit.sameCompilationUnitNestedName(
+            scanner, all, "demo.Host434f", "Outer . Markers"),
+        "control: the WALK provably misses the interior-whitespace "
+            + "spelling — the consult is the only arm that answers it "
+            + "(mutating or disabling the consult fails the pin)");
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Host434f"),
+            "Outer.Markers"),
+        "compact control: the same holder's compact spelling answers "
+            + "identically (the d3/k412 lane)");
+  }
+
+  /**
    * K432 (round 17, thread 5039303628): a member-declared
    * {@code @interface Resource} shadows the canonical single-type
    * import (JLS 6.4.1) — the enrichment's canonical decision was
@@ -24517,6 +24587,17 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k353cWildcardWithoutNamesakeStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k353c/src/main/java");
+    // FIX batch M9 (family F1 — bot 5045119993): the CDI producer stubs
+    // (the M2 writeCdiProducerStubs discipline). PROBED: WITHOUT the
+    // stubs the wildcard import jakarta.enterprise.inject.* leaves the
+    // unit COMPILED_ERRORS (the empty test classpath's dependency-gap
+    // shape), the compiled-state consult declines the WILDCARD producer
+    // admit, and the cell's positive arm — which asserted only
+    // Host353c#dep, an EXPLICIT-IMPORT injection independent of the
+    // producer admit — could pass VACUOUSLY. WITH the stubs the unit is
+    // COMPILED_CLEAN (the mirror pin below) and the wildcard @Produces
+    // admit is pinned with mirror authority.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget353c.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24551,6 +24632,37 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Host353c#dep")).count(),
         "with NO same-package namesake the wildcard producer positive "
             + "stands; facts: " + injections);
+    // FIX batch M9 (family F1): the DISCRIMINATING arm — the wildcard
+    // @Produces admit for demo.Outer353c$Host353c#make at the
+    // candidate/predicate surface (the bot's ask), pinned with mirror
+    // authority now that the stubs make the unit COMPILED_CLEAN.
+    SourceMetadataScanner scanner353c = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer353c = scanner353c.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer353c.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex mirror353c =
+        JavacSourceSymbolIndex.of(scanner353c.context).orElseThrow();
+    assertTrue(mirror353c.errorCodesFor(
+            outer353c.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the CDI producer stubs close the dependency gap — "
+            + "the wildcard-importing unit is COMPILED_CLEAN, so the "
+            + "admit below has mirror authority, never a compile "
+            + "suppression");
+    SourceMetadataScannerState.MethodInfo make353c =
+        SourceMetadataScanner.methods(outer353c).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner353c, outer353c,
+            scanner353c.ownerTypeFor(outer353c, make353c),
+            make353c.annotationBlock()),
+        "the WILDCARD @Produces admit stands for "
+            + "demo.Outer353c$Host353c#make — the producer predicate "
+            + "admits through the on-demand import with no namesake "
+            + "(probed pre-surgery: the predicate declined on the "
+            + "COMPILED_ERRORS unit — the vacuous-pass shape the stubs "
+            + "retire)");
   }
 
   /**

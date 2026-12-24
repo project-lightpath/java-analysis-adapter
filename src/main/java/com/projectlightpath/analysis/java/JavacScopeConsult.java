@@ -46,7 +46,13 @@ import javax.tools.StandardJavaFileManager;
  * supersedes ONLY the dotted walk; an empty consult answer falls
  * through to the walk, preserving flag-off and mirror-unavailable
  * deployments byte-identically (the DD-001 accepted consequence;
- * GREEN_04: wired at {@code MintArbitrationInterfaces}).
+ * GREEN_04: wired at {@code MintArbitrationInterfaces}). FIX batch M9
+ * (family G — composed-package D-2): the incoming spelling is
+ * NORMALIZED — interior whitespace collapsed — before the clause-tree
+ * lookup, so the LEGAL spaced spelling
+ * ({@code implements Outer . Markers}) answers like the compact one
+ * instead of silently degrading to the walk (the former
+ * decline-direction residual; the cell d7 pin).
  *
  * <p>GREEN receipts (D1 probes, scratch, deleted; RED_05 commit
  * 7152b53e): the consult builds its OWN javac pass — parse-then-analyze
@@ -134,6 +140,18 @@ final class JavacScopeConsult {
     if (spelling == null || spelling.indexOf('.') < 0 || holderPosition < 0) {
       return Optional.empty();
     }
+    // FIX batch M9 (consolidated round, family G — composed-package D-2,
+    // LOW): the spelling arrives in SOURCE form — interior whitespace
+    // around the dots is legal Java (JLS 3.5 token separation,
+    // `implements Outer . Markers`) — while javac's clause trees key
+    // the CANONICAL dotted form. The pre-fix comparison silently
+    // degraded every interior-whitespace spelling to empty (empty →
+    // walk → fail-closed veto — the decline direction), leaving the
+    // consult's coverage narrower than the walk's own grammar.
+    // Whitespace is collapsed BEFORE the lookup (a whitespace INSIDE
+    // a segment is not legal Java and the collapsed key simply misses
+    // — degradation, never a fabrication).
+    spelling = spelling.replaceAll("\\s+", "");
     // D1b, gate order: the compiled-state verdict gates whether the
     // pass's answer is TRUSTED — anything but COMPILED_CLEAN degrades
     // (the walk) before a javac element is ever consumed.
