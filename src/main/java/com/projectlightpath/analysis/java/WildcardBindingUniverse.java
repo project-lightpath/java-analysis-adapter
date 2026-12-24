@@ -3503,6 +3503,17 @@ final class WildcardBindingUniverse {
         resolved.file(), resolved.declarationStart());
     int permitsIndex;
     if (crossFileFacts != null) {
+      // The round-23 uniform gate (the validation-run-2 HIGH): the
+      // same-file twin (~:3413) retains on parseErrorsInHeader > 0 —
+      // a recovered-but-error-typed header can parse permits back
+      // EMPTY (the F5 empty-slice rule), reading permits-absent
+      // where the textual malformedPermitsIndex would have declined;
+      // recovery can also drop the sealed flag, so superclassIsSealed
+      // reads false for a genuinely sealed superclass — both the
+      // fail-open directions the gate closes.
+      if (crossFileFacts.parseErrorsInHeader() > 0) {
+        return false;
+      }
       permitsIndex = (!sealedSuperclass
           && !crossFileFacts.permits().isEmpty()) ? 0 : -1;
     } else {
