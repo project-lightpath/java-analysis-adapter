@@ -26012,6 +26012,78 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * M3 (FIX_19 — round 2, bot 5048758160): a CONSTRUCTOR row from the
+   * mirror-primary member table never produces a ROUTE. The mirror
+   * indexes constructors as kind "constructor" carrying the owner's
+   * simple name (JavacSourceSymbolIndex.memberName), and a
+   * COMPILED_ERRORS file's members are still indexed — an invalid
+   * annotation target ({@code @GET} on a constructor) leaves the file
+   * in exactly that state. Pre-fix the route loop in
+   * FrameworkRouteScanning had no member-kind gate: the verb check
+   * read only the annotation block, so the constructor minted a route
+   * (RED receipt: one framework_entrypoint fact with caller
+   * {@code demo.UsageM3#UsageM3}). Post-fix the constructor-shape cut
+   * (the K119 identification rule at the route site — the injection
+   * loop's own twin) declines the row; the genuine method control in
+   * the same file keeps its route. Over-approximation receipted: a
+   * METHOD sharing its owner's simple name declines its route too —
+   * the same accepted decline-direction trade the injection site
+   * receipts (InjectionMemberScanning's K119 note).
+   */
+  @Test
+  void m3ConstructorMembersNeverProduceRoutes() throws IOException {
+    Path root = quarkusRoot("quarkus-m3-ctor-no-route/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/ws/rs/GET.java", """
+        package jakarta.ws.rs;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.METHOD)
+        public \u0040interface GET { }
+        """);
+    write(root, "jakarta/ws/rs/Path.java", """
+        package jakarta.ws.rs;
+        public \u0040interface Path { String value() default ""; }
+        """);
+    write(root, "demo/UsageM3.java", """
+        package demo;
+        \u0040jakarta.ws.rs.Path("/api") public class UsageM3 {
+          \u0040jakarta.ws.rs.GET
+          UsageM3(int seed) { }
+          \u0040jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-rest-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.UsageM3").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: @GET on a constructor is an invalid target — the "
+            + "file is COMPILED_ERRORS and its members are still "
+            + "indexed (the P0 receipt); codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    assertTrue(MirrorMemberExtraction.methods(scanner, file).stream()
+            .anyMatch(method -> method.name().equals("UsageM3")),
+        "the constructor's mirror row reaches the member table (the "
+            + "kind gate lives at the consumer, per the c2/c8 design "
+            + "receipts); rows: "
+            + MirrorMemberExtraction.methods(scanner, file));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-rest-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.UsageM3#UsageM3").size(),
+        "the constructor never mints a route (pre-fix RED receipt: one "
+            + "framework_entrypoint fact); facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.UsageM3#h").size(),
+        "the genuine method control keeps its route; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * C1 (PLAN-354 §5.2 Phase C — the k424 coupling's RED cell): a legal
    * METHOD named {@code A$B} in a plain-named class is JLS 3.8-legal
    * and wildcard-injectable. Today the TEXTUAL METHOD extraction drops

@@ -128,6 +128,23 @@ final class FrameworkRouteScanning {
             || methodType.start() != topLevelType.start()) {
           continue;
         }
+        // FIX_19 (round 2, bot 5048758160): the CONSTRUCTOR-SHAPE cut —
+        // the mirror table carries javac constructor members (kind
+        // "constructor", named after the owner's simple name), and an
+        // ERRORS-state file's members are still indexed, so a
+        // target-invalid {@code @GET} on a constructor reaches this
+        // loop with a passing verb gate (the gate reads only the
+        // annotation block) and minted a route — the m3 RED receipt
+        // (one framework_entrypoint fact, callee demo.Usage#Usage).
+        // The K119 identification rule at the route site (the
+        // injection loop's own twin): a member named like its
+        // innermost owner declines. Over-approximation receipted: a
+        // genuine METHOD sharing the owner's simple name also
+        // declines here — the same accepted decline-direction trade
+        // InjectionMemberScanning receipts for its constructor cut.
+        if (method.name().equals(methodType.name())) {
+          continue;
+        }
         result.addAll(routesForMethod(new RouteMethodRequest(
             scanner,
             framework,
