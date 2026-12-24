@@ -203,21 +203,26 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // match's position directly.
     java.util.regex.Matcher blockLevel =
         UNICODE_ESCAPE.matcher(masked);
-    // The recall-run hoist: the comment-stripped view is O(n) per
-    // call — computed ONCE before the loop (the former shape
-    // re-stripped on every parity-disqualified match).
-    // The recall pass's escape-awareness fix: javac translates the
+    // The recall-6 laziness fix: the comment-stripped view is O(n)
+    // (the fold scan + the comment-masker state machine) and the
+    // overwhelmingly common call has NO parity-disqualified match at
+    // all — compute it lazily, on the first disqualified match only
+    // (the recall-run hoist moved it out of the loop; this moves it
+    // out of the common path entirely).
+    // The escape-awareness fix it carries: javac translates the
     // line-terminator escapes BEFORE comment recognition, so a
     // parity-disqualified match AFTER a folded in-comment newline is
-    // CODE to javac but comment to the raw-view stripper — the
-    // un-decline continued where javac declines. The same
+    // CODE to javac but comment to the raw-view stripper — the same
     // length-preserving fold the PermitsAstIndex chain uses aligns
-    // the classification (the divergence class receipted there).
-    String commentStripped = SourceMetadataScanner.stripComments(
-        PermitsAstIndex.foldLineTerminatorEscapes(
-            block == null ? "" : block));
+    // the classification.
+    String commentStripped = null;
     while (blockLevel.find()) {
       if (isEscapedBackslashRun(block, blockLevel.start())) {
+        if (commentStripped == null) {
+          commentStripped = SourceMetadataScanner.stripComments(
+              PermitsAstIndex.foldLineTerminatorEscapes(
+                  block == null ? "" : block));
+        }
         // The round-21 lookalike arm (the B3 preflight's probe-b
         // receipt): a PARITY-DISQUALIFIED match means an escaped
         // backslash — legal only inside a LITERAL or a COMMENT. The

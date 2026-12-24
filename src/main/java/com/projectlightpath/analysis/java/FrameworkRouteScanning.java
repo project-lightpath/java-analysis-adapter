@@ -394,11 +394,23 @@ final class FrameworkRouteScanning {
         // (the output-validity lens: the minted row, not the guard's
         // arm-equality, is what gets verified). The guard now equals
         // arm-1 AND the final gate.
+        // The recall-6 discrimination (the two empty-list producers):
+        // the empty trusted list also arises from the SHADOWED-
+        // OCCURRENCE SKIP (AnnotationSurfaceWildcard:170-174 continues
+        // past every occurrence whose simpleName is an inherited
+        // member name — an empty result with NO decline). Minting the
+        // placeholder there fabricates a route over a value the scan
+        // deliberately skipped. The block-level sentinel is the
+        // discriminator: the escape decline ALWAYS fires it (the
+        // consult's own gate); the shadow skip never does.
         if (trustedMethodPathArguments == null
             || !trustedMethodPathArguments.isEmpty()
             || !quarkusExplicitPath
             || !methodPaths.isEmpty()
-            || !request.quarkusClassPath()) {
+            || !request.quarkusClassPath()
+            || !SourceMetadataScannerTextLayer09
+                .containsUnicodeEscapedAnnotationHead(
+                    method.annotationBlock())) {
           return List.of();
         }
         return routeVariants(new RouteVariantsRequest(

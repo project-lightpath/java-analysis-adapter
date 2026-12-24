@@ -128,11 +128,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "55ddeb6052c9f549512428921d68523d7e5019a19dde96604a6187629c0fc709",
-        "rationale": "Recall-2 CPD dedup: PermitsAstIndex GodClass \u2014 the fold delegated to JavaSourceText.transformEligibleUnicodeEscapes (the shared odd-run scan); the WMC/ATFD/TCC numbers shifted, the receipt class unchanged."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
         "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) \u2014 the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
       },
@@ -183,6 +178,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "8786c357a069b9d34ba65ff7125547df593b7b74788ac67b273a1be3a5838aea",
+        "rationale": "Recall-6 fixes: FrameworkRouteScanning GodClass \u2014 the mint-guard discrimination conjunct; the family receipt class."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -225,6 +225,11 @@
         "classification": "maintainability",
         "fingerprint": "a78f0d4fe1a01e99eb5e48cf19595f36abc466573a77380ed9a1928a605f1db4",
         "rationale": "Recall-3 fixes: Suppliers GodClass \u2014 the same fold; the family receipt class."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a89bc8322efdedf1af0b2c62e2e56fd711102f4e2dc99b6287db2b8a8269be03",
+        "rationale": "Recall-6 fixes: PermitsAstIndex GodClass \u2014 the malformed-arm tightenings (the rescue and the mid-chain sentinel); the family receipt class."
       },
       {
         "classification": "maintainability",
@@ -275,11 +280,6 @@
         "classification": "maintainability",
         "fingerprint": "d2a76a8afc3accd50d16959c4d64de78f8b775ec041621e0762fe6e5982d2cb8",
         "rationale": "Recall-3 fixes: Universe GodClass \u2014 the same folds; the family receipt class."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d7b9d531cf4871d2e5017251ce5920604f4ecafa2b5c49171a4c798675c5f949",
-        "rationale": "Round 21: FrameworkRouteScanning GodClass \u2014 the C2 conjunct; the same receipt class the family carries."
       },
       {
         "classification": "maintainability",

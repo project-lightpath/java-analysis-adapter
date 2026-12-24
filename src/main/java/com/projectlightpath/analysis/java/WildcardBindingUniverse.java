@@ -1716,7 +1716,16 @@ final class WildcardBindingUniverse {
             || type.start() <= declarationStart
             || type.start() >= declarationEnd
             || SourceMetadataScannerTextLayer13.isLocalType(file, type)
-            || locallyEnclosed(file, type)) {
+            // The recall-6 M1-consistency fix: the sibling gates
+            // (5170/5457/6457/6764) migrated to the facts-first form
+            // — the parsed locallyEnclosed fact is BROADER (an
+            // anonymous-body enclosure parses locallyEnclosed while
+            // the textual containment walk never sees it), so the
+            // un-excluded local type could count toward matches == 1
+            // and mint a hit over a declaration with no canonical
+            // name (JLS 6.7) — the false-DEFINITE direction the M1
+            // fix closed at the dotted-form counting.
+            || locallyEnclosedOrFact(file, type)) {
           continue;
         }
         matches++;

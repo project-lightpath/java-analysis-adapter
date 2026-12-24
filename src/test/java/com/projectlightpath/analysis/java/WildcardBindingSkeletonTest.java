@@ -1593,6 +1593,46 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The recall-6 mint-guard cell (the two empty-list producers): a
+   * Quarkus method whose ONLY @Path occurrence is SHADOW-SKIPPED (its
+   * simpleName names an inherited member type — the #301 CR-round-3
+   * skip) and whose mirror supplies no value, leaves the trusted list
+   * EMPTY with NO escape decline — the same empty-list shape the
+   * sentinel decline produces. The block-sentinel conjunct
+   * discriminates the two producers (the escape decline always fires
+   * it; the shadow skip never does). THE REACHABILITY RECEIPT (the
+   * revert trace): this fixture's row is dropped by an EARLIER
+   * conjunct on both sides of the fix — the cell pins the OUTCOME
+   * (the row must stay dropped) rather than discriminating the
+   * conjunct; a future guard change that lets this shape reach the
+   * mint branch fails it. The conjunct itself is defense-in-depth
+   * for the discrimination, receipted in-code at the guard.
+   */
+  @Test
+  void shadowSkippedOccurrenceDoesNotMintPlaceholder() throws IOException {
+    Path root = root("shadow-skip-no-placeholder");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "  public static class Path {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.*;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "public class Usage extends Base {\n"
+            + "  @Path(\"/x\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertTrue(routes(facts, "demo.Usage#h").isEmpty(),
+        "the shadow-skipped occurrence's row stays dropped — never the"
+            + " empty-path placeholder (the two empty-list producers"
+            + " discriminated by the block sentinel)");
+  }
+
+  /**
    * Cell 6q-m (RED, the fresh-eyes round-1 terminator fold — JLS
    * 3.3.2): a LITERAL-TERMINATING escape ({@code \u0022}) inside a
    * NOT-WILDCARD-BOUND qualified annotation value — javac

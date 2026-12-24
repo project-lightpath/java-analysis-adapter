@@ -224,7 +224,6 @@ final class SourceMetadataScannerFileExtracts {
         fileName == null ? "" : fileName.toString(), "PermitsAstIndex");
   }
 
-
   synchronized List<TypeInfo> typeDeclarations() {
     if (typeDeclarations == null) {
       typeDeclarations = typeDeclarationAuthority().declarations();

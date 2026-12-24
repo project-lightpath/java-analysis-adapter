@@ -347,8 +347,10 @@ final class PermitsAstIndex {
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()
         // The recall-run fail-closed guard: javac recovery produces
         // IDENTIFIER trees named "<error>" — never validated as a
-        // clean supertype naming (the permitsEntry sentinel rule).
-        && !"<error>".contentEquals(id.getName())) {
+        // clean supertype naming (the permitsEntry sentinel rule; the
+        // recall-6 twin: a legal identifier can never contain the
+        // sentinel's angle brackets, so contains is exact).
+        && !id.getName().toString().contains("<error>")) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
           spans.start(t), spans.end(t), true);
@@ -364,8 +366,11 @@ final class PermitsAstIndex {
         && !memberSelect.getIdentifier().isEmpty()
         && !"<error>".contentEquals(memberSelect.getIdentifier())) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
+      // The recall-6 sibling sweep: the sentinel can sit in the MIDDLE
+      // of a rebuilt chain ("p.<error>.A") — the substring check is
+      // exact ('<' and '>' are never identifier parts).
       if (qualifier != null && !qualifier.isEmpty()
-          && !"<error>".contentEquals(qualifier)) {
+          && !qualifier.contains("<error>")) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
             spans.start(t), spans.end(t), true);
@@ -458,11 +463,15 @@ final class PermitsAstIndex {
     if (folded == null) {
       // Only the NON-NAME tree shapes fall back to the raw render
       // (the malformed arm below flags them). An IdentifierTree or
-      // MemberSelectTree with an EMPTY folded name is the malformed
-      // signal itself — never rescued (the F2-class circular trap:
-      // rescuing it with the raw spelling validated the recovery
-      // garbage as a clean entry).
-      folded = spelling;
+      // MemberSelectTree NEVER gets rescued (the recall-6 fix): a
+      // member-select whose qualifier chain bottoms out at a non-name
+      // expression (a recovered `permits f().A`) returned null here,
+      // and the raw slice "f().A" validated as a CLEAN entry — the
+      // exact F2-class over-ACCEPT the adjacent comment claims closed.
+      // The empty string routes the name-tree shapes into the
+      // malformed arm below.
+      folded = t instanceof IdentifierTree || t instanceof MemberSelectTree
+          ? "" : spelling;
     }
     boolean malformed = !(t instanceof IdentifierTree
         || t instanceof MemberSelectTree)
@@ -472,6 +481,14 @@ final class PermitsAstIndex {
         // (the error sentinel) — never validated as a clean entry
         // (the R3 fail-closed rule for error-carrying units).
         || "<error>".contentEquals(folded)
+        // The recall-6 mid-chain sentinel: dottedQualifier rebuilds
+        // from arbitrarily deep chains without per-segment checks, so
+        // a recovered `permits p.<error>.A` folds to "p.<error>.A" —
+        // non-empty, not content-equal to the sentinel, validated
+        // clean. The sentinel can never appear in a LEGAL identifier
+        // ('<' and '>' are not identifier parts), so the substring
+        // check is exact.
+        || folded.contains("<error>")
         || (t instanceof IdentifierTree id && id.getName().isEmpty())
         // The recall run's LOW (the empty-identifier member-select):
         // javac recovery can produce `permits p.` — a member-select
