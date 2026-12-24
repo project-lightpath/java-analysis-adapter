@@ -100,6 +100,19 @@ final class Jls33UnicodeEscapes {
    * through unchanged. A source with NO eligible escape returns the
    * input reference itself (the fast path anchoring the view switch:
    * non-escape files never build a second view).
+   *
+   * <p>FIX_16 (bot 5048660472): a backslash PRODUCED by a translation
+   * counts in the run parity of the raw backslashes that immediately
+   * follow it — JLS 3.3 counts the contiguous backslash run INCLUDING
+   * translated backslashes when deciding whether the last one begins
+   * an escape — but a translated character is never re-examined as an
+   * escape START (the {@code \u005cu0041} spec example: the translated
+   * backslash is followed by the ordinary text {@code u0041}). The
+   * pre-fix parity counted only the RAW run, so
+   * {@code \u005c\\u000a} left {@code u000a} as text inside a comment
+   * and a legal escape-formed newline (ending that comment, exposing
+   * the import the matchers must see) stayed invisible — the RED
+   * receipt in Jls33UnicodeEscapesTest.
    */
   static String decode(String source) {
     if (!eligibleEscapePresent(source)) {
@@ -107,28 +120,46 @@ final class Jls33UnicodeEscapes {
     }
     StringBuilder decoded = new StringBuilder(source.length());
     int index = 0;
+    // TRUE when the character just appended was a backslash produced
+    // by a translation — it extends the parity of a raw run that
+    // FOLLOWS it, and it is cleared by every other append (a
+    // non-backslash char breaks the contiguous run; raw backslashes
+    // are consumed by their own run).
+    boolean translatedBackslash = false;
     while (index < source.length()) {
       int run = backslashRun(source, index);
       if (run == 0) {
         decoded.append(source.charAt(index));
         index++;
+        translatedBackslash = false;
         continue;
       }
       index += run;
-      int translated = run % 2 == 1 ? translatedEscapeLength(source, index) : 0;
+      int effectiveRun = run + (translatedBackslash ? 1 : 0);
+      int translated = effectiveRun % 2 == 1
+          ? translatedEscapeLength(source, index) : 0;
       if (translated > 0) {
-        // The run's first run-1 backslashes are ordinary text (the
-        // lexer's escaped backslashes); the LAST begins the escape.
+        // The run's first effectiveRun-1 backslashes are ordinary
+        // text (the escaped-backslash pairs); the LAST RAW one begins
+        // the escape. One of those ordinary backslashes — the
+        // translated one — is already in the output.
         decoded.append("\\".repeat(run - 1));
         int hexStart = uRun(source, index);
-        decoded.append(
-            (char) Integer.parseInt(source.substring(hexStart, hexStart + 4), 16));
+        char translatedChar =
+            (char) Integer.parseInt(source.substring(hexStart, hexStart + 4), 16);
+        decoded.append(translatedChar);
+        translatedBackslash = translatedChar == '\\';
         index += translated;
         continue;
       }
       // A malformed u-run (or a plain escape like \n): the run's
       // backslashes are ordinary text; the char at index is fresh.
+      // (For an odd EFFECTIVE run the malformed pass-through may emit
+      // one backslash more than javac would — the input is a
+      // non-compiling spelling either way, and passing it through is
+      // the decline direction the matchers rely on.)
       decoded.append("\\".repeat(run));
+      translatedBackslash = false;
     }
     return decoded.toString();
   }

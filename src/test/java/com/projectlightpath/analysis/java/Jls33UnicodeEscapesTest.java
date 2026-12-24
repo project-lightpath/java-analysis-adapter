@@ -74,6 +74,46 @@ final class Jls33UnicodeEscapesTest {
             + "u0041)");
   }
 
+  /**
+   * FIX_16 (bot 5048660472): a backslash PRODUCED by a translation
+   * counts in the run parity of the raw backslashes that follow it
+   * (JLS 3.3 — the run is the contiguous backslash sequence including
+   * translated ones), but can never itself begin an escape. In
+   * {@code \u005c\\u000a} the translated backslash plus the two raw
+   * ones make an ODD run, so the LAST raw backslash begins an eligible
+   * escape and the group translates to a newline — pre-fix the raw
+   * count alone saw an even run and left {@code u000a} as ordinary
+   * text, so the decoded view kept {@code import other.Inject;} inside
+   * a comment and the import matchers never saw a legal explicit
+   * import (the bot's fixture; the false-blindness the FIX_10 view
+   * exists to close). Boundary cells: the no-raw-backslash and
+   * odd-raw-run spellings keep their pre-FIX_16 outputs.
+   */
+  @Test
+  void translatedBackslashJoinsTheRawRunParity() {
+    assertTrue(Jls33UnicodeEscapes.eligibleEscapePresent("\\u005c\\\\u000a"),
+        "the detector's first eligible escape (\\u005c) fast-paths the "
+            + "decode — the translated-parity translation sites always "
+            + "run on a detected file, never the fast path");
+    assertEquals("\\\\\n", Jls33UnicodeEscapes.decode("\\u005c\\\\u000a"),
+        "the translated backslash counts: the last raw backslash of the "
+            + "three-backslash run begins the escape, which decodes to a "
+            + "newline (pre-fix RED receipt: \\\\\\u000a — the raw even "
+            + "run left u000a as text)");
+    assertEquals("\\\\u0041", Jls33UnicodeEscapes.decode("\\u005c\\u0041"),
+        "an EVEN translated run keeps the escape text: the translated "
+            + "backslash pairs with the one raw backslash, so \\u0041 "
+            + "stays text");
+    assertEquals("\\u0041", Jls33UnicodeEscapes.decode("\\u005cu0041"),
+        "keep-behavior: the no-raw-backslash spelling is unchanged");
+    assertEquals("\\\\\\u000", Jls33UnicodeEscapes.decode("\\u005c\\\\u000"),
+        "a malformed tail (three hex digits) passes through unchanged "
+            + "(the non-compiling decline direction)");
+    assertEquals("a\\nb", Jls33UnicodeEscapes.decode("a\\nb"),
+        "keep-behavior: plain escapes without a translated backslash "
+            + "are untouched");
+  }
+
   @Test
   void decodeFastPathReturnsTheInputReference() {
     String clean = "package demo; import java.util.List; class C {}";
