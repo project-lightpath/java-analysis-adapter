@@ -102,7 +102,7 @@ guards when neither can resolve.
 
 | Phase | Scope | Vehicle |
 |---|---|---|
-| Arbiter-level mirror check | Wildcard admits from compilation-error files are declined | This PR (#370) |
+| Arbiter-level mirror check | Wildcard admits from compilation-error files are declined | S2b (#354) — re-vehicled at the deferral ruling (the round-16 batch kept the textual guards as the degradation layer; see PLAN-370-CR14's deferral flags) |
 | Mirror-primary generalization | Each textual conjunct gains its mirror-primary counterpart | S2b (#354) |
 | Degraded-results model | Fact-level limitations, scan-level flags, per-file error reporting | S2b (#354) |
 | Guard-family retirement | Malformed-import textual guards become degradation-only | S2b (#354) |
