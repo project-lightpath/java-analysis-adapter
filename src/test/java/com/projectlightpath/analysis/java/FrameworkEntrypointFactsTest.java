@@ -8549,6 +8549,45 @@ final class FrameworkEntrypointFactsTest {
             + facts.frameworkFacts());
   }
 
+  /**
+   * FIX batch M9 (consolidated round, family D2 — bot 5045119970): the
+   * QUALIFIED {@code @jakarta.enterprise.inject.Vetoed} at a CLASS
+   * HEADER whose class declares a MEMBER type named {@code jakarta}.
+   * JLS 6.5.2/6.5.5.1: the qualified root binds THROUGH an in-scope
+   * type — but at the class's OWN header the member type is NOT yet
+   * in scope (JDK-4901280), so javac binds the annotation to the
+   * package spelling and the veto HOLDS. Pre-fix the qualified-root
+   * guard read the caller's {@code headerScoped=false} (the frozen
+   * #226-legacy SIMPLE-name boundary) instead of the SITE scope, ran
+   * the body-scoped member-shadow arm, and BLANKED the qualified
+   * occurrence — the veto was lost and the consumer registered (a
+   * fabricated bean, the RED receipt). The fix reads the site scope;
+   * the simple-name guards keep {@code headerScoped} (k78/k79/k80
+   * unchanged — the frozen boundary is untouched).
+   */
+  @Test
+  void k44bQualifiedHeaderVetoedHoldsOverMemberJakarta() throws IOException {
+    Path root = quarkusRoot("quarkus-k44b-qualified-header-vetoed/src/main/java");
+    write(root, "demo/QualifiedHeaderVetoed.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @jakarta.enterprise.inject.Vetoed
+        public class QualifiedHeaderVetoed {
+          static class jakarta { }
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the member type jakarta is not in scope at the class's own "
+            + "header (JDK-4901280) — javac binds the qualified veto, so "
+            + "the consumer never registers; facts: " + facts.frameworkFacts());
+  }
+
   /** K45 (#159 item 2, RED): `@Vetoed @ApplicationScoped` + `@Observes` ⇒ no fact. */
   @Test
   void k45VetoedScopedObservesDeclined() throws IOException {

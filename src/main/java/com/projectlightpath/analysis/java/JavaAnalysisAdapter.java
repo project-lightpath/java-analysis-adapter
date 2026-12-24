@@ -248,7 +248,17 @@ public final class JavaAnalysisAdapter {
         sharedScanner == null
             ? List.of()
             : sharedScanner.declinedDeclarations(),
-        JavacCompileErrorDegradation.files(context));
+        // FIX batch M9 (consolidated round, family D1 — bot 5045013073):
+        // the degradation sweep is SCANNER-GATED like its sibling
+        // channel above (the null-guard ternary, the bot's own diff):
+        // a scanner-free shape (non-SOURCE_TREE, non-Spring, non-bounded
+        // model) builds NO mirror — JSSI.of(context) would construct
+        // the index on shapes that read no scanner, contradicting the
+        // JavacCompileErrorDegradation class contract ("scanner-free
+        // shapes produce no rows") and paying the build cost.
+        sharedScanner == null
+            ? List.of()
+            : JavacCompileErrorDegradation.files(context));
   }
 
   /** Abstains open-world dynamic evidence and attaches identities for eligible targets. */

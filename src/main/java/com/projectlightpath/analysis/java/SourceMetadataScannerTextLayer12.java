@@ -104,7 +104,25 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                 // (the spelling was never the canonical annotation in
                 // javac's binding either).
                 && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-                    scanner, file, ownerTypeName, headerScoped,
+                    scanner, file, ownerTypeName,
+                    // FIX batch M9 (consolidated round, family D2 — bot
+                    // 5045119970): the qualified-root guard reads the
+                    // SITE scope, never the simple-name guards'
+                    // headerScoped flag. The ArcVetoScanning.isArcVetoed
+                    // caller passes HEADER scope with headerScoped=false
+                    // (the frozen #226-legacy simple-name boundary), so
+                    // the pre-fix guard ran the BODY-scoped member-shadow
+                    // arm at a CLASS HEADER and blanked a qualified
+                    // @jakarta.enterprise.inject.Vetoed that javac binds
+                    // (JDK-4901280: the class's own members are not yet
+                    // in scope at its own header) — the veto was LOST (a
+                    // fabricated bean, the cell's RED receipt). The
+                    // simple-name guards below KEEP headerScoped (the
+                    // frozen boundary is untouched). Sibling sweep: every
+                    // OTHER caller passes a CONSISTENT (scope,
+                    // headerScoped) pair, so this is the only behavior
+                    // flip.
+                    inheritedShadowScope == InheritedShadowScope.HEADER,
                     annotationType(occurrence.source())))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
                 // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
