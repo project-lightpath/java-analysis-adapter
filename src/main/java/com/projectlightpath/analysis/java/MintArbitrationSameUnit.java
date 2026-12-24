@@ -38,16 +38,19 @@ final class MintArbitrationSameUnit {
    * so the fabricated identity's consumer is the CONSULT seam
    * (k433 pins it directly, the k410 precedent) — the fix is
    * correct for any future mint-level consumer regardless.
-   * RESIDUAL, receipted (round 17): the DOTTED lookup
+   * CLOSED (GREEN_04, S2b Phase D): the DOTTED lookup
    * ({@code implements Outer.Markers} where {@code Outer} is an
-   * implicit-class member) is legal Java but falls through every
+   * implicit-class member) is legal Java that fell through every
    * arm of {@link #sameCompilationUnitNestedName} — the implicit
    * branch records EMPTY joins (P16: the implicit name is not
    * source-referenceable), so the root {@code $} never converts and
-   * the walk's holder level has no declaration entry. Fixed by the
-   * S2b mirror-primary scope consult (#354, javac resolves the
-   * implicit-class scope natively); receipted here, not extended —
-   * the walk is the S2b deferral's degradation layer.
+   * the walk's holder level has no declaration entry. The
+   * mirror-primary scope consult ({@link JavacScopeConsult}, wired
+   * ahead of the walk) now resolves it natively —
+   * {@code Compact$Outer$Markers} at the holder position, pinned d1;
+   * the walk's empty-joins arm remains as the DEGRADATION layer
+   * (flag-off and mirror-unavailable deployments), receipted here,
+   * not extended.
    */
   static java.util.Optional<String> sameCompilationUnitTopLevelName(
       SourceMetadataScanner scanner,
@@ -92,12 +95,17 @@ final class MintArbitrationSameUnit {
     * so its degradation role is the mirror-unavailable path —
     * consulted only when the mirror's compiled-state verdict is
     * unavailable (flag-off, mirror-unavailable, buildFailed,
-    * releaseClamped, NOT_COMPILED). Phase D still replaces the walk
-    * with the MIRROR-PRIMARY scope consult (JavacTask.analyze() +
-    * Scope) answering "what does Outer.Markers resolve to at this
-    * holder" in one consult, handling every JLS 6.4.1/6.3 precedence
-    * case by construction; the walk then remains as the DEGRADATION
-    * layer. Do not extend the walk's conjuncts further here.
+    * releaseClamped, NOT_COMPILED). Phase D LANDED (GREEN_04, #354):
+    * the MIRROR-PRIMARY scope consult ({@link JavacScopeConsult} —
+    * JavacTask.analyze() over the requesting unit) now answers "what
+    * does Outer.Markers resolve to at this holder" ahead of this
+    * walk, handling every JLS 6.4.1/6.3 precedence case by
+    * construction (the compact-unit P16 residual included); this walk
+    * remains as the DEGRADATION layer — the consult site falls
+    * through to it whenever the consult's answer is empty (flag-off,
+    * mirror-unavailable, COMPILED_ERRORS, unmatched position,
+    * out-of-unit binding). Do not extend the walk's conjuncts
+    * further here.
    * CodeRabbit (thread 5027411556, k422): a dotted spelling's FIRST
    * QUALIFIER resolves in the holder's LEXICAL SCOPE (JLS 6.3/6.4.1
    * — javac-probed: the holder's OWN member types span the
