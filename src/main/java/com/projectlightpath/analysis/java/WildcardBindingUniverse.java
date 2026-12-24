@@ -3547,6 +3547,12 @@ final class WildcardBindingUniverse {
    * generic-argument stripping). Package-private for the supplier
    * lanes' superinterface consult.
    */
+  // RECEIPTED PRE-PR RESIDUAL (the recall-10 MEDIUM, the #383 sweep):
+  // the feeding read for sealedSuperinterfaceAdmits and the §35
+  // composition arms is still TEXTUAL — an escaped \u0069mplements
+  // keyword is invisible to topLevelKeywordIndex (parseErrorsInHeader
+  // == 0, the Q17bs/Q17bu hazard class). The facts-first kind-paired
+  // arm is the #383 follow-up PR's scope.
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType) {
     return implementsNames(prefixType, preparedHeaderOf(prefixType));
@@ -3935,6 +3941,16 @@ final class WildcardBindingUniverse {
    * tightening; qualified entries match the qualified spellings
    * exactly).
    */
+  // RECEIPTED PRE-PR RESIDUAL (the recall-10 HIGH, the #383 sweep's
+  // item 3 — the CLOSE-NOW issue owns the migration): this read is
+  // still TEXTUAL (malformedPermitsIndex/positionalPermitsIndex over
+  // the masked header). An escaped \u0070ermits keyword parses clean
+  // (JLS 3.3) and is invisible to the textual scan — the same-file
+  // inference can ADMIT an unlisted prefix (false-DEFINITE) and the
+  // cross-file shape can RETAIN over legal Java (false-UNPROVABLE).
+  // The facts-first arm (parsedFactsAt + parseErrorsInHeader +
+  // facts.permits(), textual R3 fallback — indexOwnedPermitsOccurrence's
+  // discipline) is the #383 follow-up PR's first item.
   private static boolean permitsEntryAdmitsSupertype(
       WildcardBindingUniverse.ResolvedType supertype,
       WildcardBindingUniverse.ResolvedType prefixType) {
@@ -6436,7 +6452,22 @@ final class WildcardBindingUniverse {
             superclass.file(), superclass.declaredName(),
             superclass.declarationStart(), head);
     if (members.size() == 1) {
-      return superclass.declaredName() + "." + head;
+      // The recall-10 dotted-spelling fix (the OCR's MEDIUM):
+      // declaredName() is the $-joined render ("p.Outer$Parent" for a
+      // nested superclass) while resolveDottedResolution parses
+      // DOTTED spellings (the typeContainingJoins discipline — a
+      // literal $ is not a nesting join); the mixed spelling failed
+      // to resolve and silently degraded the inherited-head path to
+      // the supplier abstention for the nested-superclass shape.
+      // The member's OWN dotted form (via its enclosing type) is the
+      // resolvable spelling.
+      SourceMetadataScannerState.TypeInfo member = members.get(0);
+      String memberDotted = dottedFormOf(superclass.file(), member);
+      int lastDot = memberDotted.lastIndexOf('.');
+      String superDotted = lastDot > 0
+          ? memberDotted.substring(0, lastDot)
+          : superclass.declaredName();
+      return superDotted + "." + head;
     }
     // The recall-8 duplicate-member rule: javac REJECTS a superclass
     // declaring two members of the same name — the inconclusive shape,
