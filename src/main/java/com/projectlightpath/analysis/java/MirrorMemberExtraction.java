@@ -384,6 +384,24 @@ final class MirrorMemberExtraction {
     if (index < 0) {
       return end;
     }
+    // FIX_16b (the lint-gate refactor, behavior identical): the
+    // qualified-name scan lives in its own helper — the inline form
+    // crossed the PMD complexity thresholds when FIX_17 added the
+    // encoded-dot branches (cc 17, cognitive 21; the placement is
+    // receipted in the commit message).
+    index = annotationNameEnd(masked, index, end);
+    if (index < end && masked.charAt(index) == '(') {
+      return closeParen(masked, index, end);
+    }
+    return index;
+  }
+
+  /**
+   * The index just past one annotation's QUALIFIED NAME — the
+   * components and the ws-dot-ws joins consumed whole (FIX_16b: the
+   * skipAnnotation extraction; the boundary sentinel is {@code end}).
+   */
+  private static int annotationNameEnd(String masked, int index, int end) {
     while (true) {
       while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
           || (isEscapeGroupAt(masked, index, end) && !encodedDotAt(masked, index, end)))) {
@@ -392,8 +410,7 @@ final class MirrorMemberExtraction {
       int next = skipWhitespace(masked, index, end);
       if (next < 0 || next >= end
           || (masked.charAt(next) != '.' && !encodedDotAt(masked, next, end))) {
-        index = next < 0 ? end : next;
-        break;
+        return next < 0 ? end : next;
       }
       // The ws-dot-ws join of a qualified name (the masker's
       // `\s*\.\s*`): whitespace around the dot belongs to the name.
@@ -411,13 +428,6 @@ final class MirrorMemberExtraction {
       }
       index = afterDot;
     }
-    if (index < 0) {
-      return end;
-    }
-    if (index < end && masked.charAt(index) == '(') {
-      return closeParen(masked, index, end);
-    }
-    return index;
   }
 
   /**
