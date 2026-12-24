@@ -179,9 +179,17 @@ final class JavacFrameworkQualifierFamilies {
    * recomputed independently #340 CR3, thread 4981861813; lands with
    * the S2a slice, #353) carries the mint site's per-marker Resource
    * binding decision: the WILDCARD binding is canonically bound even
-   * though {@code hasCanonicalResourceAnnotation} alone cannot see a
+   * though the canonical consult alone cannot see a
    * wildcard-bound spelling — the flag ORs into the default-name
-   * enrichment's Resource conjunct. It is computed FOR the Resource
+   * enrichment's Resource conjunct. Round 17 (CodeRabbit thread
+   * 5039303628): the conjunct's CANONICAL side is the OWNER-AWARE,
+   * MARKER-SPECIFIC {@code AnnotationSurfaceRegistry
+   * .resourceAnnotationDeclared} — the former shadow-blind
+   * {@code hasCanonicalResourceAnnotation} (import + occurrence)
+   * fabricated {@code ResourceDefault:} for a member-declared
+   * {@code @interface Resource} shadowing the canonical import on
+   * a wildcard-admitted point; qualified canonical spellings and
+   * unshadowed simples admit as before (k222/k230). It is computed FOR the Resource
    * marker itself ({@link MintArbitration#wildcardResourceAdmitted}),
    * at BOTH mint sites, independent of which marker admitted the
    * point (a mixed {@code @Inject @Resource} declaration keeps the
@@ -191,16 +199,13 @@ final class JavacFrameworkQualifierFamilies {
    * qualifier table is non-empty; the empty-families shape pays
    * nothing. The CR3 contract (computed for the Resource marker,
    * never the admitting row) is unchanged — it holds whenever the
-   * enrichment runs. OCR loop continuation (revision 4): the guard
-   * with the canonical pre-check — when
-   * {@code hasCanonicalResourceAnnotation} already satisfies this
-   * method's Resource conjunct, the supplier returns false
-   * ({@code !canonical && wildcardResourceAdmitted},
-   * behavior-identical for the OR). The two production callers are
+   * enrichment runs. The two production callers are
    * the mint sites (InjectionMemberScanning); both pass the lazy
    * supplier.
    */
   static Optional<List<String>> injectionQualifiers(
+      SourceMetadataScanner scanner,
+      String owner,
       SourceMetadataScannerState.SourceFile file,
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
@@ -221,9 +226,19 @@ final class JavacFrameworkQualifierFamilies {
           }
         }
       }
+      // Round 17 (CodeRabbit thread 5039303628): the canonical
+      // decision is the OWNER-AWARE registry consult — the former
+      // hasCanonicalResourceAnnotation (import + occurrence,
+      // shadow-blind) fabricated ResourceDefault: for a
+      // member-declared @interface Resource shadowing the canonical
+      // import on a wildcard-admitted point. The consult is
+      // MARKER-SPECIFIC (the Resource row) and carries the same
+      // owner-scoped shadow rejection the mint disjunction uses;
+      // qualified canonical spellings and unshadowed simples admit
+      // as before (k222/k230).
       boolean hasResource = block != null
-          && (SourceMetadataScannerTextLayer16.hasCanonicalResourceAnnotation(
-                  file, block)
+          && (AnnotationSurfaceRegistry.resourceAnnotationDeclared(
+                  scanner, file, owner, block)
               || wildcardResourceAdmit.getAsBoolean());
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {

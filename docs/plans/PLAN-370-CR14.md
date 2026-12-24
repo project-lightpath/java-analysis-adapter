@@ -614,6 +614,197 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 | $-free P3 sibling (delta review finding 2) | the original k422 residual shape | k430 | green (1: the owner-side-skip admit, no fall-through — matching the k422 P3 receipt at the $-free level) |
 | duplicate-rendering collapse in dottedByLevel (delta review finding 3) | last-wins map + last-wins expectedRendering | plan receipt | receipted: the same illegal-duplicate class as the top-level arm's receipt (MintArbitrationSameUnit :89-93) — order-independent verdicts, last-wins byte-identical to the pre-k427 loop |
 
+## Revision 12 (2026-12-23) — the round-17 confirming-pass findings (4 threads, all Minor)
+
+The bot's pass on ad0886cf resolved all four round-16 threads (the
+replies acked) and filed four new findings. Per the standing loop:
+both fields restated verbatim, sibling sweeps (consumer AND producer
+arms per the new AGENTS upstream rule), probes, coverage map.
+
+### T1 — 5039303605 (DD-001:105): the roadmap row contradicts the deferral
+
+**Issue (verbatim):** "This row assigns the mirror compilation-error
+check to PR `#370`. However, `docs/plans/PLAN-370-CR14.md:558-563`
+assigns that check to S2b... Change the vehicle to S2b (`#354`).
+Otherwise, this roadmap states a fail-closed guarantee that this PR
+does not implement."
+
+**Verified valid** — the DD-001 roadmap table's first row ("Arbiter-
+level mirror check | Wildcard admits from compilation-error files
+are declined | This PR (#370)") predates the deferral decision; the
+deferral flags commit (fe61d9ff) moved the check to S2b without
+updating the table. Doc fix: the row's vehicle becomes S2b (#354),
+with a one-line revision note (the arbiter-level check was scoped to
+S2b at the deferral ruling; the round-16 batch kept the textual
+guards as the degradation layer).
+
+### T2 — 5039303628 (JFF:225 / TextLayer16): shadowed member Resource fabricates a default name
+
+**Issue (verbatim):** "The new wildcard path can add
+`ResourceDefault:store` for a foreign member annotation named
+`Resource`. The canonical pre-check tests the import, but does not
+check whether the owner shadows that import... Use the owner-aware
+Resource registry check for the canonical decision at both field and
+method callers. Preserve qualified canonical Resource annotations
+and unshadowed wildcard Resource defaults. As per coding guidelines,
+'shadowed Resource adds no default name.'"
+
+**Verified valid by trace:** the enrichment's Resource conjunct ORs
+`hasCanonicalResourceAnnotation(file, block)` (import+occurrence,
+SHADOW-BLIND, pre-existing) with the shadow-aware per-marker
+supplier — but the call sites guard the supplier with
+`!canonical &&`, so a canonical-import-present, owner-shadowed
+`@Resource` never reaches the supplier and fabricates
+`ResourceDefault:`. Pre-PR the member never minted (the registry
+rejects the shadowed Resource and Inject had no path); the S2a
+wildcard admit makes the enrichment reachable — the false
+enrichment is NEWLY REACHABLE, the S2a blast-radius class.
+
+**Fix design (rev 2 — the adversarial review's correction: the
+consult must be MARKER-SPECIFIC):** the canonical decision in the
+enrichment becomes `AnnotationSurfaceRegistry.surfaceDeclared(
+scanner, row(INJECTION_MARKER, "Resource"), file, owner, block)`
+(the owner-scoped shadow rejection TextLayer12's
+canonicalAnnotationOccurrences carries) behind a thin
+`resourceAnnotationDeclared` wrapper — NOT marker-agnostic
+`injectionAnnotationDeclared` (it ORs Inject/Autowired/Resource and
+would re-fabricate the default for an unshadowed `@Inject` in a
+mixed block). Plumbing: `(scanner, owner)` threaded into
+`JFF.injectionQualifiers` (its only production callers are the two
+mint sites, both holding them); the OR becomes
+`ownerAwareCanonical || wildcardResourceAdmitted` (NOT
+`canonical && ownerUnshadowed` — that ANDs the wrong things).
+Verified preserved: k222 qualified spellings (admitted BEFORE the
+shadow tests, TextLayer12:90-91); k230 unshadowed wildcard (the
+supplier's six-conjunct matrix carries the member-shadow veto);
+ordinary explicit-import unshadowed simples.
+
+**Empirical receipts (the RED run):** the evidence attribute
+DISPLAYS `ResourceDefault:X` as `Resource:X` (BoundedFrameworkModel's
+displayedQualifiers) — the cell asserts the displayed form. Pre-fix
+RED: the primary minted `Resource:store` (the display of the
+fabricated default), exactly the bot's trace. Post-fix GREEN: the
+primary carries NO Resource family at all; both controls keep
+`Resource:<name>` (3/3 with k222/k230).
+
+**Upstream producer sweep (rev 2, probed):** (i)
+`JavacFrameworkQualifierTable.mirrorFamilies`'s `Resource:` family
+arm mints `Resource:x` for a shadowed member `@Resource(name="x")`
+(probed) — but this is TEXTUAL PARITY, not a new fabrication: the
+no-mirror fallback (`annotationQualifiers(null, ...)` — the
+per-occurrence guard OFF in this path) mints the same family, and
+the TEXTUAL `resourceQualifier` (TextLayer11:124-131) has no
+canonical filter either. Whether a foreign annotation's
+EXPLICIT name-arg should contribute a Resource family at all is a
+pre-existing design question on BOTH paths — RECEIPTED to the
+tracker (#302/S2b: the qualifier-table canonical filter, the same
+mirror-primary treatment), named in the thread reply; NOT changed
+here (a one-sided mirror fix would break mirror/textual parity —
+the drift rule). (ii) TextLayer19's legacy `injectionQualifiers` —
+production-dead, unit-lane only, receipted in its javadoc: receipt
+stands, named in the reply.
+
+**Cells:** k432 — the bot's exact shape (Spring bean declaring
+member `@interface Resource` + `@Inject @Resource Store store;` +
+jakarta.inject.* + jakarta.annotation.Resource import): the point
+mintS via the wildcard Inject with NO `ResourceDefault:` qualifier;
+controls: (a) the unshadowed wildcard Resource keeps the default;
+(b) the qualified canonical spelling keeps the default.
+
+### T3 — 5039303637 (ImportGuards:151 + MintArbitration:91): quadratic whitespace retries
+
+**Issue (verbatim):** "When a wildcard candidate reaches this guard,
+a line containing `import`, a long space run, and `;` causes
+quadratic matching... Each backtrack of the initial `\s+` makes the
+lazy body scan the remaining spaces again... Make both keyword
+separators possessive. Apply the same correction to
+`LOOSE_TERMINATED_IMPORT`... Keep legal multiline imports accepted."
+
+**Verified valid mechanically — probe MANDATORY (never inspection):**
+the round-16 timing probe tested BODY whitespace (identifier runs),
+not the KEYWORD-to-terminator space run with NO body chars — the
+`\s+` backtracks one char at a time, retrying the lazy body from
+each position. Fix (rev 2 — the review's correction: **`\s++`, NOT
+`\s*+`** — `\s*+` matches EMPTY, deleting the mandatory whitespace
+boundary: `importInject;` would capture body `Inject` and fire the
+k421 veto on compiling input): `\s+` → `\s++` at BOTH separators of
+UNTERMINATED_IMPORT_LINE (`import\s+` AND the inline
+`(?:static\s+)?` — the review's second quadratic arm:
+`import static   ;`) and BOTH separators of LOOSE_TERMINATED_IMPORT.
+**Sibling sweep (rev 2):** SINGLE_STATIC_IMPORT and
+STATIC_ON_DEMAND_IMPORT — LINEAR by trace (every `\s+` backtrack
+fails in O(1) against the literal `static`/identifier-start classes,
+disjoint from `\s`): receipted. MalformedImportScanning's presence
+arm already `import\s++`: receipted. **Probes:** the bot's exact
+adversarial shape (`import` + 100k spaces + `;`) timed pre- and
+post-fix at BOTH patterns; the LOOSE pattern's FAILING shape
+(`import` + 100k spaces + NO semicolon to EOF — its only quadratic
+arm, the succeeding shape is linear); the round-16 probe re-run
+(linear must hold); legal multiline imports (`import\na.B;`)
+admitted; `importInject;` does NOT match (the empty-match
+regression guard).
+
+### T4 — 5039303692 (SameUnit:40-42): compact-unit members resolve under a fabricated identity
+
+**Issue (verbatim):** "This helper returns `Markers`, but
+`typeContaining` renders its identity as `Compact$Markers`... Resolve
+same-unit declarations to their actual rendered identity, including
+the implicit owner. Cover the dotted same-unit lookup too. Preserve
+ordinary-unit resolution and the cross-file compact-unit exclusions."
+
+**Verified valid — the k410 class resurfacing in the SameUnit
+helper:** a compact unit's member interface passes the
+`enclosingType == null` top-level test (the implicit class has no
+TypeInfo — the exact k410 mechanism), and the helper's
+`packageName + "." + spelling` arithmetic fabricates `Markers` while
+the member check compares `Compact$Markers$Inject` — never equal →
+the foreign member annotation never vetoes → false ADMIT on
+javaRelease=25 input.
+
+**Fix design (rev 2 — the review's two corrections):** (i) the
+SIMPLE lookup returns the RENDERED identity
+(`scanner.typeContaining(holderFile, type.start())` — verified:
+`computeContainingName`'s implicit-class branch renders
+`file.simpleTypeName() + "$" + memberName`, package omitted, EMPTY
+joins recorded as the P16 receipt) instead of the spelling
+arithmetic; `sameCompilationUnitTopLevelName` needs the scanner
+threaded in. Ordinary-unit behavior is byte-identical (rendering ==
+the arithmetic when no implicit owner). (ii) The DOTTED lookup: the
+review confirmed `topLevelRelativeMatch` and the walk ALREADY return
+raw renderings — the plan's "must use them" was a no-op there. The
+REAL dotted gap (the bot's "cover the dotted lookup too"): a compact
+unit declaring member `class Outer { interface Markers { @interface
+Inject {} } }` with `implements Outer.Markers` is LEGAL Java and
+falls through every arm (empty joins never convert `Compact$Outer$
+Markers`; the walk's holder level `Compact` is not a dottedByLevel
+key — the implicit class has no declaration) → false ADMIT. Fix: in
+the declarations pass, when `holderFile.implicitClass()` is present,
+the pair's dotted form is computed with the ROOT `$` ADDED to the
+join set (a LOCAL normalization for this walk — the P16
+shared-contract stays intact; the deviation is receipted in the
+walk's javadoc; a member's own literal `$`s stay unconverted
+because only the ROOT position joins) and the implicit class is
+added as the walk's OUTERMOST level (dotted form
+`file.simpleTypeName()`). Edge receipt: a compact file NAME
+containing `$` (`Com$pact.java`) — pathological; probed and
+receipted.
+
+**Cells:** k433 (java25, the bot's exact SIMPLE compact-unit
+fixture) — DECLINE via the member `Inject` veto, beside k410
+(javaRelease(25) on the builder, FrameworkEntrypointFactsTest);
+k434 (java25, the DOTTED compact-unit shape above) — DECLINE;
+controls: the ordinary-unit k412/k422 shapes unchanged; the
+cross-file compact exclusion (k225) unchanged. A scratch javac-25
+probe confirms the dotted shape's legality before the cell lands.
+
+## Revision 12 order of implementation
+
+T3 (regex + probe) → T4 (rendered identity) → T2 (owner-aware
+enrichment) → T1 (doc). Each RED-first; the F2 timing probe rerun;
+gates serial at the new HEAD; one push; paced replies on all four
+threads; re-run the OCR gate pass (the outer loop) over the
+cumulative diff.
+
 ## Revision 10 (2026-12-23) — SUPERSEDED: the k423 mirror-consult design (refuted by probe)
 
 The owner ruled "fix via javac" for the cross-file unicode-escape

@@ -23225,6 +23225,95 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K432 (round 17, thread 5039303628): a member-declared
+   * {@code @interface Resource} shadows the canonical single-type
+   * import (JLS 6.4.1) — the enrichment's canonical decision was
+   * the SHADOW-BLIND {@code hasCanonicalResourceAnnotation}
+   * (import + occurrence), so a wildcard-admitted
+   * {@code @Inject @Resource} point fabricated
+   * {@code ResourceDefault:} for the foreign member annotation.
+   * Fix: the canonical decision is the OWNER-AWARE,
+   * MARKER-SPECIFIC registry consult
+   * ({@code AnnotationSurfaceRegistry.resourceAnnotationDeclared})
+   * — the same owner-scoped shadow rejection the mint disjunction
+   * uses. Controls: (a) an UNSHADOWED wildcard Resource keeps the
+   * default (k230's lane); (b) a QUALIFIED canonical spelling
+   * beside a member namesake keeps the default (k222's lane).
+   */
+  @Test
+  void k432ShadowedMemberResourceAddsNoDefaultName() throws IOException {
+    Path root = springRoot("spring-k432/src/main/java");
+    write(root, "demo/Store432.java", """
+        package demo;
+        public class Store432 { }
+        """);
+    write(root, "demo/Bean432.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432 {
+          @interface Resource { }
+          \u0040Inject \u0040Resource Store432 store;
+        }
+        """);
+    write(root, "demo/Bean432b.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432b {
+          \u0040Inject \u0040Resource Store432 control;
+        }
+        """);
+    write(root, "demo/Bean432c.java", """
+        package demo;
+        import jakarta.inject.*;
+        import jakarta.annotation.Resource;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class Bean432c {
+          @interface Resource { }
+          \u0040Inject \u0040jakarta.annotation.Resource Store432 qualified;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertFalse(injections.stream()
+            .filter(item -> item.caller().contains("Bean432#store"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource"),
+        "the member-declared @interface Resource shadows the canonical "
+            + "import — the owner-aware consult declines and NO default "
+            + "name is fabricated (the displayed qualifiers carry no "
+            + "Resource family at all; the display renders "
+            + "ResourceDefault:X as Resource:X); facts: " + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Bean432b#control"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource:control"),
+        "control (a): an UNSHADOWED wildcard Resource keeps the default "
+            + "name (k230's lane; displayed Resource:control); facts: "
+            + injections);
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Bean432c#qualified"))
+            .findFirst().orElseThrow()
+            .evidence().get(0).attributes().get("qualifiers")
+            .contains("Resource:qualified"),
+        "control (b): the QUALIFIED canonical spelling keeps the default "
+            + "beside the member namesake (k222's lane; displayed "
+            + "Resource:qualified); facts: "
+            + injections);
+  }
+
+  /**
    * K425 (CodeRabbit round 16, thread 5033862028): a missing
    * semicolon between two imports on one line —
    * {@code import static x.Outer.Inject import java.util.List;} —

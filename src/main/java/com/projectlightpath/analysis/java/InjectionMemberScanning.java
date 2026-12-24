@@ -192,18 +192,21 @@ final class InjectionMemberScanning {
       // resource name under dual wildcards.
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
-              file, annotations,
+              scanner, owner, file, annotations,
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
               // OCR neutral-charter passes (ba73f9bb R6-2,
               // 2e56ab9d R7-1): the LAZY consult — fires only inside
               // the enrichment when the qualifier table is non-empty
-              // AND the canonical check cannot satisfy the Resource
-              // conjunct (the OR evaluates hasCanonical FIRST, so a
-              // canonical @Resource never reaches this supplier —
-              // the comment's former "short-circuits the OR" claim
-              // is now true). The CR3 per-marker contract unchanged.
+              // AND the owner-aware canonical check cannot satisfy
+              // the Resource conjunct (the OR evaluates the registry
+              // FIRST, so a canonical unshadowed @Resource never
+              // reaches this supplier). The CR3 per-marker contract
+              // unchanged. Round 17 (thread 5039303628): the OR's
+              // left operand is the OWNER-AWARE registry consult
+              // (a member-declared @interface Resource shadows the
+              // canonical import and adds no default name).
               () -> MintArbitration.wildcardResourceAdmitted(
                   scanner, file, owner, annotations));
       List<String> qualifiers = families.orElse(List.of());
@@ -284,7 +287,7 @@ final class InjectionMemberScanning {
         // never derived from the admitting row.
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
-                file, method.annotationBlock(),
+                scanner, owner, file, method.annotationBlock(),
                 javac.memberAnnotations(
                     owner, method.name(), "method",
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))
@@ -292,7 +295,8 @@ final class InjectionMemberScanning {
                 method.name(), framework == AnalysisContext.Framework.QUARKUS, true,
                 // OCR neutral-charter passes (ba73f9bb R6-2,
                 // 2e56ab9d R7-1): the LAZY consult — the field
-                // site's twin (see its comment).
+                // site's twin (see its comment; round 17: the
+                // owner-aware canonical consult on the OR's left).
                 () -> MintArbitration.wildcardResourceAdmitted(
                     scanner, file, owner, method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
