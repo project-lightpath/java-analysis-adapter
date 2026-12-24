@@ -589,6 +589,47 @@ final class WildcardInheritedMemberRungTest {
             + " retain)");
   }
 
+  /**
+   * Cell r23-t4 (RED, thread 5025386917 reply 5028685617 — the
+   * UNRELATED scoped abstention): the r20-a shape plus a type
+   * parameter named the qualified head — `class B<some> extends
+   * some.lib.Real` (javac receipts r23t4-1/2: "cannot select from a
+   * type variable" on the qualified form, "unexpected type" on the
+   * simple form — the site is ERROR-TYPED, the same CR-2 discipline
+   * the tp guard at the scoped consult receipts). The planted
+   * some/lib/Real.class satisfies the binary-FOUND probe, but the
+   * scoped abstention here is NOT a source miss — it traces to the
+   * tp guard — so the carve-out must NOT flip it: the abstention
+   * stands, the hierarchy is unestablishable, and the inherited
+   * member degrades UNPROVABLE.
+   */
+  @Test
+  void typeParameterHeadBinaryCarveOutKeepsAbstention() throws IOException {
+    Path root = root("cyclic-binary-found-tp-head");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "public class A extends p.B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class B<some> extends some.lib.Real {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Path classes = temp.resolve("cyclic-binary-found-tp-head/classes");
+    Files.createDirectories(classes.resolve("some/lib"));
+    Files.writeString(classes.resolve("some/lib/Real.class"), "stub");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamBinary("cyclic-binary-found-tp-head", root, classes,
+            "p.A", false, "Path").verdict(),
+        "a binary-FOUND probe after a TYPE-PARAMETER scoped abstention"
+            + " must not carve the abstention out — the site is"
+            + " javac-error-typed (cannot select from a type variable)"
+            + " and the hierarchy stays unestablishable");
+  }
+
   // ------------------------------------------------------------------
   // Cell 19: the positional permits boundary family.
   // ------------------------------------------------------------------
