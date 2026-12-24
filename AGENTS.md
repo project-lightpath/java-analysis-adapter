@@ -103,7 +103,19 @@ requires an explicit owner-receipted justification per site. Distinguish
 PARSE (robust, no compile sensitivity — the right mechanism for gates and
 admission decisions) from COMPILE (build-failed-chain-sensitive — why the
 mint channel stays textual-authoritative with the javac index advisory).
-Import-line matching (a much simpler grammar) is not covered by this ruling.
+Import facts are ALSO javac-derived (owner ruling, 2026-12-24, revoking the
+former exemption): `ImportTree` (`isStatic()` + `getQualifiedIdentifier()`)
+yields the whole grammar by construction — whitespace spellings, the
+on-demand tail, static vs type — and catches what the regex layer cannot:
+an escaped keyword (`import stat\u0069c.other.*;`) folds before lexing and
+errors the CU with an `<error>` sentinel import (fail-closed at both the
+facts level and the error level), and comment-resident lookalikes never
+parse (probed at the pinned 17.0.21.1+2, ImportProbe receipts). A body
+error elsewhere in the unit does not lose the import facts — errors ride
+separately per the R3 discipline. The remaining textual import matchers
+(TextLayer06, MalformedImportScanning, MintArbitration*, WildcardBinding
+Resolution) are migration candidates; a malformed-import reason becomes
+the parse-error channel (the DD-001 mirror compile-error replacement).
 
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
