@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -223,5 +224,104 @@ final class MirrorMemberExtractionSlicerTest {
         "named (mirror) + broken (textual degradation) + genuine "
             + "(mirror, its own textual row correctly covered); "
             + "merged: " + merged);
+  }
+
+  /**
+   * M1-C (FIX_06, OCR round 4 T2 — the whitespace-intolerant
+   * annotation skip): a SPACED annotation whose own NAME equals the
+   * member's name is LEGAL Java (JLS 3.5 token separation — the
+   * masker family's TextLayer07:152-169 receipts the same tolerance
+   * for `@ <ws> Qualified . Name` spellings), and the slicer's
+   * {@code declarationNameStart} runs over the LITERAL-masked source
+   * (comments and literals blanked — the annotation-argument masker
+   * is NOT in this view), so the raw annotation spellings reach
+   * {@code skipAnnotation} on COMPILED_CLEAN files. The pre-fix skip
+   * accepted only identifier parts and dots IMMEDIATELY after the
+   * '@', so `@ make ("tag")` stopped the skip at the space and the
+   * name scan below matched the ANNOTATION's {@code make(} token as
+   * the member's declaration site — a fabricated
+   * {@code parameters="tag"} mirror row (the M1 defect class: a
+   * fabricated-parameter mint window). The spaced QUALIFIED spelling
+   * `@ demo . make ("tag")` mis-slices the same way (the skip stops
+   * at the space; the scan hits the last segment). Controls: the
+   * compact {@code @make("tag")} spelling was consumed whole pre-fix
+   * (keep-behavior), and every mis-sliced member keeps its empty
+   * parameter list post-fix.
+   */
+  @Test
+  void m1cSpacedAnnotationsNamedLikeTheMemberAreConsumedWhole()
+      throws IOException {
+    Path root = temp.resolve("m1c/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { String value() default ""; }
+        """);
+    write(root, "demo/HostM1c.java", """
+        package demo;
+        public class HostM1c {
+          @ make ("tag")
+          public int make() { return 0; }
+          @make("tag")
+          public int compact(int ok) { return ok; }
+          @ demo . make ("tag")
+          public int make(int x) { return x; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1c");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1c").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the spaced same-name annotation shapes COMPILE — "
+            + "the mis-slice is reachable on a CLEAN file, never only "
+            + "an error-recovery artifact");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    // One row per overload: the annotation arguments must NEVER be
+    // sliced into the parameters window (pre-fix RED receipt: BOTH
+    // spaced rows carried parameters="tag" — the annotation's
+    // argument group sliced into the parameter window).
+    for (SourceMetadataScannerState.MethodInfo row : merged) {
+      assertFalse(row.parameters().contains("tag"),
+          "member " + row.name() + " [" + row.parameters() + "]: the "
+              + "annotation's (\"tag\") group must be consumed whole by "
+              + "the annotation skip, never sliced into the parameters "
+              + "window; merged: " + merged);
+    }
+    assertEquals("", parametersOf(merged, "make", 0));
+    assertEquals("int ok", parametersOf(merged, "compact", 0));
+    assertEquals("int x", parametersOf(merged, "make", 1));
+    assertEquals(3, merged.size(),
+        "make() + compact(int) + make(int) — one row each; merged: "
+            + merged);
+    // The spaced rows must ALSO keep the annotation in the annotation
+    // BLOCK (the pre-fix mis-slice moved the name site INTO the
+    // annotation, leaving the block a prefix fragment).
+    SourceMetadataScannerState.MethodInfo spaced = merged.stream()
+        .filter(row -> row.name().equals("make")
+            && row.parameters().isEmpty())
+        .filter(row -> row.annotationBlock().contains("@ make"))
+        .findFirst().orElseThrow(() -> new AssertionError(
+            "the spaced annotation survives in the annotation block; "
+                + "merged: " + merged));
+    assertTrue(spaced.annotationBlock().contains("\"tag\""),
+        "the annotation's ARGUMENT lives in the annotation block, not "
+            + "the parameters window");
+  }
+
+  /**
+   * The parameters of the nth overload-named row (the m1c overloaded
+   * members: two rows named {@code make}).
+   */
+  private static String parametersOf(
+      List<SourceMetadataScannerState.MethodInfo> rows,
+      String name, int ordinal) {
+    return rows.stream().filter(row -> row.name().equals(name))
+        .skip(ordinal).findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "no row " + name + "[" + ordinal + "]; rows: " + rows))
+        .parameters();
   }
 }

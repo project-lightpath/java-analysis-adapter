@@ -23831,6 +23831,32 @@ final class FrameworkEntrypointFactsTest {
    * discrimination; the illegal-character source suppresses
    * end-to-end emission for the whole root, so the pipeline-level
    * arm lives in k353's plain spelling).
+   *
+   * <p>FIX_06 (OCR round 4, T1 — the pins-nothing receipt): the
+   * original fixture built a USABLE mirror, and the illegal
+   * {@code \u200C} spelling makes {@code Host353u} COMPILED_ERRORS
+   * — so the M2 wildcard-dependent wholesale decline
+   * ({@code !(wildcardDependentAdmit && COMPILED_ERRORS)}, the
+   * admit's LAST conjunct) fired FIRST and masked the namesake arm.
+   * Mutation-probed: neutralizing
+   * {@code crossFileSamePackageNamesakeShadowsWildcard} kept the
+   * cell green (pins-nothing); neutralizing BOTH conjuncts flipped
+   * it — the M2 decline was the sole operative decline. The RED
+   * receipt reconciles: pre-slice BOTH the namesake arm and the M2
+   * decline were absent, so RED never discriminated which arm
+   * flipped it. The fix runs the cell on the MIRROR-DEGRADED
+   * scanner shape (an extra declared source root that does not
+   * exist on disk trips {@code missing_source_root} — a
+   * build-failed javac index — so {@code mirrorCompiledStateOf}
+   * serves NOT_COMPILED at every verdict and the M2 decline is
+   * SKIPPED per its documented degradation; the scanner's textual
+   * consults — wildcardCdiImporter, samePackageTypeCandidates —
+   * are mirror-independent). There the namesake arm is the ONLY
+   * decline: the cell flips under the namesake-neutralizing
+   * mutation (probe-verified RED) and pins the JLS 6.4.1 shadow
+   * semantics in the textual-degradation lane. The M2
+   * COMPILED_ERRORS decline lane stays pinned by B1 (its clean
+   * sibling control).
    */
   @Test
   void k353uTolerantWildcardSpellingDeclinesUnderNamesake() throws IOException {
@@ -23854,9 +23880,14 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Gadget353u dep;
         }
         """);
+    // FIX_06: the missing extra root degrades the mirror to
+    // NOT_COMPILED (missing_source_root => buildFailed index), so the
+    // M2 COMPILED_ERRORS wholesale decline cannot mask the namesake
+    // arm — the mutation-derived discriminator.
     SourceMetadataScanner scanner = scannerFor(
         AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
+        List.of(metadata("quarkus-cdi-annotations")), 21,
+        temp.resolve("no-such-root-k353u"));
     SourceMetadataScannerState.SourceFile host = scanner.files().stream()
         .filter(f -> f.path().getFileName().toString().equals("Host353u.java"))
         .findFirst().orElseThrow();
@@ -25051,6 +25082,16 @@ final class FrameworkEntrypointFactsTest {
    * — the primary bug class). The mirror-clean pin makes the cell
    * discriminating: the decline must survive the clean-file branch,
    * not ride an error-decline.
+   *
+   * <p>FIX_06 (OCR round 4, the sibling-sweep receipt): the cell
+   * discriminates the shadowing-conjunct FAMILY, not any single arm.
+   * Mutation-probed: neutralizing canonicalAmbiguity's same-CU arm
+   * (b) alone kept the cell green — the (d) same-package walk
+   * includes the requesting CU's own top-level type (its own
+   * comment), so (b) is REDUNDANT defense-in-depth for this shape
+   * and (d) alone carries the decline; neutralizing BOTH flipped
+   * the cell to the admit. The named-arm prose above is kept as the
+   * JLS rationale; the operative arm is (d).
    */
   @Test
   void b7SameCuInjectNamesakeStillDeclinesOnACleanFile() throws IOException {
@@ -25937,6 +25978,26 @@ final class FrameworkEntrypointFactsTest {
       Path sourceRoot,
       List<AnalysisContext.FrameworkMetadata> metadata,
       int release) {
+    return scannerFor(framework, sourceRoot, metadata, release, null);
+  }
+
+  /**
+   * FIX_06 (OCR round 4, T1): the extra-root form — a NON-NULL
+   * {@code extraRoot} that does not exist on disk trips
+   * {@code missing_source_root} at the javac index (a build-failed
+   * mirror), so {@code MintArbitration.mirrorCompiledStateOf}
+   * serves NOT_COMPILED at every verdict and the mirror-gated
+   * consults (the M2 wildcard-dependent COMPILED_ERRORS decline)
+   * take their documented textual degradation. The scanner's own
+   * textual consults are mirror-independent. Null adds no second
+   * root: the usable-mirror shape.
+   */
+  private SourceMetadataScanner scannerFor(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadata,
+      int release,
+      Path extraRoot) {
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
         .framework(framework)
@@ -25950,6 +26011,10 @@ final class FrameworkEntrypointFactsTest {
         .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting());
+    if (extraRoot != null) {
+      builder.sourceRoot("src/other/java", extraRoot,
+          AnalysisContext.Scope.PRODUCTION, true);
+    }
     for (AnalysisContext.FrameworkMetadata item : metadata) {
       builder.frameworkMetadata(item);
     }

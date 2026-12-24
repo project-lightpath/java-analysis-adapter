@@ -272,14 +272,51 @@ final class MirrorMemberExtraction {
    * — a skipped-whitespace run reaching the span boundary returns
    * {@code end} (never -1), so the caller's scan loop can never feed a
    * sentinel to {@code charAt}.
+   *
+   * <p>FIX_06 (OCR round 4, T2 — the whitespace tolerance): the name
+   * grammar is the masker family's (TextLayer07:152-169): whitespace
+   * is legal after the {@code @} and around the DOTS of a qualified
+   * name (JLS 3.5 token separation — {@code @ make ("tag")} and
+   * {@code @ demo . make ("tag")} are legal, CLEAN-compiling
+   * spellings), and whitespace INSIDE a simple name is deliberately
+   * not consumed ({@code @Fo o} is two tokens, the masker's own
+   * receipted boundary). The pre-fix skip accepted only identifier
+   * parts and dots immediately after the {@code @}, so a spaced
+   * spelling stopped the skip at the space and the caller's name scan
+   * matched a token INSIDE the annotation — a fabricated-parameters
+   * mirror row (the m1c RED receipt: both spaced spellings sliced
+   * {@code "tag"} into the parameters window). This view
+   * (literalMaskedSource) carries the annotation arguments INTACT —
+   * the TextLayer07 argument masker is NOT in the slicer's path — so
+   * the skip's own tolerance is load-bearing on CLEAN files, never an
+   * error-recovery artifact alone. The dot-join loop needs no {0,64}
+   * bound: it is a linear scan (the masker's bound exists to cap
+   * java.util.regex recursion, which this loop cannot do).
    */
   private static int skipAnnotation(String masked, int atSign, int end) {
-    int index = atSign + 1;
-    while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
-        || masked.charAt(index) == '.')) {
-      index++;
+    int index = skipWhitespace(masked, atSign + 1, end);
+    if (index < 0) {
+      return end;
     }
-    index = skipWhitespace(masked, index, end);
+    while (true) {
+      while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
+          || masked.charAt(index) == '.')) {
+        index++;
+      }
+      int next = skipWhitespace(masked, index, end);
+      if (next < 0 || next >= end || masked.charAt(next) != '.') {
+        index = next < 0 ? end : next;
+        break;
+      }
+      // The ws-dot-ws join of a qualified name (the masker's
+      // `\s*\.\s*`): whitespace around the dot belongs to the name.
+      index = next + 1;
+      int afterDot = skipWhitespace(masked, index, end);
+      if (afterDot < 0) {
+        return end;
+      }
+      index = afterDot;
+    }
     if (index < 0) {
       return end;
     }
