@@ -3905,6 +3905,7 @@ final class WildcardBindingUniverse {
             prefixType.declarationStart());
     boolean sawUndecidable = false;
     boolean anyAdmitted = false;
+    List<ResolvedType> resolvedSupertypes = new ArrayList<>();
     for (String name : implementsNames) {
       // The round-18 R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
       // (the kind gate skipped — an interface target in the extends
@@ -3940,6 +3941,20 @@ final class WildcardBindingUniverse {
         continue;
       }
       ResolvedType supertype = resolution.resolved();
+      // The round-24 fold (thread 5048582039): javac rejects a
+      // repeated direct supertype ("repeated interface", probe
+      // r24-2) — `implements I, p.I` resolving to the SAME
+      // declaration must not admit twice. ResolvedType is not
+      // identity-stable across consults, so the key is (file,
+      // declarationStart) — the E2 candidate join's dedup
+      // discipline, samePhysicalFile never raw Path.equals.
+      if (resolvedSupertypes.stream().anyMatch(seen ->
+          samePhysicalFile(seen.file(), supertype.file())
+              && seen.declarationStart()
+                  == supertype.declarationStart())) {
+        return false;
+      }
+      resolvedSupertypes.add(supertype);
       // The round-19 §35 implements-kind rule (5023133820): every
       // resolved implements target must be INTERFACE-kind — a
       // resolved class target is javac-rejected and rejects the
