@@ -150,7 +150,16 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
     }
-    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // FIX_18 (round 2, bot 5048660493): the DECLARATION shadow check
+    // reads the DECODED view too — an escape-spelled Query member
+    // type (`@interface \u0051uery`) is a real shadowing declaration
+    // (JLS 3.3 decodes before tokens), and the pre-fix raw-view check
+    // missed it while the decoded wildcard check passed, admitting a
+    // shadowed @Query as canonical (a false DEFINITE delegation — the
+    // RED receipt in SpringDataDelegationLadderTest). For escape-free
+    // files the decoded view is byte-identical to the masked view, so
+    // every existing result is preserved by construction.
+    String masked = SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
     if (declaresQueryType(masked)) {
       return false;
     }
@@ -166,9 +175,13 @@ abstract class SourceMetadataScannerRepositoryLayer
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
       // FIX batch M9 (family B): the wildcard-import presence check
-      // reads the DECODED import view (declaresQueryType above stays
-      // on the masked view — a DECLARED-TYPE extraction, the tree-wide
-      // escape-blindness residual, deliberately not switched).
+      // reads the DECODED import view; FIX_18 (round 2) moved the
+      // declaresQueryType shadow checks to the same view (the
+      // fail-open window between a decoded wildcard and a raw
+      // declaration check). The tree-wide DECLARED-TYPE extraction
+      // keeps the raw views elsewhere (the receipted escape-blindness
+      // residual) — this site is decoded ONLY because it gates the
+      // same admission as the decoded wildcard check.
       if (SourceMetadataScannerFileExtracts.of(file).importMatchingSource()
           .contains("import " + packageName + ".*;")) {
         return true;
@@ -195,7 +208,12 @@ abstract class SourceMetadataScannerRepositoryLayer
           .findFirst();
       if (superFile.isPresent()
           && declaresQueryType(
-              SourceMetadataScannerFileExtracts.of(superFile.get()).literalMaskedSource())) {
+              // FIX_18 (round 2, bot 5048660493): the inherited
+              // member-type check reads the DECODED view — the same
+              // fail-open window as the same-unit site above (an
+              // escape-spelled \u0051uery member type in the extended
+              // interface must block the decoded wildcard admit).
+              SourceMetadataScannerFileExtracts.of(superFile.get()).importMatchingSource())) {
         return true;
       }
     }

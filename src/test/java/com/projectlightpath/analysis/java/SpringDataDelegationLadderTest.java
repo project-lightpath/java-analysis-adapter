@@ -503,6 +503,80 @@ class SpringDataDelegationLadderTest {
         "a same-compilation-unit Query type shadows the on-demand import (JLS 6.4.1)");
   }
 
+  /**
+   * FIX_18 (round 2, bot 5048660493): the ESCAPE-SPELLED same-unit
+   * Query member type. The wildcard-import presence check reads the
+   * DECODED import view (FIX batch M9), but both declaresQueryType
+   * checks still read the literal-masked source — so an escape-spelled
+   * declaration was invisible, the shadowing block never fired, and
+   * the method was admitted as a canonical Spring Data @Query method
+   * (a false DEFINITE delegation — the primary bug class; pre-fix RED
+   * receipt: the delegation minted POSSIBLE
+   * AbstractStringBasedJpaQuery#execute). Post-fix both declaration
+   * checks read the decoded view too; JLS 6.4.1 still binds the plain
+   * {@code @Query} occurrence to the same-unit member type, which
+   * shadows the on-demand import. Both spellings escaped, the use
+   * plain — javac decodes before tokens (JLS 3.3), so the file is
+   * COMPILED_CLEAN and the shadowing is real.
+   */
+  @Test
+  void escapedSameCompilationUnitQueryTypeShadowsTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.\\u002a;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @interface \\u0051uery { String value(); }
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the escape-spelled same-unit Query declaration blocks the "
+            + "wildcard admission (pre-fix RED receipt: the "
+            + "AbstractStringBasedJpaQuery delegation minted)");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the escaped member type shadows the decoded wildcard import "
+            + "(JLS 6.4.1; the declaration check reads the same decoded "
+            + "view as the wildcard check)");
+  }
+
+  /**
+   * FIX_18 (round 2, bot 5048660493): the INHERITED twin — the
+   * extended interface's escape-spelled Query member type (the
+   * second declaresQueryType call site, the super-file check). Same
+   * shape and receipts as the same-unit cell.
+   */
+  @Test
+  void escapedInheritedQueryMemberTypeShadowsTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        public interface BaseRepository {
+          @interface \\u0051uery { String value(); }
+        }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.\\u002a;
+        public interface AccountRepository extends BaseRepository,
+            org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the escape-spelled inherited Query member type blocks the "
+            + "wildcard admission (JLS 6.4.1)");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee());
+  }
+
   @Test
   void inheritedQueryMemberTypeShadowsTheWildcardImport() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
