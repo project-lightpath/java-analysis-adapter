@@ -267,6 +267,23 @@ final class UnicodeEscapeStructureConsult {
             struct.append('}');
             return result;
           }
+
+          @Override
+          public Void visitVariable(
+              com.sun.source.tree.VariableTree node, Void unused) {
+            // The validation-run-2 fix: FIELD, enum-constant, and
+            // record-component annotations are annotation structure
+            // too — an escape-driven disagreement confined to them
+            // must decline (the class javadoc's "ANY annotation
+            // structure" claim now holds across every declaration
+            // kind the scanner visits).
+            struct.append("var ").append(node.getName()).append('[');
+            render(node.getModifiers().getAnnotations(), struct);
+            struct.append(']');
+            Void result = super.visitVariable(node, unused);
+            struct.append('}');
+            return result;
+          }
         }.scan(cut, null);
       }
     } catch (IOException
