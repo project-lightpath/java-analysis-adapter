@@ -192,7 +192,9 @@ final class InjectionMemberScanning {
       // resource name under dual wildcards.
       Optional<List<String>> families = JavacFrameworkQualifierFamilies
           .injectionQualifiers(
-              scanner, owner, file, annotations,
+              new JavacFrameworkQualifierFamilies.InjectionSiteContext(
+                  scanner, owner, file),
+              annotations,
               javac.memberAnnotations(owner, memberName, "field", -1)
                   .orElse(List.of()),
               memberName, framework == AnalysisContext.Framework.QUARKUS, false,
@@ -287,7 +289,9 @@ final class InjectionMemberScanning {
         // never derived from the admitting row.
         Optional<List<String>> families = JavacFrameworkQualifierFamilies
             .injectionQualifiers(
-                scanner, owner, file, method.annotationBlock(),
+                new JavacFrameworkQualifierFamilies.InjectionSiteContext(
+                    scanner, owner, file),
+                method.annotationBlock(),
                 javac.memberAnnotations(
                     owner, method.name(), "method",
                     JavacFrameworkAnnotations.parameterArity(method.parameters()))

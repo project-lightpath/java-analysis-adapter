@@ -203,16 +203,26 @@ final class JavacFrameworkQualifierFamilies {
    * the mint sites (InjectionMemberScanning); both pass the lazy
    * supplier.
    */
-  static Optional<List<String>> injectionQualifiers(
+  /**
+   * The enrichment's site context (round 17, the PMD-forced
+   * extraction): the scanner/owner/file triple the owner-aware
+   * canonical Resource consult needs. Behavior-identical
+   * parameter bundling — receipted per the AGENTS placement rule.
+   */
+  record InjectionSiteContext(
       SourceMetadataScanner scanner,
       String owner,
-      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.SourceFile file) {}
+
+  static Optional<List<String>> injectionQualifiers(
+      InjectionSiteContext site,
       String block,
       List<JavacSourceSymbolIndex.AnnotationInfo> mirrors,
       String defaultName,
       boolean cdi,
       boolean setterMethod,
       java.util.function.BooleanSupplier wildcardResourceAdmit) {
+    SourceMetadataScannerState.SourceFile file = site.file();
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -238,7 +248,7 @@ final class JavacFrameworkQualifierFamilies {
       // as before (k222/k230).
       boolean hasResource = block != null
           && (AnnotationSurfaceRegistry.resourceAnnotationDeclared(
-                  scanner, file, owner, block)
+                  site.scanner(), file, site.owner(), block)
               || wildcardResourceAdmit.getAsBoolean());
       if (hasResource
           && result.stream().noneMatch(value -> value.startsWith("Resource:"))) {
