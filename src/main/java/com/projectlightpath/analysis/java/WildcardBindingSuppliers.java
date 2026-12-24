@@ -2441,6 +2441,16 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.TypeResolution superResolution,
       Set<String> inProgress) {
     if (superResolution.abstain() || superResolution.resolved() == null) {
+      // The round-24 gate (thread 5048582052): a TYPE-VARIABLE
+      // supertype is javac-rejected ("unexpected type", probe
+      // r24-3) — never the binary-only miss the A6 exemption below
+      // exists for; T4's scopedAbstentionTracesTypeParameter
+      // predicate preserves the tp abstention (fail-closed).
+      if (WildcardBindingUniverse
+          .scopedAbstentionTracesTypeParameter(
+              prefixType.file(), prefixType.declaredName(), name)) {
+        return false;
+      }
       // The round-18 R18-3 fold (thread 5021041788): distinguish a
       // REJECTED source edge from a genuine miss before the A6
       // exemption — the exemption fires ONLY when NO source

@@ -3929,6 +3929,13 @@ final class WildcardBindingUniverse {
         // sealed one retains, javac "cannot find symbol").
         if (!"interface".equals(typeKind(prefixType))) {
           sawUndecidable = true;
+        } else if (scopedAbstentionTracesTypeParameter(
+            prefixType.file(), prefixType.declaredName(), name)) {
+          // The round-24 sibling gate (thread 5048582052): a
+          // type-parameter superinterface is javac-rejected too
+          // ("unexpected type", probe r24-3b) — never the A6
+          // binary-only miss; retain (fail-closed).
+          sawUndecidable = true;
         } else {
           int lastDot = name.lastIndexOf('.');
           String simple = lastDot < 0 ? name
@@ -6388,7 +6395,9 @@ final class WildcardBindingUniverse {
    * duplicates, unreadable probes) keep the carve-out's existing
    * binary-FOUND discipline.
    */
-  private static boolean scopedAbstentionTracesTypeParameter(
+  // Package-private since round 24 (thread 5048582052): the A6
+  // carve-out sites in WildcardBindingSuppliers share the predicate.
+  static boolean scopedAbstentionTracesTypeParameter(
       SourceMetadataScannerState.SourceFile file,
       String level,
       String spelling) {
