@@ -18,11 +18,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "06163c96dd24e08c0680d1856b471584a93a870e26b15caa179bad68f1e1b5a3",
-        "rationale": "Recall-3 fixes: qualifiedSpellingResolution cyclomatic \u2014 the (file, declarationStart) dedup; cell-pinned (the dedup cell)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "07c0dbfcffd54d3eb2d3c248a154ac41d1ec142d2af9c50017ab8798e0d98271",
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
@@ -73,11 +68,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2734928da54b9aa0623e93528a08c8c18f0e24fe09d63a2552e6927124fc32e2",
-        "rationale": "Recall-3 fixes: qualifiedSpellingResolution NPath \u2014 the dedup; cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -123,18 +113,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "49347abb1db0c7694d59e14e5ea7bb3e45e56abad62f97aa9b862d9fcba5aa8a",
-        "rationale": "Round 21: qualifiedSpellingResolution NCSS \u2014 the E2 fold; receipted."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "521abb3110e042138e4b864eb973811b19660f76edbe8a836e588250764927d0",
-        "rationale": "Recall-3 fixes: Universe class cyclomatic \u2014 the dedup and the shadow-scope filter; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -263,11 +243,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ab843555d157fae2c840eb1d1f3a35698ed302d5aaf5dd190fd1f1d53dcd4604",
-        "rationale": "Recall-3 fixes: qualifiedSpellingResolution cognitive \u2014 the dedup; cell-pinned."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "ae5a1289efaf2662fcb75571143b0c0329e15de402b6f90e6efcfa2b85f2aac2",
         "rationale": "Recall-3 fixes: terminatorBreaksLiteralKind cognitive \u2014 the opener/closer rule; cell-pinned."
       },
@@ -305,11 +280,6 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 \u00a72.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d2a76a8afc3accd50d16959c4d64de78f8b775ec041621e0762fe6e5982d2cb8",
-        "rationale": "Recall-3 fixes: Universe GodClass \u2014 the same folds; the family receipt class."
       },
       {
         "classification": "maintainability",
