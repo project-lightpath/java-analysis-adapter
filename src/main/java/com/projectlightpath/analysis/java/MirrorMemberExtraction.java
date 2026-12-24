@@ -276,8 +276,11 @@ final class MirrorMemberExtraction {
         // must fire for it or the annotation's argument tokens are
         // exposed to the name scan below (the A1 fabrication class;
         // the m1g RED receipt). skipAnnotation tolerates the
-        // backslash position as its start (its name loop consumes
-        // escape groups as name characters — the m1e fix).
+        // backslash position as its start and advances past the
+        // WHOLE group before its whitespace skip (FIX_17 — the
+        // m1g2 whitespace-spelling receipt); its name loop consumes
+        // escape groups as name characters (the m1e fix) except the
+        // group-decodes-to-dot separator (the m1i fix).
         index = skipAnnotation(masked, index, end);
       } else if (Character.isJavaIdentifierStart(current)) {
         int tokenEnd = index + 1;
@@ -345,7 +348,12 @@ final class MirrorMemberExtraction {
    * caller's name scan then matched the annotation's own
    * {@code make(} token (the m1c {@code @ demo. make} RED receipt).
    * Every dot is now handled by the join branch alone (ws-dot-ws
-   * tolerant by construction).
+   * tolerant by construction). FIX_17 (bot 5048660487) extends the
+   * same rule to the ENCODED dot: an escape group decoding to
+   * {@code .} is a separator, never a name character — the decoded
+   * spelling {@code @demo\u002e make("tag")} is the qualified
+   * {@code demo.make}, and the pre-fix name-loop consumption of the
+   * group ended the skip before the arguments (the m1i RED receipt).
    *
    * <p>FIX batch M9 (family A1): the name loop also consumes JLS 3.3
    * escape GROUPS ({@code \u0049}-shaped backslash-u-hex runs) as name
@@ -360,26 +368,43 @@ final class MirrorMemberExtraction {
    * to javac — and over-joining keeps the SKIP going, which is
    * decline-safe: the skip's job is to reach the annotation's
    * argument group, and an over-joined name cannot skip past a paren
-   * that is not there.
+   * that is not there. The GROUP-DECODES-TO-DOT exclusion (FIX_17)
+   * keeps that over-join for every non-dot group.
    */
   private static int skipAnnotation(String masked, int atSign, int end) {
-    int index = skipWhitespace(masked, atSign + 1, end);
+    // FIX_17 (bot 5048660480): the skip starts AFTER the COMPLETE
+    // escape group when the at-sign is escaped — the pre-fix
+    // atSign + 1 landed INSIDE `u0040`, the name loop consumed it as
+    // name characters, and the WHITESPACE-separated spelling
+    // (`\u0040 make("tag")`) stopped the skip before the annotation's
+    // own `make`, exposing its argument tokens to the caller's name
+    // scan (the m1g2 RED receipt). escapeGroupLength returns 1 for a
+    // literal `@` (the unchanged one-character advance).
+    int index = skipWhitespace(masked, atSign + escapeGroupLength(masked, atSign, end), end);
     if (index < 0) {
       return end;
     }
     while (true) {
       while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
-          || isEscapeGroupAt(masked, index, end))) {
+          || (isEscapeGroupAt(masked, index, end) && !encodedDotAt(masked, index, end)))) {
         index += escapeGroupLength(masked, index, end);
       }
       int next = skipWhitespace(masked, index, end);
-      if (next < 0 || next >= end || masked.charAt(next) != '.') {
+      if (next < 0 || next >= end
+          || (masked.charAt(next) != '.' && !encodedDotAt(masked, next, end))) {
         index = next < 0 ? end : next;
         break;
       }
       // The ws-dot-ws join of a qualified name (the masker's
       // `\s*\.\s*`): whitespace around the dot belongs to the name.
-      index = next + 1;
+      // FIX_17 (bot 5048660487): the dot may itself be an ENCODED
+      // group — `@demo\u002e make("tag")` decodes to the qualified
+      // `demo.make` (JLS 3.3), so the group takes the literal dot's
+      // separator path (the pre-fix name loop consumed the group as
+      // name characters and the join branch never fired — the m1i
+      // RED receipt).
+      index = next + (masked.charAt(next) == '.'
+          ? 1 : encodedDotGroupLength(masked, next, end));
       int afterDot = skipWhitespace(masked, index, end);
       if (afterDot < 0) {
         return end;
@@ -410,6 +435,48 @@ final class MirrorMemberExtraction {
       return false;
     }
     return true;
+  }
+
+  /**
+   * FIX_17 (bot 5048660487): whether an escape group starting at
+   * {@code index} decodes to the qualified-name SEPARATOR — a
+   * backslash, a u-run, then exactly the hex digits {@code 002e}
+   * (case-insensitive, JLS 3.3 hex). Such a group is a DOT for
+   * annotation-name purposes: javac translates it before tokenizing,
+   * so {@code @demo\u002e make} is the qualified {@code demo.make}
+   * with whitespace after the dot. The translated-backslash spellings
+   * ({@code \u005c\u002e}) stay NAME characters — the simplified
+   * adjacency over-join is the receipted skip-safe direction, and the
+   * dot check reads only the group's own four hex digits.
+   */
+  private static boolean encodedDotAt(String masked, int index, int end) {
+    if (!isEscapeGroupAt(masked, index, end)) {
+      return false;
+    }
+    int hex = index + 1;
+    while (hex < end && masked.charAt(hex) == 'u') {
+      hex++;
+    }
+    return hex + 3 < end
+        && masked.charAt(hex) == '0'
+        && masked.charAt(hex + 1) == '0'
+        && masked.charAt(hex + 2) == '2'
+        && (masked.charAt(hex + 3) == 'e' || masked.charAt(hex + 3) == 'E');
+  }
+
+  /**
+   * The length of the encoded-dot group at {@code index} — backslash +
+   * u-run + EXACTLY four hex digits (JLS 3.3 consumes four; a longer
+   * hex run leaves the tail as ordinary NAME characters, which the
+   * caller's loop consumes after the join). Only valid when
+   * {@link #encodedDotAt} is true.
+   */
+  private static int encodedDotGroupLength(String masked, int index, int end) {
+    int after = index + 1;
+    while (after < end && masked.charAt(after) == 'u') {
+      after++;
+    }
+    return after - index + 4;
   }
 
   /**

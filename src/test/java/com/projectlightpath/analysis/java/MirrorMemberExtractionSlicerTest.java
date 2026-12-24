@@ -547,6 +547,107 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * M1-G2 (FIX_17 — bot 5048660480): the WHITESPACE-separated escaped-@
+   * spelling. Pre-fix {@code skipAnnotation} advanced from
+   * {@code atSign + 1} — INSIDE the escape group — so the name loop
+   * consumed {@code u0040} as name characters and stopped at the space
+   * before the annotation's own {@code make}; the caller's name scan
+   * then matched the ANNOTATION'S {@code make(} and sliced
+   * {@code ("tag")} into the parameters window (the M1 defect class on
+   * a CLEAN file — the mirror pins the escape decodes). Post-fix the
+   * skip advances past the COMPLETE escape group before skipping
+   * whitespace; a literal {@code @} keeps its one-character advance.
+   */
+  @Test
+  void m1g2EscapedAtSignWithWhitespaceIsConsumedWhole() throws IOException {
+    Path root = temp.resolve("m1g2/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { int[] value() default {}; }
+        """);
+    write(root, "demo/HostM1g2.java", """
+        package demo;
+        public class HostM1g2 {
+          \\u0040 make({1, 2})
+          public int make(int x) { return x; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1g2");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1g2").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the whitespace-separated escaped @ decodes to the "
+            + "legal @ make({1, 2}) — the mis-slice was reachable on a "
+            + "CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(1, merged.size(), "exactly the member's row; merged: " + merged);
+    assertEquals("int x", merged.get(0).parameters(),
+        "the annotation's array initializer is consumed whole (pre-fix "
+            + "RED receipt: parameters=\"{1, 2}\")");
+    assertTrue(merged.get(0).annotationBlock().contains("1, 2"),
+        "the annotation's array argument lives in the annotation block");
+  }
+
+  /**
+   * M1-I (FIX_17 — bot 5048660487): the ENCODED-DOT qualified spelling.
+   * Pre-fix the name loop consumed {@code \u002e} as name characters
+   * (the simplified escape-group adjacency), so the ws-dot-ws join
+   * branch never fired for it: the skip ended before the annotation's
+   * arguments and the caller's name scan matched the ANNOTATION'S
+   * {@code make(}, slicing {@code ("tag")} into the parameters window.
+   * Post-fix an escape group decoding to {@code .} IS the separator:
+   * the name loop stops before it and the join branch consumes the
+   * group (exactly four hex digits — {@code \u002ee} decodes to dot +
+   * the ordinary {@code e}, which stays a name character). The literal
+   * dot keeps its own path.
+   */
+  @Test
+  void m1iEncodedDotQualifiedAnnotationIsConsumedWhole() throws IOException {
+    Path root = temp.resolve("m1i/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { String value() default ""; }
+        """);
+    write(root, "demo/HostM1i.java", """
+        package demo;
+        public class HostM1i {
+          @demo\\u002e make("tag")
+          public int make(int x) { return x; }
+          @ demo\\u002e make ("tag")
+          public int spaced(int ok) { return ok; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1i");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1i").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the encoded dot decodes to the legal "
+            + "@demo. make(\"tag\") — the mis-slice was reachable on a "
+            + "CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(2, merged.size(), "one row per member; merged: " + merged);
+    assertEquals("int x", parametersOf(merged, "make", 0),
+        "the dot-adjacent encoded spelling is consumed whole (pre-fix "
+            + "RED receipt: parameters=\"tag\")");
+    assertEquals("int ok", parametersOf(merged, "spaced", 0),
+        "the ws-dot-ws encoded spelling is consumed whole");
+    for (SourceMetadataScannerState.MethodInfo row : merged) {
+      assertFalse(row.parameters().contains("tag"),
+          "member " + row.name() + " [" + row.parameters() + "]: the "
+              + "annotation's (\"tag\") group must never be sliced into "
+              + "the parameters window; merged: " + merged);
+    }
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */
