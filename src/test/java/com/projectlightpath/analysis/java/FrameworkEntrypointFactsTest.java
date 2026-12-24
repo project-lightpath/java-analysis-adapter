@@ -23725,6 +23725,754 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K351 (#340 CR2, thread 4981606934): a member type named
+   * {@code jakarta} makes the qualified
+   * {@code @jakarta.enterprise.inject.Produces} spelling NON-CDI (JLS
+   * 6.5.2/6.5.5.1 — the qualified name's ROOT resolves to the member
+   * type in scope, never the package), so the method grants its owner
+   * NO producer evidence and the {@code @Inject} member does not mint.
+   * Controls: the same chain named {@code net} keeps the qualified
+   * spelling canonical (k351b); a member named {@code Produces} does
+   * NOT disable the qualified spelling (k351c — the bot's
+   * keep-behavior cell, the K142/K81 family); the ROOT arms fire for
+   * a same-CU TOP-LEVEL namesake (k351e), a cross-FILE same-package
+   * namesake (k351f), an INHERITED member namesake (k351g), and the
+   * {@code javax} root (k351h — parametric machinery). The registry
+   * lane's twin is k351d: a qualified {@code @jakarta.inject.Inject}
+   * field mint declines under the same root shadow while the
+   * out-of-scope control keeps minting.
+   *
+   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
+   * on the nested owners — the reference's non-strict-mode bean channel
+   * depends on the S3a (#356) member-gate arm; the
+   * annotation-resolution arms under test are independent of
+   * bean-defining mode.
+   */
+  @Test
+  void k351MemberTypeNamedJakartaShadowsQualifiedProduces() throws IOException {
+    Path root = quarkusRoot("quarkus-k351/src/main/java");
+    write(root, "demo/Widget351.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351 { }
+        """);
+    write(root, "demo/Gadget351.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351 { }
+        """);
+    write(root, "demo/Outer351.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351 {
+          public static class jakarta {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
+          \u0040ApplicationScoped
+          public static class Factory351 {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351 make() { return null; }
+            \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer351b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351b {
+          public static class net {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
+          \u0040ApplicationScoped
+          public static class Factory351b {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351 make() { return null; }
+            \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer351c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351c {
+          public static class Produces { }
+          \u0040ApplicationScoped
+          public static class Factory351c {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351 make() { return null; }
+            \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    // The SAME-CU TOP-LEVEL arm rides its own root too: a top-level
+    // jakarta in ANY demo CU binds the root for every same-package CU
+    // (arm (iv) fires cross-file as well), so sharing root1 would
+    // shadow the net/Produces controls' qualified spellings.
+    Path topLevelRoot = quarkusRoot("quarkus-k351e/src/main/java");
+    write(topLevelRoot, "demo/Widget351e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351e { }
+        """);
+    write(topLevelRoot, "demo/Gadget351e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351e { }
+        """);
+    write(topLevelRoot, "demo/Outer351e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        class jakarta {
+          public static class enterprise {
+            public static class inject {
+              public \u0040interface Produces { }
+            }
+          }
+        }
+        \u0040ApplicationScoped
+        class Factory351e {
+          \u0040jakarta.enterprise.inject.Produces
+          Widget351e make() { return null; }
+          \u0040Inject Gadget351e dep;
+        }
+        """);
+    write(root, "demo/Parent351g.java", """
+        package demo;
+        public class Parent351g {
+          public static class jakarta {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
+        }
+        """);
+    write(root, "demo/Outer351g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351g {
+          \u0040ApplicationScoped
+          public static class Factory351g extends Parent351g {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351 make() { return null; }
+            \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    // The CROSS-FILE same-package arm rides its OWN root: a top-level
+    // demo/jakarta.java namesake binds the root for EVERY same-package
+    // CU (JLS 6.4.1/6.5.2), so sharing a root with the net/Produces
+    // controls would shadow those controls' qualified spellings too —
+    // the first RED run's entanglement, receipted.
+    Path crossFileRoot = quarkusRoot("quarkus-k351f/src/main/java");
+    write(crossFileRoot, "demo/Widget351f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351f { }
+        """);
+    write(crossFileRoot, "demo/Gadget351f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351f { }
+        """);
+    write(crossFileRoot, "demo/jakarta.java", """
+        package demo;
+        public class jakarta {
+          public static class enterprise {
+            public static class inject {
+              public \u0040interface Produces { }
+            }
+          }
+        }
+        """);
+    write(crossFileRoot, "demo/Outer351f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351f {
+          \u0040ApplicationScoped
+          public static class Factory351f {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget351f make() { return null; }
+            \u0040Inject Gadget351f dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer351h.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer351h {
+          public static class javax {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
+          \u0040ApplicationScoped
+          public static class Factory351h {
+            \u0040javax.enterprise.inject.Produces
+            Widget351 make() { return null; }
+            \u0040Inject Gadget351 dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory351#dep")).count(),
+        "an ENCLOSING member type named jakarta shadows the qualified "
+            + "spelling's ROOT — the method grants no producer evidence "
+            + "and the @Inject member does not mint; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory351b#dep")).count(),
+        "control: the same chain named net leaves the qualified "
+            + "spelling canonical — the owner admits; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory351c#dep")).count(),
+        "a member named Produces shadows the SIMPLE spelling only — "
+            + "the qualified spelling stays canonical (the bot's "
+            + "keep-behavior cell); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory351g#dep")).count(),
+        "an INHERITED member type named jakarta shadows the ROOT "
+            + "(JLS 6.4.1 precedence above the package reading); "
+            + "facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory351h#dep")).count(),
+        "the javax root is parametric — the same machinery shadows "
+            + "@javax.enterprise.inject.Produces; facts: " + injections);
+    // The SAME-CU TOP-LEVEL arm on its own root (see the fixture
+    // comment): the file name deliberately mismatches the factory's
+    // name so the member gate's producer-evidence arm (the NESTED
+    // route; a top-level producer-only owner is declined by the
+    // 4950954399 ruling, follow-up #338) still serves the factory.
+    SemanticCallFacts topLevelFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, topLevelRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> topLevelInjections = topLevelFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, topLevelInjections.stream()
+            .filter(item -> item.caller().contains("Factory351e#dep")).count(),
+        "a same-CU TOP-LEVEL type named jakarta shadows the ROOT "
+            + "CU-wide (header included); facts: " + topLevelInjections);
+    // The CROSS-FILE arm on its own root (see the fixture comment).
+    SemanticCallFacts crossFileFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, crossFileRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> crossFileInjections = crossFileFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, crossFileInjections.stream()
+            .filter(item -> item.caller().contains("Factory351f#dep")).count(),
+        "a cross-FILE same-package top-level jakarta shadows the ROOT "
+            + "(JLS 6.4.1/6.5.2 — the namesake binds the root for every "
+            + "same-package CU); facts: " + crossFileInjections);
+    // The helper-level predicate receipts: every root-shadow arm flips
+    // cdiProducerAnnotation TRUE -> FALSE with the fix (probe-receipted
+    // TRUE today), and the net-named control keeps admitting. The
+    // end-to-end zeros above are guards; note the members ride the
+    // NESTED producer-evidence arm of the member gate — a TOP-LEVEL
+    // producer-only owner is declined by the 4950954399 ruling
+    // (componentOrPath, follow-up #338), which is why these factories
+    // are nested.
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScanner crossScanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, crossFileRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScanner topLevelScanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, topLevelRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    for (String fileName : List.of("Outer351.java", "Outer351f.java",
+        "Outer351g.java", "Outer351h.java", "Outer351b.java", "Outer351e.java")) {
+      SourceMetadataScanner active = fileName.equals("Outer351f.java")
+          ? crossScanner
+          : fileName.equals("Outer351e.java") ? topLevelScanner : scanner;
+      SourceMetadataScannerState.SourceFile file = active.files().stream()
+          .filter(f -> f.path().getFileName().toString().equals(fileName))
+          .findFirst().orElseThrow();
+      SourceMetadataScannerState.MethodInfo make = SourceMetadataScanner.methods(file)
+          .stream().filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+      String owner = active.ownerTypeFor(file, make);
+      // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
+      // argument rides the GREEN signature change.
+      boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+          file, owner, make.annotationBlock());
+      if (fileName.equals("Outer351b.java")) {
+        assertTrue(producer,
+            "the net-named chain control keeps the qualified producer "
+                + "admit (the pins-nothing control at the predicate "
+                + "level); file: " + fileName);
+      } else {
+        assertFalse(producer,
+            "the producer predicate declines the root-shadowed "
+                + "qualified spelling (enclosing member / cross-file "
+                + "same-package / inherited / javax arms); file: "
+                + fileName);
+      }
+    }
+  }
+
+  /**
+   * K351d (#340 CR2, thread 4981606934 — the registry-lane sibling):
+   * the qualified {@code @jakarta.inject.Inject} FIELD spelling
+   * declines under the same jakarta-member root shadow (the registry
+   * consult's canonical arm), while a class OUTSIDE the member's
+   * enclosing scope keeps minting the qualified spelling — and the
+   * SIMPLE spelling is untouched (no root shadow for it).
+   *
+   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
+   * on the nested owners — the reference's non-strict-mode bean channel
+   * depends on the S3a (#356) member-gate arm; the
+   * annotation-resolution arms under test are independent of
+   * bean-defining mode.
+   */
+  @Test
+  void k351dRegistryLaneQualifiedInjectDeclinesUnderRootShadow() throws IOException {
+    Path root = quarkusRoot("quarkus-k351d/src/main/java");
+    write(root, "demo/Widget351d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget351d { }
+        """);
+    write(root, "demo/Gadget351d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget351d { }
+        """);
+    write(root, "demo/Outer351d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        public class Outer351d {
+          public static class jakarta {
+            public static class inject {
+              public \u0040interface Inject { }
+            }
+          }
+          \u0040ApplicationScoped
+          public static class Shadowed351d {
+            \u0040Produces
+            Widget351d make() { return null; }
+            \u0040jakarta.inject.Inject Gadget351d dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer351z.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        public class Outer351z {
+          \u0040ApplicationScoped
+          public static class Elsewhere351d {
+            \u0040Produces
+            Widget351d make() { return null; }
+            \u0040jakarta.inject.Inject Gadget351d dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Shadowed351d#dep")).count(),
+        "the registry lane's qualified @jakarta.inject.Inject declines "
+            + "under the jakarta-member ROOT shadow — the point does "
+            + "not mint; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Elsewhere351d#dep")).count(),
+        "out of the member's scope the qualified spelling stays "
+            + "canonical and mints (the pins-nothing control); facts: "
+            + injections);
+  }
+
+  /**
+   * K353 (#340 CR2, thread 4981606956): a same-package TOP-LEVEL
+   * {@code Produces} declaration in ANOTHER selected compilation
+   * unit shadows the on-demand CDI wildcard (JLS 6.4.1) — a simple
+   * {@code @Produces} in the package binds to the namesake, and the
+   * method grants its owner NO producer evidence. This cell uses the
+   * PLAIN wildcard spelling end-to-end; the explicit-import control
+   * stays AUTHORITATIVE over the cross-file namesake. (The bot's
+   * {@code jakart\\u200Ca} spelling is probed at the helper level in
+   * k353u — an illegal-character source suppresses the whole root's
+   * end-to-end emission, probe-receipted, so the end-to-end arm
+   * cannot discriminate there.)
+   *
+   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
+   * on the nested owners — the reference's non-strict-mode bean channel
+   * depends on the S3a (#356) member-gate arm; the
+   * annotation-resolution arms under test are independent of
+   * bean-defining mode.
+   */
+  @Test
+  void k353SamePackageNamesakeShadowsTheCdiWildcard() throws IOException {
+    Path root = quarkusRoot("quarkus-k353/src/main/java");
+    write(root, "demo/Widget353.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget353 { }
+        """);
+    write(root, "demo/Gadget353.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget353 { }
+        """);
+    write(root, "demo/Produces.java", """
+        package demo;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/Outer353b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Outer353b {
+          \u0040ApplicationScoped
+          public static class Host353b {
+            \u0040Produces Widget353 make() { return null; }
+            \u0040Inject Gadget353 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer353d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer353d {
+          \u0040ApplicationScoped
+          public static class Host353d {
+            \u0040Produces Widget353 make() { return null; }
+            \u0040Inject Gadget353 dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host353b#dep")).count(),
+        "a same-package top-level Produces in ANOTHER compilation "
+            + "unit shadows the on-demand wildcard — the method grants "
+            + "no owner evidence; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host353d#dep")).count(),
+        "an EXPLICIT import stays authoritative over the cross-file "
+            + "namesake (JLS 6.4.1: single-type import wins); facts: "
+            + injections);
+  }
+
+  /**
+   * K353c (#340 CR2, thread 4981606956 — the no-namesake PIN): with
+   * NO same-package namesake the wildcard positive stands — the
+   * simple {@code @Produces} admits through the on-demand import and
+   * grants owner evidence (the K143/K222 family).
+   *
+   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
+   * on the nested owners — the reference's non-strict-mode bean channel
+   * depends on the S3a (#356) member-gate arm; the
+   * annotation-resolution arms under test are independent of
+   * bean-defining mode.
+   */
+  @Test
+  void k353cWildcardWithoutNamesakeStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k353c/src/main/java");
+    write(root, "demo/Widget353c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget353c { }
+        """);
+    write(root, "demo/Gadget353c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget353c { }
+        """);
+    write(root, "demo/Outer353c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Outer353c {
+          \u0040ApplicationScoped
+          public static class Host353c {
+            \u0040Produces Widget353c make() { return null; }
+            \u0040Inject Gadget353c dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host353c#dep")).count(),
+        "with NO same-package namesake the wildcard producer positive "
+            + "stands; facts: " + injections);
+  }
+
+  /**
+   * K357 (#340 CR3, thread 4982254440): the qualified-canonical ROOT
+   * shadow gains the IMPORTED-root arms — a single-type import of a
+   * type named like the root ({@code import other.jakarta;}) binds
+   * the root to the TYPE (JLS 6.5.2/7.5.1), never the package, so the
+   * qualified {@code @jakarta.enterprise.inject.Produces} spelling is
+   * not canonical and grants no producer evidence; a single-static
+   * import resolving to a MEMBER TYPE named like the root does the
+   * same; a field-only static import never binds the type context and
+   * the spelling stays canonical; a plain explicit CANONICAL import
+   * keeps the spelling canonical (the arm cannot self-shadow). The
+   * registry lane rides the same helper.
+   *
+   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
+   * on the nested owners — the reference's non-strict-mode bean channel
+   * depends on the S3a (#356) member-gate arm; the
+   * annotation-resolution arms under test are independent of
+   * bean-defining mode.
+   */
+  @Test
+  void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
+    Path root = quarkusRoot("quarkus-k357/src/main/java");
+    write(root, "demo/Widget357.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget357 { }
+        """);
+    write(root, "demo/Gadget357.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget357 { }
+        """);
+    write(root, "other/jakarta.java", """
+        package other;
+        public class jakarta {
+          public static class enterprise {
+            public static class inject {
+              public \u0040interface Produces { }
+            }
+          }
+        }
+        """);
+    write(root, "demo/Outer357.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import other.jakarta;
+        public class Outer357 {
+          \u0040ApplicationScoped
+          public static class Factory357 {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget357 make() { return null; }
+            \u0040Inject Gadget357 dep;
+          }
+        }
+        """);
+    write(root, "x/Holder357.java", """
+        package x;
+        public class Holder357 {
+          public static int jakarta = 1;
+        }
+        """);
+    write(root, "x/Holder357c.java", """
+        package x;
+        public class Holder357c {
+          public static class jakarta {
+            public static class enterprise {
+              public static class inject {
+                public \u0040interface Produces { }
+              }
+            }
+          }
+        }
+        """);
+    write(root, "demo/Outer357b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import static x.Holder357.jakarta;
+        public class Outer357b {
+          \u0040ApplicationScoped
+          public static class Factory357b {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget357 make() { return null; }
+            \u0040Inject Gadget357 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer357c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        import static x.Holder357c.jakarta;
+        public class Outer357c {
+          \u0040ApplicationScoped
+          public static class Factory357c {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget357 make() { return null; }
+            \u0040Inject Gadget357 dep;
+          }
+        }
+        """);
+    write(root, "demo/Outer357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        import jakarta.inject.Inject;
+        public class Outer357d {
+          \u0040ApplicationScoped
+          public static class Factory357d {
+            \u0040jakarta.enterprise.inject.Produces
+            Widget357 make() { return null; }
+            \u0040Inject Gadget357 dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory357#dep")).count(),
+        "a single-type import of a type named like the root binds the "
+            + "qualified spelling's root to the TYPE (JLS 6.5.2/7.5.1) "
+            + "— no producer evidence; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory357b#dep")).count(),
+        "a FIELD-only static import never binds the type context — the "
+            + "qualified spelling stays canonical; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Factory357c#dep")).count(),
+        "a single-static import resolving to a MEMBER TYPE named like "
+            + "the root shadows the qualified spelling; facts: "
+            + injections);
+    // #340 CR4 (thread 4983002823): the fixture now RESOLVES — the
+    // imported Holder357c.jakarta carries the same nested
+    // enterprise.inject.Produces chain as the ordinary-import
+    // fixture — so the zero-count asserts a rejected VALID non-CDI
+    // annotation, not an unresolvable source. The predicate-level
+    // pin makes the rejection direct (the fact layer cannot
+    // discriminate a compile-suppression).
+    SourceMetadataScanner scanner357 = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScannerState.SourceFile outer357c = scanner357.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer357c.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make357c =
+        SourceMetadataScanner.methods(outer357c).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    // RED-phase adaptation (PLAN-354 §4.1 hunk (i)): the scanner
+    // argument rides the GREEN signature change.
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            outer357c,
+            scanner357.ownerTypeFor(outer357c, make357c),
+            make357c.annotationBlock()),
+        "the producer PREDICATE declines the qualified "
+            + "@jakarta.enterprise.inject.Produces under the "
+            + "single-static member-TYPE root import (the source now "
+            + "resolves: the imported root names the holder's nested "
+            + "chain, never the CDI package)");
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Factory357d#dep")).count(),
+        "an explicit CANONICAL import keeps the qualified spelling "
+            + "canonical (the imported-root arm never self-shadows); "
+            + "facts: " + injections);
+    // The REGISTRY lane's twin (the k351d discipline): a qualified
+    // @jakarta.inject.Inject field mint declines under the same
+    // imported root while the out-of-scope control keeps minting.
+    Path registryRoot = quarkusRoot("quarkus-k357d/src/main/java");
+    write(registryRoot, "demo/Gadget357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget357d { }
+        """);
+    write(registryRoot, "other/jakarta.java", """
+        package other;
+        public class jakarta {
+          public static class inject {
+            public \u0040interface Inject { }
+          }
+        }
+        """);
+    write(registryRoot, "demo/Shadowed357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import other.jakarta;
+        \u0040ApplicationScoped
+        public class Shadowed357d {
+          \u0040jakarta.inject.Inject Gadget357d gadget;
+        }
+        """);
+    write(registryRoot, "demo/Elsewhere357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Elsewhere357d {
+          \u0040jakarta.inject.Inject Gadget357d gadget;
+        }
+        """);
+    SemanticCallFacts registryFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, registryRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> registryInjections = registryFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, registryInjections.stream()
+            .filter(item -> item.caller().contains("Shadowed357d#gadget")).count(),
+        "the registry lane declines the qualified @jakarta.inject.Inject "
+            + "mint under the imported root; facts: " + registryInjections);
+    assertEquals(1, registryInjections.stream()
+            .filter(item -> item.caller().contains("Elsewhere357d#gadget")).count(),
+        "the out-of-scope control keeps minting; facts: "
+            + registryInjections);
+  }
+
+  /**
    * A raw scanner over an analyze()-shaped context — the k158
    * owner-set seam (CodeRabbit round 1 on #340, thread 4980952678:
    * assert {@code FrameworkBeanScanning.producerEvidenceOwners}
