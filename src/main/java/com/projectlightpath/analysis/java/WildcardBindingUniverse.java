@@ -4531,6 +4531,44 @@ final class WildcardBindingUniverse {
             ? occurrenceChain.get(0).name()
             : level.substring(
                 Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
+    // The fresh-eyes round's finding 2: the kind gate must validate
+    // EVERY resolved name on the back-edge clause, not only the
+    // occurrence-named one — `interface Base extends Usage, ClassX`
+    // is javac "interface expected here" even though the
+    // occurrence-named Usage resolves kind-compatibly elsewhere; a
+    // kind-incompatible RESOLVED tail name rejects the whole edge.
+    // The round-7 #4994754629 gate: the tail resolves through the
+    // IMPLEMENTS-CONTEXT consult (the kind gate skipped there) and
+    // the kind is checked HERE — a SAME-CU class tail would
+    // otherwise abstain at the rung's kind guard, read as the
+    // classpath shape, and be skipped (the probes30 P8 receipt).
+    // Unresolvable tail names (the classpath shape) stay unchecked
+    // — the registered #264 residual.
+    //
+    // FIX batch M9 (consolidated round, family E2 — bot 5045119987's
+    // cousin): the KIND check runs BEFORE the occurrence-name early
+    // return below. The Phase-C join-aware occurrence name no longer
+    // matches the back-edge name on the literal-$ shape — an
+    // occurrence declared `B$X` reads simple name "B$X" while the
+    // back edge spells `extends B` — so the pre-fix order returned
+    // not-cyclic (SHADOWED) before the kind gate could reject a
+    // javac-invalid `interface Base extends B` with a CLASS-valued
+    // B. Post-fix the kind gate rejects the whole edge first
+    // (fail-closed — UNPROVABLE); an INTERFACE-valued B stays
+    // kind-compatible and the name gate keeps its SHADOWED answer.
+    // The occurrence-identity resolution below stays name-gated
+    // AFTER this loop.
+    for (String name : names) {
+      TypeResolution tail = fullUniverseTypeFile(scanner, file,
+          resolved.declaredName(), name, inProgress, true);
+      if (tail.abstain() || tail.resolved() == null) {
+        continue;
+      }
+      if (!compatibleSuperclassKind(typeKind(resolved),
+          typeKind(tail.resolved()))) {
+        return true;
+      }
+    }
     // CodeRabbit round 11: the back edge is checked across EVERY
     // direct name — `interface Base extends Extra, Usage` is cyclic
     // for `interface Usage extends Base` (the r11-8 javac receipt:
@@ -4547,30 +4585,6 @@ final class WildcardBindingUniverse {
       return true;
     }
     int occurrenceStart = occurrenceChain.get(0).start();
-    // The fresh-eyes round's finding 2: the kind gate must validate
-    // EVERY resolved name on the back-edge clause, not only the
-    // occurrence-named one — `interface Base extends Usage, ClassX`
-    // is javac "interface expected here" even though the
-    // occurrence-named Usage resolves kind-compatibly elsewhere; a
-    // kind-incompatible RESOLVED tail name rejects the whole edge.
-    // The round-7 #4994754629 gate: the tail resolves through the
-    // IMPLEMENTS-CONTEXT consult (the kind gate skipped there) and
-    // the kind is checked HERE — a SAME-CU class tail would
-    // otherwise abstain at the rung's kind guard, read as the
-    // classpath shape, and be skipped (the probes30 P8 receipt).
-    // Unresolvable tail names (the classpath shape) stay unchecked
-    // — the registered #264 residual.
-    for (String name : names) {
-      TypeResolution tail = fullUniverseTypeFile(scanner, file,
-          resolved.declaredName(), name, inProgress, true);
-      if (tail.abstain() || tail.resolved() == null) {
-        continue;
-      }
-      if (!compatibleSuperclassKind(typeKind(resolved),
-          typeKind(tail.resolved()))) {
-        return true;
-      }
-    }
     return occurrenceBackEdgeResolvesToOccurrence(scanner, file,
         resolved, names, occurrenceSimpleName, occurrenceStart,
         inProgress);

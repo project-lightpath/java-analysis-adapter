@@ -422,6 +422,83 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * M1-F (FIX batch M9, family E1 — bot 5045119987): an anonymous-class
+   * method inside an enclosing method that HAS a mirror row. The
+   * mirror skips anonymous members (the nameless owner), so the
+   * textual row is their ONLY row — but the pre-fix merge's overlap
+   * test DROPPED it through the ENCLOSING member's mirror span (the
+   * span covers the anonymous body), violating the merge's own
+   * contract ("never loses a row the textual layer had"). Post-fix a
+   * row whose start sits inside a NESTED TYPE BODY of the mirror
+   * member is not covered by it. Controls (probe-receipted shapes):
+   * the {@code new Runnable() {} } statement match and the
+   * {@code foo(a, b);} call match — both inside the enclosing
+   * member's span but OUTSIDE every nested type body — STAY dropped
+   * (covered), and the plain sibling keeps its mirror row.
+   */
+  @Test
+  void m1fAnonymousMethodTextualRowSurvivesTheEnclosingMirrorRow()
+      throws IOException {
+    Path root = temp.resolve("m1f/src/main/java");
+    write(root, "demo/HostM1f.java", """
+        package demo;
+        public class HostM1f {
+          int a = 1;
+          int b = 2;
+          public Runnable supplier() {
+            return new Runnable() {
+              @Override
+              public void run() { }
+            };
+          }
+          public void statementHost() {
+            foo(a, b);
+          }
+          public void foo(int x, int y) { }
+          public int plain(int ok) { return ok; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1f");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1f").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the fixture compiles CLEAN — the dropped row was a "
+            + "merge defect, never an error-recovery artifact");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    SourceMetadataScannerState.MethodInfo run =
+        merged.stream().filter(row -> row.name().equals("run"))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "the anonymous method's TEXTUAL row must SURVIVE the "
+                    + "merge (its only row — the mirror skips anonymous "
+                    + "members); merged: " + merged));
+    assertEquals("", run.parameters(),
+        "the surviving run row is the textual degradation row");
+    assertTrue(merged.stream().noneMatch(row -> row.name().equals("Runnable")),
+        "the new-Runnable statement match stays COVERED (dropped) by the "
+            + "enclosing member's mirror row — statement matches never "
+            + "resurface; merged: " + merged);
+    List<SourceMetadataScannerState.MethodInfo> foos =
+        merged.stream().filter(row -> row.name().equals("foo")).toList();
+    assertEquals(1, foos.size(),
+        "exactly the REAL foo's mirror row survives — the foo(a, b) call "
+            + "match stays COVERED (dropped), the statement-match control; "
+            + "merged: " + merged);
+    assertEquals("int x, int y", foos.get(0).parameters(),
+        "the surviving foo row is the declaration's, never the call's "
+            + "(a, b) window; merged: " + merged);
+    assertEquals(5, merged.size(),
+        "supplier + run + statementHost + foo + plain — one row each; "
+            + "merged: " + merged);
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("plain")).count(),
+        "the plain sibling keeps its mirror row");
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */

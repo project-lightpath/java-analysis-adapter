@@ -112,7 +112,7 @@ final class MirrorMemberExtraction {
       return SourceMetadataScanner.methods(file);
     }
     return mergeWithTextual(
-        mirrorRows(mirror.get(), file), SourceMetadataScanner.methods(file));
+        mirrorRows(mirror.get(), file), file, SourceMetadataScanner.methods(file));
   }
 
   /** Slices one {@link MethodInfo} per usable mirror member, in source order. */
@@ -502,20 +502,74 @@ final class MirrorMemberExtraction {
    * the mirror's startOffset {@code <} its end).
    */
   private static List<MethodInfo> mergeWithTextual(
-      List<MethodInfo> mirrorRows, List<MethodInfo> textualRows) {
+      List<MethodInfo> mirrorRows, SourceFile file, List<MethodInfo> textualRows) {
     if (textualRows.isEmpty()) {
       return List.copyOf(mirrorRows);
     }
+    List<SourceMetadataScannerState.TypeInfo> nestedTypes =
+        SourceMetadataScanner.typeDeclarations(file);
+    List<SourceMetadataScannerState.AnonymousType> anonymousTypes =
+        SourceMetadataScannerFileExtracts.of(file).anonymousTypes();
     List<MethodInfo> result = new ArrayList<>(mirrorRows);
     for (MethodInfo row : textualRows) {
       boolean covered = mirrorRows.stream()
           .anyMatch(mirror -> row.start() + 1 < mirror.end()
-              && row.end() > mirror.start());
+              && row.end() > mirror.start()
+              // FIX batch M9 (consolidated round, family E1 — bot
+              // 5045119987): a mirror member's span covers every
+              // NESTED TYPE BODY declared inside it (anonymous bodies,
+              // local and member classes) — the mirror rows those
+              // bodies' own members SEPARATELY (anonymous members are
+              // skipped above; named nested types get their own rows).
+              // The pre-fix overlap test DROPPED a nested-type member's
+              // TEXTUAL row through the ENCLOSING member's mirror span:
+              // an anonymous-class method inside a mirror-rowed
+              // enclosing method lost its textual row entirely (the
+              // merge's own contract — "never loses a row the textual
+              // layer had" — violated; the m1f RED receipt). A row
+              // whose start sits inside a nested type body of the
+              // mirror member is NOT covered by it: it is either
+              // covered by its own mirror row (named nested types) or
+              // is itself a degradation row (anonymous members). A
+              // STATEMENT match inside the member body outside every
+              // nested type stays covered (the m1f control).
+              && !insideNestedTypeBody(row.start(), mirror,
+                  nestedTypes, anonymousTypes));
       if (!covered) {
         result.add(row);
       }
     }
     result.sort(Comparator.comparingInt(MethodInfo::start));
     return List.copyOf(result);
+  }
+
+  /**
+   * FIX batch M9 (family E1): whether {@code position} sits inside a
+   * type body NESTED WITHIN the mirror member's span — a named
+   * declaration (member or local class) from
+   * {@code typeDeclarations(file)}, or an anonymous body from
+   * {@code anonymousTypes()}. Inclusive start / EXCLUSIVE end: a row
+   * anchored at the nested type's own opening brace is inside; a row
+   * anchored at the nested type's CLOSING brace (the successor
+   * sibling member's anchor) is NOT — that row belongs to the
+   * successor, covered by its own mirror row.
+   */
+  private static boolean insideNestedTypeBody(
+      int position, MethodInfo mirror,
+      List<SourceMetadataScannerState.TypeInfo> nestedTypes,
+      List<SourceMetadataScannerState.AnonymousType> anonymousTypes) {
+    for (SourceMetadataScannerState.TypeInfo type : nestedTypes) {
+      if (type.start() >= mirror.start() && type.end() <= mirror.end()
+          && type.start() <= position && position < type.end()) {
+        return true;
+      }
+    }
+    for (SourceMetadataScannerState.AnonymousType anonymous : anonymousTypes) {
+      if (anonymous.start() >= mirror.start() && anonymous.end() <= mirror.end()
+          && anonymous.start() <= position && position < anonymous.end()) {
+        return true;
+      }
+    }
+    return false;
   }
 }

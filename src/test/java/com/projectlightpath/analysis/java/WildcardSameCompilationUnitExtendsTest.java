@@ -6559,4 +6559,173 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " is missed, and the verdict is SHADOWED — the FAIL-OPEN"
             + " the charter receipts)");
   }
+
+  /**
+   * FIX batch M9 (consolidated round, family E2 — bot 5045119987's
+   * cousin, the 3-shape fixture): the back-edge KIND check runs
+   * BEFORE the occurrence-name early return in
+   * {@code cyclicPairWithOccurrence}. The Phase-C join-aware
+   * occurrence name reads the DECLARATION ({@code B$X}), so a
+   * back-edge clause spelling {@code extends B} no longer name-matches
+   * it — the pre-fix order hit the name gate first and answered
+   * not-cyclic before the kind gate could reject a javac-invalid
+   * {@code interface Base extends B} with a CLASS-valued B ("interface
+   * expected here"). Pinned at the GUARD itself (the c5
+   * reflection precedent for private WBU statics; the VERDICT-level
+   * twin was probed and abstains earlier through the rung's own kind
+   * guard for unrelated reasons — the honest reachability caveat this
+   * pin carries): class-valued B ⇒ TRUE (fail-closed; pre-fix RED
+   * receipt: FALSE — the name gate fired first on the join-aware
+   * B$X ≠ B mismatch); interface-valued B ⇒ FALSE (kind-compatible,
+   * the name gate keeps its answer); the PLAIN-NAMED occurrence
+   * control (level {@code B}, matching the back edge) ⇒ TRUE under
+   * BOTH orders (the kind loop ran after the name match pre-fix).
+   */
+  @Test
+  void c8KindGatePrecedesTheOccurrenceNameEarlyReturn() throws Exception {
+    // The cell-39 shape (the fresh-eyes finding-2 fixture): the tail
+    // must resolve through the SINGLE-TYPE IMPORT arm — the one
+    // consult that still resolves on an error-typed CU (a same-CU or
+    // same-package B abstains at the rung's error-pairing guards
+    // before the kind loop can run; probed both ways).
+    Path sourceRoot = root("c8-kind-before-name-class-b");
+    write(sourceRoot, "imp/B.java",
+        "package imp;\n"
+            + "public class B {}\n");
+    write(sourceRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface B$X extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends B {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner = scanner("c8-kind-before-name-class-b",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Top"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.TRUE, guard.invoke(null, probeScanner,
+        file, "demo.Top$B$X", resolved, new java.util.HashSet<>()),
+        "a CLASS-valued B on interface Base's clause is javac-invalid —"
+            + " the kind gate rejects the edge BEFORE the occurrence-name"
+            + " early return (pre-fix RED receipt: FALSE)");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c8-kind-before-name-class-b", sourceRoot,
+            "demo.Top$B$X", "Path").verdict(),
+        "the WALK abstains over the error-typed edge (pre-fix RED"
+            + " receipt: SHADOWED — the member hit minted over the"
+            + " javac-invalid CU)");
+  }
+
+  /** The E2 interface-valued twin: kind-compatible, the name gate keeps its answer. */
+  @Test
+  void c8bInterfaceValuedBackEdgeKeepsNotCyclic() throws Exception {
+    Path sourceRoot = root("c8b-kind-before-name-interface-b");
+    write(sourceRoot, "imp/B.java",
+        "package imp;\n"
+            + "public interface B {}\n");
+    write(sourceRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface B$X extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends B {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner =
+        scanner("c8b-kind-before-name-interface-b", sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Top"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.FALSE, guard.invoke(null, probeScanner,
+        file, "demo.Top$B$X", resolved, new java.util.HashSet<>()),
+        "an INTERFACE-valued B is kind-COMPATIBLE — the kind gate passes"
+            + " and the name gate keeps its not-cyclic answer (the reorder"
+            + " narrows exactly the javac-invalid shape, never the legal"
+            + " one)");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("c8b-kind-before-name-interface-b", sourceRoot,
+            "demo.Top$B$X", "Path").verdict(),
+        "the LEGAL twin keeps its SHADOWED verdict (the inherited member"
+            + " hit stands — the reorder narrows exactly the javac-invalid"
+            + " shape)");
+  }
+
+  /** The E2 plain-named control: the matching name reached the kind loop pre-fix too. */
+  @Test
+  void c8cPlainNamedOccurrenceControlKeepsTrue() throws Exception {
+    Path sourceRoot = root("c8c-kind-before-name-plain-control");
+    write(sourceRoot, "demo/Usage.java", """
+        package demo;
+        public class B extends Base { }
+        interface Base extends B {
+          public @interface Path { String value() default ""; }
+        }
+        """);
+    SourceMetadataScanner probeScanner =
+        scanner("c8c-kind-before-name-plain-control", sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.B"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.TRUE, guard.invoke(null, probeScanner,
+        file, "demo.B", resolved, new java.util.HashSet<>()),
+        "the PLAIN-named occurrence (level demo.B) matches the back-edge"
+            + " name, so the kind loop ran AFTER the name match pre-fix"
+            + " and rejects the class-valued B under BOTH orders — the"
+            + " reorder changes nothing for the matching-name shape");
+  }
 }
