@@ -6194,7 +6194,14 @@ final class WildcardBindingUniverse {
       // unestablishable states keep the abstention
       // (fail-closed). A MISSING classfile is noneOf (the
       // sibling control cell) and never reaches here.
-      if (!binaryBackEdgeReadableFound(scanner, name)) {
+      // The round-23 T4 fold (5025386917 reply 5028685617): the
+      // carve-out is for a RESOLUTION-MISS abstention only — a
+      // TYPE-PARAMETER traced abstention (the tp guard's
+      // error-typed site) is NOT a miss, and the binary probe
+      // says nothing about it: the abstention stands.
+      if (scopedAbstentionTracesTypeParameter(file,
+          resolved.declaredName(), name)
+          || !binaryBackEdgeReadableFound(scanner, name)) {
         return true;
       }
     }
@@ -6220,15 +6227,19 @@ final class WildcardBindingUniverse {
       TypeResolution packageRelative =
           resolveDottedResolution(scanner, packageSpelling);
       if (packageRelative.abstain()
-          && !binaryBackEdgeReadableFound(scanner, packageSpelling)) {
+          && (scopedAbstentionTracesTypeParameter(file,
+              resolved.declaredName(), packageSpelling)
+              || !binaryBackEdgeReadableFound(scanner, packageSpelling))) {
         return true;
       }
       TypeResolution scopedRelative = fullUniverseTypeFile(scanner,
           file, resolved.declaredName(), packageSpelling,
           inProgress);
       if (scopedRelative.abstain()
-          && !binaryBackEdgeReadableFound(scanner,
-              packageSpelling)) {
+          && (scopedAbstentionTracesTypeParameter(file,
+              resolved.declaredName(), packageSpelling)
+              || !binaryBackEdgeReadableFound(scanner,
+                  packageSpelling))) {
         return true;
       }
       ResolvedType retryKindTarget = scopedRelative.resolved() != null
@@ -6277,6 +6288,46 @@ final class WildcardBindingUniverse {
     }
     return identityTarget.declarationStart()
         == occurrenceChain.get(0).start();
+  }
+
+  /**
+   * The round-23 T4 pre-guard (thread 5025386917 reply 5028685617):
+   * whether an abstaining back-edge consult's abstention TRACES to
+   * the TYPE-PARAMETER guard — the consult's HEAD spelling names
+   * the level's own type-parameter clause (probed r23t4-1/2: javac
+   * errors "cannot select from a type variable" on the qualified
+   * form and "unexpected type" on the simple form, the CR-2
+   * discipline the guard at the scoped consult receipts; the same
+   * {@link #spellingNamesLevelTypeParameter} predicate the guard
+   * uses). The binary-FOUND carve-out's contract is a
+   * RESOLUTION-MISS abstention — a source miss followed by a
+   * readable binary is provably not the occurrence; a
+   * TYPE-PARAMETER abstention is an error-typed site the binary
+   * probe says nothing about (the planted some/lib/Real.class
+   * beside a {@code class B<some> extends some.lib.Real} never
+   * un-errors the site), so the carve-out must not flip it and the
+   * abstention stands (fail-closed). The predicate's
+   * unestablishable-clause arm (a null clause set) retains
+   * likewise — an unprovable clause set is never a provable miss.
+   *
+   * <p>Fix-shape receipt: the reason-carrying alternative (a
+   * reason/cause field on {@code TypeResolution}) would touch all
+   * 60 {@code abstainOf()} call sites — a mid-review contract
+   * change per the PR-granularity doctrine — so it is receipted
+   * as a follow-up issue candidate; this pre-guard narrows the
+   * KNOWN hole (the tp guard) by mirroring its predicate at the
+   * carve-out sites. RESIDUAL: other scoped abstention reasons
+   * (enclosing-level tp interleaves beyond the level's own clause,
+   * duplicates, unreadable probes) keep the carve-out's existing
+   * binary-FOUND discipline.
+   */
+  private static boolean scopedAbstentionTracesTypeParameter(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    int firstDot = spelling.indexOf('.');
+    return spellingNamesLevelTypeParameter(file, level,
+        firstDot < 0 ? spelling : spelling.substring(0, firstDot));
   }
 
   private static boolean cyclicPairWithOccurrence(
