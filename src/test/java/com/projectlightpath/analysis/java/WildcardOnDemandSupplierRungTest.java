@@ -4275,4 +4275,107 @@ final class WildcardOnDemandSupplierRungTest {
             + " stays UNKNOWN on this arm while the direct arm"
             + " clears");
   }
+
+  /**
+   * R23-T3 (RED, thread 5043574304 — the bot's fixture): the
+   * inherited member through a LEGAL escaped extends keyword.
+   * {@code Child \u0065xtends Parent} — JLS 3.3 folds the escape
+   * before lexing, so this is LEGAL Java with NO header parse
+   * error; the kind consult's clause read was TEXTUAL
+   * (parseExtendsClause / topLevelKeywordIndex), the escape was
+   * invisible, the prefix read clause-less, and the consult
+   * answered NON_TYPE — the single-static import of the INHERITED
+   * member {@code p.Child.Path} fell through to the canonical
+   * jakarta wildcard (the fail-open direction). The facts-first
+   * arm (parsedFactsAt + parseErrorsInHeader + the kind-paired
+   * entries) must own the clause read; the textual read stays as
+   * the facts == null fallback. The inherited member binds
+   * (SHADOWED), never PROVEN_CANONICAL.
+   */
+  @Test
+  void escapedExtendsInheritedMemberBinds() throws IOException {
+    Path root = root("r23t3-escaped-inherited");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    // The test-source fold trap: the Java literal \\u0065xtends
+    // hands the FIXTURE \u0065xtends (one backslash) — a direct
+    // \u0065 spelling would fold in the TEST source itself.
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child \\u0065xtends Parent {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport static p.Child.Path;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("r23t3-escaped-inherited", root).verdict(),
+        "a legal escaped extends keyword is real to javac — the"
+            + " kind consult's facts-first clause read resolves"
+            + " Parent and the inherited member Path binds"
+            + " (SHADOWED, never the NON_TYPE fall-through to"
+            + " the canonical wildcard)");
+  }
+
+  /**
+   * R23-T3 (control): the same fixture with the PLAIN extends
+   * spelling — pins no behavior change from the facts-first
+   * migration (both arms read the clause; the verdict is
+   * identical).
+   */
+  @Test
+  void plainExtendsInheritedMemberBinds() throws IOException {
+    Path root = root("r23t3-plain-extends-control");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport static p.Child.Path;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("r23t3-plain-extends-control", root).verdict(),
+        "the plain-extends control — the inherited member binds"
+            + " identically on the textual and facts arms");
+  }
+
+  /**
+   * R23-T3 (RED, the parse-error retention arm — mirrors
+   * singleExtendsName's parseErrorsInHeader discipline): an
+   * escaped extends on an otherwise-error-typed header
+   * ({@code \u0065xtends other.Base<} — a javac PARSE error in
+   * the header window, invisible to the textual keyword scan).
+   * The kind consult must RETAIN (UNKNOWN), never a NON_TYPE
+   * clear over the error-typed header — a facts arm returning
+   * NON_TYPE over parseErrorsInHeader &gt; 0 would be a NEW
+   * fail-open (the thread's own warning).
+   */
+  @Test
+  void headerErrorRetainsNeverNonTypeClear() throws IOException {
+    Path root = root("r23t3-header-error-retains");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child \\u0065xtends other.Base< {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport static p.Child.Path;\n"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("r23t3-header-error-retains", root).verdict(),
+        "a header parse error retains the kind consult (UNKNOWN,"
+            + " the single-static import unproven) — never a"
+            + " NON_TYPE clear minting the canonical wildcard as"
+            + " PROVEN over the error-typed header");
+  }
 }
