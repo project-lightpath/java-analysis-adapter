@@ -168,11 +168,36 @@ re-reads the whole diff against the arbiter's 15-round receipt history).
 
 ### 4.2 TDD order
 
-RED: transplant the reference cells (k182b, k190, k203, k203u + the
-staticImportShadows harness, k346, k347, k351, k351d, k352, k353, k353u,
-k353c, k356, k357 — assertion-internal arms k352c, k357b/d ride their
-parent), each RED-confirmed (git stash push src/main for the pre-fix run;
-never commit a cell that passed at RED). GREEN: minimal hunks in
+**Rev 5 (2026-12-23, RED_01 receipts folded, commit 12861efc):** the
+reference cell list re-derived against ACTUAL main — the reference list was
+drafted against the #340 monolith and drifted:
+
+- **RED-committed (RED_01):** k182b, k190, k353u (+ the `scannerFor` helper,
+  ref :13222-13249, absent on main; the SECOND harness) + the
+  WsQualifiedAnnotationNameTest modification (the cell passes pre-fix BY
+  DESIGN — a keep-behavior pin; the 4-arg scanner calls land in GREEN
+  atomically with the signature change).
+- **DROPPED — S2a-covered (pass on main, verified):** k203, k203u (+ the
+  `staticImportShadows` harness — k203u is its only consumer; an unused
+  private harness breaks `make java-lint`), k346, k347, k352, k356 — S2a
+  already wired `arbitratedSimpleInjectAdmit`, the CR3 forward token scan,
+  and `wildcardAdmitsConstructorShape`. Transplanting pins-nothing.
+- **ADAPTED (RED_02):** k351, k351d, k353, k353c, k357 — on main their
+  positive-control arms fail for an out-of-scope reason (the nested owners
+  mint nothing: the `memberGatewayAllows` producer-evidence arm is S3a
+  #356's, PLAN-354 §4.1 hunk exclusion). PROBED (k351d, then reverted):
+  adding `@ApplicationScoped` to the nested owners makes the controls mint
+  and the cells fail on their INTENDED RED arms (the QCR shadow consults).
+  The adaptation is fixture-level only — the QCR consults under test are
+  annotation-resolution questions, independent of the bean-defining mode
+  the reference fixtures deliberately omitted (the ArC non-strict-mode
+  channel). WITHOUT the adaptation these cells' QCR hunks would have NO
+  discriminating cells in this PR (pins-nothing production code) — the
+  worse defect. Deferring them to #356 was rejected: the QCR transplant is
+  THIS slice's scope of record.
+
+Each RED-confirmed (git stash push src/main for the pre-fix run; never
+commit a cell that passed at RED). GREEN: minimal hunks in
 compile-dependency order (QCR → TextLayer12 → ASW → FrameworkBeanScanning →
 BFM → gate). REFACTOR: only if PMD forces placement; receipt in the commit
 message. EVIDENCE: gates + receipts.
