@@ -23146,6 +23146,85 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K433 (round 17, thread 5039303692): a COMPACT unit's member
+   * interface implemented by the unit's own member class (same-CU
+   * scope, JLS 6.4.1 — the k410 mechanism on the CONSUMING side):
+   * the member {@code Markers} passes the top-level test (the
+   * implicit class has no TypeInfo), and the helper's spelling
+   * arithmetic fabricated {@code Markers} while the member check
+   * compares the RENDERED owner {@code Compact$Markers$Inject} —
+   * never equal, the foreign member annotation never vetoed. Fix:
+   * the helper returns the {@code typeContaining} RENDERING. The
+   * pin is at the RESOLUTION seam (the k410 precedent): the e2e
+   * mint does not process compact-unit member-class fields today
+   * (the #165 gap — probed: the member-free namesake control mints
+   * 0 facts), so the bot's end-to-end mint claim does not
+   * reproduce; the fabricated identity is still the defect the
+   * consult consumes. RECEIPT: the DOTTED compact shape
+   * ({@code implements Outer.Markers} with Outer an implicit-class
+   * member) is legal but unresolved — the P16 empty-joins contract
+   * keeps the root {@code $} unconverted; rides the S2b mirror-
+   * primary scope consult (#354).
+   */
+  @Test
+  void k433CompactUnitMemberInterfaceResolvesByRendering() throws IOException {
+    Path root = quarkusRoot("quarkus-k433/src/main/java");
+    write(root, "Compact.java", """
+        import jakarta.inject.*;
+
+        void main() { }
+
+        interface Markers433 {
+          @interface Inject { }
+        }
+        class Host433 implements Markers433 {
+          \u0040Inject
+          Widget433 injected;
+        }
+        """);
+    write(root, "Widget433.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget433 { }
+        """);
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId("quarkus-k433")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile compact =
+        scanner.sourceFile("Compact").orElseThrow();
+    assertEquals(java.util.Optional.of("Compact$Markers433"),
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, compact, "Markers433"),
+        "the compact unit's member interface resolves by its RENDERED "
+            + "identity (the implicit class owns it: <File>$<Member>), "
+            + "not the fabricated package-qualified spelling");
+    assertTrue(MintArbitrationHolders.inheritedMemberDeclarationBinds(
+            scanner, compact, compact, "Compact$Markers433", "Inject"),
+        "the rendered identity feeds the member check — the member "
+            + "annotation type binds and vetoes the wildcard");
+    assertEquals(java.util.Optional.empty(),
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, compact, "Widget433"),
+        "control: a type NOT in the unit resolves empty (no "
+            + "fabrication beyond the unit)");
+  }
+
+  /**
    * K425 (CodeRabbit round 16, thread 5033862028): a missing
    * semicolon between two imports on one line —
    * {@code import static x.Outer.Inject import java.util.List;} —

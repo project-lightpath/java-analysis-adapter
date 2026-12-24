@@ -217,7 +217,8 @@ final class MintArbitrationInterfaces {
           scanner, requestingFile, holderFile, enclosing.orElseThrow(), simpleName);
     }
     java.util.Optional<String> sameUnit =
-        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(holderFile, spelling);
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            scanner, holderFile, spelling);
     if (sameUnit.isPresent()) {
       String unitTypeName = sameUnit.orElseThrow();
       return MintArbitrationHolders.inheritedMemberDeclarationBinds(

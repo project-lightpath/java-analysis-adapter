@@ -23,10 +23,34 @@ final class MintArbitrationSameUnit {
    * simple spelling (CodeRabbit round 7, thread 5009133079): any
    * position in the file — the SECONDARY top-level interface the
    * delegated resolver's primary-name arms cannot see. Top-level is
-   * {@code enclosingType == null}; the qualified name is the package
-   * plus the simple name.
+   * {@code enclosingType == null}; the returned identity is the
+   * {@code typeContaining} RENDERING, not the spelling arithmetic
+   * (round 17, thread 5039303692): in a COMPACT unit the implicit
+   * class owns every member, so a member interface passes the
+   * top-level test (the implicit class has no TypeInfo — the k410
+   * mechanism) while rendering {@code <File>$<Member>} — the former
+   * {@code packageName + "." + spelling} fabricated an identity the
+   * member check could never match, so the foreign member annotation
+   * never vetoed (a false ADMIT on javaRelease=25 input). The
+   * rendering is byte-identical to the arithmetic for ordinary units.
+   * REACHABILITY receipt (k433, probed): the e2e mint does not
+   * process compact-unit member-class fields today (the #165 gap),
+   * so the fabricated identity's consumer is the CONSULT seam
+   * (k433 pins it directly, the k410 precedent) — the fix is
+   * correct for any future mint-level consumer regardless.
+   * RESIDUAL, receipted (round 17): the DOTTED lookup
+   * ({@code implements Outer.Markers} where {@code Outer} is an
+   * implicit-class member) is legal Java but falls through every
+   * arm of {@link #sameCompilationUnitNestedName} — the implicit
+   * branch records EMPTY joins (P16: the implicit name is not
+   * source-referenceable), so the root {@code $} never converts and
+   * the walk's holder level has no declaration entry. Fixed by the
+   * S2b mirror-primary scope consult (#354, javac resolves the
+   * implicit-class scope natively); receipted here, not extended —
+   * the walk is the S2b deferral's degradation layer.
    */
   static java.util.Optional<String> sameCompilationUnitTopLevelName(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile holderFile, String spelling) {
     if (spelling.indexOf('.') >= 0) {
       // A qualified spelling targets another compilation unit.
@@ -37,9 +61,7 @@ final class MintArbitrationSameUnit {
       if (spelling.equals(type.name())
           && SourceMetadataScanner.enclosingType(holderFile, type) == null) {
         return java.util.Optional.of(
-            holderFile.packageName().isBlank()
-                ? spelling
-                : holderFile.packageName() + "." + spelling);
+            scanner.typeContaining(holderFile, type.start()));
       }
     }
     return java.util.Optional.empty();
