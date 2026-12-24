@@ -614,6 +614,52 @@ receipt + F2/F3/F4 fixes); `@coderabbitai full review`.
 | $-free P3 sibling (delta review finding 2) | the original k422 residual shape | k430 | green (1: the owner-side-skip admit, no fall-through — matching the k422 P3 receipt at the $-free level) |
 | duplicate-rendering collapse in dottedByLevel (delta review finding 3) | last-wins map + last-wins expectedRendering | plan receipt | receipted: the same illegal-duplicate class as the top-level arm's receipt (MintArbitrationSameUnit :89-93) — order-independent verdicts, last-wins byte-identical to the pre-k427 loop |
 
+## Revision 13 (2026-12-23) — the OCR round-18 gate pass (18 findings)
+
+The ocr-gate-loop pass over ec4ddca..e673ea64 (85 files, the new
+upstream-input-audits rule live in ~/.opencodereview/rule.json).
+Classification per the skill:
+
+**Fixed (in-diff):**
+- **JFF stranded javadoc** (low/doc): the InjectionSiteContext
+  refactor left injectionQualifiers's method javadoc orphaned above
+  the record's — the record moves ABOVE the method javadoc so the
+  contract binds to the method.
+- **k401 fixture roundabout** (low/maint): the
+  `.replace(" as AScoped;", "")` construction replaced by the plain
+  import line (the OCR's exact ask).
+- **WBU headerAtDeclaration stacked javadoc** (low/maint): the two
+  blocks merged (the T-5 visibility block absorbs the round-4
+  positional-identity block).
+
+**Refuted by probe (in-diff):**
+- **TL14 isTopLevelIn vs TL17 typeContaining divergence** (medium/
+  bug): the claimed fabricated same-package resolution for a local
+  class in an ANONYMOUS body does not reproduce —
+  `resolveReferenceType("Markers434")` returns EMPTY and
+  `samePackageTypeCandidates` returns [] on the exact shape
+  (probed, scratch deleted); the resolver's other filters (the
+  local-class rendering, the compact skip) decline it. The
+  TEXTUAL divergence between the two top-level predicates is real
+  but has no reachable manifestation through the widened arm.
+
+**Re-derived receipts (standing):**
+- TL17's dropped `.distinct()` — the k415 family standard
+  (duplicates decline fail-closed; the pre-#340 resolvable-on-
+  duplicate behavior was the defect k415 fixed).
+- WBU switchGroupScopeEnd per-call masking + typeKindOfDeclaration
+  triple-call (perf) — the #264-lane receipts.
+- PermitsTypeDeclarations `\U` fold edge — the #368 permits lane.
+- The `'"'"'` paste artifacts (GenericQualifierMatcher,
+  GenericMatcherLaneTest h40k/h40l) — receipted in the cross-slice
+  report (PR comment 7974780631, the LOW x6 list).
+
+**Out-of-diff, routed to the owner (cross-slice):**
+- PermitsAstIndex NOPOS guard + MemSource URI-unsafe names (medium,
+  the #368 lane); the PermitsAstIndexTest pins-nothing escape cell
+  (medium/test, #368 lane); CaptureMain --output= validation, the
+  MiniFactory/SpringApplication stub items (the #308 lane).
+
 ## Revision 12 (2026-12-23) — the round-17 confirming-pass findings (4 threads, all Minor)
 
 The bot's pass on ad0886cf resolved all four round-16 threads (the

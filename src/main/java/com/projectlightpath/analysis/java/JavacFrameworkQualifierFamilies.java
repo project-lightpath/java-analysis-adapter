@@ -174,6 +174,17 @@ final class JavacFrameworkQualifierFamilies {
   }
 
   /**
+   * The enrichment's site context (round 17, the PMD-forced
+   * extraction): the scanner/owner/file triple the owner-aware
+   * canonical Resource consult needs. Behavior-identical
+   * parameter bundling — receipted per the AGENTS placement rule.
+   */
+  record InjectionSiteContext(
+      SourceMetadataScanner scanner,
+      String owner,
+      SourceMetadataScannerState.SourceFile file) {}
+
+  /**
    * Qualifier table plus the injection enrichment derivations. The
    * {@code wildcardResourceAdmit} flag (#340 CR1, thread 4980952563;
    * recomputed independently #340 CR3, thread 4981861813; lands with
@@ -203,17 +214,6 @@ final class JavacFrameworkQualifierFamilies {
    * the mint sites (InjectionMemberScanning); both pass the lazy
    * supplier.
    */
-  /**
-   * The enrichment's site context (round 17, the PMD-forced
-   * extraction): the scanner/owner/file triple the owner-aware
-   * canonical Resource consult needs. Behavior-identical
-   * parameter bundling — receipted per the AGENTS placement rule.
-   */
-  record InjectionSiteContext(
-      SourceMetadataScanner scanner,
-      String owner,
-      SourceMetadataScannerState.SourceFile file) {}
-
   static Optional<List<String>> injectionQualifiers(
       InjectionSiteContext site,
       String block,

@@ -21461,10 +21461,9 @@ final class FrameworkEntrypointFactsTest {
     write(root, "demo/Widget401.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.enterprise.context.ApplicationScoped as AScoped;
         \u0040ApplicationScoped
         public class Widget401 { }
-        """.replace(" as AScoped;", ""));
+        """);
     write(root, "foreign/Marker401.java", """
         package foreign;
         public interface Marker401 {
