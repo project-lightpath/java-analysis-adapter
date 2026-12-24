@@ -285,10 +285,15 @@ final class MirrorMemberExtraction {
    * spelling stopped the skip at the space and the caller's name scan
    * matched a token INSIDE the annotation — a fabricated-parameters
    * mirror row (the m1c RED receipt: both spaced spellings sliced
-   * {@code "tag"} into the parameters window). This view
-   * (literalMaskedSource) carries the annotation arguments INTACT —
-   * the TextLayer07 argument masker is NOT in the slicer's path — so
-   * the skip's own tolerance is load-bearing on CLEAN files, never an
+   * the argument interior into the parameters window). This view
+   * (literalMaskedSource = maskStringLiterals(stripComments(raw)),
+   * SourceMetadataScannerFileExtracts:94) does NOT run the TextLayer07
+   * argument masker — the annotation's syntactic shape (the argument
+   * group's parens and identifier tokens) survives intact — but STRING
+   * LITERAL INTERIORS are blanked by the literal masker
+   * (JavaSourceText.LiteralMasker:448-465), so quoted argument content
+   * reads as spaces. Either way the skip's own tolerance is
+   * load-bearing on CLEAN files, never an
    * error-recovery artifact alone. The dot-join loop needs no {0,64}
    * bound: it is a linear scan (the masker's bound exists to cap
    * java.util.regex recursion, which this loop cannot do).
