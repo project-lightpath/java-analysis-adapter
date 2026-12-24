@@ -13219,6 +13219,33 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
+  /**
+   * The Phase-D consult cells' scanner: the analyze()-shaped quarkus
+   * context (release 21, the {@code analyze} helper's shape) with NO
+   * scan run — the consult cells assert at the resolution seam (the
+   * k433 precedent), and the GREEN consult builds its own javac pass.
+   */
+  private SourceMetadataScanner scannerFor(Path root, String fixtureId) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId(fixtureId)
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    return new SourceMetadataScanner(builder.build());
+  }
+
   private SemanticCallFacts analyze(
       AnalysisContext.Framework framework,
       Path sourceRoot,
@@ -23082,6 +23109,282 @@ final class FrameworkEntrypointFactsTest {
             scanner, compact, "Widget433"),
         "control: a type NOT in the unit resolves empty (no "
             + "fabrication beyond the unit)");
+  }
+
+  /**
+   * The Phase-D consult cells' holder-position helper: the declaration
+   * whose {@code typeContaining} RENDERING equals the holder rendering
+   * (the walk's caller passes that rendering throughout the family;
+   * the consult takes the position). Duplicate renderings are the
+   * duplicate-policy illegal-input class — the FIRST declaration wins
+   * here, same as the walk's {@code dottedByLevel} first-write.
+   */
+  private static long holderStart(SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String rendering) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (rendering.equals(scanner.typeContaining(file, type.start()))) {
+        return type.start();
+      }
+    }
+    throw new IllegalStateException("no declaration renders " + rendering);
+  }
+
+  /**
+   * D1 (PLAN-354 §5.3 Phase D, cell d1; provenance: the PLAN-370-CR14
+   * T4 receipt — planned as k434 in CR14:841 but never landed in any
+   * tree (round-2 finding 8), built FRESH here; k433 is the landed
+   * SIMPLE twin): the COMPACT-UNIT DOTTED shape —
+   * {@code implements Outer.Markers} where {@code Outer} is an
+   * implicit-class member (javaRelease=25). Legal Java (javac-probed
+   * D1: the implicit class owns its members; the binding's binary
+   * rendering is {@code Compact$Outer$Markers}) but the textual walk
+   * falls through every arm (P16 empty-joins: the implicit name is
+   * not source-referenceable, so the root {@code $} never converts —
+   * the k433-javadoc residual), and the owner-side consult SKIPS on
+   * the unresolved spelling — a false ADMIT (the T4/k429 receipt
+   * class). The mirror-primary scope consult resolves it natively →
+   * the rendering feeds the member check and the member
+   * {@code @interface Inject} vetoes the wildcard — DECLINE.
+   * RED today: the consult stub answers empty (the walk's world).
+   * Controls: a spelling the holder does not implement answers empty;
+   * the rendering feeds {@code inheritedMemberDeclarationBinds} (the
+   * member annotation binds — the veto chain, the k433 precedent).
+   */
+  @Test
+  void d1CompactUnitDottedNestedNameResolvesViaTheMirrorScopeConsult()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k434compact-dotted/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "Widget434.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434 { }
+        """);
+    write(root, "Compact.java", """
+        import jakarta.inject.*;
+
+        void main() { }
+
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Host implements Outer.Markers {
+          \u0040Inject
+          Widget434 injected;
+        }
+        """);
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId("quarkus-k434compact-dotted")
+        .javaRelease(25)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile compact =
+        scanner.sourceFile("Compact").orElseThrow();
+    long hostStart = holderStart(scanner, compact, "Compact$Host");
+    assertEquals(java.util.Optional.of("Compact$Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, compact, hostStart, "Outer.Markers"),
+        "the compact unit's dotted spelling resolves natively to the "
+            + "implicit class's member rendering — the P16 residual "
+            + "closes via the mirror-primary scope consult");
+    assertEquals(java.util.Optional.empty(),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, compact, hostStart, "Nope.Absent"),
+        "control: a spelling the holder does not implement binds "
+            + "nothing at the position");
+    assertTrue(MintArbitrationHolders.inheritedMemberDeclarationBinds(
+            scanner, compact, compact, "Compact$Outer$Markers", "Inject"),
+        "the rendered identity feeds the member check — the member "
+            + "annotation type binds and vetoes the wildcard (the "
+            + "veto chain, the k433 precedent)");
+  }
+
+  /**
+   * D3 (PLAN-354 §5.3, cell d3 — the k412/k427 top-level arms of the
+   * d3-d5 regression battery): the consult's answers on shapes the
+   * walk answers today, pinning that the mirror-primary path yields
+   * the IDENTICAL rendering (a divergence is a finding, not an
+   * expectation change — never commit a divergent expectation).
+   * k412: the same-unit DOTTED spelling resolves to
+   * {@code demo.Outer$Markers}. k427: the literal-{@code $} decoy
+   * ({@code interface Outer$Markers} inside {@code Container}) renders
+   * the same RAW string the walk once cross-wired — javac never sees
+   * it (no in-scope {@code Outer} at the holder), the dotted spelling
+   * resolves the true TOP-LEVEL {@code demo.Outer$Markers}. RED today:
+   * the consult stub answers empty.
+   */
+  @Test
+  void d3TopLevelDottedBatteryAnswersMatchTheWalk() throws IOException {
+    Path root = quarkusRoot("quarkus-k434battery-toplevel/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434b { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Container {
+          interface Outer$Markers { }
+          \u0040ApplicationScoped
+          static class Host implements Outer.Markers {
+            \u0040Inject Widget434b widget;
+          }
+        }
+        \u0040ApplicationScoped
+        class Host412 implements Outer.Markers {
+          \u0040Inject Widget434b widget412;
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-toplevel");
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Host412"),
+            "Outer.Markers"),
+        "k412: the same-unit dotted spelling resolves to the nested "
+            + "declaration identity — byte-identical to the walk");
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Container$Host"),
+            "Outer.Markers"),
+        "k427: the literal-$ decoy never enters javac's resolution — "
+            + "the top-level Outer.Markers wins, byte-identical to the "
+            + "walk's post-k427 answer");
+  }
+
+  /**
+   * D4 (PLAN-354 §5.3, cell d4 — the k422 arm of the d3-d5 regression
+   * battery): the ENCLOSING-SCOPE shape — a nested holder whose
+   * in-scope member {@code Outer.Markers} (declaring the member
+   * {@code @interface Inject}) shadows the member-free TOP-LEVEL
+   * namesake (JLS 6.3/6.4.1, javac-probed D1). The consult must answer
+   * {@code demo.Container$Outer$Markers} — byte-identical to the
+   * walk's k422 answer. Controls: the top-level holder resolves the
+   * top-level namesake. RED today: the consult stub answers empty.
+   */
+  @Test
+  void d4EnclosingScopeBatteryAnswerMatchesTheWalk() throws IOException {
+    Path root = quarkusRoot("quarkus-k434battery-enclosing/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434c { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        class Container {
+          static class Outer {
+            interface Markers {
+              @interface Inject { }
+            }
+          }
+          \u0040ApplicationScoped
+          static class Host implements Outer.Markers {
+            \u0040Inject Widget434c widget;
+          }
+        }
+        \u0040ApplicationScoped
+        class Host422b implements Outer.Markers {
+          \u0040Inject Widget434c control;
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-enclosing");
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    assertEquals(java.util.Optional.of("demo.Container$Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Container$Host"),
+            "Outer.Markers"),
+        "k422: the in-scope Container.Outer.Markers shadows the "
+            + "top-level namesake — byte-identical to the walk");
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Host422b"),
+            "Outer.Markers"),
+        "control: the top-level holder resolves the member-free "
+            + "top-level namesake — the k412 shape");
+  }
+
+  /**
+   * D5 (PLAN-354 §5.3, cell d5 — the k428 arm of the d3-d5 regression
+   * battery): the NESTED-HOLDER OWN-MEMBER shape — the holder's own
+   * {@code $}-bearing level declares the dotted spelling's qualifier
+   * and full rendering ({@code demo.Container$Outer$Markers}, the
+   * member {@code @interface Inject} inside). The consult must answer
+   * it — byte-identical to the walk's post-k428 answer. RED today: the
+   * consult stub answers empty.
+   */
+  @Test
+  void d5NestedHolderOwnMemberBatteryAnswerMatchesTheWalk() throws IOException {
+    Path root = quarkusRoot("quarkus-k434battery-ownmember/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget434d { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers { }
+        }
+        class Container {
+          static class Outer {
+            interface Markers {
+              @interface Inject { }
+            }
+          }
+          \u0040ApplicationScoped
+          static class H implements Outer.Markers {
+            \u0040Inject Widget434d widget;
+          }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-k434battery-ownmember");
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    assertEquals(java.util.Optional.of("demo.Container$Outer$Markers"),
+        JavacScopeConsult.mirrorNestedNameBindingAt(
+            scanner, all, holderStart(scanner, all, "demo.Container$H"),
+            "Outer.Markers"),
+        "k428: the holder's own member resolves at the $-bearing "
+            + "level — byte-identical to the walk");
   }
 
   /**

@@ -518,4 +518,136 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         "control: the plain-named genuine method keeps its textual"
             + " wildcard admit; facts: " + injections);
   }
+
+  /**
+   * D2 (PLAN-354 §5.3 Phase D, cell d2 — the degradation contract):
+   * the COMPACT-UNIT DOTTED shape under FLAG-OFF — the walk is today's
+   * only path and stays the DEGRADATION layer after the Phase-D GREEN,
+   * so its answer must hold byte-identically. P16 (k433's residual,
+   * probed D1: the binding is legal Java — the implicit class owns its
+   * members, binary rendering {@code Compact$Outer$Markers}): the
+   * implicit name is not source-referenceable, so the unit records
+   * EMPTY joins, the root {@code $} never converts, and the holder
+   * level has no declaration entry — the walk returns EMPTY; the
+   * mirror-primary consult's answer is pinned flag-on (cell d1).
+   * Controls: the walk still resolves the ORDINARY dotted shape
+   * ({@code demo.Outer$Markers}, the k412 answer — degradation
+   * preserved) and the compact SIMPLE shape resolves by rendering
+   * ({@code Compact$Markers434}, the k433 mechanism). Keep-behavior
+   * PIN: expected PASS pre- and post-fix (the d1 fixture is built
+   * fresh per the plan's provenance receipt).
+   */
+  @Test
+  void d2CompactUnitDottedShapeWalkStaysEmptyFlagOff() throws IOException {
+    // The compact dotted fixture (the d1 twin, flag-off).
+    Path compactRoot = temp.resolve("quarkus-d2compact/src/main/java");
+    writeJakartaStubs(compactRoot);
+    write(compactRoot, "Widget434.java", """
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget434 { }
+        """);
+    write(compactRoot, "Compact.java", """
+        import jakarta.inject.*;
+
+        void main() { }
+
+        interface Markers434 { }
+
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        class Host implements Outer.Markers {
+          \u0040Inject
+          Widget434 injected;
+        }
+        """);
+    SourceMetadataScanner compactScanner = new SourceMetadataScanner(
+        AnalysisContext.builder()
+            .framework(AnalysisContext.Framework.QUARKUS)
+            .frameworkVersion("3.40.1")
+            .id("quarkus-production")
+            .fixtureId("quarkus-d2compact")
+            .javaRelease(25)
+            .repositoryRoot(temp)
+            .applicationClasses(temp.resolve("classes"))
+            .selectedProfile("production")
+            .analysisScope(AnalysisContext.Scope.PRODUCTION)
+            .sourceRoot("src/main/java", compactRoot,
+                AnalysisContext.Scope.PRODUCTION, true)
+            .dependencyClasspathRequired(false)
+            .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+                "quarkus-cdi-annotations", "source_annotations",
+                AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+            .provenance(AnalysisContext.Provenance.forTesting())
+            .build());
+    SourceMetadataScannerState.SourceFile compact =
+        compactScanner.sourceFile("Compact").orElseThrow();
+    assertEquals(java.util.Optional.empty(),
+        MintArbitrationSameUnit.sameCompilationUnitNestedName(
+            compactScanner, compact, "Compact$Host", "Outer.Markers"),
+        "P16: the compact unit's implicit name is not "
+            + "source-referenceable — EMPTY joins, no declaration "
+            + "entry at the holder level — the walk returns EMPTY "
+            + "(the degradation-layer contract; the mirror-primary "
+            + "answer is pinned flag-on in d1)");
+    assertEquals(java.util.Optional.of("Compact$Markers434"),
+        MintArbitrationSameUnit.sameCompilationUnitTopLevelName(
+            compactScanner, compact, "Markers434"),
+        "control: the compact SIMPLE shape resolves by rendering (the "
+            + "k433 mechanism) — the residual is DOTTED-only");
+    // The ordinary dotted control (the k412 answer, degradation
+    // preserved).
+    Path root = temp.resolve("quarkus-d2ordinary/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget434e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget434e { }
+        """);
+    write(root, "demo/All.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Outer {
+          interface Markers {
+            @interface Inject { }
+          }
+        }
+        \u0040ApplicationScoped
+        class Host412 implements Outer.Markers {
+          \u0040Inject Widget434e widget;
+        }
+        """);
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        AnalysisContext.builder()
+            .framework(AnalysisContext.Framework.QUARKUS)
+            .frameworkVersion("3.40.1")
+            .id("quarkus-production")
+            .fixtureId("quarkus-d2ordinary")
+            .javaRelease(21)
+            .repositoryRoot(temp)
+            .applicationClasses(temp.resolve("classes"))
+            .selectedProfile("production")
+            .analysisScope(AnalysisContext.Scope.PRODUCTION)
+            .sourceRoot("src/main/java", root,
+                AnalysisContext.Scope.PRODUCTION, true)
+            .dependencyClasspathRequired(false)
+            .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+                "quarkus-cdi-annotations", "source_annotations",
+                AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+            .provenance(AnalysisContext.Provenance.forTesting())
+            .build());
+    SourceMetadataScannerState.SourceFile all =
+        scanner.sourceFile("demo.Outer").orElseThrow();
+    assertEquals(java.util.Optional.of("demo.Outer$Markers"),
+        MintArbitrationSameUnit.sameCompilationUnitNestedName(
+            scanner, all, "demo.Host412", "Outer.Markers"),
+        "control: the ORDINARY dotted shape still resolves via the "
+            + "walk flag-off (the k412 answer — degradation "
+            + "preserved)");
+  }
 }
