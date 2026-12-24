@@ -42,6 +42,18 @@ import java.util.Optional;
  * untouched: the rows are
  * {@link SourceMetadataScannerState.MethodInfo}-shaped.
  *
+ * <p>FIX batch M9 (the consolidated round, family A): the name
+ * search is HEADER-BOUNDED (never the member body — a body call
+ * spelling the decoded mirror name can no longer be selected as the
+ * declaration site), and the annotation skip is ESCAPE-TOLERANT (a
+ * backslash-u-hex qualifier spelling is consumed as name characters,
+ * so an escaped annotation never exposes its argument tokens to the
+ * name scan). An ESCAPED declaration token never matches the decoded
+ * name in the header: such members lose their mirror row (the
+ * decline direction — the textual table has no row for the escaped
+ * spelling either, so the merged table keeps the pre-Phase-C textual
+ * answer for them; the m1d/m1e RED receipts).
+ *
  * <p>Gates (compiled-state, the Phase-B accessor): the mirror table
  * drives when the mirror is usable AND the file is
  * {@code COMPILED_CLEAN} or {@code COMPILED_ERRORS} — a
@@ -202,7 +214,22 @@ final class MirrorMemberExtraction {
       int startOffset,
       int endOffset) {
     int start = textualAnchor(masked, startOffset);
-    int nameStart = declarationNameStart(masked, startOffset, endOffset, member.name());
+    // search is bounded to the member HEADER — the span up to the
+    // first body `{` (annotation argument groups skipped whole) — so
+    // a BODY call spelling the mirror name can never be selected as
+    // the declaration site. The mirror's member name is the JLS 3.3
+    // DECODED spelling; an ESCAPED declaration token (`g\u0065t`)
+    // never matches the decoded name in the header (the escape-tolerant
+    // skip below keeps an escaped ANNOTATION from exposing its
+    // argument tokens), so such members fail the header search, the
+    // row is dropped, and the merge restores any textual row — the
+    // decline direction. Pre-fix, the unbounded scan fell through to
+    // the body and sliced a CALL's argument list into the parameters
+    // window (a fabricated-parameter mint window on CLEAN files — the
+    // primary bug class; the m1d RED receipt).
+    int headerEnd = headerEnd(masked, startOffset, endOffset);
+    int nameStart =
+        declarationNameStart(masked, startOffset, headerEnd, member.name());
     if (nameStart < 0) {
       return null;
     }
@@ -233,6 +260,9 @@ final class MirrorMemberExtraction {
    * followed by the parameter-list {@code (} — skipping annotation
    * occurrences (a qualified or argument-carrying annotation is
    * consumed whole, so an argument spelling "name(" never matches).
+   * FIX batch M9 (family A1): the search window ends at the member
+   * HEADER's end (the caller-computed {@code end}), never the member
+   * span — see {@link #headerEnd}.
    */
   private static int declarationNameStart(
       String masked, int start, int end, String name) {
@@ -297,6 +327,32 @@ final class MirrorMemberExtraction {
    * error-recovery artifact alone. The dot-join loop needs no {0,64}
    * bound: it is a linear scan (the masker's bound exists to cap
    * java.util.regex recursion, which this loop cannot do).
+   *
+   * <p>FIX batch M9 (family A2): the name loop consumes ONLY
+   * identifier characters — never the dot. The pre-fix loop consumed
+   * the dot WITH the component, so the ws-dot-ws join below never ran
+   * for the {@code demo. make} spelling (dot adjacent, space after):
+   * the loop stopped at the space, the join branch saw {@code m} and
+   * not {@code .}, and the skip ended BEFORE the arguments — the
+   * caller's name scan then matched the annotation's own
+   * {@code make(} token (the m1c {@code @ demo. make} RED receipt).
+   * Every dot is now handled by the join branch alone (ws-dot-ws
+   * tolerant by construction).
+   *
+   * <p>FIX batch M9 (family A1): the name loop also consumes JLS 3.3
+   * escape GROUPS ({@code \u0049}-shaped backslash-u-hex runs) as name
+   * characters — the mirror's decoded member names make escaped
+   * QUALIFIER spellings ({@code @ dem\u006f.make("tag")}) real on
+   * CLEAN files, and the pre-fix skip stopped at the backslash, left
+   * the annotation's argument tokens exposed, and the caller's name
+   * scan matched the annotation's {@code make(} (the m1e RED
+   * receipt). The simplified group test (backslash + u-run + hex-run,
+   * no adjacent-backslash parity) OVER-joins only for the
+   * even-backslash spelling — an {@code a\\u0062} name is two tokens
+   * to javac — and over-joining keeps the SKIP going, which is
+   * decline-safe: the skip's job is to reach the annotation's
+   * argument group, and an over-joined name cannot skip past a paren
+   * that is not there.
    */
   private static int skipAnnotation(String masked, int atSign, int end) {
     int index = skipWhitespace(masked, atSign + 1, end);
@@ -305,8 +361,8 @@ final class MirrorMemberExtraction {
     }
     while (true) {
       while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
-          || masked.charAt(index) == '.')) {
-        index++;
+          || isEscapeGroupAt(masked, index, end))) {
+        index += escapeGroupLength(masked, index, end);
       }
       int next = skipWhitespace(masked, index, end);
       if (next < 0 || next >= end || masked.charAt(next) != '.') {
@@ -329,6 +385,79 @@ final class MirrorMemberExtraction {
       return closeParen(masked, index, end);
     }
     return index;
+  }
+
+  /**
+   * FIX batch M9 (family A1): whether an eligible JLS 3.3 escape
+   * group starts at {@code index} — a backslash followed by one or
+   * more {@code u} characters (any trailing hex run, including empty,
+   * keeps the group eligible — the MintArbitrationImportGuards
+   * detector's own boundary receipt). The simplified adjacency test
+   * is receipted on the skip's javadoc: it over-joins only the
+   * even-backslash spelling, which is decline-safe for a SKIP.
+   */
+  private static boolean isEscapeGroupAt(String masked, int index, int end) {
+    if (index >= end - 1 || masked.charAt(index) != '\\'
+        || masked.charAt(index + 1) != 'u') {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * The length of the escape group at {@code index} (1 for a plain
+   * identifier char — the caller's loop step — or the whole
+   * backslash-u-run-hex-run group); 1 by default so the caller's
+   * {@code index +=} never stalls.
+   */
+  private static int escapeGroupLength(String masked, int index, int end) {
+    if (!isEscapeGroupAt(masked, index, end)) {
+      return 1;
+    }
+    int after = index + 1;
+    while (after < end && masked.charAt(after) == 'u') {
+      after++;
+    }
+    while (after < end && isHexDigit(masked.charAt(after))) {
+      after++;
+    }
+    return after - index;
+  }
+
+  private static boolean isHexDigit(char value) {
+    return (value >= '0' && value <= '9')
+        || (value >= 'a' && value <= 'f')
+        || (value >= 'A' && value <= 'F');
+  }
+
+  /**
+   * FIX batch M9 (family A1): the member HEADER's end — the offset of
+   * the first body {@code {} at or after the member's own start
+   * offset (NEVER the textual anchor: the anchor is the predecessor's
+   * delimiter — a first-in-class member's anchor IS the class body's
+   * opening brace — and the scan from the anchor would return that
+   * brace, emptying the window; the member's startOffset spans
+   * annotations+modifiers, so every header token is at or after it),
+   * with annotation occurrences skipped whole (an annotation argument
+   * group may carry braces: {@code @A({1, 2})}), or the member span's
+   * end when the header never opens a body (abstract/interface
+   * members, javac error-recovery shapes). The name search below is
+   * bounded here so a body call can never be selected as the
+   * declaration site.
+   */
+  private static int headerEnd(String masked, int start, int end) {
+    int index = start;
+    while (index < end) {
+      char current = masked.charAt(index);
+      if (current == '@') {
+        index = skipAnnotation(masked, index, end);
+      } else if (current == '{') {
+        return index;
+      } else {
+        index++;
+      }
+    }
+    return end;
   }
 
   /** Returns the index after the {@code (} at {@code open} and its matching {@code )}. */

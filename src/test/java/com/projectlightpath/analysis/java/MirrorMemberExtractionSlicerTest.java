@@ -265,6 +265,8 @@ final class MirrorMemberExtractionSlicerTest {
           public int compact(int ok) { return ok; }
           @ demo . make ("tag")
           public int make(int x) { return x; }
+          @ demo. make ("tag")
+          public int make(int x, int y) { return x + y; }
         }
         """);
     SourceMetadataScanner scanner = scannerFor(root, "m1c");
@@ -293,9 +295,16 @@ final class MirrorMemberExtractionSlicerTest {
     assertEquals("", parametersOf(merged, "make", 0));
     assertEquals("int ok", parametersOf(merged, "compact", 0));
     assertEquals("int x", parametersOf(merged, "make", 1));
-    assertEquals(3, merged.size(),
-        "make() + compact(int) + make(int) — one row each; merged: "
-            + merged);
+    // FIX batch M9 (family A2, the bot's `@ demo. make("tag")` ask):
+    // the dot consumed WITH the component ended the skip before the
+    // arguments pre-fix — the annotation's own `make(` was selected
+    // and the ("tag") group sliced into the parameters window.
+    assertEquals("int x, int y", parametersOf(merged, "make", 2),
+        "the dot-adjacent, space-after qualified spelling is consumed "
+            + "whole by the annotation skip (the ws-dot-ws join)");
+    assertEquals(4, merged.size(),
+        "make() + compact(int) + make(int) + make(int,int) — one row "
+            + "each; merged: " + merged);
     // The spaced rows must ALSO keep the annotation in the annotation
     // BLOCK (the pre-fix mis-slice moved the name site INTO the
     // annotation, leaving the block a prefix fragment).
@@ -309,6 +318,107 @@ final class MirrorMemberExtractionSlicerTest {
     assertTrue(spaced.annotationBlock().contains("\"tag\""),
         "the annotation's ARGUMENT lives in the annotation block, not "
             + "the parameters window");
+  }
+
+  /**
+   * M1-D (FIX batch M9, family A1 — the escaped member NAME): the
+   * mirror's member name is the JLS 3.3 DECODED spelling, so a
+   * declaration token spelled with an escape ({@code g\u0065t}) never
+   * matches the decoded name in a RAW-text name search. Pre-fix, the
+   * unbounded scan fell through the header into the member BODY and
+   * matched the {@code get("call")} CALL — a fabricated mirror row
+   * whose parameters window held the call's (literal-blanked)
+   * argument list and whose annotation block swallowed the header
+   * (the M1 defect class on a CLEAN file). Post-fix the name search
+   * is bounded to the member HEADER: the escaped member's row is
+   * DROPPED (decline direction — the textual table has no row for the
+   * escaped spelling either, so the merged table is byte-identical to
+   * the pre-Phase-C textual table for this member) and the PLAIN
+   * {@code get(String)} overload keeps its correct mirror row.
+   */
+  @Test
+  void m1dEscapedMemberNameNeverSlicesTheBodyCall() throws IOException {
+    Path root = temp.resolve("m1d/src/main/java");
+    write(root, "demo/HostM1d.java", """
+        package demo;
+        public class HostM1d {
+          public void g\\u0065t(int real) { get("call"); }
+          public void taken(int ok) { }
+          public void get(String s) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1d");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1d").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped declaration decodes to legal Java "
+            + "(JLS 3.3) — the fabricated row was reachable on a CLEAN "
+            + "file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    List<SourceMetadataScannerState.MethodInfo> gets =
+        merged.stream().filter(row -> row.name().equals("get")).toList();
+    assertEquals(1, gets.size(),
+        "only the PLAIN get(String) overload is rowed — the escaped "
+            + "g\\u0065t member's row is dropped (its header never "
+            + "matches the decoded name), never fabricated from the "
+            + "body call; merged: " + merged);
+    assertEquals("String s", gets.get(0).parameters(),
+        "the surviving get row is the plain overload's own mirror row");
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("taken")).count(),
+        "the untouched sibling keeps its row");
+  }
+
+  /**
+   * M1-E (FIX batch M9, family A1 — the escaped annotation QUALIFIER):
+   * {@code @ dem\u006f.make("tag")} decodes to the legal
+   * {@code @ demo.make("tag")}, but the pre-fix annotation skip
+   * stopped at the backslash, left the qualifier's tail and argument
+   * tokens exposed to the name scan, and the annotation's own
+   * {@code make(} was selected as the member's declaration site — the
+   * ("tag") group sliced into the parameters window. Post-fix the
+   * skip consumes escape groups as name characters and the annotation
+   * is consumed whole.
+   */
+  @Test
+  void m1eEscapedAnnotationQualifierIsConsumedWhole() throws IOException {
+    Path root = temp.resolve("m1e/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { String value() default ""; }
+        """);
+    write(root, "demo/HostM1e.java", """
+        package demo;
+        public class HostM1e {
+          @ dem\\u006f.make("tag")
+          public int make(int x) { return x; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1e");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1e").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped qualifier decodes to the legal "
+            + "@demo.make(\"tag\") — the mis-slice was reachable on a "
+            + "CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(1, merged.size(),
+        "exactly the member's own row; merged: " + merged);
+    assertEquals("int x", merged.get(0).parameters(),
+        "the annotation's (\"tag\") group is consumed whole by the "
+            + "escape-tolerant annotation skip, never sliced into the "
+            + "parameters window (pre-fix RED receipt: "
+            + "parameters=\"tag\")");
+    assertTrue(merged.get(0).annotationBlock().contains("tag"),
+        "the annotation's argument lives in the annotation block");
   }
 
   /**
