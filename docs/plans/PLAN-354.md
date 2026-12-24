@@ -559,6 +559,40 @@ PMD-forced WMC extractions (JavaAnalysisAdapter, JavacSourceSymbolIndex,
 behavior-identical, receipted in commit messages); java-lint PASS
 (pinned 17.0.21.1).
 
+### 5.2.1 Rev 9 (2026-12-24) — Phase-C receipts (RED_04 1e5e1fdf, GREEN_03 865a0d33)
+
+**Probes:** W1 confirmed the fail-open at WBU sites 1 (predicate) and 4
+(end-to-end: a false SHADOWED definite over a javac error-typed CU) and
+refuted the "never assume" presumption at sites 2/3; W2 cleared the R5
+escalation clause (position-keying stable; three per-member degradation
+rules: synthetic null-positions, implicit-ctor point spans, anonymous
+owners); W3 confirmed the k424 coupling; W4 bound the mirror table to
+exactly three mint-path consumers (InjectionMemberScanning:240,
+FrameworkBeanScanning:156, FrameworkRouteScanning:110 — all else keeps
+the textual table, each divergence receipted); W5 found k352c's cells
+reference-tree-only — c8 rebuilt the shape and pins the R16c/R26e
+disposition.
+
+**GREEN_03:** `MirrorMemberExtraction` (identity table + textual slicing,
+span-overlap merge, `[;{}\n]` row anchors so `FallBackToTextual` pins stay
+byte-identical), the join-aware guard (K119 over-approximation direction,
+22-case boundary matrix, 2 probe findings folded), WBU sites 1/2/4 +
+joinAwareSimpleName/joinAwareDotted. Gates: adapter-test 2982+1+335 zero
+failures (two full runs), java-lint PASS (JoinAwareSegmentation PMD
+extraction + WBU baseline re-derivation at WMC/CC=710, receipts in the
+commit). Zero diagnostics; isUnique untouched.
+
+**SITE 3 RESIDUAL (owner item, push-time):** `permitsEntryIdentity`
+(:3591-3596) kept RAW. The probe refuted the W1-e unreachability receipt:
+the mis-segmented spellings ARE the fail-closed mechanism behind c6(b)'s
+pinned UNPROVABLE; either join-aware arm flips it to SHADOWED —
+javac-correct, plain-twin parity — which the committed c6 pin forbids.
+Disposition: keep raw (decline-safe abstention, the AGENTS-blessed
+direction), receipt in the site comment; the javac-correct SHADOWED
+correction is a NAMED FOLLOW-UP for the owner (it requires re-ratifying
+the c6(b) pin — an owner-authorized behavior change on an exotic
+`$`-named-sealed shape, not a mid-loop decision).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
