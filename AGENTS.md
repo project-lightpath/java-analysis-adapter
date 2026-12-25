@@ -113,6 +113,16 @@ lines). Review agents must not request or add provenance paragraphs;
 probe receipts go in cell javadocs only where the test's discrimination
 depends on them, one line, everything else in docs/plans.
 
+Comment style (owner ruling, 2026-12-25 — the ADHD-reader standard): write
+every comment for a reader who skims. FIRST LINE = the rule, the whole
+rule ("X declines Y"; never "This method was written to..."). One idea per
+comment block; one sentence per line where possible. Cut every word the
+rule survives without: no preamble ("Note that", "It is worth mentioning"),
+no recap of what the code just said, no closing pleasantries. If the
+comment needs numbered sub-points, the method is probably too long —
+flag it in review instead. A reader who reads only the first line of
+every comment must still know the contract.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
