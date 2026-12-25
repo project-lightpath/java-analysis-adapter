@@ -229,15 +229,19 @@ final class WildcardBindingSkeletonTest {
    * collectors: a member type named {@code jakarta} in scope at the
    * method body binds the qualified {@code @jakarta.ws.rs.Path}
    * spelling's root through itself (JLS 6.5.2/6.5.5.1) — javac binds
-   * the lookalike member annotation. Probed: the CLASS-HEADER
-   * qualified value declines TOO (the header-form member consult
-   * sees the class's own member namesake), so NO route mints for
-   * either method in the root — the decline-direction over-decline,
-   * a missed route, never a fabricated value; closure: #409. The
-   * shadowed root mints NO fact at all (probed), so no fact-level
-   * abstention marker exists to assert beside the emptiness; the
-   * control root one over (/api/items) is the liveness proof against
-   * a scan abort or a silent drop.
+   * the lookalike member annotation, so no real method mapping
+   * exists and no route is the javac-faithful outcome. Instrumented
+   * probe: the ladder's wildcard-binding adjudication answers
+   * NOT_WILDCARD_BOUND for every Path site in the root (a member
+   * type named jakarta shadows the on-demand import's package
+   * qualifier in the supply consult); the identical chain named
+   * {@code net} keeps the /api/items route, so the jakarta-root
+   * machinery is the discriminator. NO route mints for either
+   * method — decline-direction, never a fabricated value; closure:
+   * #409. The shadowed root mints NO fact at all (probed), so no
+   * fact-level abstention marker exists to assert beside the
+   * emptiness; the control root one over (/api/items) is the
+   * liveness proof against a scan abort or a silent drop.
    */
   @Test
   void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()

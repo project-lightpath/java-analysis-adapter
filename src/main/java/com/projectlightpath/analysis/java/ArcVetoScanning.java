@@ -172,9 +172,13 @@ final class ArcVetoScanning {
             VETOED_PRODUCER_CANONICAL_NAMES, false)
             .isEmpty();
     // The same fail-armed fallback as the class-level veto: a
-    // qualified canonical VetoedProducer occurrence on an
-    // escape-bearing file vetoes (the method's evidence is withheld,
-    // never fabricated); closure: #409.
+    // QUALIFIED canonical VetoedProducer occurrence on an
+    // escape-bearing file vetoes. RESIDUAL (the same fail-open
+    // class the class-level helper receipts to #409): a SIMPLE
+    // spelling whose canonical import is escape-spelled is invisible
+    // to every arm here (the raw occurrence scan, the qualified-only
+    // fallback, and the wildcard consult's escape guard), so the
+    // veto is lost on that one shape; closure: #409.
     if (canonicalVeto
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
             && annotationQualifiedPresent(

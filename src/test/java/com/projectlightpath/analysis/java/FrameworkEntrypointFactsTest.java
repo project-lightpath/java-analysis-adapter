@@ -23401,7 +23401,9 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, candidateIds.stream()
             .filter(id -> id.startsWith("demo.Host182b#lookalike")).count(),
         "the INHERITED member namesake shadows the canonical import — "
-            + "the lookalike candidate never forms (JLS 6.4.1); "
+            + "the lookalike candidate never forms (javac-probed: the "
+            + "inherited member class shadows the single-type import at "
+            + "the method annotation, the AGENTS JLS 6.4.1 precedence); "
             + "candidates: " + candidateIds);
     assertEquals(1, candidateIds.stream()
             .filter(id -> id.startsWith("demo.Clean182b#real")).count(),
@@ -23887,8 +23889,9 @@ final class FrameworkEntrypointFactsTest {
    * tolerance being pinned, not an escape sequence (contrast k44c,
    * whose double-backslash spellings make the FIXTURE
    * escape-bearing). ZWNJ is a legal identifier part (probed:
-   * isJavaIdentifierPart=true via isIdentifierIgnorable, the
-   * 200B-200F class), so javac lexes the token and rejects the
+   * isJavaIdentifierPart=true via isIdentifierIgnorable; all five
+   * of U+200B-U+200F probed true), so javac lexes the token and
+   * rejects the
    * nonexistent package (probed: "does not exist", never an
    * illegal-character lex error), and the segment classes match it
    * while normalizeAnnotationText strips it post-capture. The
@@ -24118,9 +24121,10 @@ final class FrameworkEntrypointFactsTest {
    * The IMPORTED-root arms: a single-type import of a type named like
    * the root ({@code import other.jakarta;}) binds the qualified
    * spelling's root to the TYPE (JLS 6.5.2/7.5.1) — no producer
-   * evidence. Controls: a FIELD-only single-static import never binds
-   * the type context; a member-type single-static import DOES bind;
-   * an explicit CANONICAL import cannot self-shadow. The shadowed
+   * evidence. Controls: a FIELD-only single-static import never
+   * binds the type context (JLS 6.5.2/6.5.5.1; the fixture
+   * compile-probes exit 0); a member-type single-static import DOES
+   * bind; an explicit CANONICAL import cannot self-shadow. The shadowed
    * owners keep reference fidelity — their e2e zero-asserts are
    * vacuous until #356; the predicate pins below discriminate.
    */
@@ -24227,8 +24231,10 @@ final class FrameworkEntrypointFactsTest {
             + "— no producer evidence; facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Factory357b#dep")).count(),
-        "a FIELD-only static import never binds the type context — the "
-            + "qualified spelling stays canonical; facts: " + injections);
+        "a FIELD-only static import never binds the type context of a "
+            + "qualified annotation spelling (JLS 6.5.2/6.5.5.1; the "
+            + "fixture compile-probes exit 0) — the qualified spelling "
+            + "stays canonical; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Factory357c#dep")).count(),
         "a single-static import resolving to a MEMBER TYPE named like "

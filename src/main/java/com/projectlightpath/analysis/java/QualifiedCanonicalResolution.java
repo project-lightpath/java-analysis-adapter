@@ -88,8 +88,9 @@ final class QualifiedCanonicalResolution {
    * spelling always applies, their own contract); the residual is the
    * over-veto on an escape file whose root is genuinely shadowed (a
    * decline direction). Receipt: PLAN-418 §6; closure: #409. The
-   * shadow-side name lookups (importedTypes,
-   * samePackageTypeCandidates, typeDeclarations) compare RAW names, so
+   * shadow-side name lookups (samePackageTypeCandidates,
+   * typeDeclarations) compare RAW names — importedTypes normalizes
+   * post-capture — so
    * an ignorable control inside a shadowing name (\u0001-class, legal
    * Java to javac, the k198 no-collapse family) is invisible to them —
    * a pre-existing main asymmetry this consult inherits; closure:
