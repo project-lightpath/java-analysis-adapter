@@ -354,4 +354,30 @@ class PermitsTypeDeclarationsTest {
     assertFalse(implicit.indexUsed());
     assertTrue(implicit.factsByStart().isEmpty());
   }
+
+  @Test
+  void authorityCarriesImportFactsWhenIndexUsed() {
+    // S1a (#403): the index-used Authority exposes the unit's import
+    // facts (file-keyed — the import readers' lane); the fallback
+    // channels expose NONE (the R3 discipline: import reads fall back
+    // to the textual arms, never read facts that were not made
+    // authoritative).
+    PermitsTypeDeclarations.Authority indexed =
+        PermitsTypeDeclarations.authority(
+            "import p.Holder;\nimport static p.Holder.CONST;\n"
+                + "class A { }",
+            masked("import p.Holder;\nimport static p.Holder.CONST;\n"
+                + "class A { }"), false);
+    assertTrue(indexed.indexUsed());
+    assertEquals(2, indexed.imports().size());
+    assertFalse(indexed.imports().get(0).staticImport());
+    assertEquals("p.Holder", indexed.imports().get(0).qualifiedName());
+    assertTrue(indexed.imports().get(1).staticImport());
+    assertEquals("p.Holder.CONST",
+        indexed.imports().get(1).qualifiedName());
+    PermitsTypeDeclarations.Authority fallback =
+        PermitsTypeDeclarations.authority(
+            "%%%%%%", masked("%%%%%%"), false);
+    assertTrue(fallback.imports().isEmpty());
+  }
 }

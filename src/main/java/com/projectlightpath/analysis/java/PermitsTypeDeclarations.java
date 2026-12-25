@@ -59,7 +59,16 @@ final class PermitsTypeDeclarations {
   record Authority(
       List<SourceMetadataScannerState.TypeInfo> declarations,
       boolean indexUsed,
-      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {}
+      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart,
+      List<PermitsAstIndex.ImportFact> imports) {
+    /** The pre-S1a three-arg shape (the test seams). */
+    Authority(
+        List<SourceMetadataScannerState.TypeInfo> declarations,
+        boolean indexUsed,
+        java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {
+      this(declarations, indexUsed, factsByStart, List.of());
+    }
+  }
 
   private PermitsTypeDeclarations() {}
 
@@ -90,7 +99,8 @@ final class PermitsTypeDeclarations {
         SourceMetadataScannerTextLayer08.extractTypeDeclarations(
             maskedSource);
     if (implicitClass || facts.parseFailed()) {
-      return new Authority(textList, false, java.util.Map.of());
+      return new Authority(textList, false, java.util.Map.of(),
+          List.of());
     }
     java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart =
         new java.util.HashMap<>();
@@ -98,9 +108,10 @@ final class PermitsTypeDeclarations {
         mapped(facts, maskedSource, factsByStart);
     if (covers(indexList, textList)) {
       return new Authority(indexList, true,
-          java.util.Map.copyOf(factsByStart));
+          java.util.Map.copyOf(factsByStart), facts.imports());
     }
-    return new Authority(textList, false, java.util.Map.of());
+    return new Authority(textList, false, java.util.Map.of(),
+        List.of());
   }
 
   /**
