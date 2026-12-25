@@ -19,7 +19,7 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 
   /** Checks whether a simple {@code @Produces} resolves to a CDI import. */
 static boolean importsCdiProducer(SourceFile file) {
-    // #300 / #340 CR3 (thread 4981861849): the capture is NORMALIZED
+    // The capture is NORMALIZED
     // (whitespace always dot-adjacent) before the table lookups; the
     // `*` rides the segment classes so ONE pattern spans explicit and
     // on-demand bodies. Name-distinctness is preserved (k198):
@@ -36,7 +36,7 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
   private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
-      // #340 CR3 (thread 4981861849): ONE forward token scan —
+      // ONE forward token scan —
       // segment classes ARE Java's identifier classes with `*` riding
       // the part positions; every dot consumed by exactly ONE
       // possessive `\s*\.\s*` alternation, UNBOUNDED. No backtracking
@@ -50,31 +50,29 @@ static boolean importsCdiProducer(SourceFile file) {
       boolean explicitCdi, boolean explicitOther, boolean cdiWildcard) {}
 
   /**
-   * PR #366 CR1 (thread 4994833894): the malformed-visibility machinery
+   * The malformed-visibility machinery
    * lives in {@link SourceMetadataScannerMalformedImportScanning} (the
-   * PMD GodClass metric forced the helper placement — behavior
-   * identical, receipted in the commit message).
+   * PMD GodClass metric forced the helper placement; behavior
+   * identical).
    */
 
   /**
    * The ONE tolerant parse of the file's import lines for both CDI
-   * producer decisions (#302 D5 — the #246 §CR1 P4 "one import parser
-   * for both decisions" discipline completed): explicit-canonical,
+   * producer decisions (the one-import-parser-for-both-decisions
+   * discipline): explicit-canonical,
    * explicit-foreign, and the on-demand/wildcard arm, over the
    * ignorable-tolerant segment classes (see {@link #importsCdiProducer}
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
+    // REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
     // explicitCdi, never cdiWildcard: a non-compiling file's bindings
-    // are unprovable, PLAN-302 :513-521). Main saw these lines
-    // (dot-in-class capture); the arbiter's unparsedImportMentions
-    // guard that formalizes this file-wide is in-tree as of the S2a
-    // slice (#353, MintArbitration — it guards the injection mint's
-    // wildcard admits; the producer admit keeps THIS refusal-only
-    // arm).
+    // are unprovable). The arbiter's unparsedImportMentions
+    // guard (MintArbitration) formalizes the file-wide version
+    // for the injection mint's wildcard admits; the producer admit
+    // keeps THIS refusal-only arm.
     boolean malformedPresent =
         SourceMetadataScannerMalformedImportScanning
             .malformedImportPresent(masked, CDI_PRODUCER_IMPORT);
@@ -101,7 +99,7 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /**
    * Whether the file carries an on-demand CDI-producer import (the ONE
-   * parser's {@code cdiWildcard} arm, #302 D5): the former
+   * parser's {@code cdiWildcard} arm): the former
    * LITERAL-KEYWORD regex is DELETED — one parse, one tolerance, both
    * consumers (the REVIEW_302_3 finding-2 class dies by construction).
    */
@@ -110,11 +108,11 @@ static boolean importsCdiProducer(SourceFile file) {
   }
 
   /**
-   * #340 CR2 (thread 4981606956): EXPLICIT canonical single-type
+   * EXPLICIT canonical single-type
    * CDI-producer import (the ONE parser's {@code explicitCdi} arm).
    * Gates the wildcard shadow's cross-file arm — a single-type import
-   * is AUTHORITATIVE over a same-package namesake (JLS 6.4.1). The
-   * consumer rides the #352 S2b slice (interim deadness receipted).
+   * is AUTHORITATIVE over a same-package namesake (JLS 6.4.1).
+   * Interim-dead by design: a later slice consumes it.
    */
   static boolean explicitCdiProducerImport(SourceFile file) {
     return cdiProducerImports(file).explicitCdi();

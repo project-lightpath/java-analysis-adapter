@@ -22,10 +22,10 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     List<AnnotationOccurrence> result = new ArrayList<>();
     String source = stripComments(block == null ? "" : block);
     String searchSource = maskStringLiterals(source);
-    // #300 (PLAN-300 §3): ONE possessive full-name occurrence pattern plus
+    // ONE possessive full-name occurrence pattern plus
     // POST-MATCH comparison — an in-regex target/prefix design either
     // inner-matches qualified continuations or hangs on tight-dot failure
-    // input (round-2 plan-review probes). The match is the COMPLETE
+    // input. The match is the COMPLETE
     // annotation name by construction (identifier-part classes include
     // `$`; tight dots collapse into the tail class), so `@demo.Vetoed.Other`
     // and `@ jakarta . x . Vetoed . More` match as FULL names and fail the
@@ -54,7 +54,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       // The occurrence spelling carries the DOT-NORMALIZED, whitespace-free
       // name (`@ Query` IS `@Query`, a spaced qualified name IS its compact
       // spelling — R1) while the argument tail keeps today's whitespace
-      // collapse; compact inputs are byte-identical to the pre-#300
+      // collapse; compact inputs are byte-identical to the earlier
       // transform (the head never contained whitespace there).
       String occurrenceHead = SourceMetadataScannerState.normalizeAnnotationText(
           source.substring(matcher.start(), matcher.end()));
@@ -69,21 +69,19 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
   /**
    * True when a SIMPLE-spelled occurrence of {@code name} sits
    * NESTED inside the VALUE of ANOTHER annotation in the block (a
-   * wrapper's argument list) — the CodeRabbit round-5 leak fold
-   * (#321, thread 4995032534, PLAN-321 §21.3): such an occurrence
+   * wrapper's argument list): such an occurrence
    * applies to the WRAPPER's own member, never to the class or
    * method, and its value is never the site's route metadata. The
-   * row's OWN spellings are never wrappers — the round-6
-   * narrowing (thread 4996439504, PLAN-321 §22.1): the skip is
+   * row's OWN spellings are never wrappers: the skip is
    * the SIMPLE name plus the row's CANONICAL QUALIFIED names
    * (the canonicalFqns argument — the jakarta/javax parity pair
    * included), NEVER a bare endsWith suffix match (a FOREIGN
    * qualified wrapper `@other.Path(@Path("/leak"))` ends in
    * `.Path` but is a WRAPPER — its argument list IS scanned);
    * a QUALIFIED nested spelling inside a wrapper
-   * ({@code @Wrap(@jakarta...Path)}) is the #262 canonical-import
+   * ({@code @Wrap(@jakarta...Path)}) is the canonical-import
    * residual and is NOT flagged (the owner's carve-out). Reuses
-   * the #300-hardened occurrence machinery — no new regex.
+   * the hardened occurrence machinery — no new regex.
    */
   static boolean simpleOccurrenceNestedInWrapperValue(
       String block, String name, java.util.Set<String> canonicalFqns) {
@@ -97,8 +95,8 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
           || fullName.equals(name)
           || canonicalFqns.contains(fullName)) {
         // The row's own spellings — the simple name and the
-        // canonical qualified names — are never wrappers (the
-        // round-6 narrowing: a FOREIGN qualified wrapper does NOT
+        // canonical qualified names — are never wrappers (a
+        // FOREIGN qualified wrapper does NOT
         // match and IS scanned).
         continue;
       }
@@ -117,11 +115,12 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
       String argumentText = source.substring(end + 1, closing);
       for (SourceMetadataScannerState.AnnotationOccurrence nested
           : annotationOccurrences(argumentText, name)) {
-        // The round-7 R7-1 fold (thread 5001444480): the parsed
+        // The parsed
         // TYPE, never the raw text prefix — a QUALIFIED foreign
         // nested spelling (`@PathGroup.Path(...)`) starts with
         // `@Path` but is not the row name; a qualified CANONICAL
-        // nested spelling (the #262 residual) parses to its
+        // nested spelling (the canonical-import
+        // residual) parses to its
         // dotted FQN and is likewise unflagged.
         if (SourceMetadataScanner.annotationType(nested.source())
             .equals(name)) {
@@ -138,8 +137,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * lexing, so a text layer cannot cheaply classify escape shapes —
    * presence is the fail-closed gate). The consult
    * (UnicodeEscapeStructureConsult, parse-only javac, both views)
-   * owns every decline decision. Receipts: PLAN-321 \u00a733.10,
-   * rounds 13-25.
+   * owns every decline decision.
    */
   private static final Pattern UNICODE_ESCAPE =
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
@@ -154,9 +152,9 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
   /**
    * True when the regex match at {@code matchStart} begins at a
    * backslash that is ITSELF escaped — an ODD run of preceding
-   * backslashes (JLS 3.3 eligibility; the round-21 B1 extraction of
-   * the round-7 parity check, shared by the block-level scan and the
-   * terminator helper so the discipline cannot drift between them).
+   * backslashes (JLS 3.3 eligibility; shared by the block-level scan
+   * and the terminator helper so the discipline cannot drift
+   * between them).
    */
   private static boolean isEscapedBackslashRun(
       String rawSource, int matchStart) {
@@ -174,8 +172,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
 
 
   /**
-   * The round-17 R17-6 second view (thread 5011238109, PLAN-321
-   * §33.6/A4): true when the ANNOTATION ARGUMENT text contains a
+   * The second view: true when the ANNOTATION ARGUMENT text contains a
    * Unicode escape INSIDE its value — javac translates the escape
    * within the literal (JLS 3.3), so the value javac reads differs
    * from the raw textual argument (an {@code @Path("/a\\u0040b")}
@@ -188,7 +185,7 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
    * over legal shapes, owner-overridable to DECODE.
    */
   static boolean containsUnicodeEscapeInLiteral(String arguments) {
-    // The round-23 parity fix: the bare find() matched PARITY-
+    // The bare find() matched PARITY-
     // DISQUALIFIED spellings too — a literal backslash followed by
     // the text u0041 ("\\u0041") is legal Java with NO escape, yet
     // matched and declined the row. The same isEscapedBackslashRun

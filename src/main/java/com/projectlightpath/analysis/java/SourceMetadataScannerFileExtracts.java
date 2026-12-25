@@ -15,9 +15,9 @@ import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.TypeInfo;
 
 /**
- * Per-file extracts reused across one analysis run (issue #11).
+ * Per-file extracts reused across one analysis run.
  * Contract: reuse requires raw-source equality AND the same
- * implicit-class routing flag (#191 — {@code typeContaining} is
+ * implicit-class routing flag ({@code typeContaining} is
  * mode-dependent); the value holds no {@link SourceFile} and no
  * {@link Path} (weak-key retention — derived data plus the
  * raw-source identity reference only); the map is static, path-keyed,
@@ -91,7 +91,7 @@ final class SourceMetadataScannerFileExtracts {
   /**
    * Returns the extracts for one file, reusing the entry for this run.
    * Raw text equality subsumes every derived component EXCEPT the
-   * implicit-class routing flag (#191, CodeRabbit PR #198): the same
+   * implicit-class routing flag: the same
    * bytes route compact at release 25 and normal below it, so the flag
    * is part of the reuse contract.
    */
@@ -117,7 +117,7 @@ final class SourceMetadataScannerFileExtracts {
   /** Whole-file source with annotation arguments and literal contents blanked. */
   synchronized String declarationMaskedSource() {
     if (declarationMaskedSource == null) {
-      // #246 item F (K131/K136): the literal mask runs BEFORE the
+      // The literal mask runs BEFORE the
       // argument mask — a literal containing "@c(" could otherwise
       // desync the argument masker's delimiter walk through the rest
       // of the file (up to a later ")" inside a literal) and swallow
@@ -159,16 +159,16 @@ final class SourceMetadataScannerFileExtracts {
   }
 
   /**
-   * The #368 item-3 authority view: the declaration list actually
+   * The authority view: the declaration list actually
    * served (identical to {@link #typeDeclarations()}), whether the
    * parse-only index was made authoritative, and the parsed facts
    * keyed by declaration start. Memoized WITH the list in one pass.
    */
   synchronized PermitsTypeDeclarations.Authority typeDeclarationAuthority() {
     if (typeDeclarationAuthority == null) {
-      // #368 item 2: the parse-only index is the kind/name authority,
+      // The parse-only index is the kind/name authority,
       // fail-closed to the regex extraction (PermitsTypeDeclarations).
-      // #368 item 6: the in-memory parse unit is named after the FILE
+      // The in-memory parse unit is named after the FILE
       // (the phantom-wrapper defect fix — a 25+ JVM's compact-unit
       // implicit class is named after the unit).
       typeDeclarationAuthority = PermitsTypeDeclarations.authority(
@@ -247,7 +247,7 @@ final class SourceMetadataScannerFileExtracts {
 
   /**
    * Memoized true nesting-join indexes of the containing type's
-   * rendering (CR-2, PLAN-342 §9) — the positions the construction
+   * rendering — the positions the construction
    * APPENDS a {@code $}; EMPTY for the implicit-class branch (P16).
    */
   Set<Integer> typeContainingJoins(SourceFile file, int index) {
@@ -273,7 +273,7 @@ final class SourceMetadataScannerFileExtracts {
   }
 
   /**
-   * Memoized local-type ordinal lookup (PLAN-191 §8.1): the table is
+   * Memoized local-type ordinal lookup: the table is
    * built ONCE per file in a single declaration-order pass
    * (O(D²) total, one enclosingType scan per declaration), replacing
    * the former per-request rescans; a missing key is 1 (member types

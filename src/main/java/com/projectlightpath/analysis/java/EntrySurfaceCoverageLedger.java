@@ -3,8 +3,8 @@ package com.projectlightpath.analysis.java;
 import java.util.List;
 
 /**
- * The machine-checkable entry-surface coverage declaration (#262,
- * Track 2 — "the config doubles as the coverage declaration").
+ * The machine-checkable entry-surface coverage declaration
+ * (Track 2 — "the config doubles as the coverage declaration").
  * Contract: every entry-surface class is either a REGISTRY ROW or an
  * explicit entry here; a surface absent from both is a defect, and
  * {@code EntrySurfaceCoverageLedgerTest} fails on a malformed or
@@ -42,7 +42,7 @@ final class EntrySurfaceCoverageLedger {
   static List<OutOfCoverageEntry> entries() {
     return List.of(
         // 1. SPI super-type hybrid surfaces (registry-b landed the rows;
-        // the ill-fitting remainders stay declared — #266 GREEN flip).
+        // the ill-fitting remainders stay declared).
         new OutOfCoverageEntry(
             "spi-super-type-hybrid-surfaces",
             "FALSE_SILENCE",
@@ -73,7 +73,7 @@ final class EntrySurfaceCoverageLedger {
                 + " out; the member-selector residuals (abstract bases,"
                 + " inherited members, one-level clause reading) are the"
                 + " FLPATH-5124-family documented misses."),
-        // 2. Registration call-site surfaces (registry-c rows; #267).
+        // 2. Registration call-site surfaces (registry-c rows).
         new OutOfCoverageEntry(
             "registration-call-site-surfaces",
             "BOTH",
@@ -280,15 +280,15 @@ final class EntrySurfaceCoverageLedger {
                 + " ever silently closed). The FES AnnotationMechanism schema stays"
                 + " un-unified with the new registry schema in the pilot (migration"
                 + " discipline boundary)."),
-        // 11. REMOVED at #268: the Quarkus condition/profile lane became
+        // 11. REMOVED: the Quarkus condition/profile lane became
         // SIXTEEN REGISTRY ROWS (PROFILE_CLASS/PROFILE_METHOD +
-        // CONDITION_CLASS/CONDITION_METHOD — the #259/#262 row-migration
-        // pattern; the Spring side stays on its merged-set delegation,
+        // CONDITION_CLASS/CONDITION_METHOD; the Spring side stays on
+        // its merged-set delegation,
         // byte-identical). The lane's own residuals live with the rows:
-        // the wildcard trust-and-mark markers (the #264 cross-file-shadow
+        // the wildcard trust-and-mark markers (the cross-file-shadow
         // boundary, entry 9's family) and the VALUE-nested leak (entry
         // 10's family — the lane's leak-pin axis pins it per row).
-        // 12. Qualifier enrichment on admitted injection points (CodeRabbit, PR #263).
+        // 12. Qualifier enrichment on admitted injection points.
         new OutOfCoverageEntry(
             "injection-qualifier-enrichment-residual",
             "FABRICATION",

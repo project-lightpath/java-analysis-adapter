@@ -7,25 +7,23 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Issue #317/#318 — #264's T-2/T-3 tiers: rung-5 same-package binary
- * shadow consult and rung-3 cross-file source namesake adjudication over
- * the DECLARED universe (tri-state machinery: {@link WildcardBinaryLookup}).
- * Contracts: single-pass verdict — FOUND ⇒ SHADOWED, UNREADABLE ⇒
- * UNPROVABLE (never PROVEN over unreadable), all ABSENT continues the
- * ladder; health-gate reasons are FACT-LEVEL, never scan-global (#62
- * blast radius); a positive rung-5 hit never degrades. The #264
- * token-local residual register and ladder history: PLAN-321.
+ * Rung-5 same-package binary shadow consult and rung-3 cross-file
+ * source namesake adjudication over the DECLARED universe (tri-state
+ * machinery: {@link WildcardBinaryLookup}). Contracts: single-pass
+ * verdict — FOUND ⇒ SHADOWED, UNREADABLE ⇒ UNPROVABLE (never PROVEN
+ * over unreadable), all ABSENT continues the ladder; health-gate
+ * reasons are FACT-LEVEL, never scan-global (one bad input never
+ * poisons other archives); a positive rung-5 hit never degrades.
  */
 final class WildcardBindingUniverse {
 
   /**
-   * Rung 3 (#318): cross-file same-package SOURCE namesake adjudication
+   * Rung 3: cross-file same-package SOURCE namesake adjudication
    * over the declared universe. Returns SHADOWED (unique NON-canonical
    * namesake on a healthy walk — JLS 6.4.1 same-package beats on-demand
    * import), UNPROVABLE (duplicates — counted FIRST over ALL namesakes,
    * R11-2; or M-2 health degrade), or NULL to continue up the ladder (no
-   * namesake, or the unique namesake IS the canonical — P16). Rungs and
-   * round history: PLAN-321.
+   * namesake, or the unique namesake IS the canonical — P16).
    */
   static WildcardBindingResolution.Verdict samePackageAdjudication(
       SourceMetadataScanner scanner,
@@ -41,7 +39,7 @@ final class WildcardBindingUniverse {
     if (namesakes.size() == 1) {
       // P16: the canonical's own declaration is not a shadow; the
       // compare is VERBATIM — a $-joined name never equals a dotted
-      // canonical (CodeRabbit r1, PR #337).
+      // canonical.
       String resolved = namesakes.get(0);
       if (canonicalFqns.stream().noneMatch(fqn -> fqn.equals(resolved))) {
         // M-2: the uniqueness-dependent shadow consults the gate.
@@ -82,9 +80,8 @@ final class WildcardBindingUniverse {
   /**
    * Same-package TOP-LEVEL declarations of {@code simpleName} across the
    * declared universe, EXCLUDING the occurrence's own file (real-path
-   * identity), nested declarations, method-local classes (round-14
-   * receipt), and implicit-class members (round-16 receipt). One shared
-   * scan (CPD-forced extraction).
+   * identity), nested declarations, method-local classes, and
+   * implicit-class members. One shared scan (CPD-forced extraction).
    */
   static List<DeclarationMatch> samePackageTopLevelDeclarations(
       SourceMetadataScanner scanner,
@@ -136,7 +133,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * Positional nesting (the #246 discipline, never a {@code $}-name
+   * Positional nesting (never a {@code $}-name
    * prefix): a declaration strictly inside another declared type's
    * span is nested — a member type of a sibling top-level type, and
    * a method-local type inside any top-level type, alike.
@@ -176,8 +173,8 @@ final class WildcardBindingUniverse {
    * when any lookup FAILED; NULL when every lookup is ABSENT (ladder
    * continues). P16 binary arm: a FOUND entry that IS the canonical's
    * own classfile is treated as ABSENT and the pass CONTINUES (a hit
-   * never suppresses a later entry's unreadable reason — CodeRabbit r1,
-   * PR #334). A non-canonical FOUND mints no marker (GROUP D).
+   * never suppresses a later entry's unreadable reason). A
+   * non-canonical FOUND mints no marker (GROUP D).
    */
   static WildcardBindingResolution.Verdict binaryShadowVerdict(
       SourceMetadataScanner scanner,
@@ -222,7 +219,6 @@ final class WildcardBindingUniverse {
    * Relative classfile spelling for one occurrence site: the site's
    * package with dots as slashes (a literal {@code $} is preserved
    * verbatim; a BLANK package yields the bare {@code Name.class}).
-   * Arithmetic probed: PLAN-317 §4 / cell 15.
    */
   private static String relativeClassfilePath(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
@@ -281,9 +277,9 @@ final class WildcardBindingUniverse {
    * declared root, no unparsed declared file, every EXISTING declared
    * binary input enumerable (absent ⇒ declared-absent, §1a;
    * UNDETERMINABLE fails the gate — fresh-eyes r1 MAJOR 2). Consulted
-   * by rung 3's SHADOWED degrade (#318), rung 8's PROVEN baseline
-   * (T-6, #321), and the QUALIFIED (a) head's same-package-unique mint
-   * (F-cr5-1, PLAN-321 §21.1); import-based definites and POSITIVE
+   * by rung 3's SHADOWED degrade, rung 8's PROVEN baseline, and the
+   * QUALIFIED (a) head's same-package-unique mint (F-cr5-1);
+   * import-based definites and POSITIVE
    * rung-5 hits never consult it (GROUP D).
    */
   static boolean declaredUniverseHealthy(SourceMetadataScanner scanner) {
@@ -298,8 +294,8 @@ final class WildcardBindingUniverse {
   }
 
   // ------------------------------------------------------------------
-  // Rung 4 — the per-level inherited-member consult (T-4, #319; the
-  // walk entry since #347 lives in WildcardBindingResolution's
+  // Rung 4 — the per-level inherited-member consult (T-4; the
+  // walk entry lives in WildcardBindingResolution's
   // interleaved owner-chain loop).
   // ------------------------------------------------------------------
 
@@ -308,8 +304,8 @@ final class WildcardBindingUniverse {
    * (GROUP F): the matching TypeInfo, then each enclosing declaration by
    * range containment. NULL when the owner matches MULTIPLE declarations
    * (ambiguous — callers abstain; never a {@code $}-name split). EMPTY
-   * when no declaration matches (anonymous-owner window closed upstream
-   * #363 B6; other empty-chain owners are the #264 residual).
+   * when no declaration matches (anonymous-owner window closed
+   * upstream; other empty-chain owners are the registered residual).
    */
   static List<SourceMetadataScannerState.TypeInfo> declarationChain(
       SourceMetadataScanner scanner,
@@ -352,8 +348,8 @@ final class WildcardBindingUniverse {
 
   /**
    * One level's inherited-member verdict — the per-level consult inside
-   * {@link WildcardBindingResolution}'s interleaved owner-chain walk
-   * (#347; PLAN-347 §2.1/§2.3): SHADOWED on a proven direct member of
+   * {@link WildcardBindingResolution}'s interleaved owner-chain walk:
+   * SHADOWED on a proven direct member of
    * the level's single-level superclass (checked FIRST — definite beats
    * abstention); UNPROVABLE when the inherited set beyond the first
    * extends name is unenumerable (multi-name clause, implements clause,
@@ -367,16 +363,16 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       String level,
       String simpleName) {
-    // #351 item-20/B9 POSITIONAL header read: typeHeader picks the FIRST
+    // POSITIONAL header read: typeHeader picks the FIRST
     // declaration rendering to the level; ambiguous or missing ⇒ ABSTAIN,
     // fail-closed. maskStringLiterals is preserved; the comment-stripping
-    // divergence from D3-T8 is receipted on #264.
+    // divergence from D3-T8 is the registered residual.
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(scanner, file, level);
     if (chain == null || chain.isEmpty()) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    // Shared extends-clause prologue (PMD-forced extraction). #368 item-5
+    // Shared extends-clause prologue (PMD-forced extraction).
     // FACTS-FIRST read: parsed clause entries replace the token slice;
     // the textual arm is the R3 fallback.
     ExtendsClause clause = extendsClauseOfDeclaration(file,
@@ -391,7 +387,7 @@ final class WildcardBindingUniverse {
       // UNPARSEABLE — never a fabricated "no hierarchy" clear.
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    // #351 item-15: the walk entry owns the recursion guard set —
+    // The walk entry owns the recursion guard set —
     // re-entrant edges fail closed.
     return firstNameVerdict(scanner, file, level, clause.names(),
         clause.implementsClause(), simpleName, new HashSet<>());
@@ -419,7 +415,7 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     ResolvedType resolved = superResolution.resolved();
-    // CYCLIC-PAIR guard (CodeRabbit r6 #349): checked BEFORE the member
+    // CYCLIC-PAIR guard: checked BEFORE the member
     // hit — direct pairs only; deeper cycles are the registered residual.
     if (cyclicPairWithOccurrence(scanner, file, level, resolved,
         inProgress)) {
@@ -431,7 +427,7 @@ final class WildcardBindingUniverse {
         inProgress)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
-    // DUPLICATE-member count (CodeRabbit r10 #349): duplicate direct
+    // DUPLICATE-member count: duplicate direct
     // members abstain (R11-2) before the first-match hit.
     List<SourceMetadataScannerState.TypeInfo> directMembers =
         directMembersOf(resolved.file(), resolved.declaredName(),
@@ -451,8 +447,8 @@ final class WildcardBindingUniverse {
         resolved.declaredName(), resolved.declarationStart(), simpleName)
         .isEmpty();
     if (!declaredMember && deeperHierarchyAbstains(resolved)) {
-      // The D3-T8 comment-stripping sweep (the round-3 review's
-      // finding 1): an `/* extends X */` comment in the superclass
+      // The D3-T8 comment-stripping sweep: an `/* extends X */`
+      // comment in the superclass
       // header must not fabricate a phantom deeper-hierarchy clause
       // (the reader's own receipt).
       return WildcardBindingResolution.Verdict.UNPROVABLE;
@@ -488,10 +484,10 @@ final class WildcardBindingUniverse {
    * The extends-clause slice END (R7-15/R10-8/P17): the first TOP-LEVEL
    * {@code implements} or POSITIONAL {@code permits}, whichever comes
    * first — depth-aware (an annotation-argument keyword cannot end it,
-   * round-9 {@code @Mark(permits = 1)}; {@code permits.Base} is a
+   * e.g. {@code @Mark(permits = 1)}; {@code permits.Base} is a
    * PACKAGE reference — a real clause is identifier-bounded on both
    * sides, never followed by {@code .}). Package-private for the kind
-   * gate's hierarchy consult (T-5, #320).
+   * gate's hierarchy consult (T-5).
    */
   static int clauseEnd(String header, int extendsIndex) {
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
@@ -529,7 +525,7 @@ final class WildcardBindingUniverse {
    * Base}) poisons the depth and mints a false "no hierarchy" clear.
    * This variant reuses the {@link HeaderDepths} discipline and requires
    * identifier boundaries at both ends; the shared helper and its legacy
-   * callers are UNTOUCHED (#283 byte-identity pins).
+   * callers are UNTOUCHED (byte-identity pins).
    */
   static int topLevelKeywordIndex(String header, String keyword,
       int from) {
@@ -553,7 +549,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-12 depth state for the permits scan: the paren and
+   * The depth state for the permits scan: the paren and
    * angle depths walked positionally through the header. R13: an
    * angle bracket inside an annotation argument
    * ({@code @Mark(1 < 2)}) must not touch the generic depth — the
@@ -628,7 +624,7 @@ final class WildcardBindingUniverse {
   private record TypeSlices(int extendsEnd, int implementsEnd) {}
 
   /**
-   * The TYPE-NAME slices of a stripped header (CodeRabbit r2
+   * The TYPE-NAME slices of a stripped header (the
    * implements-slice exemption, PMD-forced extraction): a
    * {@code permits.X} INSIDE the extends slice or the implements slice
    * is a package-qualified TYPE NAME, never our clause keyword
@@ -656,8 +652,8 @@ final class WildcardBindingUniverse {
   /**
    * True when a header offset sits inside a type-name slice AND reads as
    * a TYPE NAME: only when the token's post-whitespace follower is a
-   * {@code .} (CodeRabbit r3 discriminator — any other follower is the
-   * CLAUSE KEYWORD position and is never skipped; probes20). D3-T5 ENTRY
+   * {@code .} (any other follower is the
+   * CLAUSE KEYWORD position and is never skipped). D3-T5 ENTRY
    * slice: a {@code permits.X} strictly AFTER the real clause keyword is
    * a QUALIFIED ENTRY NAME (probes24-t5); the slice exists ONLY when
    * {@code realPermitsIndex >= 0} (cell 31 arm 4 / probes24-t5b).
@@ -688,7 +684,7 @@ final class WildcardBindingUniverse {
 
 
   /**
-   * The #351 item-6 malformed-explicit-clause index: a boundary-clean
+   * The malformed-explicit-clause index: a boundary-clean
    * top-level {@code permits} over the COMMENT-STRIPPED, literal-masked
    * header, positioned OUTSIDE the type-name slices, whose follower is
    * neither an identifier start (a real clause) nor the one-identifier
@@ -717,7 +713,7 @@ final class WildcardBindingUniverse {
       }
       if (inTypeNameSlice(strippedHeader, index, slices)) {
         // Inside the extends or implements slice: a package-qualified
-        // type name (the P17 / round-2 exemptions).
+        // type name (the P17 exemptions).
         index += "permits".length() - 1;
         continue;
       }
@@ -785,14 +781,14 @@ final class WildcardBindingUniverse {
 
   /**
    * Resolves one extends-clause spelling over the full universe, JLS
-   * 6.4.1 precedence (ladder detail and receipts: PLAN-321 §2.2). SIMPLE
+   * 6.4.1 precedence. SIMPLE
    * spelling: enclosing-chain lexical scope FIRST (an in-scope hit wins;
    * an unestablishable scope ABSTAINS — never falls back to a package or
    * import reading; the level's own body members are NOT in scope at its
-   * own extends clause, P6); then single-static TYPE import (T-5 #320:
-   * unknown kind or malformed static import ABSTAINS), same-CU rung
-   * (#346), single-type import, same-package resolution. QUALIFIED
-   * spelling: the T-6 head qualification (#321) — head as a type in
+   * own extends clause, P6); then single-static TYPE import (T-5:
+   * unknown kind or malformed static import ABSTAINS), same-CU rung,
+   * single-type import, same-package resolution. QUALIFIED
+   * spelling: the T-6 head qualification — head as a type in
    * scope, on-demand candidates with the accessibility gate, then the
    * package reading; the tail walks DIRECT member types positionally;
    * the {@code $}-form is STRUCTURAL (P18); any abstention TERMINATES
@@ -832,7 +828,7 @@ final class WildcardBindingUniverse {
       String spelling,
       Set<String> inProgress,
       boolean implementsContext) {
-    // T-5 (#320): the kind gate's guard-less entry points pass NULL
+    // T-5: the kind gate's guard-less entry points pass NULL
     // — a fresh set bounds their recursion (visibility-only,
     // behavior identical, placement documented per AGENTS).
     Set<String> guard = inProgress == null
@@ -861,13 +857,13 @@ final class WildcardBindingUniverse {
       Set<String> inProgress,
       boolean implementsContext) {
     if (spelling.indexOf('.') >= 0) {
-      // T-6 (#321): the QUALIFIED head qualification — JLS 6.5.2
-      // (the PLAN-321 §2.2 ladder; the M2 propagation rule: only a
+      // T-6: the QUALIFIED head qualification — JLS 6.5.2
+      // (the M2 propagation rule: only a
       // provable miss proceeds, any abstention terminates).
       return qualifiedSpellingResolution(
           scanner, file, level, spelling, inProgress);
     }
-    // CR-1 (CodeRabbit PR #348, PLAN-347 §8): a spelling naming the
+    // CR-1: a spelling naming the
     // level's own type parameter error-types the site — ABSTAIN, never
     // a fabricated binding over an imported/same-package class.
     if (spellingNamesLevelTypeParameter(file, level, spelling)) {
@@ -878,7 +874,7 @@ final class WildcardBindingUniverse {
     if (lexical.abstain() || lexical.resolved() != null) {
       return lexical;
     }
-    // T-5 (#320): single-static TYPE import ranks with single-type
+    // T-5: single-static TYPE import ranks with single-type
     // imports (JLS 6.4.1, P-k5); a FIELD/names-nothing import never
     // displaces a type (P-k12); UNKNOWN kind or malformed static import
     // ABSTAINS (P2c-4, R18-5).
@@ -888,7 +884,7 @@ final class WildcardBindingUniverse {
     if (staticImport.abstain() || staticImport.resolved() != null) {
       return staticImport;
     }
-    // SAME-CU rung (#346): own top-level declarations resolve ABOVE the
+    // SAME-CU rung: own top-level declarations resolve ABOVE the
     // single-type imports (JLS 6.4.1); co-presence guards keep the
     // error-typed shapes fail-closed.
     TypeResolution sameCompilationUnit =
@@ -920,8 +916,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The QUALIFIED-spelling resolution (T-6, #321; full ladder and
-   * receipts: PLAN-321 §2.2). JLS 6.5.2 with the M2 PROPAGATION RULE as
+   * The QUALIFIED-spelling resolution (T-6): JLS 6.5.2 with the M2
+   * PROPAGATION RULE as
    * the invariant: only a provable miss proceeds; any abstention
    * TERMINATES (a hit over an abstaining head would mint a binding on a
    * javac-error-typed site). (a) HEAD as a type in scope via the
@@ -956,7 +952,7 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (inScope.resolved() != null) {
-      // F-cr5-1 (CodeRabbit r5, thread 4995032514, PLAN-321 §21.1): a
+      // F-cr5-1: a
       // same-package-unique head mint is UNIQUENESS-DEPENDENT — an
       // unhealthy universe cannot prove the match unique, so the tail
       // walk abstains; import-based definite exits are preserved.
@@ -965,7 +961,7 @@ final class WildcardBindingUniverse {
               scanner, file, head, inScope.resolved(), inProgress)) {
         return TypeResolution.abstainOf();
       }
-      // R6-2 (CodeRabbit r6, thread 4996439510, PLAN-321 §22.2): the
+      // R6-2: the
       // head's OWN accessibility gates the tail walk — a
       // package-private head imported cross-package is a compile error,
       // never a definite tail-walked binding. Residual (§22.5): a
@@ -978,18 +974,18 @@ final class WildcardBindingUniverse {
       return tailWalk(scanner, inScope.resolved(), tail,
           file.packageName());
     }
-    // R1-5 (CodeRabbit r1): a BINARY same-package head beats every
+    // R1-5: a BINARY same-package head beats every
     // on-demand candidate (6.4.1); present-or-unreadable ⇒ ABSTAIN
     // present-but-unenumerable (R10-7), never a (b) HIT over the shape.
     if (binaryLookupHit(scanner,
             List.of(classfileSpelling(file.packageName(), head)))) {
       return TypeResolution.abstainOf();
     }
-    // R1-7 (CodeRabbit r1): java.lang is an implicit on-demand import
+    // R1-7: java.lang is an implicit on-demand import
     // (JLS 7.5.5) and outranks the package reading — a matching type
     // ABSTAINS. Consulted WITHOUT initialization; CNFE ⇒ absent, any
-    // other throwable ⇒ ABSTAIN. Adapter-JVM-vs-target-JDK divergence
-    // receipted (PLAN-321 §18).
+    // other throwable ⇒ ABSTAIN. The adapter-JVM-vs-target-JDK
+    // divergence is a registered residual.
     if (javaLangTypePresent(head)) {
       return TypeResolution.abstainOf();
     }
@@ -1005,7 +1001,7 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
     }
-    // (b'') TYPE-ON-DEMAND INHERITED-member heads (CodeRabbit r3): a
+    // (b'') TYPE-ON-DEMAND INHERITED-member heads: a
     // dotted type-on-demand prefix puts ALL accessible member types —
     // inherited included — in scope by simple name (JLS 6.5.5.1); a
     // prefix that supplies — or may supply — the head ABSTAINS.
@@ -1017,7 +1013,7 @@ final class WildcardBindingUniverse {
         // The package form (one segment) has no member types.
         continue;
       }
-      // round-4 MAJOR-1: resolveDottedResolution, never the conflating
+      // resolveDottedResolution, never the conflating
       // null wrapper — duplicate prefix declarations ABSTAIN (R11-2).
       WildcardBindingUniverse.TypeResolution prefixResolution =
           resolveDottedResolution(scanner, importedPackage);
@@ -1025,14 +1021,14 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
       if (prefixResolution.resolved() == null) {
-        // round-4 MAJOR-2: a BINARY-ONLY type prefix inheriting the
+        // a BINARY-ONLY type prefix inheriting the
         // head is invisible to the source lookup — probe its binary
         // spellings; found or unreadable ⇒ ABSTAIN.
         if (binaryLookupHit(scanner, WildcardBindingSuppliers
                 .typePrefixClassfiles(importedPackage))) {
           return TypeResolution.abstainOf();
         }
-        // round-21 E2 arm 2 (thread 4995385584): (i) prefix names a
+        // (i) prefix names a
         // REAL package ⇒ genuine-miss continue; (ii) first segment a
         // walked package but the spelling resolves NOWHERE ⇒ javac
         // errors the CU ⇒ ABSTAIN; (iii) first segment names no walked
@@ -1040,7 +1036,7 @@ final class WildcardBindingUniverse {
         if (!namesSourcePackage(scanner, importedPackage)
             && firstSegmentNamesSourcePackage(scanner,
                 importedPackage)
-            // round-23 arm-2 gate: the abstain requires the package
+            // the abstain requires the package
             // absent from the BINARY inputs too — a SPLIT PACKAGE is
             // legal Java and keeps the genuine-miss continue.
             && !binaryMediaMightHoldPackage(scanner, importedPackage)) {
@@ -1050,13 +1046,13 @@ final class WildcardBindingUniverse {
         // it.
         continue;
       }
-      // round-4 MINOR-3: a DIRECT head declaration reaches the (b)
+      // a DIRECT head declaration reaches the (b)
       // candidate stage; only INHERITED or unenumerable suppliers
       // abstain here.
       WildcardBindingUniverse.TypeResolution directHead =
           resolveDottedResolution(scanner, importedPackage + "." + head);
       if (directHead.resolved() != null) {
-        // round-19 (thread 5023297635): the direct head hit validates
+        // the direct head hit validates
         // the PREFIX's own hierarchy edge — an error-typed supplier
         // ABSTAINS, never a (b) HIT over the illegal hierarchy.
         if (!WildcardBindingSuppliers.hierarchyEdgesValid(
@@ -1069,8 +1065,8 @@ final class WildcardBindingUniverse {
       }
       // E2 arm 1's (a)-loop half: resolve the INHERITED head BEFORE the
       // supplier abstention; a hit collects the superclass-qualified
-      // spelling. recall-8: the prefix's own edge validates BEFORE the
-      // spelling is collected (round-19's false-DEFINITE closure).
+      // spelling; the prefix's own edge validates BEFORE the
+      // spelling is collected.
       if (!WildcardBindingSuppliers.hierarchyEdgesValid(
               scanner, prefixResolution.resolved(), inProgress)) {
         return TypeResolution.abstainOf();
@@ -1091,7 +1087,7 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
     }
-    // round-21 E2 arm 1 (thread 4995385584): the on-demand import
+    // The on-demand import
     // supplies the prefix's INHERITED member types too (JLS 6.5.5/
     // 7.5.2); the superclass-qualified spelling joins the (b)
     // candidate set below. A DECLARED head wins by construction; an
@@ -1165,9 +1161,9 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
       // Accessibility gate (JLS 6.6.1/7.5.2, P-k22; per-candidate
-      // fail-closed per R3-7, PLAN-321 §6).
+      // fail-closed per R3-7).
       ResolvedType candidate = candidates.get(0);
-      // R12-1 (CodeRabbit r12, thread 5008593755; §28.5 amendment):
+      // R12-1:
       // a candidate declared in the UNNAMED package can NEVER be
       // legally named by an on-demand import — ABSTAIN
       // UNCONDITIONALLY (javac: "package a does not exist"). The (c)
@@ -1200,7 +1196,7 @@ final class WildcardBindingUniverse {
     if (packageReading.abstain()) {
       return TypeResolution.abstainOf();
     }
-    // R1-8 (CodeRabbit r1): a BLANK-package declaration is INVISIBLE
+    // R1-8: a BLANK-package declaration is INVISIBLE
     // from a packaged CU ("package Outer does not exist") — the textual
     // match is a fabrication ⇒ ABSTAIN; a default-package OCCURRENCE
     // keeps the match.
@@ -1210,7 +1206,7 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (packageReading.resolved() != null) {
-      // R1-9 (CodeRabbit r1): the package-reading HIT consults the
+      // R1-9: the package-reading HIT consults the
       // accessibility gate — a package-private cross-package hit is
       // an error-typed site ⇒ ABSTAIN.
       if (!WildcardBindingSuppliers.prefixAccessibleToImporter(
@@ -1226,7 +1222,7 @@ final class WildcardBindingUniverse {
       }
       return packageReading;
     }
-    // R7-2 (CodeRabbit r7, thread 5001444513, PLAN-321 §23.2): a MISS
+    // R7-2: a MISS
     // whose proper prefix resolves as a declared SOURCE type is a
     // MISSING MEMBER ("cannot find symbol") ⇒ ABSTAIN. Scoped to THIS
     // consult deliberately: the (b) loop's noneOf means CONTINUE (the
@@ -1261,9 +1257,9 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The TAIL walk (PLAN-321 §2.2(d)): each dotted segment must name a
+   * The TAIL walk: each dotted segment must name a
    * DIRECT member type of the previous level — positionally inside the
-   * RESOLVED declaration (#349 direct-membership: a {@code $}-collision
+   * RESOLVED declaration (direct-membership: a {@code $}-collision
    * render never counts), not locally enclosed (JLS 6.7), and
    * ACCESSIBLE from the occurrence's package
    * ({@link #qualifiedMemberAccessible}: public, interface-enclosed
@@ -1279,7 +1275,7 @@ final class WildcardBindingUniverse {
     String declaredName = current.declaredName();
     int declarationStart = current.declarationStart();
     for (String segment : tailSegments.split("\\.", -1)) {
-      // #349 direct-membership bound: the member must sit positionally
+      // Direct-membership bound: the member must sit positionally
       // INSIDE the resolved declaration (literal-`$` collisions never count).
       int declarationEnd = declarationEndOf(file, declarationStart);
       if (declarationEnd < 0) {
@@ -1327,7 +1323,7 @@ final class WildcardBindingUniverse {
    * or in the member's OWN package — a PROTECTED member is NOT
    * accessible cross-package as an extends-clause target (6.6.2.1:
    * {@code p.Outer} is the DECLARING type). The r10f subclass-qualifier
-   * shape is RECEIPTED as a false-ABSTENTION residual (PLAN-321 §18).
+   * shape is a registered false-ABSTENTION residual.
    * {@link InheritedSuperclassResolution#isInheritedIntoPackage} is
    * UNTOUCHED (inherited-member callers keep the widened rule).
    */
@@ -1368,7 +1364,7 @@ final class WildcardBindingUniverse {
   /**
    * The end offset of the declaration starting at {@code start}, or
    * {@code -1} when unestablishable — the FAIL-CLOSED sentinel
-   * (implementation-review MINOR-10: never widen the #349 positional
+   * (never widen the positional
    * bound to an unbounded span).
    */
   private static int declarationEndOf(
@@ -1383,8 +1379,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The relative classfile spelling for one package-qualified type name
-   * (PLAN-321 §2.3): the package's dots as slashes VERBATIM (a literal
+   * The relative classfile spelling for one package-qualified type
+   * name: the package's dots as slashes VERBATIM (a literal
    * {@code $} preserved); a blank package yields the bare
    * {@code Name.class}.
    */
@@ -1401,8 +1397,8 @@ final class WildcardBindingUniverse {
    * and outranks the package reading — the qualified spelling over it
    * is javac-error-typed (P-r1g probe). Consulted WITHOUT
    * initialization; CNFE ⇒ absent; ANY other throwable ⇒ TRUE
-   * (fail closed). Adapter-JVM-vs-target-JDK divergence RECEIPTED
-   * (PLAN-321 §18). Array/primitive-like spellings simply CNFE
+   * (fail closed). The adapter-JVM-vs-target-JDK divergence is a
+   * registered residual. Array/primitive-like spellings simply CNFE
    * (pinned by cell).
    */
   private static boolean javaLangTypePresent(String head) {
@@ -1420,7 +1416,7 @@ final class WildcardBindingUniverse {
 
   /**
    * True when any declared binary input READABLY holds one of the
-   * qualified name's classfile spellings (round-20, thread 5025386917):
+   * qualified name's classfile spellings:
    * a FOUND binary after a source miss is provably not the occurrence
    * (the cyclic guard's abstain carve-out). FOUND-ONLY — UNREADABLE
    * keeps the abstention (fail-closed).
@@ -1452,7 +1448,7 @@ final class WildcardBindingUniverse {
    */
   /**
    * True when the binary media MIGHT hold the imported package (the
-   * round-23 arm-2 gate): a directory medium with the package dir
+   * arm-2 gate): a directory medium with the package dir
    * present, any unreadable medium, or ANY archive medium. The arm-2
    * abstain's javac-error justification only holds when the package is
    * absent from the binary inputs too — a SPLIT PACKAGE is legal Java
@@ -1510,13 +1506,13 @@ final class WildcardBindingUniverse {
   /**
    * True when a LOCAL class named the spelling shadows the candidates
    * BELOW the inner level at the occurrence's extends clause (the
-   * block-local shadow, CodeRabbit r1+r3 on #349): declared
+   * block-local shadow): declared
    * positionally before the occurrence, in the band between the outer
    * and inner chain levels, and IN SCOPE — its immediately enclosing
    * block (JLS 6.3) still open at the occurrence, the switch-group
    * scope CAPPED at the next {@code case}/{@code default} label
-   * (#351 item 11 / B2). Chain levels are excluded (the cell-8a
-   * receipt). Block-span form is scope-kind-blind.
+   * (B2). Chain levels are excluded; block-span form is
+   * scope-kind-blind.
    */
   private static boolean blockLocalShadowBetween(
       SourceMetadataScannerState.SourceFile file,
@@ -1551,8 +1547,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The rung-8 BLOCK-LOCAL namesake sensor (T-6, #321 — M6/N4,
-   * PLAN-321 §2.4 step 4): true when a LOCAL class of the simple name
+   * The rung-8 BLOCK-LOCAL namesake sensor (T-6, M6/N4): true when a
+   * LOCAL class of the simple name
    * is IN SCOPE before a simple annotation occurrence in the
    * occurrence's own method — javac binds the local (JLS 6.3/6.4.1)
    * while no landed rung senses it. Runs ONLY at the rung-8 gate.
@@ -1604,10 +1600,10 @@ final class WildcardBindingUniverse {
    * True when a simple {@code @<simpleName>} occurrence sits inside the
    * block span AFTER the local's declaration (JLS 6.3). Runs on the
    * LITERAL-MASKED source (a comment-resident match is the
-   * pre-existing fail-closed class, receipted on #264) and recognizes
+   * pre-existing fail-closed class) and recognizes
    * BOTH the contiguous and SPACED spellings (R11-3: whitespace between
    * the @ and the name is legal, JLS 3; a comment between them is the
-   * #264 residual). The identifier boundary reads the char DIRECTLY
+   * registered residual). The identifier boundary reads the char DIRECTLY
    * after the name (R10-3); a `.` continuation is a QUALIFIED spelling,
    * never simple (R8-1).
    */
@@ -1616,7 +1612,7 @@ final class WildcardBindingUniverse {
       int localStart, String simpleName) {
     int occurrence = blockStart;
     while (occurrence < blockEnd) {
-      // R11-3 (thread 5005389872): the @ and the name may be
+      // R11-3: the @ and the name may be
       // separated by whitespace (JLS 3); the left boundary keeps the
       // pre-existing contiguous-search parity (fail-closed
       // over-match, unchanged).
@@ -1634,7 +1630,7 @@ final class WildcardBindingUniverse {
         continue;
       }
       int after = nameStart + simpleName.length();
-      // R10-3 (CodeRabbit r10, thread 5004770248): the boundary reads
+      // R10-3: the boundary reads
       // the char DIRECTLY after the token (OOB-guarded; a bare marker
       // at end of source falls to the skip and the after-bound arm).
       if (after < masked.length()
@@ -1648,7 +1644,7 @@ final class WildcardBindingUniverse {
           && Character.isWhitespace(masked.charAt(after))) {
         after++;
       }
-      // R8-1 (CodeRabbit r8, thread 5002107392, PLAN-321 §24.2): a
+      // R8-1: a
       // `.` continuation is a QUALIFIED spelling — not a simple
       // occurrence.
       if (found > localStart
@@ -1664,12 +1660,12 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The effective scope END of a block-local class (#351 item 11 / B2):
+   * The effective scope END of a block-local class (B2):
    * JLS 6.3 scopes a colon-group local to the remainder of THAT group —
    * the next {@code case}/{@code default} label at depth 0 (R351-11).
    * The label scan runs comment-stripped and literal-masked (D3-T8);
    * the ARROW form needs no special case (its innermost block holds no
-   * depth-0 label). MASKING DIVERGENCE (registered on #264): the block
+   * depth-0 label). MASKING DIVERGENCE (registered residual): the block
    * bounds mask literals only — unchanged here (B8, cells 8/12/13).
    */
   private static int switchGroupScopeEnd(
@@ -1751,12 +1747,12 @@ final class WildcardBindingUniverse {
 
   /**
    * The resolved declaration's header text, read at its POSITIONAL
-   * identity (CodeRabbit r4 on #349): the name-resolved
+   * identity: the name-resolved
    * {@code typeHeader} picks the FIRST declaration rendering to the
    * name — a {@code $}-ordinal render collision would yield the LOCAL's
    * header and fabricate a clear. RAW text — callers wrap
    * {@code maskStringLiterals} (the D3-T8 comment-stripping divergence
-   * is receipted on #264).
+   * is the registered residual).
    */
   static String headerAtDeclaration(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
@@ -1774,7 +1770,7 @@ final class WildcardBindingUniverse {
    * {@code lexicalScopeType}): the generalized cyclic guard (probes
    * D/E/F — the level's own name binds ITSELF at its extends clause),
    * the 8.1/14.3 positional clash guard (probes A/B/C), and the FIRST
-   * block-local transition (CodeRabbit r4 on #349 — locals between the
+   * block-local transition (locals between the
    * occurrence level and its first enclosing level are in scope and
    * INNER to the enclosing level's members, checked before the
    * enclosing consults run).
@@ -1784,7 +1780,7 @@ final class WildcardBindingUniverse {
       List<SourceMetadataScannerState.TypeInfo> chain,
       String spelling) {
     if (chain.isEmpty()) {
-      // Unresolvable-owner window (CodeRabbit r8 on #349): an empty
+      // Unresolvable-owner window: an empty
       // chain falls through as before — chain.get(0) below never runs.
       return false;
     }
@@ -1794,7 +1790,7 @@ final class WildcardBindingUniverse {
     if (fileDeclaresEnclosedNameClash(file)) {
       return true;
     }
-    // round-5: only the OWN type-parameter clause checks here; the
+    // Only the OWN type-parameter clause checks here; the
     // enclosing levels' clauses and band parameters check at their own
     // lexical boundaries so a NEARER member preempts them.
     return chain.size() > 1
@@ -1805,8 +1801,8 @@ final class WildcardBindingUniverse {
 
   /**
    * The enclosing level's OWN-SIMPLE-NAME resolution (nested levels
-   * only), with the DUPLICATE-encloser discipline (CodeRabbit r5 on
-   * #349): duplicate same-named members under the encloser's owner make
+   * only), with the DUPLICATE-encloser discipline: duplicate
+   * same-named members under the encloser's owner make
    * the CU error-typed ("already defined") — the own-name hit never
    * resolves a duplicate. NULL ⇒ not the level's own name.
    */
@@ -1837,8 +1833,8 @@ final class WildcardBindingUniverse {
   /**
    * One transition band (between the inner and outer chain levels): the
    * BLOCK-LOCAL shadows plus the TYPE PARAMETERS of any
-   * method/constructor in the band containing the occurrence (round-5:
-   * both are declared between the levels and INNER to the outer
+   * method/constructor in the band containing the occurrence (both
+   * are declared between the levels and INNER to the outer
    * level's members).
    */
   private static boolean bandShadows(
@@ -1901,8 +1897,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The R22-fallback word check over a raw clause span (CodeRabbit r7
-   * on #349: Java's backslash-b string escape is a BACKSPACE — the
+   * The R22-fallback word check over a raw clause span: Java's
+   * backslash-b string escape is a BACKSPACE — the
    * compiled pattern carries it twice). IDENTIFIER-PART boundaries:
    * {@code Base} and {@code $Base} match, {@code BaseX} does not.
    */
@@ -1911,7 +1907,7 @@ final class WildcardBindingUniverse {
     if (span.isEmpty()) {
       return false;
     }
-    // CodeRabbit r11: identifier-part boundaries on BOTH sides — a
+    // Identifier-part boundaries on BOTH sides — a
     // declared `$Base` is a DIFFERENT identifier from `Base`.
     String boundary = "(?<![\\p{javaJavaIdentifierPart}])"
         + java.util.regex.Pattern.quote(spelling)
@@ -2001,7 +1997,7 @@ final class WildcardBindingUniverse {
               enclosingType.start(), spelling)) {
         return TypeResolution.abstainOf();
       }
-      // CR-1 interleaved (PR #348): per enclosing level the JLS order
+      // CR-1 interleaved: per enclosing level the JLS order
       // is member(k) > tp(k) > inherited(k) (probed CR4) — the tp
       // blocks every FARTHER consult, never falling through to an
       // import or package namesake over the error-typed site.
@@ -2015,17 +2011,17 @@ final class WildcardBindingUniverse {
       if (inherited.abstain() || inherited.resolved() != null) {
         return inherited;
       }
-      // The enclosing level's OWN SIMPLE NAME (#346, nested only;
+      // The enclosing level's OWN SIMPLE NAME (nested only;
       // AFTER the inherited member, P6a/P6b, no import guard P12/P14;
-      // duplicate-encloser discipline inside, CodeRabbit r5 on #349).
+      // duplicate-encloser discipline inside).
       TypeResolution ownName =
           ownNameResolution(file, chain, index, enclosingType,
               enclosingDeclared, spelling);
       if (ownName != null) {
         return ownName;
       }
-      // BLOCK-LOCAL SHADOW at the scope TRANSITION (CodeRabbit r1+r3
-      // on #349): a local in the band, in scope at the occurrence
+      // BLOCK-LOCAL SHADOW at the scope TRANSITION: a local in the
+      // band, in scope at the occurrence
       // (JLS 6.3), shadows the next level's members and everything
       // below. Per-transition placement preserves the inner-scope
       // order — this level's members were consulted FIRST (a nearer
@@ -2056,8 +2052,8 @@ final class WildcardBindingUniverse {
       if (spelling.equals(member.name())
           && SourceMetadataScanner.typeContaining(file, member.start())
               .equals(enclosingDeclared + "$" + spelling)
-          // R9-2 sibling fold (PLAN-321 §25.5): render equality PLUS
-          // positional identity (#349 discipline).
+          // R9-2: render equality PLUS
+          // positional identity.
           && isDirectMemberOf(file, member, enclosingDeclared,
               enclosingDeclarationStart)) {
         matches.add(member);
@@ -2098,8 +2094,8 @@ final class WildcardBindingUniverse {
    * The extends-clause parse shared by the walk entry and the enclosing
    * consult (PMD-forced extraction): an ABSENT clause rides the
    * implements flag to the caller; a MALFORMED order or empty slice
-   * parses present with NO names (the UNIFORM empty-slice rule,
-   * PLAN-319 §2.3 — never a fabricated "no hierarchy" clear);
+   * parses present with NO names (the UNIFORM empty-slice rule —
+   * never a fabricated "no hierarchy" clear);
    * multi-name clauses flow through with every name.
    */
   private static ExtendsClause extendsClauseOf(String header) {
@@ -2119,7 +2115,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 shared extends-clause reader (PMD-forced
+   * The shared extends-clause reader (PMD-forced
    * extraction): parsed clause entries when the index owns the
    * declaration, the textual token slice otherwise (the R3 fallback).
    */
@@ -2137,7 +2133,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 facts-first extends-clause parse — the structural
+   * The facts-first extends-clause parse — the structural
    * mirror of {@link #extendsClauseOf}: an INTERFACE's extends naming
    * rides the implements entries (its {@code getExtendsClause()} is
    * null); the illegal interface {@code implements} shape recovers
@@ -2184,15 +2180,15 @@ final class WildcardBindingUniverse {
       String enclosingDeclared,
       String spelling,
       Set<String> inProgress) {
-    // #351 item-20/B9 POSITIONAL header read (mirroring the walk
+    // POSITIONAL header read (mirroring the walk
     // entry): unique render match; ambiguous or missing ⇒ ABSTAIN.
-    // #264 token-local residual applies (comment-stripping divergence).
+    // The token-local residual applies (comment-stripping divergence).
     List<SourceMetadataScannerState.TypeInfo> enclosingChain =
         declarationChain(scanner, file, enclosingDeclared);
     if (enclosingChain == null || enclosingChain.isEmpty()) {
       return TypeResolution.abstainOf();
     }
-    // Shared extends-clause prologue (PMD-forced extraction). #368 item-5
+    // Shared extends-clause prologue (PMD-forced extraction).
     // FACTS-FIRST read: parsed clause entries replace the token slice;
     // the textual arm is the R3 fallback.
     ExtendsClause clause = extendsClauseOfDeclaration(file,
@@ -2211,7 +2207,7 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     ResolvedType resolved = superResolution.resolved();
-    // CYCLIC-PAIR guard (#351 item 12 / B3): the resolved superclass
+    // CYCLIC-PAIR guard (B3): the resolved superclass
     // extending the ENCLOSING level back is error-typed ("cyclic
     // inheritance", R351-12) — checked BEFORE the kind/permits gates
     // (4-before-4b presumes a LEGAL hierarchy); the walk entry's
@@ -2220,8 +2216,8 @@ final class WildcardBindingUniverse {
         resolved, inProgress)) {
       return TypeResolution.abstainOf();
     }
-    // ENCLOSING-EDGE kind/permits/non-sealed gates (CodeRabbit r8 on
-    // #349, #351 item 5; PMD-forced extraction, shared with the walk
+    // ENCLOSING-EDGE kind/permits/non-sealed gates (PMD-forced
+    // extraction, shared with the walk
     // edge): an incompatible edge makes the enclosing hierarchy
     // error-typed and the inherited member unverifiable.
     if (!edgeKindPermitsAdmit(scanner, file, enclosingDeclared,
@@ -2235,8 +2231,8 @@ final class WildcardBindingUniverse {
       return TypeResolution.abstainOf();
     }
     if (members.isEmpty()) {
-      // Deeper-hierarchy abstention, parsed clause presence first
-      // (CodeRabbit r2, PR #381): an escaped keyword (JLS 3.3) still
+      // Deeper-hierarchy abstention, parsed clause presence first:
+      // an escaped keyword (JLS 3.3) still
       // declares a further hierarchy — the unenumerable set abstains
       // (the false-DEFINITE RED receipt); the D3-T8 comment-stripping
       // sweep rides in the reader's textual arm.
@@ -2260,7 +2256,7 @@ final class WildcardBindingUniverse {
    * ANY UNKNOWN kind ABSTAINS — order-independent fail-closed (an
    * UNKNOWN sibling makes the CU unverifiable). TWO TYPE decisions
    * ABSTAIN on DISTINCT carried declaration identities (P-k15) and
-   * COLLAPSE when EQUAL (round-2, P-k28-extends). The surviving TYPE
+   * COLLAPSE when EQUAL (P-k28-extends). The surviving TYPE
    * decision runs the co-presence conflict checks (the SENSOR MANDATE:
    * {@code singleTypeImportFqns} and {@code sameFileTopLevelNamesake}):
    * every single-type import of the spelling must resolve to the SAME
@@ -2295,7 +2291,7 @@ final class WildcardBindingUniverse {
     if (unknown) {
       return TypeResolution.abstainOf();
     }
-    // CodeRabbit r2 fold (#350, PLAN-320 §9c): TWO TYPE decisions
+    // TWO TYPE decisions
     // collapse on the SAME declaration identity (P-k28-extends);
     // DISTINCT identities abstain (P-k15).
     long distinctDeclarations = typeDecisions.stream()
@@ -2323,14 +2319,14 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
       // The carried declaration replaces the former second lookup
-      // (round-1 perf fold: the kind decision already resolved it).
+      // (the kind decision already resolved it).
       return TypeResolution.hitOf(decision.declaration());
     }
     return TypeResolution.noneOf();
   }
 
   /**
-   * CR-1 (CodeRabbit round on PR #348, PLAN-347 §8): true when the
+   * CR-1: true when the
    * extends spelling names a TYPE PARAMETER of the given level (its
    * own clause is in scope at its extends clause, probed CR2; the
    * enclosing levels' clauses are consulted by the per-level
@@ -2351,23 +2347,14 @@ final class WildcardBindingUniverse {
           .equals(level)) {
         continue;
       }
-      // Merge of #348 + #349: the blanket LOCAL abstain is NARROWED —
-      // the local level's own clause is checked like any level's
-      // (#349's cells pin javac-correct HITs when the in-scope tps do
-      // NOT name the spelling; method-scope parameters and the
-      // enclosing chain are covered by #349's guard stack). The
-      // ladder's local-class guard still collects the walk-level
-      // abstention (#348's local-extends seam cell unaffected).
-      // in-scope type parameters do NOT name the spelling (the
-      // different-method control r4c-4: javac binds the top-level;
-      // the local own-name shape CR-1a: javac binds the local). The
-      // local level's own clause is checked the same as any level's;
-      // the METHOD-scope parameters and the enclosing chain are
-      // covered by #349's guard stack (ownClauseShadows /
-      // bandMethodParamsShadow) and the per-level interleave. The
-      // LADDER's local-class guard (PLAN-347 2.1, #348's loop) still
-      // collects the walk-level abstention, so #348's local-extends
-      // seam cell is unaffected.
+      // The blanket LOCAL abstain is NARROWED: the local level's own
+      // clause is checked like any level's — javac binds the top-level
+      // when in-scope type parameters do NOT name the spelling, and
+      // binds the local in the own-name shape. Method-scope parameters
+      // and the enclosing chain stay covered by the guard stack
+      // (ownClauseShadows / bandMethodParamsShadow) and the per-level
+      // interleave; the LADDER's local-class guard still collects the
+      // walk-level abstention (the local-extends seam unaffected).
       Set<String> names =
           JavacTypeParameterClause.typeClauseNames(masked, type);
       if (names == null || names.contains(spelling)) {
@@ -2379,7 +2366,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The SAME-CU rung (#346): the occurrence file's own TOP-LEVEL
+   * The SAME-CU rung: the occurrence file's own TOP-LEVEL
    * declarations of the spelling resolve ABOVE the single-type imports
    * (JLS 6.4.1; P1/P9 javap receipts). Nested declarations never match
    * ({@link #isNested} — the level's own members are P6-out-of-scope;
@@ -2388,14 +2375,14 @@ final class WildcardBindingUniverse {
    * (3) a single-type import of the spelling naming a type OTHER than
    * the match FQN ⇒ ABSTAIN (JLS 7.5.1 clash; imports EQUAL to the
    * match are the P13 self-import exemption — a blank-package matchFqn
-   * cannot fire it by construction, the #346 residual, safe
+   * cannot fire it by construction (safe
    * direction); (4) a same-package other-CU namesake ⇒ ABSTAIN
    * (JLS 7.6). Extractor: the identifier-aware
-   * {@code singleTypeImportFqns} view (CodeRabbit r1 on #349); a
+   * {@code singleTypeImportFqns} view; a
    * well-formed single-static entry is consumed by the T-5 consult
    * above. NO static-on-demand guard (P15 — same-CU types are never
    * displaced by an import). The LITERAL-${@code $} BINARY-NAME
-   * COLLISION (round-5/6 probes) abstains in the guard tail: a
+   * COLLISION abstains in the guard tail: a
    * top-level {@code Top$Usage} vs a nested {@code Top.Usage} render
    * is "duplicate class"; LOCAL renders carry no binary-name identity
    * (javac renames them) and are skipped.
@@ -2409,7 +2396,7 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      // CodeRabbit r11: a LOCAL class is never a top-level type — an
+      // A LOCAL class is never a top-level type — an
       // implicit-class file's method-local namesake must not count
       // (out of scope at any other top-level extends clause).
       if (spelling.equals(type.name()) && !isNested(file, type)
@@ -2437,16 +2424,15 @@ final class WildcardBindingUniverse {
 
   /**
    * The rung's post-match guard tail (PMD-forced extraction): the
-   * identifier-aware single-type-import clash view (CodeRabbit r1 on
-   * #349 — the legacy extractor was $-blind), the same-package
+   * identifier-aware single-type-import clash view (the legacy
+   * extractor was $-blind), the same-package
    * namesake co-presence (7.6), the literal-$ binary-name collision
    * (locals skipped), the M-2 health gate on the uniqueness-dependent
-   * hit (round 2, #318 precedent; import-based definite exits
-   * untouched per the PLAN-319 round-2 ruling), the KIND gate
-   * (round 5 — an extends clause names a CLASS from a class level and
+   * hit (import-based definite exits untouched), the KIND gate
+   * (an extends clause names a CLASS from a class level and
    * an INTERFACE from an interface level), and the FINAL gate
-   * (#351 item 10, sharing the kind gate's implements-context skip).
-   * NULL-CHAIN RECEIPT (implementation round HIGH-2): the chain
+   * (sharing the kind gate's implements-context skip).
+   * NULL-CHAIN: the chain
    * dereference is safe by CONSULT ORDER — the lexical rung abstains a
    * null chain before this rung; a reordering must re-establish that.
    */
@@ -2467,7 +2453,7 @@ final class WildcardBindingUniverse {
     if (!samePackageTopLevelNamesakes(scanner, file, spelling).isEmpty()) {
       return true;
     }
-    // CROSS-CU binary-name collision (CodeRabbit r6 on #349): a
+    // CROSS-CU binary-name collision: a
     // same-package declaration in ANOTHER file rendering to the match
     // FQN collides in binary names ("duplicate class", r6-2) — always
     // abstains; locals are skipped (javac renames their binary forms).
@@ -2487,7 +2473,7 @@ final class WildcardBindingUniverse {
     }
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
-    // #351 item-19/B8 compact-unit block-local shadow: with a SIZE-ONE
+    // Compact-unit block-local shadow (B8): with a SIZE-ONE
     // chain (implicit-class file) the band guards never run; a
     // block-local of the spelling IN SCOPE at the occurrence shadows
     // the rung's top-level match (JLS 6.4.1, i19b) ⇒ ABSTAIN. The
@@ -2505,7 +2491,7 @@ final class WildcardBindingUniverse {
     if (implementsContext) {
       return occurrenceChain.isEmpty();
     }
-    // The #351 item-10 final gate (B1) rides the kind gate's
+    // The final gate (B1) rides the kind gate's
     // implements-context skip (a final target of an implements clause
     // is the registered kind-gaps family; javac rejects the CU on the
     // kind pairing first).
@@ -2517,13 +2503,13 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the resolved superclass's SEALED permits clause admits
-   * the occurrence level (CodeRabbit r7 on #349, r7-2/r7-3 receipts):
+   * the occurrence level:
    * a sealed class whose positional permits clause does not list the
    * occurrence's simple name is error-typed. A sealed superclass
    * OMITTING the clause infers its permitted subclasses and admits
-   * only when EVERY same-CU canonical direct subtype is legal
-   * (#351 item 1); a MALFORMED clause rejects before either branch
-   * (#351 item 6); a non-sealed superclass rejects any explicit clause
+   * only when EVERY same-CU canonical direct subtype is legal;
+   * a MALFORMED clause rejects before either branch;
+   * a non-sealed superclass rejects any explicit clause
    * (r16-3) and otherwise flows. Same-file only — cross-file rides the
    * kind-gaps family.
    */
@@ -2533,11 +2519,11 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    // #351 item-6 comment-routing fix (round-4 F5): one header read.
+    // One header read.
     if (!samePhysicalFile(resolved.file(), file)) {
       return true;
     }
-    // #368 item-3 FACTS-FIRST gate: parse-indexed files read
+    // FACTS-FIRST gate: parse-indexed files read
     // STRUCTURAL; the textual path is the R3 fallback (PMD-forced
     // split).
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(resolved.file(),
@@ -2551,7 +2537,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-3 index-owned arm of the permits gate: every boundary
+   * The index-owned arm of the permits gate: every boundary
    * read is STRUCTURAL — the malformed decline rides the
    * empty-identifier/ErroneousTree entry flags AND the header-window
    * parse-error attribution (plan §4: an error inside the header window
@@ -2592,12 +2578,11 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The R3 textual arm of the permits gate — the pre-#368 behavior,
+   * The R3 textual arm of the permits gate — the legacy behavior,
    * unchanged, serving exactly the files the parse-only index does not
    * own. The comment-stripped FIRST then literal-masked superHeader
    * (both offset-preserving) feeds every textual read — a REAL
-   * comment-separated clause routes through the EXPLICIT branch
-   * (round-4 probe).
+   * comment-separated clause routes through the EXPLICIT branch.
    */
   private static boolean textualPermitsOccurrence(
       SourceMetadataScanner scanner,
@@ -2610,7 +2595,7 @@ final class WildcardBindingUniverse {
             headerAtDeclaration(resolved.file(),
                 resolved.declarationStart())));
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
-    // #351 item-6 malformed-explicit-clause gate: a boundary-clean
+    // Malformed-explicit-clause gate: a boundary-clean
     // `permits` with a malformed follower rejects BEFORE either branch
     // — sealed (R351-6: "<identifier> expected") or non-sealed
     // (R351-F6: "invalid permits clause") — never inferred from.
@@ -2619,22 +2604,22 @@ final class WildcardBindingUniverse {
     }
     if (!superclassIsSealed(resolved.file(),
         resolved.declarationStart())) {
-      // CodeRabbit r16: a permits clause on a NON-sealed superclass
-      // is error-typed (r16-3); the comment-stripped prefix means a
-      // `/* sealed */` comment never reads as the modifier (HIGH-2).
+      // A permits clause on a NON-sealed superclass
+      // is error-typed; the comment-stripped prefix means a
+      // `/* sealed */` comment never reads as the modifier.
       return permitsIndex < 0;
     }
     if (permitsIndex < 0) {
       // A sealed superclass OMITTING the permits clause infers its
       // permitted subclasses from the same-file CANONICAL declarations
-      // (JLS 8.1.6, r11-2: locals are never inferred-permitted). A
-      // NON-sealed header flows. round-12: the sealed MODIFIER lives
-      // in the declaration PREFIX (comment-stripped, HIGH-2 fix).
+      // (JLS 8.1.6: locals are never inferred-permitted). A
+      // NON-sealed header flows. The sealed MODIFIER lives
+      // in the declaration PREFIX (comment-stripped).
       if (!superclassIsSealed(resolved.file(),
           resolved.declarationStart())) {
         return true;
       }
-      // CodeRabbit r13 + #351 item-1: inferred permits admit only
+      // Inferred permits admit only
       // CANONICAL subclasses — the extending declaration must carry
       // the sealed-hierarchy modifier (r13-a), must not be local or
       // LOCALLY ENCLOSED (r13-c), and EVERY other same-CU canonical
@@ -2643,7 +2628,7 @@ final class WildcardBindingUniverse {
           inProgress);
     }
     int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
-    // round-23 T3 (thread 5043574304): this textual read is the R3
+    // This textual read is the R3
     // FALLBACK arm — the facts-first index owns every parse-indexed
     // file; the escaped-keyword blindness here only touches the rest.
     int end = extendsIndex < 0
@@ -2656,14 +2641,14 @@ final class WildcardBindingUniverse {
     if (permitsIndex >= close) {
       return true;
     }
-    // SEALED-SUBCLASS MODIFIER requirement (CodeRabbit r10 on #349:
-    // "sealed, non-sealed or final modifiers expected") — a permitted
+    // SEALED-SUBCLASS MODIFIER requirement
+    // ("sealed, non-sealed or final modifiers expected") — a permitted
     // edge still requires the extending declaration to carry the
     // modifier.
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
-    // #368 fresh-eyes hoist: the entry list is computed ONCE.
+    // The entry list is computed ONCE.
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     return permitsListAdmits(scanner, permitted,
@@ -2673,13 +2658,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-17 R17-2/3/4 supplier-lane immediate-edge consult
-   * (PLAN-321 §33.2-33.4, §33.11 A6): true when the prefix's resolved
+   * The supplier-lane immediate-edge consult (R17-2/3/4, A6):
+   * true when the prefix's resolved
    * SUPERCLASS edge is hierarchy-valid — the DIRECT cyclic pair and the
    * sealed-permits admission (incl. the R17-4 non-sealed modifier
    * rule). Accessibility/final/kind gates stay at the SUPPLIERS side;
    * SOURCE-RESOLVED superclasses only (A6 scope — the sealed-binary
-   * residual is receipted on #264).
+   * residual is registered).
    */
   static boolean supplierEdgeValid(SourceMetadataScanner scanner,
       ResolvedType prefixType, ResolvedType resolved,
@@ -2695,7 +2680,7 @@ final class WildcardBindingUniverse {
   /**
    * The R17-3 sealed-permits admission for the supplier lanes: same-file
    * delegates to {@link #sealedPermitsOccurrence}; CROSS-FILE is the
-   * supplier lane's DIRECTIONAL extension (thread 5011238093): a sealed
+   * supplier lane's DIRECTIONAL extension: a sealed
    * superclass OMITTING the permits clause admits only same-CU
    * canonical subtypes (JLS 8.1.6), an explicit clause must LIST the
    * prefix, and the extending declaration must carry the
@@ -2723,9 +2708,9 @@ final class WildcardBindingUniverse {
       return false;
     }
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
-      // The OCR synthesis fold (round 17, the same-file R17-4 gap):
+      // The same-file R17-4 gap:
       // the delegation's non-sealed-superclass branch checks only
-      // the permits clause — the round-18 R18-2/B.1 fold: the
+      // the permits clause — the R18-2/B.1 fold: the
       // superinterface consult runs for PLAIN prefixes too (the
       // modifier requirement rejects them over a sealed
       // superinterface — javac "sealed, non-sealed or final
@@ -2734,7 +2719,7 @@ final class WildcardBindingUniverse {
       // ride sealedPermitsOccurrence's own branches).
       if (!superclassIsSealed(resolved.file(),
               resolved.declarationStart())) {
-        // The round-21 G2 fold (the recall run's MEDIUM): the
+        // The G2 fold: the
         // FACTS-FIRST arm — a unicode-escaped permits spelling
         // (JLS 3.3 folds before lexing; javac rejects in Attr, so
         // parseErrorsInHeader==0 and no upstream facts gate
@@ -2744,7 +2729,7 @@ final class WildcardBindingUniverse {
         PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
             resolved.file(), resolved.declarationStart());
         // The recall-run laziness fold: the textual header is read
-        // ONLY on the fallback path (the OCR pass-3 LOW discipline —
+        // ONLY on the fallback path (the hot-path discipline —
         // this consult sits on the supplier-lane hot path).
         // The recall-9 uniform gate (the plan-§4 rule every sibling
         // facts arm applies): a parse error inside the header window
@@ -2777,7 +2762,7 @@ final class WildcardBindingUniverse {
         return !declaresNonSealed(prefixType.file(),
             prefixType.declarationStart());
       }
-      // round-19 §35 (5023297648): the sealed-SUPERCLASS and the
+      // The sealed-SUPERCLASS and the
       // superinterface admission must BOTH pass.
       boolean superclassAdmits = sealedPermitsOccurrence(scanner,
           prefixType.file(), prefixType.declaredName(), resolved,
@@ -2798,7 +2783,7 @@ final class WildcardBindingUniverse {
     }
     boolean sealedSuperclass = superclassIsSealed(
         resolved.file(), resolved.declarationStart());
-    // round-21 G2: the r16-3 permits-on-NON-sealed reject reads the
+    // The permits-on-NON-sealed reject reads the
     // PARSED permits presence when the index owns the file (an escaped
     // \u0070ermits spelling is invisible to the textual scan); a
     // SEALED superclass's permits are LEGAL — the gate is non-sealed
@@ -2807,8 +2792,7 @@ final class WildcardBindingUniverse {
         resolved.file(), resolved.declarationStart());
     int permitsIndex;
     if (crossFileFacts != null) {
-      // round-23 uniform gate (validation-run-2 HIGH): a
-      // recovered-but-error-typed header can parse permits back EMPTY
+      // A recovered-but-error-typed header can parse permits back EMPTY
       // or drop the sealed flag — both fail-open directions closed
       // here.
       if (crossFileFacts.parseErrorsInHeader() > 0) {
@@ -2820,7 +2804,7 @@ final class WildcardBindingUniverse {
       permitsIndex = positionalPermitsIndex(superHeader, 0);
     }
     if (!sealedSuperclass) {
-      // r16-3 unchanged; round-18 R18-2 (thread 5021041776): the
+      // r16-3 unchanged; R18-2: the
       // sealed direct supertype may be a SUPERINTERFACE (JLS 8.1.1.2)
       // — the R17-4 reject fires only when NO sealed direct
       // supertype admits the prefix.
@@ -2836,7 +2820,7 @@ final class WildcardBindingUniverse {
         prefixType.declaredName())) {
       return false;
     }
-    // round-18 CPD dedup: the admission (malformed gate, cross-file
+    // The admission (malformed gate, cross-file
     // permits-omitted rule JLS 8.1.6, A13 entry matching) is the
     // SHARED permitsEntryAdmitsSupertype consult. §35 + F1: the
     // cross-file sealed-superclass and superinterface admissions must
@@ -2847,23 +2831,23 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-18 R18-2 fold (thread 5021041776, PLAN-321 §34): the
+   * The R18-2 fold: the
    * implements-clause names of one resolved prefix's masked header —
    * the slice parse mirrors {@code parseExtendsClause}'s discipline
    * (T-4 uniform empty-slice rule; typeNames generic-argument
    * stripping). Package-private for the supplier lanes.
    */
-  // RECEIPTED PRE-PR RESIDUAL (recall-10 MEDIUM, #383 sweep): the
-  // feeding read is still TEXTUAL — an escaped \u0069mplements keyword
-  // is invisible to topLevelKeywordIndex (Q17bs/Q17bu hazard class).
-  // The facts-first kind-paired arm is the #383 follow-up's scope.
+  // REGISTERED RESIDUAL: the feeding read is still TEXTUAL — an
+  // escaped \u0069mplements keyword is invisible to
+  // topLevelKeywordIndex (Q17bs/Q17bu hazard class). The facts-first
+  // kind-paired arm is the follow-up's scope.
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType) {
     return implementsNames(prefixType, preparedHeaderOf(prefixType));
   }
 
   /** The comment-stripped, literal-masked header — the shared read
-   *  (the OCR round-5 perf fold: the predicate builds it once and
+   *  (the predicate builds it once and
    *  threads it; the discipline matches the Suppliers side). */
   static String preparedHeaderOf(
       WildcardBindingUniverse.ResolvedType prefixType) {
@@ -2883,7 +2867,7 @@ final class WildcardBindingUniverse {
     // Review-B B.3: the slice is COMMENT-STRIPPED before masking
     // (D3-T8 — a commented name must never feed typeNames).
     String header = preparedHeader;
-    // round-19 §35 (5023133708) + recall-8 fail-closed companion: an
+    // An
     // INTERFACE prefix's supertypes ride the EXTENDS clause; a class
     // with both reads both lists. An interface's (javac-illegal)
     // IMPLEMENTS entries must not silently vanish for the
@@ -2950,12 +2934,11 @@ final class WildcardBindingUniverse {
    * True when the declaration is a RECORD or ENUM kind (review-B
    * B.2): both are implicitly final (JLS 8.10/8.9) and legal
    * permitted subtypes without explicit modifiers. Reads the header
-   * AT the keyword — the leading token IS the kind (the round-12
-   * lesson inverted).
+   * AT the keyword — the leading token IS the kind.
    */
   static boolean declaresRecordOrEnum(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    // round-19 §35 kind derivation (5023133803): TYPE-DECLARATION
+    // Kind derivation: TYPE-DECLARATION
     // match at the offset (whitespace-tolerant; startsWith missed
     // newline-separated headers). @interface hazard: kind() reads
     // "interface" for annotation types — isAnnotationType is the
@@ -2990,15 +2973,13 @@ final class WildcardBindingUniverse {
       return facts.kind()
           == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE;
     }
-    // round-19 fold (thread 5023133839): the ORIGINAL startsWith read
-    // never fired — the type-declaration start positions the KEYWORD,
-    // one past the `@`, so every prior "@interface" pin was
-    // pins-nothing. Two reads, either suffices: (1) the @ immediately
+    // The type-declaration start positions the KEYWORD, one past the
+    // `@`. Two reads, either suffices: (1) the @ immediately
     // preceding the keyword start; (2) the UNBOUNDED backward scan
     // over the comment-stripped prefix (synthesis L3: '@' and
     // 'interface' are SEPARATE TOKENS per JLS 9.6.1 — the former
     // 32-char bound was a fail-open residual). A prefix starting
-    // inside an unterminated comment reads false (receipted
+    // inside an unterminated comment reads false (a registered
     // fail-open residual; the facts-first arm above owns the
     // parse-owned files).
     if (declarationStart < 0) {
@@ -3018,7 +2999,7 @@ final class WildcardBindingUniverse {
    * keyword start is the interface's own {@code @} — an
    * annotation-with-arguments ends in ')' or an identifier char,
    * never '@'. A prefix starting inside an unterminated comment
-   * strips to whitespace and reads false (receipted fail-open
+   * strips to whitespace and reads false (a registered fail-open
    * residual; the facts arm owns every parse-recoverable file).
    */
   static boolean nearestPreKeywordTokenIsAt(
@@ -3037,7 +3018,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-18 R18-2 fold (thread 5021041776, PLAN-321 §34.7-34.8):
+   * The R18-2 fold:
    * the SEALED-SUPERINTERFACE admission — JLS 8.1.1.2 makes a sealed
    * direct SUPERINTERFACE a valid sealed direct supertype, so the
    * R17-4 reject fires only when NO sealed direct supertype admits
@@ -3060,7 +3041,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-19 F1 fold (area-review HIGH): the R17-4 fallback at the
+   * The F1 fold: the R17-4 fallback at the
    * tail fires only when NO sealed direct supertype exists AT ALL — a
    * resolved sealed SUPERCLASS means the modifier rule rides the
    * SUPERCLASS admission and the implements consult must not re-apply
@@ -3086,7 +3067,7 @@ final class WildcardBindingUniverse {
     boolean anyAdmitted = false;
     List<ResolvedType> resolvedSupertypes = new ArrayList<>();
     for (String name : implementsNames) {
-      // The round-18 R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
+      // The R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
       // (the kind gate skipped — an interface target in the extends
       // context abstains at the rung's kind guard, the probe-verified
       // divergence between Base and Iface on the simple-name path).
@@ -3105,7 +3086,7 @@ final class WildcardBindingUniverse {
           sawUndecidable = true;
         } else if (scopedAbstentionTracesTypeParameter(
             prefixType.file(), prefixType.declaredName(), name)) {
-          // The round-24 sibling gate (thread 5048582052): a
+          // The sibling gate: a
           // type-parameter superinterface is javac-rejected too
           // ("unexpected type", probe r24-3b) — never the A6
           // binary-only miss; retain (fail-closed).
@@ -3122,7 +3103,7 @@ final class WildcardBindingUniverse {
         continue;
       }
       ResolvedType supertype = resolution.resolved();
-      // round-24 fold (thread 5048582039): a repeated direct
+      // A repeated direct
       // supertype ("repeated interface", r24-2) must not admit twice
       // — the key is (file, declarationStart), the E2 dedup
       // discipline.
@@ -3133,13 +3114,13 @@ final class WildcardBindingUniverse {
         return false;
       }
       resolvedSupertypes.add(supertype);
-      // round-19 §35 implements-kind rule (5023133820): every
+      // Every
       // resolved implements target must be INTERFACE-kind — a class
       // target rejects the whole hierarchy.
       if (!"interface".equals(typeKind(supertype))) {
         return false;
       }
-      // round-21 REMOVAL receipt (thread 5028899092): an ANNOTATION
+      // An ANNOTATION
       // interface IS a valid supertype (javac's Attr.checkBase only
       // requires the INTERFACE flag) — the former target-side
       // isAnnotation reject rejected LEGAL edges (false-UNPROVABLE);
@@ -3181,18 +3162,17 @@ final class WildcardBindingUniverse {
 
   /**
    * The shared cross-file/same-file permits admission for one SEALED
-   * resolved supertype against a prefix (round-18 extraction): same-file
+   * resolved supertype against a prefix: same-file
    * permits omitted infers admission (JLS 8.1.6); an explicit clause
    * must list one of the prefix's admissible spellings (simple/render
-   * entries match only SAME-PACKAGE prefixes — the round-17 A13
-   * tightening; qualified entries match the qualified spellings
+   * entries match only SAME-PACKAGE prefixes;
+   * qualified entries match the qualified spellings
    * exactly).
    */
-  // RECEIPTED PRE-PR RESIDUAL (recall-10 HIGH, #383 item 3): this
-  // read is still TEXTUAL — an escaped \u0070ermits keyword parses
-  // clean (JLS 3.3) and is invisible to the textual scan (both
-  // false-DEFINITE and false-UNPROVABLE directions). The facts-first
-  // arm is the #383 follow-up PR's first item.
+  // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
+  // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
+  // the textual scan (both false-DEFINITE and false-UNPROVABLE
+  // directions). The facts-first arm is the follow-up PR's first item.
   private static boolean permitsEntryAdmitsSupertype(
       WildcardBindingUniverse.ResolvedType supertype,
       WildcardBindingUniverse.ResolvedType prefixType) {
@@ -3248,7 +3228,7 @@ final class WildcardBindingUniverse {
    * {@code non-sealed} modifier (R17-4): the hyphen-aware boundary of
    * {@link #superclassIsSealed} mirrored — a {@code -} before the
    * token never reads as the modifier; {@code nonsealed} or a spaced
-   * form is javac-rejected source (the #264 residual class).
+   * form is javac-rejected source (the registered residual class).
    */
   private static final java.util.regex.Pattern NON_SEALED_WORD =
       java.util.regex.Pattern.compile(
@@ -3257,7 +3237,7 @@ final class WildcardBindingUniverse {
 
   static boolean declaresNonSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    // round-21 fold (thread 5028899056): FACTS-FIRST — javac's
+    // FACTS-FIRST — javac's
     // ModifiersTree carries the non-sealed flag for unicode-escaped
     // spellings the textual match cannot see; NULL facts keep the
     // textual match (R3 fallback).
@@ -3271,7 +3251,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #351 item-1 EXPLICIT-branch reverse check: every same-CU
+   * The EXPLICIT-branch reverse check: every same-CU
    * canonical direct subtype must be LISTED — JLS 8.1.6 is
    * bidirectional (javac: "not allowed to extend sealed class ... as
    * it is not listed in its permits clause"). The sibling enumeration
@@ -3324,15 +3304,15 @@ final class WildcardBindingUniverse {
    * The shared edge gates (PMD-forced extraction from the walk edge's
    * {@code firstNameVerdict} and the enclosing edge's
    * {@code enclosingInheritedScopeType}): the KIND pairing (a
-   * class/interface pairing javac rejects — CodeRabbit r5/r7 on
-   * #349), the SEALED-PERMITS admission (round 7), and the #351
-   * item-5 NON-SEALED gate (an occurrence carrying {@code non-sealed}
+   * class/interface pairing javac rejects), the SEALED-PERMITS
+   * admission, and the NON-SEALED
+   * gate (an occurrence carrying {@code non-sealed}
    * over a NOT-sealed superclass, R351-5). D3-T1: a kind-gated
    * resolved SEALED implements superinterface satisfies it too
    * (probes21-t1). D5-1: a sealed direct superinterface satisfies the
    * disjunct only when the occurrence's ENTIRE implements clause
    * validates (probes30 R351-R7-1/1b) — no abstaining entries.
-   * RESIDUALS (registered on #264): an ABSTAINING implements name
+   * RESIDUALS (registered): an ABSTAINING implements name
    * fails CLOSED (the T-4 qualified family); the superinterface's own
    * permits list is not consulted.
    */
@@ -3351,7 +3331,7 @@ final class WildcardBindingUniverse {
             typeKind(resolved))) {
       return false;
     }
-    // #351 item-10 final gate (B1): a final CLASS superclass is
+    // Final gate (B1): a final CLASS superclass is
     // error-typed ("cannot inherit from final Base", R351-10),
     // covering BOTH edges this consult serves.
     if (superclassIsFinal(resolved.file(),
@@ -3366,7 +3346,7 @@ final class WildcardBindingUniverse {
     // comment never reads as the modifier). D3-T1 (probes21-t1): a
     // `non-sealed` occurrence is satisfied by a sealed direct
     // supertype of ANY clause — extends target OR a kind-gated
-    // resolved implements superinterface. RESIDUAL (#264, T-4
+    // resolved implements superinterface. RESIDUAL (T-4
     // qualified family): an ABSTAINING implements name fails CLOSED;
     // the superinterface's own permits list is not consulted.
     return !extendingDeclarationIsNonSealed(file, level)
@@ -3377,14 +3357,14 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The D3-T1 implements consult (CodeRabbit thread #4994040685):
+   * The D3-T1 implements consult:
    * true when the occurrence's implements clause names a RESOLVED,
-   * KIND-COMPATIBLE, SEALED direct superinterface — and, since the
-   * round-7 D5-1 gate (#4994754618), EVERY clause entry must validate
+   * KIND-COMPATIBLE, SEALED direct superinterface — and EVERY
+   * clause entry must validate
    * first: a CLASS anywhere in the clause is javac "interface
    * expected here" (probes30 R351-R7-1/1b) and rejects the whole
    * consult; an abstaining or unresolvable name fails CLOSED
-   * (R351-R7-3; the classpath-shape over-decline is the #264 T-1
+   * (R351-R7-3; the classpath-shape over-decline is a registered
    * residual family). Names resolve via the FIVE-argument consult
    * (the walk entry's guard set); a sealed CLASS named in an
    * implements clause is kind-INCOMPATIBLE and must not satisfy.
@@ -3395,11 +3375,11 @@ final class WildcardBindingUniverse {
       String level,
       SourceMetadataScannerState.TypeInfo occurrence,
       Set<String> inProgress) {
-    // #368 item-6 M3 sweep: the parsed implements ENTRIES replace the
+    // The parsed implements ENTRIES replace the
     // masked-header token slice (an annotated entry is REAL to javac);
     // the facts arm reads List.of() for interface occurrences to
     // mirror the textual arm's keyword read (PARITY, not emptiness).
-    // Residuals (#264 family, round-3 review): a non-sealed INTERFACE
+    // Residuals: a non-sealed INTERFACE
     // occurrence extending a sealed interface over-declines here (the
     // safe direction); a parse error in the occurrence's header window
     // declines. The textual arm is the R3 fallback.
@@ -3484,7 +3464,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #351 item-1 INFERRED-PERMITS SWEEP: a permits-omitting sealed
+   * The INFERRED-PERMITS SWEEP: a permits-omitting sealed
    * superclass admits the occurrence only when EVERY same-CU
    * canonical direct subtype is legal — the occurrence carries the
    * sealed-hierarchy modifier and is not locally enclosed (the
@@ -3501,7 +3481,7 @@ final class WildcardBindingUniverse {
    * record/enum siblings exempt from the modifier (implicit final,
    * the R351-F3 receipts). Name-matching over-approximates the
    * inferred set (an extends of a same-named IMPORTED type counts
-   * too) — the safe direction, the registered #264 residual.
+   * too) — the safe direction, a registered residual.
    */
   private static boolean inferredPermitsAdmit(
       SourceMetadataScanner scanner,
@@ -3519,7 +3499,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The shared same-CU sibling scan of the #351 item-1 gates (the
+   * The shared same-CU sibling scan (the
    * CPD-forced extraction — behavior identical): every same-CU
    * declaration EXCLUDING the superclass and the occurrence whose
    * clause names the superclass must pass the per-branch admission —
@@ -3536,7 +3516,7 @@ final class WildcardBindingUniverse {
    * (fail-closed — the probes25-t2q fact row: a QUALIFIED spelling
    * names the sealed declaration and our resolver abstains on it, so
    * abstain⇒flip is javac-correct; the general over-approximation is
-   * the registered #264 residual).
+   * a registered residual).
    */
   private static boolean everyNamingSiblingAdmits(
       SourceMetadataScanner scanner,
@@ -3568,7 +3548,7 @@ final class WildcardBindingUniverse {
       if (naming == SiblingNaming.NONE) {
         continue;
       }
-      // #368 item-4: the parsed locallyEnclosed fact replaces the
+      // The parsed locallyEnclosed fact replaces the
       // textual walk (anonymous containment keeps its textual reader).
       PermitsAstIndex.TypeFacts siblingFacts =
           parsedFactsAt(file, type.start());
@@ -3587,10 +3567,9 @@ final class WildcardBindingUniverse {
         // hierarchy's set.
         continue;
       }
-      // round-7 sibling-side kind gate (D5-1 closure, plan-review
-      // finding 1): a resolved class where an interface is required
-      // rejects the sweep; the unresolvable classpath shape stays
-      // UNCHECKED (the #264 sibling-side residual).
+      // Sibling-side kind gate (D5-1): a resolved class where an
+      // interface is required rejects the sweep; the unresolvable
+      // classpath shape stays UNCHECKED (a registered residual).
       if (!siblingClauseKindsClean(scanner, file, type, inProgress)) {
         return false;
       }
@@ -3602,13 +3581,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-7 sibling-side clause-kind check: every UNQUALIFIED name
+   * The sibling-side clause-kind check: every UNQUALIFIED name
    * in the sibling's kind-paired supertype clause that RESOLVES in the
    * declared universe must be an INTERFACE — a resolved class is javac
    * "interface expected here" (probes30 P1/P2) and errors the whole CU.
    * ABSTAINING or unresolvable names are IGNORED (they may be legal
-   * classpath interfaces — the over-decline guard; the #264
-   * sibling-side residual). QUALIFIED and `$`-spelled names abstain in
+   * classpath interfaces — the over-decline guard, a registered
+   * residual). QUALIFIED and `$`-spelled names abstain in
    * the resolver (T-4 boundary) and are ignored with them.
    */
   private static boolean siblingClauseKindsClean(
@@ -3620,7 +3599,7 @@ final class WildcardBindingUniverse {
         ? "extends" : "implements";
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    // #368 item-4 FACTS-FIRST: clean-name entries replace the token
+    // FACTS-FIRST: clean-name entries replace the token
     // slice (an annotated entry would ride the classpath guard while
     // javac carries the resolvable name); the kind-paired clause of
     // EVERY kind reads the implements entries (probe §3.9). UNEXTRACTABLE
@@ -3708,18 +3687,18 @@ final class WildcardBindingUniverse {
    * The clause token that names the sealed superclass in one sibling's
    * header (the D3-T2 matched-spelling extract): the simple or the
    * qualified spelling, whichever appears in the kind-paired clause;
-   * NULL when neither is extractable. #368 item-6 receipt (Minor 2):
+   * NULL when neither is extractable.
    * {@code superIsInterface} is computed from the SIBLING's kind, so a
    * class sibling's clause is always "extends" and an implements
    * naming extracts NULL (fail-closed). The facts arm mirrors it
    * exactly — parity over quirk; the head-qualification revisit is
-   * T-6 territory (PR #367).
+   * T-6 territory.
    */
   private static String matchedClauseToken(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo sibling,
       String superSimpleName, String superDotted) {
-    // #368 item-5 FACTS-FIRST: kind-paired clause ENTRIES replace the
+    // FACTS-FIRST: kind-paired clause ENTRIES replace the
     // token slice (the interface representation fact applies);
     // textual arm is the R3 fallback.
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
@@ -3829,7 +3808,7 @@ final class WildcardBindingUniverse {
       String superKind, String superSimpleName, String superDotted) {
     String packageRelative = dropPackagePrefix(superDotted,
         file.packageName());
-    // The #368 item-4 FACTS-FIRST read: the clean-name clause entries
+    // The FACTS-FIRST read: the clean-name clause entries
     // replace the masked-header slicing — an annotated or
     // unicode-escaped supertype spelling is invisible to the tokenizer
     // (the item-4 probe receipts) but real to javac; the textual arm is
@@ -3859,13 +3838,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-4 facts-first kind dispatch — the structural mirror
+   * The facts-first kind dispatch — the structural mirror
    * of the {@link #interfaceSiblingNaming}/{@link #classSiblingNaming}
    * pairing over the parsed clean-name entries (the kind strings are
    * already index-authoritative from item 2, with {@code @interface}
    * mapped to {@code "interface"}). The plan §4 error-attribution
-   * rule, generalized to the sibling side (adversarial round 2
-   * generalized it over all header clauses): a parse error INSIDE the
+   * rule, generalized to the sibling side
+   * (over all header clauses): a parse error INSIDE the
    * sibling's own header window makes its clause reads malformed and
    * the sweep rejects — never a SHADOWED over an error-typed CU; an
    * error elsewhere in the unit never poisons the window.
@@ -3892,7 +3871,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-4 facts-first INTERFACE arm — the structural mirror
+   * The facts-first INTERFACE arm — the structural mirror
    * of {@link #interfaceSiblingNaming} (the R351-F5 receipt semantics
    * of record, not the text mechanism). The javac representation fact
    * (the item-3 feasibility probe §3.9, re-probed at item 4): an
@@ -3918,7 +3897,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-4 facts-first CLASS/RECORD/ENUM arm — the structural
+   * The facts-first CLASS/RECORD/ENUM arm — the structural
    * mirror of {@link #classSiblingNaming}.
    */
   private static SiblingNaming classNamingOfEntries(
@@ -3945,7 +3924,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-4 facts-first spelling check — the structural mirror
+   * The facts-first spelling check — the structural mirror
    * of {@link #namesInClauseSpelling}: the entry's clean spelling
    * equals the simple, dotted, or (guarded) package-relative spelling.
    */
@@ -4049,11 +4028,11 @@ final class WildcardBindingUniverse {
 
   /**
    * The EXPLICIT permits clause (PMD-forced extraction): the entries
-   * match by DECLARATION IDENTITY (CodeRabbit r8 — each entry resolved
+   * match by DECLARATION IDENTITY (each entry resolved
    * in the SUPERCLASS's scope) and the list rejects DUPLICATE entries
-   * by resolved identity (round 11: `permits Usage, demo.Usage` is
+   * by resolved identity (`permits Usage, demo.Usage` is
    * "invalid permits clause") — ENTRY-level dedup, DISTINCT from the
-   * round-7 D5-2 CANDIDATE-level uniqueness.
+   * D5-2 CANDIDATE-level uniqueness.
    */
   private static boolean permitsListAdmits(SourceMetadataScanner scanner,
       List<String> permitted, String level,
@@ -4062,8 +4041,8 @@ final class WildcardBindingUniverse {
     String pkg = file.packageName();
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
-    // r11 duplicate discipline by DECLARATION IDENTITY (CodeRabbit
-    // r2, probes19-i3: `permits Top.Usage, demo.Top.Usage` resolve to
+    // Duplicate discipline by DECLARATION IDENTITY:
+    // `permits Top.Usage, demo.Top.Usage` resolve to
     // ONE declaration and javac rejects — "must not contain
     // duplicates"); the string-keyed form missed the alias.
     Set<String> resolvedIdentities = new HashSet<>();
@@ -4075,7 +4054,7 @@ final class WildcardBindingUniverse {
       }
       String topLevel = entry.indexOf('.') >= 0
           ? entry : packagePrefix + entry;
-      // CodeRabbit r13: every entry must resolve to a DIRECT SUBTYPE
+      // Every entry must resolve to a DIRECT SUBTYPE
       // (r13-b: "invalid permits clause" on an unrelated or
       // unresolvable entry — fail-closed).
       String identity = permitsEntryIdentity(scanner, file, resolved,
@@ -4088,12 +4067,12 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The bounded modifier PREFIX before a declaration start (round-10/12
-   * receipt: the modifiers live before the class keyword;
+   * The bounded modifier PREFIX before a declaration start (the
+   * modifiers live before the class keyword;
    * headerAtDeclaration never sees them). Offset-preserving on the
    * structural source. The boundary set is the STRUCTURAL delimiters
    * ONLY (`}`, `{`, `;`) — the newline candidate was DROPPED
-   * (CodeRabbit r1 on #365: `final\nclass X` compiles, probes18); the
+   * (`final\nclass X` compiles); the
    * previous declaration's closing brace bounds its modifiers (no
    * bleed, probes18 control). The boundaries are computed over the
    * FULLY MASKED source (stripComments → maskStringLiterals →
@@ -4117,7 +4096,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-3 facts-first seam: the parsed facts for the
+   * The facts-first seam: the parsed facts for the
    * declaration at {@code declarationStart} when the parse-only index
    * was made authoritative for the file; NULL otherwise — the R3
    * fallback signal (the textual path keeps serving unparseable
@@ -4134,7 +4113,7 @@ final class WildcardBindingUniverse {
   /** True when the header declares a sealed type (the modifier). */
   static boolean superclassIsSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    // #368 item-3: the sealed flag is STRUCTURAL (ModifiersTree —
+    // The sealed flag is STRUCTURAL (ModifiersTree —
     // unicode-escaped spellings parse with the flag; the spaced
     // `non - sealed` form parses WITHOUT it); textual regex is the
     // R3 fallback.
@@ -4143,10 +4122,10 @@ final class WildcardBindingUniverse {
     if (facts != null) {
       return facts.sealed();
     }
-    // #351 item-5 hyphen-aware boundary (R351-F7b): a `-` before
+    // Hyphen-aware boundary (R351-F7b): a `-` before
     // `sealed` blocks the match — the `sealed` inside `non-sealed`
     // never reads as the modifier. The spaced `non - sealed` shape
-    // stays token-locally indistinguishable — the registered #264
+    // stays token-locally indistinguishable — the registered
     // residual (over-acceptance on javac-rejected source).
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
@@ -4158,20 +4137,20 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the resolved superclass's declaration prefix carries the
-   * {@code final} modifier (#351 item 10 / B1): a final CLASS
+   * {@code final} modifier (B1): a final CLASS
    * superclass makes every extends clause over it error-typed (javac:
    * "cannot inherit from final Base", R351-10) — reject, never a
    * SHADOWED over the error-typed CU. Same declarationPrefix + mask
    * discipline as {@link #superclassIsSealed} (comments, literals, and
    * annotation arguments masked; identifier boundaries; case-
-   * sensitive). RECEIPTED over-accept (round-3 finding 3): the
+   * sensitive). REGISTERED over-accept: the
    * walk-edge consult also sees implements-ONLY first names — a final
    * target there is javac-rejected source anyway, so the abstention
    * is the safe direction.
    */
   static boolean superclassIsFinal(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
-    // #368 item-3: the final flag is STRUCTURAL (the declared
+    // The final flag is STRUCTURAL (the declared
     // modifiers; implicit-final semantics stay out of this read in
     // both arms).
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
@@ -4190,8 +4169,8 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the extending declaration is LOCAL or locally enclosed
-   * (no canonical name, JLS 6.7; CodeRabbit r13 receipt: both are
-   * barred from extending a sealed class). #351 item 20 / B9: the
+   * (no canonical name, JLS 6.7; both are
+   * barred from extending a sealed class). B9: the
    * declaration is located by its UNIQUE render match — ambiguous (a
    * literal-$ render collision) or missing reads TRUE (fail-closed:
    * the caller consumes this inside an ADMIT condition, so true
@@ -4204,7 +4183,7 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return true;
     }
-    // #368 item-4: the parsed locallyEnclosed fact replaces the
+    // The parsed locallyEnclosed fact replaces the
     // textual walk; textual arm is the R3 fallback.
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
@@ -4215,7 +4194,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The UNIQUE declaration rendering to the level (#351 item 20 / B9):
+   * The UNIQUE declaration rendering to the level (B9):
    * the first-render-match readers' positional replacement — NULL on
    * missing or AMBIGUOUS (a local's {@code $}-ordinal render colliding
    * with a literal-{@code $} top-level name); every caller fails closed
@@ -4240,12 +4219,12 @@ final class WildcardBindingUniverse {
   /**
    * True when the extending declaration carries the sealed-hierarchy
    * modifier its KIND requires: classes accept final, sealed, or
-   * non-sealed (JLS 8.1.6, round-10 receipt); interfaces require
-   * sealed or non-sealed (`final` is javac-rejected, JLS 9.1.1.4,
-   * round-27 narrowing); record and enum entries carry implicit final
+   * non-sealed (JLS 8.1.6); interfaces require
+   * sealed or non-sealed (`final` is javac-rejected, JLS 9.1.1.4);
+   * record and enum entries carry implicit final
    * (R351-3) and read TRUE unconditionally. The declaration's start
    * is the kind KEYWORD — the modifiers live in the bounded PREFIX
-   * before it (round-10 debug receipt). #351 item 20 / B9: UNIQUE
+   * before it. B9: UNIQUE
    * render match — ambiguous or missing reads FALSE (fail-closed).
    */
   private static boolean extendingDeclarationHasSealedModifier(
@@ -4255,10 +4234,10 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return false;
     }
-    // #368 item-3: the modifier is STRUCTURAL (ModifiersTree flags —
+    // The modifier is STRUCTURAL (ModifiersTree flags —
     // the spaced `non - sealed` form carries NONE of them, closing
-    // the #264 token-local residual as a principled fail-closed).
-    // round-27 kind matrix (5052243161): final is a sealed-hierarchy
+    // the token-local residual as a principled fail-closed).
+    // Kind matrix: final is a sealed-hierarchy
     // modifier for CLASSES only — a direct SUBINTERFACE of a sealed
     // interface requires sealed or non-sealed (JLS 9.1.1.4, probed);
     // RECORD/ENUM carry implicit final (R351-3; plain record/enum
@@ -4281,11 +4260,11 @@ final class WildcardBindingUniverse {
     }
     String modifierWindow =
         commentStrippedPrefix(file, declaration.start());
-    // The #351 item-5 hyphen-aware boundary: a `-` before the
+    // Hyphen-aware boundary: a `-` before the
     // modifier blocks the inner-`sealed` match — `xnon-sealed` never
     // satisfies the gate (the whole-token `non-sealed` alternative
     // still matches its own spelling). The `non - sealed` shape is
-    // the registered #264 token-local residual.
+    // the registered token-local residual.
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
             "(?<![\\p{javaJavaIdentifierPart}-])("
@@ -4297,9 +4276,9 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the extending declaration carries the `non-sealed`
-   * modifier specifically (the #351 item-5 gate's occurrence-side
+   * modifier specifically (the item-5 gate's occurrence-side
    * probe, hyphen-aware: the whole token matches, the inner `sealed`
-   * never does). #351 item 20 / B9: ambiguous or missing renders
+   * never does). B9: ambiguous or missing renders
    * read TRUE (fail-closed: the caller's disjunct rejects when the
    * modifier is unestablishable — never a wrong first-match
    * admission over a literal-$ collision).
@@ -4311,9 +4290,9 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return true;
     }
-    // The #368 item-3 facts-first read: the exact non-sealed token is
+    // The facts-first read: the exact non-sealed token is
     // STRUCTURAL — the spaced `non - sealed` form parses WITHOUT the
-    // flag (the #264 token-local residual's principled closure).
+    // flag (the token-local residual's principled closure).
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {
@@ -4327,8 +4306,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The DECLARATION IDENTITY one permits entry resolves to (round-2
-   * rework of the boolean form, probes19-i3): a direct subtype of the
+   * The DECLARATION IDENTITY one permits entry resolves to:
+   * a direct subtype of the
    * sealed superclass — a CLASS entry's header checks BOTH extends and
    * implements (a sealed INTERFACE's permits list admits class
    * implementors, r15-2); an INTERFACE entry checks extends, with the
@@ -4355,12 +4334,12 @@ final class WildcardBindingUniverse {
     String superSimpleName =
         resolved.declaredName().substring(lastDelimiter + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
-    // D5-2 candidate discipline (CodeRabbit r7, #4994754622): a
+    // D5-2 candidate discipline: a
     // MATCHED candidate that fails validation REJECTS the entry —
     // never skipped in favor of a later match — and a SECOND
     // render-matching candidate rejects too ("duplicate class",
     // probes30 R351-R7-2). The top-level/member render pair is not
-    // scope-resolved: two matches fail CLOSED (the #264
+    // scope-resolved: two matches fail CLOSED (a registered
     // member-shadow residual).
     String identity = null;
     int matched = 0;
@@ -4391,7 +4370,7 @@ final class WildcardBindingUniverse {
 
   /**
    * One permits entry's candidate SPELLING match (PMD-forced
-   * extraction): the qualified two-form rule (round-4 probe matrix —
+   * extraction): the qualified two-form rule (
    * the candidate's DOTTED FORM or that form minus its package
    * prefix; a literal `$` preserved, R351-A7a/b/c) or the unqualified
    * top-level/member-join readings.
@@ -4431,13 +4410,13 @@ final class WildcardBindingUniverse {
       String superSimpleName,
       String superDotted,
       Set<String> inProgress) {
-    // The round-7 D5-3 spelling set: the package-relative form of
+    // The D5-3 spelling set: the package-relative form of
     // the dotted name in the CANDIDATE's package, and the declared
     // literal-`$` spelling itself.
     String superPackageRelative = dropPackagePrefix(superDotted,
         candidate.packageName());
     String declaredName = resolved.declaredName();
-    // #368 item-5 FACTS-FIRST: the candidate's kind-paired clause
+    // FACTS-FIRST: the candidate's kind-paired clause
     // entries replace the token slice (an annotated/escaped naming
     // validates the entry); a parse error inside the candidate's
     // header window makes its clause reads malformed (plan §4,
@@ -4458,7 +4437,7 @@ final class WildcardBindingUniverse {
       if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
         return null;
       }
-      // OCR pass-9 fold: the matched token is computed ONCE — the
+      // The matched token is computed ONCE — the
       // second call could only return null the first already
       // rejected (the former null-fallback was dead code).
       String matchedToken = matchedEntrySpelling(entries,
@@ -4496,8 +4475,8 @@ final class WildcardBindingUniverse {
     }
     // D3-T3 accessibility gate (probes19-i2: a PRIVATE member entry
     // draws "Top.Usage has private access"): the entry must be
-    // accessible from the sealed declaration's package. RESIDUAL
-    // (#264): a sealed declaration NESTED in the same enclosing class
+    // accessible from the sealed declaration's package. RESIDUAL:
+    // a sealed declaration NESTED in the same enclosing class
     // as a private member entry is javac-accessible but unmodeled.
     if (!InheritedSuperclassResolution.isInheritedIntoPackage(
             scanner, candidate, type, file.packageName())) {
@@ -4507,7 +4486,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 kind-paired clause ENTRIES of one parsed
+   * The kind-paired clause ENTRIES of one parsed
    * candidate: NULL for the javac error-typed pairings (the
    * {@link #supertypeClauseKeyword} semantics of record); the javac
    * representation fact applies — an interface candidate's extends
@@ -4527,7 +4506,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 facts-first spelling gate — the structural mirror
+   * The facts-first spelling gate — the structural mirror
    * of {@link #entrySupertypeNamesHeader}'s namesInClauseAny: any
    * extractable entry equals any spelling.
    */
@@ -4538,7 +4517,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 facts-first matched-token extract — the structural
+   * The facts-first matched-token extract — the structural
    * mirror of {@link #entryMatchedClauseToken}: the entry spelling that
    * matched, or NULL (the callers' defensive simple-name fallback
    * preserved).
@@ -4561,13 +4540,13 @@ final class WildcardBindingUniverse {
 
   /**
    * The D3-T4 identity gate (probes21-t4; PMD-forced extraction): the
-   * candidate's MATCHED CLAUSE TOKEN (round-7 D5-3 carry, #4994754626 —
-   * never a synthesized simple name) resolves and the hit must BE the
+   * candidate's MATCHED CLAUSE TOKEN (never a synthesized simple
+   * name) resolves and the hit must BE the
    * sealed declaration. UNQUALIFIED tokens keep the
    * {@code fullUniverseTypeFile} consult at the CANDIDATE's level
    * (probes30 R351-R7-3b); QUALIFIED tokens resolve through the
    * two-form render walk ({@link #qualifiedSupertypeIdentity}) — zero
-   * or ambiguous matches reject (r13-b precedent). The #264 T-4
+   * or ambiguous matches reject (r13-b precedent). The T-4
    * qualified-spelling family residual narrows to the walk-edge
    * consults. The resolution context matches the clause used: an
    * implements naming resolves through the implements-context variant.
@@ -4605,26 +4584,26 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-7 D5-3 qualified-token identity: the entry matcher's
+   * The D5-3 qualified-token identity: the entry matcher's
    * two-form render rule over the WALKED universe — a declaration
    * matches iff the token equals its DOTTED FORM (nesting joins become
    * dots, the literal `$` preserved) or that form minus its package
    * prefix; a UNIQUE match resolves, zero or two reject (fail-closed —
    * two renders of one spelling are javac "duplicate class").
    * Locally-enclosed and anonymous-body declarations never resolve a
-   * qualified token. OWNER-RULED IN-FILE HEAD CHECK (CodeRabbit r3 on
-   * PR #381): when the token's first segment names a type declared in
+   * qualified token. IN-FILE HEAD CHECK (owner-ruled):
+   * when the token's first segment names a type declared in
    * the candidate's OWN FILE, the JLS 6.5.2 lexical scope shadows the
    * package — the PACKAGE-qualified match must NOT fire; the
-   * TYPE-QUALIFIED interpretation survives (round-6 refinement,
-   * r5021599090: the token equal to the target's PACKAGE-RELATIVE
+   * TYPE-QUALIFIED interpretation survives when the token equals
+   * the target's PACKAGE-RELATIVE
    * dotted form in the candidate's own file binds the head to the
    * in-file type — SURVIVING when the head resolves, from the
-   * candidate's enclosing scope, to that enclosure (round-7
-   * {@link #headResolvesToTargetEnclosure}); in the UNNAMED package
+   * candidate's enclosing scope, to that enclosure
+   * ({@link #headResolvesToTargetEnclosure}); in the UNNAMED package
    * dotted == relative, the single render IS the type-qualified one).
-   * Full JLS 6.5.2 scope resolution stays T-6 territory (the #264
-   * residual).
+   * Full JLS 6.5.2 scope resolution stays T-6 territory (a
+   * registered residual).
    */
   private static ResolvedType qualifiedSupertypeIdentity(
       SourceMetadataScanner scanner,
@@ -4633,7 +4612,7 @@ final class WildcardBindingUniverse {
       String token) {
     List<ResolvedType> matches = new ArrayList<>();
     // Whether the (unique) match's render is the PACKAGE-RELATIVE form
-    // — the round-6 allowance's carrier. In the UNNAMED package the
+    // — the allowance's carrier. In the UNNAMED package the
     // two forms coincide (dotted == relative), so the dotted-branch
     // match carries it too (CR6b fresh-eyes receipt).
     boolean relativeFormMatch = false;
@@ -4657,7 +4636,7 @@ final class WildcardBindingUniverse {
               SourceMetadataScanner.typeContaining(source,
                   type.start()),
               type.start()));
-          // fresh-eyes MAJOR (round-6 sibling cell): in the UNNAMED
+          // In the UNNAMED
           // package the dotted-branch match IS the type-qualified
           // render.
           relativeFormMatch = relative.equals(dotted);
@@ -4679,8 +4658,8 @@ final class WildcardBindingUniverse {
                 matches.get(0), token))) {
       // In-file head shadows the package: the PACKAGE-qualified
       // interpretation must not fire; the TYPE-QUALIFIED one survives
-      // (round-6 allowance + round-7 refinement, 5022524614: the head
-      // must resolve, FROM THE CANDIDATE'S ENCLOSING SCOPE, to the
+      // when the head
+      // resolves, FROM THE CANDIDATE'S ENCLOSING SCOPE, to the
       // matched target's enclosing type — a shadowing member named as
       // the head at any enclosing level kills the allowance).
       return null;
@@ -4689,7 +4668,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-7 scope-resolution refinement of the round-6 allowance:
+   * The scope-resolution refinement of the allowance:
    * true when the qualified token's head, resolved from the CANDIDATE'S
    * ENCLOSING SCOPE, is the matched target's enclosing type — the
    * TYPE-QUALIFIED interpretation. A member type named as the head at
@@ -4699,16 +4678,16 @@ final class WildcardBindingUniverse {
    * string {@code $}-stripping). With no enclosing-level shadow, the
    * head must resolve to a same-file TOP-LEVEL declaration named head
    * that positionally encloses the match (recall-run fail-closed
-   * check). Cross-file matches decline (the round-6 same-file
-   * conjunct). Full JLS 6.5.2/6.4.1 resolution stays T-6 territory
-   * (the #264-family residual).
+   * check). Cross-file matches decline (the
+   * conjunct, same-file only). Full JLS 6.5.2/6.4.1 resolution stays
+   * T-6 territory (a registered residual).
    */
   private static boolean headResolvesToTargetEnclosure(
       SourceMetadataScannerState.SourceFile candidateFile,
       SourceMetadataScannerState.TypeInfo candidateType,
       ResolvedType match, String token) {
     if (!samePhysicalFile(match.file(), candidateFile)) {
-      // round-6 same-file conjunct: the cross-file relative-form match
+      // The cross-file relative-form match
       // never rides the allowance.
       return false;
     }
@@ -4802,7 +4781,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-7 D5-3 matched-token extract: the clause token that
+   * The D5-3 matched-token extract: the clause token that
    * named the sealed declaration in the kind-paired clause — the
    * simple, dotted, package-relative, or declared literal-`$` spelling;
    * the simple name is the defensive fallback (the header gate already
@@ -4829,8 +4808,8 @@ final class WildcardBindingUniverse {
   /**
    * The permits-entry MODIFIER gate (PMD-forced extraction): a CLASS
    * entry must carry final, sealed, or non-sealed (r15-3); an
-   * INTERFACE entry must carry sealed or non-sealed (#351 item 2,
-   * JLS 9.1.1.2, R351-2 — `final` is illegal on interfaces);
+   * INTERFACE entry must carry sealed or non-sealed
+   * (JLS 9.1.1.2 — `final` is illegal on interfaces);
    * RECORD/ENUM entries carry implicit final (R351-3) and need no
    * prefix modifier. The hyphen-aware boundary (item 5's sibling
    * sweep) BLOCKS the `sealed` inside `non-sealed`/`xnon-sealed`;
@@ -4840,7 +4819,7 @@ final class WildcardBindingUniverse {
   private static boolean permitsEntryCarriesRequiredModifier(
       SourceMetadataScannerState.SourceFile candidate,
       SourceMetadataScannerState.TypeInfo type) {
-    // #368 item-3: the required modifier is STRUCTURAL (sealed,
+    // The required modifier is STRUCTURAL (sealed,
     // non-sealed, final flags; RECORD/ENUM carry implicit final,
     // R351-3, and stay modifier-free in BOTH reads).
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(candidate,
@@ -4857,9 +4836,9 @@ final class WildcardBindingUniverse {
       return true;
     }
     String prefix = commentStrippedPrefix(candidate, type.start());
-    // Hyphen-aware boundary (#351 item-5 sibling sweep, round-4 F6):
+    // Hyphen-aware boundary:
     // a `-` before the modifier blocks the inner-`sealed` match;
-    // `non - sealed` is the #264 token-local residual.
+    // `non - sealed` is the registered token-local residual.
     if ("class".equals(type.kind())) {
       return java.util.regex.Pattern.compile(
           "(?<![\\p{javaJavaIdentifierPart}-])(final|sealed"
@@ -4888,7 +4867,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The release-25 COMPACT-UNIT gate (#351 item 16 / B5): a compact
+   * The release-25 COMPACT-UNIT gate (B5): a compact
    * source file's depth-zero members belong to its implicit class and
    * have NO simple-name or canonical standing in sibling compilation
    * units (JEP 512; i16c receipt: "cannot find symbol") — every WBU
@@ -4905,7 +4884,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The entry-resolution sources (round 15): the occurrence's own
+   * The entry-resolution sources: the occurrence's own
    * file first, then the same-package walked sources.
    */
   private static List<SourceMetadataScannerState.SourceFile> permitsEntrySources(
@@ -4927,14 +4906,13 @@ final class WildcardBindingUniverse {
 
   /**
    * True when a header's supertype clause names the sealed superclass
-   * in a KIND-COMPATIBLE pairing (round-4 F4 gate, closing a
+   * in a KIND-COMPATIBLE pairing (closing a
    * pre-existing FALSE DEFINITE): CLASS/RECORD/ENUM entries name it in
    * `implements` over an interface superclass (R351-3) and `extends`
    * over a class one; INTERFACE entries in `extends` over an interface
    * superclass only. Every other pairing is javac error-typed and
-   * rejects (R351-F4a/b, R351-F5). The header is comment-stripped
-   * (fresh-eyes HIGH-4). The #365 round-6 gate (#4994445953): a
-   * RECORD/ENUM header reading `extends` over a CLASS superclass is
+   * rejects (R351-F4a/b, R351-F5). The header is comment-stripped.
+   * A RECORD/ENUM header reading `extends` over a CLASS superclass is
    * PARSE-ILLEGAL (R351-3ctl) — the extends arm requires kind ==
    * class (VERIFIED-NO-REPRODUCE: the rung's own kind gate abstained
    * one gate deeper; cell 40 pins both). Round-7 D5-3 spelling set
@@ -4957,12 +4935,12 @@ final class WildcardBindingUniverse {
 
   /**
    * The kind-paired supertype clause keyword of one permits entry
-   * (round-7 D5-3 single source): INTERFACE entry reads `extends` over
+   * (D5-3): INTERFACE entry reads `extends` over
    * an interface superclass; RECORD/ENUM reads `implements` over an
    * interface superclass (a superclass `extends` is parse-illegal,
    * R351-3ctl); CLASS reads `implements` over an interface and
    * `extends` over a class. Every other pairing is javac error-typed
-   * (round-4 F4) and returns NULL.
+   * and returns NULL.
    */
   private static String supertypeClauseKeyword(String kind,
       String superKind) {
@@ -4982,11 +4960,11 @@ final class WildcardBindingUniverse {
    * True when one keyword clause's names contain either spelling. The
    * clause end is the body brace, a positional permits clause, or the
    * header end — the EXTENDS-only malformed-order logic of
-   * {@link #clauseEnd} does not apply to implements (round-15 debug
-   * receipt). #351 item-4 cap: the EXTENDS slice ALSO ends at the
+   * {@link #clauseEnd} does not apply to implements.
+   * Cap: the EXTENDS slice ALSO ends at the
    * top-level `implements` keyword (else it would swallow "Base
    * implements Flag" as one token, R351-A4b over-decline). EXTENDS-ARM-
-   * ONLY (round-1 finding-9): the implements read must NOT self-cap;
+   * ONLY: the implements read must NOT self-cap;
    * a malformed order yields an empty capped slice — the entry rejects
    * fail-closed. The slicing lives in {@link #namesInClauseTokens}.
    */
@@ -4997,7 +4975,7 @@ final class WildcardBindingUniverse {
 
   /**
    * True when one keyword clause's names contain ANY of the given
-   * spellings (the round-7 D5-3 reader: the permits-entry header
+   * spellings (the D5-3 reader: the permits-entry header
    * gate accepts the simple, dotted, package-relative, and declared
    * literal-`$` spellings of the sealed declaration).
    */
@@ -5014,7 +4992,7 @@ final class WildcardBindingUniverse {
 
   /**
    * One permits entry's declaration-identity match. A QUALIFIED
-   * entry (#351 item 14, the round-4 two-form rule) compares the
+   * entry (the two-form rule) compares the
    * occurrence level's DOTTED FORM — located by unique render match
    * in the occurrence file, AMBIGUOUS OR MISSING ⇒ no match
    * (fail-closed) — with and without its package prefix; the
@@ -5067,7 +5045,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The cyclic guard's back-edge name reader (CodeRabbit r1 parsed read,
+   * The cyclic guard's back-edge name reader (parsed read,
    * PMD-forced extraction): the resolved superclass's direct extends
    * names, FOLDED (an escaped spelling — {@code \u0065xtends},
    * {@code Us\u0061ge} — is real to javac but invisible to the tokenized
@@ -5112,26 +5090,25 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the resolved superclass's header extends the occurrence
-   * level back (the DIRECT cyclic pair — CodeRabbit r6 on #349; javac
-   * "cyclic inheritance", r6-1): the pair must be same-file. #351
+   * level back (the DIRECT cyclic pair; javac
+   * "cyclic inheritance"): the pair must be same-file. The
    * item-15 IDENTITY consult: only a back-edge name EQUALING the
    * occurrence's simple name triggers resolution (R351-A8
    * mass-over-decline trap); a matching name resolves through the
    * full-universe consult at the SUPERCLASS's level and the hit's
    * (file, declarationStart) compares against the occurrence's; an
    * abstaining or unresolvable matching name fails CLOSED (R351-A8b).
-   * Checked across EVERY direct name (round 11, r11-8); since R13-3
-   * (thread 5009206418, PLAN-321 §29.3/§29.5) QUALIFIED back-edge
+   * Checked across EVERY direct name; since R13-3
+   * QUALIFIED back-edge
    * spellings resolve through the tri-state mapping — abstain cyclic,
    * noneOf not-cyclic, hit cyclic iff same-file and
    * declarationStart-identical.
    */
   /**
-   * The qualified back-edge consult for ONE name (REFACTOR-pass
-   * extraction of the round-16/18/20 folds): the canonical tri-state,
-   * the SUPERCLASS-level scoped consult (5023540997), the binary-FOUND
-   * carve-out (5025386917), the kind pairing, the retry-on-miss gate
-   * (5023541010), and the scoped identity (5025386929). True =
+   * The qualified back-edge consult for ONE name: the canonical
+   * tri-state, the SUPERCLASS-level scoped consult, the binary-FOUND
+   * carve-out, the kind pairing, the retry-on-miss gate,
+   * and the scoped identity. True =
    * cyclic/retain; false = provably not a cycle (continue).
    */
   private static boolean qualifiedBackEdgeCyclic(
@@ -5148,16 +5125,16 @@ final class WildcardBindingUniverse {
     if (backEdge.abstain()) {
       return true;
     }
-    // round-20 (thread 5023540997): the SUPERCLASS's scope — the
+    // The SUPERCLASS's scope — the
     // back-edge names resolve in ITS scope; the occurrence's type
     // parameters must not apply to them.
     TypeResolution scopedBackEdge = fullUniverseTypeFile(scanner,
         file, resolved.declaredName(), name, inProgress);
     if (scopedBackEdge.abstain()) {
-      // round-20 (thread 5025386917): a FOUND binary after a source
+      // A FOUND binary after a source
       // miss in a healthy universe is provably NOT the occurrence —
       // not a cycle; UNREADABLE keeps the abstention (fail-closed).
-      // round-23 T4 (5028685617): the carve-out is a RESOLUTION-MISS
+      // The carve-out is a RESOLUTION-MISS
       // abstention only — a TYPE-PARAMETER traced abstention is an
       // error-typed site and stands.
       if (scopedAbstentionTracesTypeParameter(file,
@@ -5178,7 +5155,7 @@ final class WildcardBindingUniverse {
     if (scopedTarget == null
         && backEdge.resolved() == null
         && !file.packageName().isBlank()) {
-      // round-20 (thread 5023541010): the retry runs ONLY on an
+      // The retry runs ONLY on an
       // original scoped MISS — a resolved original keeps its target.
       String packageSpelling =
           file.packageName() + "." + name;
@@ -5227,7 +5204,7 @@ final class WildcardBindingUniverse {
       // not the occurrence; the verdict is unchanged.
       return false;
     }
-    // round-20 (thread 5025386929, the main identity):
+    // Main identity:
     // the scoped target when it resolves; the canonical only on
     // a genuine scope miss.
     ResolvedType identityTarget = scopedTarget != null
@@ -5247,7 +5224,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-23 T4 pre-guard (5028685617): whether an abstaining
+   * The T4 pre-guard: whether an abstaining
    * back-edge consult's abstention TRACES to the TYPE-PARAMETER guard —
    * the head names the level's own type-parameter clause (probed
    * r23t4-1/2; the same
@@ -5258,11 +5235,11 @@ final class WildcardBindingUniverse {
    * (fail-closed); the unestablishable-clause arm retains likewise.
    * Fix-shape receipt: a reason/cause field on {@code TypeResolution}
    * would touch all 60 {@code abstainOf()} call sites (mid-review
-   * contract change) — receipted as a follow-up; this pre-guard
+   * contract change) — deferred as a follow-up; this pre-guard
    * narrows the KNOWN hole. RESIDUAL: other scoped abstention reasons
    * keep the existing binary-FOUND discipline.
    */
-  // Package-private since round 24 (thread 5048582052): the A6
+  // Package-private: the A6
   // carve-out sites in WildcardBindingSuppliers share the predicate.
   static boolean scopedAbstentionTracesTypeParameter(
       SourceMetadataScannerState.SourceFile file,
@@ -5286,7 +5263,7 @@ final class WildcardBindingUniverse {
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
-    // CodeRabbit r1 parsed back-edge read (PR #381, extracted into
+    // Parsed back-edge read (extracted into
     // backEdgeNames): escaped spellings are real to javac but
     // invisible to the tokenized read (RED receipt); NULL means the
     // malformed-header ABSTAIN.
@@ -5294,11 +5271,10 @@ final class WildcardBindingUniverse {
     if (names == null) {
       return true;
     }
-    // CodeRabbit r11: the back edge is checked across EVERY direct
-    // name (r11-8). round-16 fold (5009969273, PLAN-321 §32) + #381
-    // merge: the QUALIFIED-EDGE scan runs UNCONDITIONALLY, hoisted
+    // The back edge is checked across EVERY direct
+    // name. The QUALIFIED-EDGE scan runs UNCONDITIONALLY, hoisted
     // before the simple-name check — a MIXED clause must not bypass
-    // it. round-18 (5020841265): the kind gate consults the
+    // it. The kind gate consults the
     // SCOPE-RESOLVED target; an in-scope ABSTAIN retains
     // (fail-closed), a scope MISS falls back to the canonical target.
     // R17-5/A2 reject semantics (return true); the R15-2
@@ -5323,12 +5299,12 @@ final class WildcardBindingUniverse {
       return true;
     }
     int occurrenceStart = occurrenceChain.get(0).start();
-    // fresh-eyes finding 2: the kind gate validates EVERY resolved
+    // The kind gate validates EVERY resolved
     // name on the back-edge clause, not only the occurrence-named one.
-    // round-7 #4994754629: the tail resolves through the
+    // The tail resolves through the
     // IMPLEMENTS-CONTEXT consult (kind gate skipped there) and the
     // kind is checked HERE (probes30 P8). Unresolvable tails stay
-    // unchecked — the #264 residual.
+    // unchecked — the registered residual.
     for (String name : names) {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);
@@ -5394,7 +5370,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The E2 fold's inherited-head spelling (thread 4995385584): the
+   * The inherited-head spelling: the
    * superclass-qualified spelling for a head the prefix INHERITS —
    * single level: the prefix's extends target resolves, and a member
    * type of the head's name declared on it yields the
@@ -5521,7 +5497,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The CROSS-CU binary-name collision (CodeRabbit r6+r8 on #349): a
+   * The CROSS-CU binary-name collision: a
    * same-package declaration in ANOTHER file rendering to the match
    * FQN ("duplicate class", r6-2) — always abstains. Round-8 perf:
    * other packages skip the walk; the render comparison prunes before
@@ -5554,7 +5530,7 @@ final class WildcardBindingUniverse {
   /**
    * The extends-clause kind pairing: class-extends-class and
    * interface-extends-interface are legal; every other pairing is
-   * error-typed (CodeRabbit round 5 on #349).
+   * error-typed (the kind-pairing rule).
    */
   static boolean compatibleSuperclassKind(
       String occurrenceKind, String matchKind) {
@@ -5565,7 +5541,7 @@ final class WildcardBindingUniverse {
 
   /**
    * True when a BLOCK-LOCAL class of the spelling is IN SCOPE at the
-   * occurrence over a SIZE-ONE declaration chain (#351 item 19 / B8):
+   * occurrence over a SIZE-ONE declaration chain (B8):
    * declared before the occurrence, its immediately enclosing block
    * still open there (the B2 switch-group cap composes). Only size-one
    * chains reach this check — multi-level chains are the band guards'
@@ -5604,14 +5580,14 @@ final class WildcardBindingUniverse {
    * ({@link #walkedSources} — a declared-but-unselected root resolves
    * too, cell-8 semantic pinned by cell 29): any declaration position,
    * unique match (duplicates ABSTAIN, R11-2). The occurrence's own
-   * file stays EXCLUDED — the fallback BELOW the same-CU rung (#346).
+   * file stays EXCLUDED — the fallback BELOW the same-CU rung.
    * NULL-CHAIN RECEIPT (implementation round HIGH-2): the chain
    * dereference in the kind gate is safe by CONSULT ORDER — the
    * lexical rung abstains a null chain first; a reordering must
    * re-establish that.
    */
   /**
-   * The round-5 F-cr5-1 discriminator (PLAN-321 §21.1): whether an (a)
+   * The F-cr5-1 discriminator: whether an (a)
    * head HIT was minted by the same-package-unique rung — a
    * count-based mint whose uniqueness the health gate must trust.
    * IDENTITY, never EXISTENCE: the hit must EQUAL a
@@ -5628,7 +5604,7 @@ final class WildcardBindingUniverse {
     boolean identityMatch = false;
     for (DeclarationMatch match
         : samePackageTopLevelDeclarations(scanner, file, head)) {
-      // round-15 OCR fold (#8): real-path identity — samePhysicalFile,
+      // Real-path identity — samePhysicalFile,
       // never a raw Path.equals (an aliased root would miss the match
       // in the fail-open direction).
       if (samePhysicalFile(match.file(), hit.file())
@@ -5664,17 +5640,17 @@ final class WildcardBindingUniverse {
       return matches.isEmpty()
           ? TypeResolution.noneOf() : TypeResolution.abstainOf();
     }
-    // KIND gate (CodeRabbit r5 sibling sweep): the same-CU rung's
+    // KIND gate: the same-CU rung's
     // pairing rule — skipped in the D3 implements-context variant; an
     // unresolvable occurrence level still abstains. The FINAL gate
-    // (#351 item 10) shares the skip.
+    // shares the skip.
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     if (occurrenceChain.isEmpty()
         || (!implementsContext
             && (!compatibleSuperclassKind(occurrenceChain.get(0).kind(),
                     typeKind(matches.get(0)))
-                // The #351 item-10 final gate (B1), sharing the kind
+                // The final gate (B1), sharing the kind
                 // gate's implements-context skip.
                 || superclassIsFinal(matches.get(0).file(),
                     matches.get(0).declarationStart())))) {
@@ -5711,23 +5687,23 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The COUNT-EXPOSING tri-state twin of {@link #resolveDotted} (T-6,
-   * #321 — round-2 N1 fold): the conflating {@code null} for BOTH
+   * The COUNT-EXPOSING tri-state twin of {@link #resolveDotted} (T-6):
+   * the conflating {@code null} for BOTH
    * duplicates and misses erased the R19-1 ordering (duplicates must
    * abstain BEFORE any binary consult). Duplicates ⇒ the TERMINAL
    * abstention; one match ⇒ the hit; none ⇒ the provable miss. R6-3
-   * fold (PLAN-321 §22.3): duplicates include the TYPE-BEARING
+   * fold: duplicates include the TYPE-BEARING
    * PROPER PREFIXES — a duplicate declaration of any prefix is
    * javac-error-typed for every leaf outcome, so the prefix's
    * abstention PROPAGATES before the leaf is accepted.
    */
   static TypeResolution resolveDottedResolution(
       SourceMetadataScanner scanner, String dotted) {
-    // R6-3 fold (thread 4996439511, PLAN-321 §22.3): the TYPE-BEARING
+    // R6-3 fold: the TYPE-BEARING
     // PROPER-PREFIX consult — a duplicate prefix declaration makes the
     // site javac-error-typed for EVERY leaf outcome (a leaf HIT would
     // be a fabricated binding; a noneOf a fabricated PROVEN absence).
-    // R7-3 (thread 5001444528) made it ITERATIVE: every proper
+    // R7-3 made it ITERATIVE: every proper
     // prefix, shortest to longest, through the non-recursive
     // single-level helper — the SAME abstention set with ZERO added
     // stack frames (the :95 overflow precedent). The full-spelling
@@ -5747,7 +5723,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The round-7 R7-2 helper (PLAN-321 §23.2, the SCOPED design):
+   * The R7-2 helper (the SCOPED design):
    * whether any PROPER PREFIX of the dotted spelling resolves as
    * a declared SOURCE type — the (c) package reading's miss
    * gate. BINARY-only prefixes stay with the binary split-point
@@ -5768,8 +5744,8 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The single-level dotted resolution (the round-7 R7-3
-   * extraction, PLAN-321 §23.3): one walked-sources scan with
+   * The single-level dotted resolution (the R7-3
+   * extraction): one walked-sources scan with
    * the locally-enclosed filter — the duplicate/unique/miss
    * tri-state for ONE dotted spelling, no prefix recursion (the
    * public {@link #resolveDottedResolution} owns the prefix
@@ -5781,20 +5757,20 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
       if (isCompactUnit(scanner, walked)) {
-        // The #351 item-16 exclusion: a compact unit's members have
+        // The compact-unit exclusion: a compact unit's members have
         // no canonical name a dotted import could spell (JEP 512) —
         // package-UNFILTERED here (this scan ignores packages).
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(walked)) {
-        // The CodeRabbit round on #343: a method-local class (and any
+        // A method-local class (and any
         // member nested inside one) renders the same dotted form as a
         // REAL declaration of that name (the containment chain joins
         // them identically) but has no canonical name — JLS 6.7 — so
         // no dotted import can ever name it; counting it would
         // double-match a legal import into a spurious abstention.
-        // The #368 item-6 M1 sweep: the parsed locallyEnclosed fact
+        // The M1 sweep: the parsed locallyEnclosed fact
         // (locallyEnclosedOrFact) is BROADER than the textual chain —
         // a class inside an ANONYMOUS body is JLS-locally-enclosed (no
         // canonical name) while the named-type chain never sees the
@@ -5820,7 +5796,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The #368 item-5 facts-first local gate: the parsed locallyEnclosed
+   * The facts-first local gate: the parsed locallyEnclosed
    * fact when the index owns the file, the textual containment walk
    * otherwise (the R3 fallback).
    */
@@ -5877,7 +5853,7 @@ final class WildcardBindingUniverse {
   private static String dottedFormOf(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
-    // #368 item-5: the parsed DOTTED name replaces the textual
+    // The parsed DOTTED name replaces the textual
     // containment chain; textual arm is the R3 fallback.
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, type.start());
     if (facts != null) {
@@ -5914,7 +5890,7 @@ final class WildcardBindingUniverse {
    * {@code InheritedSuperclassResolution.isInheritedIntoPackage}
    * (WIDENED private → package-private for this reuse:
    * visibility-only, behavior identical, the legacy lane
-   * byte-identical; the helper inherits its #301 lane-tested status
+   * byte-identical; the helper keeps its lane-tested status
    * and the JLS 9.5 interface-enclosed implicit-public receipt):
    * private members never are, and package-private members only
    * within the superclass's own package; public and protected
@@ -5937,8 +5913,8 @@ final class WildcardBindingUniverse {
           .equals(superTypeName + "$" + simpleName)) {
         continue;
       }
-      // The DIRECT-MEMBERSHIP requirement (CodeRabbit round 2 on
-      // #349): a LOCAL class's member can render string-equal to
+      // The DIRECT-MEMBERSHIP requirement:
+      // a LOCAL class's member can render string-equal to
       // <superTypeName>$<simpleName> when a literal-$ top-level name
       // collides with the local's $-ordinal render — the member must
       // sit positionally inside the RESOLVED declaration (the local
@@ -5960,8 +5936,7 @@ final class WildcardBindingUniverse {
 
   /**
    * The DIRECT members of the spelling on the resolved declaration
-   * (the render equality PLUS the resolved-declaration positional
-   * identity — the CodeRabbit round-2 sibling sweep on #349).
+   * (render equality PLUS resolved-declaration positional identity).
    */
   private static List<SourceMetadataScannerState.TypeInfo> directMembersOf(
       SourceMetadataScannerState.SourceFile file,
@@ -5986,7 +5961,7 @@ final class WildcardBindingUniverse {
    * True when the member's INNERMOST enclosing declaration is the
    * type rendering {@code ownerRender} — the member is a DIRECT
    * member of the resolved declaration, not a render-collision
-   * match from a sibling local class (CodeRabbit round 2 on #349:
+   * match from a sibling local class:
    * a local class's {@code $}-ordinal render can string-equal a
    * literal-{@code $} top-level name; the local's members are not
    * the top-level type's members).

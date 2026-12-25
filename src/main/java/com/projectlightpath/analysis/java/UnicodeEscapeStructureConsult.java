@@ -20,8 +20,8 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * A {@code JavacTask.parse()} annotation-structure consult (round-21
- * B3, thread 5028898969) consumed by the two DIRECT escape seams,
+ * A {@code JavacTask.parse()} annotation-structure consult consumed
+ * by the two DIRECT escape seams,
  * {@code AnnotationSurfaceWildcard.ladderTrustedArguments} and
  * {@code ladderAmbiguityEvidence}; the class-prefix caller's rows
  * flow through them. PREDICATE: decline only when the RAW and
@@ -29,7 +29,7 @@ import javax.tools.ToolProvider;
  * structure, either direction. R3 FAIL-CLOSED: a throwing or
  * ERROR-diagnostic parse keeps the text-layer decline — recovered
  * names are never promoted. PARSE-ONLY, never
- * {@code task.analyze()}. Receipts: PLAN-321 (round-21 B3).
+ * {@code task.analyze()}.
  */
 final class UnicodeEscapeStructureConsult {
 
@@ -198,7 +198,7 @@ final class UnicodeEscapeStructureConsult {
         | RuntimeException
         | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse declines the row
-      // (StackOverflowError only, the round-21 C1 convention).
+      // (StackOverflowError only).
       out.threw = true;
     }
     for (Diagnostic<? extends JavaFileObject> d
@@ -217,10 +217,9 @@ final class UnicodeEscapeStructureConsult {
    * {@code @Type(argCount)} pairs — the STRUCTURAL signature: heads
    * and nesting arity, never the VALUES (cell 6q-i). The
    * {@code <error>} filter never promotes error-sentinel trees.
-   * The nested-annotation collector (round-23 tree-grammar
-   * receipt) descends AssignmentTree values and NewArrayTree
-   * initializers — never the assignment NAME or any non-annotation
-   * expression.
+   * The nested-annotation collector descends AssignmentTree values
+   * and NewArrayTree initializers — never the assignment NAME or any
+   * non-annotation expression.
    */
   private static void renderNested(
       com.sun.source.tree.ExpressionTree expression, StringBuilder out) {
@@ -244,11 +243,10 @@ final class UnicodeEscapeStructureConsult {
         continue;
       }
       out.append('@').append(type).append('(');
-      // Recall-8/23 nested-head fix: a nested annotation's TYPE is
-      // structure, not value. The round-23 tree-grammar receipt
-      // derives the FULL grammar (positional AnnotationTree,
-      // AssignmentTree.getExpression(), NewArrayTree
-      // initializers); values stay excluded (6q-i).
+      // A nested annotation's TYPE is
+      // structure, not value. The FULL grammar is positional
+      // AnnotationTree, AssignmentTree.getExpression(), NewArrayTree
+      // initializers; values stay excluded (6q-i).
       for (com.sun.source.tree.ExpressionTree arg : a.getArguments()) {
         renderNested(arg, out);
       }

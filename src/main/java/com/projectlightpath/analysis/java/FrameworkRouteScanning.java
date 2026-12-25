@@ -73,7 +73,7 @@ final class FrameworkRouteScanning {
         SourceFile file) {
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       String classBlock = file.classAnnotationBlock();
-      // #262 registry pilot: the class gate consults the Path
+      // The class gate consults the Path
       // ROUTE_CLASS_GATE row (header form) — a lookalike never arms
       // the lane; the always-mask invariant keeps @Wrap(@Path) VALUEs
       // out of the gate.
@@ -86,7 +86,7 @@ final class FrameworkRouteScanning {
           && scanner.canonicalSpringAnnotation(file, classBlock, "RestController");
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors =
           javac.typeAnnotations(file).orElse(List.of());
-      // Issue #209 slice 3: the class-level values questions are asked
+      // The class-level values questions are asked
       // ONCE here (value plus the unprovable-conflict flag) — the
       // classIsRouteable gate consumes the computed list instead of
       // re-asking, and an unprovable conflict marks every route fact
@@ -108,7 +108,7 @@ final class FrameworkRouteScanning {
       List<Route> result = new ArrayList<>();
       TypeInfo topLevelType = scanner.innermostType(file, file.typeDeclarationStart());
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
-        // #159 item 3 (FV11): a method inside an anonymous class (or
+        // FV11: a method inside an anonymous class (or
         // an enum constant body — the anonymous range list covers
         // both) ABSTAINS — the binary owner (Outer$1 / E$1) is
         // unnameable in the text seam; route selection is
@@ -168,7 +168,7 @@ final class FrameworkRouteScanning {
       List<String> classHttpMethods = request.classHttpMethods();
       MethodInfo method = request.method();
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
-      // #262: the method owner (the $-form runtime name, the same value
+      // The method owner (the $-form runtime name, the same value
       // the mirror lookup uses) is computed ONCE for the verb gate, the
       // value arms, and the :344 presence; routeVariants recomputes it
       // for the symbol adds (a pure function, the plan-sanctioned
@@ -178,7 +178,7 @@ final class FrameworkRouteScanning {
           javac.typeAnnotations(file).orElse(List.of());
       List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors =
           javac.memberAnnotations(
-              // #90: the mirror lookup's owner uses the same
+              // The mirror lookup's owner uses the same
               // declarationStart anchor normalization as the
               // routesForFile filter above (which resolves it through
               // innermostType instead of typeContaining), so the pair
@@ -205,7 +205,7 @@ final class FrameworkRouteScanning {
             methodMirrors,
             request.classValuesAbstention())));
       }
-      // CodeRabbit CR-2 (PR #216): the dedup MERGES evidence into the
+      // The dedup MERGES evidence into the
       // retained candidate instead of discarding the duplicate's
       // marker; the route key is (file, type, method, params,
       // httpMethod, path, constraints), so collisions are within one
@@ -248,16 +248,16 @@ final class FrameworkRouteScanning {
       String annotationName = request.annotationName();
       List<JavacSourceSymbolIndex.AnnotationInfo> classMirrors = request.classMirrors();
       List<JavacSourceSymbolIndex.AnnotationInfo> methodMirrors = request.methodMirrors();
-      // Issue #209 slice 3: the method-block identity is derived from
-      // the SAME ownerTypeFor value the mirror lookup used (plan
-      // review round 3, finding 2), and the evidence merge is
+      // The method-block identity is derived from
+      // the SAME ownerTypeFor value the mirror lookup used, and
+      // the evidence merge is
       // first-present in the code's call order (class block first).
       String methodIdentity = FrameworkRouteValues.methodIdentity(
           scanner, file, method);
-      // CodeRabbit CR-4 (PR #216): two evidence slots across value
+      // Two evidence slots across value
       // kinds — the first CLASS-block and first METHOD-block
       // abstentions kept separately; the class slot wins when present
-      // (the §3.2 class-before-method rule).
+      // (the class-before-method rule).
       JavacAbstentionEvidence classSlot = request.classValuesAbstention();
       JavacAbstentionEvidence methodSlot = JavacAbstentionEvidence.NONE;
       List<String> methodHttpMethods = scanner.httpMethods(
@@ -285,7 +285,7 @@ final class FrameworkRouteScanning {
       // to its branch or the guard's meaning silently changes.
       List<String> trustedMethodPathArguments = null;
       if (framework == AnalysisContext.Framework.QUARKUS) {
-        // #262 registry pilot: the Path method-value row (body form,
+        // The Path method-value row (body form,
         // owner = the method owner) supplies BOTH the canonical textual
         // parity set and the canonical mirror set.
         AnnotationSurfaceRegistry.AnnotationSurfaceRow methodPathRow =
@@ -299,14 +299,14 @@ final class FrameworkRouteScanning {
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
-        // The ladder channel (#316, the T-1 tier of #264): the
+        // The ladder channel: the
         // wildcard-bound method @Path routes through the adjudication
         // seam — PROVEN trusts, every other verdict keeps the
         // canonical fallback, and the marker below fires on UNPROVABLE
         // and on the PROVEN-with-nested-leak decline for
         // WILDCARD-BOUND bindings (an explicit single-type-import
-        // PROVEN carries no marker). Definite SHADOWED (T-3, #318) and
-        // the 2b/4 rungs (T-4, #319) decline unmarked.
+        // PROVEN carries no marker). Definite SHADOWED and
+        // the 2b/4 rungs decline unmarked.
         trustedMethodPathArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
@@ -349,15 +349,14 @@ final class FrameworkRouteScanning {
                       "Path"),
                   request.file(), request.methodOwner(),
                   method.annotationBlock());
-      // The OCR pass-3 LOW fold: the explicit-path consult runs ONCE
+      // The explicit-path consult runs ONCE
       // — methodPathsAllowed and the declined branch below both
       // consume the same boolean (the former re-derived it inside a
       // helper, a duplicate registry lookup per decline).
       if (!methodPathsAllowed(request, methodPaths,
           quarkusExplicitPath)) {
         // The declined branch KEEPS the row only when the METHOD-LANE
-        // SENTINEL declined the trusted arguments (thread 5023740787;
-        // rounds 20/21/C2 + recall-6/8/9 receipts — PLAN-321): the
+        // SENTINEL declined the trusted arguments: the
         // empty-path placeholder carries the merged marker so the
         // decline's reason reaches the output (an early List.of()
         // return silently dropped it — the incomplete-scan-visibility
@@ -427,8 +426,8 @@ final class FrameworkRouteScanning {
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, params.classAbstention());
       methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, params.methodAbstention());
       // The class-first selection keeps the class identity but unions
-      // the method slot's same-code reason snapshot (CodeRabbit round
-      // 4 on PR #329 — the wildcard-aware merge).
+      // the method slot's same-code reason snapshot
+      // (the wildcard-aware merge).
       JavacAbstentionEvidence abstention =
           FrameworkRouteValues.firstPresentMerged(classSlot, methodSlot);
       return routeVariants(new RouteVariantsRequest(

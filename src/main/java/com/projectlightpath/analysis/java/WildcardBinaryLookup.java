@@ -7,18 +7,18 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Issue #317 — the T-2 tier of the #264 decomposition (PLAN-317): the
- * TRI-STATE binary lookup (FOUND / UNREADABLE / ABSENT, CR-…197),
+ * The TRI-STATE binary lookup (FOUND / UNREADABLE / ABSENT, CR-…197),
  * split from {@link WildcardBindingUniverse} at the PMD GodClass
  * threshold (behavior identical).
  *
- * <p>Contract (probed, PLAN-317 §4): confirmed absence requires
+ * <p>Contract (probed): confirmed absence requires
  * {@code notExists} — an undeterminable probe is the FAILURE at the
  * entry, every walk level, and the child probe; the nearest-existing
  * ancestor decides a missing entry; the archive contract is
  * FORMAT-based (R10-11) and a zip DIRECTORY entry is the FAILURE,
  * never a FOUND. Permission-gated branches, the SecurityManager
- * non-rebuild, and the MR-jar/leading-slash blindness: PLAN-317 / #264.
+ * non-rebuild, and the MR-jar/leading-slash blindness are documented
+ * residuals.
  */
 final class WildcardBinaryLookup {
 
@@ -61,7 +61,7 @@ final class WildcardBinaryLookup {
             ? BinaryLookup.ABSENT : BinaryLookup.UNREADABLE;
       }
       if (!Files.notExists(ancestor)) {
-        // Race-only arm (impl-review round-1 NIT): reaching the walk
+        // Race-only arm: reaching the walk
         // requires notExists(entry) — every ancestor on the chain
         // was determinable — so this fires only under a mid-probe
         // filesystem race; fail-closed.
@@ -97,7 +97,7 @@ final class WildcardBinaryLookup {
    * extension-based — a readable .zip is consulted exactly like a
    * .jar; a failed open ⇒ UNREADABLE. A zip DIRECTORY entry named
    * like the classfile is NOT a classfile (probed; the isDirectory
-   * check prevents a fabricated FOUND — fresh-eyes round-1 MAJOR).
+   * check prevents a fabricated FOUND).
    */
   private static BinaryLookup archiveEntryState(Path entry,
       String relative) {

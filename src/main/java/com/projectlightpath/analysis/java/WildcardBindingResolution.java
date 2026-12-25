@@ -7,10 +7,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Issue #316 — the JLS 6.4.1 adjudication seam for a wildcard-bound
- * simple annotation spelling (T-1 of the #264 decomposition). The
- * rung ladder, probe receipts, and the reason-slot contract live in
- * PLAN-316/PLAN-321. Binding principles: over-decline is the safe
+ * The JLS 6.4.1 adjudication seam for a wildcard-bound simple
+ * annotation spelling. Binding principles: over-decline is the safe
  * direction; a definite exit outranks an abstention; an entry-gate
  * poison degrades every definite exit; the reason slot resets at
  * every {@link #adjudicate} entry and is snapshotted into the
@@ -30,7 +28,7 @@ final class WildcardBindingResolution {
 
   /**
    * One occurrence site's inputs. {@code headerScoped} is rung 2's
-   * legacy scope key (#246-B); {@code inheritedHeaderScoped} is rung
+   * legacy scope key; {@code inheritedHeaderScoped} is rung
    * 4's occurrence-site key (JDK-4901280); {@code method} is NULL at
    * every CLASS-HEADER site — the rung-2b method arm's sentinel
    * (a method's type parameters span its body only, JLS 6.3).
@@ -65,7 +63,7 @@ final class WildcardBindingResolution {
     if (verdict == Verdict.UNPROVABLE) {
       // The health-gate REASON merge (T-2, GROUP D / CR-…954): health
       // reasons ride the ABSTAINING marker's evidence — fact-level,
-      // never a scan-global diagnostic (#62 blast-radius rule). Runs
+      // never a scan-global diagnostic (the blast-radius rule). Runs
       // BEFORE the snapshot; rung reasons stay first, deduplicated.
       for (String reason
           : WildcardBindingUniverse.universeHealthReasons(site.scanner())) {
@@ -88,7 +86,7 @@ final class WildcardBindingResolution {
     if (decline != null) {
       return decline;
     }
-    // The kind-aware single-static consult (T-5, #320): UNKNOWN
+    // The kind-aware single-static consult: UNKNOWN
     // collects the kind reason; TYPE yields an EFFECTIVE single-type
     // import carrying its resolved DECLARATION identity; NON_TYPE
     // collects nothing. Runs BEFORE the definite exits so the poison
@@ -117,7 +115,7 @@ final class WildcardBindingResolution {
         .addAll(malformedSingleTypeImportReasons(file));
     TypeImportView view =
         TypeImportView.of(file, simpleName, effectiveTypeImports);
-    // The IDENTITY collapse (PLAN-320 §9c; probes P-k18/P-k27/P-k28):
+    // The IDENTITY collapse (probes P-k18/P-k27/P-k28):
     // imports identifying the SAME declaration are legal duplicates —
     // compare RESOLVED DECLARATION identities, never spellings or
     // counts (an identity-SET rule); a NULL resolution on either side
@@ -163,7 +161,7 @@ final class WildcardBindingResolution {
       return Verdict.UNPROVABLE;
     }
     Verdict definite;
-    // Rung 2b, the METHOD arm (T-4, #319): the occurrence method's
+    // Rung 2b, the METHOD arm: the occurrence method's
     // type parameters outrank every class scope (JLS 6.3). A NAMESAKE
     // ⇒ UNPROVABLE with the marker; an unparseable clause COLLECTS the
     // abstention (M-1: no clause ⇒ empty; failed parse ⇒ abstain).
@@ -174,7 +172,7 @@ final class WildcardBindingResolution {
     if (methodClause == TypeParameterState.NAMESAKE) {
       return Verdict.UNPROVABLE;
     }
-    // The INTERLEAVED owner-chain walk (#347, PLAN-347 §2.1): each
+    // The INTERLEAVED owner-chain walk: each
     // containment level, innermost first, is consulted member(i) >
     // tp(i) > inherited(i) (JLS 6.4.1). A definite hit ⇒ SHADOWED
     // through the DEFINITE channel — the value flows to the END of the
@@ -194,23 +192,23 @@ final class WildcardBindingResolution {
       // Rung 2 and the single-type arm run only when the walk did not
       // answer — the whole-chain member consult here is the post-loop
       // FALLBACK (the only member sensor for unresolved-owner paths).
-      // The AMBIGUOUS bit (#351 item 20 / B9) suppresses ONLY the
+      // The AMBIGUOUS bit (B9) suppresses ONLY the
       // render-keyed member lookup inside the call, so the arm's
-      // PROVEN degrades before the same-package rungs (4996330679).
+      // PROVEN degrades before the same-package rungs.
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse, chain.ambiguous());
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause scope
         // (2b), an unenumerable inherited set (rung 4), or the
-        // #351-PR3 anonymous-owner abstention (B6 — the walk's marker
+        // anonymous-owner abstention (B6 — the walk's marker
         // short-circuit): the wildcard binding cannot be proven over
         // the competitor window — the safe direction per AGENTS.
         return Verdict.UNPROVABLE;
       }
     }
     if (definite == null) {
-      // Rung 3 — the cross-file same-package SOURCE namesake (T-3,
-      // #318): duplicates ABSTAIN first (R11-2 — uniqueness is a
+      // Rung 3 — the cross-file same-package SOURCE namesake (T-3):
+      // duplicates ABSTAIN first (R11-2 — uniqueness is a
       // COUNT); the CANONICAL declaration is not a shadow (P16); a
       // unique NON-canonical namesake is a definite SHADOWED gated on
       // universe health (M-2 — unhealthy ⇒ UNPROVABLE).
@@ -224,7 +222,7 @@ final class WildcardBindingResolution {
       }
     }
     if (definite == null) {
-      // Rung 5 — the same-package BINARY shadow (T-2, #317): the
+      // Rung 5 — the same-package BINARY shadow: the
       // single-pass merged tri-state consult over the declared
       // binary inputs. Any non-canonical FOUND ⇒ SHADOWED (definite
       // beats abstention; the canonical's own classfile is not a
@@ -245,19 +243,19 @@ final class WildcardBindingResolution {
     }
     if (definite == null) {
       // Rung 6's static-on-demand supplier consult (T-5's charter
-      // arm, #320): an `import static P.*;` whose base type supplies
+      // arm): an `import static P.*;` whose base type supplies
       // — or may supply — the name as a type collects its reason;
       // the guard abstains with the reason riding the marker
-      // (visibility, the #62 blast-radius rule). Consulted ONLY
+      // (visibility, the blast-radius rule). Consulted ONLY
       // here: a definite exit outranks an on-demand supplier by
       // JLS 6.4.1 (P-k13) and can never see these reasons.
       scanner.wildcardEntryGateAbstentionReasons.addAll(
           WildcardBindingSuppliers.staticOnDemandSupplierReasons(
               scanner, file, simpleName));
-      // T-6 (#321): rung 6's REMAINING supplier consults — the
+      // Rung 6's REMAINING supplier consults — the
       // type-on-demand (`import p.Outer.*;`, JLS 7.5.2) and the
       // package-on-demand (`import other.*;`) arms with the
-      // IDENTITY-BASED canonical exclusion (PLAN-321 §2.3). Same
+      // IDENTITY-BASED canonical exclusion. Same
       // guard position, same definite-outranks-supplier rule.
       scanner.wildcardEntryGateAbstentionReasons.addAll(
           WildcardBindingSuppliers.typeOnDemandSupplierReasons(
@@ -265,7 +263,7 @@ final class WildcardBindingResolution {
       scanner.wildcardEntryGateAbstentionReasons.addAll(
           WildcardBindingSuppliers.packageOnDemandSupplierReasons(
               scanner, file, simpleName, canonicalFqns));
-      // RUNG 8 — the PROVEN baseline (T-6, #321, PLAN-321 §2.4):
+      // RUNG 8 — the PROVEN baseline:
       // PROVEN only when the gate clears on EVERY degradation source —
       // the reason slot, clause/chain abstentions, the unresolved-owner
       // window, the block-local namesake sensor, and a HEALTHY
@@ -296,7 +294,7 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The round-2 identity rules (PLAN-320 §9c): the IDENTITY-SET
+   * The identity rules: the IDENTITY-SET
    * collapse — every scanned resolution and every effective
    * declaration compared by RESOLVED identity; ONE distinct non-null
    * identity ⇒ collapse, any null ⇒ not (fail-closed). The conflict
@@ -381,7 +379,7 @@ final class WildcardBindingResolution {
 
   /**
    * The in-file namesake rung's and the single-type arm's tentative
-   * verdict (NULL when neither fires). Since #347 this is the
+   * verdict (NULL when neither fires). This is the
    * post-walk FALLBACK; the namesake rung still runs before the arm —
    * JLS 6.4.1, same-CU types rank above a single-type import; the arm
    * must never mint PROVEN over a namesake site.
@@ -390,8 +388,7 @@ final class WildcardBindingResolution {
       Site site, TypeImportView view, String simpleName,
       Set<String> canonicalFqns, boolean sameTypeCollapse,
       boolean ambiguousOwner) {
-    // The #351 item-20 / B9 surgical suppression (CodeRabbit round 1
-    // on #369, comment 4996330679): over an AMBIGUOUS owner render (a
+    // The B9 surgical suppression: over an AMBIGUOUS owner render (a
     // literal-$ collision) the MEMBER consult is render-keyed and
     // would read the WRONG declaration's members — skip ONLY it. The
     // in-file namesake rung (file-level) and the explicit-import arm
@@ -406,7 +403,7 @@ final class WildcardBindingResolution {
                     site.file(), simpleName, site.owner())))) {
       return Verdict.SHADOWED;
     }
-    // The arm (T-5, #320): PROVEN stays reachable ONLY through a
+    // The arm: PROVEN stays reachable ONLY through a
     // SCANNED single-type import — every PROVEN path on main is
     // byte-identical. A single EFFECTIVE entry (a TYPE-kind
     // single-static import, alone or through the same-type
@@ -434,14 +431,13 @@ final class WildcardBindingResolution {
 
   /**
    * The ladder's single-type-import view, same-CU top-level namesake
-   * flag, and TYPE-kind single-static EFFECTIVE imports (T-5, #320).
-   * Scanned view: the ladder's OWN whitespace-tolerant scan (round 2
-   * on PR #329 — the legacy extractor cannot span spaces around
-   * dots); SPACED static / KEYWORD-DOT / ONE-SEGMENT shapes never
-   * match (their own scanners own them). Effective imports are
-   * carried SEPARATELY, identity-compared, never string-merged
-   * (PLAN-320 §2.2/§9c — a string-equal drop would mint a false
-   * definite).
+   * flag, and TYPE-kind single-static EFFECTIVE imports (T-5).
+   * Scanned view: the ladder's OWN whitespace-tolerant scan (the
+   * legacy extractor cannot span spaces around dots); SPACED static /
+   * KEYWORD-DOT / ONE-SEGMENT shapes never match (their own scanners
+   * own them). Effective imports are carried SEPARATELY,
+   * identity-compared, never string-merged (a string-equal drop would
+   * mint a false definite).
    */
   private record TypeImportView(
       List<String> importedTypes, boolean topLevelNamesake,
@@ -454,7 +450,7 @@ final class WildcardBindingResolution {
       boolean topLevelNamesake =
           RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
       if (topLevelNamesake) {
-        // JLS 7.5.1 (CodeRabbit round 3 on PR #329): a single-type
+        // JLS 7.5.1: a single-type
         // import naming the SAME type as a top-level declaration of
         // the same simple name in this compilation unit is IGNORED
         // (redundant, not erroneous) — it leaves the SCANNED view,
@@ -477,7 +473,7 @@ final class WildcardBindingResolution {
 
   /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
-   * (T-5, #320), from the COMMENT-STRIPPED, LITERAL-MASKED source:
+   * (T-5), from the COMMENT-STRIPPED, LITERAL-MASKED source:
    * every {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (identifier classes
    * keep {@code other.$Holder.Query} legal, P5). The one-segment,
@@ -518,7 +514,7 @@ final class WildcardBindingResolution {
    * unit; deduplicated): a ONE-SEGMENT {@code import static Path;} and
    * the KEYWORD-DOT form {@code import static.other.X;}. The
    * non-ASCII-whitespace and unicode-escape-dot invisibility shapes
-   * stay REGISTERED on the parent #264 (PLAN-250 §10.3 family).
+   * are documented residuals.
    */
   static List<String> malformedStaticImportReasons(
       SourceMetadataScannerState.SourceFile file) {
@@ -543,8 +539,8 @@ final class WildcardBindingResolution {
       addDeduplicated(reasons,
           "malformed_static_import:" + keywordDot.group(1).replaceAll("\\s+", ""));
     }
-    // The CodeRabbit round-9 R9-1 fold (thread 5003807124): the
-    // ON-DEMAND tail `import static.other.*;` — the keywordDot body
+    // The on-demand keyword-dot tail: the
+    // `import static.other.*;` shape — the keywordDot body
     // plus a `\.\*` tail, capture whitespace-stripped and deduplicated
     // (the detail carries the `.*` suffix). The LEGAL
     // `import static other.Outer.*;` does NOT match.
@@ -570,7 +566,7 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The malformed single-TYPE-import reasons (round 4 on PR #329): a
+   * The malformed single-TYPE-import reasons: a
    * ONE-SEGMENT {@code import X;} cannot name an accessible type — the
    * whole CU is error-typed, collected NAME-INDEPENDENTLY and
    * DEDUPLICATED like the static twin. The degenerate
@@ -589,7 +585,7 @@ final class WildcardBindingResolution {
     while (matcher.find()) {
       String reason = "malformed_single_type_import:" + matcher.group(1);
       // Deduplicated: identical malformed lines repeat no information
-      // (the fresh-eyes round-4 receipt — the reason set is kind:detail).
+      // (the reason set is kind:detail).
       if (!reasons.contains(reason)) {
         reasons.add(reason);
       }
@@ -601,7 +597,7 @@ final class WildcardBindingResolution {
    * The ladder's single-type-import view of one simple name, from the
    * COMMENT-STRIPPED, LITERAL-MASKED source: every
    * {@code import P.N;} with N == simpleName, whitespace-tolerant
-   * around every dot (round 2 on PR #329); IDENTICAL re-imports
+   * around every dot; IDENTICAL re-imports
    * collapse (JLS 7.5.1). The SPACED static, KEYWORD-DOT, and
    * ONE-SEGMENT shapes never match (their own scanners own them).
    */
@@ -634,16 +630,16 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The ladder's TYPE-IMPORT-ON-DEMAND package view (T-6, #321), from
+   * The ladder's TYPE-IMPORT-ON-DEMAND package view (T-6), from
    * the COMMENT-STRIPPED, LITERAL-MASKED source: every
    * {@code import P.*;} with the WHOLE dotted package captured
    * verbatim (a literal {@code $} inside a segment is preserved),
    * whitespace-tolerant, every quantifier POSSESSIVE (REVIEW_320).
    * The KEYWORD-DOT form matches and each consumer filters the
    * pseudo-FQN; a ONE-SEGMENT package IS legal and captured. The
-   * LEGACY extractor keeps its own view for its own lanes (the
-   * receipted divergence, PLAN-321 §2.1); the ladder consumes ONLY
-   * this view. Deduplicated.
+   * LEGACY extractor keeps its own view for its own lanes (a
+   * deliberate divergence); the ladder consumes ONLY this view.
+   * Deduplicated.
    */
   static List<String> onDemandImportedPackages(
       SourceMetadataScannerState.SourceFile file) {
@@ -662,15 +658,15 @@ final class WildcardBindingResolution {
   }
 
   // ------------------------------------------------------------------
-  // Rung 2b — the type-parameter clause tri-state (T-4, #319), since
-  // #347 interleaved per level with rung 2's member consult and
-  // rung 4's inherited consult (PLAN-347 §2.1).
+  // Rung 2b — the type-parameter clause tri-state, interleaved per
+  // level with rung 2's member consult and rung 4's inherited
+  // consult.
   // ------------------------------------------------------------------
 
   /**
    * The rung-2b tri-state for one scope: a definite NAMESAKE (javac
    * error-types the site), a COLLECTED abstention (an unparseable
-   * clause), or CLEAR. Since #347 it answers PER LEVEL inside
+   * clause), or CLEAR. It answers PER LEVEL inside
    * {@link #interleavedOwnerChain}: member(i) outranks tp(i)
    * (P-co-presence), the class parameter outranks the inherited member
    * (P-tparam-vs-inherited), and the method clause outranks them all
@@ -685,7 +681,7 @@ final class WildcardBindingResolution {
    * (the DEFINITE channel — flows to the poison wrapper).
    * {@code chainEstablished} false blocks rung 8's PROVEN (the scopes
    * were never walked; N5/R3-2). AMBIGUOUS marks the null-chain
-   * literal-$ collision (#351 item 20 / B9): only the render-keyed
+   * literal-$ collision (B9): only the render-keyed
    * member consult is skipped inside the arm.
    */
   private record InterleavedState(
@@ -728,7 +724,7 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The INTERLEAVED owner-chain walk (#347, PLAN-347 §2.1): each
+   * The INTERLEAVED owner-chain walk: each
    * containment level (innermost first, GROUP F —
    * {@link WildcardBindingUniverse#declarationChain}) is consulted in
    * the JLS 6.4.1 order member(i) &gt; tp(i) &gt; inherited(i); a
@@ -736,7 +732,7 @@ final class WildcardBindingResolution {
    * LOCAL-class level collects the abstention and skips all three
    * consults. A blank owner walks nothing; an AMBIGUOUS chain (null)
    * collects; an EMPTY chain collects nothing EXCEPT the
-   * ANONYMOUS-OWNER marker (#351 item 17 / B6), collected
+   * ANONYMOUS-OWNER marker (B6), collected
    * unconditionally at the entry (both wrong-chain directions fail
    * closed).
    */
@@ -754,13 +750,13 @@ final class WildcardBindingResolution {
       // blocked).
       return InterleavedState.NO_CHAIN;
     }
-    // The ANONYMOUS-OWNER window (#351 item 17 / B6): containment
+    // The ANONYMOUS-OWNER window (B6): containment
     // through an anonymous-class body must not mint a fabricated
     // PROVEN or a wrong-chain SHADOWED — short-circuit: collect the
-    // abstention, skip the walk (the degrade channel). RECEIPTED
-    // over-abstention, registered on #264; pinned by cell 49 arm 3.
+    // abstention, skip the walk (the degrade channel). Deliberate
+    // over-abstention, a documented residual.
     if (SourceMetadataScanner.isAnonymousOwner(owner)) {
-      // The 5-arg merge (T-6 × #369): chainEstablished=TRUE preserves
+      // The 5-arg merge: chainEstablished=TRUE preserves
       // main's semantics — the abstained bit is the degrade channel
       // for this shape; the rung-8 gate's flag stays out of it.
       return new InterleavedState(false, true, false, true, false);
@@ -772,14 +768,14 @@ final class WildcardBindingResolution {
       // collision) — fail closed: the abstention collects AND the
       // AMBIGUOUS bit suppresses the post-loop fallback member
       // consult, whose render key would read the WRONG declaration's
-      // members (the #351 item-20 / B9 polarity; the wrong-declaration
-      // SHADOWED over the collision is a false DEFINITE); the
-      // chainEstablished bit rides TRUE (T-6, #321 — the merge of
-      // main's #369 with the rung-8 gate).
+      // members (the B9 polarity; the wrong-declaration SHADOWED over
+      // the collision is a false DEFINITE); the chainEstablished bit
+      // rides TRUE (merging the main-branch semantics with the rung-8
+      // gate).
       return new InterleavedState(false, true, false, true, true);
     }
     if (chain.isEmpty()) {
-      // The unresolved-owner window (the registered #264 residual):
+      // The unresolved-owner window (a documented residual):
       // the fallback consult in namesakeOrArmVerdict stays the only
       // member sensor, exactly as on main — but the rung-8 PROVEN
       // baseline is blocked (the scopes were never walked; the
@@ -866,7 +862,7 @@ final class WildcardBindingResolution {
    * declaration is not found in the file yields the EMPTY set — the
    * defense-in-depth behaviorally-empty third state, DISTINCT from
    * null and from a parsed empty clause, unreachable for declared
-   * owners under containment (PLAN-319 §0/§2.2).
+   * owners under containment.
    */
   private static Set<String> classTypeParameterNames(
       SourceMetadataScannerState.SourceFile file,

@@ -26,7 +26,7 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * The #368 item-1 parse-only permits AST index (PLAN-368 §4): one
+ * The parse-only permits AST index: one
  * {@code JavacTask.parse()} pass derives every permits-family syntax
  * fact — kind, names, modifier flags (sealed / non-sealed
  * structurally), clause spellings/spans, permits entries with
@@ -60,7 +60,7 @@ final class PermitsAstIndex {
       long end, boolean malformed) {}
 
   /**
-   * One extends/implements clause entry (the #368 item-4 shape): the
+   * One extends/implements clause entry: the
    * CLEAN NAME — annotations and generic arguments stripped by TREE
    * DESCENT, never string surgery (probe receipts, pinned Temurin
    * 17.0.21.1+2). Non-name recovery shapes ({@code ErroneousTree},
@@ -116,7 +116,7 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string with the in-memory unit named after the
-   * FILE it came from (the #368 item-6 fix): under a 25+ JVM javac
+   * FILE it came from: under a 25+ JVM javac
    * synthesizes the compact-unit implicit class NAMED AFTER THE UNIT,
    * so a fixed name minted phantom {@code class PermitsAstIndex}
    * wrappers; named after the file, the wrapper is identifiable and
@@ -130,8 +130,8 @@ final class PermitsAstIndex {
     } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
       // RuntimeException included deliberately (AdvisoryJavacPartitioner
-      // containment); StackOverflowError ONLY (thread 5028899015 —
-      // javac's documented parse-only failure mode on deeply nested
+      // containment); StackOverflowError ONLY (javac's
+      // documented parse-only failure mode on deeply nested
       // source); other Errors (OutOfMemoryError above all) ESCAPE per
       // the repository convention — masking JVM failure as a
       // text-layer fallback hides it from the operator.
@@ -175,8 +175,8 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
-    // Mask built ONCE per compilation unit (CodeRabbit r1, PR #381).
-    // Order mirrors the production chain (r5019256419): comments
+    // Mask built ONCE per compilation unit.
+    // Order mirrors the production chain: comments
     // stripped FIRST (offset-preserving), then literals masked — a
     // comment paren/brace/quote never poisons the window or opens a
     // bogus literal span. Line-terminator unicode escapes inside //
@@ -255,7 +255,7 @@ final class PermitsAstIndex {
 
   /**
    * True when the declaration itself or any enclosing class parses as
-   * LOCAL nesting (the #368 item-4 fact): a direct local class, a
+   * LOCAL nesting: a direct local class, a
    * member of one, or any deeper descendant — the parsed counterpart
    * of the textual containment walk through {@code isLocalType}.
    */
@@ -314,7 +314,7 @@ final class PermitsAstIndex {
 
   /** Strips type-use annotations and generic arguments from a type. */
   private static Tree cleanNameTree(Tree t) {
-    // Round-24 receipt (5048582042): wildcard arguments in direct supertypes are javac-illegal; this reduction loses the illegality — the follow-up owns the flag (RESOLUTION-367-round23).
+    // Wildcard arguments in direct supertypes are javac-illegal; this reduction loses the illegality — the follow-up owns the flag.
     while (true) {
       if (t instanceof AnnotatedTypeTree annotated) {
         t = annotated.getUnderlyingType();
@@ -348,7 +348,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The DOTTED name of the declaration (the #368 item-5 fact): the
+   * The DOTTED name of the declaration: the
    * package, then the enclosing named-class chain of SIMPLE names
    * verbatim (a literal {@code $} inside one identifier preserved —
    * only the nesting JOINS become dots), joined with dots — the parsed
@@ -382,8 +382,8 @@ final class PermitsAstIndex {
     long start = spans.start(t);
     long end = spans.end(t);
     String spelling = render(source, spans, t);
-    // The spelling is the JLS 3.3-FOLDED name from the TREE (the
-    // round-21 F1 fold), never the raw source slice — the raw slice
+    // The spelling is the JLS 3.3-FOLDED name from the TREE,
+    // never the raw source slice — the raw slice
     // carried the backslash spelling and never matched a candidate's
     // name. The dotted form rebuilds from the tree parts.
     String folded = dottedQualifier(t);
@@ -417,11 +417,11 @@ final class PermitsAstIndex {
 
 
   /**
-   * The header window (PLAN-368 §4): declaration start through the end
+   * The header window: declaration start through the end
    * of the header — the position of the class body's opening brace when
    * present, else the tree end. This is the {@code clauseEnd}
-   * discipline, NOT the {@code SourcePositions} tree extent (the
-   * round-3 receipt's boundary case).
+   * discipline, NOT the {@code SourcePositions} tree extent (a
+   * probed boundary case).
    */
   private static Span headerWindow(
       String maskedSource, CompilationUnitTree cut, Trees trees, TreePath path) {
@@ -458,7 +458,7 @@ final class PermitsAstIndex {
   private static long bodyOpening(String source, long start) {
     // NOPOS start (-1, synthesized/recovered trees): charAt(-1)
     // throws and the blanket catch would degrade the WHOLE unit;
-    // fail to no-body-found (round-19 fold).
+    // fail to no-body-found.
     if (start < 0) {
       return -1;
     }
@@ -551,8 +551,8 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The errors inside one span, INCLUSIVE of the end position
-   * (#368 item-5): a header that cannot terminate cleanly reports
+   * The errors inside one span, INCLUSIVE of the end position:
+   * a header that cannot terminate cleanly reports
    * its recovery error exactly at the opening brace — an error there
    * is always a header-termination failure, never a body error.
    */
@@ -602,7 +602,7 @@ final class PermitsAstIndex {
     private final String source;
 
     MemSource(String source, String unitName) throws java.net.URISyntaxException {
-      // The round-21 G3 fold: the multi-arg URI constructor escapes
+      // The multi-arg URI constructor escapes
       // the path segment by construction — URI.create threw
       // IllegalArgumentException on file names with spaces/'%' and
       // the blanket catch silently degraded the whole unit. The
