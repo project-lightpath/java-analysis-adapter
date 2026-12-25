@@ -480,6 +480,36 @@ class SpringDataDelegationLadderTest {
     assertEquals(SemanticCallFacts.Certainty.POSSIBLE, delegations.get(0).certainty());
   }
 
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): the masked-contains on-demand probe is
+   * facts-first — the WHITESPACE-spelled
+   * {@code import org...repository.* ;} is legal Java the substring
+   * probe cannot see, so the canonical Query evidence stays minted
+   * (the textual arm declined it, a missed override-possible fact).
+   */
+  @Test
+  void whitespaceSpelledQueryWildcardImportKeepsOverrideEvidence()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.* ;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    List<SemanticCallFacts.Fact> delegations = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("delegated_implementation"))
+        .filter(item -> item.caller().equals("demo.AccountRepository#findAll"))
+        .toList();
+    assertEquals(1, delegations.size(), facts.frameworkFacts().toString());
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegations.get(0).callee());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, delegations.get(0).certainty());
+  }
+
   @Test
   void samePackageQueryAnnotationShadowsTheWildcardImport() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
