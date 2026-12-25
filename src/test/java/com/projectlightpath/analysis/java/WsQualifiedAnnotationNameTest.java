@@ -341,6 +341,35 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
+   * Static-import lane agreement (the ensemble's 4/4 HIGH, REFUTED by
+   * probe): the textual arm's regex cannot match a static import line
+   * at all (the capture stalls at {@code static}); the facts lane's
+   * deliberate !staticImport skip closes that blindness in the
+   * DECLINE direction. Both lanes return false for every static
+   * shape — pinned here so a future lane change cannot silently
+   * admit static imports (probe: javac parses isStatic=true,
+   * qid=com.example.Produces; the decision stays false).
+   */
+  @Test
+  void staticImportsNeverAdmitTheProducerOnEitherLane() {
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import static com.example.Produces;
+                class C {}
+                """)),
+        "the foreign static Produces import: both lanes decline");
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import static jakarta.enterprise.inject.Produces;
+                class C {}
+                """)),
+        "the CANONICAL static Produces import also declines — the"
+            + " deliberate blindness-closure, decline-direction");
+  }
+
+  /**
    * The sentinel refusal pin (the strictly-more-exact decline,
    * contract §3's escaped-keyword/malformed-static class): a
    * javac-rejected static line types the whole compilation unit —

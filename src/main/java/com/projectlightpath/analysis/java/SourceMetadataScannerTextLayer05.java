@@ -163,6 +163,9 @@ static boolean importsCdiProducer(SourceFile file) {
       if (fact.errorSentinel()) {
         sentinel = true;
       } else if (!fact.staticImport()) {
+        // PLAN-434-S1 §2.2: static imports stay SKIPPED — the textual
+        // arm's static-line blindness, closed in the decline direction
+        // (a static canonical import never admits; both lanes agree).
         if (!fact.onDemand()) {
           if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
             explicitCdi = true;

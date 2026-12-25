@@ -18,6 +18,19 @@ import org.junit.jupiter.api.Test;
  */
 class PermitsAstIndexTest {
 
+  @Test
+  void deeplyNestedSourceDegradesFailClosedNeverThrows() {
+    // PLAN-434-S1 §2.2: the catch carries StackOverflowError (the
+    // AdvisoryJavacPartitioner containment convention the comment
+    // cites; javac's recursive-descent parser overflows on deep
+    // nesting) — probed to 200k depth: parseFailed, never a throw.
+    String deep = "class A {" + "void m(){int x=(".repeat(50_000)
+        + "1" + ")".repeat(50_000) + ";}}";
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(deep);
+    assertTrue(facts.parseFailed());
+    assertTrue(facts.types().isEmpty());
+  }
+
   // ------------------------------------------------------------------
   // import facts (the #403 receipt table — S1a)
   // ------------------------------------------------------------------

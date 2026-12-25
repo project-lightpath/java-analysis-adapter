@@ -178,11 +178,12 @@ final class PermitsAstIndex {
   static UnitFacts parse(String source, String unitName) {
     try {
       return parseUnit(source, unitName);
-    } catch (IOException | RuntimeException parseFailure) {
+    } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
-      // RuntimeException included deliberately (the AdvisoryJavacPartitioner
-      // containment discipline): javac's recovery can throw on pathological
-      // input, and the whole unit must degrade, not the scan.
+      // RuntimeException AND StackOverflowError included (the
+      // AdvisoryJavacPartitioner containment discipline the comment
+      // cites): javac's recursive-descent parser overflows on deeply
+      // nested input, and the whole unit must degrade, not the scan.
       return new UnitFacts(List.of(), List.of(), true);
     }
   }
