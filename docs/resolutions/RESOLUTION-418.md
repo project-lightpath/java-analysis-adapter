@@ -14,7 +14,31 @@ per-round disposition ledger the ocr-gate-loop skill requires
 | 3 (58ba9883) | 14 | 1 (refuted) | prose/hygiene tail |
 | 4 (6bb567dc) | 18 | 2 (1 real revert + 1 standing) | tail + the character-class dispute |
 | 5 (014e0a5d) | 14 | 2 (both the same dispute) | the dispute + re-derivations |
-| 6 | pending | — | the exit pass |
+| 6 (73e38cca) | 14 | 4 (the dispute + junk-probe class) | null-memoization leak fix; the battery receipt |
+| 7 (c5587f2e) | 9 | 4 | the javax arm restored (the round's correct catch) |
+| 8 (f17b36c4) | 5 | 1 (my leftover debug probe) | the causal story probed and corrected |
+| 9 (945b479b) | 5 | 1 (the same junk probe) | probe deleted; cross-references fixed |
+| 10 (d5129608) | 8 | 1 (ZWNJ, refuted 4x) | the javax restore actually landed (FIX_12's edit had crashed mid-script) |
+| 11 (91c8ed60) | 6 | 2 (both probe-refuted) | receipts probe-anchored; the crash-tail defect class corrected |
+| 12 (474680d5) | 7 | 0 | terminal-state receipts; zero feature-surface findings |
+
+TERMINAL STATE (rounds 11-12): two consecutive ensemble passes with
+ZERO feature-surface findings. Every open finding is a loop-authored
+artifact: the ZWNJ/JLS-3.8 character-class dispute (asserted from
+memory against a live JDK probe, refuted six times —
+isIdentifierIgnorable(U+200B..U+200F)=true, all five probed under the
+pinned 17.0.21.1), unreachable-input receipts (the JLS 7.5.1
+illegal-pair boundary, the ownerTypeFor null path), and the standing
+interim-deadness re-derivations (#356, #419). The OCR loop's exit
+criteria route this state to the owner for the push decision.
+
+A recurring PROCESS defect is receipted here for the record: three
+fix batches (FIX_12's javax restore, FIX_13's causal-story edit,
+FIX_11's prose tail) crashed mid-script AFTER some edits landed in
+memory, and the commit messages claimed the full batch — the
+claims were false until FIX_15/FIX_16 landed the missing edits and
+corrected the record. The countermeasure (each edit grep-verified
+before commit) is in force since FIX_16.
 
 ## Fix commits
 
@@ -50,6 +74,19 @@ per-round disposition ledger the ocr-gate-loop skill requires
 - **FIX_09 (6bb567dc)**: round 4 — the NULL-SCANNER MEMOIZATION
   REVERT (the FIX_05 routing had removed caching the WeakHashMap
   provided all along); the character-class javac precision (v1).
+- **FIX_11 (73e38cca)**: round 6 — the null-scanner leak fix (the
+  WeakHashMap null-key entry never expunges; compute-direct restored).
+- **FIX_12 (c5587f2e)**: round 7 — the javax arm (claimed; landed in
+  FIX_15 after the crash-tail defect) + the tolerance receipts.
+- **FIX_13 (f17b36c4)**: round 8 — the causal story (the
+  NOT_WILDCARD_BOUND instrumented mechanism; landed in FIX_16).
+- **FIX_14 (945b479b)**: round 9 — the leftover debug probe removed
+  (swept in by a broad add -A; the lesson receipted).
+- **FIX_15 (d5129608)**: round 10 — the javax restore ACTUALLY
+  landed; the FIX_12 record corrected.
+- **FIX_16 (91c8ed60)**: round 11 — receipts probe-anchored; the
+  crash-tail defect class corrected; grep-verify per edit.
+- **FIX_17 (474680d5)**: round 12 — the terminal-state receipts.
 - **FIX_10 (014e0a5d)**: round 5 — the definitive four-case javac
   battery (ISO-control ignorables dropped anywhere in an identifier;
   format ignorables dropped only at token start, kept mid-identifier;
