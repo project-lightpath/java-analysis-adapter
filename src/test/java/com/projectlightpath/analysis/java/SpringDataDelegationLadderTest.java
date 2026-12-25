@@ -548,8 +548,10 @@ class SpringDataDelegationLadderTest {
   /**
    * The DECLINE CORRECTION inherited twin: the extended interface's
    * escape-spelled Query member type (the second declaresQueryType
-   * call site, the super-file check). Same shape and receipts as the
-   * same-unit cell.
+   * call site, the super-file check). The REQUESTING file is
+   * escape-free — the decline fires on the SUPER-FILE's escape (the
+   * same shape and receipts as the same-unit cell, the S2a residual
+   * (b) cross-file class).
    */
   @Test
   void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
@@ -570,8 +572,11 @@ class SpringDataDelegationLadderTest {
         """));
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
-        "the escape-bearing requesting file declines the wildcard "
-            + "admission (the S2a over-decline receipt class)");
+        "the escape-bearing SUPER-FILE (the extended interface's "
+            + "escaped \\u0051uery member type) declines the wildcard "
+            + "admission — the requesting file is escape-free, so the "
+            + "super-file check owns the fail-close (the S2a over-decline "
+            + "receipt class)");
     assertEquals(
         "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee());
