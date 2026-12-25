@@ -160,7 +160,8 @@ final class DeclaredCandidateLiteralDollarTest {
     assertEquals(Optional.of("java.lang.reflect.Proxy"),
         controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
         "the escape-free twin resolves the bare Proxy through the "
-            + "wildcard — the on-demand admit is alive");
+            + "wildcard — the on-demand admit is alive; the escape-decline "
+            + "twin rides #419 (the tracker issue's cell list)");
   }
 
   /**
@@ -188,7 +189,8 @@ final class DeclaredCandidateLiteralDollarTest {
     assertEquals(Optional.of("lib.Proxy"),
         controlScanner.resolveReferenceType("Proxy", controlUsage),
         "the escape-free twin resolves through the wildcard — the guard "
-            + "declines only escape-bearing files");
+            + "declines only escape-bearing files; the decline twin rides "
+            + "#419 (the tracker issue's cell list)");
   }
 
   /**
@@ -199,7 +201,10 @@ final class DeclaredCandidateLiteralDollarTest {
    * the raw scan — the fabrication is the pre-existing
    * declaration-side gap's resolution twin, probed and pinned here so
    * the residual is visible rather than silently drifting; closure:
-   * #409. The escape-free twin admits identically.
+   * #409. The escaped import names a type the fixture does not
+   * provide, so javac would reject the import itself in a compiling
+   * world — the counterfactual binding is the shadow semantics, not a
+   * compile outcome. The escape-free twin admits identically.
    */
   @Test
   void escapeShadowedSamePackageReferenceResolutionAdmitsCurrentBehavior()
@@ -222,7 +227,7 @@ final class DeclaredCandidateLiteralDollarTest {
         "CURRENT: the same-package admit stands on escape-bearing files "
             + "(the receipted #409 residual — an escaped single-type "
             + "import owning the binding is invisible here; javac would "
-            + "bind com.other.Foo)");
+            + "bind the imported type over the namesake, JLS 6.4.1)");
     SourceMetadataScanner controlScanner = scanner("r10-same-package",
         "p/Foo.java", """
             package p;

@@ -134,8 +134,14 @@ static List<String> values(List<String> arguments, String attribute) {
     // so this arm can fabricate the binding the escaped import owns
     // on an escape-bearing file — the pre-existing #409 declaration-
     // side gap's resolution twin; probed and pinned CURRENT by
-    // escapeShadowedSamePackageReferenceResolutionDeclines's inverted
-    // twin; closure: #409.
+    // escapeShadowedSamePackageReferenceResolutionAdmitsCurrent
+    // Behavior; closure: #409. WHY UNGATED where the TL21
+    // resolveSimpleTypeName twin is gated: the escape-hybrid matrix
+    // cells resolve same-package names through escape-bearing
+    // candidate files VIA THIS ARM (a blanket hoist regressed them,
+    // probed) while the TL21 arm has no escape-bearing legitimate
+    // consumer (its lane stayed green with the gate in place,
+    // probed).
     if (samePackage.size() == 1) {
       return Optional.of(samePackage.get(0));
     }

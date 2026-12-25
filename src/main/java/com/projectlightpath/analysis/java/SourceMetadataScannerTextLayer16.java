@@ -398,7 +398,7 @@ static List<String> annotationQualifiers(
    * residual); a NULL file (the JavacFrameworkQualifierFamilies
    * unguarded channel's own null-file contract) keeps the textual
    * answer — an ADMIT-direction residual: that channel's
-   * pre-slice shape, fail-open by design.
+   * pre-slice shape, fail-open by design; closure: #409.
    */
   private static boolean canonicalQualifiedAnnotationName(
       SourceMetadataScannerState.SourceFile file, String capture, String simpleKey) {

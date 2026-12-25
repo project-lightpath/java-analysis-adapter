@@ -50,10 +50,15 @@ final class MintArbitrationImportGuards {
    * with its "Recursive update" IllegalStateException —
    * so a thread already inside a verdict computes nested verdicts
    * DIRECTLY, never touching the map (the outer call still memoizes;
-   * verdicts are deterministic, so this only skips caching).
+   * verdicts are deterministic, so this only skips caching). The
+   * sentinel is deliberately BLANKET (any nested consult, any
+   * scanner): narrowing it to the one map risks the same bin hazard
+   * through a sibling map, and nested consults are rare (the escape
+   * guards inside arbiter lambdas) — the skipped caching is the
+   * accepted cost.
    */
-  private static final ThreadLocal<Integer> IN_PROGRESS_DEPTH =
-      ThreadLocal.withInitial(() -> 0);
+  private static final ThreadLocal<Boolean> IN_PROGRESS =
+      ThreadLocal.withInitial(() -> false);
 
   /**
    * Consults one file-scoped conjunct through the memo — the verdict
@@ -68,18 +73,18 @@ final class MintArbitrationImportGuards {
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
-    FileConjunctKey key = new FileConjunctKey(
-        file.path().toAbsolutePath().normalize(), simpleName, conjunct);
-    if (scanner == null || IN_PROGRESS_DEPTH.get() > 0) {
+    if (scanner == null || IN_PROGRESS.get()) {
       return verdict.getAsBoolean();
     }
+    FileConjunctKey key = new FileConjunctKey(
+        file.path().toAbsolutePath().normalize(), simpleName, conjunct);
     Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    IN_PROGRESS_DEPTH.set(1);
+    IN_PROGRESS.set(true);
     try {
       return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
     } finally {
-      IN_PROGRESS_DEPTH.set(0);
+      IN_PROGRESS.set(false);
     }
   }
 

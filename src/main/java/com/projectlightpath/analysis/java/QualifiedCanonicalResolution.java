@@ -133,7 +133,13 @@ final class QualifiedCanonicalResolution {
    * wins, JLS 6.4.1), computed HERE. A null scanner keeps the prior
    * answer (the wrapper-residual precedent); the consult is the
    * exact-package / declaration-nesting predicate (compact units are
-   * missed vacuously, the k225 residual).
+   * missed vacuously, the k225 residual). RESIDUAL: an escape-bearing
+   * SIBLING's Produces declaration is invisible to the raw
+   * simple-name comparison (the ignorable-blind family) — a missed
+   * shadow on the wildcard path; the requesting-file side of this
+   * class is subsumed by the wholesale escape decline that rides
+   * #419, and the sibling side is the pre-existing family gap;
+   * closure: #409.
    */
   static boolean crossFileSamePackageNamesakeShadowsWildcard(
       boolean wildcardCdiImporter,

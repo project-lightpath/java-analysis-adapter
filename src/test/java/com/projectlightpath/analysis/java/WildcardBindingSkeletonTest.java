@@ -230,12 +230,13 @@ final class WildcardBindingSkeletonTest {
    * collectors: a member type named {@code jakarta} in scope at the
    * method body binds the qualified {@code @jakarta.ws.rs.Path}
    * spelling's root through itself (JLS 6.5.2/6.5.5.1) — javac binds
-   * the lookalike member annotation, so the qualified METHOD value
-   * never contributes trusted route data and NO route mints for the
-   * method (the class-header occurrence alone carries no method value;
-   * the member type is not in scope at its own header, JDK-4901280).
-   * Control: without the namesake the qualified value keeps the
-   * wildcard route.
+   * the lookalike member annotation. Probed: the CLASS-HEADER
+   * qualified value declines TOO (the header-form member consult
+   * sees the class's own member namesake), so NO route mints for
+   * either method in the root — the decline-direction over-decline,
+   * a missed route, never a fabricated value. Control: without the
+   * namesake the qualified value keeps the wildcard route
+   * (/api/items), so the machinery is proven live one root over.
    */
   @Test
   void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()
@@ -255,9 +256,12 @@ final class WildcardBindingSkeletonTest {
             + "  }\n"
             + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
+            + "  @Path(\"/plain\") @GET"
+            + " public String plain(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertRoutePaths(facts, "demo.Usage#plain", List.of());
     Path controlRoot = root("qualified-root-shadow-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"

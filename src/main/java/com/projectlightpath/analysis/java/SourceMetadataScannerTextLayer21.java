@@ -63,7 +63,11 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // requesting file: an escape-spelled single-type import of the
     // same simple name shadows the same-package type (JLS 6.4.1) and
     // is invisible to the raw import scan — the sibling escape guards
-    // in this file carry the same class. Closure: #403;
+    // in this file carry the same class. Unlike the TL14 same-package
+    // arm (which stays ungated — its escape-hybrid matrix consumers
+    // regress under a blanket hoist, probed), this arm has no
+    // escape-bearing legitimate consumer: the lane stayed green with
+    // the gate in place, probed. Closure: #403;
     // discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, sourceFile)) {

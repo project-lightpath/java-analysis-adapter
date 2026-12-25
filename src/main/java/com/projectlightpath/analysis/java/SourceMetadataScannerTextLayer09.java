@@ -128,6 +128,16 @@ static List<String> onDemandImportedTypeNames(
         && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
       return Optional.of("java.lang.reflect.Proxy");
     }
+    // The implicit java.lang.reflect admits fail closed on an
+    // escape-bearing requesting file: an escape-spelled single-type
+    // import of the same simple name shadows the implicit binding
+    // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
+    // the Class and Proxy arms above carry the same class.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     return switch (normalized) {
       case "Method" -> Optional.of("java.lang.reflect.Method");
       case "Constructor" -> Optional.of("java.lang.reflect.Constructor");

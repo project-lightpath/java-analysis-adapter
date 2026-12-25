@@ -23696,8 +23696,13 @@ final class FrameworkEntrypointFactsTest {
         crossFileRoot, "quarkus-k351f-pins", 21);
     SourceMetadataScanner topLevelScanner = scannerFor(
         topLevelRoot, "quarkus-k351e-pins", 21);
+    // Outer351h (the javax root) is NOT in the predicate loop:
+    // cdiProducerAnnotation is canonical-jakarta-only, so the
+    // @javax.enterprise.inject.Produces spelling is out-of-table and
+    // the predicate is FALSE regardless of the root-shadow guard —
+    // the e2e zero above carries that arm.
     for (String fileName : List.of("Outer351.java", "Outer351f.java",
-        "Outer351g.java", "Outer351h.java", "Outer351b.java",
+        "Outer351g.java", "Outer351b.java",
         "Outer351e.java")) {
       SourceMetadataScanner active = fileName.equals("Outer351f.java")
           ? crossScanner
@@ -23872,13 +23877,21 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * The tolerantly-parsed {@code import jakart\\u200Ca.enterprise.inject.*;}
-   * IS the CDI wildcard (the ignorable-tolerant segment classes), and
-   * the producer predicate declines its simple {@code @Produces} under
-   * a cross-file same-package namesake. The predicate pin is this
-   * cell's discriminating arm (the illegal-character source suppresses
-   * end-to-end emission for the whole root; javac rejects the
-   * nonexistent package — {@code \\u200C} is a legal identifier part,
-   * so the token parses and the resolution fails, never the lex).
+   * IS the CDI wildcard (the ignorable-tolerant segment classes). The
+   * single-backslash spelling in the text block below folds at
+   * TEST-compile time (JLS 3.3 runs before text-block parsing), so
+   * the FIXTURE carries the raw ZWNJ character — the raw char is the
+   * tolerance being pinned, not an escape sequence (contrast k44c,
+   * whose double-backslash spellings make the FIXTURE
+   * escape-bearing). ZWNJ is a legal identifier part (probed:
+   * isJavaIdentifierPart=true via isIdentifierIgnorable, the
+   * 200B-200F class), so javac lexes the token and rejects the
+   * nonexistent package (probed: "does not exist", never an
+   * illegal-character lex error), and the segment classes match it
+   * while normalizeAnnotationText strips it post-capture. The
+   * predicate pin is this cell's discriminating arm (the
+   * nonexistent-package source suppresses end-to-end emission for
+   * the whole root).
    */
   @Test
   void k353uTolerantWildcardSpellingDeclinesUnderNamesake() throws IOException {
@@ -24000,13 +24013,27 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
 
+    write(root, "demo/PlainConsumer.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class PlainConsumer {
+          @ConsumeEvent("plain")
+          public void onPlain(String message) { }
+        }
+        """);
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertEquals(0, entrypointFactCount(facts),
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.caller().contains("QualifiedHeaderVetoed"))
+            .count(),
         "the member type jakarta is not in scope at the class's own "
             + "header (JDK-4901280) — javac binds the qualified veto, so "
             + "the consumer never registers; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypointFactCount(facts),
+        "the in-fixture positive control registers — the zero above is "
+            + "the veto's, never a silent drop; facts: "
+            + facts.frameworkFacts());
   }
 
   /**
@@ -24033,10 +24060,24 @@ final class FrameworkEntrypointFactsTest {
 
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
+    write(root, "demo/PlainConsumerEsc.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class PlainConsumerEsc {
+          @ConsumeEvent("plain")
+          public void onPlain(String message) { }
+        }
+        """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertEquals(0, entrypointFactCount(facts),
+    assertEquals(0, facts.frameworkFacts().stream()
+            .filter(item -> item.caller().contains("QualifiedHeaderVetoedEsc"))
+            .count(),
         "the qualified veto holds on an escape-bearing file — the "
             + "consumer never registers; facts: " + facts.frameworkFacts());
+    assertEquals(1, entrypointFactCount(facts),
+        "the in-fixture positive control registers — the zero above is "
+            + "the veto's, never a silent drop; facts: "
+            + facts.frameworkFacts());
     Path controlRoot = quarkusRoot(
         "quarkus-k44c-qualified-vetoed-control/src/main/java");
     write(controlRoot, "demo/QualifiedHeaderVetoedCtrl.java", """
