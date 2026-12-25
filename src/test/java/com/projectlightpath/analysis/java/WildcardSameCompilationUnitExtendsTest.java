@@ -6800,6 +6800,20 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "demo.Path where javac binds com.other.Path (javac "
             + "receipt 2026-12-24: the fixture compiles CLEAN under "
             + "the pinned 17.0.21.1+2) — the ladder must ABSTAIN");
+    // Premise pin (1): the fixture compiles clean — javac binds
+    // com.other.Path, so the abstain is the escape guard's, never a
+    // scan failure's.
+    JavacSourceSymbolIndex cleanMirror = JavacSourceSymbolIndex.of(
+        scanner("universe-escaped-import", escapedRoot).context).orElseThrow();
+    Assertions.assertTrue(cleanMirror.errorCodesFor(
+            escapedRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "(1) premise: the escaped import DECODES to the legal "
+            + "import com.other.Path (JLS 3.3), so the fabricated "
+            + "same-package hit was reachable on a CLEAN file; codes: "
+            + cleanMirror.errorCodesFor(
+                escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
     // The canonically-spelled control: the same shape with the
     // import spelled canonically resolves the IMPORTED type (the
     // single-type rung's HIT — the guard never over-declines
@@ -6839,6 +6853,20 @@ final class WildcardSameCompilationUnitExtendsTest {
         "(2) the escaped malformed static import errors the CU while "
             + "the malformed-static abstain is blind to the escape — "
             + "the HIT must not mint over the error-typed CU");
+    // Premise pin (2): the escaped keyword errors the CU — the
+    // abstain guards a COMPILED_ERRORS file.
+    JavacSourceSymbolIndex malformedMirror = JavacSourceSymbolIndex.of(
+        scanner("universe-escaped-malformed-static", malformedRoot).context)
+        .orElseThrow();
+    Assertions.assertTrue(malformedMirror.errorCodesFor(
+            malformedRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.expected"),
+        "(2) premise: the escaped keyword decodes to the keyword-dot "
+            + "malformed form and javac errors the CU "
+            + "(<identifier> expected); codes: "
+            + malformedMirror.errorCodesFor(
+                malformedRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
 
     // (3) the escaped import clash — the RECEIPTED RESIDUAL: javac
     // errors the CU ("Path is already defined in this compilation
@@ -6867,5 +6895,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "residual class (javac's recovery binds the same-CU "
             + "declaration, the import being the rejected side; the "
             + "proper closure is the javac-first consult, #403)");
+    // Premise pin (3): the import clashes with the same-CU namesake —
+    // the CU is COMPILED_ERRORS and the structural hit stands over it.
+    JavacSourceSymbolIndex clashMirror = JavacSourceSymbolIndex.of(
+        scanner("universe-escaped-clash", clashRoot).context).orElseThrow();
+    Assertions.assertTrue(clashMirror.errorCodesFor(
+            clashRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.already.defined.this.unit"),
+        "(3) premise: javac errors the CU (Path is already defined in "
+            + "this compilation unit, the JLS 7.5.1 conflict); codes: "
+            + clashMirror.errorCodesFor(
+                clashRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
   }
 }

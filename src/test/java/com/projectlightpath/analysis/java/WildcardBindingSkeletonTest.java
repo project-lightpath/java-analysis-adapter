@@ -102,8 +102,29 @@ final class WildcardBindingSkeletonTest {
    */
   private WildcardBindingResolution.Adjudication seamAdjudication(
       Path fixtureRoot) throws IOException {
+    SourceMetadataScanner scanner = new SourceMetadataScanner(seamContext(fixtureRoot));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, "demo.Usage", file.source(), false, false, null),
+        "Path", AnnotationSurfaceRegistry.canonicalSet(row));
+  }
+
+  /**
+   * The javac mirror over one fixture root — the compile-health pin
+   * channel for the cells whose premise is a CLEAN or ERRORED
+   * compilation unit.
+   */
+  private JavacSourceSymbolIndex seamMirror(Path fixtureRoot) {
+    return JavacSourceSymbolIndex.of(seamContext(fixtureRoot)).orElseThrow();
+  }
+
+  private AnalysisContext seamContext(Path fixtureRoot) {
     Path repository = fixtureRoot.getParent().getParent();
-    AnalysisContext.Builder builder = AnalysisContext.builder()
+    return AnalysisContext.builder()
         .id("k316-seam")
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
@@ -118,16 +139,8 @@ final class WildcardBindingSkeletonTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "quarkus-rest-annotations", "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
-    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.Usage").orElseThrow();
-    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
-        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
-    return WildcardBindingResolution.adjudicate(
-        new WildcardBindingResolution.Site(
-            scanner, file, "demo.Usage", file.source(), false, false, null),
-        "Path", AnnotationSurfaceRegistry.canonicalSet(row));
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .build();
   }
 
   /**
@@ -250,6 +263,17 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     WildcardBindingResolution.Adjudication adjudication =
         seamAdjudication(root);
+    // Premise pin: the escaped static import beside the single-type
+    // import ERRORS the CU — the guard's motivating input class.
+    JavacSourceSymbolIndex mirror = seamMirror(root);
+    assertTrue(mirror.errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.static.imp.only.classes.and.interfaces"),
+        "the CU is COMPILED_ERRORS — javac rejects the escaped static "
+            + "import itself, so the seam's import arm minted a verdict over "
+            + "a file with no javac binding; codes: "
+            + mirror.errorCodesFor(
+                root.resolve("demo/Usage.java").toAbsolutePath().normalize()));
     assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
         "PROBE receipt: without the FIX_27 guard this shape answered "
