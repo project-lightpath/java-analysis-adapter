@@ -130,9 +130,11 @@ final class QualifiedCanonicalResolution {
 
   /**
    * The CROSS-FILE same-package arm of the CDI wildcard shadow: a
-   * same-package TOP-LEVEL type named {@code Produces} in another
-   * selected compilation unit shadows the on-demand import (JLS
-   * 6.4.1/6.5) on the WILDCARD-ONLY path — an explicit canonical
+   * same-package TOP-LEVEL type named {@code Produces} in a selected
+   * same-package compilation unit (the walk deliberately includes
+   * the requesting CU's own top-level type) shadows the on-demand
+   * import (JLS 6.4.1/6.5) on the WILDCARD-ONLY path — an explicit
+   * canonical
    * import stays AUTHORITATIVE over the namesake (single-type import
    * wins, JLS 6.4.1), computed HERE. A null scanner keeps the prior
    * answer (the wrapper-residual precedent); the consult is the

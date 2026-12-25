@@ -213,15 +213,20 @@ final class DeclaredCandidateLiteralDollarTest {
    * the raw scan — the fabrication is the pre-existing
    * declaration-side gap's resolution twin, probed and pinned here so
    * the residual is visible rather than silently drifting; closure:
-   * #409. The escaped import names a type the fixture does not
-   * provide, so javac would reject the import itself in a compiling
-   * world — the counterfactual binding is the shadow semantics, not a
-   * compile outcome. The escape-free twin admits identically.
+   * #409. The fixture provides com.other.Foo, so the escaped import
+   * resolves and javac binds com.other.Foo over the same-package
+   * namesake (JLS 6.4.1) in a compiling world — the fabricated
+   * p.Foo answer is the live counterfactual. The escape-free twin
+   * admits identically.
    */
   @Test
   void escapeShadowedSamePackageReferenceResolutionAdmitsCurrentBehavior()
       throws IOException {
     SourceMetadataScanner scanner = scanner("r10-escaped-same-package",
+        "com/other/Foo.java", """
+            package com.other;
+            public class Foo { }
+            """,
         "p/Foo.java", """
             package p;
             public class Foo { }
@@ -238,8 +243,8 @@ final class DeclaredCandidateLiteralDollarTest {
         scanner.resolveReferenceType("Foo", usage),
         "CURRENT: the same-package admit stands on escape-bearing files "
             + "(the receipted #409 residual — an escaped single-type "
-            + "import owning the binding is invisible here; javac would "
-            + "bind the imported type over the namesake, JLS 6.4.1)");
+            + "import owning the binding is invisible here; javac binds "
+            + "com.other.Foo over the namesake, JLS 6.4.1)");
     SourceMetadataScanner controlScanner = scanner("r10-same-package",
         "p/Foo.java", """
             package p;

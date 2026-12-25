@@ -26,6 +26,10 @@ final class ArcVetoScanning {
   private static final Set<String> VETOED_CANONICAL_NAMES =
       Set.of("jakarta.enterprise.inject.Vetoed");
 
+  /** The canonical FQN of the method-level ArC producer veto. */
+  private static final Set<String> VETOED_PRODUCER_CANONICAL =
+      Set.of("io.quarkus.arc.VetoedProducer");
+
   /**
    * True when the declaring type carries a canonical `@Vetoed`
    * (jakarta only) on its own annotation block. Deliberately does NOT
@@ -179,10 +183,6 @@ final class ArcVetoScanning {
         scanner, file, owner, block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL);
   }
-
-  /** The canonical FQN of the method-level ArC producer veto. */
-  private static final Set<String> VETOED_PRODUCER_CANONICAL =
-      Set.of("io.quarkus.arc.VetoedProducer");
 
   private ArcVetoScanning() {}
 }
