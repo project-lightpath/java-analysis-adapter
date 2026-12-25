@@ -5196,10 +5196,14 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the extending declaration carries the sealed-hierarchy
-   * modifier (final, sealed, or non-sealed) required of every direct
-   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
-   * receipt: "sealed, non-sealed or final modifiers expected"). The
-   * declaration's start is the class KEYWORD — the modifiers live in
+   * modifier its KIND requires: classes accept final, sealed, or
+   * non-sealed (JLS 8.1.6, the round-10 javac receipt: "sealed,
+   * non-sealed or final modifiers expected"); interfaces require
+   * sealed or non-sealed — `final` is javac-rejected for the
+   * interface kind (JLS 9.1.1.4, the round-27 narrowing); record and
+   * enum entries carry implicit final (the R351-3 receipts) and read
+   * TRUE unconditionally. The
+   * declaration's start is the kind KEYWORD — the modifiers live in
    * the bounded PREFIX before it (the round-10 debug receipt:
    * typeHeader yields "class Usage extends Base" with no "final");
    * the masked source is offset-preserving. #351 item 20 / B9: the
@@ -5219,13 +5223,23 @@ final class WildcardBindingUniverse {
     // ModifiersTree — the spaced `non - sealed` form carries NONE of
     // them, closing the #264 token-local residual as a principled
     // fail-closed on javac-rejected source).
-    // The round-27 kind narrowing (5052243161): `final` is a
-    // sealed-hierarchy modifier for CLASSES only — a direct
-    // SUBINTERFACE of a sealed interface requires sealed or
-    // non-sealed (JLS 9.1.1.4; `final interface` is javac-rejected
-    // "illegal combination of modifiers" — probed). kind() spells
-    // @interface as "interface" too; both carry the same rejection.
-    boolean isInterface = "interface".equals(declaration.kind());
+    // The round-27 kind matrix (5052243161 + the range-ensemble
+    // completion): final is a sealed-hierarchy modifier for CLASSES
+    // only — a direct SUBINTERFACE of a sealed interface requires
+    // sealed or non-sealed (JLS 9.1.1.4; `final interface` is
+    // javac-rejected — probed); RECORD and ENUM entries carry
+    // implicit final (the R351-3 receipts; plain record/enum
+    // subtypes need no modifier and explicit final is legal-redundant
+    // on records, illegal-rejected on enums — probed) and mirror the
+    // sibling permitsEntryCarriesRequiredModifier's per-kind matrix:
+    // class → the modifier conjunct; interface → sealed/non-sealed;
+    // record/enum → true. kind() spells @interface as "interface";
+    // both carry the interface treatment (the sibling's mapping).
+    String kind = declaration.kind();
+    if (!"class".equals(kind) && !"interface".equals(kind)) {
+      return true;
+    }
+    boolean isInterface = "interface".equals(kind);
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {

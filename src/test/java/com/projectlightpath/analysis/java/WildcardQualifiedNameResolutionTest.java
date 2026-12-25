@@ -216,6 +216,79 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * Q17ca-b (control, the range-ensemble fold): a legal `final
+   * class` subtype of a sealed interface keeps its dotted
+   * resolution — the interface-kind narrowing must never reject the
+   * CLASS kind's required modifier (a wrong all-kind exclusion would
+   * abstain this legal shape).
+   */
+  @Test
+  void finalClassSubinterfaceControlResolves() throws IOException {
+    Path root = root("q17ca-final-class-control");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public final class Child implements I {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17ca-final-class-control", root);
+    assertEquals("p.Child$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the final CLASS kind keeps its required modifier — the"
+            + " narrowing is interface-scoped, never all-kind");
+  }
+
+  /**
+   * Q17ca-c (the range-ensemble kind-matrix completion): a RECORD
+   * prefix implementing a sealed interface — implicitly final (the
+   * R351-3 receipts; javac-probed: plain and explicit-final records
+   * are legal subtypes) — resolves through the same dotted
+   * resolution; the matrix returns TRUE for the record kind instead
+   * of requiring an explicit modifier on the class arm.
+   */
+  @Test
+  void recordPrefixImplementsSealedResolves() throws IOException {
+    Path root = root("q17ca-record-prefix");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Rec {\n"
+            + "}\n");
+    write(root, "p/Rec.java",
+        "package p;\n"
+            + "public record Rec() implements I {\n"
+            + "  public static class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Rec.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17ca-record-prefix", root);
+    assertEquals("p.Rec$Head$Tail",
+        hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+            "Head.Tail"),
+        "the record kind carries implicit final — the modifier"
+            + " requirement is satisfied without an explicit flag");
+  }
+
+  /**
    * The recall pass's SIXTH-reader cell (the third recall's MEDIUM):
    * an ESCAPED extends spelling on the prefix — `Child extends
    * \u0046ather` — folds before lexing (parseErrorsInHeader == 0)

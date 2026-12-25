@@ -328,12 +328,12 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "134df726867d34725224327230f23da5ed267d47670f27e0d4565aa4d62dfccc",
+        "fingerprint": "710c84d691cdaf86e813937e2a5cefce3b67f3d9f47b00d6eb1a3392046e7c42",
         "rationale": "Round-27 sealed-kind narrowing (5052243161): the interface-kind exclusion adds one branch and one ternary to extendingDeclarationHasSealedModifier, tipping the class-total cyclomatic from 991 to 992 (the class was at the threshold edge; the method-level suppressions are unchanged). The change is the minimal kind-aware narrowing — javac-probed, four call sites, one method."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "9dae206d71447a8c39c665514f540fbd41623ac88def8722e5749f24d9d19bed",
+        "fingerprint": "24d0a4cabdcc30268eec01a84f2387e3da64009b7bd38c9ba6e0541171ae008e",
         "rationale": "Round-27 GodClass co-movement (5052243161): WMC follows the same +1 cyclomatic as the class-total receipt above; ATFD/TCC unchanged by the delta (no new fields or dependencies). The GodClass divergence-across-JVM-majors caveat (#64) applies — measured under the pinned Temurin 17.0.21.1."
       }
     ],
