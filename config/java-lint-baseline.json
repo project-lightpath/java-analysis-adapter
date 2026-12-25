@@ -178,11 +178,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "81eee3236f36b8760606f842e99471c05afacc00130670582d3ca6ac67934abf",
-        "rationale": "#367 round-24: WildcardBindingUniverse class-total cyclomatic re-measure — the round-24 gates (the duplicate-supertype dedup, the interface-arm tp sibling gate) move the class metric; per-method rationales ride their own entries."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "84fc89ac561be79ea13750a99f16177eed196bcd761f0f2475f6b3cd08a2ceca",
         "rationale": "#367 round-23 T3 (CodeRabbit thread 5043574304): the facts-first inherited-member clause migration - prefixHierarchyKindResolving cyclomatic (26) - the same two arms; the metrics re-measure the round-18 receipted method at the new fold count."
       },
@@ -282,11 +277,6 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "maintainability",
-        "fingerprint": "ec7e59c8ee3261fd81ab90703da82803b61ce537797acad50fc93689b272ae08",
-        "rationale": "#367 round-24: WildcardBindingUniverse GodClass re-measure (succeeds the round-23 arm-2 entry) — the round-24 gates move the class totals; the per-method additions carry their own entries."
-      },
-      {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE — one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
@@ -328,12 +318,12 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "710c84d691cdaf86e813937e2a5cefce3b67f3d9f47b00d6eb1a3392046e7c42",
+        "fingerprint": "2725e9b3cd3b78565595b7d04c15ddba2ddb4f725a5f570d6b040f0079141425",
         "rationale": "Round-27 sealed-kind narrowing (5052243161): the interface-kind exclusion adds one branch and one ternary to extendingDeclarationHasSealedModifier, tipping the class-total cyclomatic from 991 to 992 (the class was at the threshold edge; the method-level suppressions are unchanged). The change is the minimal kind-aware narrowing — javac-probed, four call sites, one method."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "24d0a4cabdcc30268eec01a84f2387e3da64009b7bd38c9ba6e0541171ae008e",
+        "fingerprint": "d57860a25a2221938cd51f2ef9136c49dff25ba7b5b4b4d0f853eecac8051109",
         "rationale": "Round-27 GodClass co-movement (5052243161): WMC follows the same +1 cyclomatic as the class-total receipt above; ATFD/TCC unchanged by the delta (no new fields or dependencies). The GodClass divergence-across-JVM-majors caveat (#64) applies — measured under the pinned Temurin 17.0.21.1."
       }
     ],
