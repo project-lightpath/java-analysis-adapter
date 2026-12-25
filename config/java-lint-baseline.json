@@ -178,8 +178,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "cb97cbb72405604d6eec44649bb103b39375c593b5f17a3a5f8a7d64a13b4588",
-        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the literal-masked, paren-shielded header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 after the item-6 unit-name threading and the review-round window hardening. Re-derived at WMC=85 after the S1a #403 recovery-render fail-closed conjunct in importFact (a rendered ‘<’ in the qualified name is a sentinel — probed via the ‘foreign.<error>’ shape)."
+        "fingerprint": "a964ac4fce9a3255928157bb47656f8f7d771b9dc1006cc04952a6588eb79201",
+        "rationale": "S1a round-2: the GodClass metric re-derivation (WMC 85→87, ATFD 77 — the NOPOS span guard and the '<' render-conjunct added branches; the class was baselined as a GodClass by the #368 chain at 84, re-derived at 85 by 9a5e52b0). A move, not an extension."
       },
       {
         "classification": "intentional",
