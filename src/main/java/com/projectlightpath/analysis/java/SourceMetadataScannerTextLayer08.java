@@ -71,15 +71,10 @@ abstract class SourceMetadataScannerTextLayer08 extends SourceMetadataScannerTex
 
   /**
    * Skips type-use annotation(s) after the post-dot position —
-   * TextLayer08's OWN INLINE skipper (a SEPARATE implementation
-   * from TextLayer11's {@code skipTypeUseAnnotations}, used only by
-   * TextLayer13; the two diverge genuinely: this one scans bare
-   * identifier/dot chars while TextLayer11 resolves the annotation
-   * name via {@code qualifiedIdentifierEnd}, whitespace-tolerant
-   * after dots), inlined here because {@code qualifiedIdentifierEnd}
-   * lives in an EARLIER layer and cannot call into TextLayer11.
-   * Returns the start of the following identifier, or -1 when the
-   * annotation is malformed.
+   * TextLayer08's OWN INLINE skipper, deliberately SEPARATE from
+   * TextLayer11's {@code skipTypeUseAnnotations} (an earlier layer
+   * cannot call into TextLayer11; the two diverge genuinely). Returns
+   * the following identifier start, or -1 when malformed.
    */
   static int skipInlineTypeUseAnnotations(String source, int position) {
     while (position < source.length() && source.charAt(position) == '@') {

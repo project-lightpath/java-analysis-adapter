@@ -74,9 +74,9 @@ final class FrameworkRouteScanning {
       JavacFrameworkAnnotations javac = JavacFrameworkAnnotations.of(scanner);
       String classBlock = file.classAnnotationBlock();
       // #262 registry pilot: the class gate consults the Path
-      // ROUTE_CLASS_GATE row (header form, owner = the top-level type)
-      // — a demo.Path lookalike never arms the lane, and the adapter's
-      // always-mask invariant keeps @Wrap(@Path) VALUEs out of the gate.
+      // ROUTE_CLASS_GATE row (header form) — a lookalike never arms
+      // the lane; the always-mask invariant keeps @Wrap(@Path) VALUEs
+      // out of the gate.
       boolean quarkusClassPath = AnnotationSurfaceRegistry.surfaceDeclared(
           scanner,
           AnnotationSurfaceRegistry.row(
@@ -108,16 +108,12 @@ final class FrameworkRouteScanning {
       List<Route> result = new ArrayList<>();
       TypeInfo topLevelType = scanner.innermostType(file, file.typeDeclarationStart());
       for (MethodInfo method : SourceMetadataScanner.methods(file)) {
-        // #159 item 3 (FV11): a method declared inside an anonymous
-        // class (or an enum constant body — the anonymous range list
-        // covers both) renders its callee through the position-blind
-        // factOwner; route selection is TypeInfo-based only
-        // (innermostType), so such methods USED to pass and either
-        // fabricate a top-level-owner route or crash on a same-id
-        // collision. Abstain: the binary owner (Outer$1 / E$1) is
-        // unnameable in the text seam. Inclusive bounds
-        // (anonymousTypeContaining) catch the first-method-at-brace
-        // boundary.
+        // #159 item 3 (FV11): a method inside an anonymous class (or
+        // an enum constant body — the anonymous range list covers
+        // both) ABSTAINS — the binary owner (Outer$1 / E$1) is
+        // unnameable in the text seam; route selection is
+        // TypeInfo-based only. Inclusive bounds catch the
+        // first-method-at-brace boundary.
         if (SourceMetadataScannerTextLayer15.anonymousTypeContaining(
                 file, SourceMetadataScanner.declarationStart(file, method.start())) != null) {
           continue;
@@ -209,13 +205,11 @@ final class FrameworkRouteScanning {
             methodMirrors,
             request.classValuesAbstention())));
       }
-      // CodeRabbit CR-2 (PR #216): the route-candidate dedup merges
-      // evidence into the retained candidate instead of discarding the
-      // duplicate's marker. The route key is (file, type, method,
-      // params, httpMethod, path, constraints), so collisions are
-      // within one method's variants; the first candidate is retained
-      // (ID, certainty, symbols) and gains the duplicate's marker when
-      // it carries none.
+      // CodeRabbit CR-2 (PR #216): the dedup MERGES evidence into the
+      // retained candidate instead of discarding the duplicate's
+      // marker; the route key is (file, type, method, params,
+      // httpMethod, path, constraints), so collisions are within one
+      // method's variants.
       Map<String, Route> byKey = new LinkedHashMap<>();
       for (Route route : collected) {
         String key = SourceMetadataScanner.routeKey(
@@ -260,12 +254,10 @@ final class FrameworkRouteScanning {
       // first-present in the code's call order (class block first).
       String methodIdentity = FrameworkRouteValues.methodIdentity(
           scanner, file, method);
-      // CodeRabbit CR-4 (PR #216): two evidence slots across the value
-      // kinds — the first CLASS-block abstention and the first
-      // METHOD-block abstention are kept separately (within a block,
-      // the code's call order); the class slot wins when present (the
-      // §3.2 class-before-method rule across kinds), and the
-      // class-level paths/http-methods evidence seeds the class slot.
+      // CodeRabbit CR-4 (PR #216): two evidence slots across value
+      // kinds — the first CLASS-block and first METHOD-block
+      // abstentions kept separately; the class slot wins when present
+      // (the §3.2 class-before-method rule).
       JavacAbstentionEvidence classSlot = request.classValuesAbstention();
       JavacAbstentionEvidence methodSlot = JavacAbstentionEvidence.NONE;
       List<String> methodHttpMethods = scanner.httpMethods(
@@ -309,19 +301,12 @@ final class FrameworkRouteScanning {
                 AnnotationSurfaceRegistry.canonicalSet(methodPathRow));
         // The ladder channel (#316, the T-1 tier of #264): the
         // wildcard-bound method @Path routes through the adjudication
-        // seam — PROVEN trusts (the single-type-import arm at this
-        // tier; rung 8's PROVEN baseline landed at T-6 (#321) with its
-        // PROVEN baseline), every other verdict keeps the canonical
-        // fallback, and the marker below fires on UNPROVABLE — and,
-        // since the round-5 fold, on the PROVEN-with-nested-leak
-        // decline for WILDCARD-BOUND bindings (an explicit
-        // single-type-import PROVEN carries no marker since the
-        // round-10 fold; the wrapper's value is never the site's).
-        // Since T-3 (#318) the landed rungs also answer definite
-        // SHADOWED (the same-package source/binary namesakes); since
-        // T-4 (#319) rungs 2b/4 land (the type-parameter tri-state,
-        // the inherited-member walk) —
-        // declined, unmarked, like every non-PROVEN verdict.
+        // seam — PROVEN trusts, every other verdict keeps the
+        // canonical fallback, and the marker below fires on UNPROVABLE
+        // and on the PROVEN-with-nested-leak decline for
+        // WILDCARD-BOUND bindings (an explicit single-type-import
+        // PROVEN carries no marker). Definite SHADOWED (T-3, #318) and
+        // the 2b/4 rungs (T-4, #319) decline unmarked.
         trustedMethodPathArguments =
             AnnotationSurfaceWildcard.ladderTrustedArguments(
                 methodPathRow, scanner, file, request.methodOwner(),
@@ -370,69 +355,34 @@ final class FrameworkRouteScanning {
       // helper, a duplicate registry lookup per decline).
       if (!methodPathsAllowed(request, methodPaths,
           quarkusExplicitPath)) {
-        // The round-20 fold (thread 5023740787): the declined branch
-        // KEEPS the row when the METHOD-LANE SENTINEL declined the
-        // trusted arguments (the empty-list signal — the finding's
-        // exact trigger): the empty-path placeholder (the line-355
-        // pattern) carries the merged marker so the decline's reason
-        // reaches the output; the early List.of() return silently
-        // dropped it (the incomplete-scan-visibility defect class).
-        // The OCR post-refactor MEDIUM fold: the DECLINE'S SOURCE is
-        // threaded — only the Quarkus explicit-empty SENTINEL ARM
-        // mints the placeholder; the class-gate arm (a Quarkus file
-        // without a class-level @Path) with an incidentally-empty
-        // trusted list is NOT a sentinel decline and keeps the
-        // drop (a placeholder row there is a FALSE route fact).
-        // Every OTHER shape keeps the receipted drop: the flag-off
-        // folded constants, the mirror-unattributed plumbing, and
-        // the no-occurrence shapes mint nothing.
-        // The OCR pass-5 fold: the guard is the SENTINEL ARM'S EXACT
-        // condition — methodPaths must be EMPTY. The class-gate arm
-        // can decline with NON-empty methodPaths (the mirror
-        // supplied real values while the sentinel declined the
-        // trusted list); minting the placeholder there drops the
-        // mirror's real paths and emits the FALSE route fact the
-        // comment forbids. The round-21 C2 fold (5028898990): the
-        // CLASS GATE joins too — a Quarkus class with no class-level
-        // @Path is dropped by methodPathsAllowed's final arm, and the
-        // placeholder must not mint a row the final gate would drop
-        // (the output-validity lens: the minted row, not the guard's
-        // arm-equality, is what gets verified). The guard now equals
-        // arm-1 AND the final gate.
-        // The recall-6 discrimination (the two empty-list producers):
-        // the empty trusted list also arises from the SHADOWED-
-        // OCCURRENCE SKIP (AnnotationSurfaceWildcard:170-174 continues
-        // past every occurrence whose simpleName is an inherited
-        // member name — an empty result with NO decline). Minting the
-        // placeholder there fabricates a route over a value the scan
-        // deliberately skipped. The block-level sentinel is the
-        // discriminator: the escape decline ALWAYS fires it (the
-        // consult's own gate); the shadow skip never does.
+        // The declined branch KEEPS the row only when the METHOD-LANE
+        // SENTINEL declined the trusted arguments (thread 5023740787;
+        // rounds 20/21/C2 + recall-6/8/9 receipts — PLAN-321): the
+        // empty-path placeholder carries the merged marker so the
+        // decline's reason reaches the output (an early List.of()
+        // return silently dropped it — the incomplete-scan-visibility
+        // class). The guard is the decline's EXACT shape: only the
+        // CONSULT's decline counts (a grammar-neutral escape
+        // un-declines; the shadow-skip empty list is no decline at
+        // all), the trusted list is EMPTY, the method has an explicit
+        // @Path with empty methodPaths, and the class gate is
+        // satisfied (a minted row the final gate would drop is a
+        // FALSE route fact). Every other shape keeps the drop.
         if (trustedMethodPathArguments == null
             || !trustedMethodPathArguments.isEmpty()
             || !quarkusExplicitPath
             || !methodPaths.isEmpty()
             || !request.quarkusClassPath()
-            // The recall-8 correction (the recall-6 conjunct's flaw):
-            // the discriminator must be the CONSULT, not the raw
-            // block sentinel — a grammar-neutral escape fires the
-            // sentinel while the consult UN-DECLINES (6q-g/j/n), and
-            // the empty trusted list in that state comes from the
-            // shadow skip, the very producer this conjunct excludes.
-            // Only the consult's decline guarantees the decline-shaped
-            // empty list.
+            // Recall-8: the discriminator is the CONSULT's decline,
+            // not the raw block sentinel — only the consult's decline
+            // guarantees the decline-shaped empty list.
             || !UnicodeEscapeStructureConsult.declinesAtSeam(
                 request.file(), method.annotationBlock())) {
           return List.of();
         }
-        // The recall-9 no-op guard (the OCR's MEDIUM): routeVariants
-        // builds classPaths x methodPaths — an empty classPaths (the
-        // class-level @Path VALUE declined while the occurrence is
-        // present, the quarkusClassPath conjunct's exact shape) mints
-        // ZERO routes and the decline's marker never reaches the
-        // output, silently reverting to the incomplete-scan drop the
-        // 5023740787 fold closed. Pin the class slot the same way the
-        // method slot is pinned.
+        // Recall-9 no-op guard: an empty classPaths mints ZERO routes
+        // and the decline's marker never reaches the output — pin the
+        // class slot the same way the method slot is pinned.
         if (classPaths.isEmpty()) {
           classPaths = List.of("");
         }

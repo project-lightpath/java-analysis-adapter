@@ -133,79 +133,21 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
   }
 
   /**
-   * The round-13 R13-1 sentinel, widened by the round-15 R15-1
-   * fold (thread 5009969255, PLAN-321 §31.1) and re-based by the
-   * round-17 R17-1 fold (thread 5011238084, PLAN-321 §33.10 A1):
-   * true when the view of the block contains ANY UNICODE ESCAPE —
-   * a backslash followed by one or more {@code u} characters and
-   * four hex digits (JLS 3.2/3.3 translate the escape BEFORE
-   * tokenization; an escape outside literals can reshape ANY
-   * token — a parenthesis, whitespace, a name character — so the
-   * text layer cannot cheaply separate grammar-bearing escapes
-   * from grammar-neutral ones; the whole row declines, the
-   * fail-closed direction). Runs on the COMMENT-AWARE literal
-   * mask ({@code maskLiteralsKeepComments}): an escape inside a
-   * STRING, CHAR, or TEXT-BLOCK literal is masked away and never
-   * declines a valid row, but an escape inside a COMMENT is
-   * VISIBLE — javac translates it before comment recognition, so
-   * a {@code \u000a} in a {@code //} comment is real syntax signal
-   * (the comment ENDS at the translated newline and whatever
-   * follows becomes active code). RECEIPTED over-declines, both
-   * classes: (a) a GRAMMAR-NEUTRAL escape in a BLOCK comment, or
-   * a non-newline escape in a line comment, declines although it
-   * cannot reshape syntax (the R15-1 grammar-neutral receipt);
-   * (b) the sentinel scans the WHOLE RAW BLOCK of every row — an
-    * escape anywhere in the block declines the row — and since
-    * the round-17 A10 fold the decline is VALUE-CHANGING on BOTH
-    * provenances (explicit rows included: the R10-1
-    * value-equivalence receipt is RETIRED for the escape class —
-    * the canonical scan is untrustworthy whenever the
-    * comment-aware view carries an escape), the value never
-    * mints, and the evidence seam carries the unicode reason
-    * under every verdict (cell 6q-g).
-   * DELIBERATE over-decline (receipted, REVISED at the round-21
-   * B1/B2 folds): a grammar-neutral legal escape does NOT decline
-   * when backslash eligibility disqualifies it (the shared parity
-   * helper — an escaped backslash plus the characters u0041 is
-   * never an escape), and the terminator decline is LITERAL-KIND-
-   * AWARE: a folded apostrophe in a STRING and a folded quote in a
-   * CHAR are LEGAL (the kinds own terminators alone break the
-   * literal); TEXT BLOCKS break on none of the four terminator
-   * values.
-   * <p>THE ROUND-21 B3 FOLD (thread 5028898969, the owner's
-   * OPTION-A ruling): the remaining CODE/COMMENT-position decline
-   * is no longer RAW-TEXT — this sentinel is now the GATE of the
-   * {@link UnicodeEscapeStructureConsult} (parse-only javac, both
-   * views): the row declines only on a STRUCTURAL-SYMMETRIC
-   * raw-vs-folded annotation disagreement (either direction) or an
-   * ERRORED parse (the R3 fail-closed rule — a parse with ERROR
-   * diagnostics keeps this text-layer verdict; recovered names are
-   * never promoted). The grammar-neutral escape class (a comment
-   * escape beside live annotations) UN-DECLINES — the R15-1 receipt
-   * is RETIRED for those shapes (cells 6q-g/6q-j/6q-n); the wrapper
-   * family keeps its declines through the disagreement (6r-6y) and
-   * the lookalike/terminator classes through the R3 gate (6z, 6q-m
-   * — their folded parses are javac-error shapes by construction).
+   * The unicode-escape gate: true when the RAW block contains any
+   * unicode-escape spelling (JLS 3.3 translates escapes before
+   * lexing, so a text layer cannot cheaply classify escape shapes —
+   * presence is the fail-closed gate). The consult
+   * (UnicodeEscapeStructureConsult, parse-only javac, both views)
+   * owns every decline decision. Receipts: PLAN-321 \u00a733.10,
+   * rounds 13-25.
    */
   private static final Pattern UNICODE_ESCAPE =
       Pattern.compile("\\\\u++[0-9A-Fa-f]{4}");
 
   static boolean containsUnicodeEscapedAnnotationHead(String block) {
-    // The round-25 refactor (the owner's RCA ruling): PRESENCE only —
-    // any unicode-escape-shaped regex match in the RAW block fires
-    // the gate; the consult (javac's own parse in both views, R3
-    // fail-closed) owns every decline decision. The hand-rolled
-    // translation arms — the lookalike comment/code classification,
-    // the kind-aware terminator walk-back, the masked-view scan —
-    // are DELETED: three consecutive review rounds found defects in
-    // them (the walk-back misclassification, the \u002a gap, the
-    // string-literal 0x5c bypass, the O(n^2) rescan), and each class
-    // the consult catches natively: the illegal code-position
-    // lookalike errors the folded parse (R3 declines, 6z); the
-    // literal-terminator shapes error it (6q-m); the legal and
-    // grammar-neutral shapes parse clean and structurally symmetric
-    // (un-decline, 6q-g/j/n and the parity cells). Block-scoped: the
-    // row's block only — escapes outside it never fire the gate.
+    // 1. Presence-only: any escape-shaped match fires the gate.
+    // 2. Block-scoped: escapes outside the row's block never fire.
+    // 3. The consult un-declines grammar-neutral shapes, declines the rest.
     return UNICODE_ESCAPE.matcher(block == null ? "" : block).find();
   }
 

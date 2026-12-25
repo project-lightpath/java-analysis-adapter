@@ -6,15 +6,13 @@ import java.util.List;
 /**
  * The route-values questions and their unprovable-conflict evidence
  * (issue #209 slice 3, PLAN-209 §3.2 — the PMD-forced extraction from
- * {@link FrameworkRouteScanning}, behavior-identical, documented in
- * GREEN_209_01).
+ * {@link FrameworkRouteScanning}, behavior-identical).
  *
- * <p>Provable conflicts mirror-answer inside the seam
- * ({@link JavacFrameworkAnnotationValues}); UNPROVABLE conflicts (a
- * unique covering mirror that cannot yield a usable answer) keep the
- * caller's textual re-guess and mark every route fact built from the
- * affected block with {@code route_values_mirror_unattributed}
- * evidence (visibility-only: the route certainty ladder is untouched).
+ * <p>UNPROVABLE conflicts (a unique covering mirror that cannot yield
+ * a usable answer) keep the caller's textual re-guess and mark every
+ * route fact built from the affected block with
+ * {@code route_values_mirror_unattributed} evidence (visibility-only:
+ * the route certainty ladder is untouched).
  */
 final class FrameworkRouteValues {
   private FrameworkRouteValues() {}
@@ -39,8 +37,8 @@ final class FrameworkRouteValues {
   /**
    * One values answer plus its per-block unprovable-conflict evidence
    * (CodeRabbit CR-4, PR #216): the caller keeps the first class-block
-   * and first method-block abstentions in separate slots across the
-   * value kinds, and the class slot wins when present.
+   * and first method-block abstentions in separate slots; the class
+   * slot wins when present.
    */
   record ValuesArm(
       List<String> values,
@@ -51,9 +49,9 @@ final class FrameworkRouteValues {
    * One media answer plus its per-block unprovable-conflict evidence
    * (CodeRabbit CR-3 + F2, PR #216): the CLASS abstention follows the
    * selected block (suppressed when the method's non-empty values
-   * override); the METHOD abstention is always kept (the method's
-   * empty textual fallback under an unprovable conflict drove the
-   * inheritance — its true values are unreadable).
+   * override); the METHOD abstention is always kept (an empty textual
+   * fallback under an unprovable conflict means the method's true
+   * values are unreadable).
    */
   record MediaValues(
       List<String> values,
@@ -61,22 +59,14 @@ final class FrameworkRouteValues {
       JavacAbstentionEvidence methodAbstention) {}
 
   /**
-   * The RAW class annotation block (the fresh-eyes F1 fold,
-   * PLAN-321 round-17): {@link SourceMetadataScannerState.SourceFile
-   * #classAnnotationBlock()} returns the COMMENT-STRIPPED structural
-   * prefix, so a Unicode escape inside a comment — javac translates
-   * it BEFORE comment recognition and activates whatever follows —
-   * is invisible to every block-level predicate, and the
-   * comment-activated wrapper's argument enters the canonical
-   * occurrence scan as a bare annotation. The ladder consults run
-   * on THIS raw prefix instead: {@code stripComments} is
-   * LENGTH-PRESERVING, so {@code typeDeclarationStart} is a valid
-   * offset into the raw source and the range is identical. Only
-   * the trust ladder and the ambiguity evidence see the raw text;
-   * the canonical occurrence scan, the mirror consult, and the
-   * gate keep the structural block (the #262 parity discipline —
-   * the canonical scan strips comments internally, so the two
-   * inputs are byte-identical anyway).
+   * The RAW class annotation block (fresh-eyes F1, PLAN-321 round-17):
+   * the ladder consults must see comment-escaped text the
+   * comment-stripped structural block hides; stripComments is
+   * length-preserving, so typeDeclarationStart is a valid raw offset.
+   * Only the trust ladder and the ambiguity evidence see the raw text
+   * — the canonical scan, mirror consult, and gate keep the
+   * structural block (byte-identical anyway, the #262 parity
+   * discipline).
    */
   private static String rawClassBlock(
       SourceMetadataScannerState.SourceFile file) {
@@ -108,15 +98,11 @@ final class FrameworkRouteValues {
               classMirrors, "Path", classPathArguments,
               AnnotationSurfaceRegistry.canonicalSet(pathRow));
       return new ClassValues(
-          // The ladder channel (#316, the T-1 tier of #264): the
-          // wildcard-bound class @Path value routes through the
-          // adjudication seam — PROVEN trusts (the single-type-import
-          // arm at this tier), everything else keeps the canonical
-          // fallback; the marker below fires on UNPROVABLE — and,
-          // since the round-5 fold, on the PROVEN-with-nested-leak
-          // decline (the wrapper's value is never the site's).
-          // The round-17 F1 fold: the ladder consults take the RAW
-          // block (the comment-escape visibility, rawClassBlock).
+          // The ladder channel (#316, T-1 of #264): PROVEN trusts,
+          // everything else keeps the canonical fallback; the marker
+          // fires on UNPROVABLE and the PROVEN-with-nested-leak
+          // decline. The consults take the RAW block (round-17 F1,
+          // rawClassBlock).
           outcome.value()
               .orElseGet(() -> AnnotationSurfaceRegistry.pathValuesFromArguments(
                   trustedOrDefault(pathRow, scanner, file, file.typeName(),
@@ -173,14 +159,10 @@ final class FrameworkRouteValues {
    * The wildcard-aware firstPresent (CodeRabbit round 4 on PR #329):
    * keeps the first-present winner, but when BOTH entries carry the
    * SAME per-kind wildcard marker the other entry's reason snapshot is
-   * UNIONED into the winner's diagnostics — the per-arm reasons are
-   * per-adjudication facts (each arm's entry-gate scan names its own
-   * simple name), and the slot merge must not drop them (the
-   * visibility law). Entries with different codes (mirror vs wildcard,
-   * or different marker kinds) keep the plain firstPresent behavior —
-   * the mirror evidence's diagnostics are always empty and the
-   * vocabularies never mix; the mirror-first precedence inside each
-   * arm is unchanged.
+   * UNIONED into the winner's diagnostics (per-arm reasons are
+   * per-adjudication facts; the slot merge must not drop them — the
+   * visibility law). Entries with different codes keep the plain
+   * firstPresent behavior; mirror-first precedence is unchanged.
    */
   static JavacAbstentionEvidence firstPresentMerged(
       JavacAbstentionEvidence first, JavacAbstentionEvidence second) {
@@ -304,15 +286,10 @@ final class FrameworkRouteValues {
       final String methodOwner = scanner.ownerTypeFor(question.file(), question.method());
       classValues = classOutcome.value()
           .orElseGet(() -> AnnotationSurfaceRegistry.mediaValuesFromArguments(
-              // The ladder channel (#316, the T-1 tier of #264). The
-              // class-header arm passes NO MethodInfo (the 2b
-              // sentinel rule, PLAN-319 §2.2). The round-17
-              // synthesis fold: the RAW class block (the F1
-              // comment-escape visibility — a comment-activated
-              // wrapper in the class header is invisible on the
-              // structural block and its argument would leak into
-              // the canonical scan; same defect class as the Path
-              // row, rawClassBlock).
+              // The ladder channel (#316, T-1 of #264). No MethodInfo
+              // at a class header (2b sentinel rule, PLAN-319 §2.2).
+              // The RAW class block (round-17 F1 — same defect class
+              // as the Path row, rawClassBlock).
               trustedOrDefault(cRow, question.scanner(), question.file(),
                   question.file().typeName(),
                   rawClassBlock(question.file()), classArgs, null)));
@@ -334,36 +311,28 @@ final class FrameworkRouteValues {
           .orElseGet(() -> scanner.mediaValues(
               question.file(), methodBlock, annotationName, attribute));
     }
-    // CodeRabbit CR-3 + the CR-round follow-up F2 (PR #216): the CLASS
-    // marker follows the selected block (suppressed when the method's
-    // non-empty values override); the METHOD marker is ALWAYS kept —
-    // when the method's textual fallback is EMPTY under an unprovable
-    // conflict, that contamination drove the class inheritance and the
-    // method's true media values are unreadable (they may have
-    // overridden). The two-slot merge in the caller decides precedence.
+    // CR-3 + F2 (PR #216): the CLASS marker follows the selected
+    // block (suppressed on a method override); the METHOD marker is
+    // ALWAYS kept — an empty method fallback under an unprovable
+    // conflict leaves the true media values unreadable.
     boolean methodSelected = !methodValues.isEmpty();
-    // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
-    // media arms (visibility-only; null rows on the Spring arm). The
-    // LADDER channel (#316): the per-kind marker fires on the seam's
-    // UNPROVABLE verdict — and, since the round-17 A9/A10 hoists, on
-    // the ESCAPED decline under EVERY provenance (the comment-aware
-    // sentinel or the in-literal second view suppressed the value);
-    // the NESTED-wrapper decline keeps the round-5/round-10 shape
-    // (WILDCARD-BOUND only; an explicit single-type-import PROVEN
-    // carries no nested marker) — the entry-gate abstention reasons
-    // riding the evidence's diagnostics (the snapshot is consumed —
-    // never the live scanner field — so the interleaved class/method
-    // arms cannot clobber each other).
+    // CodeRabbit round 2 (PR #263): per-kind wildcard markers on the
+    // media arms (null rows on the Spring arm). The LADDER channel
+    // (#316): the marker fires on the seam's UNPROVABLE verdict and,
+    // since the round-17 A9/A10 hoists, on the ESCAPED decline under
+    // EVERY provenance; the NESTED-wrapper decline keeps the
+    // round-5/round-10 shape (WILDCARD-BOUND only). Reasons ride the
+    // evidence snapshot — never the live scanner field, so the
+    // interleaved class/method arms cannot clobber each other.
     JavacAbstentionEvidence classWildcard = classRow == null
         ? JavacAbstentionEvidence.NONE
         : classOutcome.value().isPresent()
             // CodeRabbit round 3: an authoritative mirror answer resolves
             // the wildcard binding correctly — no abstention.
             ? JavacAbstentionEvidence.NONE
-            // The class-header arm passes NO MethodInfo (the 2b
-            // sentinel rule, PLAN-319 §2.2). The round-17 synthesis
-            // fold: the RAW class block (the F1 comment-escape
-            // visibility, matching the trustedOrDefault arm above).
+            // No MethodInfo at a class header (2b sentinel rule,
+            // PLAN-319 §2.2); the RAW block matches the
+            // trustedOrDefault arm above (round-17 F1).
             : AnnotationSurfaceWildcard.ladderAmbiguityEvidence(
                 classRow, question.scanner(), question.file(),
                 question.file().typeName(),

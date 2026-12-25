@@ -20,93 +20,25 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * The round-21 B3 consult (thread 5028898969, PR #367 round 21 — the
- * owner's OPTION-A ruling, 2026-12-23): a {@code JavacTask.parse()}
- * annotation-structure consult OWNED by the annotation-surface
- * family, consumed by the two DIRECT escape seams ({@code
- * AnnotationSurfaceWildcard.ladderTrustedArguments} and {@code
- * ladderAmbiguityEvidence}) — the class-prefix caller at {@code
- * FrameworkRouteValues} has no call of its own; its rows flow
- * through the two wildcard seams (FrameworkRouteValues:133/:218/
- * :367/:376), whose whole-file blocks carry the consult's
- * comparison.
- *
- * <p>THE PREDICATE (the spike-2 + preflight consensus):
- * STRUCTURAL-SYMMETRIC — the row declines only when the RAW parse
- * (every javac-ELIGIBLE Unicode escape neutralized, JLS 3.3
- * translation disabled) and the FOLDED parse (javac's own escape
- * translation) disagree in ANY annotation structure — a head
- * appears, nesting changes, a literal breaks — EITHER DIRECTION.
- * Presence alone cannot reproduce the wrapper family's declines
- * (6r/6s: the wrapper is raw-visible but the argument-list open is
- * raw-invisible); the disagreement can.
- *
- * <p>THE R3 FAIL-CLOSED RULE: a parse with ERROR diagnostics keeps
- * the TEXT-LAYER verdict (the decline) — recovered names from an
- * errored parse are never promoted. This is what preserves 6z (the
- * double-backslash lookalike: BOTH views are the same javac-illegal
- * source, both error) and 6q-m (the terminator arm: the folded
- * literal breaks, the folded parse errors) — their declines ride the
- * R3 gate, not the structural comparison.
- *
- * <p>MECHANISM (the spike receipts, honored):
- * <ul>
- * <li>PARSE-ONLY, never {@code task.analyze()} (the AGENTS
- *     parser-selection gate — javac's own parse is the translation
- *     authority; any hand-written layer between raw text and the
- *     post-translation answer is bug surface).</li>
- * <li>the {@code <error>} IDENTIFIER-tree filter: error-carrying
- *     parses produce error sentinels; annotation entries named
- *     {@code <error>} are dropped from the signature (belt and
- *     braces under R3 — never promote a recovered name).</li>
- * <li>the WRAPPER-NAMING discipline (the item-6 phantom lesson): the
- *     in-memory unit is named after the SOURCE FILE the text came
- *     from (never a fixed name — error recovery synthesizes a class
- *     from the file name), and ONE name serves BOTH parses so the
- *     phantom cannot leak asymmetrically.</li>
- * <li>the manual ODD-RUN parity scan in {@code neutralize}: a naive
- *     regex would match even backslash runs and silently invert 6z
- *     (an escaped backslash plus the characters {@code u0040} is
- *     never an escape; doubling its final backslash is what
- *     disables translation while keeping the source length class
- *     legal in the literal/comment positions).</li>
- * <li>{@code TreePathScanner}, never {@code TreePath.getPath} (the
- *     NPE risk on recovered trees).</li>
- * </ul>
- *
- * <p>SCOPE: the consult parses the WHOLE compilation unit (the
- * preflight mechanism that produced the empirical 14-cell table —
- * the fragment wrap of the feasibility spike is unnecessary when the
- * seams already hold the {@code SourceFile}; the block's role is the
- * GATE, the file's the comparison). Offsets therefore need no
- * wrapper-prefix shift. The comparison covers CLASS and METHOD
- * annotations (the preflight's surface); the block-level sentinel
- * ({@code containsUnicodeEscapedAnnotationHead}) stays the GATE, so
- * the consult runs ONLY on escape-carrying blocks — rare by
- * construction, no hot-path concern. {@code
- * inLiteralEscapeInRowValues} is deliberately OUT of scope (the
- * value-vs-structure discriminator, cell 6q-i: values may differ
- * while annotation structure is identical — keep).
- *
- * <p>FAIL-CLOSED: a parse that THROWS (IOException, RuntimeException
- * — javac's recovery can throw on pathological input, the
- * AdvisoryJavacPartitioner containment discipline — StackOverflowError
- * only, the round-21 C1 convention; other Errors escape per the
- * JavacSourceSymbolIndex receipt) declines the row.
+ * A {@code JavacTask.parse()} annotation-structure consult (round-21
+ * B3, thread 5028898969) consumed by the two DIRECT escape seams,
+ * {@code AnnotationSurfaceWildcard.ladderTrustedArguments} and
+ * {@code ladderAmbiguityEvidence}; the class-prefix caller's rows
+ * flow through them. PREDICATE: decline only when the RAW and
+ * FOLDED (javac-translated) parses disagree in ANY annotation
+ * structure, either direction. R3 FAIL-CLOSED: a throwing or
+ * ERROR-diagnostic parse keeps the text-layer decline — recovered
+ * names are never promoted. PARSE-ONLY, never
+ * {@code task.analyze()}. Receipts: PLAN-321 (round-21 B3).
  */
 final class UnicodeEscapeStructureConsult {
 
   /**
-   * The per-file verdict memo (the recall-run memoization): weakly
-   * reachable and VALUE-keyed (SourceFile is a record — WeakHashMap
-   * keys it by field equality, not identity). That is SOUND here:
-   * the verdict is a pure function of the record's fields (the
-   * source text + the file path), so a field-equal key yields the
-   * identical verdict whether it is the same walk's object or a
-   * rescan's — a hit is always a re-derivation-equivalent. Bounded
-   * by the live/reachable file set; never a stale verdict in the
-   * only sense that matters (a changed source produces a
-   * field-UNEQUAL key and re-derives).
+   * The per-file verdict memo: weakly reachable and VALUE-keyed
+   * (SourceFile is a record). SOUND: the verdict is a pure function
+   * of the record's fields — a field-equal key re-derives the
+   * identical verdict; a changed source is field-UNEQUAL and
+   * re-derives, never a stale verdict.
    */
   private static final
   Map<SourceMetadataScannerState.SourceFile, Boolean> CONSULT_MEMO =
@@ -114,39 +46,26 @@ final class UnicodeEscapeStructureConsult {
           new WeakHashMap<SourceMetadataScannerState.SourceFile, Boolean>());
 
   /**
-   * The B3 seam predicate: TRUE when the block's escape sentinel has
-   * fired AND the raw-vs-folded structural consult confirms the
-   * decline. FALSE un-declines the row (the grammar-neutral escape
-   * class: cells 6q-g/6q-j/6q-n — the R15-1 receipt retired for
-   * those shapes).
+   * The B3 seam predicate: TRUE when the block's escape sentinel
+   * has fired AND the raw-vs-folded consult confirms the decline;
+   * FALSE un-declines the grammar-neutral escape class.
    */
   static boolean declinesAtSeam(
       SourceMetadataScannerState.SourceFile file, String rawBlock) {
-    // The GATE stays the block-level sentinel (the B1 lookalike and
-    // B2 kind-aware terminator arms unchanged — 6z and 6q-m keep
-    // their declines through them, the consult's R3 gate confirming:
-    // their folded parses are javac-error shapes by construction).
+    // The GATE stays the block-level sentinel; 6z and 6q-m keep
+    // their declines through it (their folded parses are
+    // javac-error shapes, confirmed by the R3 gate).
     if (!SourceMetadataScannerTextLayer09
         .containsUnicodeEscapedAnnotationHead(rawBlock)) {
       return false;
     }
-    // The recall-run memoization fold: the consult parses the WHOLE
-    // unit, so its verdict is a per-FILE fact — the seams invoke it
-    // per annotated row, and an escape-carrying file with N rows
-    // would otherwise re-run BOTH parses 2x per row. The value-keyed
-    // weak memo (SourceFile is a record) runs the two parses at most
-    // once per live SourceFile — a field-equal key re-derives the
-    // identical verdict (the verdict is a pure function of the
-    // record fields); a changed source yields a field-unequal key
-    // and re-parses, never a stale cross-scan verdict.
-    // The recall-8 mutex fix (the recall-7 computeIfAbsent's flaw):
-    // computeIfAbsent on a synchronizedMap runs the mapping function
-    // UNDER THE GLOBAL MUTEX — two full JavacTask parses serializing
-    // every consult call across all files. Back to check-compute-put
-    // with the claim corrected: at most one parse per key in the
-    // absence of contention; under contention a benign duplicate
-    // parse may run (the verdict is a pure function of the record
-    // fields — identical either way).
+    // Recall-run memoization: the verdict is a per-FILE fact (the
+    // consult parses the WHOLE unit) — the weak value-keyed memo
+    // runs both parses at most once per live SourceFile. Recall-8
+    // mutex fix: never computeIfAbsent on a synchronizedMap (the
+    // mapping function runs UNDER THE GLOBAL MUTEX) —
+    // check-compute-put; under contention a benign duplicate parse
+    // may run (the verdict is a pure function of the fields).
     Boolean cached = CONSULT_MEMO.get(file);
     if (cached != null) {
       return cached;
@@ -175,46 +94,24 @@ final class UnicodeEscapeStructureConsult {
   // ------------------------------------------------------------------
 
   /**
-   * whole escape with a benign replacement — the manual ODD-RUN
-   * scan, never a regex (a naive escape-matching regex fires on even
-   * runs too and silently inverts 6z). Lookalikes (even-length runs)
-   * are untouched, so raw == folded there. THE WELL-FORMEDNESS
-   * REPLACEMENT (the recall-run fix, revised round 24): the consult
-   * compares annotation STRUCTURE only — values are excluded from
-   * the signature — so a benign value-substitute is always safe, and
-   * it keeps EVERY literal kind well-formed. The default is ONE
-   * benign character ('x'); an escape folding to a BACKSLASH (hex
-   * 005c) replaces with ONE backslash — the round-24 fix (thread
-   * 5048582032): javac folds {@code \u005c} BEFORE escape
-   * processing, so a literal {@code '\u005cn'} is the legal
-   * {@code '\n'} in the folded view while the one-char replacement
-   * read {@code 'xn'} (a two-character literal javac rejects), and
-   * R3 then spuriously declined the grammar-neutral class; the
-   * single backslash pairs with the source's own next character,
-   * making the neutralized view locally identical to the folded
-   * view. The replacement keeps the char literal closed, the string
-   * balanced, and comments/text blocks intact.
+   * Neutralizes every eligible escape with a benign replacement —
+   * the manual ODD-RUN scan, never a regex (a naive regex fires on
+   * even runs too and silently inverts 6z); lookalikes are
+   * untouched. The replacement keeps EVERY literal kind
+   * well-formed: ONE benign character by default, or ONE backslash
+   * when the escape folds to a backslash (hex 005c, thread
+   * 5048582032 — the backslash pairs with the source's own next
+   * character, making the neutralized view locally identical to
+   * the folded view).
    */
   static String neutralize(String source) {
-    // The CPD dedup: the shared odd-run scan (JavaSourceText) with the
-    // well-formedness-preserving transform — every eligible escape
-    // becomes a benign replacement so every literal KIND stays
-    // well-formed (a char literal holds exactly one char —
-    // backslash-doubling broke it, the recall-run fix); the consult
-    // compares annotation STRUCTURE only, so the changed value never
-    // reaches the signature.
-    // The round-24 backslash-fold fix (thread 5048582032): an escape
-    // folding to a BACKSLASH (hex 005c, case-insensitive) replaces
-    // with ONE backslash — javac folds \u005c BEFORE escape
-    // processing, so '\u005cn' is the legal '\n' in the folded view;
-    // a single backslash lets the SOURCE'S OWN next character pair
-    // with it (the neutralized view is locally IDENTICAL to the
-    // folded view at that site — never a two-char literal, which
-    // both the one-char 'x' ('xn') and a backslash+n pair ('\nn')
-    // produced). The illegal folded-backslash shapes ('\u005c'
-    // alone, "\u005cu0041") stay declined through the FOLDED view's
-    // own parse errors — R3 requires BOTH parses clean (probe
-    // r24-5c/d/e).
+    // The CPD dedup: the shared odd-run scan with the
+    // well-formedness-preserving transform; the changed value never
+    // reaches the structure-only signature. Round-24 (thread
+    // 5048582032): the backslash replacement keeps the neutralized
+    // view well-formed; the illegal folded-backslash shapes stay
+    // declined through the FOLDED view's own parse errors — R3
+    // requires BOTH parses clean (probes r24-5c/d/e).
     return JavaSourceText.transformEligibleUnicodeEscapes(
         source, (text, hexStart) -> text
             .substring(hexStart, hexStart + 4)
@@ -255,13 +152,9 @@ final class UnicodeEscapeStructureConsult {
             render(node.getModifiers().getAnnotations(), struct);
             struct.append(']');
             Void result = super.visitClass(node, unused);
-            // The recall-11 injectivity fix: the closing sentinel
-            // encodes NESTING — without it, a nested chain (A's
-            // children after A's ']') and a sequential top-level
-            // chain rendered identically, so an escape-driven
-            // disagreement that only changed nesting depth
-            // un-declined ("nesting changes" is a decline class per
-            // the class javadoc).
+            // Recall-11 injectivity fix: the closing sentinel
+            // encodes NESTING — without it a nesting-only
+            // disagreement un-declined.
             struct.append('}');
             return result;
           }
@@ -270,10 +163,8 @@ final class UnicodeEscapeStructureConsult {
           public Void visitMethod(MethodTree node, Void unused) {
             struct.append("method ").append(node.getName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
-            // The recall-12 parameter fix: parameter annotations are
-            // annotation structure too — an escape-driven
-            // disagreement confined to them must decline (the class
-            // javadoc's "ANY annotation structure" claim now holds).
+            // Recall-12: parameter annotations are annotation
+            // structure too.
             for (com.sun.source.tree.VariableTree param
                 : node.getParameters()) {
               struct.append("param ").append(param.getName())
@@ -290,12 +181,8 @@ final class UnicodeEscapeStructureConsult {
           @Override
           public Void visitVariable(
               com.sun.source.tree.VariableTree node, Void unused) {
-            // The validation-run-2 fix: FIELD, enum-constant, and
-            // record-component annotations are annotation structure
-            // too — an escape-driven disagreement confined to them
-            // must decline (the class javadoc's "ANY annotation
-            // structure" claim now holds across every declaration
-            // kind the scanner visits).
+            // Validation-run-2: FIELD, enum-constant, and
+            // record-component annotations are structure too.
             struct.append("var ").append(node.getName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
             struct.append(']');
@@ -310,12 +197,8 @@ final class UnicodeEscapeStructureConsult {
         | URISyntaxException
         | RuntimeException
         | StackOverflowError parseFailure) {
-      // Fail-closed: a throwing parse declines the row (the
-      // PermitsAstIndex.parse containment discipline; the round-21
-      // C1 fold scopes the Error catch to StackOverflowError ONLY).
-      // URISyntaxException rides here from the MemSource constructor
-      // (unreachable — the sanitized identifier name — but checked);
-      // the containment discipline is the same either way.
+      // Fail-closed: a throwing parse declines the row
+      // (StackOverflowError only, the round-21 C1 convention).
       out.threw = true;
     }
     for (Diagnostic<? extends JavaFileObject> d
@@ -332,17 +215,12 @@ final class UnicodeEscapeStructureConsult {
   /**
    * Renders one declaration's annotations as
    * {@code @Type(argCount)} pairs — the STRUCTURAL signature: heads
-   * and nesting arity, never the VALUES (the value-vs-structure
-   * discriminator, cell 6q-i). The {@code <error>} filter: an
-   * error-carrying parse produces error-sentinel annotation trees —
-   * never promoted into the signature.
-   */
-  /**
-   * The nested-annotation collector (the round-23 tree-grammar
-   * receipt): descends AssignmentTree values and NewArrayTree
-   * initializers, rendering every AnnotationTree found through the
-   * same structural signature — but never the assignment NAME or any
-   * non-annotation expression (the 6q-i value-exclusion holds).
+   * and nesting arity, never the VALUES (cell 6q-i). The
+   * {@code <error>} filter never promotes error-sentinel trees.
+   * The nested-annotation collector (round-23 tree-grammar
+   * receipt) descends AssignmentTree values and NewArrayTree
+   * initializers — never the assignment NAME or any non-annotation
+   * expression.
    */
   private static void renderNested(
       com.sun.source.tree.ExpressionTree expression, StringBuilder out) {
@@ -366,18 +244,11 @@ final class UnicodeEscapeStructureConsult {
         continue;
       }
       out.append('@').append(type).append('(');
-      // The recall-8/23 nested-head fix: a nested annotation's TYPE
-      // is structure, not value — a raw-vs-folded disagreement
-      // confined to a NESTED head produced identical signatures and
-      // un-declined a genuine structural disagreement. The round-23
-      // probe (the tree-shape receipt) derives the FULL grammar: a
-      // nested annotation arrives as AnnotationTree (positional),
-      // AssignmentTree.getExpression() (named), or inside
-      // NewArrayTree.getInitializers() (bare or named arrays) — the
-      // recall-8 form handled only the positional case (it mirrored
-      // the review's own suggestion; a suggestion is one case, never
-      // the matrix). Values stay excluded (6q-i): only annotation
-      // TREES recurse, and the argument NAME never renders.
+      // Recall-8/23 nested-head fix: a nested annotation's TYPE is
+      // structure, not value. The round-23 tree-grammar receipt
+      // derives the FULL grammar (positional AnnotationTree,
+      // AssignmentTree.getExpression(), NewArrayTree
+      // initializers); values stay excluded (6q-i).
       for (com.sun.source.tree.ExpressionTree arg : a.getArguments()) {
         renderNested(arg, out);
       }
@@ -390,34 +261,20 @@ final class UnicodeEscapeStructureConsult {
   // ------------------------------------------------------------------
 
   /**
-   * The unit name — the SOURCE FILE's name, never a fixed name (the
-   * item-6 phantom lesson: javac's error recovery synthesizes a class
-   * from the file name; one name serves BOTH parses so the phantom
-   * stays symmetric). Sanitized to identifier characters; the
-   * fallbacks keep the name deterministic when the path is absent.
+   * The unit name — the SOURCE FILE's name, never a fixed name
+   * (the item-6 phantom lesson: ONE name serves BOTH parses so the
+   * phantom stays symmetric); sanitized to identifier characters.
    */
-  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private static String unitNameOf(SourceMetadataScannerState.SourceFile file) {
-    String candidate = null;
-    try {
-      if (file.path() != null
-          && file.path().getFileName() != null) {
-        candidate = file.path().getFileName().toString();
-      }
-    } catch (RuntimeException ignored) {
-      // The reviewed suppression (the parse() twin's convention): a
-      // pathological Path NEVER breaks the consult — fall through to
-      // the type-name fallback (deterministic either way; the row
-      // declines fail-closed through the same consult either way).
-    }
+    String candidate = file.path() != null && file.path().getFileName() != null
+        ? file.path().getFileName().toString()
+        : null;
     if (candidate == null || candidate.isEmpty()) {
       candidate = file.simpleTypeName();
     }
-    // The recall pass's shared sanitization (JavaSourceText
-    // .parseUnitName — the ASCII/URI rule and the 64-char cap now
-    // match the PermitsAstIndex channel's; non-ASCII names fall back
-    // instead of synthesizing a differently-named phantom than the
-    // sibling channel would for the same file).
+    // The shared sanitization (JavaSourceText.parseUnitName) — the
+    // ASCII/URI rule and 64-char cap match the PermitsAstIndex
+    // channel's.
     return JavaSourceText.parseUnitName(candidate, "SyntheticUnit");
   }
 

@@ -19,20 +19,11 @@ abstract class SourceMetadataScannerTextLayer05 extends SourceMetadataScannerTex
 
   /** Checks whether a simple {@code @Produces} resolves to a CDI import. */
 static boolean importsCdiProducer(SourceFile file) {
-    // #300: ws-qualified imports are legal Java (JLS 6.5.2) and resolve
-    // like the compact spelling; the capture is normalized (whitespace is
-    // always dot-adjacent) before the table lookups. The `*` rides in
-    // the segment classes so the single pattern spans explicit and
-    // on-demand bodies (the pre-#300 optional `.*` group, same capture
-    // semantics). #340 CR3 (thread 4981861849): the ONE parser joins
-    // the forward token scan (see CDI_PRODUCER_IMPORT below) — the
-    // k198 name-distinctness control is UNCHANGED by the class
-    // switch: a substantive mark (U+0301) is ACCEPTED in a capture
-    // (legal identifier part, as the former \p{M} already was) and
-    // normalizeAnnotationText still strips only IGNORABLES, so
-    // `cafe\u0301` and `café` stay DIFFERENT names at every
-    // comparison (normalize-before-precedence). The walk-local arms
-    // staying ASCII is the #246 receipt.
+    // #300 / #340 CR3 (thread 4981861849): the capture is NORMALIZED
+    // (whitespace always dot-adjacent) before the table lookups; the
+    // `*` rides the segment classes so ONE pattern spans explicit and
+    // on-demand bodies. Name-distinctness is preserved (k198):
+    // substantive marks stay DISTINCT at every comparison.
     CdiProducerImports imports = cdiProducerImports(file);
     if (imports.explicitOther()) {
       return false;
@@ -45,25 +36,11 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /** The ONE tolerant CDI-producer import pattern (see the tolerance receipts above). */
   private static final Pattern CDI_PRODUCER_IMPORT = Pattern.compile(
-      // #340 CR3 (thread 4981861849, both sub-findings): ONE FORWARD
-      // TOKEN SCAN, the extractOnDemandImportPackages twin — the
-      // segment classes ARE Java's own identifier classes
-      // (\p{javaJavaIdentifierStart}/\p{javaJavaIdentifierPart},
-      // Character.isJavaIdentifierStart/Part semantics: connector
-      // punctuation U+203F and letter numbers U+2163 included) with
-      // `*` riding the part positions (the on-demand body REQUIRES
-      // it). Dot rides in NO segment class: every dot is consumed by
-      // exactly ONE possessive `\s*\.\s*` alternation, UNBOUNDED —
-      // compact, spaced, and first-dot-spaced bodies of ANY dot
-      // count parse whole (the former dot-in-first-class +
-      // {0,64}-tail shape dropped a first-dot-spaced 65-dot line).
-      // No backtracking: segment classes disjoint from `\s`/`.`/
-      // `*`, a failing match is a single linear pass (the tightDot
-      // probes, spaced twins included, @Timeout-pinned; the former
-      // REVIEW_340_CR1_2 super-linear receipt was the dot-in-tail
-      // AMBIGUITY — both the class and the alternation could eat a
-      // dot — which the disjoint forward scan removes by
-      // construction).
+      // #340 CR3 (thread 4981861849): ONE forward token scan —
+      // segment classes ARE Java's identifier classes with `*` riding
+      // the part positions; every dot consumed by exactly ONE
+      // possessive `\s*\.\s*` alternation, UNBOUNDED. No backtracking
+      // (disjoint classes; tightDot probes, @Timeout-pinned).
       "(?m)\\bimport\\s+([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}*]*+"
           + "(?:\\s*+\\.\\s*+"
           + "[\\p{javaJavaIdentifierStart}*][\\p{javaJavaIdentifierPart}*]*+)*+)\\s*;");
@@ -124,30 +101,20 @@ static boolean importsCdiProducer(SourceFile file) {
 
   /**
    * Whether the file carries an on-demand CDI-producer import (the ONE
-   * parser's {@code cdiWildcard} arm, #302 D5): the #246 §CR1 P4 "one
-   * import parser for both decisions" discipline completed — the
-   * producer walk's former LITERAL-KEYWORD regex
-   * ({@code (?:jakarta|javax)...inject.*;}) is DELETED in favor of this
-   * delegate. The keyword-internal/ignorable-inconsistency class
-   * (REVIEW_302_3 finding 2: {@code jakart\u200Ca} would admit through
-   * the widened capture while the literal matcher missed it,
-   * under-firing the shadow and false-admitting a producer) dies BY
-   * CONSTRUCTION — one parse, one tolerance, both consumers.
+   * parser's {@code cdiWildcard} arm, #302 D5): the former
+   * LITERAL-KEYWORD regex is DELETED — one parse, one tolerance, both
+   * consumers (the REVIEW_302_3 finding-2 class dies by construction).
    */
   static boolean wildcardCdiImporter(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
   }
 
   /**
-   * #340 CR2 (thread 4981606956): whether the file carries an EXPLICIT
-   * canonical single-type CDI-producer import (the ONE parser's
-   * {@code explicitCdi} arm — never a second tolerance). The producer
-   * wildcard shadow's cross-file arm gates on it: JLS 6.4.1 keeps a
-   * single-type import AUTHORITATIVE over a same-package namesake, so
-   * the shadow fires only on the wildcard-only path. That cross-file
-   * consumer (QualifiedCanonicalResolution) rides the S2b slice of
-   * the #352 split — carried here with TL05's full #340 hunks, it is
-   * not yet consulted in this tree (interim deadness receipted).
+   * #340 CR2 (thread 4981606956): EXPLICIT canonical single-type
+   * CDI-producer import (the ONE parser's {@code explicitCdi} arm).
+   * Gates the wildcard shadow's cross-file arm — a single-type import
+   * is AUTHORITATIVE over a same-package namesake (JLS 6.4.1). The
+   * consumer rides the #352 S2b slice (interim deadness receipted).
    */
   static boolean explicitCdiProducerImport(SourceFile file) {
     return cdiProducerImports(file).explicitCdi();
@@ -169,15 +136,6 @@ static String stripComments(String source) {
 
 static String maskStringLiterals(String source) {
     return JavaSourceText.maskStringLiterals(source);
-  }
-
-  /**
-   * The round-17 R17-1 sentinel view (PLAN-321 §33.10 A1): masks
-   * literal interiors while keeping comment interiors VISIBLE —
-   * delegates to {@link JavaSourceText#maskLiteralsKeepComments}.
-   */
-  static String maskLiteralsKeepComments(String source) {
-    return JavaSourceText.maskLiteralsKeepComments(source);
   }
 
   /** Removes nested generic arguments from a declaration without leaving trailing brackets. */

@@ -26,43 +26,21 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * The #368 item-1 parse-only permits AST index (PLAN-368 §4): ONE
- * {@code JavacTask.parse()} pass over a source string derives every
- * syntax fact the permits-family migration consumes — kind, simple and
- * binary names, modifier flags (sealed / non-sealed structurally, never
- * textually), clause names with spellings and spans, the permits
- * entries with their malformed flags, and the per-type parse-error
- * attribution.
- *
- * <p>PARSE-ONLY DISCIPLINE (the 2026-12-18 owner ruling's HARD
- * requirement): this class invokes {@code task.parse()} and NEVER
- * {@code task.analyze()}. Parse is robust and compile-insensitive — the
- * right mechanism for gates and admission decisions; the mint channel
- * stays textual-authoritative and is untouched by this index.
- *
- * <p>ERROR ATTRIBUTION (PLAN-368 §4, the round-3 receipt): a type's
- * header window runs from the declaration start to the end of its
- * header (the {@code clauseEnd} discipline), NOT the
- * {@code SourcePositions} tree extent — for {@code class U extends B)
- * \{} javac reports the error at position 17, exactly AT the extends
- * extent boundary {@code [16..17]} but inside the window
- * {@code [0..19)}. A parse-error position inside the window makes the
- * type's clause reads malformed; an unrelated error elsewhere in the
- * unit (a broken method body) never poisons the read — the current
- * entry-local semantics, preserved.
- *
- * <p>MALFORMED PERMITS: javac recovery yields permits entries whose
- * source span is EMPTY ({@code permits \{\}} and the {@code A,,B} hole
- * both parse as a zero-width identifier — receipt: spelling empty at
- * span {@code [27..27]}). An entry is malformed iff its span is empty,
- * its identifier name is empty, or recovery produced a non-identifier
- * ({@code ErroneousTree}) entry.
- *
- * <p>COMPACT UNITS (ruling R1): parsing runs under the lane JVM; under
- * JDK 17 a compact unit parses as ERRONEOUS top-level trees and
- * {@link #parse} still returns what recovery produced — compact-unit
- * shapes ride the java25-lane discipline, mirroring the coverage lane's
- * two-invocation design.
+ * The #368 item-1 parse-only permits AST index (PLAN-368 §4): one
+ * {@code JavacTask.parse()} pass derives every permits-family syntax
+ * fact — kind, names, modifier flags (sealed / non-sealed
+ * structurally), clause spellings/spans, permits entries with
+ * malformed flags, per-type parse-error attribution. Contracts:
+ * (1) parse-only, never {@code task.analyze()} (owner ruling
+ * 2026-12-18); the mint channel stays textual-authoritative.
+ * (2) The header window is the clauseEnd span, NOT the tree extent —
+ * errors inside it mark the clause reads malformed; unrelated unit
+ * errors never poison the read.
+ * (3) A permits entry is malformed iff its span or identifier name is
+ * empty or recovery yielded a non-identifier entry.
+ * (4) Under JDK 17 compact units parse as ERRONEOUS trees and
+ * {@link #parse} still returns recovery's output (ruling R1, the
+ * java25-lane discipline).
  */
 final class PermitsAstIndex {
 
@@ -82,20 +60,11 @@ final class PermitsAstIndex {
       long end, boolean malformed) {}
 
   /**
-   * One extends/implements clause entry (the #368 item-4 shape, modeled
-   * on {@link PermitsEntry}): the CLEAN NAME — type-use annotations and
-   * generic arguments stripped by TREE DESCENT, never by string surgery
-   * (probe receipts, pinned Temurin 17.0.21.1+2: an annotated
-   * supertype parses as {@code AnnotatedTypeTree} wrapping the
-   * identifier, a generic one as {@code ParameterizedTypeTree} carrying
-   * it as the type, and an annotation on the QUALIFIER renders into the
-   * {@code MemberSelectTree} slice, so the qualified spelling is
-   * rebuilt from the tree parts; a unicode-escaped name is the JLS 3.3
-   * folded {@code IdentifierTree} name) — plus its source span and
-   * whether the name was extractable at all (recovered
-   * {@code ErroneousTree}/empty entries are not: they read as the
-   * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual).
+   * One extends/implements clause entry (the #368 item-4 shape): the
+   * CLEAN NAME — annotations and generic arguments stripped by TREE
+   * DESCENT, never string surgery (probe receipts, pinned Temurin
+   * 17.0.21.1+2). Non-name recovery shapes ({@code ErroneousTree},
+   * empty) are not extractable — the #264 sibling-side residual.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
@@ -103,16 +72,12 @@ final class PermitsAstIndex {
 
   /**
    * The parsed facts of one class-like declaration, in document order.
-   * {@code modifiersEnd} is the ModifiersTree extent end (NOPOS {@code -1}
-   * exactly when the declaration has no modifiers/annotations; for
-   * {@code @interface} it ends right after the {@code '@'} — the
-   * item-2 probe receipts), and {@code treeEnd} is the ClassTree extent
-   * end (the character before it is the body's closing brace for every
-   * complete declaration). {@code locallyEnclosed} (item 4) is true
-   * when the declaration itself or any enclosing class parses as LOCAL
-   * nesting (a local class has no canonical name, JLS 6.7 — the
-   * textual containment-walk counterpart); the entry lists are the
-   * clean-name supertype clause entries the sibling machinery matches.
+   * {@code modifiersEnd} is the ModifiersTree extent end (NOPOS
+   * {@code -1} when the declaration has no modifiers; for
+   * {@code @interface} it ends right after the {@code '@'}).
+   * {@code treeEnd} is the ClassTree extent end. {@code locallyEnclosed}
+   * is true when the declaration or any enclosing class parses as
+   * LOCAL nesting (a local class has no canonical name, JLS 6.7).
    */
   record TypeFacts(
       Tree.Kind kind, String simpleName, String binaryName,
@@ -132,25 +97,18 @@ final class PermitsAstIndex {
   private PermitsAstIndex() {}
 
   /**
-   * Parses one source string (a whole compilation unit). Never returns
-   * null. THE RECALL-4 PROBE RECEIPT corrects the former claim
-   * ("yields {@code parseFailed} rather than silently empty facts"):
-   * javac RECOVERS unusable sources to tree-less units with
-   * {@code parseFailed == false}, so the actual fail-closed contract
-   * is EMPTINESS — a recovered-but-empty parse yields zero named
-   * types, the index is INERT for the file, and the textual R3
-   * fallback owns it. {@code parseFailed} marks only the throwing /
-   * failed-parse arm (the incomplete-scan-visibility rule holds
-   * either way: the file is never silently trusted).
+   * Parses one source string (a whole compilation unit); never returns
+   * null. Fail-closed contract is EMPTINESS (the recall-4 receipt):
+   * javac recovers unusable sources to tree-less units with
+   * {@code parseFailed == false}, so the index is INERT for the file
+   * and the textual R3 fallback owns it; {@code parseFailed} marks
+   * only the throwing/failed-parse arm (the file is never silently
+   * trusted either way).
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
-    // The round-21 F3 fold: the TEST-SEAM-ONLY default — the fixed
-    // name "PermitsAstIndex" is the EXACT phantom-wrapper name the
-    // item-6 fix removed from the production path (a 25+ JVM
-    // synthesizes the compact-unit implicit class named after the
-    // unit). A synthetic marker prevents any phantom collision with a
-    // real class name; production threads the FILE name
+    // TEST-SEAM-ONLY default: the fixed name is the phantom-wrapper
+    // name the item-6 fix removed; production threads the FILE name
     // (SourceMetadataScannerFileExtracts.unitNameOf) and never lands
     // here. Receipt: the recall run's LOW.
     return parse(source, "PermitsAstIndexSyntheticUnit");
@@ -158,15 +116,12 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string with the in-memory unit named after the
-   * FILE it came from (the #368 item-6 phantom-wrapper defect fix):
-   * under a 25+ JVM javac synthesizes the compact-unit implicit class
-   * NAMED AFTER THE UNIT — with the pre-item-6 fixed name every such
-   * wrapper was a phantom {@code class PermitsAstIndex} (the item-2
-   * j11e receipt); named after the file, the wrapper is identifiable
-   * and the permits facts of the members it carries (probe receipts,
-   * pinned Temurin 25.0.5.1+2: wrapper {@code [CLASS, file-named,
-   * final, TOP_LEVEL, NOPOS extent]}, members as {@code MEMBER} trees
-   * with their own permits entries).
+   * FILE it came from (the #368 item-6 fix): under a 25+ JVM javac
+   * synthesizes the compact-unit implicit class NAMED AFTER THE UNIT,
+   * so a fixed name minted phantom {@code class PermitsAstIndex}
+   * wrappers; named after the file, the wrapper is identifiable and
+   * the members' permits facts survive (probe receipts, pinned
+   * Temurin 25.0.5.1+2).
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source, String unitName) {
@@ -174,16 +129,12 @@ final class PermitsAstIndex {
       return parseUnit(source, unitName);
     } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
-      // RuntimeException included deliberately (the AdvisoryJavacPartitioner
-      // containment discipline): javac's recovery can throw on pathological
-      // input, and the whole unit must degrade, not the scan.
-      // StackOverflowError ONLY (the round-21 fold, thread 5028899015):
-      // deeply nested source is javac's documented parse-only failure
-      // mode and this class runs from the scanner hot path. Other
-      // Errors (OutOfMemoryError above all) ESCAPE per the repository
-      // convention (JavacSourceSymbolIndex's receipt): masking JVM
-      // failure as a text-layer fallback hides the failure from the
-      // operator — the previously-broad Error catch was removed.
+      // RuntimeException included deliberately (AdvisoryJavacPartitioner
+      // containment); StackOverflowError ONLY (thread 5028899015 —
+      // javac's documented parse-only failure mode on deeply nested
+      // source); other Errors (OutOfMemoryError above all) ESCAPE per
+      // the repository convention — masking JVM failure as a
+      // text-layer fallback hides it from the operator.
       return new UnitFacts(List.of(), true);
     }
   }
@@ -224,30 +175,16 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
-    // CodeRabbit round 1 (PR #381, the quick win): the mask is built
-    // ONCE per compilation unit — the per-declaration call made the
-    // masking work O(D*N) in file size (every typeFacts call copied
-    // and scanned the whole source). CodeRabbit r5019256419 (the
-    // retained second finding): comments are stripped FIRST
-    // (offset-preserving), then literals masked — the production
-    // chain (SourceMetadataScannerFileExtracts: maskStringLiterals
-    // over the comment-stripped structural source), mirrored here. A
-    // comment paren never elevates the paren shield and a comment
-    // brace never truncates the window (the two r5019256419 RED
-    // receipts), and a quote inside a comment never opens a bogus
-    // literal span (the ordering probe). Both transforms preserve
-    // offsets, so all positions stay valid against the raw source.
-    // The recall-run escape-awareness fold: a line-terminator unicode
-    // escape (backslash-u-000a / -000d) inside a // comment ends it for JAVAC (JLS 3.3 translates
-    // before comment recognition — the text after the fold is REAL
-    // code), but the raw-view comment stripper blanks it as comment
-    // interior, so the window could run past the real body-opening
-    // brace (a body parse error becoming a header error — the same
-    // false-attribution direction r5019256419 closed). The fold is
-    // LENGTH-PRESERVING (the terminator + padding spaces), applied
-    // under the manual odd-run parity scan (a naive regex matches
-    // even runs and inverts the lookalikes — the neutralize
-    // discipline), so all offsets stay valid.
+    // Mask built ONCE per compilation unit (CodeRabbit r1, PR #381).
+    // Order mirrors the production chain (r5019256419): comments
+    // stripped FIRST (offset-preserving), then literals masked — a
+    // comment paren/brace/quote never poisons the window or opens a
+    // bogus literal span. Line-terminator unicode escapes inside //
+    // comments are folded first (JLS 3.3: translation precedes
+    // comment recognition, so the folded terminator REALLY ends the
+    // comment) — the fold is LENGTH-PRESERVING, so all offsets stay
+    // valid against the raw source (recall-run escape-awareness
+    // fold).
     String masked = JavaSourceText.maskStringLiterals(
         JavaSourceText.stripComments(foldLineTerminatorEscapes(source)));
     new TreePathScanner<Void, Void>() {
@@ -333,13 +270,11 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The clean-name entry of one supertype clause expression: descends
-   * through type-use annotations and generic arguments (never string
-   * surgery — the probe receipts), folds the identifier name (JLS 3.3),
-   * and rebuilds a qualified spelling from the member-select parts so a
-   * qualifier annotation stays out of the comparable form. An
-   * expression that recovers to anything else carries NO extractable
-   * name (the classpath shape the sibling gates ignore).
+   * The clean-name entry of one supertype clause expression: tree
+   * descent strips annotations/generics (never string surgery), the
+   * identifier name is JLS 3.3 folded, and a qualified spelling is
+   * rebuilt from the member-select parts. Anything else carries NO
+   * extractable name (the classpath shape the sibling gates ignore).
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
@@ -356,13 +291,10 @@ final class PermitsAstIndex {
           spans.start(t), spans.end(t), true);
     }
     if (name instanceof MemberSelectTree memberSelect
-        // The recall-run fail-closed guards (mirroring permitsEntry's
-        // malformed arm): a recovered `extends p.` (an EMPTY-identifier
-        // member select) must not mint the raw spelling "p." as an
-        // extractable name, and a recovered {@code <error>} sentinel
-        // (qualifier or identifier) is never validated as a clean
-        // supertype naming — the over-ACCEPT direction the permits
-        // side closes.
+        // Fail-closed (mirrors permitsEntry's malformed arm): an
+        // empty-identifier member select must not mint "p." as a
+        // name; a recovered "<error>" sentinel (qualifier or
+        // identifier) is never validated.
         && !memberSelect.getIdentifier().isEmpty()
         && !"<error>".contentEquals(memberSelect.getIdentifier())) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
@@ -450,52 +382,33 @@ final class PermitsAstIndex {
     long start = spans.start(t);
     long end = spans.end(t);
     String spelling = render(source, spans, t);
-    // The round-21 F1 fold (the recall run's MEDIUM): the spelling is
-    // the JLS 3.3-FOLDED name — derived from the TREE like the sibling
-    // SupertypeEntry ("a unicode-escaped name is the folded
-    // IdentifierTree name"), never the raw source slice. The raw
-    // slice carried the backslash spelling (`permits Us\\u0061se`
-    // never matched a candidate's name in the entry-matchers) — the
-    // exact divergence class this index was built to close. The
-    // dotted form rebuilds from the tree parts (the member-select
-    // qualifier + identifier, the identifier alone for a simple
-    // entry).
+    // The spelling is the JLS 3.3-FOLDED name from the TREE (the
+    // round-21 F1 fold), never the raw source slice — the raw slice
+    // carried the backslash spelling and never matched a candidate's
+    // name. The dotted form rebuilds from the tree parts.
     String folded = dottedQualifier(t);
     if (folded == null) {
-      // Only the NON-NAME tree shapes fall back to the raw render
-      // (the malformed arm below flags them). An IdentifierTree or
-      // MemberSelectTree NEVER gets rescued (the recall-6 fix): a
-      // member-select whose qualifier chain bottoms out at a non-name
-      // expression (a recovered `permits f().A`) returned null here,
-      // and the raw slice "f().A" validated as a CLEAN entry — the
-      // exact F2-class over-ACCEPT the adjacent comment claims closed.
-      // The empty string routes the name-tree shapes into the
-      // malformed arm below.
+      // Only NON-NAME tree shapes fall back to the raw render (the
+      // malformed arm below flags them); name-tree shapes get "" and
+      // route into the malformed arm — a member-select bottoming out
+      // at a non-name expression must not validate the raw slice
+      // (recall-6).
       folded = t instanceof IdentifierTree || t instanceof MemberSelectTree
           ? "" : spelling;
     }
     boolean malformed = !(t instanceof IdentifierTree
         || t instanceof MemberSelectTree)
         || folded.isEmpty()
-        // The spike-1 hazard (i), landed here as the F1 companion:
-        // javac recovery produces IDENTIFIER trees named "<error>"
-        // (the error sentinel) — never validated as a clean entry
-        // (the R3 fail-closed rule for error-carrying units).
+        // The "<error>" sentinel identifier is never validated (the
+        // R3 fail-closed rule).
         || "<error>".contentEquals(folded)
-        // The recall-6 mid-chain sentinel: dottedQualifier rebuilds
-        // from arbitrarily deep chains without per-segment checks, so
-        // a recovered `permits p.<error>.A` folds to "p.<error>.A" —
-        // non-empty, not content-equal to the sentinel, validated
-        // clean. The sentinel can never appear in a LEGAL identifier
-        // ('<' and '>' are not identifier parts), so the substring
-        // check is exact.
+        // Mid-chain sentinel (recall-6): "p.<error>.A" is non-empty
+        // and not content-equal to the sentinel, so the substring
+        // check is exact ('<' and '>' are never identifier parts).
         || folded.contains("<error>")
         || (t instanceof IdentifierTree id && id.getName().isEmpty())
-        // The recall run's LOW (the empty-identifier member-select):
-        // javac recovery can produce `permits p.` — a member-select
-        // whose identifier is EMPTY; the raw spelling "p." would
-        // validate as a clean qualified name (the over-ACCEPT
-        // direction the class fail-closes against).
+        // An empty-identifier member select (`permits p.`): the raw
+        // spelling "p." would validate clean (recall run's LOW).
         || (t instanceof MemberSelectTree ms
             && ms.getIdentifier().isEmpty());
     return new PermitsEntry(simple, folded, folded, start, end,
@@ -515,30 +428,20 @@ final class PermitsAstIndex {
     long start =
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
-    // The fresh-eyes M2 / review F1 receipts plus CodeRabbit
-    // r5019256419: the scan runs over the COMMENT-STRIPPED,
-    // literal-masked source (both offset-preserving, built once per
-    // unit by the caller) and skips braces at paren depth — a header
-    // annotation's argument braces (@SuppressWarnings({"x"})) and the
-    // braces/semicolons inside its string literals never terminate
-    // the window, an unbalanced paren inside an annotation string
-    // cannot poison the paren depth (the textual arm's own masking
-    // discipline, mirrored here), and a comment is GONE before the
-    // scan: its parens never elevate the shield and its braces never
-    // terminate the window (the two r5019256419 RED receipts).
+    // Scans the COMMENT-STRIPPED, literal-masked source and skips
+    // braces at paren depth (fresh-eyes M2, r5019256419): annotation
+    // argument braces and literal/comment content never terminate the
+    // window or poison the paren depth.
     long body = bodyOpening(maskedSource, start);
     if (body >= 0 && (end < 0 || body <= end)) {
       end = body;
     }
     if (end < 0) {
-      // The recall-4 RECEIPT: this fallback fires only for a
-      // truncated/unterminated declaration (no body brace, no tree
-      // end) — a source javac reports as unterminated, where the
-      // header genuinely cannot terminate. The unbounded end
-      // attributes trailing unit errors to this header, the
-      // fail-closed direction (clause reads turn malformed, never
-      // fabricated); the wrapper shapes never reach here (NOPOS
-      // starts return earlier, and countInside guards start < 0).
+      // Fires only for a truncated/unterminated declaration
+      // (recall-4): the unbounded end attributes trailing unit errors
+      // to this header — fail-closed (clause reads turn malformed,
+      // never fabricated). Wrapper shapes never reach here (NOPOS
+      // starts return earlier; countInside guards start < 0).
       end = maskedSource.length();
     }
     return new Span(start, end);
@@ -546,26 +449,16 @@ final class PermitsAstIndex {
 
   /**
    * The position of the body's opening brace (or a top-level
-   * {@code ;} for a bodyless declaration), PAREN-SHIELDED (the
-   * fresh-eyes M2 receipt): an annotation-array brace
-   * ({@code @SuppressWarnings({"x"})}) is always inside the
-   * annotation's argument parentheses, so braces at paren depth
-   * greater than zero never terminate the header — the unshielded
-   * first-brace scan truncated the window at the annotation's
-   * {@code {} and left the header's own recovery errors
-   * unattributed (probe: the annotated
-   * {@code class U extends B) {}} reported headerErrors=0 where the
-   * unannotated shape reports 1 — the false-DEFINITE direction).
+   * {@code ;}), PAREN-SHIELDED: braces at paren depth > 0
+   * (annotation-array braces) never terminate the header — the
+   * unshielded first-brace scan left header recovery errors
+   * unattributed (fresh-eyes M2 receipt, the false-DEFINITE
+   * direction).
    */
   private static long bodyOpening(String source, long start) {
-    // The round-19 OCR round-2 fold: a NOPOS start (-1, the
-    // synthesized/recovered tree shape — SourcePositions returns
-    // NOPOS for compact-unit wrappers under a 25+ JVM) must not
-    // enter the loop — charAt(-1) throws and the blanket catch in
-    // parse degrades the WHOLE unit to the text-layer fallback
-    // instead of letting the mapped() start<0 skip handle the one
-    // synthesized declaration. Fail to no-body-found (the end<0
-    // fallback downstream).
+    // NOPOS start (-1, synthesized/recovered trees): charAt(-1)
+    // throws and the blanket catch would degrade the WHOLE unit;
+    // fail to no-body-found (round-19 fold).
     if (start < 0) {
       return -1;
     }
@@ -608,20 +501,12 @@ final class PermitsAstIndex {
   }
 
   /**
-   * Folds every javac-ELIGIBLE line-terminator escape (backslash,
-   * one or more {@code u}s, then the hex digits 000a/000d — JLS 3.3
-   * hex digits are case-insensitive) to a real line terminator plus
-   * padding spaces (LENGTH-PRESERVING: the replaced span is
-   * 1 backslash + uCount u's + 4 hex digits, and the replacement is
-   * the terminator + exactly that many minus one padding spaces, so
-   * every downstream offset stays valid against the raw source — the
-   * multi-u fix; the former fixed-6-char form shrank multi-u
-   * escapes), the manual ODD-RUN parity scan (an even-length
-   * backslash run is the lookalike class — never folded; a naive
-   * regex inverts it, the neutralize discipline). JLS 3.3 translates
-   * these escapes BEFORE comment recognition, so the comment stripper
-   * must see the terminator to end the comment where javac ends it —
-   * the recall-run escape-awareness fold on the masked-source chain.
+   * Folds every javac-eligible line-terminator escape (backslash,
+   * one or more {@code u}s, then 000a/000d, case-insensitive) to a
+   * real terminator plus padding spaces — LENGTH-PRESERVING (the
+   * multi-u fix), so downstream offsets stay valid. JLS 3.3
+   * translates these BEFORE comment recognition, so the comment
+   * stripper must see the terminator (recall-run fold).
    */
   static String foldLineTerminatorEscapes(String source) {
     // The CPD dedup: the shared odd-run scan (JavaSourceText) with
@@ -632,13 +517,9 @@ final class PermitsAstIndex {
           if (!isLineTerminatorHex(text, hexStart)) {
             return null;
           }
-          // The recall pass's length-preservation fix: the replaced
-          // span is 1 backslash + uCount 'u's + 4 hex digits
-          // (JLS 3.3 allows the multi-u form); the replacement is the
-          // terminator + EXACTLY enough padding spaces to match that
-          // span, so every downstream offset stays valid (the fixed
-          // 6-char form shrank multi-u escapes and shifted the
-          // header window against the raw-source spans).
+          // LENGTH-PRESERVING: the replaced span is 1 backslash +
+          // uCount 'u's + 4 hex digits; the replacement pads to
+          // exactly that length so offsets stay valid.
           int uCount = 0;
           for (int p = hexStart - 1;
               p >= 0 && text.charAt(p) == 'u'; p--) {
@@ -659,10 +540,8 @@ final class PermitsAstIndex {
   /**
    * True when the eligible escape's hex digits are exactly the LINE
    * TERMINATOR values 000a/000d (JLS 3.3 hex digits are
-   * CASE-INSENSITIVE — an uppercase A/D spelling is the same escape;
-   * the recall pass's two bug fixes: the case-sensitive miss and the
-   * {\u00da} false positive — the looser per-digit pattern accepted
-   * the non-terminator 00da).
+   * CASE-INSENSITIVE; the looser per-digit pattern accepted the
+   * non-terminator 00da — the recall-pass fix).
    */
   private static boolean isLineTerminatorHex(String source, int hexStart) {
     char third = Character.toLowerCase(source.charAt(hexStart + 2));
@@ -672,23 +551,16 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The errors inside one span, INCLUSIVE of the end position (the
-   * #368 item-5 boundary receipt): the header window ends AT the
-   * body-opening brace, and a header that cannot terminate cleanly
-   * ({@code class G extends Base< { }) has its recovery error reported
-   * exactly THERE — the round-3 boundary fact extended by one
-   * position. An error at the opening brace is always a
-   * header-termination failure, never a body error (body errors sit
-   * strictly after it).
+   * The errors inside one span, INCLUSIVE of the end position
+   * (#368 item-5): a header that cannot terminate cleanly reports
+   * its recovery error exactly at the opening brace — an error there
+   * is always a header-termination failure, never a body error.
    */
   private static int countInside(List<long[]> errors, Span span) {
-    // The recall-run neutralization: a NOPOS-start span (the
-    // synthesized-wrapper shape — headerWindow falls back to
-    // [-1, length)) must count NOTHING, never every unit error
-    // (the e[0] >= 0 conjunct alone did not close it: every VALID
-    // position still satisfied the -1 lower bound). The G5 receipt
-    // holds — TypeFacts carries the value and mapped() filters the
-    // wrappers today, but a future direct reader gets the guarded 0.
+    // A NOPOS-start span (synthesized wrappers) counts NOTHING,
+    // never every unit error (recall-run neutralization; the G5
+    // receipt — mapped() filters the wrappers today, but a future
+    // direct reader gets the guarded 0).
     if (span.start() < 0) {
       return 0;
     }
@@ -730,16 +602,11 @@ final class PermitsAstIndex {
     private final String source;
 
     MemSource(String source, String unitName) throws java.net.URISyntaxException {
-      // The round-21 G3 fold (the recall run's MEDIUM): the multi-arg
-      // URI constructor — URI.create threw IllegalArgumentException on
-      // file names with spaces, '%', or other URI-significant
-      // characters, and the blanket catch in parse() silently
-      // converted it to parseFailed (the WHOLE unit degrading to the
-      // text-layer fallback with no diagnostic — defeating the item-6
-      // name-threading for exactly those files). The multi-arg form
-      // escapes the path segment by construction; its checked
-      // URISyntaxException rides parseUnit's IOException (the
-      // containment discipline unchanged).
+      // The round-21 G3 fold: the multi-arg URI constructor escapes
+      // the path segment by construction — URI.create threw
+      // IllegalArgumentException on file names with spaces/'%' and
+      // the blanket catch silently degraded the whole unit. The
+      // checked URISyntaxException rides parseUnit's IOException.
       super(new java.net.URI("mem", null, "/" + unitName + ".java",
           null), Kind.SOURCE);
       this.source = source;

@@ -7,54 +7,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Issue #320 — the T-5 tier of the #264 from-scratch decomposition
- * (PLAN-320): the single-static-import KIND GATE and rung 6's
- * static-on-demand supplier consult — split from
- * {@link WildcardBindingUniverse} at the PMD thresholds (the
- * reference's ISR split precedent; behavior identical, placement
- * documented per AGENTS).
- *
- * <p>The kind tri-state for {@code import static P.N;} (the P-k1..P-k21
- * javac receipts, pinned Temurin 17.0.21.1+2):
- * <ul>
- * <li>{@link StaticImportKind#TYPE} when P's enumerable hierarchy
- *     supplies an importer-accessible, static-eligible member TYPE
- *     named N — direct, or single-level inherited into P's own
- *     package (never the lexical enclosing walk, R4-3; JLS 8.5
- *     hiding is access-independent, P-k11: a declared member that
- *     fails either discipline cuts the inherited supply);</li>
- * <li>{@link StaticImportKind#NON_TYPE} when the import provably
- *     displaces no type: an accessible static FIELD of the name (a
- *     field or METHOD import never shadows a type, P-k1b/P-k1c),
- *     or NO member of the name at all in the verifiably flat
- *     hierarchy (P-k8: javac errors at the import LINE only — the
- *     site's binding stays verifiable — the P-k20/P-k21 extension
- *     to the rejected-candidate-only shapes);</li>
- * <li>{@link StaticImportKind#UNKNOWN} — the ABSTENTION, never a
- *     NON_TYPE fall-through past a live uncertainty — when the
- *     prefix is unresolvable or ambiguous over the declared
- *     universe, a declared member type fails the
- *     accessibility/eligibility discipline with no field escape,
- *     or the hierarchy is unenumerable (implements, multi-name
- *     extends, an unresolvable superclass, a resolved superclass
- *     with its own clauses — the R18-7 deeper-hierarchy rule).</li>
- * </ul>
- *
- * <p>Fail-closed divergences from the reference (receipted in
- * PLAN-320 §6): duplicate member-type declarations (illegal Java,
- * scanned textually) abstain here where the reference's anyMatch
- * answers TYPE.
+ * The T-5/T-6 single-static-import kind gate and on-demand supplier
+ * consults, split from {@link WildcardBindingUniverse} (PLAN-320;
+ * behavior identical). Tri-state for {@code import static P.N;}:
+ * TYPE on an importer-accessible, static-eligible member type
+ * (direct or single-level inherited); NON_TYPE when no type is
+ * displaced; UNKNOWN — the abstention — on unresolvable or
+ * unenumerable shapes. Receipts: P-k1..P-k21, PLAN-320 §6.
  */
 final class WildcardBindingSuppliers {
 
   /**
-   * The kind of one single-static import's member (the tri-state):
-   * TYPE (an importer-accessible, static-eligible member type —
-   * direct or single-level inherited), NON_TYPE (an accessible
-   * static field, a method, or a names-nothing import — none
-   * displaces a type), UNKNOWN (the abstention — unresolvable or
-   * ambiguous prefix, failing declared member, unenumerable
-   * hierarchy). The TYPE answer travels with its member
+   * The tri-state: TYPE, NON_TYPE (nothing displaced), UNKNOWN
+   * (the abstention). The TYPE answer travels with its member
    * declaration in the {@link KindDecision} sibling.
    */
   enum StaticImportKind { TYPE, NON_TYPE, UNKNOWN }
@@ -88,15 +53,10 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The resolving decision (the CodeRabbit round-2 fold on #350,
-   * PLAN-320 §9c): the inherited consult threads the resolution
-   * guard through {@code prefixHierarchyKind} into
-   * {@code fullUniverseTypeFile} (the recursion edge becomes the
-   * abstention, R10-9's resolving form), and the TYPE case CARRIES
-   * the member's ACTUAL declaring ResolvedType (the R11-6 semantics
-   * moved in from the deleted staticImportMemberResolution — the
-   * extends arm consumes it without a second superclass lookup, and
-   * the entry gate compares DECLARATION IDENTITIES, never import
+   * The resolving decision (#350 round-2 fold, PLAN-320 §9c): the
+   * inherited consult threads the resolution guard, and the TYPE
+   * case carries the member's ACTUAL declaring ResolvedType
+   * (R11-6; declaration identities are compared, never import
    * spellings).
    */
   static KindDecision singleStaticImportKindDecisionResolving(
@@ -111,14 +71,9 @@ final class WildcardBindingSuppliers {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     String importerPackage = file.packageName();
-    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
-    // the NAMED TYPE itself to be accessible — a package-private
-    // holder cross-package errors the import line ("Holder is not
-    // public in p") and the kind gate must abstain, never classify
-    // its members. Every ENCLOSING level is checked (the
-    // importableToImporter discipline reused per level; the
-    // same-CU private-nesting shape abstains fail-closed with the
-    // member-TYPE arm's own discipline).
+    // P-k22: JLS 7.5.3/7.5.4 — the NAMED TYPE itself must be
+    // accessible (every enclosing level checked); an inaccessible
+    // prefix abstains, never member classification.
     if (!prefixAccessibleToImporter(
             prefixType.file(), prefixType.declarationStart(),
             importerPackage)) {
@@ -133,16 +88,9 @@ final class WildcardBindingSuppliers {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     if (memberTypes.size() == 1) {
-      // The CodeRabbit round-17 R17-2/3/4 sibling-sweep fold
-      // (PLAN-321 §33.2, the T-5 kind gate's DIRECT-MEMBER arm —
-      // the round-1 review's :127-157 mirror): the immediate-edge
-      // validation runs BEFORE the TYPE mint — an error-typed
-      // hierarchy edge (final, cyclic, kind-incompatible,
-      // unpermitted-sealed, non-sealed-over-ordinary) answers
-      // UNKNOWN, never a DEFINITE TYPE minted over the illegal
-      // hierarchy. The A6 binary-superclass exemption and the
-      // A3(ii) no-extends modifier check ride the same helper the
-      // supplier lanes use.
+      // R17-2/3/4 (PLAN-321 §33.2): validate the immediate edge
+      // BEFORE the TYPE mint — an error-typed edge answers UNKNOWN,
+      // never a DEFINITE over the illegal hierarchy.
       if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
         return KindDecision.of(StaticImportKind.UNKNOWN);
       }
@@ -169,15 +117,9 @@ final class WildcardBindingSuppliers {
                   ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
     // No DIRECT member type: the prefix's own HIERARCHY first
-    // (R4-3 — never the lexical enclosing walk). The CodeRabbit
-    // round on #350 (P-k23): a field does NOT hide an inherited
-    // member TYPE (separate namespaces) — `Parent { public
-    // @interface Path }` + `Holder extends Parent { public static
-    // int Path }` imports BOTH, and the TYPE binds in type
-    // contexts (javap: Lp/Parent$Path). The early field return
-    // here minted NON_TYPE over a live inherited type; the field
-    // consult remains only the branch-3 escape (where the declared
-    // member type's JLS 8.5 hiding DETERMINATELY cuts the chain).
+    // (R4-3 — never the lexical enclosing walk). P-k23: a field
+    // does NOT hide an inherited member TYPE — the field consult
+    // runs only where JLS 8.5 hiding determinately cuts the chain.
     KindDecision inherited = prefixHierarchyKindResolving(scanner,
         prefixType, simpleName, importerPackage, inProgress);
     if (inherited.kind() == StaticImportKind.TYPE
@@ -191,13 +133,10 @@ final class WildcardBindingSuppliers {
 
   /**
    * The prefix's single-level inherited consult: TYPE on an
-   * inherited-into-the-prefix-package AND importer-accessible AND
-   * static-eligible member type; UNKNOWN on the unenumerable shapes
-   * (implements, multi-name extends, an unresolvable superclass, a
-   * resolved superclass with its own clauses — the R18-7
-   * deeper-hierarchy rule, never a NON_TYPE fall-through past a
-   * live second level); NON_TYPE on the verifiably flat,
-   * member-free hierarchy.
+   * inherited, importer-accessible, static-eligible member type;
+   * UNKNOWN on the unenumerable shapes (R18-7, never a NON_TYPE
+   * fall-through past a live second level); NON_TYPE on the
+   * verifiably flat, member-free hierarchy.
    */
   private static KindDecision prefixHierarchyKindResolving(
       SourceMetadataScanner scanner,
@@ -205,26 +144,16 @@ final class WildcardBindingSuppliers {
       String simpleName,
       String importerPackage,
       Set<String> inProgress) {
-    // The #351 item-20 / B9 identity read: the resolved prefix's
-    // declarationStart is in hand — never re-resolve the header by
-    // name render (a literal-$ collision picks the wrong
-    // declaration).
-    // The round-23 T3 fold (thread 5043574304): the clause read is
-    // FACTS-FIRST (clauseOfFactsOrTextual) — a legal escaped
-    // {@code \u0065xtends} spelling (JLS 3.3 folds before lexing,
-    // parseErrorsInHeader == 0) is real to javac but invisible to
-    // the textual keyword scan, and the clause-less textual read
-    // fell through to the NON_TYPE clear (a fail-open over a legal
-    // shape; the RED cell r23t3-escaped-inherited). The textual
-    // read stays as the facts == null fallback.
+    // B9 identity read: never re-resolve the header by name render.
+    // Round-23 T3 (thread 5043574304): the clause read is
+    // FACTS-FIRST — an escaped \u0065xtends spelling reads
+    // clause-less to the textual scan; the textual read stays as
+    // the facts == null fallback.
     ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
     if (!clause.hasExtends()) {
-      // The review-B A.4 fold: the blank-package retention rides
-      // the KIND lane too — a single-static import of an
-      // unnamed-package type (import static Outer.Inner.CONST)
-      // is javac-invalid (JLS 7.5.1/7.5.3); the kind consult
-      // answers UNKNOWN, never a TYPE mint over the invalid
-      // import line.
+      // The review-B A.4 fold: an unnamed-package prefix makes the
+      // import javac-invalid (JLS 7.5.1/7.5.3) — the kind consult
+      // answers UNKNOWN, never a TYPE mint.
       if (prefixType.file().packageName().isBlank()) {
         return KindDecision.of(StaticImportKind.UNKNOWN);
       }
@@ -254,25 +183,18 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
-    // The CodeRabbit round-15 sibling-sweep fold (PLAN-321 §31.3/
-    // §31.4, the plan-review amendment 2): the SAME accessibility
-    // and kind gates as onDemandSupplierPresent — the T-5 kind
-    // gate's copy of the superclass resolution must never mint a
-    // TYPE or a NON_TYPE clear over an error-typed hierarchy (an
-    // inaccessible cross-package superclass errors the PREFIX's
-    // CU at the extends site — the prefix-package argument, the
-    // amendment-1 discipline).
+    // Round-15 sibling-sweep fold (PLAN-321 §31.3/§31.4): the SAME
+    // accessibility and kind gates as onDemandSupplierPresent —
+    // never a TYPE mint or NON_TYPE clear over an error-typed
+    // hierarchy.
     if (!prefixAccessibleToImporter(
             resolved.file(), resolved.declarationStart(),
             prefixType.file().packageName())) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
-    // The CodeRabbit round-14 R14-1 fold (PLAN-321 §30.1): the
-    // FINAL-superclass gate BEFORE the inherited-member lookup —
-    // a final superclass makes the hierarchy error-typed; the kind
-    // is UNKNOWN (never a TYPE minted over the illegal hierarchy,
-    // never a NON_TYPE clear). The comment-stripped prefix — the
-    // gate's own masking discipline.
+    // R14-1 (PLAN-321 §30.1): a FINAL superclass makes the
+    // hierarchy error-typed — UNKNOWN, never a TYPE mint nor a
+    // NON_TYPE clear.
     if (WildcardBindingUniverse.superclassIsFinal(
             resolved.file(), resolved.declarationStart())) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
@@ -285,12 +207,9 @@ final class WildcardBindingSuppliers {
             WildcardBindingUniverse.typeKind(resolved))) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
-    // The CodeRabbit round-17 R17-3 fold (thread 5011238093, "Apply
-    // the same validation in prefixHierarchyKindResolving"): the
-    // cyclic-pair + sealed-permits consults — the same
-    // supplierEdgeValid predicate the supplier lanes run; an
-    // invalid edge is UNKNOWN, never a TYPE minted nor a NON_TYPE
-    // clear over the error-typed hierarchy.
+    // R17-3 (thread 5011238093): the cyclic-pair + sealed-permits
+    // consults via supplierEdgeValid — an invalid edge is UNKNOWN,
+    // never a mint nor a clear over the error-typed hierarchy.
     if (!WildcardBindingUniverse.supplierEdgeValid(scanner, prefixType,
             resolved, inProgress)) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
@@ -322,16 +241,11 @@ final class WildcardBindingSuppliers {
               prefixType.declaredName(), simpleName, importerPackage)
                   ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
-    // The #351 item-20 / B9 identity read (the resolved superclass's
-    // own header, at its declarationStart).
-    // The round-23 T3 fold (thread 5043574304), the bot's named
-    // site: the ancestor's clause PRESENCE consult is FACTS-FIRST —
-    // any extends OR implements entry retains (an interface
-    // ancestor's extends ride implementsEntries, the kind-paired
-    // representation fact), and a header PARSE error retains too (a
-    // facts arm clearing NON_TYPE over parseErrorsInHeader > 0
-    // would be a NEW fail-open). The textual keyword scan —
-    // escaped-keyword-blind — stays as the facts == null fallback.
+    // B9 identity read (the superclass's own header, at its
+    // declarationStart). Round-23 T3 (thread 5043574304):
+    // FACTS-FIRST presence — any extends OR implements entry or a
+    // header parse error retains; the textual scan is the facts ==
+    // null fallback.
     PermitsAstIndex.TypeFacts superFacts =
         WildcardBindingUniverse.parsedFactsAt(
             resolved.file(), resolved.declarationStart());
@@ -355,16 +269,11 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The member TYPES of the name declared DIRECTLY on one declared
-   * level ({@code typeContaining == declared + "$" + name}), in
-   * declaration order — the callers' count discipline (duplicates
-   * are illegal Java, scanned textually). The CodeRabbit round-9
-   * R9-2 fold (thread 5003807142): the render equality PLUS the
-   * resolved-declaration positional identity — a local class's
-   * {@code $}-ordinal render can string-equal a literal-{@code $}
-   * top-level name and its members are NOT the resolved type's
-   * members (the #349 discipline, mirroring
-   * {@link WildcardBindingUniverse#directMembersOf}).
+   * The member TYPES of the name declared DIRECTLY on one level
+   * ({@code typeContaining == declared + "$" + name}), in
+   * declaration order; duplicates are illegal Java, scanned
+   * textually. R9-2 (thread 5003807142): render equality PLUS the
+   * resolved-declaration positional identity (the #349 discipline).
    */
   static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
       SourceMetadataScannerState.SourceFile file,
@@ -424,12 +333,9 @@ final class WildcardBindingSuppliers {
       SourceMetadataScannerState.SourceFile file,
       int declarationStart,
       String importerPackage) {
-    // The round-11 R11-2 fold (thread 5005389859): IDENTITY
-    // selection — the resolved declarationStart, never the first
-    // render match (a local's `$`-ordinal render string-equals a
-    // literal-`$` type's render; the accessibility verdict must
-    // read the declaration the resolution actually chose — the
-    // #349 discipline).
+    // R11-2 (thread 5005389859): IDENTITY selection — read the
+    // resolved declarationStart, never the first render match
+    // (the #349 discipline).
     SourceMetadataScannerState.TypeInfo level = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
@@ -585,39 +491,20 @@ final class WildcardBindingSuppliers {
       int nameAt) {
     // R10-5: the declaration splits at paren-depth-zero,
     // brace-tracked commas — a declarator name's SEGMENT prefix
-    // must carry no `=`/`(` outside annotation groups (an
-    // assignment inside another declarator's initializer is never
-    // a declarator).
-    // The analysis-chain follow-up on the R-k26 thread (4987756561,
-    // PLAN-320 §9e): every boundary/window below reads
-    // ANNOTATION-MASKED text — the mask is LENGTH-PRESERVING
-    // (each annotation group becomes spaces), so the indices
-    // (staticAt, nameAt) still align. On raw text the boundary
-    // scan (last `;`/`{`/`}` before `static`) stopped INSIDE a
-    // BEFORE-`static` annotation (`public @SuppressWarnings(
-    // {"unused"}) static int Path = 1;` — the argument list's `}`
-    // truncated the modifier window and dropped the `public`,
-    // degrading a javac-clean import to UNPROVABLE — the cell 17c
-    // RED). The `){` walk and the segment checks read the same
-    // mask; only the annotation-containment loop below keeps the
-    // RAW text (it needs the real `@` positions, and its
-    // statementStart comes from the mask — the indices align).
+    // must carry no `=`/`(` outside annotation groups.
+    // R-k26 (thread 4987756561, PLAN-320 §9e): every boundary and
+    // window below reads ANNOTATION-MASKED text — the mask is
+    // LENGTH-PRESERVING, so the indices still align; raw-text
+    // scans stop inside annotations and lose the modifier (the
+    // cell 17c RED).
     String annotationMasked = maskAnnotationGroups(masked);
     int statementStart = Math.max(annotationMasked.lastIndexOf(';', staticAt) + 1,
         Math.max(annotationMasked.lastIndexOf('{', staticAt) + 1,
             annotationMasked.lastIndexOf('}', staticAt) + 1));
-    // The CodeRabbit round-3 fold (#350, PLAN-320 §9d; probe P-k31):
-    // a candidate INSIDE an annotation group's argument list
-    // (`@Flag(value = Path, other = 2) int x;` — the P-k25 comma
-    // terminator passes the name check and the truncated-prefix
-    // strip erases the rejecting `(`) is an imported-constant
-    // REFERENCE, never a declarator — javac errors the import
-    // (cannot find symbol: static Path). The group's extent is
-    // computed on the FULL masked source (the group may extend
-    // PAST nameAt — exactly the reject case; string literals are
-    // space-masked so their parens/@ cannot miscount); a group
-    // ENDING before nameAt leaves the candidate eligible (the
-    // cells 17/17b completed-annotation shapes).
+    // P-k31 (#350 round-3 fold, PLAN-320 §9d): a candidate inside
+    // an annotation group's argument list is a REFERENCE, never a
+    // declarator — a group extending past nameAt rejects; one
+    // ending before it leaves the candidate eligible.
     for (int at = masked.indexOf('@', statementStart);
         at >= 0 && at < nameAt;
         at = masked.indexOf('@', at + 1)) {
@@ -628,16 +515,9 @@ final class WildcardBindingSuppliers {
     int segmentStart =
         depthTrackedSegmentStart(annotationMasked, statementStart, nameAt);
     String segmentPrefix = annotationMasked.substring(segmentStart, nameAt);
-    // REVIEW_320 (the adversarial round, refined at round 3): the
-    // checks read the CANDIDATE'S OWN SEGMENT with its annotation
-    // groups stripped — the whole-statement form rejected legal
-    // shapes (`@SuppressWarnings({"unused"}) String Path;` —
-    // braces inside the annotation's argument list; `static int[]
-    // x = {1}, Path;` — braces inside an EARLIER sibling's array
-    // initializer), while the segment form still rejects the
-    // adversarial shapes: `static class Foo {}` and a `static {}`
-    // initializer carry their braces INSIDE the candidate's own
-    // segment (the depth-tracked comma split never crosses them).
+    // REVIEW_320: the checks read the CANDIDATE'S OWN SEGMENT with
+    // its annotation groups stripped — legal annotated shapes
+    // pass, adversarial brace-carrying shapes reject.
     String stripped = stripAnnotationGroups(segmentPrefix);
     if (stripped.contains("=") || stripped.contains("(")) {
       return false;
@@ -645,46 +525,23 @@ final class WildcardBindingSuppliers {
     if (stripped.indexOf('{') >= 0 || stripped.indexOf('}') >= 0) {
       return false;
     }
-    // The verifier round on the #350 folds: angle brackets are
-    // UNTRACKED by the depth walk (a `<` never opens a tracked
-    // scope), so the P-k25 `,`-terminator let a TYPE-ARGUMENT
-    // occurrence (`static Map<Path, String> m;`) pass as a
-    // declarator — a run-verified false DEFINITE. A field
-    // declarator's own segment prefix never needs `<` or `>`:
-    // generics-typed fields (`static Map<String, int[]> Path;`)
-    // reject fail-closed (lost precision, receipted in PLAN-320
-    // §9b) — the safe direction over the untracked-scope class.
+    // The verifier round on #350: angle brackets are untracked, so
+    // a TYPE-ARGUMENT occurrence could pass as a declarator — a
+    // field declarator's segment prefix never needs `<` or `>`;
+    // generics-typed fields reject fail-closed (PLAN-320 §9b).
     if (stripped.indexOf('<') >= 0 || stripped.indexOf('>') >= 0) {
       return false;
     }
-    // The CodeRabbit round on #350 (P-k24) + the verifier round:
-    // the `static` token and the candidate must share ONE field
-    // declaration — `static class Foo {} public int unused,
-    // Path;` rides Foo's braceless body onto the INSTANCE field's
-    // comma declarator (the candidate's own segment starts after
-    // the comma and is clean). A declaration BODY's `{` (a class
-    // body, an initializer block) never follows `=`, `{`, `,`,
-    // `]`, or `)` — an initializer's braces always do (`= {1}`,
-    // `{{1}}`, `{ {1}, {2} }`, `new int[]{1}`, and the
-    // verifier's anonymous-class shape `= new Object(){...}`;
-    // the `){`-preceded METHOD body is guarded by the segment
-    // clean check's `(` rejection — a method's parameter list
-    // always carries one). The window runs through the
-    // annotation mask (the round-3 strip discipline, now
-    // positional — annotations between `static` and the candidate
-    // are spaces in the mask).
+    // P-k24 + the verifier round: the `static` token and the
+    // candidate must share ONE field declaration — a declaration
+    // BODY's `{` never follows `=`, `{`, `,`, `]`, or `)`, so any
+    // brace from a class body or initializer block rejects here (a
+    // method body is guarded by the segment clean check's `(`
+    // rejection). The window reads through the annotation mask.
     String window = annotationMasked.substring(staticAt, nameAt);
-    // The analysis-chain follow-ups (PLAN-320 §9e, P-k32 + the
-    // positional fold, P-k35): a `){`-preceded brace admits ONLY
-    // in the INITIALIZER context — a depth-zero `=` EARLIER IN THE
-    // WINDOW than that brace (`= new Object(){}`, cell 16e). The
-    // walk is POSITIONAL: the method shape (`static void init() {}
-    // public int unused, Path;`) has no `=` before its body brace
-    // and rejects; the initialized-instance variant
-    // (`... init() {} public int unused = 0, Path;`) cannot rescue
-    // the method brace with the field's LATER `=` — the check runs
-    // AT the brace, never after the whole window (javac errors both
-    // imports — cannot find symbol: static Path).
+    // P-k32/P-k35 (PLAN-320 §9e): a `){`-preceded brace admits
+    // ONLY in the INITIALIZER context — a depth-zero `=` EARLIER
+    // in the window; the check runs AT the brace, positionally.
     boolean sawInitializerEquals = false;
     int parenDepth = 0;
     int braceDepth = 0;
@@ -720,32 +577,16 @@ final class WildcardBindingSuppliers {
       return false;
     }
     // R7-13: the declaration must sit at the TYPE's member level —
-    // a method-body local or a static-initializer local never
-    // qualifies (the brace depth at the declarator equals the
-    // depth just inside the type's body opening).
+    // a method-body or static-initializer local never qualifies.
     if (!isAtMemberLevel(typeFile, declared, masked, nameAt)) {
       return false;
     }
-    // R7-14: the COMPLETE declarator modifier list
-    // (annotation-aware through the previous-delimiter window) —
-    // `static public String Path` reads the same as
-    // `public static String Path`.
-    // The CodeRabbit round on #350 (P-k26) + the analysis-chain
-    // follow-up (4987756561): the modifier window starts at the
-    // DECLARATION boundary found on the annotation mask and runs
-    // to the candidate — `public @SuppressWarnings({"unused"})
-    // static int Path = 1;` on raw text started its window after
-    // the annotation argument's `}` and lost the `public`
-    // (javac imports the field cleanly — lost precision, the cell
-    // 17c RED); on the mask the window is `public  static int `.
-    // The analysis chain on the 97e5f3a5 pass (4991316015): the
-    // window crosses EARLIER declarators' initializer bodies —
-    // an anonymous-class method's `public`/`private` inside
-    // `= new Object() { ... }` is NOT the field's modifier (cell
-    // 18e, probes P-k38/P-k38b: the package-private list errors
-    // the import, the genuinely public one compiles). The window
-    // drops every BRACE BODY (depth-0 text only — the declaration's
-    // own modifiers sit at depth 0).
+    // R7-14: the COMPLETE declarator modifier list — `static
+    // public String Path` reads the same as the reversed order.
+    // P-k26 + threads 4987756561/4991316015: the window starts at
+    // the annotation-mask declaration boundary and drops every
+    // BRACE BODY — an anonymous-class method's modifiers inside an
+    // earlier initializer are NOT the field's (cells 17c/18e).
     String modifiers =
         outsideBraceBodies(annotationMasked, statementStart, nameAt);
     // R21-4: the accessibility modifiers read as TOKENS — a field
@@ -819,20 +660,12 @@ final class WildcardBindingSuppliers {
     int parenDepth = 0;
     int braceDepth = 0;
     int angleDepth = 0;
-    // The R-k27 fold (4991132760, PLAN-320 §9g): a depth-zero `=`
-    // starts EXPRESSION context for the rest of the statement —
-    // every later declarator of the list sits after an earlier
-    // sibling's initializer, where `<` is a COMPARISON operator
-    // (`earlier = 1 < 2, Path;`) unless it opens a genuine type
-    // argument scope (the 9h completion, 4991316023, PLAN-320
-    // §9h): a constructor's — possibly qualified — type name after
-    // `new`, the explicit constructor type arguments
-    // (`new <T, U> Box()`), a method invocation's `.`-preceded
-    // list (`this.<String>map()`), and the method-reference forms
-    // (`Triple<String, Path, String>::new`,
-    // `Triple::<String, Path, String>make`) — the 9g
-    // "method references reject fail-closed" receipt was FALSE for
-    // the mid-list argument (cell 16l's RED) and is retired.
+    // R-k27 (thread 4991132760, PLAN-320 §9g): a depth-zero `=`
+    // starts EXPRESSION context — every later declarator of the
+    // list sits after an earlier sibling's initializer, where `<`
+    // is a COMPARISON unless it opens a genuine type-argument
+    // scope (the §9h completion, thread 4991316023: `new`-preceded,
+    // `.`-preceded, and `::` forms).
     boolean sawDepthZeroEquals = false;
     int segmentStart = statementStart;
     for (int index = statementStart; index < nameAt; index++) {
@@ -852,18 +685,12 @@ final class WildcardBindingSuppliers {
           && current == '<'
           && (angleDepth > 0 || !sawDepthZeroEquals
               || opensTypeArgumentScopeInExpression(masked, index))) {
-        // The analysis-chain follow-up (PLAN-320 §9e, P-k34): at
-        // declarator depth a `<` opens a TYPE-ARGUMENT scope — the
-        // comma inside (`Triple<String, Path, String>`) never
-        // splits, so the `<` lands in the candidate's own segment
-        // prefix and the angle guard rejects it fail-closed. The
-        // R-k27 refinement (PLAN-320 §9g): before the statement's
-        // first depth-zero `=` that is the whole story (the type
-        // position); AFTER it (an earlier sibling's initializer)
-        // only a `new`-preceded or `.`-preceded `<` opens the
-        // scope — every other expression `<` is a comparison
-        // (`1 < 2`, `other < 3`), and the following comma starts
-        // the next declarator's segment. The clamp keeps a stray
+        // P-k34/R-k27 (PLAN-320 §9e/§9g): at declarator depth a
+        // `<` opens a TYPE-ARGUMENT scope (its comma never splits,
+        // so the angle guard rejects fail-closed); after the
+        // statement's first depth-zero `=` only a `new`- or
+        // `.`-preceded `<` opens the scope — every other
+        // expression `<` is a comparison. The clamp keeps a stray
         // `>` from driving the depth negative.
         angleDepth++;
       } else if (parenDepth == 0 && braceDepth == 0
@@ -879,21 +706,12 @@ final class WildcardBindingSuppliers {
 
   /**
    * True when the `&lt;` at {@code at} — inside an initializer
-   * expression — opens a genuine TYPE-ARGUMENT scope. The opener
-   * forms (the 9h completion, 4991316023, PLAN-320 §9h): the token
-   * immediately before it is `.` (an explicit-type-argument method
-   * invocation, `Collections.&lt;String&gt;emptyList()`); it directly
-   * follows the `new` keyword (the explicit constructor type
-   * arguments, `new &lt;String, Path, String&gt; Box()`, JLS 15.9) or
-   * follows a — possibly qualified — type name that follows `new`
-   * (a generic class instance creation,
-   * `new java.util.HashMap&lt;String, Integer&gt;()`); it directly
-   * follows a method reference's `::`
-   * (`Triple::&lt;String, Path, String&gt;make`); or its matching
-   * paren-shielded, angle-depth-tracked `&gt;` is followed by `::`
-   * (the parameterized constructor reference,
-   * `Triple&lt;String, Path, String&gt;::new`, JLS 15.13). Every other
-   * expression-context `&lt;` is a comparison operator.
+   * expression — opens a genuine TYPE-ARGUMENT scope (the §9h
+   * completion, thread 4991316023): preceded by `.` or a method
+   * reference's `::`; following `new` (JLS 15.9, possibly
+   * qualified); or its matching `&gt;` is followed by `::` (JLS
+   * 15.13). Every other expression-context `&lt;` is a comparison
+   * operator.
    */
   private static boolean opensTypeArgumentScopeInExpression(
       String masked, int at) {
@@ -1140,12 +958,10 @@ final class WildcardBindingSuppliers {
       }
       close++;
     }
-    // The fresh-eyes round on the 9f fold: an UNTERMINATED group
-    // (`@Foo(` to EOF — reachable from an unterminated paren in a
-    // comment, which the literal mask does not erase) must not
-    // report past the source: clamped, the group blanks to EOF and
-    // every position stays aligned (fail-closed — the candidate
-    // degrades to UNPROVABLE, the same direction as the strip).
+    // Fresh-eyes round on the 9f fold: an UNTERMINATED group (`@Foo(`
+    // to EOF) is clamped — the group blanks to EOF and every
+    // position stays aligned (fail-closed, the candidate degrades
+    // to UNPROVABLE).
     return Math.min(close + 1, prefix.length());
   }
 
@@ -1165,20 +981,11 @@ final class WildcardBindingSuppliers {
         && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    // The CodeRabbit round on #350 (P-k25) + the verifier round:
-    // trailing dimensions tolerate whitespace INSIDE the pair
-    // (`Path [ ]`), and a COMMA ends a declarator (`static int
-    // Path, other;` — the earlier declarator is still a field).
-    // The segment checks guard the qualifiers: an initializer's
-    // argument carries `=`/`(` in its segment, a TYPE-ARGUMENT
-    // occurrence carries `<`/`>`, and an annotation-argument
-    // occurrence is rejected by the containment check before the
-    // strip — none reaches the modifier read.
-    // The dimension walk (the analysis-chain follow-up, PLAN-320
-    // §9e, P-k33): JLS 8.3 permits ANNOTATED dimensions
-    // (`Path @Dim []`, `Path @A @B [ ]`) — the shared helper skips
-    // whitespace and annotation GROUPS before each `[` pair (the
-    // AGENTS PMD-placement extraction, behavior identical).
+    // P-k25 + the verifier round: trailing dimensions tolerate
+    // whitespace inside the pair; a COMMA ends a declarator. The
+    // segment checks guard the qualifiers. P-k33 (PLAN-320 §9e):
+    // JLS 8.3 permits ANNOTATED dimensions — the shared helper
+    // skips whitespace and annotation GROUPS before each `[` pair.
     after = endOfDimensionRun(masked, after);
     if (after >= masked.length()
         || (masked.charAt(after) != '='
@@ -1248,24 +1055,15 @@ final class WildcardBindingSuppliers {
   // ------------------------------------------------------------------
 
   /**
-   * The {@code import static P.*;} supplier reasons for one simple
-   * name — one {@code static_on_demand_supplier:<P>} per prefix
-   * whose base type supplies (or may supply) the name as a TYPE:
-   * a direct member type that is importable and static-eligible,
-   * or a single-level inherited member type inherited into the
-   * prefix's package AND importable by the importer (both
-   * directions, R3-3); a declared member type that FAILS either
-   * discipline supplies NOTHING and the inherited consult never
-   * runs (JLS 8.5 hiding is access-independent and determinate —
-   * the on-demand form errors nowhere, the inaccessible member
-   * supplies nothing); an unresolvable prefix (binary-only,
-   * missing) or an unenumerable hierarchy is a supplier-UNKNOWN ⇒
-   * the reason (fail-closed; the binary
-   * tri-state consults landed at T-6, #321); FIELDS and METHOD
-   * members never supply type names
-   * (P-k1b/P-k1c). The consult runs ONLY at the ladder's
+   * The {@code import static P.*;} supplier reasons: one
+   * {@code static_on_demand_supplier:<P>} per prefix supplying (or
+   * possibly supplying) the name as a TYPE — direct or
+   * single-level inherited, both disciplines required; a failing
+   * declared member cuts the chain (JLS 8.5); fields and methods
+   * never supply; unresolvable or unenumerable prefixes are
+   * supplier-UNKNOWN (fail-closed). Consulted ONLY at the
    * abstention guard — a definite exit outranks an on-demand
-   * supplier by JLS 6.4.1 (P-k13) and can never see these reasons.
+   * supplier (JLS 6.4.1, P-k13).
    */
   static List<String> staticOnDemandSupplierReasons(
       SourceMetadataScanner scanner,
@@ -1275,14 +1073,10 @@ final class WildcardBindingSuppliers {
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
-        // REVIEW_320 (the adversarial round): every quantifier
-        // POSSESSIVE — the non-possessive dotted chain overflows
-        // the regex stack on deep-dotted rejected shapes
-        // (probe-verified: N=1000 unterminated / N=2000 terminated
-        // segments at a 1 MB stack; the TextLayer06 REVIEW_300_01
-        // precedent); the possessive failure is linear and the
-        // whitespace-tolerant boundary shapes (cell 31d) still
-        // match.
+        // REVIEW_320: every quantifier POSSESSIVE — the
+        // non-possessive dotted chain overflows the regex stack on
+        // deep-dotted rejected shapes; the possessive failure is
+        // linear and the whitespace-tolerant boundaries still match.
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "(?<![\\p{javaJavaIdentifierPart}])static(?![\\p{javaJavaIdentifierPart}])\\s+"
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
@@ -1298,32 +1092,14 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The {@code import P.N.*;} TYPE-ON-DEMAND supplier reasons (T-6,
-   * #321 — JLS 7.5.2, PLAN-321 §2.3): one
-   * {@code on_demand_type_supplier:<P.N>} per prefix whose base type
-   * supplies (or may supply) the name as a type — the SAME
-   * machinery as the static arm ({@code onDemandSupplierPresent}
-   * with the {@code staticRequired} flag FALSE: 7.5.2 imports member
-   * types regardless of staticness; {@code staticEligible} is
-   * 7.5.3/7.5.4's static-only requirement), keeping the
-   * accessibility gate and the determinate declared-member cut
-   * (JLS 8.5). The prefix list is the SHARED
-   * {@link WildcardBindingResolution#onDemandImportedPackages}
-   * view (the fresh-eyes MINOR-1 fold: one grammar, one
-   * consumer-side filter — the duplicated regex removed). The
-   * ONE-SEGMENT form is the package consult's own ONLY when it
-   * resolves nowhere; since the round-13 R13-2 fold a
-   * one-segment prefix resolving as a (blank-package) type
-   * retains the on_demand_type_supplier reason (the import line
-   * is javac-invalid — the same-package one-segment shape is the
-   * registered #264 residual). Dotted prefixes have at least one
-   * dot before the {@code .*} tail. A prefix that resolves to no declared type
-   * AND no binary classfile is a package (or missing) — the
-   * package consult owns it and NO type-supplier reason collects
-   * (javac's own on-demand semantics; the M7 receipt, PLAN-321
-   * §6); a BINARY-ONLY prefix is the unenumerable
-   * supplier-UNKNOWN (the reason rides — R10-7). Consulted ONLY
-   * at the abstention guard.
+   * The {@code import P.N.*;} type-on-demand supplier reasons (JLS
+   * 7.5.2, PLAN-321 §2.3): the static arm's machinery
+   * ({@code onDemandSupplierPresent}, {@code staticRequired} FALSE)
+   * over the SHARED {@link WildcardBindingResolution#onDemandImportedPackages}
+   * view. One-segment prefixes are the package consult's only when
+   * they resolve nowhere (R13-2); a declared-duplicate prefix is
+   * its own supplier; a binary-only prefix is supplier-UNKNOWN
+   * (R10-7). Consulted ONLY at the abstention guard.
    */
   static List<String> typeOnDemandSupplierReasons(
       SourceMetadataScanner scanner,
@@ -1332,19 +1108,11 @@ final class WildcardBindingSuppliers {
     List<String> reasons = new ArrayList<>();
     for (String prefix
         : WildcardBindingResolution.onDemandImportedPackages(file)) {
-      // The CodeRabbit round-13 R13-2 fold (thread 5009206408,
-      // PLAN-321 §29.2/§29.5): a ONE-SEGMENT prefix is the
-      // package consult's ONLY when it resolves NOWHERE — a
-      // one-segment spelling that RESOLVES as a type can only be
-      // a BLANK-PACKAGE declaration (a packaged type renders
-      // p.a, never a; a literal-$ name does not match either),
-      // and `import a.*;` naming it is INVALID (javac: "package a
-      // does not exist" — the on-demand oracle, §29.5): the CU is
-      // error-typed and the UNCONDITIONAL reason rides (every row
-      // abstains, member or not). The SAME-PACKAGE one-segment
-      // import (import a.*; in package p where p.a is a
-      // same-package type — legal Java) is the REGISTERED #264
-      // residual (both consults miss the dotted form a).
+      // R13-2 (thread 5009206408, PLAN-321 §29.2/§29.5): a
+      // one-segment prefix resolving as a type is a blank-package
+      // declaration — the import is javac-invalid, so the reason
+      // rides unconditionally; the same-package shape is the
+      // registered #264 residual.
       if (prefix.indexOf('.') < 0) {
         WildcardBindingUniverse.TypeResolution oneSegment =
             WildcardBindingUniverse.resolveDottedResolution(scanner, prefix);
@@ -1354,23 +1122,14 @@ final class WildcardBindingSuppliers {
         continue;
       }
       // A DOTTED prefix is grammatically ambiguous between a
-      // package reading (`import a.b.*;`) and a type prefix
-      // (`import a.b.Outer.*;`) — javac resolves the prefix itself.
-      // A DECLARED type prefix consults the member machinery. A
-      // prefix that resolves NOWHERE in the declared universe and
-      // has no binary classfile is a package (or missing) — the
-      // PACKAGE consult owns it, no type-supplier reason here. A
-      // DECLARED DUPLICATE prefix (two files declaring the same
-      // dotted type) is the ambiguity's own supplier — the
-      // count-exposing consult abstains BEFORE the binary probe
-      // (the CodeRabbit round-1 R1-1 fold: the conflating null of
-      // the two-valued wrapper let a canonical wildcard site lose
-      // the ambiguity signal). A BINARY-ONLY prefix is the
-      // unenumerable supplier-UNKNOWN — probed at EVERY $-join
-      // split (the R1-2 fold: a nested binary prefix
-      // `p/Outer$Holder.class` is invisible to the dotted-path
-      // probe `p/Outer/Holder.class`; splits s=0..n-1, the
-      // whole-prefix-as-type reading included; bounded at n
+      // package and a type-prefix reading; javac resolves the
+      // prefix itself. A DECLARED type prefix consults the member
+      // machinery; a prefix resolving NOWHERE with no binary
+      // classfile is the package consult's (no reason here); a
+      // DECLARED DUPLICATE prefix is the ambiguity's own supplier
+      // (the count-exposing consult abstains BEFORE the binary
+      // probe, R1-1); a BINARY-ONLY prefix is supplier-UNKNOWN,
+      // probed at EVERY $-join split s=0..n-1 (R1-2, bounded at n
       // probes).
       WildcardBindingUniverse.TypeResolution prefixResolution =
           WildcardBindingUniverse.resolveDottedResolution(scanner, prefix);
@@ -1400,15 +1159,10 @@ final class WildcardBindingSuppliers {
 
   /**
    * The classfile spellings of the TYPE readings of one dotted
-   * prefix (the CodeRabbit round-1 R1-2 fold): split s means
-   * segments[0..s-1] are the package and segments[s..n-1] the
-   * top-level type with its nested members (`$`-joined — binary
-   * names join nesting with `$`); s=0 is the
-   * whole-prefix-as-type reading (`a$b$c.class` for prefix
-   * `a.b.c`). No split-inside-a-segment readings exist for DOTTED
-   * spellings (a `$`-literal package renders `a$b`, never `a.b`).
-   * Bounded at n probes; literal `$` characters inside segments
-   * are preserved verbatim (the P18 discipline).
+   * prefix (R1-2): split s means segments[0..s-1] are the package,
+   * segments[s..n-1] the top-level type with its nested members
+   * (`$`-joined); s=0 is the whole-prefix-as-type reading. Bounded
+   * at n probes; literal `$` characters are preserved (P18).
    */
   static List<String> typePrefixClassfiles(String prefix) {
     String[] segments = prefix.split("\\.", -1);
@@ -1470,41 +1224,16 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The {@code import p.*;} PACKAGE-ON-DEMAND supplier reasons (T-6,
-   * #321 — JLS 7.5.2's on-demand package form, PLAN-321 §2.3): one
-   * {@code on_demand_package_supplier:<p>} per package supplying (or
-   * possibly supplying) the simple name — a DECLARED top-level type
-   * (the count-exposing {@link WildcardBindingUniverse
-   * .resolveDottedResolution}; duplicates in the package are the
-   * ambiguity's own supplier; since the round-6 R6-3 fold
-   * (PLAN-321 §22.3) the shared consult also abstains on
-   * duplicate TYPE-BEARING PROPER PREFIXES — the supplier
-   * semantics widen fail-closed through the helper: more
-   * abstention, never more trust), a BINARY classfile
-   * (present-but-unenumerable is still a supplier — javac would bind
-   * it ambiguously against the canonical wildcard), or an UNREADABLE
-   * probe (R10-7 — abstain, never prove; an unreadable entry can
-   * never prove the canonical identity). The IDENTITY-BASED canonical
-   * exclusion (the M3/N2 folds): a supplier collects NO reason only
-   * when what it supplies IS the one binding the wildcard would make
-   * AND no OTHER supplier exists — a declared hit whose probed
-   * dotted spelling is a canonical FQN (the declaration's own dotted
-   * form), a binary hit at the canonical's OWN classfile spelling
-   * (the rung-5 P16 mirror; the spelling derived through the
-   * `$`-form discipline — a no-op for the registry's top-level
-   * canonicals — read PER SPELLING since the round-5 fold, thread
-   * 4995195870: a supplier found only at a NESTED {@code $}-join
-   * spelling, the canonical classfile itself absent, is a
-   * competitor, never the canonical identity), and the SOLE
-   * supplier: the jakarta+javax parity
-   * pair both supplying is javac ambiguity and BOTH reason, while a
-   * jar-supplied canonical never reasons against itself (the
-   * flagship production shape keeps rung 8 reachable). The probe
-   * path is supplier-relative ({@code p/Path.class}, a literal
-   * {@code $} preserved verbatim — {@code a$b/Path.class}; a blank
-   * package yields the bare {@code Name.class}) — NEVER the
-   * occurrence-relative rung-5 derivation. Consulted ONLY at the
-   * abstention guard.
+   * The {@code import p.*;} package-on-demand supplier reasons (JLS
+   * 7.5.2, PLAN-321 §2.3): one {@code on_demand_package_supplier:<p>}
+   * per package supplying (or possibly supplying) the name — a
+   * declared accessible top-level type (duplicates are the
+   * ambiguity's own supplier), a binary classfile, or an
+   * UNREADABLE probe (R10-7, abstain). The M3/N2 identity
+   * exclusion (per-spelling, thread 4995195870): no reason only
+   * when the supplier IS the canonical binding AND no other
+   * supplier exists. Probes are supplier-relative, never the
+   * rung-5 derivation. Consulted ONLY at the abstention guard.
    */
   static List<String> packageOnDemandSupplierReasons(
       SourceMetadataScanner scanner,
@@ -1541,15 +1270,10 @@ final class WildcardBindingSuppliers {
       }
       if (declared.resolved() != null) {
         // Only a TOP-LEVEL declaration of the package is supplied
-        // by the on-demand import (a member of a same-named class
-        // renders the same dotted form but is not package content —
-        // the `$`-form render discriminates). The ACCESSIBILITY
-        // gate (the CodeRabbit round-1 R1-3 fold): javac imports
-        // only ACCESSIBLE types through the on-demand form (probe
-        // P-r1c: a package-private other.Path beside `import
-        // other.*` never enters the site — the wildcard binds the
-        // canonical); an inaccessible declaration supplies
-        // NOTHING.
+        // (a member of a same-named class renders the same dotted
+        // form but is not package content). R1-3: javac imports
+        // only ACCESSIBLE types through the on-demand form — an
+        // inaccessible declaration supplies NOTHING (probe P-r1c).
         boolean topLevel =
             declared.resolved().declaredName().equals(spelling);
         boolean accessible = topLevel && prefixAccessibleToImporter(
@@ -1564,11 +1288,8 @@ final class WildcardBindingSuppliers {
         continue;
       }
       // No declared supplier: the binary tri-state, supplier-
-      // relative — probed at EVERY reading (the R1-2 sibling sweep:
-      // the package reading `p/Path.class` PLUS the type-prefix
-      // readings `p/Outer$Path.class` — a binary type spelled by a
-      // suffix of the dotted prefix may supply the name as a
-      // member; bounded at n+1 probes).
+      // relative — probed at EVERY reading (R1-2, bounded at n+1
+      // probes).
       BinaryProbes probes = probeClassfiles(scanner,
           memberClassfiles(importedPackage, simpleName));
       // The round-15 OCR fold (#4): the probed-spelling list is
@@ -1578,20 +1299,11 @@ final class WildcardBindingSuppliers {
           new java.util.HashSet<>(
               memberClassfiles(importedPackage, simpleName));
       if (probes.found() || probes.unreadable()) {
-        // R10-7 (the R1-4 fold): an unreadable entry can NEVER
-        // prove the canonical identity — the found-flag and the
-        // unreadable-flag are carried SEPARATELY, and the identity
-        // exclusion applies only when found AND readable (the
-        // erased-unreadable contract the bot flagged: a FOUND on
-        // one entry must not make an UNREADABLE on another
-        // vanish). The round-5 F-cr5-4 fold (thread 4995195870):
-        // the identity reads the CANONICAL SPELLING'S OWN state —
-        // per-spelling, never the aggregate (a supplier found
-        // only at a NESTED $-join spelling, the canonical
-        // classfile itself absent, is a competitor, never the
-        // canonical); the aggregate UNREADABLE block is RETAINED
-        // (an unreadable probe on any entry — a possibly-present
-        // competing nested reading — can never prove the identity).
+        // R10-7 (the R1-4 fold): found and unreadable flags carry
+        // SEPARATELY — an unreadable entry can never prove the
+        // canonical identity. F-cr5-4 (thread 4995195870): the
+        // identity reads the CANONICAL SPELLING'S OWN state, never
+        // the aggregate; the aggregate UNREADABLE block is retained.
         boolean canonical = canonicalFqns.stream().anyMatch(fqn -> {
           String canonicalSpelling = classfileSpellingOf(fqn);
           return probedSpellings.contains(canonicalSpelling)
@@ -1618,21 +1330,13 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The merged binary probe outcome for a set of relative
-   * classfile spellings over every declared binary input: the
-   * FOUND flag (any spelling found anywhere — the supplier
-   * existence question) carried SEPARATELY from the UNREADABLE
-   * flag (any entry unreadable — R10-7: an unreadable entry can
-   * never prove the canonical identity; the CodeRabbit round-1
-   * R1-4 fold: a FOUND must not erase an UNREADABLE probed on
-   * another entry). The round-5 F-cr5-4 fold (thread 4995195870,
-   * PLAN-321 §21.4): the state is ALSO tracked PER SPELLING —
-   * {@code spellingFound(relative)} is any-medium FOUND for that
-   * one spelling, {@code spellingUnreadable(relative)} any-medium
-   * UNREADABLE for it — so the canonical-supplier exclusion can
-   * read the CANONICAL SPELLING'S OWN state, never the aggregate
-   * (a supplier found only at a nested {@code $}-join spelling is
-   * a competitor, never the canonical identity).
+   * The merged binary probe outcome for a set of classfile
+   * spellings: FOUND (any spelling found anywhere) carried
+   * SEPARATELY from UNREADABLE (any entry unreadable — R10-7/R1-4:
+   * a FOUND must not erase an UNREADABLE probed on another entry),
+   * plus the PER-SPELLING state (F-cr5-4, thread 4995195870) so
+   * the canonical exclusion reads the CANONICAL SPELLING'S OWN
+   * state, never the aggregate.
    */
   record BinaryProbes(boolean found, boolean unreadable,
       java.util.Map<String, Boolean> spellingFound,
@@ -1685,15 +1389,12 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The canonical FQN's own classfile spelling (the R3-5 fold): the
-   * dotted FQN's segments join with slashes — the TOP-LEVEL reading,
-   * exact for the top-level canonicals the registry actually
-   * carries. A NESTED canonical's classfile (`p/Outer$Path.class`)
-   * is NOT derivable from its dotted FQN without resolution — that
-   * shape over-abstains (the reason rides instead of the
-   * exclusion), the safe direction; the residual is RECEIPTED in
-   * PLAN-321 §6 (the nested-canonical classfile-spelling
-   * residual, added at the implementation-review fold).
+   * The canonical FQN's own classfile spelling (R3-5): dotted
+   * segments join with slashes — the TOP-LEVEL reading, exact for
+   * the registry's top-level canonicals. A NESTED canonical's
+   * classfile is not derivable without resolution, so that shape
+   * over-abstains (the safe direction; residual receipted in
+   * PLAN-321 §6).
    */
   private static String classfileSpellingOf(String canonicalFqn) {
     return canonicalFqn.replace('.', '/') + ".class";
@@ -1728,24 +1429,17 @@ final class WildcardBindingSuppliers {
   /**
    * True when the on-demand base type supplies (or may supply) the
    * name; {@code staticRequired} selects the 7.5.3/7.5.4 static
-   * gate (the static arm) or the 7.5.2 static-free twin (the
-   * type-on-demand arm — behavior identical to the static arm
-   * except {@code staticEligible} is not applied). Package-private
-   * (T-6, #321): the qualified head ladder's (b') stage consults
-   * it for the STATIC-ON-DEMAND head suppliers — a
-   * visibility-only widening, the placement documented per AGENTS.
+   * gate (static arm) or the 7.5.2 static-free twin (type-on-demand
+   * arm). Package-private (T-6, #321): the qualified head ladder's
+   * (b') stage consults it.
    *
-   * <p>The recursion guard ({@code inProgress}, the CodeRabbit
-   * round-1 R1-6 fold): the inherited consult's
+   * <p>Recursion guard (R1-6): the inherited consult's
    * {@code fullUniverseTypeFile} call must receive the CALLER'S
-   * guard set VERBATIM — the entry-gate callers pass {@code null}
-   * (one persistent set per entry via the null-normalization) and
-   * the qualified ladder passes its live set; minting a fresh set
-   * here would make the cyclic shape
-   * ({@code p.Holder} importing {@code static p.Holder.*} and
-   * extending {@code other.Base}) recurse to StackOverflowError —
-   * the (b') stage is what made that cycle reachable (the
-   * pre-T-6 interim abstained at the dot-check). The round-17 fold adds a SECOND consumer of the same set: the directMemberEdgeValid superclass resolution on the direct-member path — the null-normalized set threads BOTH consults, keeping the single-set guard contract.
+   * guard set VERBATIM (entry gates pass {@code null} — one
+   * persistent set per entry; the ladder passes its live set);
+   * minting a fresh set here would recurse to StackOverflowError
+   * on the cyclic shape. The round-17 fold threads the SAME set
+   * through directMemberEdgeValid too.
    */
   static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
@@ -1760,23 +1454,14 @@ final class WildcardBindingSuppliers {
       return true;
     }
     String importerPackage = file.packageName();
-    // The round-18 R18-6 fold (thread 5020312307): a resolved prefix
-    // whose file lives in the UNNAMED package — a DOTTED import
-    // prefix (import Outer.Inner.*) or any on-demand import of an
-    // unnamed-package type is javac-INVALID (JLS 7.5.1/7.5.3: the
-    // outermost declaring type must belong to a named package);
-    // the supplier consult retains (supplier-UNKNOWN), never a
-    // PROVEN over the invalid import line. Checked BEFORE either
-    // member branch (both the type-on-demand and static-on-demand
-    // callers); a member-free prefix in a NAMED package keeps its
-    // clear eligibility.
+    // R18-6 (thread 5020312307): a resolved prefix in the UNNAMED
+    // package makes the import javac-INVALID (JLS 7.5.1/7.5.3) —
+    // the consult retains (supplier-UNKNOWN), never a PROVEN over
+    // the invalid import line.
     if (prefixType.file().packageName().isBlank()) {
       return true;
     }
-    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
-    // the NAMED TYPE itself to be accessible — a package-private
-    // holder cross-package errors the import line. The on-demand
-    // consult treats the inaccessible prefix as a supplier-UNKNOWN
+    // P-k22: an inaccessible named prefix is a supplier-UNKNOWN
     // (the reason rides — the fail-closed observable is identical
     // to the confirmed-supplier one at this tier).
     if (!prefixAccessibleToImporter(
@@ -1788,15 +1473,11 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             prefixType.declarationStart(), simpleName);
     if (!memberTypes.isEmpty()) {
-      // The CodeRabbit round-17 R17-2/3/4 fold (threads 5011238089/
-      // 5011238093/5011238098, PLAN-321 §33.2-33.4): the
-      // immediate-edge validation runs BEFORE the direct-member
-      // clear — an error-typed hierarchy edge (final, cyclic,
-      // kind-incompatible, unpermitted-sealed, non-sealed-over-
-      // ordinary) RETAINS the supplier (the reason rides), never a
-      // PROVEN over the illegal hierarchy; the A6 exemption keeps
-      // the binary-superclass clear. Private-member hiding over a
-      // VALID edge is unchanged (the control cell).
+      // R17-2/3/4 (PLAN-321 §33.2-33.4): immediate-edge validation
+      // runs BEFORE the direct-member clear — an error-typed edge
+      // RETAINS the supplier, never a PROVEN over the illegal
+      // hierarchy; the A6 exemption keeps the binary-superclass
+      // clear.
       if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
         return true;
       }
@@ -1812,25 +1493,16 @@ final class WildcardBindingSuppliers {
     }
     // No direct member type: the single-level inherited consult,
     // both directions; fields never supply type names.
-    // The #351 item-20 / B9 identity read: the resolved prefix's
-    // declarationStart is in hand — never re-resolve the header by
-    // name render (a literal-$ collision picks the wrong
-    // declaration).
-    // The round-23 T3 fold (thread 5043574304), the supplier arm's
-    // copy of prefixHierarchyKindResolving's facts-first clause
-    // read — a legal escaped {@code \u0065xtends} spelling reads
-    // clause-lessly to the textual scan and fell to the
-    // member-free flat clear; the textual read stays as the
-    // facts == null fallback.
+    // B9 identity read: never re-resolve the header by name render.
+    // Round-23 T3 (thread 5043574304): the clause read is
+    // FACTS-FIRST — an escaped \u0065xtends spelling reads
+    // clause-less to the textual scan; the textual read stays as
+    // the facts == null fallback.
     ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
     if (!clause.hasExtends()) {
-      // The round-17 A3(ii)/R17-4 fold (thread 5011238098), as
-      // amended by the round-18 R18-2 reviews: a non-sealed
-      // declaration with NO extends clause fails closed; the
-      // implements-only shape is CONSULTABLE on the direct arm
-      // now (the sealed-superinterface admission), and the
-      // INHERITED arm's implements retention stays fail-closed —
-      // the receipted asymmetry (PLAN-321 §34.9).
+      // R17-4 as amended by R18-2 (thread 5011238098): non-sealed
+      // with no extends fails closed; the direct-vs-inherited
+      // implements asymmetry is receipted (PLAN-321 §34.9).
       return clause.implementsClause()
           || WildcardBindingUniverse.declaresNonSealed(
               prefixType.file(), prefixType.declarationStart());
@@ -1848,15 +1520,10 @@ final class WildcardBindingSuppliers {
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
-    // The CodeRabbit round-17 R17-2/3/4 fold (PLAN-321 §33.2-33.4):
-    // the inherited arm runs the SAME shared immediate-edge gates
-    // as the direct-member path — the R15-3 accessibility (wired
-    // against the PREFIX's package, never the importer's — the
-    // amendment-1 discipline), the R14-1 final gate, the R15-4
-    // SYMMETRIC kind pairing, and the round-17 cyclic-pair +
-    // sealed-permits consults — all consolidated in
-    // inheritedEdgeGatesValid; a failed gate RETAINS the supplier,
-    // never a PROVEN over the error-typed hierarchy.
+    // R17-2/3/4 (PLAN-321 §33.2-33.4): the inherited arm runs the
+    // SAME shared immediate-edge gates (R15-3 accessibility against
+    // the PREFIX's package, R14-1 final, R15-4 kind pairing, the
+    // cyclic/sealed consults) — a failed gate RETAINS the supplier.
     if (!inheritedEdgeGatesValid(scanner, prefixType, resolved,
         inProgress)) {
       return true;
@@ -1865,15 +1532,10 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             resolved.declarationStart(), simpleName);
     if (inheritedTypes.isEmpty()) {
-      // The #351 item-20 / B9 identity read (the resolved
-      // superclass's own header, at its declarationStart).
-      // The round-23 T3 fold (thread 5043574304): the sibling
-      // ancestor-header presence check the plan review caught —
-      // FACTS-FIRST presence semantics (any extends OR implements
-      // entry, either kind's representation, retains; a header
-      // parse error retains), the textual keyword scan stays as
-      // the facts == null fallback (the escaped-keyword blindness
-      // receipted at the kind-lane site above).
+      // B9 identity read (the superclass's own header). Round-23
+      // T3 (thread 5043574304): FACTS-FIRST presence — any extends
+      // OR implements entry or a header parse error retains; the
+      // textual scan is the facts == null fallback.
       PermitsAstIndex.TypeFacts superFacts =
           WildcardBindingUniverse.parsedFactsAt(
               resolved.file(), resolved.declarationStart());
@@ -1916,22 +1578,14 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The REFACTOR_cr17_01 extraction: the parsed extends clause of one
-   * resolved prefix's masked header — the identical
-   * header-parse preamble (the #351 item-20 / B9 identity read: the
-   * resolved prefix's declarationStart is in hand, never a
-   * name-render re-resolution) that {@code directMemberEdgeValid},
-   * {@code onDemandSupplierPresent}, and
-   * {@code prefixHierarchyKindResolving} each carried inline.
-   * BEHAVIOR-IDENTICAL restructuring under the green suite; the
-   * verdict mapping stays at each caller.
-   *
-   * <p>Shapes: {@code hasExtends} false — no extends keyword in the
-   * header (the implements clause still reported);
-   * {@code parseable} false — an unparseable (empty or bad) clause
-   * slice, never a fabricated "no hierarchy" clear (the T-4 uniform
-   * empty-slice rule); {@code names} — the clause's type names
-   * (empty when unparseable).
+   * The parsed extends clause of one resolved prefix's masked
+   * header (the REFACTOR_cr17_01 extraction; the #351 item-20 / B9
+   * identity read — the declarationStart is in hand, never a
+   * name-render re-resolution). Shapes: {@code hasExtends} false —
+   * no extends keyword in the header; {@code parseable} false — an
+   * unparseable (empty or bad) slice, never a fabricated "no
+   * hierarchy" clear (the T-4 empty-slice rule); {@code names} —
+   * the clause's type names (empty when unparseable).
    */
   private record ExtendsClauseParse(
       boolean hasExtends,
@@ -1950,25 +1604,16 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The round-23 T3 fold (thread 5043574304): the FACTS-FIRST clause
-   * read the inherited-member consults consume —
-   * {@code parsedFactsAt} + the header-error retention + the
-   * kind-paired entries ({@link #factsExtendsClause}, the
-   * singleExtendsName / hierarchyEdgesValid discipline). A legal
-   * escaped {@code \u0065xtends} spelling (JLS 3.3 folds before
-   * lexing, {@code parseErrorsInHeader == 0}) reaches the clause
-   * here where the textual keyword scan read it clause-less.
+   * The FACTS-FIRST clause read the inherited-member consults
+   * consume (round-23 T3, thread 5043574304): {@code parsedFactsAt}
+   * + the header-error retention + the kind-paired entries. A
+   * legal escaped {@code \u0065xtends} spelling (JLS 3.3 folds
+   * before lexing, {@code parseErrorsInHeader == 0}) reaches the
+   * clause here where the textual keyword scan read it clause-less;
    * {@code parseErrorsInHeader > 0} maps to the UNPARSEABLE clause
-   * ({@code hasExtends} + {@code !parseable}): both callers
-   * ({@code prefixHierarchyKindResolving},
-   * {@code onDemandSupplierPresent}'s inherited arm) route it to
-   * UNKNOWN/retain BEFORE any implements read — never a NON_TYPE
-   * clear or a member-free flat clear over the error-typed header
-   * (the r23t3-header-error-retains cell; a facts arm clearing over
-   * a parse-error header would be a NEW fail-open, the thread's own
-   * warning). The textual read stays as the facts == null fallback
-   * (the R3 discipline — unparseable units already retain through
-   * their own gates).
+   * so both callers retain BEFORE any implements read — never a
+   * clear over the error-typed header. The textual read stays as
+   * the facts == null fallback (the R3 discipline).
    */
   static ExtendsClauseParse clauseOfFactsOrTextual(
       WildcardBindingUniverse.ResolvedType prefixType) {
@@ -1993,15 +1638,11 @@ final class WildcardBindingSuppliers {
    */
   static String singleExtendsName(
       WildcardBindingUniverse.ResolvedType prefixType) {
-    // The recall pass's facts-first arm (the SIXTH textual reader the
-    // E2 fold introduced — the exact hazard class hierarchyEdgesValid
-    // documents: an escaped \u0065xtends spelling folds before
-    // lexing with parseErrorsInHeader == 0 and reads as a
-    // clause-less prefix textually, sending the inherited-head
-    // resolution to the package-reading consult, which can mint the
-    // unrelated-package false HIT the Q17bz cell was filed against).
-    // The kind-paired facts read (an interface's extends ride
-    // implementsEntries), matching factsExtendsClause's discipline.
+    // The facts-first arm (the escaped \u0065xtends hazard class —
+    // an escaped spelling folds before lexing and reads
+    // clause-less textually): the kind-paired facts read (an
+    // interface's extends ride implementsEntries), matching
+    // factsExtendsClause's discipline.
     PermitsAstIndex.TypeFacts facts =
         WildcardBindingUniverse.parsedFactsAt(
             prefixType.file(), prefixType.declarationStart());
@@ -2072,19 +1713,13 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The DIRECT-MEMBER path's hierarchy validation (the historical
-   * round-17/18 folds it accumulated are superseded): since the
-   * round-19 §35 rewrite this is a one-line delegation to the ONE
+   * The DIRECT-MEMBER path's hierarchy validation: since the
+   * round-19 §35 rewrite, a one-line delegation to the ONE
    * admission predicate {@link #hierarchyEdgesValid} — the extends
-   * half and the implements half compose there for CLASS prefixes
-    * (the matrix's COMPOSITION rule, the @interface/record/enum
-    * rejects, the A6 exemption, the per-name interface validation,
-    * and the R17-4 fallback precondition); for INTERFACE prefixes
-    * the extends half owns the whole admission and the implements
-    * half is vacuous (the OCR pass-3 fold). Both callers (the supplier
-   * lanes and the T-5 kind gate) inherit. The round-17/18
-   * decision-order prose this javadoc once carried lives in the
-   * predicate's own javadoc (the F3 fold — stale claims removed).
+   * and implements halves compose there for CLASS prefixes; for
+   * INTERFACE prefixes the extends half owns the whole admission
+   * and the implements half is vacuous. Both callers (the supplier
+   * lanes and the T-5 kind gate) inherit.
    */
   private static boolean directMemberEdgeValid(
       SourceMetadataScanner scanner,
@@ -2094,55 +1729,28 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The round-19 matrix-driven rewrite (PLAN-321 §35, the
-   * owner's option-2 ruling): the ONE admission predicate. A
-   * prefix P's hierarchy is valid iff EVERY edge admits per the
-   * JLS matrix (§35.1):
-   *
-   * <p>EXTENDS: a CLASS takes one class-kind, non-final,
-   * accessible, permits-admitting-if-sealed target; an INTERFACE
-   * takes N interface-kind targets (each gated — the
-   * interface-extends form finding 5023133708); an @INTERFACE
-   * takes NO extends clause (javac: "'extends' not allowed"); a
-   * RECORD/ENUM takes none. The A6 anySource exemption covers
-   * the extends target ONLY, and scans the WALKED universe.
-   *
-   * <p>IMPLEMENTS: every resolved target is interface-kind (a
-   * resolved class target rejects — 5023133820); every resolved
-   * SEALED one admits P; unresolved entries are UNDECIDABLE —
-   * retain. The slice ends at the first top-level '{' OR a
-   * permits clause (5023133790). An @interface prefix with an
-   * implements clause rejects (JLS 9.6.1). The kind derivation
-   * (record/enum/@interface) comes from the TYPE-DECLARATION
-   * match — any whitespace (5023133803); the @interface check is
-   * FACTS-FIRST (Tree.Kind) with the textual reads as the R3
-   * fallback (the pass-2 fold).
-   *
-   * <p>MODIFIER (evaluated across the COMPLETE supertype list):
-   * P with ANY resolved sealed direct supertype carries
-   * final/sealed/non-sealed — or is record/enum (implicitly
-   * final). No sealed supertype at all: plain clears, non-sealed
-   * rejects.
-   *
-   * <p>COMPOSITION (CLASS prefixes): the superclass admission AND
-   * the superinterface admission must BOTH pass (5023297648) —
-   * never either-or. INTERFACE prefixes: the extends half owns the
-   * whole superinterface admission (the pass-3 vacuous fold) — the
-   * implements half never re-adjudicates.
+   * The round-19 matrix-driven rewrite (PLAN-321 §35, the owner's
+   * option-2 ruling): the ONE admission predicate — a prefix P's
+   * hierarchy is valid iff EVERY extends and implements edge
+   * admits per the JLS matrix (§35.1: kind pairing, final,
+   * accessibility, sealed-permits; the A6 anySource exemption
+   * covers the extends target only, over the WALKED universe).
+   * MODIFIER (across the complete supertype list): with a resolved
+   * sealed direct supertype P carries final/sealed/non-sealed or
+   * is record/enum; with none, plain clears and non-sealed
+   * rejects. COMPOSITION: CLASS prefixes require BOTH halves;
+   * INTERFACE prefixes' extends half owns the whole admission.
+   * Thread receipts: 5023133708/5023133820/5023133790/
+   * 5023133803/5023297648.
    */
   static boolean hierarchyEdgesValid(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
-    // The OCR round-3 MEDIUM fold (the escaped-keyword hazard): the
-    // parse-only index's HEADER-ERROR fact is consulted FIRST — a
-    // declaration whose header javac recovered with errors (the
-    // illegal interface-implements shape, an escaped
-    // {@code \u0069mplements} spelling invisible to every textual
-    // read in this predicate) RETAINS, never a clear over the
-    // error-typed hierarchy. NULL facts keep the textual path (the
-    // R3 fallback discipline — unparseable units already retain
-    // through their own gates).
+    // OCR round-3 MEDIUM fold: the parse index's HEADER-ERROR fact
+    // is consulted FIRST — a header javac recovered with errors
+    // RETAINS, never a clear over the error-typed hierarchy (NULL
+    // facts keep the textual path, the R3 fallback).
     PermitsAstIndex.TypeFacts prefixFacts =
         WildcardBindingUniverse.parsedFactsAt(
             prefixType.file(), prefixType.declarationStart());
@@ -2173,18 +1781,12 @@ final class WildcardBindingSuppliers {
         ? factsImplementsNames(prefixFacts)
         : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
-    // The OCR post-refactor HIGH fold (the LEGAL escaped keyword):
-    // when the parse-only index owns the file, the CLAUSE READS are
-    // facts-first — extendsEntries()/implementsEntries() carry the
-    // clean tree-descended names, so a legal {@code \u0065xtends}
-    // spelling (JLS 3.3 folds before lexing, NO header parse error)
-    // reaches the extends gates instead of silently reading as a
-    // clause-less prefix. The textual reads stay as the R3 fallback
-    // (facts == null). The illegal shapes (empty-but-present
-    // implements, interface-implements, @interface/record clauses)
-    // all produce header PARSE ERRORS on the facts path — the gate
-    // above already retained them — so the two presence checks and
-    // the kind-clause rejects below are the FALLBACK path's own.
+    // OCR post-refactor HIGH fold: on the facts path the CLAUSE
+    // READS are facts-first — a legal escaped {@code \u0065xtends}
+    // spelling reaches the extends gates instead of reading as a
+    // clause-less prefix. The illegal shapes produce header parse
+    // errors retained by the gate above, so the presence checks and
+    // kind-clause rejects below are the FALLBACK path's own.
     if (prefixFacts == null
         && presentButEmptyImplements(preparedHeader,
             implementsList)) {
@@ -2217,14 +1819,10 @@ final class WildcardBindingSuppliers {
       return false;
     }
     if (!clause.singleName()) {
-      // Multi-name extends: legal ONLY for an interface prefix, and
-      // NEVER over an empty slice — the OCR round-2 HIGH fold
-      // restores the R10-8 uniform empty-slice retention (a
-      // parseable-but-nameless slice is javac-rejected; the loop
-      // over zero names must not fall through to the implements
-      // half's plain-prefix clear). These early rejects run BEFORE
-      // the implements walk (the OCR round-3 lazy correction: the
-      // resolution consult never executes on a discarded path).
+      // Multi-name extends: legal ONLY for an interface prefix,
+      // NEVER over an empty slice (the R10-8 empty-slice
+      // retention); the early rejects run BEFORE the implements
+      // walk (never resolve on a discarded path).
       if (clause.names().isEmpty()
           || !"interface".equals(
               WildcardBindingUniverse.typeKind(prefixType))) {
@@ -2237,33 +1835,19 @@ final class WildcardBindingSuppliers {
           return false;
         }
       }
-      // The OCR pass-3 fold (the kind-pairing consequence): for an
-      // INTERFACE prefix the extends half OWNS the whole
-      // superinterface admission — the per-name loop just ran the
-      // full gates (accessibility, kind pairing, cyclic, the
-      // sealed-permits consult with its modifier requirement inside
-      // supplierEdgeValid), and javac gives interfaces NO implements
-      // clause. The implements half is VACUOUS here: re-feeding the
-      // extends names to sealedSuperinterfaceAdmits would
-      // re-adjudicate admitted targets (the A6-exempt binary-only
-      // name retains via sawUndecidable where the extends half
-      // cleared it — the Q17bv receipt), and the R17-4 fallback
-      // must not reject a legal non-sealed interface over its
-      // admitted sealed superinterface (the Q17ba receipt).
+      // OCR pass-3 fold: for an INTERFACE prefix the extends half
+      // OWNS the whole superinterface admission — the implements
+      // half is VACUOUS here (re-adjudication would retain the
+      // A6-exempt binary-only name via sawUndecidable, the Q17bv
+      // receipt, and reject a legal non-sealed interface over an
+      // admitted sealed superinterface, the Q17ba receipt).
       return true;
     }
-    // The single-name tail. The OCR pass-3 fold: for an INTERFACE
-    // prefix the extends half owns the admission (the multi-name
-    // tail's rule, verbatim) — the implements half is vacuous; a
-    // CLASS prefix keeps the composition with the
-    // sealedSuperclassPresent flag. The round-21 G7 fold (the recall
-    // run's double-consult family): the single resolution consult is
-    // hoisted ONCE and threaded — directMemberEdgeNameValid consumes
-    // it through the resolution-taking overload, and the flag reads
-    // the SAME result (the former sealedSuperclassPresent re-ran the
-    // identical consult directMemberEdgeNameValid had just
-    // performed; hierarchyEdgesValid sits on the resolveDotted hot
-    // path, per direct-head hit).
+    // The single-name tail: for an INTERFACE prefix the extends
+    // half owns the admission; a CLASS prefix keeps the composition
+    // with the sealedSuperclassPresent flag. Round-21 G7: the
+    // single resolution consult is hoisted ONCE and threaded (this
+    // predicate sits on the resolveDotted hot path).
     boolean interfacePrefix = "interface".equals(
         WildcardBindingUniverse.typeKind(prefixType));
     WildcardBindingUniverse.TypeResolution superResolution =
@@ -2280,19 +1864,13 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The OCR post-refactor HIGH fold's facts arm: the extends clause
-   * from the parse-only index — the clean tree-descended names,
-   * never the textual keyword scan. The OCR pass-3 MEDIUM fold: the
-   * KIND-PAIRED mapping every sibling facts reader carries
-   * (extendsClauseOfFacts, backEdgeNames) — javac's InterfaceTree
-   * carries the extends list in getImplementsClause, so an
-   * INTERFACE prefix's supertypes ride implementsEntries; reading
-   * extendsEntries there (EMPTY) silently skipped the entire
-   * extends half for interfaces. An empty-but-present clause or an
-   * illegal kind clause cannot appear here (both produce header
-   * parse errors, retained by the gate above), so parseable is
-   * unconditionally true and the presence semantics ride the entry
-   * list.
+   * The facts arm's extends clause — the clean tree-descended
+   * names, with the KIND-PAIRED mapping (an INTERFACE prefix's
+   * supertypes ride implementsEntries; reading extendsEntries there
+   * silently skipped the extends half for interfaces). Illegal
+   * kinds cannot appear here (header parse errors retain above), so
+   * parseable is unconditionally true and the presence semantics
+   * ride the entry list.
    */
   private static ExtendsClauseParse factsExtendsClause(
       PermitsAstIndex.TypeFacts facts) {
@@ -2347,19 +1925,15 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The round-20 fold (thread 5025386883), extracted at the REFACTOR
-   * pass: a PRESENT-but-EMPTY implements clause is javac-rejected —
-   * implementsNames drops clause presence, so the textual fallback
-   * path read {@code implements { }} as an absent clause and
-   * cleared. The parse-error gate closes the facts path; this
-   * presence check closes the FALLBACK path. The OCR pass-3 fold:
-   * consumes the already-computed implements list — never a second
-   * header slice. RECEIPTED fallback-path blindness (the synthesis
-   * L4): the textual keyword scan is escaped-keyword-blind — a
-   * legal {@code \u0069mplements \{\}} spelling reads absent here
-   * and clears, the same fail-open residual class as
-   * isAnnotationType's unterminated-comment receipt; the facts
-   * path's parse-error gate owns every parse-covered file.
+   * Round-20 fold (thread 5025386883): a PRESENT-but-EMPTY
+   * implements clause is javac-rejected — the textual fallback read
+   * it as absent and cleared (the facts path is closed by the
+   * parse-error gate; this check closes the FALLBACK path,
+   * consuming the already-computed implements list). RECEIPTED
+   * fallback blindness (the synthesis L4): the textual scan is
+   * escaped-keyword-blind — a legal {@code \u0069mplements}
+   * spelling reads absent here and clears; the facts path's
+   * parse-error gate owns every parse-covered file.
    */
   private static boolean presentButEmptyImplements(
       String preparedHeader, List<String> implementsList) {
@@ -2447,16 +2021,11 @@ final class WildcardBindingSuppliers {
               prefixType.file(), prefixType.declaredName(), name)) {
         return false;
       }
-      // The round-18 R18-3 fold (thread 5021041788): distinguish a
-      // REJECTED source edge from a genuine miss before the A6
-      // exemption — the exemption fires ONLY when NO source
-      // declaration of the name exists anywhere (the binary-only
-      // shape, extends Thread, cell Q17c); ANY source declaration
-      // means the abstention is ambiguity/error-typed (a same-CU
-      // rung reject like the final/kind gates, namesake
-      // duplicates, import clashes, health-gated source
-      // resolutions) and the supplier RETAINS (fail-closed) —
-      // the abstention-cause map receipted in PLAN-321 §34.7.
+      // R18-3 (thread 5021041788): the A6 exemption fires ONLY
+      // when NO source declaration of the name exists anywhere
+      // (the binary-only shape); ANY source declaration means the
+      // abstention is ambiguity/error-typed and the supplier
+      // RETAINS (the abstention-cause map, PLAN-321 §34.7).
       int lastDot = name.lastIndexOf('.');
       String simple = lastDot < 0 ? name
           : name.substring(lastDot + 1);
@@ -2467,18 +2036,13 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The round-18 R18-3 fold's A6 criterion (thread 5021041788,
-   * PLAN-321 §34.7): true when ANY scanned source file declares a
-   * type with this simple name. The direct-member A6 exemption
+   * The R18-3 A6 criterion (thread 5021041788, PLAN-321 §34.7):
+   * true when ANY scanned source file declares a type with this
+   * simple name (NESTED declarations included; the round-19 §35
+   * fold scans the WALKED universe, matching the resolution's own
+   * duplicate-abstention scope). The direct-member A6 exemption
    * ("source-UNRESOLVABLE superclass") is exactly this test's
-   * negative: a name with NO source declaration anywhere is the
-   * binary-only shape (extends Thread); a name WITH one is a
-   * source-visible edge whose resolution abstained for an
-   * error-typed or ambiguous reason (same-CU rung rejects,
-   * namesake duplicates, import clashes) — those RETAIN. The scan
-   * includes NESTED declarations (the qualified-spelling arm's
-   * simple segment is covered). O(files x types) per consult,
-   * bounded by the scanned universe.
+   * negative. O(files x types) per consult.
    */
   static boolean anySourceDeclaration(
       SourceMetadataScanner scanner, String simpleName) {

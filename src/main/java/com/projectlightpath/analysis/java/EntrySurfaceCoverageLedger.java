@@ -3,23 +3,14 @@ package com.projectlightpath.analysis.java;
 import java.util.List;
 
 /**
- * The machine-checkable entry-surface coverage declaration (#262, Track 2 —
- * the amendment's "the config doubles as the coverage declaration" rule).
- *
- * <p>Every entry-surface class the adapter models is either a REGISTRY ROW
- * (covered, ceiling declared — {@code AnnotationSurfaceRow}) or an explicit
- * entry here. The "incomplete scans must be visible" rule (AGENTS.md)
- * applied to SURFACE coverage, not just files: a surface absent from both
- * the rows and this ledger is a defect, and the consistency test
- * ({@code EntrySurfaceCoverageLedgerTest}) fails on a malformed or
- * duplicate entry — every one of the five fields must be present and
- * well-formed.
- *
- * <p>This is a STANDALONE declaration (the plan's LEDGER HOME ruling): the
- * registry references it; it is never absorbed. The Quarkus REST route
- * rows, the injection-marker rows, and the #268 condition/profile rows
- * carry their own coverage; the surfaces below are the declared
- * remainder.
+ * The machine-checkable entry-surface coverage declaration (#262,
+ * Track 2 — "the config doubles as the coverage declaration").
+ * Contract: every entry-surface class is either a REGISTRY ROW or an
+ * explicit entry here; a surface absent from both is a defect, and
+ * {@code EntrySurfaceCoverageLedgerTest} fails on a malformed or
+ * duplicate entry (all five fields present and well-formed).
+ * STANDALONE (the LEDGER HOME ruling): the registry references it,
+ * never absorbs it.
  */
 final class EntrySurfaceCoverageLedger {
 

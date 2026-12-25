@@ -15,37 +15,14 @@ import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.TypeInfo;
 
 /**
- * Per-file extracts reused across one analysis run.
- *
- * <p>The reflection and framework scans ask the same questions about the same
- * file many times. Recomputing a whole-file literal mask, a brace-depth scan or
- * a field extent per question made extraction quadratic in the number of call
- * sites (issue #11). This holder computes each extract once per file.
- *
- * <p>Freshness: an entry is reused only while the file's raw source is
- * unchanged (exact string equality after an identity fast path). The structural
- * source is a deterministic function of the raw source, so unchanged files
- * reuse their extracts across scanners in one JVM while any edit forces a
- * rebuild.
- *
- * <p>Retention: the value deliberately holds no {@link SourceFile} and no
- * {@link Path}, so it never keeps its own weak key reachable, and the entry
- * becomes collectible together with the scan's {@code SourceFile}s. Besides
- * the raw-source reference used only as a reuse identity, it holds derived
- * data. Callers that need file identity (source text, line numbers, offset
- * lookups) pass their {@code SourceFile} to the accessor.
- *
- * <p>Scope: the map is static, keyed by path, and correct under parallel scans
- * (fill is one synchronized get-validate-put; lazy slots synchronize on the
- * holder). Two scans reading the same path with <em>different</em> content
- * replace each other's entry, so they recompute rather than serve stale data.
- * Construction runs inside the cache lock, so first touch of different files
- * serializes; that keeps fill atomic and is free for the single-threaded
- * scanner.
- *
- * <p>Both the raw and the structural source identity must match for reuse.
- * Extraction copies text and line numbers out of the raw source, so a
- * structural match alone is not enough.
+ * Per-file extracts reused across one analysis run (issue #11).
+ * Contract: reuse requires raw-source equality AND the same
+ * implicit-class routing flag (#191 — {@code typeContaining} is
+ * mode-dependent); the value holds no {@link SourceFile} and no
+ * {@link Path} (weak-key retention — derived data plus the
+ * raw-source identity reference only); the map is static, path-keyed,
+ * and parallel-safe (synchronized fill; different content replaces
+ * the entry).
  */
 final class SourceMetadataScannerFileExtracts {
   private static final Map<Path, SourceMetadataScannerFileExtracts> CACHE =
@@ -113,17 +90,10 @@ final class SourceMetadataScannerFileExtracts {
 
   /**
    * Returns the extracts for one file, reusing the entry for this run.
-   *
-   * <p>A second scanner over the same roots (for example the adapter's own
-   * scanner after {@code dynamicFeatures}) reads the same files again and would
-   * otherwise rebuild every mask and index. Raw text equality is exact and
-   * subsumes the derived text components: the structural source is a
-   * deterministic function of it, and the remaining fields derive from the
-   * same bytes and path. Changed content therefore always misses; unchanged
-   * content reuses — EXCEPT the implicit-class routing flag (#191,
-   * CodeRabbit PR #198): the same bytes route compact at release 25 and
-   * normal below it, and {@code typeContaining} is mode-dependent, so the
-   * flag is part of the reuse contract.
+   * Raw text equality subsumes every derived component EXCEPT the
+   * implicit-class routing flag (#191, CodeRabbit PR #198): the same
+   * bytes route compact at release 25 and normal below it, so the flag
+   * is part of the reuse contract.
    */
   static SourceMetadataScannerFileExtracts of(SourceFile file) {
     synchronized (CACHE) {
