@@ -64,8 +64,18 @@ S4    Route/annotation surface:             #402 marker plumbing +        S2, S3
                                            #416 placeholder media values
                                            Tests: route surface matrices
 S5    Capture-harness touches:              (none — untouched by the      —
-      tools/capture (S6, ~200 lines)        #367 findings)
+      tools/capture (~200 lines)            #367 findings)
                                            Tests: six capture lanes
+S6    The C-class javac migration            (the 32-site inventory    S1 (the
+      (32 sites): MintArbitration            is the plan; binary-       import
+      import guards → the DD-001 mirror     name algebra stays         matchers
+      compile-error check (wiring, not        receipted — non-          feed its
+      parsing); ServiceLoader/Registration    migrating)                 guards)
+      call-site scanning → parse-only
+      trees (JavacRegistrationCallSite-
+      Resolver's discipline); the javac-
+      mirror's own text helpers → read
+      ExpressionTree nodes directly
 ```
 
 Sequencing rationale: S1 first (the substrate); S2 and S3 parallelize
@@ -154,9 +164,11 @@ CallSiteResolver already demonstrates the parse-only discipline for
 exactly this lane), the javac-mirror's own text helpers
 (JavacReflectionArguments/Receivers re-parsing tree text — read the
 ExpressionTree nodes directly), binary-name algebra (no migration).
-OPTIONS: (a) an S6 successor owning the C-family migration;
-(b) a registered follow-up umbrella with this inventory as its plan;
-(c) leave receipted as-is. The A-class does NOT wait on this.
+DISPOSITION (owner ruling 2026-12-25): S6 successor — the C-family
+migrates in a dedicated issue/PR. Escape hatch: if S6 breaches the
+size guard at plan-expansion, it splits into its own sub-umbrella
+(the option-(b) shape) — the inventory remains the plan either way.
+The A-class does not wait on S6.
 
 ## Harness cautions (the #368 chain receipts)
 
