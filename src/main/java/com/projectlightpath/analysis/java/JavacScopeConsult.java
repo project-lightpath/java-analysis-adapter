@@ -34,29 +34,26 @@ import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
 
 /**
- * The S2b Phase-D javac SCOPE consult (PLAN-354 §5.3, R6): answers, at
- * a HOLDER POSITION inside one requesting compilation unit, what a
- * DOTTED superinterface spelling binds to (JLS 6.3/6.4.1) — the query
+ * The javac SCOPE consult: answers, at a HOLDER POSITION inside one
+ * requesting compilation unit, what a DOTTED superinterface spelling
+ * binds to (JLS 6.3/6.4.1) — the query
  * {@link MintArbitrationSameUnit#sameCompilationUnitNestedName} answers
- * textually as the DEGRADATION layer. FIX batch M8 (precedence
- * prose): the consult runs THIRD at its consult site
- * ({@code MintArbitrationInterfaces}) — the two earlier textual arms
- * (enclosing-member, same-CU top-level) are exact-by-receipt
+ * textually as the DEGRADATION layer. The consult runs THIRD at its
+ * consult site ({@code MintArbitrationInterfaces}): the two earlier
+ * textual arms (enclosing-member, same-CU top-level) are
  * same-CU-precedence arms javac agrees with, and this consult
  * supersedes ONLY the dotted walk; an empty consult answer falls
  * through to the walk, preserving flag-off and mirror-unavailable
- * deployments byte-identically (the DD-001 accepted consequence;
- * GREEN_04: wired at {@code MintArbitrationInterfaces}). FIX batch M9
- * (family G — composed-package D-2): the incoming spelling is
- * NORMALIZED — interior whitespace collapsed — before the clause-tree
- * lookup, so the LEGAL spaced spelling
- * ({@code implements Outer . Markers}) answers like the compact one
- * instead of silently degrading to the walk (the former
- * decline-direction residual; the cell d7 pin).
+ * deployments byte-identically. The incoming spelling is NORMALIZED —
+ * interior whitespace collapsed — before the clause-tree lookup, so
+ * the LEGAL spaced spelling ({@code implements Outer . Markers})
+ * answers like the compact one instead of silently degrading to the
+ * walk.
+ * Receipts: PLAN-354.
  *
- * <p>GREEN receipts (D1 probes, scratch, deleted; RED_05 commit
- * 7152b53e): the consult builds its OWN javac pass — parse-then-analyze
- * per the AGENTS gate ruling (the {@link JavacSourceSymbolIndex} build /
+ * <p>IMPLEMENTATION: the consult builds its OWN javac pass —
+ * parse-then-analyze per the AGENTS gate ruling (the
+ * {@link JavacSourceSymbolIndex} build /
  * {@link AdvisoryJavacGroupCompiler} options shape) over the ONE
  * requesting unit, with the SCAN ROOTS on the sourcepath so sibling
  * sources and fixture stubs resolve — because the mirror closes over
@@ -64,11 +61,11 @@ import javax.tools.StandardJavaFileManager;
  * cannot answer a holder-position query. The ATTRIBUTED implements
  * clause answers the binding: {@code Trees.getElement} on the
  * (annotation-unwrapped) clause expression, rendered via
- * {@code Elements.getBinaryName}. Probed answers: the compact-unit
- * dotted shape yields {@code Compact$Outer$Markers} (the implicit
- * class owns its members natively — the P16 residual closes), the
- * k412/k422/k427/k428 battery shapes yield the walk's exact
- * renderings.
+ * {@code Elements.getBinaryName}. The compact-unit dotted shape
+ * yields {@code Compact$Outer$Markers} (the implicit class owns its
+ * members natively); the k412/k422/k427/k428 battery shapes yield
+ * the walk's exact renderings.
+ * Receipts: PLAN-354.
  *
  * <p>GATE ORDER (load-bearing): (1) the Phase-B compiled-state verdict
  * FIRST — {@link MintArbitration#mirrorCompiledStateOf} (the R4 usable
@@ -148,14 +145,13 @@ final class JavacScopeConsult {
     // degraded every interior-whitespace spelling to empty (empty →
     // walk → fail-closed veto — the decline direction), leaving the
     // consult's coverage narrower than the walk's own grammar.
-    // Whitespace is collapsed BEFORE the lookup (FIX_15, the OCR
-    // pass's correction of the safety note): interior-segment
+    // Whitespace is collapsed BEFORE the lookup: interior-segment
     // whitespace is not legal Java, and the guard against a collapsed
     // key coincidentally FABRICATING a match is the COMPILED_CLEAN
     // gate above — a file whose implements clause carries such a
     // malformed spelling does not compile, so the consult never
-    // trusts the analysis pass over it (D1b); the collapse itself
-    // merely normalizes the legal JLS 3.5 shapes.
+    // trusts the analysis pass over it; the collapse itself merely
+    // normalizes the legal JLS 3.5 shapes.
     spelling = spelling.replaceAll("\\s+", "");
     // D1b, gate order: the compiled-state verdict gates whether the
     // pass's answer is TRUSTED — anything but COMPILED_CLEAN degrades
@@ -173,7 +169,7 @@ final class JavacScopeConsult {
    * The holder declaration's start offset for the walk's {@code $}
    * RENDERING ({@code typeContaining} form), or -1 when no declaration
    * renders it — the position key the walk's caller derives (the
-   * RED_05 {@code holderStart} test helper's production twin; duplicate
+   * {@code holderStart} test helper's production twin; duplicate
    * renderings are the duplicate-policy illegal-input class — the
    * FIRST declaration wins, same as the walk's {@code dottedByLevel}
    * first-write).
@@ -328,7 +324,7 @@ final class JavacScopeConsult {
    * to. The interface {@code extends} clause arrives through the same
    * {@link ClassTree#getImplementsClause()} accessor (the walk's
    * interface-holder fallback, by construction); a CLASS holder's
-   * {@code extends} clause (its superclass, the round-11 receipt) is
+   * {@code extends} clause (its superclass) is
    * never consulted.
    */
   private static final class HolderScan extends TreePathScanner<Void, Void> {
@@ -403,17 +399,14 @@ final class JavacScopeConsult {
     /**
      * The expression's dotted structural form (an identifier or a
      * member-select chain), or null for any other shape (generics,
-     * arrays — degradation to the walk). FIX_07 (PLAN-354 pre-push
-     * area-chartered fixture pass): TYPE_USE annotations may wrap ANY
-     * subtree of the qualified name — javac models
+     * arrays — degradation to the walk). TYPE_USE annotations may
+     * wrap ANY subtree of the qualified name: javac models
      * {@code implements @Tag Outer.Markers} as MEMBER_SELECT whose
      * QUALIFIER is the AnnotatedTypeTree ({@code (@Tag Outer).Markers}),
      * not as a top-level AnnotatedTypeTree clause — so the unwrap is
      * QUALIFIER-RECURSIVE here (the clause-level loop in
      * {@link #recordClauseBinding} covers the whole-clause-annotated
-     * shape and stays; this one covers the qualifier-annotated shape
-     * the d6 RED receipt showed answering a wrong UNPROVABLE). The
-     * annotation itself is dropped — only the underlying type's
+     * shape). The annotation is dropped — only the underlying type's
      * dotted form is the walk's spelling.
      */
     private static String dottedNameOf(Tree tree) {

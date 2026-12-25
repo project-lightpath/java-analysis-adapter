@@ -1,29 +1,28 @@
 package com.projectlightpath.analysis.java;
 
 /**
- * #340 CR2 (thread 4981606934): the QUALIFIED-canonical ROOT-shadow
- * resolution — a PMD-forced placement (behavior-identical relocation
- * out of SourceMetadataScannerTextLayer12, whose GodClass WMC crossed
- * the metric's threshold when the helpers landed — receipted in the
- * commit message, the ArcVetoScanning/InjectionMemberScanning
- * placement precedent). Consumers: cdiProducerAnnotation's contains
- * arm, canonicalAnnotationOccurrences' canonical arm (the registry
- * lane), and the AnnotationSurfaceWildcard value collectors. FIX
- * batch M9 (family C, composed-package D-1): the FIFTH consumer —
- * TextLayer16.canonicalQualifiedAnnotationName (the tier-2
- * qualifier-capture site) — consults the FILE-LOCAL arms only (null
- * scanner/owner, the recorded wrapper residual; a null file keeps the
- * pre-fix answer there).
+ * The QUALIFIED-canonical ROOT-shadow resolution — a PMD-forced
+ * placement (behavior-identical relocation out of
+ * SourceMetadataScannerTextLayer12, the ArcVetoScanning/
+ * InjectionMemberScanning placement precedent). Consumers:
+ * cdiProducerAnnotation's contains arm,
+ * canonicalAnnotationOccurrences' canonical arm (the registry
+ * lane), and the AnnotationSurfaceWildcard value collectors. A
+ * FIFTH consumer — TextLayer16.canonicalQualifiedAnnotationName
+ * (the tier-2 qualifier-capture site) — consults the FILE-LOCAL
+ * arms only (null scanner/owner, the recorded wrapper residual; a
+ * null file keeps the textual answer there).
+ * Receipts: PLAN-340, PLAN-354.
  */
 final class QualifiedCanonicalResolution {
 
   /**
    * Whether the file declares a genuine TOP-LEVEL type of one simple
-   * name (the former inline {@code topLevelProduces} filter in
-   * SourceMetadataScannerTextLayer12, extracted #340 CR2 so the
-   * qualified-canonical ROOT shadow reuses the exact shape: not local,
+   * name (the exact shape of the former inline
+   * {@code topLevelProduces} filter in
+   * SourceMetadataScannerTextLayer12: not local,
    * not anonymous-contained, no enclosing declaration — the K90
-   * discipline and the #246 §CR3 S2 anonymous exclusion; genuine
+   * discipline and the anonymous exclusion; genuine
    * top-level and zero-depth member namesakes keep firing
    * (k142/k143/k154).
    */
@@ -41,14 +40,14 @@ final class QualifiedCanonicalResolution {
   }
 
   /**
-   * #340 CR2 (thread 4981606934): whether a QUALIFIED canonical
+   * Whether a QUALIFIED canonical
    * annotation spelling's ROOT (the segment before the first `.`)
    * resolves to a TYPE in scope at the occurrence — JLS
    * 6.5.2/6.5.5.1: a qualified name whose root names an in-scope
    * type binds THROUGH the type, never the package, so the spelling
    * is not the canonical annotation. Arms, weakest to strongest:
    * (iv) a same-package TOP-LEVEL type in another scanned CU (the
-   * GREEN_340_4 exact-package/declaration-nesting predicate,
+   * exact-package/declaration-nesting predicate,
    * scanner-gated); (ii) an ENCLOSING-chain member type (the
    * header/body variant per the caller's scope; a null
    * {@code ownerTypeName} keeps the arm inert, the recorded wrapper
@@ -58,10 +57,11 @@ final class QualifiedCanonicalResolution {
    * spellings ({@code indexOf('.') <= 0}) are the simple-name
    * guards' business — FALSE here. Residuals: an on-demand root
    * supply and local-class roots (the K90 discipline). The
-   * single-type-imported root arm (#340 CR3, thread 4982254440)
+   * single-type-imported root arm
    * closed the former first residual; the shared-helper consumers
    * (the registry lane, the producer contains arm, and both
    * AnnotationSurfaceWildcard value collectors) inherit it.
+   * Receipts: PLAN-340, PLAN-354.
    */
   static boolean qualifiedCanonicalRootShadows(
       SourceMetadataScanner scanner,
@@ -87,7 +87,7 @@ final class QualifiedCanonicalResolution {
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return true;
     }
-    // #340 CR3 (thread 4982254440): the IMPORTED-root arms — JLS
+    // The IMPORTED-root arms — JLS
     // 6.5.2/7.5.1: a single-type import of a type named like the root
     // binds the root to the TYPE in this compilation unit (never the
     // package), so the qualified spelling is not the canonical
@@ -95,7 +95,7 @@ final class QualifiedCanonicalResolution {
     // resolves to a MEMBER TYPE (the field form never binds the type
     // context, JLS 6.5.2; an UNRESOLVED holder is textually
     // indistinguishable from the type form and vetoes — the
-    // receipted decline-direction residual, the
+    // decline-direction residual, the
     // staticImportShadowsSimpleName semantics). The single-type arm is
     // file-local (no scanner consult); the static arm is
     // scanner-gated (a null scanner keeps the pre-round answer, the
@@ -135,24 +135,23 @@ final class QualifiedCanonicalResolution {
   }
 
   /**
-   * #340 CR2 (thread 4981606956): the CROSS-FILE same-package arm of
+   * The CROSS-FILE same-package arm of
    * the CDI wildcard shadow — a same-package TOP-LEVEL type named
    * {@code Produces} in another selected compilation unit shadows the
    * on-demand import (JLS 6.4.1/6.5: a same-package type beats the
    * wildcard) on the WILDCARD-ONLY path: an explicit canonical import
    * stays AUTHORITATIVE over the namesake (single-type import wins,
    * JLS 6.4.1), hence the internal {@code !explicitCdiProducerImport}
-   * gate (FIX_05, OCR round 3 S2: computed HERE — the caller passes
+   * gate (computed HERE — the caller passes
    * only the wildcard flag, never the explicit gate).
-   * Scanner-gated (a null scanner keeps the pre-round answer, the
-   * wrapper-residual precedent); the consult is the GREEN_340_4
+   * Scanner-gated (a null scanner keeps the prior answer, the
+   * wrapper-residual precedent); the consult is the
    * exact-package / declaration-nesting predicate (the
    * MintArbitration conjunct-(d) symmetry — the injection wildcard
    * path already consulted it; compact units are missed vacuously,
-   * the k225 receipt). A PMD-forced helper (behavior-identical
-   * extraction out of cdiProducerAnnotation: the TextLayer12 GodClass
-   * WMC crossed the metric's threshold — receipted in the commit
-   * message).
+   * the k225 residual). A PMD-forced helper (behavior-identical
+   * extraction out of cdiProducerAnnotation).
+   * Receipts: PLAN-340, PLAN-354.
    */
   static boolean crossFileSamePackageNamesakeShadowsWildcard(
       boolean wildcardCdiImporter,

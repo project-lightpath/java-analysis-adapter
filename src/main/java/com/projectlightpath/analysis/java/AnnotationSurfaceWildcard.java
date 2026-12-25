@@ -118,8 +118,7 @@ final class AnnotationSurfaceWildcard {
       }
       if (type.equals(row.simpleName())
           || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
-              // #340 CR2 (thread 4981606934 — the value-arm sibling):
-              // a root-shadowed qualified spelling never contributes
+              // A root-shadowed qualified spelling never contributes
               // values; the header scope follows the row's own scope.
               && !QualifiedCanonicalResolution
                   .qualifiedCanonicalRootShadows(
@@ -230,8 +229,8 @@ final class AnnotationSurfaceWildcard {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
       if (type.equals(row.simpleName())
           || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
-              // #340 CR2 (thread 4981606934 — the trusted-sources
-              // sibling of the value collector above).
+              // Trusted-sources sibling of the value-arm root-shadow
+              // filter above.
               && !QualifiedCanonicalResolution
                   .qualifiedCanonicalRootShadows(
                       scanner, file, owner,

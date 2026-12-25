@@ -387,9 +387,8 @@ static List<String> annotationQualifiers(
    * full-name identity.
    */
   /**
-   * FIX batch M9 (the consolidated round, family C — composed-package
-   * D-1, MEDIUM): the FIFTH sibling of the qualified-canonical
-   * ROOT-shadow guard. The four #340 CR2 siblings
+   * The FIFTH sibling of the qualified-canonical
+   * ROOT-shadow guard. The four other siblings
    * (canonicalAnnotationOccurrences' canonical arm, the producer
    * contains arm, and both AnnotationSurfaceWildcard value
    * collectors) decline a qualified canonical spelling whose ROOT
@@ -399,7 +398,7 @@ static List<String> annotationQualifiers(
    * same-CU type named {@code jakarta} made
    * {@code @jakarta.enterprise.inject.Vetoed} take the SIMPLE-KEY
    * arms — minting the compact spelling's family for an annotation
-   * javac never bound. SEAM DECISION (receipted): the NARROW
+   * javac never bound. SEAM DECISION: the NARROW
    * file-local arms of
    * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}
    * — the single-type-imported root and the same-CU top-level root
@@ -411,10 +410,11 @@ static List<String> annotationQualifiers(
    * same-package cross-file stay inert HERE exactly as they do for
    * the helper's other null callers); a NULL file (the
    * {@code JavacFrameworkQualifierFamilies} unguarded arm's own
-   * null-file contract) keeps the pre-fix answer. Every flip of
+   * null-file contract) keeps the textual answer. Every flip of
    * this guard is a tier-3 fall-through — the identity-preserving
    * full-name family or the NON_QUALIFIER abstention — never a
    * fabricated simple-key mint.
+   * Receipts: PLAN-340, PLAN-354.
    */
   private static boolean canonicalQualifiedAnnotationName(
       SourceMetadataScannerState.SourceFile file, String capture, String simpleKey) {

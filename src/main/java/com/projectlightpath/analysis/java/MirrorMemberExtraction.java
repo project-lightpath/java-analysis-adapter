@@ -9,13 +9,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * PLAN-354 §5.2 Phase C (R5): the MIRROR-PRIMARY member table for the
+ * The MIRROR-PRIMARY member table for the
  * three mint-path {@code methods(file)} consumers —
  * {@code InjectionMemberScanning.methodInjectionPoints},
  * {@code FrameworkBeanScanning.addProducerCandidates}, and
- * {@code FrameworkRouteScanning} (the W4 census; every other
- * {@code methods(file)} consumer keeps the textual table, each
- * divergence receipted in the plan's coverage map).
+ * {@code FrameworkRouteScanning}. Every other
+ * {@code methods(file)} consumer keeps the textual table.
+ * Receipts: PLAN-354.
  *
  * <p>The HYBRID (the plan's own design, not a drop-in swap): the
  * mirror supplies the member IDENTITY table — name, owner, start/end
@@ -58,10 +58,9 @@ import java.util.Optional;
  * textual table — the mirror's positions are faithful (javac
  * DECODES the escape) but the SLICER's locating scans read the raw
  * masked source, so an escape-spelled header boundary or name
- * token could slice the WRONG window (the m1d/m1e/m1g/m1g2/m1i/m1j
- * receipts); the textual table is the decline direction (FIX batch
- * M9 / the DECLINE CORRECTION — the receipted over-decline leaves
- * the escaped members with NO row at all, never a fabricated one).
+ * token could slice the WRONG window; the textual table is the
+ * decline direction — the over-decline leaves the escaped members
+ * with NO row at all, never a fabricated one.
  *
  * <p>Per-member degradation (probe W2 receipts): synthetic members
  * (enum {@code values}/{@code valueOf}) carry a {@code null} position
@@ -111,7 +110,8 @@ final class MirrorMemberExtraction {
     // never saw the escaped spellings either, so those members lose
     // their row entirely — a missed mirror row is decline-direction,
     // never a fabrication. The escape-grammar fix layer is out of
-    // scope (PLAN-354); closure: the filed follow-up.
+    // scope.
+    // Receipts: PLAN-354; closure: the filed follow-up #403.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return SourceMetadataScanner.methods(file);
     }
@@ -176,7 +176,7 @@ final class MirrorMemberExtraction {
    * keep the textual {@code start} (and the block slice that hangs
    * off it) byte-identical for every member the textual layer also
    * matched (the pins compare start/annotationBlock/parameters/
-   * returnType — the {@code end} divergence is receipted on the class
+   * returnType; the {@code end} divergence is stated on the class
    * javadoc). The rewind
    * runs on the masked source (blanked comments count as whitespace,
    * exactly as the textual regex saw it) and takes the LEFTMOST
@@ -209,10 +209,9 @@ final class MirrorMemberExtraction {
    * Slices the annotation block and parameter text for one mirror
    * member, or returns null when the slicing fails (the decline
    * direction; the merge restores any textual row covering the span).
-   * FIX batch M1 (PLAN-354 §5.5): the {@code closeParen} unbalanced
-   * sentinel ({@code end}) is NOT a matched position — the pre-fix
-   * {@code close = closeParen(...) - 1} conflated it with a genuine
-   * {@code )} at the last span position and sliced the member BODY
+   * The {@code closeParen} unbalanced
+   * sentinel ({@code end}) is NOT a matched position: conflating it
+   * with a genuine {@code )} at the last span position slices the member BODY
    * into {@code parameters} (a fabricated-parameter mint window on
    * COMPILED_ERRORS files — the primary bug class), so the guard now
    * ALSO requires {@code masked.charAt(close) == ')'}.
@@ -296,30 +295,26 @@ final class MirrorMemberExtraction {
    * {@code end} (never -1), so the caller's scan loop can never feed a
    * sentinel to {@code charAt}.
    *
-   * <p>FIX_06 (OCR round 4, T2 — the whitespace tolerance): the name
-   * grammar is the masker family's (TextLayer07:152-169): whitespace
-   * is legal after the {@code @} and around the DOTS of a qualified
-   * name (JLS 3.5 token separation — {@code @ make ("tag")} and
-   * {@code @ demo . make ("tag")} are legal, CLEAN-compiling
+   * <p>The name grammar is the masker family's
+   * (SourceMetadataScannerTextLayer07.maskAnnotationArguments):
+   * whitespace is legal after the {@code @} and around the DOTS of a
+   * qualified name (JLS 3.5 token separation — {@code @ make ("tag")}
+   * and {@code @ demo . make ("tag")} are legal, CLEAN-compiling
    * spellings), and whitespace INSIDE a simple name is deliberately
    * not consumed ({@code @Fo o} is two tokens, the masker's own
-   * receipted boundary). The pre-fix skip accepted only identifier
-   * parts and dots immediately after the {@code @}, so a spaced
-   * spelling stopped the skip at the space and the caller's name scan
-   * matched a token INSIDE the annotation — a fabricated-parameters
-   * mirror row (the m1c RED receipt: both spaced spellings sliced
-   * the argument interior into the parameters window). This view
-   * (literalMaskedSource = maskStringLiterals(stripComments(raw)),
-   * SourceMetadataScannerFileExtracts:94) does NOT run the TextLayer07
+   * boundary). This view (the SourceMetadataScannerFileExtracts
+   * constructor's literalMaskedSource = maskStringLiterals over the
+   * comment-stripped source) does NOT run the TextLayer07
    * argument masker — the annotation's syntactic shape (the argument
    * group's parens and identifier tokens) survives intact — but STRING
    * LITERAL INTERIORS are blanked by the literal masker
-   * (JavaSourceText.LiteralMasker:448-465), so quoted argument content
-   * reads as spaces. Either way the skip's own tolerance is
-   * load-bearing on CLEAN files, never an
-   * error-recovery artifact alone. The dot-join loop needs no {0,64}
-   * bound: it is a linear scan (the masker's bound exists to cap
-   * java.util.regex recursion, which this loop cannot do).
+   * (JavaSourceText.LiteralMasker.consumeLiteral), so quoted argument
+   * content reads as spaces. Either way the skip's own tolerance is
+   * load-bearing on CLEAN files, never an error-recovery artifact
+   * alone. The dot-join loop needs no {0,64} bound: it is a linear
+   * scan (the masker's bound exists to cap java.util.regex recursion,
+   * which this loop cannot do).
+   * Receipts: PLAN-354.
    */
   private static int skipAnnotation(String masked, int atSign, int end) {
     int index = skipWhitespace(masked, atSign + 1, end);
@@ -327,15 +322,12 @@ final class MirrorMemberExtraction {
       return end;
     }
     while (true) {
-      // FIX_24 (the restored FIX_09 A2 hunk, bot thread r5045013105):
-      // the name loop consumes IDENTIFIER characters ONLY — never a
-      // '.' WITH the component. A dot consumed inside the loop ends
-      // the skip before the annotation's arguments on the
-      // dot-adjacent spelling (`@ demo. make("tag")`): the join
-      // branch below never ran, the caller's name scan matched the
-      // ANNOTATION's own `make(` as the declaration site, and the
-      // ("tag") group was sliced into the parameters window (the m1c
-      // RED receipt). The join branch owns every dot spelling —
+      // The name loop consumes IDENTIFIER characters ONLY — never a
+      // '.' WITH the component: a dot consumed inside the loop would
+      // end the skip before the annotation's arguments on the
+      // dot-adjacent spelling (`@ demo. make("tag")`) and the
+      // caller's name scan would match the ANNOTATION's own `make(`
+      // as the declaration site. The join branch owns every dot spelling —
       // compact, dot-adjacent, and ws-dot-ws. ESCAPED spellings
       // never reach this loop: the whole-file decline upstream
       // (MirrorMemberExtraction.methods, the DECLINE CORRECTION)
@@ -359,12 +351,10 @@ final class MirrorMemberExtraction {
       }
       index = afterDot;
     }
-    // FIX_24 (R10, the rework's OCR pass finding 1): the pre-FIX_24
-    // `index < 0` sentinel here was UNREACHABLE — every assignment to
+    // No `index < 0` sentinel is reachable here — every assignment to
     // index on the paths reaching this point is skipWhitespace's
     // in-range answer (>= 0), its `end` boundary fallback, or the
-    // loop's own in-range advances; removed (the boundary cells
-    // m1c/m1e/m1g exercise the span-end shapes green post-removal).
+    // loop's own in-range advances.
     if (index < end && masked.charAt(index) == '(') {
       return closeParen(masked, index, end);
     }
@@ -399,15 +389,15 @@ final class MirrorMemberExtraction {
   /**
    * The mirror rows plus every textual row overlapping no mirror
    * member span (the per-member degradation carrier), in source
-   * order. FIX batch M1 (PLAN-354 §5.5): the overlap test compares
+   * order. The overlap test compares
    * the textual row's OWN span — {@code (start, end)}, the member
-   * content — never the ANCHOR delimiter at {@code start}. The
+   * content — never the ANCHOR delimiter at {@code start}: the
    * anchor of a row for a member with NO mirror row (a slicing
    * degradation) is regularly its PREDECESSOR's closing brace, a
-   * char INSIDE the predecessor's mirror span; the pre-fix test
-   * covered such rows through the anchor and DROPPED them, losing
-   * the degradation row the textual layer had (the class's own
-   * contract). The anchor is never part of the member it matched:
+   * char INSIDE the predecessor's mirror span, and covering such
+   * rows through the anchor would DROP them, losing the degradation
+   * row the textual layer had (the class's own contract). The
+   * anchor is never part of the member it matched:
    * {@code start + 1} is the first possible content position, and a
    * genuine same-member overlap still fires ({@code start + 1 <=}
    * the mirror's startOffset {@code <} its end).

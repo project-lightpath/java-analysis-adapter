@@ -5,12 +5,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-354 §5.1 R8 (S2b Phase B): the scan-level compile-error
- * degradation sweep — extracted from {@code JavaAnalysisAdapter} as a
- * PMD-forced placement change (the GodClass metric crossed its
- * threshold with the sweep's landing; the
- * {@code AdapterScanDiagnostics} precedent — behavior identical,
- * receipted in the commit message per the AGENTS placement rule).
+ * The scan-level compile-error degradation sweep, extracted from
+ * {@code JavaAnalysisAdapter} as a PMD-forced placement change
+ * (behavior identical; the {@code AdapterScanDiagnostics}
+ * precedent).
  *
  * <p>ONE pass over the mirror's per-file error map AFTER the mint
  * pass (never inside the consult or any memo lambda: error files that

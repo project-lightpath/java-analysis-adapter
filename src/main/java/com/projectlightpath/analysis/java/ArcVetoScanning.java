@@ -113,25 +113,19 @@ final class ArcVetoScanning {
   }
 
   /**
-   * CodeRabbit round 1 on #340 (thread 4980952557): whether one
-   * METHOD's annotation block declares a canonical
+   * Whether one METHOD's annotation block declares a canonical
    * {@code @io.quarkus.arc.VetoedProducer} — the METHOD-level
    * producer veto. ArC excludes a vetoed producer method before the
    * findBeans add, so such a method grants its declaring class NO
-   * bean evidence (#302's producerEvidenceOwners consult). The
-   * canonical set is the single FQN (no javax spelling exists);
-   * simple spellings bind only through a canonical single-type
-   * import not shadowed in the declaring scope (the
-   * canonicalAnnotationOccurrences guards, BODY-scoped at the method
-   * block — the owner is the method's declaring type).
+   * bean evidence. The canonical set is the single FQN (no javax
+   * spelling exists); simple spellings bind only through a canonical
+   * single-type import not shadowed in the declaring scope (BODY-
+   * scoped at the method block — the owner is the method's
+   * declaring type).
    *
-   * <p>S2B INTERIM-DEADNESS RECEIPT (#354): its caller — the
-   * producer-evidence arm of the member gate
-   * (FrameworkBeanScanning.producerEvidenceOwners) — rides the S3a
-   * slice (#356); in THIS tree the method is dead code by
-   * construction, carried for compile-dependency closure with the
-   * veto consult's landing (the S2a witnessPointDefensesDecline
-   * precedent, MintArbitration; PLAN-353 §2.1's javadoc re-audits).
+   * <p>Dead code until #356 wires the consumer
+   * (FrameworkBeanScanning.producerEvidenceOwners).
+   * Receipts: PLAN-354.
    */
   private static final java.util.Set<String> VETOED_PRODUCER_CANONICAL =
       java.util.Set.of("io.quarkus.arc.VetoedProducer");
@@ -141,18 +135,13 @@ final class ArcVetoScanning {
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
     String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
-    // #340 CR4 (thread 4983002729): the ON-DEMAND arm — a simple
-    // @VetoedProducer bound through `import io.quarkus.arc.*;` vetoes
-    // with the SAME shadow rules as the explicit import (the shared
-    // wildcardSimpleNameAdmitted arms: explicit-import precedence,
-    // same-CU top-level namesake, member namesake scope-aware,
-    // inherited namesake, same-package cross-file candidates,
-    // single-static shadow, unparsed-import fail-closed). The
-    // dual-wildcard design decision (the thread's author question)
-    // is DECLINE-DIRECTION: an on-demand name another wildcard
-    // package could also supply is ambiguous (JLS 6.4.1 — the simple
-    // use would not compile), and HONORING the veto fabricates no
-    // bean evidence; the k358 dual-wildcard arm pins it.
+    // The ON-DEMAND arm: a simple @VetoedProducer bound through
+    // `import io.quarkus.arc.*;` vetoes with the SAME shadow rules
+    // as the explicit import (the shared wildcardSimpleNameAdmitted
+    // arms). Dual-wildcard is DECLINE-DIRECTION: an on-demand name
+    // another wildcard package could also supply is ambiguous
+    // (JLS 6.4.1 — the simple use would not compile), and honoring
+    // the veto fabricates no bean evidence.
     boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, InheritedShadowScope.BODY,
             file, owner, block, "VetoedProducer",
@@ -161,54 +150,42 @@ final class ArcVetoScanning {
     if (canonicalVeto) {
       return true;
     }
-    // R2 (PLAN-354 §5.1, S2b Phase B — round-2 finding 5's chosen
-    // design): the veto site consults the compiled state ITSELF,
-    // BEFORE the shared predicate — the shared boolean DECLINES on a
-    // COMPILED_ERRORS file (the mint direction), and consuming that
-    // decline here would DISARM the veto and keep a wildcard-dependent
-    // producer fact on an un-compilable file (the false-DEFINITE
-    // class). COMPILED_ERRORS at the veto site means the producer
-    // fact's wildcard dependence is UNPROVABLE — the veto stays
-    // ARMED; the underlying producer fact degrades, never keeps the
-    // DEFINITE. NOT_COMPILED / an unusable mirror falls through to
-    // the shared predicate (degradation: today's behavior). Cell b8
-    // pins the predicate-level arm; the e2e arm rides S3a (#356).
+    // The veto site consults the compiled state ITSELF, BEFORE the
+    // shared predicate: the shared boolean DECLINES on a
+    // COMPILED_ERRORS file, and consuming that decline here would
+    // DISARM the veto and keep a wildcard-dependent producer fact on
+    // an un-compilable file (the false-DEFINITE class). At the veto
+    // site COMPILED_ERRORS means the producer fact's wildcard
+    // dependence is UNPROVABLE — the veto stays ARMED; the
+    // underlying producer fact degrades, never keeps the DEFINITE.
+    // NOT_COMPILED / an unusable mirror falls through to the shared
+    // predicate (degradation: today's behavior).
     //
-    // FIX_05 (OCR round 3, S1 — the null-scanner contract): a NULL
-    // scanner is the degradation call shape TOO — the first consult
-    // above is documented null-tolerant and the producer-path
-    // sibling (cdiProducerAnnotation) guards its mirror consult with
-    // null -> NOT_COMPILED, but this pre-check dereferenced the
-    // scanner unconditionally and THREW for the shapes main
-    // completed without touching the scanner (RED receipt: the
-    // no-occurrence short-circuit, cell b8b). The call-site guard
-    // mirrors the sibling's verbatim (null -> NOT_COMPILED -> the
-    // textual fall-through). The SEAM stays strict: the other
+    // A NULL scanner is the degradation call shape TOO: null maps to
+    // NOT_COMPILED and falls through to the textual path (mirroring
+    // the cdiProducerAnnotation sibling's null guard). The other
     // mirrorCompiledStateOf callers (the injection mint,
-    // MirrorMemberExtraction, JavacScopeConsult) carry NON-null
-    // contracts and keep failing fast at the consult, never
-    // mid-arms. Residual (probed pre-fix at this consult; the
-    // predicate's own mirror consult is the same strict seam): the
-    // WILDCARD-occurrence shape with a null scanner falls through to
-    // the shared predicate, whose own consult and scanner-armed
-    // conjuncts carry a NON-null contract — the shape stays out of
-    // contract (as on main, which NPE'd in the same call), never a
-    // silent wrong answer; #356's consumer wiring owns any wrapper
-    // shape it needs.
+    // MirrorMemberExtraction, JavacScopeConsult) keep NON-null
+    // contracts and fail fast at the consult, never mid-arms.
+    // Residual: the WILDCARD-occurrence shape with a null scanner
+    // falls through to the shared predicate, whose own consult
+    // carries a NON-null contract — the shape stays out of contract,
+    // never a silent wrong answer; #356's consumer wiring owns any
+    // wrapper shape it needs.
+    // Receipts: PLAN-354; closure: #356 for the e2e arm.
     JavacSourceSymbolIndex.CompiledState mirrorState =
         scanner == null
             ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
             : MintArbitration.mirrorCompiledStateOf(scanner, file);
     if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
-      // FIX batch M8 (the no-occurrence note, for #356's plan to
-      // inherit): this arm sits BEFORE any occurrence check, so a
-      // COMPILED_ERRORS file with NO @VetoedProducer occurrence AT
-      // ALSO vetoes (over-veto — the safe direction: an armed veto
-      // abstains evidence, never fabricates a DEFINITE). #356 wires
-      // this predicate's consumer (producerEvidenceOwners); if that
-      // consumer short-circuits on no-occurrence FIRST, the veto must
-      // keep the short-circuit AHEAD of this consult or every
+      // This arm sits BEFORE any occurrence check, so a
+      // COMPILED_ERRORS file with NO @VetoedProducer occurrence ALSO
+      // vetoes (over-veto — the safe direction: an armed veto
+      // abstains evidence, never fabricates a DEFINITE). #356's
+      // consumer (producerEvidenceOwners) must keep any
+      // no-occurrence short-circuit AHEAD of this consult, or every
       // producer on an error file loses its bean evidence wholesale.
+      // Receipts: PLAN-354; closure: #356.
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(

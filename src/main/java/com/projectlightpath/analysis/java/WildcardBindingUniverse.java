@@ -2743,7 +2743,7 @@ final class WildcardBindingUniverse {
               SourceMetadataScannerState.TypeInfo>
           admit) {
     String superKind = typeKind(resolved);
-    // PLAN-354 §5.2 Phase C (probe W1, site 1): the JOIN-AWARE
+    // The JOIN-AWARE
     // segmentations — the raw split mis-segments a literal-$ sealed
     // declaration (A$B → "B") and let a true namer silently escape
     // the sweep (the FAIL-OPEN); the dotted spelling no longer
@@ -2908,7 +2908,7 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    // PLAN-354 §5.2 Phase C (probe W1, site 2): the join-aware twin of
+    // The join-aware twin of
     // site 1's segmentation — fail-closed under BOTH segmentations
     // (the null-token arm and the resolved sealed-declaration hit
     // answer the same TRUE); the dotted spelling no longer fabricates
@@ -3621,12 +3621,8 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    // PLAN-354 §5.2 Phase C (probe W1, site 3 — KEPT RAW, the
-    // c6-pin deviation receipt): the join-aware normalization was
-    // probed here and REJECTED — it is NOT behavior-identical. The
-    // W1-e receipt ("defended by the D5-3 declared-literal-$ carry;
-    // end-to-end unreachable for $-spelled extends clauses") is
-    // REFUTED by the empirical probe: the permits gate IS reachable
+    // KEPT RAW (the c6-pin deviation): the join-aware normalization is
+    // NOT behavior-identical here. The permits gate IS reachable
     // for the $-sealed permitted-only shape, and the MIS-SEGMENTED
     // spellings are themselves the fail-closed mechanism behind the
     // pinned abstention (with superSimpleName "B" the matched-token
@@ -3637,11 +3633,11 @@ final class WildcardBindingUniverse {
     // answer, javac-correct under JLS 6.4.1 inherited-member
     // shadowing, but exactly the "silent flip to a definite" the
     // committed c6 pin forbids). Both join-aware arms (simple name
-    // alone, dotted alone) flip the pin — probed independently.
+    // alone, dotted alone) flip the pin.
     // The raw split and the raw replace stay; the precision gain is
-    // DEFERRED with this receipt (the site-3 join-aware fix and the
-    // c6(b) expectation re-ratification ride together, owner
-    // decision). The D5-3 declaredName carry below is unchanged.
+    // DEFERRED (owner decision). The D5-3 declaredName carry below is
+    // unchanged.
+    // Receipts: PLAN-354.
     String superSimpleName = resolved.declaredName().substring(
         Math.max(resolved.declaredName().lastIndexOf('$'),
             resolved.declaredName().lastIndexOf('.')) + 1);
@@ -4524,8 +4520,7 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    // PLAN-354 §5.2 Phase C (probe W1-f, site 4 — the END-TO-END
-    // FAIL-OPEN): the occurrence simple name is JOIN-AWARE — read
+    // The occurrence simple name is JOIN-AWARE — read
     // from the occurrence's own declaration (the chain lookup below,
     // consulted lazily so the name and the identity share one read)
     // instead of the raw level split, which mis-segmented
@@ -4533,15 +4528,13 @@ final class WildcardBindingUniverse {
     // member hit over the javac error-typed CU (a false SHADOWED).
     // Degradation: an unlocatable occurrence declaration keeps
     // today's raw split segment (and the null/empty chain still
-    // fails closed below, the pre-fix answer).
-    // FIX_05 (OCR round 3, S3 — behavior-identical reorder): the
-    // chain consult is O(typeDeclarations) per call and was hoisted
-    // ABOVE the samePhysicalFile early-return, so every CROSS-FILE
-    // back-edge paid the scan for a chain the return threw away; it
-    // now runs after the cheap gates, still before its first read
-    // (occurrenceSimpleName). declarationChain is a pure read
-    // (no memo, no diagnostics — verified), so the order swap has no
-    // observable output (the c4-c7 battery pins the behavior).
+    // fails closed below).
+    // The chain consult is O(typeDeclarations) per call and runs
+    // AFTER the cheap samePhysicalFile early-return, still before
+    // its first read (occurrenceSimpleName); declarationChain is a
+    // pure read (no memo, no diagnostics), so the order has no
+    // observable output.
+    // Receipts: PLAN-354.
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
@@ -4600,11 +4593,11 @@ final class WildcardBindingUniverse {
         return true;
       }
     }
-    // CodeRabbit round 11: the back edge is checked across EVERY
+    // The back edge is checked across EVERY
     // direct name — `interface Base extends Extra, Usage` is cyclic
-    // for `interface Usage extends Base` (the r11-8 javac receipt:
-    // "cyclic inheritance involving Usage"), the first-name-only
-    // form missed it.
+    // for `interface Usage extends Base` (javac:
+    // "cyclic inheritance involving Usage"); the first-name-only
+    // form misses it.
     if (!names.contains(occurrenceSimpleName)) {
       // The name-matched pre-check: no back-edge name equals the
       // occurrence's simple name ⇒ no resolution, not-cyclic.

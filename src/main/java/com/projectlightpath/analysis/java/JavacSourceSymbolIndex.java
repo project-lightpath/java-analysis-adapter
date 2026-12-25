@@ -86,20 +86,18 @@ final class JavacSourceSymbolIndex {
   private final long peakHeapBytes;
 
   /**
-   * The per-file compiled-state verdict (PLAN-354 §5.1 R3, S2b Phase
-   * B): the units handed to javac are kept as a membership set so a
-   * CLEAN-but-type-less unit (package-info.java — empty from BOTH
-   * {@code errorCodesFor} and {@code typesIn}, the P3 conflation
-   * receipt) stays distinguishable from a NEVER-COMPILED path.
+   * The per-file compiled-state verdict: the units handed to javac are
+   * kept as a membership set so a CLEAN-but-type-less unit
+   * (package-info.java — empty from BOTH {@code errorCodesFor} and
+   * {@code typesIn}) stays distinguishable from a NEVER-COMPILED
+   * path.
    */
   enum CompiledState { NOT_COMPILED, COMPILED_ERRORS, COMPILED_CLEAN }
 
   /**
-   * The compiled-state branch logic (R3), extracted as a PMD-forced
-   * placement change (the GodClass metric crossed its threshold with
-   * the accessor's landing; the {@code JavacMemberDiagnostics}
-   * precedent — behavior identical, receipted in the commit message
-   * per the AGENTS placement rule).
+   * The compiled-state branch logic, extracted as a PMD-forced
+   * placement change (the {@code JavacMemberDiagnostics} precedent;
+   * behavior identical).
    */
   static final class CompiledStates {
     private CompiledStates() {}
@@ -275,17 +273,17 @@ final class JavacSourceSymbolIndex {
   }
 
   /**
-   * The per-file compiled-state verdict (PLAN-354 §5.1 R3, S2b Phase
-   * B): NOT_COMPILED for a path never handed to javac (the
-   * {@code compiledUnits} membership set — a CLEAN-but-type-less unit
-   * such as package-info.java is EMPTY from both {@link #errorCodesFor}
-   * and {@link #typesIn}, so membership is the ONLY clean-vs-absent
-   * discriminator); COMPILED_ERRORS for a compiled unit with recorded
-   * error codes; COMPILED_CLEAN for a compiled unit with none. A
-   * buildFailed index serves this verdict from EMPTY maps (everything
-   * NOT_COMPILED) — consult callers gate on {@link #buildFailed()} and
-   * {@link #releaseClamped()} BEFORE consulting (the R4 usable gate);
-   * this accessor never encodes unusability itself.
+   * The per-file compiled-state verdict: NOT_COMPILED for a path never
+   * handed to javac (the {@code compiledUnits} membership set — a
+   * CLEAN-but-type-less unit such as package-info.java is EMPTY from
+   * both {@link #errorCodesFor} and {@link #typesIn}, so membership is
+   * the ONLY clean-vs-absent discriminator); COMPILED_ERRORS for a
+   * compiled unit with recorded error codes; COMPILED_CLEAN for a
+   * compiled unit with none. A buildFailed index serves this verdict
+   * from EMPTY maps (everything NOT_COMPILED) — consult callers gate
+   * on {@link #buildFailed()} and {@link #releaseClamped()} BEFORE
+   * consulting (the R4 usable gate); this accessor never encodes
+   * unusability itself.
    */
   CompiledState compiledStateOf(Path sourceFile) {
     return CompiledStates.stateOf(compiledUnits, errorCodesByFile, sourceFile);
@@ -293,9 +291,8 @@ final class JavacSourceSymbolIndex {
 
   /**
    * The per-file compiler ERROR codes keyed by normalized absolute
-   * path (PLAN-354 §5.1 R8, S2b Phase B): the scan-level degradation
-   * sweep's input. The map is the build-time immutable copy — no live
-   * aliases escape.
+   * path: the scan-level degradation sweep's input. The map is the
+   * build-time immutable copy — no live aliases escape.
    */
   Map<Path, List<String>> errorCodesByFile() {
     return errorCodesByFile;

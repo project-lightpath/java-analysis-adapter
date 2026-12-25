@@ -224,10 +224,9 @@ final class MintArbitrationInterfaces {
       return MintArbitrationHolders.inheritedMemberDeclarationBinds(
           scanner, requestingFile, holderFile, unitTypeName, simpleName);
     }
-    // GREEN_04 (PLAN-354 §5.3 Phase D — DD-001 row 2, the scope family):
-    // the mirror scope consult — THIRD at this consult site (FIX batch
-    // M8: not "primary" for the whole site — the two earlier textual
-    // arms above are exact-by-receipt, same-CU precedence arms javac
+    // The mirror scope consult — THIRD at this consult site (not
+    // "primary" for the whole site: the two earlier textual
+    // arms above are same-CU precedence arms javac
     // agrees with; this consult supersedes only the DOTTED walk
     // below). javac answers "what does this dotted spelling bind to
     // at the holder position" (JLS 6.3/6.4.1 by construction, the
@@ -239,6 +238,7 @@ final class MintArbitrationInterfaces {
     // below (degradation: flag-off, mirror-unavailable,
     // COMPILED_ERRORS — today's behavior byte-identical). The walk's
     // CODE is unchanged.
+    // Receipts: PLAN-354.
     java.util.Optional<String> mirrorNested =
         JavacScopeConsult.mirrorNestedNameBindingAt(
             scanner, holderFile,

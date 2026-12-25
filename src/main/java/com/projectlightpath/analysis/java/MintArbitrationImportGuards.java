@@ -63,8 +63,8 @@ final class MintArbitrationImportGuards {
    * whose bindings are unprovable). An escape-bearing file's import
    * lines and declared-type scans are unmatchable-raw, so every
    * wildcard-dependent admit consulting this guard FAILS CLOSED: a
-   * missed admit, never a false DEFINITE (the accepted over-decline;
-   * receipts in PLAN-354, closure in the filed follow-up #403).
+   * missed admit, never a false DEFINITE (the accepted over-decline).
+   * Receipts: PLAN-354; closure: the filed follow-up #403.
    *
    * <p>Mechanism: a single left-to-right pass, no regex, no
    * backtracking; each character is visited once. Memoized per
@@ -83,17 +83,11 @@ final class MintArbitrationImportGuards {
   private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
     String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // runStart loop of the #357-era detector was quadratic on long
-    // backslash runs). FIX_39 provenance correction (the ensemble
-    // round-2's L4): the code the revert-and-decline rework replaced
-    // — the delegation to the deleted Jls33UnicodeEscapes
-    // .eligibleEscapePresent — was ALREADY this single-pass scan
-    // (moved verbatim by FIX batch M9's drift rule); the loop here is
-    // that twin restored verbatim, never a re-derivation. A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
+    // The forward scan TRACKS the current backslash-run parity — no
+    // backward re-walk, no regex, no backtracking; each character is
+    // visited once. A run of even length is all escaped-backslash
+    // pairs; a run of odd length leaves one plain escape whose char
+    // sits at the run's end.
     int index = 0;
     while (index < source.length()) {
       int run = 0;
@@ -155,9 +149,7 @@ final class MintArbitrationImportGuards {
    * body positions (rejected-shape timing probed linear,
    * rev-11 rev-2).
    *
-   * <p>DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
-   * LANDED; FIX batch M2 corrects the scope; the DECLINE CORRECTION
-   * narrows it again): the PARSER-LIMIT guards (the terminated/
+   * <p>DEGRADATION LAYER: the PARSER-LIMIT guards (the terminated/
    * unterminated family behind {@code unparsedImportMentions}) are
    * consulted ONLY where a compiled-state verdict is consulted — BOTH
    * mint paths: the injection arbiter ({@code

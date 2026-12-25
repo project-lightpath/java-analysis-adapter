@@ -751,8 +751,7 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172; reinstated by FIX_25 after
-      // the revert-and-decline rework): the sibling capture — same
+      // The sibling capture — same
       // ignorable-character normalization as singleTypeImportFqns.
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
@@ -879,8 +878,7 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172; reinstated by FIX_25 after
-      // the revert-and-decline rework): the IGNORABLE-CHARACTER
+      // The IGNORABLE-CHARACTER
       // normalization — the capture's identifier-part class MATCHES
       // identifier-ignorable control characters (javac's lexer skips
       // them, JLS 3.8; a raw NUL inside an import is the SAME import

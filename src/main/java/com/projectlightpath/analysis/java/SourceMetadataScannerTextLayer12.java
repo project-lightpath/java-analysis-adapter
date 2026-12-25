@@ -87,15 +87,15 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // pre-gate above admits a qualified spelling before this test can
     // blank it (the K222 whole-window-veto lesson), and a method
     // carrying both spellings keeps the qualified occurrence (K196).
-    // #340 CR2 (thread 4981606934): the qualified-canonical arm now
-    // carries its OWN root-scope guard — a root that names an
+    // The qualified-canonical arm carries its OWN root-scope
+    // guard — a root that names an
     // in-scope type is declined at the arm (never blanked from the
     // window); the K196 both-spellings behavior keeps the CANONICAL
     // qualified occurrence (the simple conjunct's guards are
     // untouched).
     return occurrences.stream()
         .filter(occurrence -> (canonical.contains(annotationType(occurrence.source()))
-                // #340 CR2 (thread 4981606934): the qualified canonical
+                // The qualified canonical
                 // spelling admits only when its ROOT resolves to the
                 // package — a root that names an in-scope type binds
                 // the qualified name THROUGH the type (JLS
@@ -105,23 +105,22 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                 // javac's binding either).
                 && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
                     scanner, file, ownerTypeName,
-                    // FIX batch M9 (consolidated round, family D2 — bot
-                    // 5045119970): the qualified-root guard reads the
+                    // The qualified-root guard reads the
                     // SITE scope, never the simple-name guards'
-                    // headerScoped flag. The ArcVetoScanning.isArcVetoed
+                    // headerScoped flag: the ArcVetoScanning.isArcVetoed
                     // caller passes HEADER scope with headerScoped=false
-                    // (the frozen #226-legacy simple-name boundary), so
-                    // the pre-fix guard ran the BODY-scoped member-shadow
-                    // arm at a CLASS HEADER and blanked a qualified
+                    // (the frozen simple-name boundary), and a
+                    // BODY-scoped member-shadow arm at a CLASS HEADER
+                    // would blank a qualified
                     // @jakarta.enterprise.inject.Vetoed that javac binds
                     // (JDK-4901280: the class's own members are not yet
-                    // in scope at its own header) — the veto was LOST (a
-                    // fabricated bean, the cell's RED receipt). The
+                    // in scope at its own header) — a LOST veto
+                    // fabricates a bean. The
                     // simple-name guards below KEEP headerScoped (the
-                    // frozen boundary is untouched). Sibling sweep: every
+                    // frozen boundary is untouched). Every
                     // OTHER caller passes a CONSISTENT (scope,
-                    // headerScoped) pair, so this is the only behavior
-                    // flip.
+                    // headerScoped) pair.
+                    // Receipts: PLAN-354.
                     inheritedShadowScope == InheritedShadowScope.HEADER,
                     annotationType(occurrence.source())))
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
@@ -145,11 +144,10 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * #340 CR2 (thread 4981606934): the qualified-canonical ROOT-shadow
+   * The qualified-canonical ROOT-shadow
    * resolution lives in {@link QualifiedCanonicalResolution} (a
-   * PMD-forced, behavior-identical relocation — this class's GodClass
-   * WMC crossed the metric's threshold when the helpers landed,
-   * receipted in the commit message); the same-CU top-level probe
+   * PMD-forced, behavior-identical relocation; this class's GodClass
+   * WMC crossed the metric's threshold); the same-CU top-level probe
    * (cuTopLevelTypeNamed) moved with it.
    */
 
@@ -389,7 +387,7 @@ static boolean hasModifier(String block, String modifier) {
    * z23c10 rule; K142). The ON-DEMAND import form is shadowed CU-WIDE
    * by any same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the
    * weakest declaration form; file-level scope is CORRECT for
-   * top-level, K143) and, #340 CR2 (thread 4981606956), by a
+   * top-level, K143) and by a
    * same-package TOP-LEVEL namesake in ANOTHER selected compilation
    * unit (JLS 6.4.1: a same-package type beats the on-demand import)
    * on the WILDCARD-ONLY path — an explicit canonical import stays
@@ -398,13 +396,13 @@ static boolean hasModifier(String block, String modifier) {
    * a file with NO Produces declaration has an EMPTY stream and
    * noneMatch returns true vacuously, rejecting every valid
    * wildcard-import producer (the DDbGR inversion, K143's first half).
-   * #340 CR2 (thread 4981606934): the QUALIFIED canonical spelling is
+   * The QUALIFIED canonical spelling is
    * NOT shadow-proof — its ROOT must resolve to the package; a member
    * type named jakarta/javax in scope binds the qualified name through
    * itself (JLS 6.5.2/6.5.5.1) and the method is not a CDI producer
    * ({@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}).
    *
-   * <p>FIX batch M2 (PLAN-354 §5.5): the SIMPLE-name admit arm now
+   * <p>The SIMPLE-name admit arm
    * consults the mirror's compiled-state verdict (the
    * {@code wildcardSimpleNameAdmitted} seam's own gate) — a
    * WILDCARD-only import makes the admit wildcard-dependent evidence,
@@ -417,6 +415,7 @@ static boolean hasModifier(String block, String modifier) {
    * the arbiter's R1 skip-set), and any unavailable verdict (flag-off,
    * mirror-unavailable, buildFailed, releaseClamped) degrades to
    * today's textual behavior.
+   * Receipts: PLAN-340, PLAN-354.
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file, String ownerTypeName, String block) {
@@ -441,7 +440,7 @@ static boolean hasModifier(String block, String modifier) {
         SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = QualifiedCanonicalResolution
         .cuTopLevelTypeNamed(file, "Produces");
-    // FIX batch M2 (PLAN-354 §5.5): the wildcard arm's compiled-state
+    // The wildcard arm's compiled-state
     // consult — the SAME DD-001 wholesale decline the injection mint
     // applies (wildcardSimpleNameAdmitted's first conjunct). A simple
     // @Produces bound through the ON-DEMAND import is wildcard-
@@ -463,23 +462,22 @@ static boolean hasModifier(String block, String modifier) {
         importsCdiProducer(file) && !explicitCdiImport;
     boolean mirrorClean =
         mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
-    // #302 D4 (k182b): an INHERITED member type named Produces shadows
+    // An INHERITED member type named Produces shadows
     // the import at the producer admit too (JLS 6.4.1: inherited member
-    // types sit ABOVE a single-type import — the #301 D5 discipline
-    // applied to the producer walk, BOTH import paths at once through
-    // this one conjunct; BODY-scoped IncludingSelf: the producer
+    // types sit ABOVE a single-type import — BOTH import paths at once
+    // through this one conjunct; BODY-scoped IncludingSelf: the producer
     // METHOD's declaring type is the owner, so the owner's own
     // single-level inherited members are in scope, JLS 6.3). The
     // scanner-armed consult follows the engine precedent; an
     // unresolvable level contributes NO names (fail direction: the
     // shadow cannot fire, the admit keeps its pre-#302 answer — never
     // fabrication). Multi-level and implements-clause namesakes stay
-    // the receipted FLPATH-5124 residual.
+    // the declared FLPATH-5124 residual.
     boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
         || (wildcardCdiImporter && topLevelProduces)
-        // #340 CR2 (thread 4981606956): the CROSS-FILE same-package
-        // arm (the helper carries the receipts — the explicit-import
-        // authority gate, the GREEN_340_4 predicate consult, the
+        // The CROSS-FILE same-package
+        // arm (the helper carries the explicit-import
+        // authority gate, the exact-package predicate consult, and the
         // wrapper-residual null-scanner direction; the same-CU arm
         // above is UNCHANGED — a different JLS cell).
         || QualifiedCanonicalResolution
@@ -499,21 +497,21 @@ static boolean hasModifier(String block, String modifier) {
         .map(AnnotationOccurrence::source)
         .map(SourceMetadataScanner::annotationType)
         .anyMatch(annotation -> (CDI_PRODUCER_ANNOTATIONS.contains(annotation)
-                // #340 CR2 (thread 4981606934): the QUALIFIED canonical
+                // The QUALIFIED canonical
                 // spelling counts as producer evidence only when its
                 // ROOT resolves to the package — a member type named
                 // jakarta/javax in scope binds the qualified name
                 // through itself (JLS 6.5.2/6.5.5.1) and the method is
                 // NOT a CDI producer. A simple-name Produces shadow
-                // does NOT reach this arm (the bot's keep-behavior
+                // does NOT reach this arm (keep-behavior
                 // cell, k351c): the qualified spelling stays canonical
                 // and admits.
                 && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
                     scanner, file, ownerTypeName, false, annotation))
             || annotation.equals("Produces") && importsCdiProducer(file)
                 && !shadowed
-                // CodeRabbit round 1 (thread 4980952616): the WILDCARD
-                // producer path now consults the SAME single-static
+                // The WILDCARD
+                // producer path consults the SAME single-static
                 // TYPE-form check the injection arbiter publishes —
                 // `import static other.Holder.Produces;` binds a simple
                 // `@Produces` to the member annotation ABOVE the
@@ -525,17 +523,13 @@ static boolean hasModifier(String block, String modifier) {
                 && !(scanner != null
                     && MintArbitration.staticImportShadowsSimpleName(
                         scanner, file, "Produces"))
-                // #340 CR1 (thread 4980952571, the producer-path
-                // sibling of the arbiter's fail-closed conjunct): a
+                // A
                 // potentially relevant import line the bounded parsers
                 // DROPPED (over the {0,64} spaced-dot bound, or a
                 // malformed body) is never proof the simple Produces
-                // is unshadowed — decline the admit. (S2a signature
-                // adaptation, #353: the guard gained the scanner-first
-                // memo parameter — the reference's 2-arg call
-                // transplants as the 3-arg form; a null scanner keeps
-                // the memo path's own null handling.) DEGRADATION
-                // LAYER (FIX batch M2, the arbiter's R1 skip-set
+                // is unshadowed — decline the admit. (A null scanner
+                // keeps the memo path's own null handling.) DEGRADATION
+                // LAYER (the arbiter's skip-set
                 // contract): skipped on a COMPILED_CLEAN mirror
                 // verdict — javac parsed the file, so the parser-limit
                 // fail-close is moot; consulted only when that verdict
@@ -543,7 +537,7 @@ static boolean hasModifier(String block, String modifier) {
                 // NOT_COMPILED).
                 && (mirrorClean
                     || !MintArbitration.unparsedImportMentions(scanner, file, "Produces"))
-                // FIX batch M2: the wildcard-dependent admit declines
+                // The wildcard-dependent admit declines
                 // wholesale on a COMPILED_ERRORS file (the explicit-
                 // import admit is provable and stays ungated).
                 && !(wildcardDependentAdmit

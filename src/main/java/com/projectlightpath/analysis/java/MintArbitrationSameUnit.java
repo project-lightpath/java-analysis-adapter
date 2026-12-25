@@ -38,7 +38,7 @@ final class MintArbitrationSameUnit {
    * so the fabricated identity's consumer is the CONSULT seam
    * (k433 pins it directly, the k410 precedent) — the fix is
    * correct for any future mint-level consumer regardless.
-   * CLOSED (GREEN_04, S2b Phase D): the DOTTED lookup
+   * The DOTTED lookup
    * ({@code implements Outer.Markers} where {@code Outer} is an
    * implicit-class member) is legal Java that fell through every
    * arm of {@link #sameCompilationUnitNestedName} — the implicit
@@ -49,8 +49,8 @@ final class MintArbitrationSameUnit {
    * ahead of the walk) now resolves it natively —
    * {@code Compact$Outer$Markers} at the holder position, pinned d1;
    * the walk's empty-joins arm remains as the DEGRADATION layer
-   * (flag-off and mirror-unavailable deployments), receipted here,
-   * not extended.
+   * (flag-off and mirror-unavailable deployments), not extended.
+   * Receipts: PLAN-354.
    */
   static java.util.Optional<String> sameCompilationUnitTopLevelName(
       SourceMetadataScanner scanner,
@@ -88,13 +88,12 @@ final class MintArbitrationSameUnit {
    * IMMEDIATE ownership — deeper member chains are the house
    * residual). Consulted at the same precedence point as the
    * top-level helper (JLS 6.4.1: same-CU types beat imports).
-   * DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
-   * LANDED): the arbiter consults the mirror's per-file compiled-state
+   * DEGRADATION LAYER: the arbiter consults the mirror's per-file compiled-state
    * verdict before its import conjuncts; the SAME-CU ARMS at the
    * consult site ({@code sameCompilationUnitTopLevelName} above, the
    * enclosing-scope lookup) are ALWAYS-RUN shadowing conjuncts
-   * (never skipped on a clean file). THIS WALK IS NOT: Phase D LANDED
-   * (GREEN_04, #354), the MIRROR-PRIMARY scope consult
+   * (never skipped on a clean file). THIS WALK IS NOT: the
+   * MIRROR-PRIMARY scope consult
    * ({@link JavacScopeConsult} — JavacTask.analyze() over the
    * requesting unit) answers "what does Outer.Markers resolve to at
    * this holder" ahead of this walk (third at the consult site, after

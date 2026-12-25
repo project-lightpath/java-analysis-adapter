@@ -14,18 +14,14 @@ import java.util.Map;
  * {@code InheritedInjectionKeys} hoist is superseded — this class is the
  * one seam home; nothing is transplanted from the closed PR #280 tree.
  *
- * <p>S2A SLICE NOTE (#353): this file lands whole with the S2a slice
- * (mint-site arbiter core + marker wiring). Two of its consumers are
- * NOT yet in this tree: the member gate's producer-evidence arm
- * ({@code memberGatewayAllows} D2/D3 — rides S3a, #356) and the
- * eligibility gate's jakarta consult (rides S3b, #355 — with
- * {@code arcConstructorEligible}; FIX batch M3 reconciles this hunk
- * with the two sibling hunks below). QualifiedCanonicalResolution and
- * the {@code @VetoedProducer} veto consult (ArcVetoScanning) landed
- * with S2b Phase A (#354) — the
- * veto's consumer is itself S3a-interim-dead (receipted in its
- * javadoc). The interim deadness of the D3 supplier is receipted in
- * its javadoc below (the {@code explicitCdiProducerImport} precedent).
+ * <p>Interim-dead consult sites: the member gate's producer-evidence
+ * arm ({@code memberGatewayAllows} D2/D3) rides #356 and the
+ * eligibility gate's jakarta consult rides #355 — neither consumer
+ * is in this tree yet. The {@code @VetoedProducer} veto consult
+ * (ArcVetoScanning) landed with the veto arbiter; its consumer is
+ * itself dead until #356 wires it. The D3 supplier's interim
+ * deadness is noted in its javadoc below.
+ * Receipts: PLAN-353, PLAN-354; closures: #355, #356.
  */
 final class MintArbitration {
 
@@ -229,12 +225,11 @@ final class MintArbitration {
    * {@link #wildcardSimpleNameAdmitted} (the drift rule: the
    * {@code @VetoedProducer} veto and the gate's jakarta-only
    * {@code @Inject} eligibility consult ride the same arms) —
-   * byte-identical for both existing callers. IN THIS TREE the
-   * injection arbiter (row form), the Resource binding decision
-   * below, and the {@code @VetoedProducer} producer veto
-   * (ArcVetoScanning — landed with S2b Phase A, #354; the veto's own
-   * consumer rides S3a, #356) are the live consults; the gate's
-   * consult rides S3b (#355).
+   * byte-identical for both existing callers. Live consults in
+   * this tree: the injection arbiter (row form), the Resource
+   * binding decision below, and the {@code @VetoedProducer}
+   * producer veto (ArcVetoScanning — its consumer dead until #356
+   * wires it); the gate's consult rides #355.
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
@@ -269,9 +264,9 @@ final class MintArbitration {
    * injection arbiter (row form), the per-marker Resource binding
    * decision ({@link #wildcardResourceAdmitted} — both in this tree
    * via the S2a slice), the {@code @VetoedProducer} producer veto
-   * (ArcVetoScanning — landed with S2b Phase A, #354, its consumer
-   * riding S3a, #356), and — riding S3b (#355) — the eligibility
-   * gate's jakarta {@code @Inject} consult.
+   * (ArcVetoScanning; its consumer dead until #356 wires it), and
+   * the eligibility gate's jakarta {@code @Inject} consult (dead
+   * until #355).
    *
    * <p>CONJUNCT (c) SUBSUMPTION NOTE (S2a, #353): main's
    * {@code canonicalAmbiguity} gained the #283-freeze INHERITED arm
@@ -308,9 +303,7 @@ final class MintArbitration {
    * DECLINES the whole wildcard path for a requesting file whose RAW
    * source contains any eligible escape (fail-closed — the drop covers
    * all three shapes at once, k368/k369/k370 pin the declines).
-   * DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
-   * rework of the FIX_10 decoded-view layer): the drop is ALWAYS-RUN —
-   * it no longer sits in the COMPILED_CLEAN skip set (a clean mirror
+   * DECLINE CORRECTION: the drop is ALWAYS-RUN — it no longer sits in the COMPILED_CLEAN skip set (a clean mirror
    * verdict proves the DECODED semantics, never the textual layer's
    * ability to see the imports; the b15 receipt). The same principle
    * extends to the other escape-sensitive consult sites the reverted
@@ -345,21 +338,18 @@ final class MintArbitration {
     if (!simplePresent) {
       return false;
     }
-    // The mirror compiled-state consult (PLAN-354 §5.1, S2b Phase B —
-    // DD-001 roadmap rows 1/3/4): placed AFTER the occurrence
-    // short-circuit (its k230 receipt keeps the first-conjunct slot)
-    // and BEFORE every import conjunct. COMPILED_ERRORS declines the
+    // The mirror compiled-state consult: placed AFTER the occurrence
+    // short-circuit and BEFORE every import conjunct. COMPILED_ERRORS declines the
     // admit WHOLESALE (the import set of a non-compiling file is
     // unprovable); COMPILED_CLEAN skips ONLY the malformed-import
-    // guard family (R1's skip-set, narrowed by the DECLINE CORRECTION:
-    // the terminated/unterminated passes behind
-    // unparsedImportMentions — javac parsed the file, so those
+    // guard family (the DECLINE CORRECTION narrowed it: the
+    // terminated/unterminated passes behind unparsedImportMentions — javac parsed the file, so those
     // parser-limit fail-closes are moot; the UNICODE-ESCAPE guard is
     // NO LONGER skipped — see the always-run conjunct below);
     // NOT_COMPILED / an unusable mirror (buildFailed,
-    // releaseClamped — R4) DEGRADES to the textual guards, exactly
-    // today's behavior. Per-FILE, never scan-global (b1's clean
-    // sibling keeps its admit).
+    // releaseClamped) DEGRADES to the textual guards, exactly
+    // today's behavior. Per-FILE, never scan-global (a clean sibling
+    // file keeps its admit).
     JavacSourceSymbolIndex.CompiledState state =
         mirrorCompiledStateOf(scanner, file);
     if (state == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
@@ -441,9 +431,8 @@ final class MintArbitration {
     // DROPPED is never proof the marker is unshadowed (an unparsable
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
-    // line vetoes). DEGRADATION LAYER (S2b Phase B, #354): skipped on
-    // a COMPILED_CLEAN mirror verdict (javac parsed the file — R1's
-    // skip-set); consulted only when that verdict is unavailable
+    // line vetoes). DEGRADATION LAYER: skipped on a
+    // COMPILED_CLEAN mirror verdict (javac parsed the file); consulted only when that verdict is unavailable
     // (flag-off, mirror-unavailable, NOT_COMPILED).
     if (!mirrorClean && unparsedImportMentions(scanner, file, simpleName)) {
       return false;
@@ -452,24 +441,24 @@ final class MintArbitration {
     // path: its import lines are unmatchable-raw REGARDLESS of
     // compiled state — a clean mirror verdict proves the DECODED
     // semantics, never the textual layer's ability to see the
-    // imports. The over-decline is the accepted direction (PLAN-354;
-    // closure: the filed follow-up #403).
+    // imports.
+    // Receipts: PLAN-354; closure: the filed follow-up #403.
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 
   /**
-   * The mirror compiled-state consult behind the shared seam
-   * (PLAN-354 §5.1, S2b Phase B): the USABLE gate (R4) plus the
-   * per-file verdict (R3) in one package-visible helper — buildFailed
+   * The mirror compiled-state consult behind the shared seam:
+   * the USABLE gate plus the
+   * per-file verdict in one package-visible helper — buildFailed
    * and releaseClamped make the WHOLE index unusable (every verdict
    * from it degrades to the textual path, never to fact loss), and an
    * absent/disabled mirror is the same degradation. Shared by the
    * admit consult here and the {@code @VetoedProducer} veto site
-   * (ArcVetoScanning — R2's chosen design: ONE seam, no tri-state
+   * (ArcVetoScanning — ONE seam, no tri-state
    * fork). Memo-safe: {@code JSSI.of} is the per-context memoized
    * build; this adds no state to the WILDCARD_ADMIT_MEMO key (same
-   * scanner ⇒ same mirror state, PLAN-354 rev 4 finding 7's verified
-   * argument).
+   * scanner ⇒ same mirror state).
+   * Receipts: PLAN-354.
    */
   static JavacSourceSymbolIndex.CompiledState mirrorCompiledStateOf(
       SourceMetadataScanner scanner,

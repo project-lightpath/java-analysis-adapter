@@ -67,10 +67,9 @@ public final class JavaAnalysisAdapter {
       }
       AnalysisGraph graph = baseGraphProvider.analyze(graphContext, dependencies);
       SemanticCallFacts facts = enrich(derived, graph, () -> dependencies);
-      // #246 §CR1 P10 (round-2 fold 5a): the re-wrap forwards the
-      // declined-declaration records too — an archive run must not
-      // silently drop them. PLAN-354 §5.1 R8: the compile-error
-      // degradation rows forward the same way.
+      // The re-wrap forwards the declined-declaration records AND the
+      // compile-error degradation rows — an archive run must not
+      // silently drop them.
       return new SemanticCallFacts(
           context,
           graph,
@@ -233,11 +232,10 @@ public final class JavaAnalysisAdapter {
             ? boundedModel.enrich(context, graph, sharedScanner)
             : selectedModel.enrich(context, graph),
         providerFacts);
-    // #246 §CR1 P10: the declined-declaration visibility records join
-    // the facts (null-safe: the scanner-free shapes produce none).
-    // PLAN-354 §5.1 R8: the compile-error degradation rows — the
-    // scan-level sweep lives in JavacCompileErrorDegradation (the
-    // PMD-forced placement, behavior identical).
+    // The declined-declaration visibility records join the facts
+    // (null-safe: the scanner-free shapes produce none). The
+    // compile-error degradation rows join the same way; the
+    // scan-level sweep lives in JavacCompileErrorDegradation.
     return new SemanticCallFacts(
         context,
         graph,

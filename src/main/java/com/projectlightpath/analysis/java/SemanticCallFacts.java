@@ -616,12 +616,13 @@ public final class SemanticCallFacts {
   }
 
   /**
-   * PLAN-354 §5.1 R8 (S2b Phase B): the full form plus the javac
+   * The full form plus the javac
    * compile-error degradation rows — the non-blocking
    * {@code javacCompileErrorDegradedFiles} section following the
    * {@code declinedDeclarations} discipline exactly (never in
    * {@link #diagnostics()}, never affecting certification, its own
    * conditional JSON section).
+   * Receipts: PLAN-354.
    */
   public SemanticCallFacts(
       AnalysisContext context,
@@ -646,7 +647,7 @@ public final class SemanticCallFacts {
     // short-circuit), so identical records must collapse and the
     // section must be deterministic for the JSON writer.
     this.declinedDeclarations = deterministicRows(declinedDeclarations);
-    // PLAN-354 §5.1 R8: the same sort+distinct discipline — the
+    // The same sort+distinct discipline — the
     // section must be deterministic for the JSON writer and identical
     // rows must collapse.
     this.javacCompileErrorDegradedFiles =
@@ -657,13 +658,12 @@ public final class SemanticCallFacts {
   /**
    * The deterministic-rows discipline shared by the three
    * {@code Diagnostic} sections ({@code diagnostics},
-   * {@code declinedDeclarations} — #246 §CR1 P10 — and
-   * {@code javacCompileErrorDegradedFiles} — PLAN-354 §5.1 R8):
+   * {@code declinedDeclarations},
+   * {@code javacCompileErrorDegradedFiles}):
    * null-tolerant, sorted by (code, path, detail), distinct — each
    * section must be deterministic for the JSON writer and identical
-   * rows must collapse. Behavior-identical extraction of the three
-   * copy-pasted blocks (the OCR round-2 finding; the repo's N-C
-   * receipted pattern).
+   * rows must collapse.
+   * Receipts: PLAN-246, PLAN-354.
    */
   private static List<Diagnostic> deterministicRows(List<Diagnostic> rows) {
     return (rows == null ? List.<Diagnostic>of() : rows).stream()
@@ -705,12 +705,13 @@ public final class SemanticCallFacts {
   }
 
   /**
-   * PLAN-354 §5.1 R8 (S2b Phase B): the javac compile-error
+   * The javac compile-error
    * degradation rows — one per mirror error file (scan-relative path
    * + sanitized error codes), following the declinedDeclarations
    * discipline: NEVER in {@link #diagnostics()} (the isUnique gate
    * consults that list scan-globally), never affecting certification,
    * riding its own conditional JSON section.
+   * Receipts: PLAN-354.
    */
   public List<Diagnostic> javacCompileErrorDegradedFiles() {
     return javacCompileErrorDegradedFiles;

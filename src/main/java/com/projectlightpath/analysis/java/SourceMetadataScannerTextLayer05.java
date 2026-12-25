@@ -146,8 +146,7 @@ static boolean importsCdiProducer(SourceFile file) {
    * single-type import AUTHORITATIVE over a same-package namesake, so
    * the shadow fires only on the wildcard-only path. That cross-file
    * consumer (QualifiedCanonicalResolution
-   * .crossFileSamePackageNamesakeShadowsWildcard) landed with the S2b
-   * slice (#354) — the interim deadness of the S2a tree is closed.
+   * .crossFileSamePackageNamesakeShadowsWildcard) is live in this tree.
    */
   static boolean explicitCdiProducerImport(SourceFile file) {
     return cdiProducerImports(file).explicitCdi();

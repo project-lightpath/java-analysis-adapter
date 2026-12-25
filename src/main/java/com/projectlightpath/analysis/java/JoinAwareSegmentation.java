@@ -4,8 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * PLAN-354 §5.2 Phase C (probe W1, the raw-split sweep): the
- * JOIN-AWARE segmentation of resolved-declaration renderings — the
+ * The JOIN-AWARE segmentation of resolved-declaration renderings — the
  * {@link DeclaringFileResolution#joinNormalized} discipline (only
  * TRUE nesting-join {@code $} positions convert; the {@code $}s
  * inside simple names stay raw), replacing the raw
@@ -14,9 +13,8 @@ import java.util.Set;
  * {@code "A.B"} from a literal-{@code $} name {@code "A$B"}.
  *
  * <p>EXTRACTED from {@link WildcardBindingUniverse} as a PMD-forced
- * placement change (the java-lint lane's GodClass WMC threshold —
- * the {@code JavacMemberDiagnostics} precedent); behavior identical,
- * receipted in the commit message per the AGENTS placement rule.
+ * placement change (the {@code JavacMemberDiagnostics} precedent);
+ * behavior identical.
  */
 final class JoinAwareSegmentation {
 

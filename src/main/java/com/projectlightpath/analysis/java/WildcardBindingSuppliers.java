@@ -1185,8 +1185,7 @@ final class WildcardBindingSuppliers {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172; reinstated by FIX_25 after
-      // the revert-and-decline rework): the sibling capture — same
+      // The sibling capture — same
       // ignorable-character normalization as singleTypeImportFqns.
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
