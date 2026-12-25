@@ -240,7 +240,14 @@ final class PermitsAstIndex {
         break;
       }
     }
-    boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty();
+    boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty()
+        // S1a #403 (probed via the TL05 migration): javac recovery can
+        // render an erroneous SEGMENT as the literal error name
+        // (`foreign..Produces` → `foreign.<error>`) with neither an
+        // ErroneousTree in the descent nor an error diagnostic inside
+        // the import's span — no legal identifier contains '<', so a
+        // rendered error fragment fails closed here.
+        || name.indexOf('<') >= 0;
     return new ImportFact(imp.isStatic(), errorSentinel ? "" : name,
         !errorSentinel && imp.getQualifiedIdentifier() != null
             && imp.getQualifiedIdentifier().getKind()

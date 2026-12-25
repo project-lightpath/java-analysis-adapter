@@ -353,13 +353,50 @@ final class SourceMetadataScannerFileExtracts {
   }
 
   /**
-   * The unit's import facts when the parse index is authoritative, or
-   * null on the degradation lane (the textual-arm signal, S1a #403).
+   * The unit's import facts when the parse index is authoritative AND
+   * its import coverage is complete, or null on the degradation lane
+   * (the textual-arm signal, S1a #403).
+   *
+   * <p>Recovery-drop guard (probed, S1a #403): javac's error recovery
+   * can swallow an import line WHOLE — no ImportTree, no sentinel (a
+   * top-level statement before the imports drops every import of the
+   * unit). The facts are authoritative only when they account for
+   * every {@code import} keyword of the literal-masked source; a
+   * shortfall routes the unit to the textual arms, byte-identical.
+   * The count comparison is directional — facts may legitimately
+   * EXCEED the token count (a folded keyword spelling is no textual
+   * token); the contrived balanced shortfall (one dropped import
+   * beside one folded-keyword import) is a receipted residual.
    */
   static List<PermitsAstIndex.ImportFact> importFacts(SourceFile file) {
-    PermitsTypeDeclarations.Authority authority =
-        of(file).typeDeclarationAuthority();
-    return authority.indexUsed() ? authority.imports() : null;
+    return of(file).coveredImportFacts();
+  }
+
+  /** The covered-facts arm; null is the degradation signal. */
+  private List<PermitsAstIndex.ImportFact> coveredImportFacts() {
+    if (!typeDeclarationAuthority().indexUsed()) {
+      return null;
+    }
+    List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
+    return facts.size() >= countImportTokens(literalMaskedSource) ? facts : null;
+  }
+
+  /** import-keyword occurrences at identifier boundaries (the loose arm's left-boundary discipline). */
+  private static int countImportTokens(String masked) {
+    int count = 0;
+    int index = masked.indexOf("import");
+    while (index >= 0) {
+      int end = index + "import".length();
+      boolean leftBounded = index == 0
+          || !Character.isJavaIdentifierPart(masked.charAt(index - 1));
+      boolean rightBounded = end >= masked.length()
+          || !Character.isJavaIdentifierPart(masked.charAt(end));
+      if (leftBounded && rightBounded) {
+        count++;
+      }
+      index = masked.indexOf("import", end);
+    }
+    return count;
   }
 
   synchronized List<String> importedNames() {
@@ -367,9 +404,9 @@ final class SourceMetadataScannerFileExtracts {
       // S1a (#403, PLAN-434-S1 §2.2): facts-first when the index is
       // authoritative — static imports and sentinels stay out (the
       // textual arms never admit them; a sentinel is never a name).
-      PermitsTypeDeclarations.Authority authority = typeDeclarationAuthority();
-      importedNames = authority.indexUsed()
-          ? authority.imports().stream()
+      List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
+      importedNames = facts != null
+          ? facts.stream()
               .filter(fact -> !fact.staticImport() && !fact.onDemand()
                   && !fact.errorSentinel())
               .map(PermitsAstIndex.ImportFact::qualifiedName)
@@ -385,10 +422,10 @@ final class SourceMetadataScannerFileExtracts {
       // S1a (#403): the on-demand twin — static on-demand imports
       // (import static p.C.*) import MEMBERS, never the package's
       // types, so they must not become package facts.
-      PermitsTypeDeclarations.Authority authority = typeDeclarationAuthority();
-      if (authority.indexUsed()) {
+      List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
+      if (facts != null) {
         Set<String> packages = new java.util.LinkedHashSet<>();
-        for (PermitsAstIndex.ImportFact fact : authority.imports()) {
+        for (PermitsAstIndex.ImportFact fact : facts) {
           if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()) {
             packages.add(fact.qualifiedName());
           }

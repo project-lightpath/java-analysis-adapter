@@ -89,6 +89,41 @@ static boolean importsCdiProducer(SourceFile file) {
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts are the primary parse (folded spellings exact; a
+    // SENTINEL fact is the file's own malformed-presence refusal —
+    // a non-compiling file's bindings are unprovable, and the
+    // static-line blindness of the textual presence arm closes,
+    // decline-direction). After this migration BOTH TL05 and TL06
+    // read the same facts — the textual-identity drift receipt
+    // RETIRES. The textual parse below stays the degradation lane,
+    // byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      boolean explicitCdi = false;
+      boolean explicitOther = false;
+      boolean cdiWildcard = false;
+      boolean sentinel = false;
+      for (PermitsAstIndex.ImportFact fact : importFacts) {
+        if (fact.errorSentinel()) {
+          sentinel = true;
+        } else if (!fact.staticImport()) {
+          if (!fact.onDemand()) {
+            if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
+              explicitCdi = true;
+            } else if (fact.qualifiedName().endsWith(".Produces")) {
+              explicitOther = true;
+            }
+          } else if (fact.qualifiedName().equals("jakarta.enterprise.inject")
+              || fact.qualifiedName().equals("javax.enterprise.inject")) {
+            cdiWildcard = true;
+          }
+        }
+      }
+      return new CdiProducerImports(
+          explicitCdi, explicitOther || sentinel, cdiWildcard);
+    }
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
     // explicitCdi, never cdiWildcard: a non-compiling file's bindings
