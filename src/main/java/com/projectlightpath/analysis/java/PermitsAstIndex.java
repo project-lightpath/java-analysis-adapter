@@ -3,7 +3,9 @@ package com.projectlightpath.analysis.java;
 import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ErroneousTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.ParameterizedTypeTree;
@@ -197,12 +199,81 @@ final class PermitsAstIndex {
     Iterable<? extends CompilationUnitTree> parsed = task.parse();
     Trees trees = Trees.instance(task);
     List<TypeFacts> types = new ArrayList<>();
+    List<ImportFact> imports = new ArrayList<>();
     boolean anyTree = false;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
+      for (ImportTree imp : cut.getImports()) {
+        imports.add(importFact(imp, trees, cut, collector));
+      }
     }
-    return new UnitFacts(List.copyOf(types), List.of(), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+  }
+
+  /**
+   * One import's tree facts (#403): the qualified name is rebuilt by
+   * tree descent (IdentifierTree / MemberSelectTree), never from the
+   * rendered source; on-demand is structural (the member-select
+   * identifier IS the star); the <error> sentinel (keyword-dot,
+   * escaped keyword — the shapes the textual layer was blind to) is
+   * detected both structurally (ErroneousTree) and by an error
+   * diagnostic overlapping the import's span — javac's recovery shape
+   * varies, so both probes fire fail-closed.
+   */
+  private static ImportFact importFact(
+      ImportTree imp, Trees trees, CompilationUnitTree cut,
+      DiagnosticCollector<JavaFileObject> collector) {
+    boolean[] sentinel = { false };
+    String name = qualifiedName(imp.getQualifiedIdentifier(), sentinel);
+    boolean errorInSpan = false;
+    com.sun.source.util.SourcePositions positions =
+        trees.getSourcePositions();
+    long start = positions.getStartPosition(cut, imp);
+    long end = positions.getEndPosition(cut, imp);
+    for (Diagnostic<? extends JavaFileObject> diagnostic
+        : collector.getDiagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.ERROR
+          && diagnostic.getPosition() >= start
+          && diagnostic.getPosition() <= Math.max(end, start)) {
+        errorInSpan = true;
+        break;
+      }
+    }
+    boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty();
+    return new ImportFact(imp.isStatic(), errorSentinel ? "" : name,
+        !errorSentinel && imp.getQualifiedIdentifier() != null
+            && imp.getQualifiedIdentifier().getKind()
+                == Tree.Kind.MEMBER_SELECT
+            && ((MemberSelectTree) imp.getQualifiedIdentifier())
+                .getIdentifier().contentEquals("*"),
+        errorSentinel);
+  }
+
+  /** Renders the qualified identifier by tree descent; the sentinel
+   * flag is set when the descent hits an erroneous node. */
+  private static String qualifiedName(Tree tree, boolean[] sentinel) {
+    if (tree == null) {
+      sentinel[0] = true;
+      return "";
+    }
+    if (tree instanceof ErroneousTree) {
+      sentinel[0] = true;
+      return "";
+    }
+    if (tree instanceof IdentifierTree identifier) {
+      return identifier.getName().toString();
+    }
+    if (tree instanceof MemberSelectTree select) {
+      String qualifier = qualifiedName(select.getExpression(), sentinel);
+      String identifier = select.getIdentifier().toString();
+      if (identifier.contentEquals("*")) {
+        return qualifier;
+      }
+      return qualifier.isEmpty() ? identifier : qualifier + "." + identifier;
+    }
+    sentinel[0] = true;
+    return "";
   }
 
   /**
