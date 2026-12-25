@@ -144,7 +144,8 @@ final class DeclaredCandidateLiteralDollarTest {
    * a dead on-demand consult — only escape-bearing files decline.
    * By the slice's contract the DECLINE twins are #419's cells (its
    * tracker cell list names them; the guard sites carry the in-tree
-   * receipts); this slice's budget forbids escape fixtures.
+   * receipts); the one in-tree escape fixture in this class is the
+   * #409 current-behavior pin, not a decline twin.
    */
   @Test
   void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
@@ -180,7 +181,8 @@ final class DeclaredCandidateLiteralDollarTest {
    * the requesting file carries no eligible escape. By the slice's
    * contract the DECLINE twins are #419's cells (its tracker cell
    * list names them; the guard sites carry the in-tree receipts);
-   * this slice's budget forbids escape fixtures.
+   * the one in-tree escape fixture in this class is the #409
+   * current-behavior pin, not a decline twin.
    */
   @Test
   void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()

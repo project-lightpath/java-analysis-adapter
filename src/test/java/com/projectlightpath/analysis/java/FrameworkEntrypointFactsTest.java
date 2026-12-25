@@ -24332,7 +24332,10 @@ final class FrameworkEntrypointFactsTest {
    * (dropped by every bounded import parser — an import with no
    * semicolon cannot compile) is never proof the simple
    * {@code @Produces} is unshadowed — the admit declines. The
-   * wildcard-only twin keeps the admit.
+   * wildcard-only twin keeps the admit. The fixture's
+   * after-the-class import line is a syntax error BESIDES the
+   * missing semicolon — deliberate: the unparsed guard exists for
+   * non-compiling input, and the cell pins the fail-close over it.
    */
   @Test
   void k357uUnparsedRelevantImportDeclinesProducerAdmit() throws IOException {

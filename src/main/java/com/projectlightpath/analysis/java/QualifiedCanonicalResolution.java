@@ -67,7 +67,12 @@ final class QualifiedCanonicalResolution {
    * business — FALSE here.
    *
    * <p>RESIDUALS, each decline-direction or receipted: an on-demand root
-   * supply and local-class roots (closure: #409). The escape decline is
+   * supply and local-class roots (closure: #409); a parser-DROPPED
+   * relevant import line naming the root (the arbiter's
+   * unparsedImportMentions class) and a superinterface-inherited
+   * member root (the owner-chain arm the arbiter carries) are the
+   * same residual family — missed shadows on the qualified admit;
+   * closure: #403/#409, FLPATH-5124. The escape decline is
    * abstention for evidence consumers (a missed fact, never a
    * fabricated one). For the VETO consumers (ArcVetoScanning
    * .isArcVetoed and isArcVetoedProducerMethod) it would drop a

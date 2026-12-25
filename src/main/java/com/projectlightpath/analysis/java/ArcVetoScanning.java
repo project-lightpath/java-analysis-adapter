@@ -152,9 +152,11 @@ final class ArcVetoScanning {
    * veto: ArC excludes a vetoed producer method before the findBeans
    * add, so such a method grants its declaring class NO bean
    * evidence. The canonical set is the single FQN (no javax spelling
-   * exists); simple spellings bind only through the shared
-   * wildcard-shadow consult ({@code wildcardSimpleNameAdmitted}, the
-   * drift rule). The consumer is #356's
+   * exists); a simple spelling binds through the canonical
+   * single-type import (the first arm's canonical occurrences) or,
+   * without one, through the shared wildcard-shadow consult
+   * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
+   * consumer is #356's
    * {@code FrameworkBeanScanning.producerEvidenceOwners} — the method
    * is interim-dead until that wiring lands (the
    * {@code explicitCdiProducerImport} precedent).
