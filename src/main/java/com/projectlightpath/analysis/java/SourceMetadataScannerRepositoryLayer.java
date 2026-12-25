@@ -195,10 +195,17 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
-  /** Checks one masked compilation unit for any type declaration named Query. */
+  /**
+   * Checks one masked compilation unit for any type declaration named
+   * exactly Query. The trailing boundary is a Java-identifier
+   * lookahead, not {@code \b}: {@code $} is an identifier part (JLS
+   * 3.8) but not a word character, so {@code \b} wrongly matched
+   * {@code Query$Other}; the lookahead rejects any name that merely
+   * starts with Query.
+   */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query\\b")
+        .compile("\\b(?:@?interface|class|enum|record)\\s+Query(?![\\p{javaJavaIdentifierPart}])")
         .matcher(maskedSource).find();
   }
 
